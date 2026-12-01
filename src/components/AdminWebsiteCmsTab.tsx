@@ -81,7 +81,7 @@ const THEME_PRESETS: Array<{
     },
   },
   {
-    label: 'Amber & Crimson Academy',
+    label: 'Amber & Crimson Academy (Default)',
     colors: {
       primaryAccent: '#EA580C',
       bannerFrom: '#450A0A',
