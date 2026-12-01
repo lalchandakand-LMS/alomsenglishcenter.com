@@ -25,7 +25,7 @@ npm run package:zip
 
 ## First-Run Web Installer & Portals
 
-1. On first launch with an empty database, visit `/` to run the **First-Run Installer Wizard** (sets Super Admin credentials and hashes your private Admin Control PIN).
+1. On first launch with an empty database, visit `/` to run the **First-Run Installer Wizard** (sets Admin credentials and hashes your private Admin Control PIN).
 2. Secret Admin entry: `/admin-secret` or `Ctrl + Shift + A` (`Cmd + Shift + A` on macOS).
 3. Dedicated role portals: **Student Classroom**, **Teacher Studio**, **Branch Manager**, **Guardian Portal**, and **Certificate Verification**.
 

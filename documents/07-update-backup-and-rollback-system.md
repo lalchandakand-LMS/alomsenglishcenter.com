@@ -24,6 +24,6 @@ The **Update & Backup Center** protects production sites by refusing unverified 
 
 ---
 
-## Signed Release Manifest Example (Super Admin Generator)
+## Signed Release Manifest Example (Admin Generator)
 
-Super Admins can generate and sign test or production release manifests directly inside the **Admin → Updates & Backups** UI (`POST /api/admin/updates/sign-package`), inspect the signed JSON, verify signature status before applying, and test automatic failure rollback safely.
+Admins can generate and sign test or production release manifests directly inside the **Admin → Updates & Backups** UI (`POST /api/admin/updates/sign-package`), inspect the signed JSON, verify signature status before applying, and test automatic failure rollback safely.

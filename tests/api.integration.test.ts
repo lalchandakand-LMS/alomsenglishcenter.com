@@ -204,6 +204,7 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
       priceBdt: 0,
       discountPercent: 100,
       amountBdt: 5,
+      branchId: 'camp-mirpur',
     },
   });
   assert.equal(submitRes.status, 201);
@@ -212,6 +213,11 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
   assert.equal(submitRes.data.enrollment.status, 'pending');
   assert.equal(submitRes.data.enrollment.amountPaidBdt, 1960);
   createdPaymentId = submitRes.data.transactionId;
+  const paymentBranch = await db.get<{ branch_id: string }>(
+    'SELECT branch_id FROM payment_transactions WHERE id = ?',
+    [createdPaymentId]
+  );
+  assert.equal(paymentBranch?.branch_id, 'camp-uttara', 'payment branch must come from the signed-in student profile');
 });
 
 test('4. Exam access control blocks unenrolled students and Admin payment verification unlocks active access with hidden correctIndex', async () => {

@@ -55,13 +55,13 @@ Keep the application root outside public_html. Do not expose .env, SQLite files,
 
 Open the HTTPS domain. The one-time installer should appear after the MySQL connection and migrations succeed.
 
-- Set the real Super Admin email.
+- Set the real Admin email.
 - Use a unique password of at least 14 characters.
 - Set a 6–12 digit Admin Security PIN that is not reused elsewhere.
 - Choose whether to load starter catalog content.
-- Complete installation and verify the Super Admin can sign in.
+- Complete installation and verify the Admin can sign in.
 
-The installer locks after the first Super Admin is created. Do not manually rerun seed scripts on production.
+The installer locks after the first Admin is created. Do not manually rerun seed scripts on production.
 
 ## 7. Post-install checks
 
