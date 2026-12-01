@@ -11,9 +11,10 @@ This guide deploys Alom's English Center LMS as a self-hosted Node.js applicatio
 3. Assign the user ALL PRIVILEGES to this database.
 4. Record the exact cPanel-prefixed database name, username, password, and host (usually localhost).
 
-## 2. Upload the application outside the public document root
+## 2. Obtain the release package and upload it outside the public document root
 
-1. In File Manager, create an application folder such as /home/CPANEL_USER/aloms-lms (outside public_html).
+1. Open this repository's GitHub Actions page and download the artifact named aloms-english-center-lms-cpanel from the latest successful LMS CI run. The ZIP is created only after lint, tests, build, and packaging succeed.
+2. In File Manager, create an application folder such as /home/CPANEL_USER/aloms-lms (outside public_html).
 2. Upload the release ZIP and extract it into that folder.
 3. Keep .env, storage/, source files, and node_modules/ outside public_html.
 4. Copy .env.example to .env and edit it. Set DB_CLIENT=mysql, the exact database credentials, the production URL, and two different randomly generated 64-character hexadecimal secrets.
