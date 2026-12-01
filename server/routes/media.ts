@@ -12,21 +12,26 @@ export const mediaRouter = Router();
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
-function detectImageExtension(buf: Buffer, declaredMime?: string): string | null {
+function detectImageExtension(buf: Buffer, declaredMime: string): string | null {
+  let detectedMime: string | null = null;
+  let extension: string | null = null;
+
   if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-    return 'png';
-  }
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return 'jpg';
-  }
-  if (
+    detectedMime = 'image/png';
+    extension = 'png';
+  } else if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    detectedMime = 'image/jpeg';
+    extension = 'jpg';
+  } else if (
     buf.length >= 12 &&
     buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
     buf.subarray(8, 12).toString('ascii') === 'WEBP'
   ) {
-    return 'webp';
+    detectedMime = 'image/webp';
+    extension = 'webp';
   }
-  return null;
+
+  return detectedMime === declaredMime ? extension : null;
 }
 
 mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) => {
