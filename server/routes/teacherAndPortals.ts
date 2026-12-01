@@ -730,10 +730,23 @@ portalsRouter.post(
         return;
       }
       const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const assignedBranchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !assignedBranchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const assignedBranch = !isAdmin
+        ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [assignedBranchId])
+        : undefined;
+      if (!isAdmin && !assignedBranch) {
+        res.status(403).json({ error: 'Your assigned branch could not be verified.' });
+        return;
+      }
       const settings = await getSiteSettings(db);
       const notice = {
         id: `nt-${Date.now()}`,
-        branchName: (body.branchName || 'Uttara').trim(),
+        branchName: isAdmin ? (body.branchName || 'General').trim() : assignedBranch!.name_en,
         titleBn: (body.titleBn || body.titleEn || '').trim(),
         titleEn: (body.titleEn || body.titleBn || '').trim(),
         bodyBn: (body.bodyBn || body.bodyEn || '').trim(),
