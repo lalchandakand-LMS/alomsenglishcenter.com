@@ -107,7 +107,10 @@ function TeacherTabContent({
     durationMinutes: number;
     videoUrl: string;
     notesMarkdown: string;
+    attachmentUrl: string;
+    thumbnailUrl: string;
     isFreePreview: boolean;
+    published: boolean;
     quizQuestions: Array<{
       id: string;
       question: string;
@@ -121,7 +124,10 @@ function TeacherTabContent({
     durationMinutes: 25,
     videoUrl: '',
     notesMarkdown: '',
+    attachmentUrl: '',
+    thumbnailUrl: '',
     isFreePreview: false,
+    published: true,
     quizQuestions: [],
   });
 
@@ -255,7 +261,10 @@ function TeacherTabContent({
       durationMinutes: 25,
       videoUrl: '',
       notesMarkdown: '',
+      attachmentUrl: '',
+      thumbnailUrl: '',
       isFreePreview: false,
+      published: true,
       quizQuestions: [],
     });
   };
@@ -613,6 +622,8 @@ function TeacherTabContent({
               onChange={(e) => setLessonForm({ ...lessonForm, notesMarkdown: e.target.value })}
               className={`w-full p-2.5 rounded-lg border ${inputCls}`}
             />
+            <input type="url" placeholder="Notes / PDF attachment URL" value={lessonForm.attachmentUrl} onChange={(e) => setLessonForm({ ...lessonForm, attachmentUrl: e.target.value })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+            <input type="url" placeholder="Lecture thumbnail image URL" value={lessonForm.thumbnailUrl} onChange={(e) => setLessonForm({ ...lessonForm, thumbnailUrl: e.target.value })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
 
             <div className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
               <div className="flex items-center justify-between">
@@ -729,6 +740,10 @@ function TeacherTabContent({
               />
               <span>Mark as Free Preview Lesson</span>
             </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={lessonForm.published} onChange={(e) => setLessonForm({ ...lessonForm, published: e.target.checked })} />
+              <span>Publish lecture for students (off = Draft)</span>
+            </label>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
               <Plus className="w-4 h-4" />
               <span>{editingLessonId ? 'Update Lesson' : 'Add Lesson'}</span>
@@ -737,11 +752,11 @@ function TeacherTabContent({
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Syllabus Lessons ({filteredLessons.length})</h2>
-            {filteredLessons.map((l) => (
+            {filteredLessons.map((l, index) => (
               <div key={l.id} className={`rounded-xl p-3 flex items-center justify-between gap-2 text-xs ${subPanelCls}`}>
                 <div>
                   <p className="font-bold">{l.title}</p>
-                  <p className={mutedText}>{l.moduleTitle} · {l.type} · {l.durationLabel}</p>
+                  <p className={mutedText}>{l.moduleTitle} · {l.type} · {l.durationLabel} · {l.published === false ? 'Draft' : 'Published'}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -754,7 +769,10 @@ function TeacherTabContent({
                         durationMinutes: l.durationMinutes,
                         videoUrl: l.videoUrl || '',
                         notesMarkdown: l.notesMarkdown || '',
+                        attachmentUrl: l.attachmentUrl || '',
+                        thumbnailUrl: l.thumbnailUrl || '',
                         isFreePreview: Boolean(l.isFreePreview),
+                        published: l.published !== false,
                         quizQuestions: (l.quizQuestions || []).map((qq) => ({
                           id: qq.id,
                           question: qq.question,
