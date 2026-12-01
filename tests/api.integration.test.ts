@@ -171,6 +171,46 @@ test('2. Student self-registration enforces student role and rejects privileged 
   assert.equal(updatesDenied.status, 403);
 });
 
+test('2a. Media uploads reject declared MIME types that do not match the image signature', async () => {
+  const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
+
+  const mismatch = await apiJson<{ error: string }>('/api/media/upload', {
+    method: 'POST',
+    token: studentToken,
+    body: {
+      folder: 'avatars',
+      filename: 'mismatched-image.jpg',
+      dataUrl: `data:image/jpeg;base64,${pngData}`,
+    },
+  });
+  assert.equal(mismatch.status, 400);
+  assert.match(mismatch.data.error, /unsupported or invalid image binary/i);
+
+  const forbiddenFolder = await apiJson<{ error: string }>('/api/media/upload', {
+    method: 'POST',
+    token: studentToken,
+    body: {
+      folder: 'carousel',
+      filename: 'student-site-banner.png',
+      dataUrl: `data:image/png;base64,${pngData}`,
+    },
+  });
+  assert.equal(forbiddenFolder.status, 403);
+
+  const validAvatar = await apiJson<{ url: string; asset: { folder: string } }>('/api/media/upload', {
+    method: 'POST',
+    token: studentToken,
+    body: {
+      folder: 'avatars',
+      filename: 'student-avatar.png',
+      dataUrl: `data:image/png;base64,${pngData}`,
+    },
+  });
+  assert.equal(validAvatar.status, 201);
+  assert.equal(validAvatar.data.asset.folder, 'avatars');
+  uploadedFilenames.push(path.basename(validAvatar.data.url));
+});
+
 test('3. Server-authoritative checkout rejects price/discount tampering and calculates ALOM20 accurately', async () => {
   const quoteRes = await apiJson<{
     quote: { originalPriceBdt: number; discountPercent: number; payableBdt: number };
