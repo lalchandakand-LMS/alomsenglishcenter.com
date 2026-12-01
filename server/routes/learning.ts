@@ -236,13 +236,36 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
       return;
     }
 
-    const totalLessonsRow = await db.get<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM lessons WHERE course_id = ?',
+    // The submitted lesson must belong to the course being tracked.
+    const lessonRow = await db.get<{ id: string }>(
+      'SELECT id FROM lessons WHERE id = ? AND course_id = ?',
+      [lessonId, courseId]
+    );
+    if (!lessonRow) {
+      res.status(404).json({ error: 'Lesson not found in this course.' });
+      return;
+    }
+
+    const courseLessons = await db.all<{ id: string }>(
+      'SELECT id FROM lessons WHERE course_id = ?',
       [courseId]
     );
-    const totalLessons = Math.max(1, Number(totalLessonsRow?.cnt ?? 1));
+    const validLessonIds = new Set(courseLessons.map((lesson) => String(lesson.id)));
+    const totalLessons = validLessonIds.size;
+    if (totalLessons === 0) {
+      res.status(409).json({ error: 'This course has no lessons available to complete.' });
+      return;
+    }
 
-    const completed: string[] = JSON.parse(String(enrRow.completed_lesson_ids_json || '[]'));
+    let parsedCompleted: unknown;
+    try {
+      parsedCompleted = JSON.parse(String(enrRow.completed_lesson_ids_json || '[]'));
+    } catch {
+      parsedCompleted = [];
+    }
+    const completed = Array.isArray(parsedCompleted)
+      ? [...new Set(parsedCompleted.filter((id): id is string => typeof id === 'string' && validLessonIds.has(id)))]
+      : [];
     if (!completed.includes(lessonId)) completed.push(lessonId);
 
     const progressPercent = Math.min(100, Math.round((completed.length / totalLessons) * 100));

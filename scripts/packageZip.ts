@@ -5,24 +5,26 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(__dirname, '..');
-const outZip = path.resolve(projectDir, '..', 'aloms-english-center-lms.zip');
+const releaseDir = path.join(projectDir, 'release');
+const outZip = path.join(releaseDir, 'aloms-english-center-lms.zip');
 
 const pythonScript = `
 import os, zipfile
 
 src_dir = ${JSON.stringify(projectDir)}
 out_zip = ${JSON.stringify(outZip)}
-skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server'}
+skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server', 'release'}
 skip_files = {'.env'}
 
+os.makedirs(os.path.dirname(out_zip), exist_ok=True)
 with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
     for root, dirs, files in os.walk(src_dir):
         dirs[:] = [d for d in dirs if d not in skip_dirs]
         rel_root = os.path.relpath(root, src_dir)
         for fname in files:
-            if fname in skip_files or fname.endswith('.sqlite') or fname.endswith('.sqlite-wal') or fname.endswith('.sqlite-shm'):
+            if fname in skip_files or fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm')):
                 continue
-            if fname.startswith('.session_secret') or fname.startswith('.update_signing_secret'):
+            if fname.startswith(('.session_secret', '.update_signing_secret')):
                 continue
             if rel_root.startswith('storage') and ('backups' in rel_root or 'uploads' in rel_root):
                 if fname != '.gitkeep':

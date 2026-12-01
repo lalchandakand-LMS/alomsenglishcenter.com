@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { ENV } from '../config/env.js';
 import { getDb, runMigrations } from '../db/adapter.js';
 import { seedDatabase } from '../db/seed.js';
 import { issueAdminPinGrant, setSessionCookie, signSessionToken } from '../middleware/auth.js';
@@ -25,11 +26,7 @@ installerRouter.get('/status', async (_req, res) => {
         // ignore
       }
     }
-    res.json({
-      needsSetup: !admin,
-      dbClient: db.client,
-      brandName,
-    });
+    res.json({ needsSetup: !admin, dbClient: db.client, brandName });
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Unable to check installer status.',
@@ -58,7 +55,6 @@ installerRouter.post('/complete', async (req, res) => {
       adminPin?: string;
       includeSampleCatalog?: boolean;
     };
-
     const email = (body.adminEmail || '').trim().toLowerCase();
     const password = body.adminPassword || '';
     const pin = (body.adminPin || '').trim();
@@ -68,8 +64,8 @@ installerRouter.post('/complete', async (req, res) => {
       res.status(400).json({ error: 'Please provide a valid Super Admin email address.' });
       return;
     }
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Super Admin password must be at least 8 characters.' });
+    if (password.length < 14) {
+      res.status(400).json({ error: 'Super Admin password must be at least 14 characters.' });
       return;
     }
     if (!/^\d{6,12}$/.test(pin)) {
@@ -85,6 +81,25 @@ installerRouter.post('/complete', async (req, res) => {
       brandName,
       includeSampleCatalog: body.includeSampleCatalog !== false,
     });
+
+    // Keep starter catalog content if requested, but never leave predictable demo
+    // identities and passwords enabled on a production installation.
+    if (ENV.nodeEnv === 'production') {
+      const demoEmails = [
+        'teacher@alomsenglishcenter.com',
+        'rafi.student@alomsenglishcenter.com',
+        'farhana.guardian@alomsenglishcenter.com',
+        'uttara.manager@alomsenglishcenter.com',
+      ];
+      await db.run(
+        'DELETE FROM enrollments WHERE user_id IN (SELECT uid FROM users WHERE email IN (?, ?, ?, ?))',
+        demoEmails
+      );
+      await db.run(
+        'DELETE FROM users WHERE email IN (?, ?, ?, ?)',
+        demoEmails
+      );
+    }
 
     const adminRow = await db.get<Record<string, unknown>>(
       'SELECT id, uid, email, display_name, phone, role, branch_id, active, created_at FROM users WHERE email = ?',

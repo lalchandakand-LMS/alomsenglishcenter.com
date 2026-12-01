@@ -271,6 +271,23 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(submitExam.data.attempt.passed, true);
 });
 
+test('4a. Lesson completion rejects a lesson ID that belongs to another course', async () => {
+  const foreignLesson = await db.get<{ id: string; course_id: string }>(
+    'SELECT id, course_id FROM lessons WHERE course_id <> ? LIMIT 1',
+    ['ielts-band-8-mastery']
+  );
+  if (!foreignLesson) {
+    assert.fail('Integration seed must include lessons from at least two courses.');
+  }
+  const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
+    method: 'POST',
+    token: studentToken,
+    body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
+  });
+  assert.equal(result.status, 404);
+  assert.match(result.data.error, /not found in this course/i);
+});
+
 test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG upload', async () => {
   const spoofPayload = `data:image/png;base64,${Buffer.from('<script>alert(1)</script>').toString('base64')}`;
   const spoofRes = await apiJson('/api/media/upload', {
@@ -519,6 +536,13 @@ test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attem
     },
   });
   const admin2Token = loginAdmin2.data.token;
+
+  const forbiddenElevation = await apiJson('/api/admin/users/' + secUid + '/role', {
+    method: 'PATCH',
+    token: admin2Token,
+    body: { role: 'super_admin' },
+  });
+  assert.equal(forbiddenElevation.status, 403);
 
   for (let i = 0; i < 5; i += 1) {
     const attempt = await apiJson('/api/admin/verify-pin', {
