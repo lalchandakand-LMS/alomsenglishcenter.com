@@ -102,9 +102,12 @@ function StudentTabContent({
 
   const [displayName, setDisplayName] = useState(user.displayName);
   const [phone, setPhone] = useState(user.phone || '');
-  const [branchId, setBranchId] = useState(user.branchId || 'branch-uttara');
+  const [branchId, setBranchId] = useState(user.branchId || 'camp-uttara');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((s, e) => s + e.progressPercent, 0) / enrollments.length)
@@ -120,16 +123,26 @@ function StudentTabContent({
     e.preventDefault();
     setSavingProfile(true);
     setProfileNotice(null);
+    setProfileError(null);
     try {
-      const updated = await apiClient.updateProfile({
+      const payload: Parameters<typeof apiClient.updateProfile>[0] = {
         displayName: displayName.trim(),
         phone: phone.trim(),
         branchId,
-      });
+      };
+      if (newPassword.trim()) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword.trim();
+      }
+      const updated = await apiClient.updateProfile(payload);
       onProfileUpdated(updated);
+      setCurrentPassword('');
+      setNewPassword('');
       setProfileNotice(
         lang === 'bn' ? 'প্রোফাইল সফলভাবে আপডেট হয়েছে।' : 'Student profile saved successfully.'
       );
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to save student profile.');
     } finally {
       setSavingProfile(false);
     }
@@ -519,6 +532,36 @@ function StudentTabContent({
           ))}
         </select>
       </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+        <div>
+          <label className="block font-semibold mb-1">
+            {lang === 'bn' ? 'বর্তমান পাসওয়ার্ড (পাসওয়ার্ড বদলাতে)' : 'Current Password (to change)'}
+          </label>
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="••••••••"
+            className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}
+          />
+        </div>
+        <div>
+          <label className="block font-semibold mb-1">
+            {lang === 'bn' ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)' : 'New Password (optional)'}
+          </label>
+          <input
+            type="password"
+            minLength={6}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Min 6 characters"
+            className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}
+          />
+        </div>
+      </div>
+      {profileError && (
+        <p className="text-rose-400 font-semibold">{profileError}</p>
+      )}
       {profileNotice && (
         <p className="text-emerald-400 font-semibold inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-4 h-4" />

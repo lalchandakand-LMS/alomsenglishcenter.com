@@ -125,7 +125,9 @@ export function mapDbUserToProfile(row: Record<string, unknown>): UserProfile {
     email: String(row.email),
     displayName: String(row.display_name),
     phone: row.phone ? String(row.phone) : '',
-    role: String(row.role) as UserRole,
+    // Existing installations may still contain the retired super_admin value.
+    // Normalize it at the authentication boundary so legacy accounts retain access.
+    role: (String(row.role) === 'super_admin' ? 'admin' : String(row.role)) as UserRole,
     branchId: row.branch_id ? String(row.branch_id) : '',
     active: Number(row.active ?? 1) === 1,
     createdAt: String(row.created_at),
@@ -162,6 +164,10 @@ export async function attachUser(
       [payload.uid]
     );
     if (row) {
+      if (String(row.role) === 'super_admin') {
+        await getDb().run("UPDATE users SET role = 'admin' WHERE uid = ?", [payload.uid]);
+        row.role = 'admin';
+      }
       req.user = mapDbUserToProfile(row);
     }
     next();
@@ -225,24 +231,41 @@ export function resetRateLimit(key: string): void {
   attemptBuckets.delete(key);
 }
 
-// One-time Admin PIN verification tokens (valid for 2 hours, bound to user uid)
-const pinSessionTokens = new Map<string, { uid: string; exp: number }>();
-
+// Stateless HMAC-SHA256 Admin PIN verification tokens (valid for 2 hours, bound to user uid, survives server restarts)
 export function issueAdminPinGrant(uid: string): string {
-  const token = crypto.randomBytes(24).toString('hex');
-  pinSessionTokens.set(token, {
-    uid,
-    exp: Date.now() + 2 * 60 * 60 * 1000,
-  });
-  return token;
+  const payload = Buffer.from(
+    JSON.stringify({ uid, exp: Date.now() + 2 * 60 * 60 * 1000 }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', ENV.sessionSecret)
+    .update(`pin:${payload}`)
+    .digest('base64url');
+  return `pin.${payload}.${sig}`;
 }
 
 export function verifyAdminPinGrant(token: string | undefined, uid: string): boolean {
-  if (!token) return false;
-  const entry = pinSessionTokens.get(token);
-  if (!entry || entry.uid !== uid || entry.exp < Date.now()) {
-    if (entry && entry.exp < Date.now()) pinSessionTokens.delete(token);
+  if (!token || !token.startsWith('pin.')) return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  const [, payload, sig] = parts;
+  if (!payload || !sig) return false;
+  const expected = crypto
+    .createHmac('sha256', ENV.sessionSecret)
+    .update(`pin:${payload}`)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     return false;
   }
-  return true;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      uid?: string;
+      exp?: number;
+    };
+    return Boolean(parsed.uid === uid && parsed.exp && parsed.exp >= Date.now());
+  } catch {
+    return false;
+  }
 }

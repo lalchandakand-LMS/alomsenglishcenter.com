@@ -26,7 +26,7 @@ export function AuthModal({
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
-  const [branchId, setBranchId] = useState(campuses[0]?.id || 'branch-uttara');
+  const [branchId, setBranchId] = useState(campuses[0]?.id || 'camp-uttara');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

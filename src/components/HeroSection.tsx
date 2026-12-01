@@ -19,7 +19,13 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { UI_COPY, type AppLanguage } from '../i18n/translations';
-import { isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
+import {
+  isSafeExternalHttpUrl,
+  isSafeImageSrc,
+  isSafeNavigationUrl,
+  normalizeHexColor,
+  resolveCdnImageUrl,
+} from '../utils/lmsLogic';
 
 interface HeroSectionProps {
   settings: SiteSettings;
@@ -192,13 +198,15 @@ export function HeroSection({
       : tracks.map((tr) => ({ ...tr, icon: undefined }));
 
   const handleSlideCta = (slide: HeroSliderItem) => {
-    if (slide.linkUrl && onNavigateLink && slide.linkUrl.startsWith('/')) {
-      onNavigateLink(slide.linkUrl);
-      return;
-    }
-    if (slide.linkUrl && /^https?:\/\//i.test(slide.linkUrl)) {
-      window.location.href = slide.linkUrl;
-      return;
+    if (slide.linkUrl && isSafeNavigationUrl(slide.linkUrl)) {
+      if (slide.linkUrl.startsWith('/') && onNavigateLink) {
+        onNavigateLink(slide.linkUrl);
+        return;
+      }
+      if (isSafeExternalHttpUrl(slide.linkUrl)) {
+        window.location.href = slide.linkUrl;
+        return;
+      }
     }
     if (slide.targetCategory) {
       onSelectCategory(slide.targetCategory);

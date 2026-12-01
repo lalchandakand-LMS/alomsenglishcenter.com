@@ -975,7 +975,7 @@ export const SEED_LESSONS_BY_COURSE: Record<string, Lesson[]> = {
       durationLabel: '18:40',
       durationMinutes: 19,
       isFreePreview: true,
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      videoUrl: '',
       notesMarkdown:
         '### Key Strategy\n1. Always read the question stem before skimming the paragraph.\n2. Circle anchor nouns (dates, names, numbers) — they cannot be paraphrased.\n3. Watch for contrast markers: **however, nevertheless, whereas, in contrast**.',
     },
@@ -1425,7 +1425,7 @@ export const SEED_ACTIVITY_LOGS: ActivityLog[] = [
   {
     id: 'log-seed-1',
     actorEmail: 'admin@alomsenglishcenter.com',
-    actorRole: 'super_admin',
+    actorRole: 'admin',
     actionType: 'SETTINGS_PUBLISHED',
     summary: 'Initialized independent Alom’s English Center LMS catalog, carousel, and 7 payment gateways.',
     createdAt: '2026-11-30T00:00:00.000Z',

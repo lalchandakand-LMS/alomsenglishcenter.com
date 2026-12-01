@@ -43,6 +43,8 @@ type BranchTab = 'overview' | 'attendance' | 'admissions' | 'notices';
 
 function BranchTabContent({
   tab,
+  searchQuery,
+  user,
   branches,
   attendance,
   admissions,
@@ -51,6 +53,8 @@ function BranchTabContent({
   lang,
 }: {
   tab: BranchTab;
+  searchQuery: string;
+  user: UserProfile;
   branches: CampusItem[];
   attendance: AttendanceRecord[];
   admissions: Array<{
@@ -69,45 +73,95 @@ function BranchTabContent({
   lang: AppLanguage;
 }) {
   const { panelCls, subPanelCls, inputCls, mutedText, heroBannerCls } = usePortalTheme();
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const q = searchQuery.trim().toLowerCase();
+  const assignedBranchName =
+    branches.find((b) => b.id === user.branchId)?.nameEn ||
+    branches[0]?.nameEn ||
+    'Uttara Main Campus';
   const [attForm, setAttForm] = useState({
-    studentName: '',
     studentEmail: '',
-    branchName: branches[0]?.nameEn || 'Uttara Main Campus',
-    courseTitle: 'IELTS Band 8.0 Mastery',
+    courseTitle: 'IELTS Academic & GT Band 8.0 Complete Mastery',
     mode: 'offline' as 'online' | 'offline',
     status: 'present' as 'present' | 'late' | 'absent',
   });
   const [noticeForm, setNoticeForm] = useState({
-    branchName: branches[0]?.nameEn || 'Uttara Main Campus',
+    branchName: assignedBranchName,
     titleEn: '',
     titleBn: '',
     bodyEn: '',
     bodyBn: '',
   });
 
+  useEffect(() => {
+    if (user.role === 'branch_manager') {
+      setNoticeForm((prev) => ({ ...prev, branchName: assignedBranchName }));
+    }
+  }, [assignedBranchName, user.role]);
+
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiClient.recordAttendance(attForm);
-    setAttForm({ ...attForm, studentName: '', studentEmail: '' });
-    setMsg('Campus attendance recorded.');
-    await onReload();
+    setMsg(null);
+    try {
+      await apiClient.recordAttendance(attForm);
+      setAttForm({ ...attForm, studentEmail: '' });
+      setMsg({ type: 'success', text: 'Attendance saved. A same-day duplicate updates the existing record.' });
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save attendance.' });
+    }
   };
 
   const handlePublishNotice = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiClient.publishBranchNotice(noticeForm);
-    setNoticeForm({ ...noticeForm, titleEn: '', titleBn: '', bodyEn: '', bodyBn: '' });
-    setMsg('Branch notice published.');
-    await onReload();
+    setMsg(null);
+    try {
+      await apiClient.publishBranchNotice({
+        ...noticeForm,
+        branchName: user.role === 'branch_manager' ? assignedBranchName : noticeForm.branchName,
+      });
+      setNoticeForm({ ...noticeForm, titleEn: '', titleBn: '', bodyEn: '', bodyBn: '' });
+      setMsg({ type: 'success', text: 'Branch notice published.' });
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to publish branch notice.' });
+    }
   };
+
+  const filteredAttendance = attendance.filter(
+    (a) =>
+      !q ||
+      a.studentName.toLowerCase().includes(q) ||
+      a.courseTitle.toLowerCase().includes(q) ||
+      a.branchName.toLowerCase().includes(q)
+  );
+  const filteredAdmissions = admissions.filter(
+    (ad) =>
+      !q ||
+      ad.studentName.toLowerCase().includes(q) ||
+      ad.txId.toLowerCase().includes(q) ||
+      ad.courseTitle.toLowerCase().includes(q)
+  );
+  const filteredNotices = notices.filter(
+    (n) =>
+      !q ||
+      n.titleEn.toLowerCase().includes(q) ||
+      n.bodyEn.toLowerCase().includes(q) ||
+      (n.branchName || '').toLowerCase().includes(q)
+  );
 
   return (
     <div className="space-y-6">
       {msg && (
-        <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" />
-          <span>{msg}</span>
+        <div
+          className={`rounded-xl px-4 py-3 text-xs font-bold flex items-center gap-2 border ${
+            msg.type === 'success'
+              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+              : 'bg-rose-500/15 border-rose-400/35 text-rose-300'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{msg.text}</span>
         </div>
       )}
 
@@ -138,13 +192,9 @@ function BranchTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Log Student Attendance</h2>
-            <input required placeholder="Student Name *" value={attForm.studentName} onChange={(e) => setAttForm({ ...attForm, studentName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <input placeholder="Student Email" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <select value={attForm.branchName} onChange={(e) => setAttForm({ ...attForm, branchName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
-              {branches.map((b) => (
-                <option key={b.id} value={b.nameEn}>{b.nameEn}</option>
-              ))}
-            </select>
+            <p className={`text-[11px] ${mutedText}`}>The student name is loaded from the registered account after email verification.</p>
+            <input required type="email" placeholder="Registered Student Email *" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <p className={`text-[11px] ${mutedText}`}>The server uses your assigned branch and checks that the student belongs to it.</p>
             <input required placeholder="Course / Batch" value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <div className="grid grid-cols-2 gap-2">
               <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
@@ -163,8 +213,8 @@ function BranchTabContent({
           </form>
 
           <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register</h2>
-            {attendance.map((a) => (
+            <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
+            {filteredAttendance.map((a) => (
               <div key={a.id} className={`rounded-xl p-3 flex items-center justify-between text-xs ${subPanelCls}`}>
                 <div>
                   <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
@@ -179,8 +229,8 @@ function BranchTabContent({
 
       {tab === 'admissions' && (
         <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
-          <h2 className="text-sm font-extrabold">Branch Admissions &amp; Fee Logs</h2>
-          {admissions.map((ad) => (
+          <h2 className="text-sm font-extrabold">Branch Admissions &amp; Fee Logs ({filteredAdmissions.length})</h2>
+          {filteredAdmissions.map((ad) => (
             <div key={ad.id} className={`rounded-xl p-3.5 flex flex-wrap items-center justify-between text-xs ${subPanelCls}`}>
               <div>
                 <p className="font-bold">{ad.studentName} — {ad.courseTitle}</p>
@@ -199,7 +249,12 @@ function BranchTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handlePublishNotice} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Publish Branch Notice</h2>
-            <select value={noticeForm.branchName} onChange={(e) => setNoticeForm({ ...noticeForm, branchName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
+            <select
+              value={noticeForm.branchName}
+              disabled={user.role === 'branch_manager'}
+              onChange={(e) => setNoticeForm({ ...noticeForm, branchName: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            >
               {branches.map((b) => (
                 <option key={b.id} value={b.nameEn}>{b.nameEn}</option>
               ))}
@@ -214,8 +269,8 @@ function BranchTabContent({
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Active Notices ({notices.length})</h2>
-            {notices.map((n) => (
+            <h2 className="text-sm font-extrabold">Active Notices ({filteredNotices.length})</h2>
+            {filteredNotices.map((n) => (
               <div key={n.id} className={`rounded-xl p-3.5 text-xs ${subPanelCls}`}>
                 <p className="text-[10px] font-mono text-amber-400">{n.branchName} · {n.dateLabel}</p>
                 <p className="font-bold mt-1">{n.titleEn}</p>
@@ -258,18 +313,24 @@ export function BranchManagerPanelView({
     createdAt: string;
   }>>([]);
   const [notices, setNotices] = useState<NonNullable<SiteSettings['notices']>>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const allowed =
-    user?.role === 'branch_manager' || user?.role === 'admin' || user?.role === 'super_admin';
+    user?.role === 'branch_manager' || user?.role === 'admin';
 
   const loadData = async () => {
     if (!allowed) return;
-    const data = await apiClient.getBranchOverview();
-    setBranches(data.branches || []);
-    setAttendance(data.attendance || []);
-    setAdmissions(data.admissions || []);
-    setNotices(data.notices || []);
-    await onRefreshBootstrap();
+    setLoadError(null);
+    try {
+      const data = await apiClient.getBranchOverview();
+      setBranches(data.branches || []);
+      setAttendance(data.attendance || []);
+      setAdmissions(data.admissions || []);
+      setNotices(data.notices || []);
+      await onRefreshBootstrap();
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load Branch Portal data.');
+    }
   };
 
   useEffect(() => {
@@ -338,8 +399,15 @@ export function BranchManagerPanelView({
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
     >
+      {loadError && (
+        <div className="mb-4 rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs font-bold text-rose-300">
+          {loadError}
+        </div>
+      )}
       <BranchTabContent
         tab={activeTab}
+        searchQuery={searchQuery}
+        user={user}
         branches={branches}
         attendance={attendance}
         admissions={admissions}

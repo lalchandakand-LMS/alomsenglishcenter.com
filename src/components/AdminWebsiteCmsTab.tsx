@@ -19,8 +19,12 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   CampusItem,
   CarouselAnimationType,
+  CategoryDefinition,
   HeroSliderItem,
+  PaymentGatewayOption,
   SiteSettings,
+  TeacherProfile,
+  TestimonialItem,
 } from '../types/lms';
 import {
   COURSE_CATEGORIES,
@@ -40,7 +44,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
+type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
 
 const THEME_PRESETS: Array<{
   label: string;
@@ -351,6 +355,7 @@ export function AdminWebsiteCmsTab({
         <div className="flex flex-wrap gap-2">
           {(
             [
+              { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
@@ -385,6 +390,55 @@ export function AdminWebsiteCmsTab({
           <span>{saving ? 'Saving CMS...' : 'Publish All CMS Changes'}</span>
         </button>
       </div>
+
+      {cmsTab === 'homepage' && (
+        <div className="space-y-5" data-testid="admin-homepage-section-manager">
+          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-base font-extrabold">Homepage Section Visibility</h3>
+            <p className={`text-xs ${mutedText}`}>Turn homepage sections on or off without deleting their content. Hidden sections can be enabled again at any time.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                ['branches', 'Offline Branches & Programs'],
+                ['catalog', 'Course Catalog'],
+                ['online', 'Online Learning Benefits'],
+                ['offline', 'Offline Campus Experience'],
+                ['resources', 'Study Resources'],
+                ['teachers', 'Faculty & Teachers'],
+                ['stats', 'Impact Statistics'],
+                ['testimonials', 'Student Testimonials'],
+                ['notices', 'Notice Board'],
+                ['admission', 'Admission Banner & PWA Install'],
+                ['footer', 'Website Footer'],
+              ] as const).map(([key, label]) => {
+                const visible = draft.homeSectionVisibility?.[key] !== false;
+                return (
+                  <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${subPanelCls}`}>
+                    <span className="font-semibold">{label}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className={visible ? 'text-emerald-400' : 'text-slate-400'}>{visible ? 'Visible' : 'Hidden'}</span>
+                      <input
+                        type="checkbox"
+                        checked={visible}
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          homeSectionVisibility: { ...(prev.homeSectionVisibility || {}), [key]: e.target.checked },
+                        }))}
+                        className="w-4 h-4 accent-emerald-500"
+                      />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex justify-end pt-2">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Homepage Visibility'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
       {cmsTab === 'carousel' && (
@@ -814,6 +868,59 @@ export function AdminWebsiteCmsTab({
                 className={`w-full p-2.5 rounded-lg border ${inputCls}`}
               />
             </div>
+            <div>
+              <label className="block font-semibold mb-1">Hero Explore CTA (EN)</label>
+              <input
+                value={draft.heroExploreCtaEn || ''}
+                onChange={(e) => setDraft({ ...draft, heroExploreCtaEn: e.target.value })}
+                placeholder="Explore Courses"
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Hero Explore CTA (BN)</label>
+              <input
+                value={draft.heroExploreCtaBn || ''}
+                onChange={(e) => setDraft({ ...draft, heroExploreCtaBn: e.target.value })}
+                placeholder="কোর্সগুলো দেখুন"
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+          </div>
+
+          <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
+            <div className="flex items-center justify-between">
+              <span className="font-bold">Floating Quick-Enroll CTA</span>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.floatingEnrollActive !== false}
+                  onChange={(e) => setDraft({ ...draft, floatingEnrollActive: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-500"
+                />
+                <span>Active</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Floating Button Label (EN)</label>
+                <input
+                  value={draft.floatingEnrollEn || ''}
+                  onChange={(e) => setDraft({ ...draft, floatingEnrollEn: e.target.value })}
+                  placeholder="Quick Enroll"
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Floating Button Label (BN)</label>
+                <input
+                  value={draft.floatingEnrollBn || ''}
+                  onChange={(e) => setDraft({ ...draft, floatingEnrollBn: e.target.value })}
+                  placeholder="দ্রুত ভর্তি হোন"
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+            </div>
           </div>
 
           <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
@@ -1122,11 +1229,188 @@ export function AdminWebsiteCmsTab({
       {/* SUBTAB 4: CATEGORIES, FACULTY & FAQ */}
       {cmsTab === 'catalog_faculty' && (
         <div className="space-y-6 text-xs">
+          {/* Course Categories CRUD */}
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Course Categories</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextCat: CategoryDefinition = {
+                    id: `cat-${Date.now()}`,
+                    slug: 'New Category',
+                    nameBn: 'নতুন ক্যাটাগরি',
+                    nameEn: 'New Category',
+                    badge: 'NEW',
+                    icon: 'BookOpen',
+                    colorFrom: '#1CAB55',
+                    colorTo: '#059669',
+                    active: true,
+                    order: (draft.categories || []).length + 1,
+                  };
+                  setDraft({ ...draft, categories: [...(draft.categories || []), nextCat] });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Category</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(draft.categories || []).map((cat) => (
+                <div key={cat.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{cat.nameEn || cat.slug}</span>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cat.active !== false}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              categories: (draft.categories || []).map((x) =>
+                                x.id === cat.id ? { ...x, active: e.target.checked } : x
+                              ),
+                            })
+                          }
+                          className="accent-emerald-500"
+                        />
+                        <span>Active</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            categories: (draft.categories || []).filter((x) => x.id !== cat.id),
+                          })
+                        }
+                        className="text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={cat.slug}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          categories: (draft.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, slug: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Category Slug"
+                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
+                    />
+                    <input
+                      value={cat.badge}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          categories: (draft.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, badge: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Badge (e.g. IELTS)"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={cat.nameEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          categories: (draft.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, nameEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Name EN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={cat.nameBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          categories: (draft.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, nameBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Name BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextTeacher: TeacherProfile = {
+                    id: `teacher-${Date.now()}`,
+                    name: 'New Instructor',
+                    title: 'Senior English & IELTS Faculty',
+                    specialty: 'IELTS & Spoken',
+                    imageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
+                    studentsCount: 250,
+                    rating: 4.9,
+                    active: true,
+                  };
+                  setDraft({ ...draft, teachers: [...(draft.teachers || []), nextTeacher] });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Mentor</span>
+              </button>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {(draft.teachers || []).map((t) => (
                 <div key={t.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{t.name}</span>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={t.active !== false}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              teachers: (draft.teachers || []).map((x) =>
+                                x.id === t.id ? { ...x, active: e.target.checked } : x
+                              ),
+                            })
+                          }
+                          className="accent-emerald-500"
+                        />
+                        <span>Active</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            teachers: (draft.teachers || []).filter((x) => x.id !== t.id),
+                          })
+                        }
+                        className="text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       value={t.name}
@@ -1167,6 +1451,36 @@ export function AdminWebsiteCmsTab({
                       placeholder="Designation / Bio"
                       className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
                     />
+                    <input
+                      type="number"
+                      value={t.studentsCount}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          teachers: (draft.teachers || []).map((x) =>
+                            x.id === t.id ? { ...x, studentsCount: Number(e.target.value || 0) } : x
+                          ),
+                        })
+                      }
+                      placeholder="Students"
+                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      max={5}
+                      value={t.rating}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          teachers: (draft.teachers || []).map((x) =>
+                            x.id === t.id ? { ...x, rating: Number(e.target.value || 4.9) } : x
+                          ),
+                        })
+                      }
+                      placeholder="Rating"
+                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
+                    />
                   </div>
                   <ImagePickerField
                     label="Instructor Portrait"
@@ -1182,6 +1496,266 @@ export function AdminWebsiteCmsTab({
                     isDark={isDark}
                     folder="faculty"
                   />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Testimonials CRUD */}
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Student &amp; Parent Testimonials</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextItem: TestimonialItem = {
+                    id: `testi-${Date.now()}`,
+                    nameEn: 'Student Name',
+                    nameBn: 'শিক্ষার্থীর নাম',
+                    roleEn: 'IELTS Band 8.0 Achiever',
+                    roleBn: 'IELTS ব্যান্ড ৮.০ অর্জনকারী',
+                    quoteEn: 'Focused feedback and mock tests helped me improve quickly.',
+                    quoteBn: 'নিয়মিত মক টেস্ট ও মেন্টর ফিডব্যাক আমাকে দ্রুত উন্নতিতে সাহায্য করেছে।',
+                  };
+                  setDraft({ ...draft, testimonials: [...(draft.testimonials || []), nextItem] });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Testimonial</span>
+              </button>
+            </div>
+            <div className="space-y-3">
+              {(draft.testimonials || []).map((item) => (
+                <div key={item.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{item.nameEn}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).filter((x) => x.id !== item.id),
+                        })
+                      }
+                      className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={item.nameEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, nameEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Name EN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={item.nameBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, nameBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Name BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={item.roleEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, roleEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Role / Achievement EN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={item.roleBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, roleBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Role / Achievement BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <textarea
+                      rows={2}
+                      value={item.quoteEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, quoteEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Quote EN"
+                      className={`p-2 rounded border ${inputCls}`}
+                    />
+                    <textarea
+                      rows={2}
+                      value={item.quoteBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, quoteBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Quote BN"
+                      className={`p-2 rounded border ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Payment Gateways CRUD */}
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Payment Gateways &amp; Accounts</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextGw: PaymentGatewayOption = {
+                    id: `gw-${Date.now()}`,
+                    label: 'New Gateway',
+                    enabled: true,
+                    accountInfo: '01700-000000',
+                    instructionsEn: 'Send fee and submit transaction ID.',
+                    instructionsBn: 'ফি পাঠিয়ে ট্রানজেকশন আইডি সাবমিট করুন।',
+                  };
+                  setDraft({ ...draft, paymentGateways: [...(draft.paymentGateways || []), nextGw] });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Gateway</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(draft.paymentGateways || []).map((gw) => (
+                <div key={gw.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{gw.label}</span>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={gw.enabled !== false}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              paymentGateways: (draft.paymentGateways || []).map((x) =>
+                                x.id === gw.id ? { ...x, enabled: e.target.checked } : x
+                              ),
+                            })
+                          }
+                          className="accent-emerald-500"
+                        />
+                        <span>Enabled</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            paymentGateways: (draft.paymentGateways || []).filter((x) => x.id !== gw.id),
+                          })
+                        }
+                        className="text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={gw.id}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          paymentGateways: (draft.paymentGateways || []).map((x) =>
+                            x.id === gw.id ? { ...x, id: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Gateway Key (e.g. bkash)"
+                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
+                    />
+                    <input
+                      value={gw.label}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          paymentGateways: (draft.paymentGateways || []).map((x) =>
+                            x.id === gw.id ? { ...x, label: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Label"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={gw.accountInfo}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          paymentGateways: (draft.paymentGateways || []).map((x) =>
+                            x.id === gw.id ? { ...x, accountInfo: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Account / Number"
+                      className={`h-8 px-2.5 rounded border col-span-2 font-mono ${inputCls}`}
+                    />
+                    <input
+                      value={gw.instructionsEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          paymentGateways: (draft.paymentGateways || []).map((x) =>
+                            x.id === gw.id ? { ...x, instructionsEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Instructions EN"
+                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
+                    />
+                    <input
+                      value={gw.instructionsBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          paymentGateways: (draft.paymentGateways || []).map((x) =>
+                            x.id === gw.id ? { ...x, instructionsBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Instructions BN"
+                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -1363,6 +1937,93 @@ export function AdminWebsiteCmsTab({
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, fbPixelId: e.target.value } })}
                   placeholder="123456789012345"
                   className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Canonical Site URL</label>
+                <input
+                  value={seo.canonicalUrl}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, canonicalUrl: e.target.value } })}
+                  placeholder="https://alomsenglishcenter.com"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Google Tag Manager ID (GTM-XXXXXX)</label>
+                <input
+                  value={seo.gtmContainerId}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, gtmContainerId: e.target.value } })}
+                  placeholder="GTM-XXXXXXX"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Hotjar Site ID</label>
+                <input
+                  value={seo.hotjarSiteId}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, hotjarSiteId: e.target.value } })}
+                  placeholder="1234567"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Cloudflare Web Analytics Beacon Token</label>
+                <input
+                  value={seo.cloudflareBeaconToken}
+                  onChange={(e) =>
+                    setDraft({ ...draft, seoMeta: { ...seo, cloudflareBeaconToken: e.target.value } })
+                  }
+                  placeholder="32-char hex token"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Google Ads Conversion ID</label>
+                <input
+                  value={seo.googleConversionId}
+                  onChange={(e) =>
+                    setDraft({ ...draft, seoMeta: { ...seo, googleConversionId: e.target.value } })
+                  }
+                  placeholder="AW-XXXXXXXXX"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Google Ads Conversion Label</label>
+                <input
+                  value={seo.googleConversionLabel}
+                  onChange={(e) =>
+                    setDraft({ ...draft, seoMeta: { ...seo, googleConversionLabel: e.target.value } })
+                  }
+                  placeholder="ConversionLabel"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Mixpanel Project Token</label>
+                <input
+                  value={seo.mixpanelToken}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, mixpanelToken: e.target.value } })}
+                  placeholder="Mixpanel token"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Schema.org Organization Phone</label>
+                <input
+                  value={seo.schemaOrgPhone}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPhone: e.target.value } })}
+                  placeholder="+8801711-000000"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Schema.org Head Office Address</label>
+                <input
+                  value={seo.schemaOrgAddress}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddress: e.target.value } })}
+                  placeholder="House 14, Road 11, Sector 6, Uttara, Dhaka"
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
               </div>
             </div>

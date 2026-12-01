@@ -8,7 +8,9 @@ import {
   filterCourses,
   getAcademicTimelineSteps,
   gradeQuiz,
+  isSafeExternalHttpUrl,
   isSafeImageSrc,
+  isSafeNavigationUrl,
   reorderCarouselSlides,
   validateAnalyticsStack,
   validateCourseDraft,
@@ -277,3 +279,18 @@ test('filterCourses, computeAdminAnalytics, and computePaymentSummary aggregate 
   assert.equal(summary.verifiedCount, 1);
   assert.equal(summary.pendingCount, 1);
 });
+
+test('isSafeNavigationUrl and isSafeExternalHttpUrl reject dangerous schemes', () => {
+  assert.equal(isSafeNavigationUrl('/?view=landing-english'), true);
+  assert.equal(isSafeNavigationUrl('#catalog'), true);
+  assert.equal(isSafeNavigationUrl('https://alomsenglishcenter.com/ielts'), true);
+  assert.equal(isSafeNavigationUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeNavigationUrl('data:text/html,<script>1</script>'), false);
+  assert.equal(isSafeNavigationUrl('//evil.example.com'), false);
+
+  assert.equal(isSafeExternalHttpUrl('https://meet.google.com/abc-defg-hij'), true);
+  assert.equal(isSafeExternalHttpUrl('http://localhost:3000/test'), true);
+  assert.equal(isSafeExternalHttpUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeExternalHttpUrl('/relative/only'), false);
+});
+

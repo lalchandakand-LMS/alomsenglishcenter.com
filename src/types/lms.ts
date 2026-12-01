@@ -19,7 +19,6 @@ export type StudyResourceTab =
   | 'Kids Worksheets';
 
 export type UserRole =
-  | 'super_admin'
   | 'admin'
   | 'teacher'
   | 'guardian'
@@ -102,6 +101,7 @@ export interface LiveClass {
   id: string;
   title: string;
   instructorName: string;
+  instructorId?: string;
   track: string;
   branchId?: string;
   branchName?: string;
@@ -600,6 +600,7 @@ export interface SiteSettings {
     requirePinAndOtp: boolean;
     adminContactEmail: string;
   };
+  homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
   sectionCopy?: {
     centerHeadingBn: string;
     centerHeadingEn: string;

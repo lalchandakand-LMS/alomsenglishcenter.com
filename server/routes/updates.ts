@@ -15,7 +15,7 @@ import {
 
 export const updatesRouter = Router();
 
-updatesRouter.use(requireRole('super_admin', 'admin'));
+updatesRouter.use(requireRole('admin'));
 updatesRouter.use(requireAdminPin);
 
 updatesRouter.get('/status', async (_req, res) => {
@@ -95,14 +95,14 @@ updatesRouter.get('/backups/:backupId/download', async (req, res) => {
 updatesRouter.post('/backups/:backupId/restore', async (req: AuthenticatedRequest, res) => {
   try {
     const result = await restoreBackupSnapshot(req.params.backupId, req.user!.email);
-    res.json({ restored: true, ...result });
+    res.json({ restored: true, version: result.restoredVersion, ...result });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Backup restore failed.' });
   }
 });
 
-// Generate a signed release package payload for authorized Super Admins
-updatesRouter.post('/sign-package', requireRole('super_admin'), async (req, res) => {
+// Generate a signed release package payload for Admin
+updatesRouter.post('/sign-package', requireRole('admin'), async (req, res) => {
   try {
     const body = req.body as Omit<UpdatePackageManifest, 'payloadSha256' | 'signature'>;
     if (!body.version || !body.changelog || !body.payload) {
@@ -155,7 +155,7 @@ updatesRouter.post('/apply', async (req: AuthenticatedRequest, res) => {
       });
       return;
     }
-    res.status(201).json(result);
+    res.status(201).json({ ...result, newVersion: result.version });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Update failed.' });
   }

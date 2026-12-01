@@ -89,7 +89,7 @@ let createdPaymentId = '';
 let createdBackupId = '';
 let appliedReleaseId = '';
 
-test('1. First-run installer detects unconfigured DB, provisions Super Admin, and locks on repeat call', async () => {
+test('1. First-run installer detects unconfigured DB, provisions the unified Admin, and locks on repeat call', async () => {
   const statusBefore = await apiJson<{ needsSetup: boolean; dbClient: string }>('/api/installer/status');
   assert.equal(statusBefore.status, 200);
   assert.equal(statusBefore.data.needsSetup, true);
@@ -112,7 +112,7 @@ test('1. First-run installer detects unconfigured DB, provisions Super Admin, an
   });
   assert.equal(installRes.status, 201);
   assert.equal(installRes.data.installed, true);
-  assert.equal(installRes.data.user.role, 'super_admin');
+  assert.equal(installRes.data.user.role, 'admin');
   adminToken = installRes.data.token;
   adminPinToken = installRes.data.pinToken;
 
@@ -269,6 +269,173 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(submitExam.status, 201);
   assert.equal(submitExam.data.attempt.scorePercent, 100);
   assert.equal(submitExam.data.attempt.passed, true);
+});
+
+test('4a. Lesson completion rejects a lesson ID that belongs to another course', async () => {
+  const foreignLesson = await db.get<{ id: string; course_id: string }>(
+    'SELECT id, course_id FROM lessons WHERE course_id <> ? LIMIT 1',
+    ['ielts-band-8-mastery']
+  );
+  if (!foreignLesson) {
+    assert.fail('Integration seed must include lessons from at least two courses.');
+  }
+  const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
+    method: 'POST',
+    token: studentToken,
+    body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
+  });
+  assert.equal(result.status, 404);
+  assert.match(result.data.error, /not found in this course/i);
+});
+
+test('4b. Students cannot self-mark attendance; staff attendance is registered and duplicate-safe', async () => {
+  const denied = await apiJson<{ error: string }>('/api/attendance/online', {
+    method: 'POST',
+    token: studentToken,
+    body: { liveClassId: 'lc-unverified', courseTitle: 'IELTS' },
+  });
+  assert.equal(denied.status, 403);
+  assert.match(denied.data.error, /teacher or Admin/i);
+
+  const before = await db.get<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM attendance_records WHERE student_id = ?',
+    [studentUid]
+  );
+  assert.equal(Number(before?.count ?? 0), 0);
+
+  const course = await db.get<{ title: string }>(
+    'SELECT title FROM courses WHERE id = ?',
+    ['ielts-band-8-mastery']
+  );
+  assert.ok(course?.title, 'Expected the seeded IELTS course');
+
+  const sessionDate = new Date().toISOString().slice(0, 10);
+  const first = await apiJson<{ id: string; recorded: boolean; updated: boolean }>('/api/branch/attendance', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      studentEmail: 'nabila.student@example.com',
+      courseTitle: course.title,
+      sessionDate,
+      mode: 'online',
+      status: 'present',
+    },
+  });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.recorded, true);
+
+  const second = await apiJson<{ id: string; updated: boolean; status: string }>('/api/branch/attendance', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      studentEmail: 'NABILA.STUDENT@example.com',
+      courseTitle: course.title,
+      sessionDate,
+      mode: 'online',
+      status: 'late',
+    },
+  });
+  assert.equal(second.status, 200);
+  assert.equal(second.data.id, first.data.id);
+  assert.equal(second.data.updated, true);
+  assert.equal(second.data.status, 'late');
+
+  const saved = await db.get<{ count: number; status: string }>(
+    'SELECT COUNT(*) AS count, MAX(status) AS status FROM attendance_records WHERE student_id = ? AND session_date = ? AND mode = ?',
+    [studentUid, sessionDate, 'online']
+  );
+  assert.equal(Number(saved?.count ?? 0), 1);
+  assert.equal(saved?.status, 'late');
+});
+
+test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
+  const login = await apiJson<{ token: string; user: { role: string } }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'teacher@alomsenglishcenter.com', password: 'OwnerSecure!2026' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.role, 'teacher');
+
+  const course = await db.get<{ title: string; instructor_id: string }>(
+    'SELECT title, instructor_id FROM courses WHERE id = ?',
+    ['ielts-band-8-mastery']
+  );
+  assert.ok(course?.title);
+  assert.equal(course?.instructor_id, 'demo-teacher-1001');
+
+  const sessionDate = new Date().toISOString().slice(0, 10);
+  const saved = await apiJson<{ recorded: boolean; status: string }>('/api/branch/attendance', {
+    method: 'POST',
+    token: login.data.token,
+    body: {
+      studentEmail: 'rafi.student@alomsenglishcenter.com',
+      courseTitle: course.title,
+      sessionDate,
+      mode: 'offline',
+      status: 'present',
+    },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.recorded, true);
+
+  const overview = await apiJson<{
+    courses: Array<{ id: string; instructorId: string }>;
+    exams: Array<{ courseId: string }>;
+    assignments: Array<{ id: string; courseId: string }>;
+    submissions: Array<{ assignmentId: string }>;
+    attendance: Array<{ studentEmail: string; courseTitle: string }>;
+  }>('/api/teacher/overview', { token: login.data.token });
+  assert.equal(overview.status, 200);
+  assert.ok(overview.data.attendance.some((item) => item.studentEmail === 'rafi.student@alomsenglishcenter.com'));
+  const ownedCourseIds = new Set(overview.data.courses.map((item) => {
+    assert.equal(item.instructorId, 'demo-teacher-1001');
+    return item.id;
+  }));
+  assert.ok(ownedCourseIds.size > 0);
+  assert.ok(overview.data.exams.every((item) => ownedCourseIds.has(item.courseId)));
+  assert.ok(overview.data.assignments.every((item) => ownedCourseIds.has(item.courseId)));
+  assert.ok(overview.data.submissions.every((item) =>
+    overview.data.assignments.some((assignment) => assignment.id === item.assignmentId)
+  ));
+});
+
+test('4d. Guardian reports link registered accounts and calculate live attendance and exam averages', async () => {
+  const now = new Date().toISOString();
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    ['guardian-test-1', 'guardian-test-1', 'guardian@example.com', 'test-hash', 'Nabila Guardian', '', 'guardian', 'camp-uttara', now]
+  );
+  await db.run(
+    'INSERT INTO exam_attempts (id, exam_id, user_id, answers_json, score_percent, passed, earned_marks, total_marks, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['guardian-exam-attempt-1', 'exam-ielts-diagnostic-1', studentUid, '{}', 80, 1, 8, 10, now]
+  );
+  const created = await apiJson<{ id: string; guardianId: string; studentId: string }>('/api/admin/guardian-reports', {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: {
+      guardianEmail: 'guardian@example.com',
+      studentEmail: 'nabila.student@example.com',
+      reportPeriod: 'Live Student Progress',
+    },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.guardianId, 'guardian-test-1');
+  assert.equal(created.data.studentId, studentUid);
+
+  const overview = await apiJson<{ reports: Array<{ id: string; studentId: string; attendancePercent: number; examAverage: number }> }>(
+    '/api/guardian/overview',
+    { token: adminToken }
+  );
+  const report = overview.data.reports.find((item) => item.id === created.data.id);
+  assert.ok(report);
+  assert.equal(report.studentId, studentUid);
+  assert.equal(report.attendancePercent, 100);
+  const expectedExamAverage = await db.get<{ average: number | null }>(
+    'SELECT AVG(score_percent) AS average FROM exam_attempts WHERE user_id = ?',
+    [studentUid]
+  );
+  assert.equal(report.examAverage, Math.round(Number(expectedExamAverage?.average ?? 0)));
 });
 
 test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG upload', async () => {
@@ -520,6 +687,13 @@ test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attem
   });
   const admin2Token = loginAdmin2.data.token;
 
+  const forbiddenElevation = await apiJson('/api/admin/users/' + secUid + '/role', {
+    method: 'PATCH',
+    token: admin2Token,
+    body: { role: 'super_admin' },
+  });
+  assert.equal(forbiddenElevation.status, 403);
+
   for (let i = 0; i < 5; i += 1) {
     const attempt = await apiJson('/api/admin/verify-pin', {
       method: 'POST',
@@ -537,3 +711,109 @@ test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attem
   assert.equal(locked.status, 429);
   assert.ok(studentUid.length > 0);
 });
+
+test('9. Profile password guard, branch normalization, live-class booking capacity, teacher IDOR block, offline checkout & branch sync', async () => {
+  // Profile update normalizes legacy branch-uttara -> camp-uttara and rejects bad password
+  const badPw = await apiJson<{ error: string }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: studentToken,
+    body: { branchId: 'branch-uttara', currentPassword: 'WrongPassword', newPassword: 'NewPass!2026' },
+  });
+  assert.equal(badPw.status, 403);
+
+  const okProfile = await apiJson<{ user: { branchId: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: studentToken,
+    body: { branchId: 'branch-uttara', displayName: 'Nabila Rahman Verified' },
+  });
+  assert.equal(okProfile.status, 200);
+  assert.equal(okProfile.data.user.branchId, 'camp-uttara');
+
+  // Unassigned teacher cannot create exams for someone else's course (IDOR protection)
+  const rogueTeacher = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Rogue Teacher', email: 'rogue.teacher@example.com', password: 'RoguePass!2026' },
+  });
+  await apiJson(`/api/admin/users/${rogueTeacher.data.user.uid}/role`, {
+    method: 'PATCH',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: { role: 'teacher', branchId: 'camp-uttara', active: true },
+  });
+  const rogueLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'rogue.teacher@example.com', password: 'RoguePass!2026' },
+  });
+  const idorExam = await apiJson('/api/exams', {
+    method: 'POST',
+    token: rogueLogin.data.token,
+    body: { courseId: 'ielts-band-8-mastery', title: 'Unauthorized Exam', durationMinutes: 15, passMarkPercent: 60 },
+  });
+  assert.equal(idorExam.status, 403);
+
+  // Live class seat reservation + duplicate idempotency + capacity enforcement
+  const liveId = `lc-cap-${Date.now()}`;
+  const nowIso = new Date().toISOString();
+  await db.run(
+    'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
+    [liveId, '1-Seat IELTS Clinic', 'Alomgir', 'demo-teacher-1001', 'IELTS', 'camp-uttara', 'Uttara', 'Tonight 8PM', nowIso, 60, 1, 0, 'https://meet.google.com/aec-test', nowIso]
+  );
+  const firstBook = await apiJson<{ booked: boolean; alreadyBooked: boolean; seatsBooked: number }>(
+    `/api/live-classes/${liveId}/book`,
+    { method: 'POST', token: studentToken }
+  );
+  assert.equal(firstBook.status, 201);
+  assert.equal(firstBook.data.seatsBooked, 1);
+
+  const dupBook = await apiJson<{ booked: boolean; alreadyBooked: boolean }>(
+    `/api/live-classes/${liveId}/book`,
+    { method: 'POST', token: studentToken }
+  );
+  assert.equal(dupBook.status, 200);
+  assert.equal(dupBook.data.alreadyBooked, true);
+
+  const fullBook = await apiJson<{ error: string }>(`/api/live-classes/${liveId}/book`, {
+    method: 'POST',
+    token: adminToken,
+  });
+  assert.equal(fullBook.status, 409);
+
+  // Offline checkout works without a TrxID
+  const offlineRes = await apiJson<{ status: string; txReference: string }>('/api/checkout/submit', {
+    method: 'POST',
+    token: studentToken,
+    body: { courseId: 'spoken-english-fluency-pro', gateway: 'offline' },
+  });
+  assert.equal(offlineRes.status, 201);
+  assert.equal(offlineRes.data.status, 'pending');
+  assert.match(offlineRes.data.txReference, /^CASH-/);
+
+  // Admin settings PUT syncs branches table
+  const bootSettings = await apiJson<{ settings: { campuses: Array<Record<string, unknown>> } }>('/api/bootstrap');
+  const nextCampuses = [
+    ...(bootSettings.data.settings.campuses || []),
+    {
+      id: 'camp-sylhet-sync',
+      nameBn: 'সিলেট শাখা',
+      nameEn: 'Sylhet Branch',
+      addressBn: 'জিন্দাবাজার, সিলেট',
+      addressEn: 'Zindabazar, Sylhet',
+      city: 'Sylhet',
+      phone: '+8801711998877',
+      active: true,
+      suspended: false,
+    },
+  ];
+  const syncRes = await apiJson('/api/admin/settings', {
+    method: 'PUT',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: { campuses: nextCampuses },
+  });
+  assert.equal(syncRes.status, 200);
+  const syncedBranch = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [
+    'camp-sylhet-sync',
+  ]);
+  assert.equal(syncedBranch?.name_en, 'Sylhet Branch');
+});
+

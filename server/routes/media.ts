@@ -26,16 +26,10 @@ function detectImageExtension(buf: Buffer, declaredMime?: string): string | null
   ) {
     return 'webp';
   }
-  if (declaredMime === 'image/svg+xml') {
-    const text = buf.toString('utf8').trim();
-    if (text.includes('<svg') && !/<script/i.test(text) && !/on\w+\s*=/i.test(text)) {
-      return 'svg';
-    }
-  }
   return null;
 }
 
-mediaRouter.get('/library', requireRole('teacher', 'admin', 'super_admin'), async (_req, res) => {
+mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) => {
   try {
     const settings = await getSiteSettings();
     res.json({ assets: settings.mediaLibrary || [] });
@@ -44,7 +38,7 @@ mediaRouter.get('/library', requireRole('teacher', 'admin', 'super_admin'), asyn
   }
 });
 
-mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), async (req: AuthenticatedRequest, res) => {
+mediaRouter.post('/upload', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
       dataUrl?: string;
@@ -56,12 +50,16 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
     if (!match) {
       res.status(400).json({
-        error: 'Invalid image payload. Expected PNG, JPEG, WEBP, or clean SVG data URI.',
+        error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.',
       });
       return;
     }
 
     const declaredMime = match[1].toLowerCase();
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(declaredMime)) {
+      res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
+      return;
+    }
     const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
     if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
@@ -71,7 +69,7 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
     const ext = detectImageExtension(buffer, declaredMime);
     if (!ext) {
       res.status(400).json({
-        error: 'Rejected unsupported or invalid image binary. Only PNG, JPG, WEBP, or clean SVG allowed.',
+        error: 'Rejected unsupported or invalid image binary. Only PNG, JPG, or WEBP allowed.',
       });
       return;
     }
@@ -115,7 +113,7 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
   }
 });
 
-mediaRouter.delete('/:filename', requireRole('admin', 'super_admin'), async (req, res) => {
+mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename || '');
     if (!safeName || safeName.includes('..')) {

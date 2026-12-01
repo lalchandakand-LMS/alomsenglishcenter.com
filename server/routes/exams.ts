@@ -8,7 +8,6 @@ export const examsRouter = Router();
 function isStaff(req: AuthenticatedRequest): boolean {
   return (
     req.user?.role === 'admin' ||
-    req.user?.role === 'super_admin' ||
     req.user?.role === 'teacher'
   );
 }
@@ -240,10 +239,31 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
   }
 });
 
+async function ensureTeacherOwnsCourse(
+  req: AuthenticatedRequest,
+  res: { status: (code: number) => { json: (body: unknown) => void } },
+  courseId: string
+): Promise<boolean> {
+  const db = getDb();
+  const course = await db.get<{ instructor_id: string }>(
+    'SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0',
+    [courseId]
+  );
+  if (!course) {
+    res.status(404).json({ error: 'Course not found.' });
+    return false;
+  }
+  if (req.user?.role === 'teacher' && course.instructor_id !== req.user.uid) {
+    res.status(403).json({ error: 'Teachers can only manage assessments for their assigned courses.' });
+    return false;
+  }
+  return true;
+}
+
 // Teacher/Admin exam CRUD
 examsRouter.post(
   '/exams',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -269,6 +289,8 @@ examsRouter.post(
         res.status(400).json({ error: 'courseId and exam title (min 3 chars) are required.' });
         return;
       }
+
+      if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
 
       const db = getDb();
       const examId = `exm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
@@ -320,16 +342,20 @@ examsRouter.post(
 
 examsRouter.patch(
   '/exams/:examId/toggle',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const { examId } = req.params;
       const db = getDb();
-      const row = await db.get<{ active: number }>('SELECT active FROM exams WHERE id = ?', [examId]);
+      const row = await db.get<{ active: number; course_id: string }>(
+        'SELECT active, course_id FROM exams WHERE id = ?',
+        [examId]
+      );
       if (!row) {
         res.status(404).json({ error: 'Exam not found.' });
         return;
       }
+      if (!(await ensureTeacherOwnsCourse(req, res, row.course_id))) return;
       const next = Number(row.active) === 1 ? 0 : 1;
       await db.run('UPDATE exams SET active = ? WHERE id = ?', [next, examId]);
       res.json({ id: examId, active: next === 1 });
@@ -341,8 +367,8 @@ examsRouter.patch(
 
 examsRouter.post(
   '/exams/:examId/questions',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const { examId } = req.params;
       const body = req.body as {
@@ -357,6 +383,15 @@ examsRouter.post(
         return;
       }
       const db = getDb();
+      const examRow = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [
+        examId,
+      ]);
+      if (!examRow) {
+        res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await ensureTeacherOwnsCourse(req, res, examRow.course_id))) return;
+
       const countRow = await db.get<{ cnt: number }>(
         'SELECT COUNT(*) AS cnt FROM exam_questions WHERE exam_id = ?',
         [examId]
@@ -464,11 +499,17 @@ examsRouter.post('/assignments/:assignmentId/submit', requireAuth, async (req: A
       return;
     }
 
+    const attachmentUrl = (body.attachmentUrl || '').trim();
+    if (attachmentUrl && !/^(\/(?!\/)|https?:\/\/)/i.test(attachmentUrl)) {
+      res.status(400).json({ error: 'Attachment URL must start with https://, http://, or /' });
+      return;
+    }
+
     const id = `sub-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const now = new Date().toISOString();
     await db.run(
       'INSERT INTO assignment_submissions (id, assignment_id, user_id, submission_text, attachment_url, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [id, assignmentId, user.uid, text, (body.attachmentUrl || '').trim(), 'submitted', now]
+      [id, assignmentId, user.uid, text, attachmentUrl, 'submitted', now]
     );
 
     res.status(201).json({ id, assignmentId, status: 'submitted', submittedAt: now });
@@ -479,7 +520,7 @@ examsRouter.post('/assignments/:assignmentId/submit', requireAuth, async (req: A
 
 examsRouter.post(
   '/assignments',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -493,6 +534,8 @@ examsRouter.post(
         res.status(400).json({ error: 'courseId, title, and instructions are required.' });
         return;
       }
+      if (!(await ensureTeacherOwnsCourse(req, res, body.courseId.trim()))) return;
+
       const id = `asg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
       await getDb().run(
@@ -517,26 +560,36 @@ examsRouter.post(
 
 examsRouter.patch(
   '/submissions/:submissionId/grade',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const { submissionId } = req.params;
       const body = req.body as { grade?: number; feedback?: string };
       const grade = Number(body.grade ?? 0);
-      if (Number.isNaN(grade) || grade < 0 || grade > 1000) {
+      if (!Number.isFinite(grade) || grade < 0 || grade > 1000) {
         res.status(400).json({ error: 'Invalid numeric grade.' });
         return;
       }
-      const now = new Date().toISOString();
+
       const db = getDb();
-      const info = await db.run(
-        "UPDATE assignment_submissions SET grade = ?, feedback = ?, status = 'graded', graded_at = ? WHERE id = ?",
-        [grade, (body.feedback || '').trim(), now, submissionId]
+      const subRow = await db.get<{ course_id: string }>(
+        `SELECT a.course_id
+         FROM assignment_submissions s
+         INNER JOIN assignments a ON s.assignment_id = a.id
+         WHERE s.id = ?`,
+        [submissionId]
       );
-      if (info.changes === 0) {
+      if (!subRow) {
         res.status(404).json({ error: 'Submission not found.' });
         return;
       }
+      if (!(await ensureTeacherOwnsCourse(req, res, subRow.course_id))) return;
+
+      const now = new Date().toISOString();
+      await db.run(
+        "UPDATE assignment_submissions SET grade = ?, feedback = ?, status = 'graded', graded_at = ? WHERE id = ?",
+        [grade, (body.feedback || '').trim(), now, submissionId]
+      );
       res.json({ id: submissionId, grade, status: 'graded', gradedAt: now });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to grade submission.' });

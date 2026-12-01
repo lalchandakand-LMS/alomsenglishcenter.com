@@ -28,6 +28,7 @@ import type {
   AppView,
   AttendanceRecord,
   BranchManagerProfile,
+  CampusItem,
   Certificate,
   Coupon,
   Course,
@@ -121,7 +122,7 @@ export function AdminDashboardView({
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
-  const isAdminUser = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'));
+  const isAdminUser = Boolean(user && user.role === 'admin');
 
   const loadOverview = useCallback(async () => {
     if (!isAdminUser) {
@@ -399,6 +400,7 @@ export function AdminDashboardView({
           enrollments={enrollments}
           logs={logs}
           branchManagers={branchManagers}
+          campuses={cmsDraft.campuses || []}
           guardianReports={guardianReports}
           certificates={certificates}
           onReload={async () => {
@@ -423,6 +425,7 @@ function AdminOperationsPanels({
   enrollments,
   logs,
   branchManagers,
+  campuses,
   guardianReports,
   certificates,
   onReload,
@@ -438,6 +441,7 @@ function AdminOperationsPanels({
   enrollments: Enrollment[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
+  campuses: CampusItem[];
   guardianReports: GuardianReport[];
   certificates: Certificate[];
   onReload: () => Promise<void>;
@@ -487,11 +491,8 @@ function AdminOperationsPanels({
   // Guardian Report Form
   const [grForm, setGrForm] = useState({
     guardianEmail: '',
-    studentName: '',
-    branchName: 'Uttara Campus',
-    reportPeriod: 'Monthly Report',
-    attendancePercent: 95,
-    examAverage: 88,
+    studentEmail: '',
+    reportPeriod: 'Live Student Progress',
     summaryNote: '',
   });
 
@@ -762,9 +763,13 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
-                      onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
-                      await onReload();
+                      try {
+                        await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
+                        onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to update course.');
+                      }
                     }}
                     className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold cursor-pointer"
                   >
@@ -840,9 +845,13 @@ function AdminOperationsPanels({
                     type="button"
                     data-testid={`verify-payment-${p.id}`}
                     onClick={async () => {
-                      await apiClient.verifyPayment(p.id, 'verified');
-                      onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
-                      await onReload();
+                      try {
+                        await apiClient.verifyPayment(p.id, 'verified');
+                        onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to verify payment.');
+                      }
                     }}
                     className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer inline-flex items-center gap-1"
                   >
@@ -854,9 +863,13 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiClient.verifyPayment(p.id, 'rejected');
-                      onNotify(`Payment ${p.txId} marked rejected.`);
-                      await onReload();
+                      try {
+                        await apiClient.verifyPayment(p.id, 'rejected');
+                        onNotify(`Payment ${p.txId} marked rejected.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to reject payment.');
+                      }
                     }}
                     className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer inline-flex items-center gap-1"
                   >
@@ -940,9 +953,13 @@ function AdminOperationsPanels({
                   type="button"
                   onClick={async () => {
                     const nextStatus = enr.status === 'suspended' ? 'active' : 'suspended';
-                    await apiClient.updateEnrollmentStatus(enr.id, nextStatus);
-                    onNotify(`Enrollment ${enr.id} updated to ${nextStatus}.`);
-                    await onReload();
+                    try {
+                      await apiClient.updateEnrollmentStatus(enr.id, nextStatus);
+                      onNotify(`Enrollment ${enr.id} updated to ${nextStatus}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
+                    }
                   }}
                   className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
                 >
@@ -1028,9 +1045,13 @@ function AdminOperationsPanels({
               <button
                 type="button"
                 onClick={async () => {
-                  await apiClient.deleteCoupon(cpn.id);
-                  onNotify(`Deleted coupon ${cpn.code}.`);
-                  await onReload();
+                  try {
+                    await apiClient.deleteCoupon(cpn.id);
+                    onNotify(`Deleted coupon ${cpn.code}.`);
+                    await onReload();
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'Unable to delete coupon.');
+                  }
                 }}
                 className="p-1.5 rounded-lg bg-rose-500/20 text-rose-400 cursor-pointer"
               >
@@ -1065,20 +1086,46 @@ function AdminOperationsPanels({
                   {u.displayName} ({u.email})
                 </p>
                 <p className={`text-[11px] font-mono ${mutedText}`}>
-                  UID: {u.uid} · Status: {u.active ? 'Active' : 'Suspended'}
+                  UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
-                  value={u.role}
+                  aria-label={`Branch for ${u.email}`}
+                  value={u.branchId || 'online'}
                   onChange={async (e) => {
-                    await apiClient.updateUserRole(u.uid, { role: e.target.value as UserRole });
-                    onNotify(`Updated ${u.email} role to ${e.target.value}.`);
-                    await onReload();
+                    try {
+                      await apiClient.updateUserRole(u.uid, { branchId: e.target.value });
+                      onNotify(`Updated ${u.email} branch to ${e.target.value}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user branch.');
+                    }
                   }}
                   className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
                 >
-                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin', 'super_admin'] as UserRole[]).map(
+                  <option value="online">Online</option>
+                  {campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nameEn}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`Role for ${u.email}`}
+                  value={u.role}
+                  onChange={async (e) => {
+                    try {
+                      await apiClient.updateUserRole(u.uid, { role: e.target.value as UserRole });
+                      onNotify(`Updated ${u.email} role to ${e.target.value}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user role.');
+                    }
+                  }}
+                  className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
+                >
+                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[]).map(
                     (r) => (
                       <option key={r} value={r}>
                         {r}
@@ -1089,9 +1136,13 @@ function AdminOperationsPanels({
                 <button
                   type="button"
                   onClick={async () => {
-                    await apiClient.updateUserRole(u.uid, { active: !u.active });
-                    onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
-                    await onReload();
+                    try {
+                      await apiClient.updateUserRole(u.uid, { active: !u.active });
+                      onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user status.');
+                    }
                   }}
                   className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
                 >
@@ -1113,10 +1164,14 @@ function AdminOperationsPanels({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await apiClient.saveBranchManager(bmForm);
-              onNotify(`Branch Manager ${bmForm.name} saved.`);
-              setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' });
-              await onReload();
+              try {
+                await apiClient.saveBranchManager(bmForm);
+                onNotify(`Branch Manager ${bmForm.name} saved.`);
+                setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' });
+                await onReload();
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Unable to save branch manager.');
+              }
             }}
             className="grid grid-cols-2 gap-2"
           >
@@ -1166,9 +1221,13 @@ function AdminOperationsPanels({
                 <button
                   type="button"
                   onClick={async () => {
-                    await apiClient.deleteBranchManager(bm.id);
-                    onNotify(`Removed branch manager ${bm.name}.`);
-                    await onReload();
+                    try {
+                      await apiClient.deleteBranchManager(bm.id);
+                      onNotify(`Removed branch manager ${bm.name}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to delete branch manager.');
+                    }
                   }}
                   className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
                 >
@@ -1184,54 +1243,41 @@ function AdminOperationsPanels({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await apiClient.addGuardianReport(grForm);
-              onNotify(`Published guardian report for ${grForm.studentName}.`);
-              setGrForm({
-                guardianEmail: '',
-                studentName: '',
-                branchName: 'Uttara Campus',
-                reportPeriod: 'Monthly Report',
-                attendancePercent: 95,
-                examAverage: 88,
-                summaryNote: '',
-              });
-              await onReload();
+              try {
+                await apiClient.addGuardianReport(grForm);
+                onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                setGrForm({
+                  guardianEmail: '',
+                  studentEmail: '',
+                  reportPeriod: 'Live Student Progress',
+                  summaryNote: '',
+                });
+                await onReload();
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Unable to publish guardian report.');
+              }
             }}
             className="space-y-2.5"
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <input
                 required
                 type="email"
-                placeholder="Guardian Email"
+                placeholder="Registered Guardian Email"
                 value={grForm.guardianEmail}
                 onChange={(e) => setGrForm({ ...grForm, guardianEmail: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
               <input
                 required
-                placeholder="Student Name"
-                value={grForm.studentName}
-                onChange={(e) => setGrForm({ ...grForm, studentName: e.target.value })}
+                type="email"
+                placeholder="Registered Student Email"
+                value={grForm.studentEmail}
+                onChange={(e) => setGrForm({ ...grForm, studentEmail: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
-              <input
-                type="number"
-                max={100}
-                placeholder="Attendance %"
-                value={grForm.attendancePercent}
-                onChange={(e) => setGrForm({ ...grForm, attendancePercent: Number(e.target.value) })}
-                className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
-              <input
-                type="number"
-                max={100}
-                placeholder="Exam Avg %"
-                value={grForm.examAverage}
-                onChange={(e) => setGrForm({ ...grForm, examAverage: Number(e.target.value) })}
-                className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
             </div>
+            <p className={`text-[11px] ${mutedText}`}>Attendance and exam averages are calculated from the student's saved records, not manually entered percentages.</p>
             <textarea
               rows={2}
               placeholder="Academic progress summary..."
@@ -1246,6 +1292,21 @@ function AdminOperationsPanels({
               Publish Guardian Report ({guardianReports.length} total)
             </button>
           </form>
+
+          {guardianReports.length > 0 && (
+            <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
+              {guardianReports.map((gr) => (
+                <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
+                  <p className="font-bold">
+                    {gr.studentName} · Guardian: {gr.guardianEmail}
+                  </p>
+                  <p className={`text-[11px] font-mono ${mutedText}`}>
+                    Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1268,9 +1329,13 @@ function AdminOperationsPanels({
             <button
               type="button"
               onClick={async () => {
-                await apiClient.toggleCertificateRevoke(cert.certId, !cert.revoked);
-                onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
-                await onReload();
+                try {
+                  await apiClient.toggleCertificateRevoke(cert.certId, !cert.revoked);
+                  onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
+                  await onReload();
+                } catch (err) {
+                  onNotify(err instanceof Error ? err.message : 'Unable to update certificate.');
+                }
               }}
               className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
                 cert.revoked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'

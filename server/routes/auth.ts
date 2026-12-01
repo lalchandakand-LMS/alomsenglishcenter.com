@@ -30,7 +30,8 @@ authRouter.post('/register', async (req, res) => {
     const password = body.password || '';
     const displayName = (body.displayName || '').trim();
     const phone = (body.phone || '').trim();
-    const branchId = (body.branchId || '').trim();
+    const rawBranch = (body.branchId || '').trim();
+    const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' });
@@ -178,22 +179,54 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       displayName?: string;
       phone?: string;
       branchId?: string;
+      currentPassword?: string;
       newPassword?: string;
     };
 
     const nextName = (body.displayName ?? user.displayName).trim();
     const nextPhone = (body.phone ?? user.phone ?? '').trim();
-    const nextBranch = (body.branchId ?? user.branchId ?? '').trim();
+    const db = getDb();
+
+    let nextBranch = String(user.branchId || '').trim();
+    if (user.role !== 'branch_manager' && user.role !== 'teacher') {
+      const requestedBranch = (body.branchId ?? user.branchId ?? '').trim();
+      const normalizedBranch = requestedBranch === 'branch-uttara' ? 'camp-uttara' : requestedBranch;
+      if (normalizedBranch && normalizedBranch !== 'online') {
+        const validBranch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ?', [
+          normalizedBranch,
+        ]);
+        if (!validBranch) {
+          res.status(400).json({ error: 'Invalid campus branch selected.' });
+          return;
+        }
+      }
+      nextBranch = normalizedBranch;
+    }
 
     if (nextName.length < 2 || nextName.length > 100) {
       res.status(400).json({ error: 'Display name must be between 2 and 100 characters.' });
       return;
     }
 
-    const db = getDb();
     if (body.newPassword && body.newPassword.length > 0) {
       if (body.newPassword.length < 6) {
         res.status(400).json({ error: 'New password must be at least 6 characters.' });
+        return;
+      }
+      if (!body.currentPassword) {
+        res.status(400).json({ error: 'Current password is required to set a new password.' });
+        return;
+      }
+      const existingUser = await db.get<{ password_hash: string }>(
+        'SELECT password_hash FROM users WHERE uid = ?',
+        [user.uid]
+      );
+      const validCurrent = await verifySecret(
+        body.currentPassword,
+        String(existingUser?.password_hash || '')
+      );
+      if (!validCurrent) {
+        res.status(403).json({ error: 'Current password is incorrect.' });
         return;
       }
       const nextHash = await hashSecret(body.newPassword);

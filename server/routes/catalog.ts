@@ -47,6 +47,7 @@ export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
     id: String(row.id),
     title: String(row.title),
     instructorName: String(row.instructor_name),
+    instructorId: row.instructor_id ? String(row.instructor_id) : '',
     track: String(row.track),
     branchId: row.branch_id ? String(row.branch_id) : '',
     branchName: row.branch_name ? String(row.branch_name) : '',
@@ -91,7 +92,6 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const isStaff =
       req.user?.role === 'admin' ||
-      req.user?.role === 'super_admin' ||
       req.user?.role === 'teacher';
 
     const courseRows = isStaff
@@ -105,7 +105,11 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     );
 
     const lessonRows = await db.all<Record<string, unknown>>(
-      'SELECT id, course_id, title, module_title, order_index, duration_minutes, is_free_preview FROM lessons ORDER BY order_index ASC'
+      'SELECT id, course_id, title, module_title, order_index, duration_minutes, is_free_preview, video_url, quiz_json FROM lessons ORDER BY order_index ASC'
+    );
+
+    const branchManagerRows = await db.all<Record<string, unknown>>(
+      'SELECT id, name, branch_name, city, active FROM branch_managers ORDER BY name ASC'
     );
 
     const settings = await getSiteSettings(db);
@@ -116,7 +120,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
         hideAdminNavLink: Boolean(settings.securitySettings?.hideAdminNavLink),
         requirePinAndOtp: Boolean(settings.securitySettings?.requirePinAndOtp ?? true),
         adminContactEmail:
-          req.user?.role === 'admin' || req.user?.role === 'super_admin'
+          req.user?.role === 'admin'
             ? settings.securitySettings?.adminContactEmail || settings.supportEmail
             : '',
       },
@@ -126,12 +130,24 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     for (const lr of lessonRows) {
       const cid = String(lr.course_id);
       if (!lessonSummariesByCourse[cid]) lessonSummariesByCourse[cid] = [];
+      let hasQuiz = false;
+      try {
+        const parsedQuiz = JSON.parse(String(lr.quiz_json || '[]'));
+        hasQuiz = Array.isArray(parsedQuiz) && parsedQuiz.length > 0;
+      } catch {
+        hasQuiz = false;
+      }
+      const lessonType: LessonSummary['type'] = hasQuiz
+        ? 'quiz'
+        : String(lr.video_url || '').trim()
+          ? 'video'
+          : 'reading';
       lessonSummariesByCourse[cid].push({
         id: String(lr.id),
         title: String(lr.title),
         moduleTitle: String(lr.module_title || 'Module 1'),
         orderIndex: Number(lr.order_index ?? 1),
-        type: 'video',
+        type: lessonType,
         durationMinutes: Number(lr.duration_minutes ?? 10),
         isFreePreview: Number(lr.is_free_preview ?? 0) === 1,
       });
@@ -162,6 +178,15 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       settings: safeSettings,
       courses,
       liveClasses: liveRows.map(mapLiveClassRow),
+      branchManagers: branchManagerRows.map((bm) => ({
+        id: String(bm.id),
+        name: String(bm.name),
+        email: '',
+        branchName: String(bm.branch_name),
+        city: String(bm.city || 'Dhaka'),
+        phone: '',
+        active: Number(bm.active ?? 1) === 1,
+      })),
       platformVersion,
     });
   } catch (err) {
@@ -186,7 +211,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
 
     const isPrivileged =
       req.user?.role === 'admin' ||
-      req.user?.role === 'super_admin' ||
+      false ||
       req.user?.role === 'teacher';
 
     let isEnrolled = false;

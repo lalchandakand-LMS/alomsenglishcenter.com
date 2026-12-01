@@ -82,7 +82,9 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
     const db = getDb();
     const quote = await calculateServerCheckout(courseId, body.couponCode, db);
 
-    if (quote.payableBdt > 0 && clientTxId.length < 4) {
+    const isOfflineGateway =
+      gateway.toLowerCase() === 'offline' || gateway.toLowerCase() === 'branch cash';
+    if (quote.payableBdt > 0 && !isOfflineGateway && clientTxId.length < 4) {
       res.status(400).json({
         error: 'Valid gateway transaction reference ID is required for paid courses.',
       });
@@ -108,7 +110,9 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
     const finalTxId =
       quote.payableBdt === 0
         ? `FREE-${Date.now().toString().slice(-6)}`
-        : clientTxId.toUpperCase();
+        : clientTxId.length >= 4
+          ? clientTxId.toUpperCase()
+          : `CASH-${Date.now().toString().slice(-6)}`;
     const isFree = quote.payableBdt === 0;
     const txStatus = isFree ? 'verified' : 'pending';
     const enrollmentStatus = isFree ? 'active' : 'pending';
@@ -118,6 +122,10 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       : `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
     await db.transaction(async (tx) => {
+      await tx.run(
+        "UPDATE payment_transactions SET status = 'rejected', verification_note = 'Superseded by newer checkout attempt' WHERE user_id = ? AND course_id = ? AND status = 'pending'",
+        [user.uid, quote.courseId]
+      );
       await tx.run(
         `INSERT INTO payment_transactions
          (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at)
@@ -236,13 +244,36 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
       return;
     }
 
-    const totalLessonsRow = await db.get<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM lessons WHERE course_id = ?',
+    // The submitted lesson must belong to the course being tracked.
+    const lessonRow = await db.get<{ id: string }>(
+      'SELECT id FROM lessons WHERE id = ? AND course_id = ?',
+      [lessonId, courseId]
+    );
+    if (!lessonRow) {
+      res.status(404).json({ error: 'Lesson not found in this course.' });
+      return;
+    }
+
+    const courseLessons = await db.all<{ id: string }>(
+      'SELECT id FROM lessons WHERE course_id = ?',
       [courseId]
     );
-    const totalLessons = Math.max(1, Number(totalLessonsRow?.cnt ?? 1));
+    const validLessonIds = new Set(courseLessons.map((lesson) => String(lesson.id)));
+    const totalLessons = validLessonIds.size;
+    if (totalLessons === 0) {
+      res.status(409).json({ error: 'This course has no lessons available to complete.' });
+      return;
+    }
 
-    const completed: string[] = JSON.parse(String(enrRow.completed_lesson_ids_json || '[]'));
+    let parsedCompleted: unknown;
+    try {
+      parsedCompleted = JSON.parse(String(enrRow.completed_lesson_ids_json || '[]'));
+    } catch {
+      parsedCompleted = [];
+    }
+    const completed = Array.isArray(parsedCompleted)
+      ? [...new Set(parsedCompleted.filter((id): id is string => typeof id === 'string' && validLessonIds.has(id)))]
+      : [];
     if (!completed.includes(lessonId)) completed.push(lessonId);
 
     const progressPercent = Math.min(100, Math.round((completed.length / totalLessons) * 100));
@@ -340,9 +371,71 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
     const quizScores: Record<string, number> = JSON.parse(String(enrRow.quiz_scores_json || '{}'));
     quizScores[body.lessonId] = result.scorePercent;
 
+    let completed: string[] = [];
+    try {
+      const parsed = JSON.parse(String(enrRow.completed_lesson_ids_json || '[]'));
+      if (Array.isArray(parsed)) {
+        completed = parsed.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      completed = [];
+    }
+
+    let progressPercent = Number(enrRow.progress_percent ?? 0);
+    let nextStatus = String(enrRow.status || 'active');
+    let certificateIssued: string | null = null;
+
+    if (result.passed) {
+      const courseLessons = await db.all<{ id: string }>(
+        'SELECT id FROM lessons WHERE course_id = ?',
+        [body.courseId]
+      );
+      const validIds = new Set(courseLessons.map((l) => String(l.id)));
+      completed = [...new Set(completed.filter((id) => validIds.has(id)))];
+      if (validIds.has(body.lessonId) && !completed.includes(body.lessonId)) {
+        completed.push(body.lessonId);
+      }
+      if (validIds.size > 0) {
+        progressPercent = Math.min(100, Math.round((completed.length / validIds.size) * 100));
+      }
+      nextStatus = progressPercent >= 100 ? 'completed' : 'active';
+      if (progressPercent >= 100) {
+        const existingCert = await db.get<Record<string, unknown>>(
+          'SELECT cert_id FROM certificates WHERE user_id = ? AND course_id = ?',
+          [user.uid, body.courseId]
+        );
+        if (!existingCert) {
+          const courseRow = await db.get<{ title: string }>(
+            'SELECT title FROM courses WHERE id = ?',
+            [body.courseId]
+          );
+          const certId = `AEC-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+          const issuedAtLabel = new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+          await db.run(
+            'INSERT INTO certificates (id, cert_id, user_id, student_name, course_id, course_title, score_percent, issued_at_label, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+            [
+              `cert-${Date.now()}`,
+              certId,
+              user.uid,
+              user.displayName,
+              body.courseId,
+              courseRow?.title || body.courseId,
+              result.scorePercent,
+              issuedAtLabel,
+            ]
+          );
+          certificateIssued = certId;
+        }
+      }
+    }
+
     await db.run(
-      'UPDATE enrollments SET quiz_scores_json = ? WHERE id = ?',
-      [JSON.stringify(quizScores), String(enrRow.id)]
+      'UPDATE enrollments SET quiz_scores_json = ?, completed_lesson_ids_json = ?, progress_percent = ?, status = ? WHERE id = ?',
+      [JSON.stringify(quizScores), JSON.stringify(completed), progressPercent, nextStatus, String(enrRow.id)]
     );
 
     const updated = await db.get<Record<string, unknown>>(
@@ -352,6 +445,7 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
     res.json({
       result,
       enrollment: updated ? mapEnrollmentRow(updated) : null,
+      certificateIssued,
     });
   } catch (err) {
     res.status(500).json({
@@ -360,58 +454,10 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
   }
 });
 
-learningRouter.post('/attendance/online', requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const user = req.user!;
-    const body = req.body as { liveClassId?: string; courseTitle?: string; branchName?: string };
-    const db = getDb();
-    const now = new Date().toISOString();
-    const today = now.slice(0, 10);
-
-    let title = (body.courseTitle || '').trim();
-    let branchName = (body.branchName || 'Online Live Studio').trim();
-    if (body.liveClassId) {
-      const lc = await db.get<Record<string, unknown>>(
-        'SELECT title, branch_name FROM live_classes WHERE id = ?',
-        [body.liveClassId]
-      );
-      if (lc) {
-        title = String(lc.title);
-        if (lc.branch_name) branchName = String(lc.branch_name);
-      }
-    }
-    if (!title) title = 'Live English Class';
-
-    const id = `att-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-    await db.run(
-      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        id,
-        user.uid,
-        user.displayName,
-        user.email,
-        user.branchId || '',
-        branchName,
-        body.liveClassId || '',
-        title,
-        today,
-        'online',
-        'present',
-        user.email,
-        now,
-      ]
-    );
-    if (body.liveClassId) {
-      await db.run(
-        'UPDATE live_classes SET seats_booked = CASE WHEN seats_booked < seats_total THEN seats_booked + 1 ELSE seats_booked END WHERE id = ?',
-        [body.liveClassId]
-      );
-    }
-
-    res.status(201).json({ recorded: true, id, sessionDate: today, status: 'present' });
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Unable to mark attendance.',
-    });
-  }
+learningRouter.post('/attendance/online', requireAuth, async (_req, res) => {
+  // A Join click is not proof of attendance. This legacy endpoint is intentionally
+  // closed so older clients cannot self-certify a student as present.
+  res.status(403).json({
+    error: 'Live-class attendance must be recorded by an authorized teacher or Admin after the session.',
+  });
 });

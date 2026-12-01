@@ -28,7 +28,7 @@ class SqliteAdapter implements DatabaseAdapter {
     }
     const sqlite = require('node:sqlite');
     this.db = new sqlite.DatabaseSync(filePath);
-    this.db.exec('PRAGMA foreign_keys = OFF; PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   }
 
   async exec(sql: string): Promise<void> {
@@ -85,10 +85,13 @@ class MysqlAdapter implements DatabaseAdapter {
   }
 
   async exec(sql: string): Promise<void> {
-    const statements = sql
-      .split(/;\s*\n/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && !s.startsWith('--'));
+    // Remove full-line SQL comments before splitting. Filtering statements
+    // beginning with "--" discarded the first CREATE TABLE in commented migrations.
+    const uncommented = sql.replace(/^\s*--.*(?:\r?\n|$)/gm, '');
+    const statements = uncommented
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((statement) => statement.trim())
+      .filter((statement) => statement.length > 0);
     for (const stmt of statements) {
       await this.executor.query(stmt);
     }
@@ -187,4 +190,23 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
     await db.exec(sql);
   }
+
+  // Idempotently ensure live_classes.instructor_id exists for strict teacher ownership isolation
+  if (db.client === 'mysql') {
+    const col = await db.get<{ COLUMN_NAME: string }>(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'live_classes' AND COLUMN_NAME = 'instructor_id'`
+    );
+    if (!col) {
+      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id VARCHAR(64) DEFAULT ''");
+    }
+  } else {
+    const cols = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
+    if (!cols.some((c) => c.name === 'instructor_id')) {
+      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
+    }
+  }
+  await db.run(
+    "UPDATE live_classes SET instructor_id = 'demo-teacher-1001' WHERE instructor_name LIKE '%Alomgir%' AND (instructor_id IS NULL OR instructor_id = '')"
+  );
 }

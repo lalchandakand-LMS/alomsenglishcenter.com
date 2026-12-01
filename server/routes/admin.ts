@@ -17,8 +17,8 @@ import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const adminRouter = Router();
 
-// All admin routes require admin or super_admin role
-adminRouter.use(requireRole('admin', 'super_admin'));
+// One Admin role receives the complete administrator workspace and management permissions.
+adminRouter.use(requireRole('admin'));
 
 export async function requireAdminPin(
   req: AuthenticatedRequest,
@@ -257,21 +257,50 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     };
 
     const now = new Date().toISOString();
-    await db.run(
-      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
-      [JSON.stringify(merged), now]
-    );
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [
-        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-        req.user!.email,
-        req.user!.role,
-        'settings_updated',
-        `Updated platform CMS, Carousel, SEO & Configuration settings`,
-        now,
-      ]
-    );
+    await db.transaction(async (tx) => {
+      await tx.run(
+        "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+        [JSON.stringify(merged), now]
+      );
+
+      if (Array.isArray(merged.campuses)) {
+        const keepIds: string[] = [];
+        for (let i = 0; i < merged.campuses.length; i += 1) {
+          const c = merged.campuses[i];
+          if (!c.id) continue;
+          keepIds.push(c.id);
+          const existingBranch = await tx.get<{ id: string }>('SELECT id FROM branches WHERE id = ?', [c.id]);
+          const isActive = c.active !== false && !c.suspended ? 1 : 0;
+          if (existingBranch) {
+            await tx.run(
+              'UPDATE branches SET name_bn = ?, name_en = ?, address_bn = ?, address_en = ?, city = ?, phone = ?, active = ?, sort_order = ? WHERE id = ?',
+              [c.nameBn, c.nameEn, c.addressBn, c.addressEn, c.city || 'Dhaka', c.phone || '', isActive, i + 1, c.id]
+            );
+          } else {
+            await tx.run(
+              'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [c.id, c.nameBn, c.nameEn, c.addressBn, c.addressEn, c.city || 'Dhaka', c.phone || '', isActive, i + 1]
+            );
+          }
+        }
+        if (keepIds.length > 0) {
+          const placeholders = keepIds.map(() => '?').join(', ');
+          await tx.run(`DELETE FROM branches WHERE id NOT IN (${placeholders})`, keepIds);
+        }
+      }
+
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          req.user!.role,
+          'settings_updated',
+          `Updated platform CMS, Carousel, SEO & Configuration settings`,
+          now,
+        ]
+      );
+    });
     res.json({ settings: merged });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save site settings.' });
@@ -332,7 +361,7 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
   try {
     const { uid } = req.params;
     const body = req.body as { role?: UserRole; active?: boolean; branchId?: string };
-    const validRoles: UserRole[] = ['super_admin', 'admin', 'teacher', 'guardian', 'branch_manager', 'student'];
+    const validRoles: UserRole[] = ['admin', 'teacher', 'guardian', 'branch_manager', 'student'];
     if (body.role && !validRoles.includes(body.role)) {
       res.status(400).json({ error: 'Invalid user role.' });
       return;
@@ -345,7 +374,8 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       return;
     }
 
-    const nextRole = body.role ?? (String(target.role) as UserRole);
+    const currentRole = String(target.role) as UserRole;
+    const nextRole = body.role ?? currentRole;
     const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
     const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
 
@@ -591,13 +621,32 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
 adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
   try {
     const permanent = req.query.permanent === 'true';
+    const courseId = req.params.courseId;
     const db = getDb();
     if (permanent) {
-      await db.run('DELETE FROM courses WHERE id = ?', [req.params.courseId]);
+      await db.transaction(async (tx) => {
+        await tx.run(
+          'DELETE FROM exam_attempts WHERE exam_id IN (SELECT id FROM exams WHERE course_id = ?)',
+          [courseId]
+        );
+        await tx.run(
+          'DELETE FROM exam_questions WHERE exam_id IN (SELECT id FROM exams WHERE course_id = ?)',
+          [courseId]
+        );
+        await tx.run('DELETE FROM exams WHERE course_id = ?', [courseId]);
+        await tx.run(
+          'DELETE FROM assignment_submissions WHERE assignment_id IN (SELECT id FROM assignments WHERE course_id = ?)',
+          [courseId]
+        );
+        await tx.run('DELETE FROM assignments WHERE course_id = ?', [courseId]);
+        await tx.run('DELETE FROM lessons WHERE course_id = ?', [courseId]);
+        await tx.run('DELETE FROM enrollments WHERE course_id = ?', [courseId]);
+        await tx.run('DELETE FROM courses WHERE id = ?', [courseId]);
+      });
     } else {
-      await db.run('UPDATE courses SET trashed = 1, published = 0 WHERE id = ?', [req.params.courseId]);
+      await db.run('UPDATE courses SET trashed = 1, published = 0 WHERE id = ?', [courseId]);
     }
-    res.json({ id: req.params.courseId, permanent });
+    res.json({ id: courseId, permanent });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course.' });
   }
@@ -607,37 +656,54 @@ adminRouter.post('/guardian-reports', requireAdminPin, async (req: Authenticated
   try {
     const body = req.body as {
       guardianEmail?: string;
-      studentName?: string;
-      branchName?: string;
+      studentEmail?: string;
       reportPeriod?: string;
-      attendancePercent?: number;
-      examAverage?: number;
       summaryNote?: string;
     };
-    if (!body.guardianEmail || !body.studentName) {
-      res.status(400).json({ error: 'guardianEmail and studentName are required.' });
+    const guardianEmail = (body.guardianEmail || '').trim().toLowerCase();
+    const studentEmail = (body.studentEmail || '').trim().toLowerCase();
+    if (!guardianEmail || !studentEmail) {
+      res.status(400).json({ error: 'A registered guardian email and student email are required.' });
       return;
     }
+    const db = getDb();
+    const guardian = await db.get<{ uid: string; email: string }>(
+      "SELECT uid, email FROM users WHERE LOWER(email) = ? AND role = 'guardian' AND active = 1 LIMIT 1",
+      [guardianEmail]
+    );
+    if (!guardian) {
+      res.status(404).json({ error: 'No active registered guardian account was found for that email.' });
+      return;
+    }
+    const student = await db.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
+      "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
+      [studentEmail]
+    );
+    if (!student) {
+      res.status(404).json({ error: 'No active registered student account was found for that email.' });
+      return;
+    }
+    const branch = student.branch_id
+      ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [student.branch_id])
+      : undefined;
     const id = `gr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const now = new Date().toISOString();
-    await getDb().run(
-      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    await db.run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)',
       [
         id,
-        '',
-        body.guardianEmail.trim().toLowerCase(),
-        '',
-        body.studentName.trim(),
-        (body.branchName || 'Uttara').trim(),
-        (body.reportPeriod || 'Monthly Progress Report').trim(),
-        Math.min(100, Math.max(0, Number(body.attendancePercent ?? 90))),
-        Math.min(100, Math.max(0, Number(body.examAverage ?? 85))),
+        guardian.uid,
+        guardian.email,
+        student.uid,
+        student.display_name,
+        branch?.name_en || 'Unassigned',
+        (body.reportPeriod || 'Live Student Progress').trim(),
         (body.summaryNote || '').trim(),
         req.user!.email,
         now,
       ]
     );
-    res.status(201).json({ id });
+    res.status(201).json({ id, guardianId: guardian.uid, studentId: student.uid });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add guardian report.' });
   }

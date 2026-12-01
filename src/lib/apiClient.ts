@@ -1,8 +1,7 @@
-import type {
+import type { AttendanceRecord,
   ActivityLog,
   Assignment,
   AssignmentSubmission,
-  AttendanceRecord,
   BranchManagerProfile,
   CarouselSettings,
   Certificate,
@@ -18,6 +17,7 @@ import type {
   MediaAssetItem,
   PaymentTransaction,
   PlatformReleaseRecord,
+  QuizQuestion,
   SiteSettings,
   SystemBackupRecord,
   UserProfile,
@@ -135,6 +135,7 @@ export interface BootstrapResponse {
   settings: SiteSettings;
   courses: Course[];
   liveClasses: LiveClass[];
+  branchManagers?: BranchManagerProfile[];
   platformVersion: string;
 }
 
@@ -211,6 +212,7 @@ export const apiClient = {
     displayName?: string;
     phone?: string;
     branchId?: string;
+    currentPassword?: string;
     newPassword?: string;
   }) =>
     request<{ user: UserProfile }>('/api/auth/profile', {
@@ -290,25 +292,19 @@ export const apiClient = {
         correctCount: number;
         totalCount: number;
         passed: boolean;
+        questionResults?: Array<{
+          questionId: string;
+          isCorrect: boolean;
+          selectedIndex: number;
+          correctIndex: number;
+        }>;
       };
       enrollment: Enrollment | null;
+      certificateIssued?: string | null;
     }>('/api/learning/quiz-score', {
       method: 'POST',
       body: JSON.stringify({ courseId, lessonId, answers }),
     }),
-
-  markOnlineAttendance: (payload: {
-    liveClassId?: string;
-    courseTitle?: string;
-    branchName?: string;
-  }) =>
-    request<{ recorded: boolean; id: string; sessionDate: string; status: string }>(
-      '/api/attendance/online',
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
-    ),
 
   getCourseExams: (courseId: string) =>
     request<{ exams: Exam[] }>(`/api/courses/${encodeURIComponent(courseId)}/exams`).then(
@@ -428,6 +424,7 @@ export const apiClient = {
   getStudentOverview: () =>
     request<{
       enrollments: Enrollment[];
+      bookedLiveClassIds: string[];
       certificates: Certificate[];
       transactions: PaymentTransaction[];
       attendance: AttendanceRecord[];
@@ -442,6 +439,7 @@ export const apiClient = {
       exams: Exam[];
       assignments: Assignment[];
       submissions: AssignmentSubmission[];
+      attendance: AttendanceRecord[];
     }>('/api/teacher/overview'),
 
   saveTeacherCourse: (course: Partial<Course>) =>
@@ -459,11 +457,29 @@ export const apiClient = {
       videoUrl?: string;
       notesMarkdown?: string;
       isFreePreview?: boolean;
+      quizQuestions?: QuizQuestion[];
     }
   ) =>
     request<{ id: string; courseId: string; orderIndex: number }>(
       `/api/teacher/courses/${encodeURIComponent(courseId)}/lessons`,
       { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  updateTeacherLesson: (
+    lessonId: string,
+    payload: {
+      title?: string;
+      moduleTitle?: string;
+      durationMinutes?: number;
+      videoUrl?: string;
+      notesMarkdown?: string;
+      isFreePreview?: boolean;
+      quizQuestions?: QuizQuestion[];
+    }
+  ) =>
+    request<{ id: string; courseId: string; title: string }>(
+      `/api/teacher/lessons/${encodeURIComponent(lessonId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
     ),
 
   deleteTeacherLesson: (lessonId: string) =>
@@ -494,6 +510,12 @@ export const apiClient = {
       { method: 'PATCH' }
     ),
 
+  bookLiveClass: (id: string) =>
+    request<{ booked: boolean; alreadyBooked?: boolean; seatsBooked: number }>(
+      `/api/live-classes/${encodeURIComponent(id)}/book`,
+      { method: 'POST' }
+    ),
+
   getBranchOverview: () =>
     request<{
       branches: SiteSettings['campuses'];
@@ -513,15 +535,13 @@ export const apiClient = {
     }>('/api/branch/overview'),
 
   recordAttendance: (payload: {
-    studentName: string;
-    studentEmail?: string;
-    branchName?: string;
+    studentEmail: string;
     courseTitle: string;
     sessionDate?: string;
     mode: 'online' | 'offline';
     status: 'present' | 'late' | 'absent';
   }) =>
-    request<{ id: string; recorded: boolean }>('/api/branch/attendance', {
+    request<{ id: string; recorded: boolean; updated?: boolean; status?: string; sessionDate?: string }>('/api/branch/attendance', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -645,11 +665,8 @@ export const apiClient = {
 
   addGuardianReport: (payload: {
     guardianEmail: string;
-    studentName: string;
-    branchName?: string;
+    studentEmail: string;
     reportPeriod?: string;
-    attendancePercent?: number;
-    examAverage?: number;
     summaryNote?: string;
   }) =>
     request<{ id: string }>('/api/admin/guardian-reports', {
@@ -727,10 +744,9 @@ export const apiClient = {
     version: string;
     changelog: string;
     payload: {
-      brandName?: string;
-      announcementText?: string;
-      announcementTextBn?: string;
-      featuredCouponCode?: string;
+      siteSettingsPatch?: Record<string, unknown>;
+      noticesToAdd?: unknown[];
+      couponsToUpsert?: unknown[];
     };
     simulateFailure?: boolean;
   }) =>
@@ -750,6 +766,7 @@ export const apiClient = {
       releaseId: string;
       backupId: string;
       status: 'applied' | 'failed';
+      version?: string;
       newVersion?: string;
       errorMessage?: string;
     }>('/api/admin/updates/apply', {
@@ -765,7 +782,7 @@ export const apiClient = {
 
   // Study Coach
   askStudyCoach: (prompt: string, lang: 'bn' | 'en') =>
-    request<{ answer: string; category: string; source: 'academic-engine' | 'external-ai' }>(
+    request<{ answer: string; mode: string; recommendedCourseIds: string[] }>(
       '/api/study-coach',
       {
         method: 'POST',

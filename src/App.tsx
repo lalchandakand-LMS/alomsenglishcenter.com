@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { apiClient } from './lib/apiClient';
 import { SEED_COURSES, SEED_LIVE_CLASSES, SEED_SITE_SETTINGS } from './data/seedCatalog';
@@ -8,6 +8,7 @@ import type {
   AppView,
   AssignmentSubmission,
   AttendanceRecord,
+  BranchManagerProfile,
   Certificate,
   Course,
   CourseCategory,
@@ -97,6 +98,9 @@ export default function App() {
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>([]);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
+  const [bookedLiveClassIds, setBookedLiveClassIds] = useState<string[]>([]);
+  const initialCourseAppliedRef = useRef(false);
 
   const [classBatchModalOpen, setClassBatchModalOpen] = useState(false);
   const [trialModalOpen, setTrialModalOpen] = useState(false);
@@ -128,10 +132,12 @@ export default function App() {
       setSiteSettings(data.settings);
       setCourses(data.courses);
       setLiveClasses(data.liveClasses);
+      setBranchManagers(data.branchManagers || []);
 
-      if (initialRoute.courseId && !selectedCourse) {
+      if (initialRoute.courseId && !initialCourseAppliedRef.current) {
         const match = data.courses.find((c) => c.id === initialRoute.courseId);
         if (match) {
+          initialCourseAppliedRef.current = true;
           setSelectedCourse(match);
           setActiveView('course-detail');
         }
@@ -139,7 +145,7 @@ export default function App() {
     } catch {
       // fallback to seed state if offline
     }
-  }, [initialRoute.courseId, selectedCourse]);
+  }, [initialRoute.courseId]);
 
   const refreshStudentOverview = useCallback(async () => {
     try {
@@ -150,6 +156,7 @@ export default function App() {
       setAttendanceRecords(ov.attendance);
       setExamAttempts(ov.examAttempts);
       setAssignmentSubmissions(ov.assignmentSubmissions);
+      setBookedLiveClassIds(ov.bookedLiveClassIds || []);
     } catch {
       // unauthenticated or network error
     }
@@ -268,6 +275,7 @@ export default function App() {
       setAttendanceRecords([]);
       setExamAttempts([]);
       setAssignmentSubmissions([]);
+      setBookedLiveClassIds([]);
       if (activeView === 'admin' || activeView === 'teacher' || activeView === 'branch-manager' || activeView === 'guardian') {
         setActiveView('home');
       }
@@ -284,7 +292,7 @@ export default function App() {
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin', 'super_admin'],
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
         targetView: 'home',
       }));
 
@@ -345,7 +353,7 @@ export default function App() {
     );
   }
 
-  const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'));
+  const isAdmin = Boolean(user && user.role === 'admin');
   const isBranchManager = Boolean(user && user.role === 'branch_manager');
   const isPortalWorkspace =
     (activeView === 'my-learning' && Boolean(user)) ||
@@ -438,7 +446,7 @@ export default function App() {
               courses={courses}
               enrollments={enrollments}
               settings={siteSettings}
-              branchManagers={[]}
+              branchManagers={branchManagers}
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               searchQuery={searchQuery}
@@ -461,7 +469,7 @@ export default function App() {
             courses={courses}
             enrollments={enrollments}
             settings={siteSettings}
-            branchManagers={[]}
+            branchManagers={branchManagers}
             onBack={() => handleNavigateView('home')}
             onOpenCourse={openCourseDetail}
             onNavigateView={handleNavigateView}
@@ -511,11 +519,19 @@ export default function App() {
         {activeView === 'live-classes' && (
           <LiveClassesView
             liveClasses={liveClasses}
-            attendanceRecords={attendanceRecords}
+            bookedLiveClassIds={bookedLiveClassIds}
             isSignedIn={Boolean(user)}
             onRequireSignIn={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);
+            }}
+            onSeatBooked={(liveClassId, seatsBooked) => {
+              setBookedLiveClassIds((prev) =>
+                prev.includes(liveClassId) ? prev : [...prev, liveClassId]
+              );
+              setLiveClasses((prev) =>
+                prev.map((lc) => (lc.id === liveClassId ? { ...lc, seatsBooked } : lc))
+              );
             }}
             lang={lang}
           />
@@ -645,7 +661,13 @@ export default function App() {
         lang={lang}
       />
 
-      {!isPortalWorkspace && <StudyCoachWidget lang={lang} />}
+      {!isPortalWorkspace && (
+        <StudyCoachWidget
+          lang={lang}
+          courses={courses}
+          onOpenCourse={openCourseDetail}
+        />
+      )}
     </div>
   );
 }

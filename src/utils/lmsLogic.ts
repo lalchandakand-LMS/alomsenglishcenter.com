@@ -70,6 +70,7 @@ export interface QuizGradeResult {
     isCorrect: boolean;
     selectedIndex: number;
     correctIndex: number;
+    explanation?: string;
   }>;
 }
 
@@ -99,6 +100,7 @@ export function gradeQuiz(
       isCorrect,
       selectedIndex,
       correctIndex: q.correctIndex,
+      explanation: q.explanation || '',
     };
   });
 
@@ -501,7 +503,7 @@ export function filterNotificationsByRole(
   notifications: AppNotification[],
   role: UserRole
 ): AppNotification[] {
-  if (role === 'admin' || role === 'super_admin') return notifications;
+  if (role === 'admin') return notifications;
   return notifications.filter((n) => n.targetRoles.includes(role));
 }
 
@@ -834,4 +836,18 @@ export function getAcademicTimelineSteps(track: 'hsc' | 'ssc', cycle: string, la
 
 export function buildCourseSharePath(courseId: string): string {
   return `?course=${encodeURIComponent(courseId.trim())}`;
+}
+
+export function isSafeNavigationUrl(url?: string): boolean {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return false;
+  if (/^#[a-zA-Z0-9_-]+$/.test(trimmed)) return true;
+  if (/^\/(?!\/)/.test(trimmed)) return true;
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+}
+
+export function isSafeExternalHttpUrl(url?: string): boolean {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return false;
+  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
 }

@@ -1,15 +1,25 @@
 import { useState } from 'react';
-import { BookOpenCheck, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { ArrowRight, BookOpenCheck, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
+import type { Course } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'mentor';
   text: string;
+  recommendedCourseIds?: string[];
 }
 
-export function StudyCoachWidget({ lang }: { lang: AppLanguage }) {
+export function StudyCoachWidget({
+  lang,
+  courses = [],
+  onOpenCourse,
+}: {
+  lang: AppLanguage;
+  courses?: Course[];
+  onOpenCourse?: (course: Course) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +45,12 @@ export function StudyCoachWidget({ lang }: { lang: AppLanguage }) {
       const res = await apiClient.askStudyCoach(text, lang);
       setMessages((prev) => [
         ...prev,
-        { id: `m-${Date.now()}`, role: 'mentor', text: res.answer },
+        {
+          id: `m-${Date.now()}`,
+          role: 'mentor',
+          text: res.answer,
+          recommendedCourseIds: res.recommendedCourseIds,
+        },
       ]);
     } catch {
       setMessages((prev) => [
@@ -80,18 +95,41 @@ export function StudyCoachWidget({ lang }: { lang: AppLanguage }) {
           </div>
 
           <div className="p-3 h-72 overflow-y-auto space-y-2.5 text-xs">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`p-2.5 rounded-xl max-w-[88%] leading-relaxed ${
-                  m.role === 'user'
-                    ? 'ml-auto bg-[#1CAB55] text-white'
-                    : 'mr-auto bg-white/[0.06] border border-white/10 text-slate-200'
-                }`}
-              >
-                {m.text}
-              </div>
-            ))}
+            {messages.map((m) => {
+              const recommended = (m.recommendedCourseIds || [])
+                .map((id) => courses.find((c) => c.id === id))
+                .filter((c): c is Course => Boolean(c));
+              return (
+                <div
+                  key={m.id}
+                  className={`p-2.5 rounded-xl max-w-[88%] leading-relaxed ${
+                    m.role === 'user'
+                      ? 'ml-auto bg-[#1CAB55] text-white'
+                      : 'mr-auto bg-white/[0.06] border border-white/10 text-slate-200'
+                  }`}
+                >
+                  <p>{m.text}</p>
+                  {recommended.length > 0 && onOpenCourse && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {recommended.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            onOpenCourse(c);
+                            setOpen(false);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>{c.title}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <form onSubmit={sendPrompt} className="p-2.5 border-t border-white/10 flex gap-2">

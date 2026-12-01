@@ -235,3 +235,76 @@
     animation: none !important;
   }
 }
+
+
+/* Shared Alom's homepage interaction language for the Admin workspace. */
+.aec-admin-motion {
+  --aec-pointer-x: 50%;
+  --aec-pointer-y: 30%;
+  position: relative;
+  isolation: isolate;
+  background-image: radial-gradient(
+    680px circle at var(--aec-pointer-x) var(--aec-pointer-y),
+    rgba(249, 115, 22, 0.105),
+    rgba(245, 158, 11, 0.045) 34%,
+    transparent 68%
+  );
+  transition: background-position 180ms ease;
+}
+
+.aec-admin-motion button,
+.aec-admin-motion a,
+.aec-admin-motion [role="button"] {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.aec-admin-motion button:not(:disabled):hover,
+.aec-admin-motion a:hover,
+.aec-admin-motion [role="button"]:not([aria-disabled="true"]):hover {
+  transform: translateY(-1px);
+}
+
+.aec-admin-motion button:not(:disabled):active,
+.aec-admin-motion a:active,
+.aec-admin-motion [role="button"]:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.aec-admin-motion [class*="rounded-2xl"],
+.aec-admin-motion [class*="rounded-3xl"] {
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.aec-admin-motion [class*="rounded-2xl"]:hover,
+.aec-admin-motion [class*="rounded-3xl"]:hover {
+  border-color: rgba(251, 146, 60, 0.28);
+  box-shadow: 0 10px 28px rgba(249, 115, 22, 0.075);
+}
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .aec-admin-motion {
+    background-image: none;
+  }
+
+  .aec-admin-motion button,
+  .aec-admin-motion a,
+  .aec-admin-motion [role="button"],
+  .aec-admin-motion [class*="rounded-2xl"],
+  .aec-admin-motion [class*="rounded-3xl"] {
+    transition: none !important;
+  }
+
+  .aec-admin-motion button:not(:disabled):hover,
+  .aec-admin-motion a:hover,
+  .aec-admin-motion [role="button"]:not([aria-disabled="true"]):hover {
+    transform: none;
+  }
+}

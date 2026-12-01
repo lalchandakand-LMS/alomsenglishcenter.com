@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { ENV } from '../config/env.js';
 import { getDb, runMigrations } from '../db/adapter.js';
 import { seedDatabase } from '../db/seed.js';
 import { issueAdminPinGrant, setSessionCookie, signSessionToken } from '../middleware/auth.js';
@@ -11,7 +12,7 @@ installerRouter.get('/status', async (_req, res) => {
     const db = getDb();
     await runMigrations(db);
     const admin = await db.get<{ uid: string }>(
-      "SELECT uid FROM users WHERE role = 'super_admin' LIMIT 1"
+      "SELECT uid FROM users WHERE role IN ('admin', 'super_admin') LIMIT 1"
     );
     const mainRow = await db.get<Record<string, unknown>>(
       "SELECT setting_json FROM site_settings WHERE setting_key = 'main'"
@@ -25,11 +26,7 @@ installerRouter.get('/status', async (_req, res) => {
         // ignore
       }
     }
-    res.json({
-      needsSetup: !admin,
-      dbClient: db.client,
-      brandName,
-    });
+    res.json({ needsSetup: !admin, dbClient: db.client, brandName });
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Unable to check installer status.',
@@ -42,11 +39,11 @@ installerRouter.post('/complete', async (req, res) => {
     const db = getDb();
     await runMigrations(db);
     const existingAdmin = await db.get<{ uid: string }>(
-      "SELECT uid FROM users WHERE role = 'super_admin' LIMIT 1"
+      "SELECT uid FROM users WHERE role IN ('admin', 'super_admin') LIMIT 1"
     );
     if (existingAdmin) {
       res.status(409).json({
-        error: 'Installation is already complete. Sign in as Super Admin instead.',
+        error: 'Installation is already complete. Sign in as Admin instead.',
       });
       return;
     }
@@ -58,18 +55,17 @@ installerRouter.post('/complete', async (req, res) => {
       adminPin?: string;
       includeSampleCatalog?: boolean;
     };
-
     const email = (body.adminEmail || '').trim().toLowerCase();
     const password = body.adminPassword || '';
     const pin = (body.adminPin || '').trim();
     const brandName = (body.brandName || "Alom's English Center").trim();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      res.status(400).json({ error: 'Please provide a valid Super Admin email address.' });
+      res.status(400).json({ error: 'Please provide a valid Admin email address.' });
       return;
     }
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Super Admin password must be at least 8 characters.' });
+    if (password.length < 14) {
+      res.status(400).json({ error: 'Admin password must be at least 14 characters.' });
       return;
     }
     if (!/^\d{6,12}$/.test(pin)) {
@@ -86,17 +82,36 @@ installerRouter.post('/complete', async (req, res) => {
       includeSampleCatalog: body.includeSampleCatalog !== false,
     });
 
+    // Keep starter catalog content if requested, but never leave predictable demo
+    // identities and passwords enabled on a production installation.
+    if (ENV.nodeEnv === 'production') {
+      const demoEmails = [
+        'teacher@alomsenglishcenter.com',
+        'rafi.student@alomsenglishcenter.com',
+        'farhana.guardian@alomsenglishcenter.com',
+        'uttara.manager@alomsenglishcenter.com',
+      ];
+      await db.run(
+        'DELETE FROM enrollments WHERE user_id IN (SELECT uid FROM users WHERE email IN (?, ?, ?, ?))',
+        demoEmails
+      );
+      await db.run(
+        'DELETE FROM users WHERE email IN (?, ?, ?, ?)',
+        demoEmails
+      );
+    }
+
     const adminRow = await db.get<Record<string, unknown>>(
       'SELECT id, uid, email, display_name, phone, role, branch_id, active, created_at FROM users WHERE email = ?',
       [resSeed.adminEmail]
     );
     if (!adminRow) {
-      res.status(500).json({ error: 'Failed to create Super Admin account.' });
+      res.status(500).json({ error: 'Failed to create Admin account.' });
       return;
     }
 
     const uid = String(adminRow.uid);
-    const token = signSessionToken(uid, 'super_admin');
+    const token = signSessionToken(uid, 'admin');
     setSessionCookie(res, token, req);
     const pinToken = issueAdminPinGrant(uid);
 
@@ -105,7 +120,7 @@ installerRouter.post('/complete', async (req, res) => {
       [
         `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
         email,
-        'super_admin',
+        'admin',
         'system_install',
         `Completed initial LMS installation for ${brandName}`,
         new Date().toISOString(),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -112,9 +112,11 @@ export function ClassroomPlayerView({
     enrollment?.completedLessonIds || []
   );
 
+  const [quizError, setQuizError] = useState<string | null>(null);
+
   // Course Timed Exams
   const [courseExams, setCourseExams] = useState<Exam[]>([]);
-  const [selectedExamId, setSelectedExamId] = useState<string>('');
+  const [, setSelectedExamId] = useState<string>('');
   const [loadedExam, setLoadedExam] = useState<Exam | null>(null);
   const [examAnswers, setExamAnswers] = useState<Record<string, number>>({});
   const [examSubmitResult, setExamSubmitResult] = useState<{
@@ -122,15 +124,25 @@ export function ClassroomPlayerView({
     passed: boolean;
     earnedMarks: number;
     totalMarks: number;
+    breakdown?: Array<{
+      questionId: string;
+      correctIndex: number;
+      selectedIndex: number;
+      isCorrect: boolean;
+      explanation: string;
+      marks: number;
+    }>;
   } | null>(null);
   const [examError, setExamError] = useState<string | null>(null);
   const [examSecondsLeft, setExamSecondsLeft] = useState<number>(15 * 60);
   const [examTimerRunning, setExamTimerRunning] = useState<boolean>(false);
+  const autoSubmittedExamRef = useRef(false);
 
   // Course Assignments
   const [assignments, setAssignments] = useState<AssignmentWithSubmission[]>([]);
   const [assignmentDrafts, setAssignmentDrafts] = useState<Record<string, string>>({});
-  const [assignmentMsg, setAssignmentMsg] = useState<string | null>(null);
+  const [assignmentAttachments, setAssignmentAttachments] = useState<Record<string, string>>({});
+  const [assignmentMsg, setAssignmentMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     if (enrollment?.completedLessonIds) {
@@ -180,24 +192,9 @@ export function ClassroomPlayerView({
     return () => window.clearInterval(id);
   }, [examTimerRunning, examSecondsLeft]);
 
-  const loggedAttendanceRef = useRef<Set<string>>(new Set());
   const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
   const hasActiveEnrollment = Boolean(enrollment && enrollment.status !== 'suspended');
   const canAccessLesson = hasActiveEnrollment || isAdmin || Boolean(activeLesson?.isFreePreview);
-
-  useEffect(() => {
-    if (isSignedIn && activeLesson && canAccessLesson) {
-      const key = `${course.id}::${activeLesson.id}`;
-      if (!loggedAttendanceRef.current.has(key)) {
-        loggedAttendanceRef.current.add(key);
-        apiClient
-          .markOnlineAttendance({
-            courseTitle: `${course.title} (${activeLesson.title})`,
-          })
-          .catch(() => {});
-      }
-    }
-  }, [isSignedIn, activeLesson?.id, canAccessLesson, course.id, course.title, activeLesson?.title]);
 
   const videoEmbed = extractEmbedVideoUrl(activeLesson?.videoUrl);
   const completedSet = new Set(localCompleted);
@@ -231,18 +228,26 @@ export function ClassroomPlayerView({
       onSignIn();
       return;
     }
-    const res = await apiClient.submitLessonQuiz(course.id, activeLesson.id, selectedAnswers);
-    setQuizResult({
-      scorePercent: res.result.scorePercent,
-      correctCount: res.result.correctCount,
-      totalCount: res.result.totalCount,
-      passed: res.result.passed,
-      questionResults: [],
-    });
-    if (res.enrollment) {
-      setLocalCompleted(res.enrollment.completedLessonIds);
+    setQuizError(null);
+    try {
+      const res = await apiClient.submitLessonQuiz(course.id, activeLesson.id, selectedAnswers);
+      setQuizResult({
+        scorePercent: res.result.scorePercent,
+        correctCount: res.result.correctCount,
+        totalCount: res.result.totalCount,
+        passed: res.result.passed,
+        questionResults: res.result.questionResults || [],
+      });
+      if (res.enrollment) {
+        setLocalCompleted(res.enrollment.completedLessonIds);
+      }
+      if (res.certificateIssued) {
+        setIssuedCertId(res.certificateIssued);
+      }
+      await onRefreshStudentState();
+    } catch (err) {
+      setQuizError(err instanceof Error ? err.message : 'Unable to submit quiz.');
     }
-    await onRefreshStudentState();
   };
 
   const handleStartCourseExam = async (examId: string) => {
@@ -252,6 +257,7 @@ export function ClassroomPlayerView({
     }
     setExamError(null);
     setExamSubmitResult(null);
+    autoSubmittedExamRef.current = false;
     try {
       const res = await apiClient.getExamRunner(examId);
       setLoadedExam(res.exam);
@@ -263,8 +269,7 @@ export function ClassroomPlayerView({
     }
   };
 
-  const handleSubmitCourseExam = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCurrentExam = useCallback(async () => {
     if (!loadedExam) return;
     setExamError(null);
     try {
@@ -275,24 +280,55 @@ export function ClassroomPlayerView({
         passed: res.attempt.passed,
         earnedMarks: res.attempt.earnedMarks,
         totalMarks: res.attempt.totalMarks,
+        breakdown: res.breakdown,
       });
       await onRefreshStudentState();
     } catch (err) {
       setExamError(err instanceof Error ? err.message : 'Unable to submit exam.');
     }
+  }, [examAnswers, loadedExam, onRefreshStudentState]);
+
+  useEffect(() => {
+    if (
+      examTimerRunning &&
+      examSecondsLeft === 0 &&
+      loadedExam &&
+      !examSubmitResult &&
+      !autoSubmittedExamRef.current
+    ) {
+      autoSubmittedExamRef.current = true;
+      void submitCurrentExam();
+    }
+  }, [examSecondsLeft, examSubmitResult, examTimerRunning, loadedExam, submitCurrentExam]);
+
+  const handleSubmitCourseExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCurrentExam();
   };
 
   const handleSubmitAssignment = async (assignmentId: string) => {
     const text = (assignmentDrafts[assignmentId] || '').trim();
+    const attachmentUrl = (assignmentAttachments[assignmentId] || '').trim() || undefined;
     if (text.length < 10) {
-      setAssignmentMsg('Please write at least 10 characters in your assignment response.');
+      setAssignmentMsg({
+        type: 'error',
+        text: 'Please write at least 10 characters in your assignment response.',
+      });
       return;
     }
-    await apiClient.submitAssignment(assignmentId, text);
-    const updated = await apiClient.getCourseAssignments(course.id);
-    setAssignments(updated);
-    setAssignmentMsg('Assignment submitted successfully!');
-    await onRefreshStudentState();
+    setAssignmentMsg(null);
+    try {
+      await apiClient.submitAssignment(assignmentId, text, attachmentUrl);
+      const updated = await apiClient.getCourseAssignments(course.id);
+      setAssignments(updated);
+      setAssignmentMsg({ type: 'success', text: 'Assignment submitted successfully!' });
+      await onRefreshStudentState();
+    } catch (err) {
+      setAssignmentMsg({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to submit assignment.',
+      });
+    }
   };
 
   return (
@@ -439,10 +475,35 @@ export function ClassroomPlayerView({
                 </button>
 
                 {examSubmitResult && (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
-                    Score: {examSubmitResult.scorePercent}% ({examSubmitResult.earnedMarks}/
-                    {examSubmitResult.totalMarks}) —{' '}
-                    {examSubmitResult.passed ? 'PASSED' : 'TRY AGAIN'}
+                  <div className="space-y-3">
+                    <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
+                      Score: {examSubmitResult.scorePercent}% ({examSubmitResult.earnedMarks}/
+                      {examSubmitResult.totalMarks}) —{' '}
+                      {examSubmitResult.passed ? 'PASSED' : 'TRY AGAIN'}
+                    </div>
+                    {examSubmitResult.breakdown && examSubmitResult.breakdown.length > 0 && (
+                      <div className="space-y-2">
+                        {examSubmitResult.breakdown.map((b, idx) => {
+                          const q = loadedExam.questions?.find((item) => item.id === b.questionId);
+                          const correctOpt = q?.options[b.correctIndex] || `Option ${b.correctIndex + 1}`;
+                          return (
+                            <div
+                              key={b.questionId}
+                              className={`p-3 rounded-xl border text-xs ${
+                                b.isCorrect
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                                  : 'bg-rose-50/70 border-rose-200 text-rose-950'
+                              }`}
+                            >
+                              <p className="font-bold">
+                                Q{idx + 1}: {b.isCorrect ? 'Correct' : 'Incorrect'} · Correct Answer: {correctOpt}
+                              </p>
+                              {b.explanation && <p className="mt-1 opacity-90">{b.explanation}</p>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </form>
@@ -456,8 +517,14 @@ export function ClassroomPlayerView({
                 <span>{lang === 'bn' ? 'কোর্স অ্যাসাইনমেন্ট' : 'Course Assignments'}</span>
               </h2>
               {assignmentMsg && (
-                <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-                  {assignmentMsg}
+                <p
+                  className={`text-xs font-semibold rounded-lg p-3 border ${
+                    assignmentMsg.type === 'success'
+                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      : 'text-rose-700 bg-rose-50 border-rose-200'
+                  }`}
+                >
+                  {assignmentMsg.text}
                 </p>
               )}
               {!isSignedIn ? (
@@ -467,9 +534,12 @@ export function ClassroomPlayerView({
               ) : (
                 assignments.map((asg) => (
                   <div key={asg.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-bold text-slate-900">{asg.title}</p>
-                      <span className="text-xs font-mono text-slate-500">Max Marks: {asg.maxMarks}</span>
+                      <span className="text-xs font-mono text-slate-500">
+                        Max Marks: {asg.maxMarks}
+                        {asg.dueDate ? ` · Due: ${asg.dueDate}` : ''}
+                      </span>
                     </div>
                     <p className="text-xs text-slate-600">{asg.instructions}</p>
                     {asg.mySubmission ? (
@@ -481,6 +551,11 @@ export function ClassroomPlayerView({
                             : ''}
                         </p>
                         <p className="text-slate-700">{asg.mySubmission.submissionText}</p>
+                        {asg.mySubmission.attachmentUrl && (
+                          <p className="text-slate-500 font-mono">
+                            Attachment: {asg.mySubmission.attachmentUrl}
+                          </p>
+                        )}
                         {asg.mySubmission.feedback && (
                           <p className="text-sky-700 font-semibold">
                             Teacher Feedback: {asg.mySubmission.feedback}
@@ -498,9 +573,21 @@ export function ClassroomPlayerView({
                           placeholder="Write your essay / assignment answer here..."
                           className="w-full p-3 rounded-lg border border-slate-200 text-xs bg-white"
                         />
+                        <input
+                          type="url"
+                          value={assignmentAttachments[asg.id] || ''}
+                          onChange={(e) =>
+                            setAssignmentAttachments((prev) => ({
+                              ...prev,
+                              [asg.id]: e.target.value,
+                            }))
+                          }
+                          placeholder="Optional document/drive URL (https://...)"
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white font-mono"
+                        />
                         <button
                           type="button"
-                          onClick={() => handleSubmitAssignment(asg.id)}
+                          onClick={() => void handleSubmitAssignment(asg.id)}
                           className="px-4 py-2 rounded-lg bg-[#1CAB55] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
@@ -690,6 +777,12 @@ export function ClassroomPlayerView({
                             </fieldset>
                           ))}
 
+                          {quizError && (
+                            <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3">
+                              {quizError}
+                            </p>
+                          )}
+
                           <div className="flex flex-wrap items-center justify-between gap-4">
                             <button
                               type="submit"
@@ -708,6 +801,30 @@ export function ClassroomPlayerView({
                               </div>
                             )}
                           </div>
+
+                          {quizResult && quizResult.questionResults.length > 0 && (
+                            <div className="space-y-2 pt-2 border-t border-slate-100">
+                              {quizResult.questionResults.map((qr, idx) => {
+                                const qObj = activeLesson.quizQuestions?.find((item) => item.id === qr.questionId);
+                                const correctOpt = qObj?.options[qr.correctIndex] || `Option ${qr.correctIndex + 1}`;
+                                return (
+                                  <div
+                                    key={qr.questionId}
+                                    className={`p-3 rounded-lg border text-xs ${
+                                      qr.isCorrect
+                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                                        : 'bg-rose-50 border-rose-200 text-rose-950'
+                                    }`}
+                                  >
+                                    <p className="font-bold">
+                                      Q{idx + 1}: {qr.isCorrect ? 'Correct' : 'Incorrect'} · Correct Answer: {correctOpt}
+                                    </p>
+                                    {qr.explanation && <p className="mt-1">{qr.explanation}</p>}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </form>
                       )}
                     </div>

@@ -1,54 +1,56 @@
 import { useState } from 'react';
-import { Calendar, CheckCircle2, Clock, ExternalLink, Users, Video } from 'lucide-react';
-import type { AttendanceRecord, LiveClass } from '../types/lms';
-import { apiClient } from '../lib/apiClient';
+import { Calendar, CheckCircle2, Clock, ExternalLink, TicketCheck, Users, Video } from 'lucide-react';
+import type { LiveClass } from '../types/lms';
 import { toLocalizedDigits, UI_COPY, type AppLanguage } from '../i18n/translations';
+import { apiClient } from '../lib/apiClient';
+import { isSafeExternalHttpUrl } from '../utils/lmsLogic';
 
 interface LiveClassesViewProps {
   liveClasses: LiveClass[];
-  attendanceRecords?: AttendanceRecord[];
+  bookedLiveClassIds?: string[];
   isSignedIn: boolean;
   onRequireSignIn: () => void;
+  onSeatBooked?: (liveClassId: string, seatsBooked: number) => void;
   lang: AppLanguage;
 }
 
 export function LiveClassesView({
   liveClasses,
-  attendanceRecords = [],
+  bookedLiveClassIds = [],
   isSignedIn,
   onRequireSignIn,
+  onSeatBooked,
   lang,
 }: LiveClassesViewProps) {
-  const [bookedIds, setBookedIds] = useState<Record<string, boolean>>({});
-  const [attendanceBanner, setAttendanceBanner] = useState<string | null>(null);
   const t = UI_COPY[lang].live;
+  const bookedSet = new Set(bookedLiveClassIds);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const [bookingNotice, setBookingNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const isEnrolledInSession = (session: LiveClass) => {
-    if (bookedIds[session.id]) return true;
-    return attendanceRecords.some(
-      (r) => r.courseTitle?.toLowerCase() === session.title.toLowerCase()
-    );
-  };
-
-  const enrollAndMarkAttendance = async (session: LiveClass) => {
+  const handleBookSeat = async (session: LiveClass) => {
     if (!isSignedIn) {
       onRequireSignIn();
       return;
     }
-    setBookedIds((prev) => ({ ...prev, [session.id]: true }));
+    setBookingId(session.id);
+    setBookingNotice(null);
     try {
-      await apiClient.markOnlineAttendance({
-        liveClassId: session.id,
-        courseTitle: session.title,
-        branchName: session.branchName,
+      const res = await apiClient.bookLiveClass(session.id);
+      onSeatBooked?.(session.id, res.seatsBooked);
+      setBookingNotice({
+        type: 'success',
+        text:
+          lang === 'bn'
+            ? `"${session.title}" সেশনে আপনার সিট সংরক্ষিত হয়েছে।`
+            : `Seat reserved for "${session.title}".`,
       });
-      setAttendanceBanner(
-        lang === 'bn'
-          ? `"${session.title}" ক্লাসে উপস্থিতি (Attendance) সফলভাবে যুক্ত হয়েছে!`
-          : `Attendance enrolled for "${session.title}".`
-      );
-    } catch {
-      // ignore duplicate
+    } catch (err) {
+      setBookingNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to reserve seat.',
+      });
+    } finally {
+      setBookingId(null);
     }
   };
 
@@ -56,28 +58,21 @@ export function LiveClassesView({
     <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
       <div className="max-w-2xl">
         <p className="text-xs font-semibold text-[#1CAB55]">{t.eyebrow}</p>
-        <h1 className="mt-1 text-3xl font-extrabold text-slate-900 tracking-tight">
+        <h1 className="mt-1 text-3xl font-extrabold text-white tracking-tight">
           {t.heading}
         </h1>
-        <p className="mt-2 text-sm text-slate-600 leading-relaxed">{t.subheading}</p>
+        <p className="mt-2 text-sm text-slate-300 leading-relaxed">{t.subheading}</p>
       </div>
 
-      {attendanceBanner && (
+      {bookingNotice && (
         <div
-          data-testid="live-attendance-banner"
-          className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-3"
+          className={`mt-6 rounded-xl px-4 py-3 text-xs font-semibold border ${
+            bookingNotice.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
         >
-          <span className="inline-flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>{attendanceBanner}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setAttendanceBanner(null)}
-            className="text-emerald-700 underline cursor-pointer"
-          >
-            {lang === 'bn' ? 'ঠিক আছে' : 'Dismiss'}
-          </button>
+          {bookingNotice.text}
         </div>
       )}
 
@@ -88,10 +83,11 @@ export function LiveClassesView({
       ) : (
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {liveClasses.map((session) => {
-            const isBooked = isEnrolledInSession(session);
-            const bookedCount = (session.seatsBooked || 0) + (bookedIds[session.id] ? 1 : 0);
+            const bookedCount = session.seatsBooked || 0;
             const totalSeats = session.seatsTotal || 150;
             const seatsLeft = Math.max(0, totalSeats - bookedCount);
+            const isReserved = bookedSet.has(session.id);
+            const hasSafeMeetingUrl = isSafeExternalHttpUrl(session.meetingLink);
 
             return (
               <article
@@ -139,39 +135,63 @@ export function LiveClassesView({
                 <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                   <button
                     type="button"
-                    data-testid={`enroll-attendance-${session.id}`}
-                    onClick={() => void enrollAndMarkAttendance(session)}
-                    className={`flex-1 py-2.5 px-3.5 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                      isBooked
-                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                        : 'bg-slate-900 text-white hover:bg-[#1CAB55]'
+                    disabled={isReserved || seatsLeft <= 0 || bookingId === session.id}
+                    onClick={() => void handleBookSeat(session)}
+                    className={`w-full sm:w-auto py-2.5 px-3.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
+                      isReserved
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : seatsLeft <= 0
+                          ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                          : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>
-                      {isBooked
-                        ? lang === 'bn'
-                          ? 'উপস্থিতি নিশ্চিত ✓'
-                          : 'Attendance Enrolled ✓'
-                        : lang === 'bn'
-                          ? 'উপস্থিতি যুক্ত করুন'
-                          : 'Enroll Attendance'}
-                    </span>
+                    {isReserved ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{lang === 'bn' ? 'সিট বুকড' : 'Reserved'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <TicketCheck className="w-3.5 h-3.5" />
+                        <span>
+                          {bookingId === session.id
+                            ? lang === 'bn'
+                              ? 'বুক হচ্ছে...'
+                              : 'Booking...'
+                            : seatsLeft <= 0
+                              ? lang === 'bn'
+                                ? 'সিট পূর্ণ'
+                                : 'Full'
+                              : lang === 'bn'
+                                ? 'সিট বুক করুন'
+                                : 'Reserve Seat'}
+                        </span>
+                      </>
+                    )}
                   </button>
 
-                  {session.meetingLink && (
+                  {hasSafeMeetingUrl ? (
                     <a
                       href={session.meetingLink}
                       target="_blank"
-                      rel="noreferrer"
-                      onClick={() => void enrollAndMarkAttendance(session)}
+                      rel="noopener noreferrer"
+                      onClick={(event) => {
+                        if (!isSignedIn) {
+                          event.preventDefault();
+                          onRequireSignIn();
+                        }
+                      }}
                       aria-label={`Join live class ${session.title}`}
-                      className="py-2.5 px-3.5 rounded-xl bg-[#1CAB55] hover:bg-[#169148] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+                      className="w-full py-2.5 px-3.5 rounded-xl bg-[#1CAB55] hover:bg-[#169148] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                     >
                       <Video className="w-3.5 h-3.5" />
-                      <span>{lang === 'bn' ? 'ক্লাসে জয়েন করুন' : 'Join Live'}</span>
+                      <span>{lang === 'bn' ? 'ক্লাসে জয়েন করুন' : 'Join Live Class'}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
+                  ) : (
+                    <span className="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold text-center">
+                      {lang === 'bn' ? 'ক্লাসের লিংক এখনো দেওয়া হয়নি' : 'Meeting link not available yet'}
+                    </span>
                   )}
                 </div>
               </article>

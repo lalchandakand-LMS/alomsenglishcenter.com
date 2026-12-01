@@ -127,16 +127,17 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
     setVerifyResult(null);
     setStatusBanner(null);
     try {
-      const payload: Record<string, string> = {};
-      if (payloadBrandName.trim()) payload.brandName = payloadBrandName.trim();
-      if (payloadAnnouncementEn.trim()) payload.announcementText = payloadAnnouncementEn.trim();
-      if (payloadAnnouncementBn.trim()) payload.announcementTextBn = payloadAnnouncementBn.trim();
-      if (payloadCoupon.trim()) payload.featuredCouponCode = payloadCoupon.trim().toUpperCase();
+      const siteSettingsPatch: Record<string, string> = {};
+      if (payloadBrandName.trim()) siteSettingsPatch.brandName = payloadBrandName.trim();
+      if (payloadAnnouncementEn.trim()) siteSettingsPatch.announcementText = payloadAnnouncementEn.trim();
+      if (payloadAnnouncementBn.trim()) siteSettingsPatch.announcementTextBn = payloadAnnouncementBn.trim();
+      if (payloadCoupon.trim()) siteSettingsPatch.featuredCouponCode = payloadCoupon.trim().toUpperCase();
 
       const manifest = await apiClient.signUpdatePackage({
         version: targetVersion.trim() || '2.1.0',
         changelog: changelog.trim() || 'Platform configuration release',
-        payload,
+        payload:
+          Object.keys(siteSettingsPatch).length > 0 ? { siteSettingsPatch } : {},
         simulateFailure,
       });
       setManifestText(JSON.stringify(manifest, null, 2));
@@ -197,12 +198,13 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
       await loadStatus();
       await onSettingsReloaded();
       if (res.status === 'applied') {
+        const appliedVer = res.newVersion || res.version || '';
         setStatusBanner({
           type: 'success',
           text:
             lang === 'bn'
-              ? `আপডেট v${res.newVersion} সফলভাবে ইনস্টল হয়েছে (প্রি-আপডেট ব্যাকআপ: ${res.backupId})।`
-              : `Update v${res.newVersion} verified and installed! Pre-update snapshot ${res.backupId} saved.`,
+              ? `আপডেট v${appliedVer} সফলভাবে ইনস্টল হয়েছে (প্রি-আপডেট ব্যাকআপ: ${res.backupId})।`
+              : `Update v${appliedVer} verified and installed! Pre-update snapshot ${res.backupId} saved.`,
         });
       } else {
         setStatusBanner({

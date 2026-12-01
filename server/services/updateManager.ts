@@ -10,6 +10,7 @@ const BACKUP_TABLES = [
   'courses',
   'lessons',
   'live_classes',
+  'live_class_bookings',
   'coupons',
   'enrollments',
   'exams',
@@ -18,6 +19,7 @@ const BACKUP_TABLES = [
   'assignments',
   'assignment_submissions',
   'attendance_records',
+  'attendance_dedup_keys',
   'payment_transactions',
   'certificates',
   'guardian_reports',
@@ -86,6 +88,7 @@ export function compareSemver(a: string, b: string): number {
 export function verifyUpdateManifest(manifest: UpdatePackageManifest): {
   valid: boolean;
   reason?: string;
+  sha256?: string;
 } {
   if (!manifest || typeof manifest !== 'object') {
     return { valid: false, reason: 'Malformed update manifest.' };
@@ -116,7 +119,7 @@ export function verifyUpdateManifest(manifest: UpdatePackageManifest): {
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     return { valid: false, reason: 'Digital signature verification failed. Execution blocked.' };
   }
-  return { valid: true };
+  return { valid: true, sha256: actualSha };
 }
 
 export async function getCurrentPlatformVersion(db: DatabaseAdapter = getDb()): Promise<string> {
@@ -222,6 +225,22 @@ export async function restoreBackupSnapshot(
       }
       tablesRestored += 1;
     }
+
+    if (!Array.isArray(parsed.tables?.attendance_dedup_keys) && Array.isArray(parsed.tables?.attendance_records)) {
+      await tx.run('DELETE FROM attendance_dedup_keys');
+      for (const att of parsed.tables.attendance_records) {
+        const stuId = String(att.student_id || '');
+        const cKey = String(att.course_id || att.course_title || '');
+        const sDate = String(att.session_date || '');
+        const mMode = String(att.mode || 'offline');
+        const rId = String(att.id || '');
+        if (!stuId || !cKey || !sDate || !rId) continue;
+        await tx.run(
+          'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+          [stuId, cKey, sDate, mMode, rId]
+        );
+      }
+    }
   });
 
   await db.run(
@@ -229,7 +248,7 @@ export async function restoreBackupSnapshot(
     [
       `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       restoredBy,
-      'super_admin',
+      'admin',
       'backup_restore',
       `Restored system backup ${backupId} (v${parsed.version}) across ${tablesRestored} tables`,
       new Date().toISOString(),
