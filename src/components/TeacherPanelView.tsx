@@ -759,10 +759,12 @@ function TeacherTabContent({
                   <p className={mutedText}>{l.moduleTitle} · {l.type} · {l.durationLabel} · {l.published === false ? 'Draft' : 'Published'}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingLessonId(l.id);
+                  <button type="button" disabled={index === 0} title="Move lecture up" onClick={async () => { const next = [...filteredLessons]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; try { await apiClient.reorderTeacherLessons(selectedCourseId, next.map((item) => item.id)); setLessons(next); } catch (err) { setErrMsg(err instanceof Error ? err.message : 'Unable to reorder lectures.'); } }} className="p-1.5 rounded text-slate-400 disabled:opacity-30 cursor-pointer">↑</button>
+                   <button type="button" disabled={index === filteredLessons.length - 1} title="Move lecture down" onClick={async () => { const next = [...filteredLessons]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; try { await apiClient.reorderTeacherLessons(selectedCourseId, next.map((item) => item.id)); setLessons(next); } catch (err) { setErrMsg(err instanceof Error ? err.message : 'Unable to reorder lectures.'); } }} className="p-1.5 rounded text-slate-400 disabled:opacity-30 cursor-pointer">↓</button>
+                   <button
+                     type="button"
+                     onClick={() => {
+                       setEditingLessonId(l.id);
                       setLessonForm({
                         title: l.title,
                         moduleTitle: l.moduleTitle,
