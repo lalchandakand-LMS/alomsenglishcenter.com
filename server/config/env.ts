@@ -21,10 +21,10 @@ function findProjectRoot(): string {
 
 const projectRoot = findProjectRoot();
 const envPath = path.join(projectRoot, '.env');
-const nodeEnv = process.env.NODE_ENV || 'development';
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath });
 }
+const nodeEnv = process.env.NODE_ENV || 'development';
 
 export function loadOrCreateLocalSecret(
   name: string,
