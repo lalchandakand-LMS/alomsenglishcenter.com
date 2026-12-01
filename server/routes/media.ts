@@ -56,6 +56,10 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
     }
 
     const declaredMime = match[1].toLowerCase();
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(declaredMime)) {
+      res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
+      return;
+    }
     const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
     if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
