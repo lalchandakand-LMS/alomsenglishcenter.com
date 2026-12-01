@@ -16,7 +16,7 @@ export function SpotlightSurface({
   children,
   className = '',
   style,
-  spotlightColor = '#1CAB55',
+  spotlightColor = '#F97316',
   intensityAlpha = 0.24,
   enabled = true,
   colorfulBorder = true,
@@ -96,7 +96,7 @@ interface BobbingEnrollButtonProps {
 export function BobbingEnrollButton({
   label,
   onClick,
-  accentColor = '#1CAB55',
+  accentColor = '#F97316',
   animated = true,
   className = '',
   testId,
