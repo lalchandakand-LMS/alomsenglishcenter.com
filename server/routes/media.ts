@@ -26,12 +26,6 @@ function detectImageExtension(buf: Buffer, declaredMime?: string): string | null
   ) {
     return 'webp';
   }
-  if (declaredMime === 'image/svg+xml') {
-    const text = buf.toString('utf8').trim();
-    if (text.includes('<svg') && !/<script/i.test(text) && !/on\w+\s*=/i.test(text)) {
-      return 'svg';
-    }
-  }
   return null;
 }
 
@@ -56,7 +50,7 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
     if (!match) {
       res.status(400).json({
-        error: 'Invalid image payload. Expected PNG, JPEG, WEBP, or clean SVG data URI.',
+        error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.',
       });
       return;
     }
@@ -71,7 +65,7 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
     const ext = detectImageExtension(buffer, declaredMime);
     if (!ext) {
       res.status(400).json({
-        error: 'Rejected unsupported or invalid image binary. Only PNG, JPG, WEBP, or clean SVG allowed.',
+        error: 'Rejected unsupported or invalid image binary. Only PNG, JPG, or WEBP allowed.',
       });
       return;
     }
