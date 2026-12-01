@@ -250,7 +250,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         title: String(r.title),
         moduleTitle: String(r.module_title || 'Module 1'),
         orderIndex: Number(r.order_index ?? 1),
-        type: hasQuiz ? 'quiz' : 'video',
+        type: hasQuiz ? 'quiz' : (String(r.video_url || '').trim() ? 'video' : 'reading'),
         durationMinutes: Number(r.duration_minutes ?? 10),
         isFreePreview: freePreview,
         videoUrl: canAccess ? String(r.video_url || '') : '',
