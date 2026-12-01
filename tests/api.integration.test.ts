@@ -622,6 +622,8 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   );
   assert.equal(backupRes.status, 201);
   createdBackupId = backupRes.data.backup.id;
+  await db.run('DELETE FROM users WHERE uid = ?', [backupUserUid]);
+  assert.equal(await db.get('SELECT uid FROM users WHERE uid = ?', [backupUserUid]), undefined);
 
   // Sign valid release v2.1.0
   const signRes = await apiJson<{
