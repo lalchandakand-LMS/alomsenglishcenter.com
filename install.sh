@@ -18,18 +18,26 @@ fi
 
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo "Created .env from .env.example — please review DB credentials before production."
+  echo "Created .env from .env.example."
+  echo "IMPORTANT: Edit .env with your cPanel MySQL credentials and unique secrets,"
+  echo "then run this installer again. No demo accounts or default admin passwords are created."
+  exit 2
 fi
 
-echo "Installing dependencies..."
-npm install --no-audit --no-fund
+if grep -Eq 'YOUR_CPANEL_|REPLACE_WITH_' .env; then
+  echo "Error: .env still contains placeholder values. Configure DB credentials and secrets first."
+  exit 1
+fi
 
-echo "Running database migrations and catalog seed..."
-npm run setup
+echo "Installing locked dependencies..."
+npm ci --no-audit --no-fund
 
 echo "Building production frontend and server..."
 npm run build
 
 echo ""
-echo "Setup complete! Start with: npm start"
-echo "Open the app in your browser to finish Super Admin & Security PIN setup."
+echo "Build complete. Configure cPanel Setup Node.js App:"
+echo "  Startup file: app.js"
+echo "  Application mode: Production"
+echo "Then restart the app and open the site to complete the one-time Super Admin installer."
+echo "Database migrations run automatically when the application starts."
