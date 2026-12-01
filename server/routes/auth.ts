@@ -183,7 +183,11 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
 
     const nextName = (body.displayName ?? user.displayName).trim();
     const nextPhone = (body.phone ?? user.phone ?? '').trim();
-    const nextBranch = (body.branchId ?? user.branchId ?? '').trim();
+    // Branch assignment is security-sensitive: only Admin may change it.
+    // Self-service profile updates must never move a user into another branch.
+    const nextBranch = user.role === 'admin'
+      ? (body.branchId ?? user.branchId ?? '').trim()
+      : user.branchId;
 
     if (nextName.length < 2 || nextName.length > 100) {
       res.status(400).json({ error: 'Display name must be between 2 and 100 characters.' });
