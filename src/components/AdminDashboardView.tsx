@@ -484,6 +484,11 @@ function AdminOperationsPanels({
     notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true,
   });
   useEffect(() => {
+    if (!lessonCourseId && courses.length > 0) {
+      setLessonCourseId(courses.find((course) => !course.trashed)?.id || '');
+    }
+  }, [courses, lessonCourseId]);
+  useEffect(() => {
     if (!lessonCourseId) { setCourseLessons([]); return; }
     apiClient.getCourseLessons(lessonCourseId).then((result) => setCourseLessons(result.lessons)).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to load course lectures.'));
   }, [lessonCourseId, onNotify]);
