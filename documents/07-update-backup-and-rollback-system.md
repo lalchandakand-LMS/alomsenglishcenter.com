@@ -14,7 +14,7 @@ The **Update & Backup Center** protects production sites by refusing unverified 
    - Validates `HMAC-SHA256` signature (`version|changelog|payloadSha256`) using `crypto.timingSafeEqual` against `UPDATE_SIGNING_SECRET`.
    - Unverified or tampered manifests return `HTTP 400 / 403` and **never execute**.
 2. **Pre-Update Automatic Backup**:
-   - Before modifying any table, `createBackupSnapshot` exports all 18 LMS tables into `system_backups` and `storage/backups/*.json` with a SHA-256 checksum.
+   - Before modifying any table, `createBackupSnapshot` exports all 20 LMS tables, including user accounts and activity logs, into `system_backups` and `storage/backups/*.json` with a SHA-256 checksum.
 3. **Failure Detection & Auto-Rollback**:
    - All changes execute inside a database transaction (`db.transaction(...)`).
    - If an error occurs (or **Simulated Failure Test** is enabled), the release is recorded as `failed` and the pre-update snapshot is automatically restored.

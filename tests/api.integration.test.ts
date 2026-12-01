@@ -604,6 +604,13 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
 });
 
 test('7. Platform Update Center verifies HMAC signatures, blocks tampered manifests, auto-rolls back failures, and supports rollback/restore', async () => {
+  const backupUserUid = 'backup-restore-user';
+  const backupUserNow = new Date().toISOString();
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    [backupUserUid, backupUserUid, 'backup-restore@example.com', 'backup-test-hash', 'Backup Restore User', '', 'student', 'camp-uttara', backupUserNow]
+  );
+
   const backupRes = await apiJson<{ backup: { id: string; version: string } }>(
     '/api/admin/updates/backups',
     {
@@ -615,6 +622,8 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   );
   assert.equal(backupRes.status, 201);
   createdBackupId = backupRes.data.backup.id;
+  await db.run('DELETE FROM users WHERE uid = ?', [backupUserUid]);
+  assert.equal(await db.get('SELECT uid FROM users WHERE uid = ?', [backupUserUid]), undefined);
 
   // Sign valid release v2.1.0
   const signRes = await apiJson<{
@@ -737,6 +746,8 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   });
   assert.equal(restoreRes.status, 200);
   assert.equal(restoreRes.data.restored, true);
+  const restoredUser = await db.get<{ uid: string }>('SELECT uid FROM users WHERE uid = ?', [backupUserUid]);
+  assert.equal(restoredUser?.uid, backupUserUid, 'database restore must recover user accounts');
 });
 
 test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attempts', async () => {
