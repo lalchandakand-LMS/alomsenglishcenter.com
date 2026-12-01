@@ -12,6 +12,16 @@ function isStaff(req: AuthenticatedRequest): boolean {
   );
 }
 
+async function canManageCourse(req: AuthenticatedRequest, courseId: string): Promise<boolean> {
+  if (req.user?.role === 'admin') return true;
+  if (req.user?.role !== 'teacher') return false;
+  const course = await getDb().get<{ instructor_id: string }>(
+    'SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0',
+    [courseId]
+  );
+  return Boolean(course && course.instructor_id === req.user.uid);
+}
+
 async function hasActiveEnrollment(uid: string, courseId: string): Promise<boolean> {
   const row = await getDb().get<{ status: string }>(
     "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed')",
@@ -25,6 +35,10 @@ examsRouter.get('/courses/:courseId/exams', requireAuth, async (req: Authenticat
   try {
     const { courseId } = req.params;
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, courseId))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       const enrolled = await hasActiveEnrollment(req.user!.uid, courseId);
       if (!enrolled) {
@@ -86,6 +100,10 @@ examsRouter.get('/exams/:examId', requireAuth, async (req: AuthenticatedRequest,
     }
 
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, String(exam.course_id)))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       if (Number(exam.active ?? 0) !== 1) {
         res.status(403).json({ error: 'This exam is currently closed or inactive.' });
@@ -165,6 +183,10 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
     }
 
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, String(exam.course_id)))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       if (Number(exam.active ?? 0) !== 1) {
         res.status(403).json({ error: 'This exam is closed.' });
@@ -270,6 +292,15 @@ examsRouter.post(
       }
 
       const db = getDb();
+      const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+      if (!course) {
+        res.status(404).json({ error: 'Course not found.' });
+        return;
+      }
+      if (!(await canManageCourse(req, courseId))) {
+        res.status(403).json({ error: 'Teachers can only create exams for their assigned courses.' });
+        return;
+      }
       const examId = `exm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
 
@@ -324,9 +355,13 @@ examsRouter.patch(
     try {
       const { examId } = req.params;
       const db = getDb();
-      const row = await db.get<{ active: number }>('SELECT active FROM exams WHERE id = ?', [examId]);
+      const row = await db.get<{ active: number; course_id: string }>('SELECT active, course_id FROM exams WHERE id = ?', [examId]);
       if (!row) {
         res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await canManageCourse(req as AuthenticatedRequest, row.course_id))) {
+        res.status(403).json({ error: 'Teachers can only manage exams for their assigned courses.' });
         return;
       }
       const next = Number(row.active) === 1 ? 0 : 1;
@@ -356,6 +391,15 @@ examsRouter.post(
         return;
       }
       const db = getDb();
+      const exam = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+      if (!exam) {
+        res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await canManageCourse(req as AuthenticatedRequest, exam.course_id))) {
+        res.status(403).json({ error: 'Teachers can only add questions to exams for their assigned courses.' });
+        return;
+      }
       const countRow = await db.get<{ cnt: number }>(
         'SELECT COUNT(*) AS cnt FROM exam_questions WHERE exam_id = ?',
         [examId]
@@ -386,6 +430,10 @@ examsRouter.get('/courses/:courseId/assignments', requireAuth, async (req: Authe
   try {
     const { courseId } = req.params;
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, courseId))) {
+      res.status(403).json({ error: 'Teachers can only access assignments for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       const enrolled = await hasActiveEnrollment(req.user!.uid, courseId);
       if (!enrolled) {
@@ -492,9 +540,19 @@ examsRouter.post(
         res.status(400).json({ error: 'courseId, title, and instructions are required.' });
         return;
       }
+      const db = getDb();
+      const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [body.courseId.trim()]);
+      if (!course) {
+        res.status(404).json({ error: 'Course not found.' });
+        return;
+      }
+      if (!(await canManageCourse(req, body.courseId.trim()))) {
+        res.status(403).json({ error: 'Teachers can only create assignments for their assigned courses.' });
+        return;
+      }
       const id = `asg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
-      await getDb().run(
+      await db.run(
         'INSERT INTO assignments (id, course_id, title, instructions, due_date, max_marks, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
         [
           id,
@@ -528,6 +586,18 @@ examsRouter.patch(
       }
       const now = new Date().toISOString();
       const db = getDb();
+      const submission = await db.get<{ course_id: string }>(
+        'SELECT a.course_id FROM assignment_submissions s INNER JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ?',
+        [submissionId]
+      );
+      if (!submission) {
+        res.status(404).json({ error: 'Submission not found.' });
+        return;
+      }
+      if (!(await canManageCourse(req as AuthenticatedRequest, submission.course_id))) {
+        res.status(403).json({ error: 'Teachers can only grade submissions for their assigned courses.' });
+        return;
+      }
       const info = await db.run(
         "UPDATE assignment_submissions SET grade = ?, feedback = ?, status = 'graded', graded_at = ? WHERE id = ?",
         [grade, (body.feedback || '').trim(), now, submissionId]

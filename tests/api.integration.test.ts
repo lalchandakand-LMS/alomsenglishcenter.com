@@ -141,6 +141,7 @@ test('2. Student self-registration enforces student role and rejects privileged 
       email: 'nabila.student@example.com',
       password: 'StudentPass!2026',
       phone: '+8801711223344',
+      branchId: 'camp-uttara',
       role: 'super_admin', // attempt privilege escalation
     },
   });
@@ -148,6 +149,14 @@ test('2. Student self-registration enforces student role and rejects privileged 
   assert.equal(regRes.data.user.role, 'student');
   studentToken = regRes.data.token;
   studentUid = regRes.data.user.uid;
+
+  const branchChange = await apiJson<{ user: { branchId: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: studentToken,
+    body: { branchId: 'camp-mirpur' },
+  });
+  assert.equal(branchChange.status, 200);
+  assert.equal(branchChange.data.user.branchId, 'camp-uttara', 'self-service profile edits cannot change branch assignment');
 
   const teacherDenied = await apiJson('/api/teacher/overview', { token: studentToken });
   assert.equal(teacherDenied.status, 403);
@@ -355,6 +364,71 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   });
   assert.equal(login.status, 200);
   assert.equal(login.data.user.role, 'teacher');
+
+  const foreignCourseId = 'teacher-rbac-foreign-course';
+  const nowForForeign = new Date().toISOString();
+  await db.run(
+    `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+     SELECT ?, 'Foreign Course Test', title_bn, subtitle, subtitle_bn, category, level, 'Another Teacher', 'another-teacher-uid', branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+     FROM courses WHERE id = ?`,
+    [foreignCourseId, nowForForeign, nowForForeign, 'ielts-band-8-mastery']
+  );
+  const foreignCourse = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [foreignCourseId]);
+  assert.ok(foreignCourse, 'Expected the test-only foreign course');
+  const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
+    method: 'POST',
+    token: adminToken,
+    body: { courseId: foreignCourseId, title: 'Admin-managed foreign exam' },
+  });
+  assert.equal(adminForeignExam.status, 201);
+  const adminForeignAssignment = await apiJson<{ id: string }>('/api/assignments', {
+    method: 'POST',
+    token: adminToken,
+    body: { courseId: foreignCourseId, title: 'Admin-managed foreign assignment', instructions: 'Test grading access' },
+  });
+  assert.equal(adminForeignAssignment.status, 201);
+  const readForeignExamList = await apiJson('/api/courses/' + foreignCourseId + '/exams', { token: login.data.token });
+  assert.equal(readForeignExamList.status, 403);
+  const readForeignExam = await apiJson('/api/exams/' + adminForeignExam.data.id, { token: login.data.token });
+  assert.equal(readForeignExam.status, 403);
+  const readForeignAssignments = await apiJson('/api/courses/' + foreignCourseId + '/assignments', { token: login.data.token });
+  assert.equal(readForeignAssignments.status, 403);
+  const foreignExamCreate = await apiJson('/api/exams', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized exam' },
+  });
+  assert.equal(foreignExamCreate.status, 403);
+  const foreignAssignmentCreate = await apiJson('/api/assignments', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized assignment', instructions: 'Not allowed' },
+  });
+  assert.equal(foreignAssignmentCreate.status, 403);
+
+  const toggleForeignExam = await apiJson(`/api/exams/${adminForeignExam.data.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleForeignExam.status, 403);
+  const addForeignQuestion = await apiJson('/api/exams/' + adminForeignExam.data.id + '/questions', {
+    method: 'POST',
+    token: login.data.token,
+    body: { prompt: 'Unauthorized question?', options: ['A', 'B'], correctIndex: 0 },
+  });
+  assert.equal(addForeignQuestion.status, 403);
+
+  const foreignSubmissionId = 'teacher-rbac-foreign-submission';
+  await db.run(
+    'INSERT INTO assignment_submissions (id, assignment_id, user_id, submission_text, attachment_url, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [foreignSubmissionId, adminForeignAssignment.data.id, studentUid, 'Test submission', '', 'submitted', nowForForeign]
+  );
+  const gradeForeignSubmission = await apiJson('/api/submissions/' + foreignSubmissionId + '/grade', {
+    method: 'PATCH',
+    token: login.data.token,
+    body: { grade: 90, feedback: 'Unauthorized' },
+  });
+  assert.equal(gradeForeignSubmission.status, 403);
 
   const course = await db.get<{ title: string; instructor_id: string }>(
     'SELECT title, instructor_id FROM courses WHERE id = ?',
