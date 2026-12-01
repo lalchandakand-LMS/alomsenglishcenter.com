@@ -18,6 +18,9 @@ npm run build
 
 # Start production server
 npm start
+
+# Create a clean source package for cPanel (build happens on the server)
+npm run package:zip
 ```
 
 ## First-Run Web Installer & Portals
