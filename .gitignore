@@ -4,7 +4,9 @@ dist-server/
 dev-dist/
 .env
 *.sqlite
-*.sqlite-journal
+*.sqlite-*
+*.db-wal
+*.db-shm
 storage/uploads/*
 !storage/uploads/.gitkeep
 storage/backups/*
