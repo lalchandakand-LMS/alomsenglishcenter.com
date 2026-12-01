@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CreditCard,
   Globe,
+  GraduationCap,
   KeyRound,
   Lock,
   Palette,
@@ -117,7 +118,7 @@ export function AdminDashboardView({
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
