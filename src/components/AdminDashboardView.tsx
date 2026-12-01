@@ -121,7 +121,7 @@ export function AdminDashboardView({
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
-  const isAdminUser = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'));
+  const isAdminUser = Boolean(user && user.role === 'admin');
 
   const loadOverview = useCallback(async () => {
     if (!isAdminUser) {
@@ -487,11 +487,8 @@ function AdminOperationsPanels({
   // Guardian Report Form
   const [grForm, setGrForm] = useState({
     guardianEmail: '',
-    studentName: '',
-    branchName: 'Uttara Campus',
-    reportPeriod: 'Monthly Report',
-    attendancePercent: 95,
-    examAverage: 88,
+    studentEmail: '',
+    reportPeriod: 'Live Student Progress',
     summaryNote: '',
   });
 
@@ -1078,7 +1075,7 @@ function AdminOperationsPanels({
                   }}
                   className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
                 >
-                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin', 'super_admin'] as UserRole[]).map(
+                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[]).map(
                     (r) => (
                       <option key={r} value={r}>
                         {r}
@@ -1185,53 +1182,36 @@ function AdminOperationsPanels({
             onSubmit={async (e) => {
               e.preventDefault();
               await apiClient.addGuardianReport(grForm);
-              onNotify(`Published guardian report for ${grForm.studentName}.`);
+              onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
               setGrForm({
                 guardianEmail: '',
-                studentName: '',
-                branchName: 'Uttara Campus',
-                reportPeriod: 'Monthly Report',
-                attendancePercent: 95,
-                examAverage: 88,
+                studentEmail: '',
+                reportPeriod: 'Live Student Progress',
                 summaryNote: '',
               });
               await onReload();
             }}
             className="space-y-2.5"
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <input
                 required
                 type="email"
-                placeholder="Guardian Email"
+                placeholder="Registered Guardian Email"
                 value={grForm.guardianEmail}
                 onChange={(e) => setGrForm({ ...grForm, guardianEmail: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
               <input
                 required
-                placeholder="Student Name"
-                value={grForm.studentName}
-                onChange={(e) => setGrForm({ ...grForm, studentName: e.target.value })}
+                type="email"
+                placeholder="Registered Student Email"
+                value={grForm.studentEmail}
+                onChange={(e) => setGrForm({ ...grForm, studentEmail: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
-              <input
-                type="number"
-                max={100}
-                placeholder="Attendance %"
-                value={grForm.attendancePercent}
-                onChange={(e) => setGrForm({ ...grForm, attendancePercent: Number(e.target.value) })}
-                className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
-              <input
-                type="number"
-                max={100}
-                placeholder="Exam Avg %"
-                value={grForm.examAverage}
-                onChange={(e) => setGrForm({ ...grForm, examAverage: Number(e.target.value) })}
-                className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
             </div>
+            <p className={`text-[11px] ${mutedText}`}>Attendance and exam averages are calculated from the student's saved records, not manually entered percentages.</p>
             <textarea
               rows={2}
               placeholder="Academic progress summary..."

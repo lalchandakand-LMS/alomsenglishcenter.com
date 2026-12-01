@@ -89,7 +89,7 @@ export function InstallerView({
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-3.5 flex items-start gap-2.5 text-emerald-200">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Configure your initial Super Admin account and private Admin Control PIN. Once
+              Configure your initial Admin account and private Admin Control PIN. Once
               completed, this setup route locks permanently for production security.
             </p>
           </div>
@@ -109,7 +109,7 @@ export function InstallerView({
 
           <div>
             <label htmlFor="inst-email" className="block font-semibold text-slate-300 mb-1">
-              Super Admin Email *
+              Admin Email *
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />

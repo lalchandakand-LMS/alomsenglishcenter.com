@@ -14,7 +14,7 @@ async function main() {
 
   console.log(`[seed] Catalog seeded successfully (DB: ${ENV.dbClient}).`);
   if (ENV.adminInitialPassword && ENV.adminInitialPin) {
-    console.log(`[seed] Super Admin configured for: ${res.adminEmail}`);
+    console.log(`[seed] Admin configured for: ${res.adminEmail}`);
   } else {
     console.log(
       '[seed] Super Admin password/PIN deferred to the first-run Web Installer (recommended).'

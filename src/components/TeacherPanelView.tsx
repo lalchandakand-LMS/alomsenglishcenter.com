@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarPlus,
+  CalendarCheck,
   CheckCircle2,
   ClipboardCheck,
   FilePlus2,
@@ -18,6 +19,7 @@ import type {
   AppView,
   Assignment,
   AssignmentSubmission,
+  AttendanceRecord,
   Course,
   CourseCategory,
   CourseLevel,
@@ -50,7 +52,7 @@ interface TeacherPanelViewProps {
   lang: AppLanguage;
 }
 
-type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments';
+type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments' | 'attendance';
 
 function TeacherTabContent({
   tab,
@@ -60,6 +62,7 @@ function TeacherTabContent({
   exams,
   assignments,
   submissions,
+  attendance,
   onReload,
   lang,
 }: {
@@ -70,6 +73,7 @@ function TeacherTabContent({
   exams: Exam[];
   assignments: Assignment[];
   submissions: AssignmentSubmission[];
+  attendance: AttendanceRecord[];
   onReload: () => Promise<void>;
   lang: AppLanguage;
 }) {
@@ -144,6 +148,44 @@ function TeacherTabContent({
     maxMarks: 100,
   });
   const [gradeInputs, setGradeInputs] = useState<Record<string, { grade: string; feedback: string }>>({});
+  const [attendanceForm, setAttendanceForm] = useState({
+    studentEmail: '',
+    courseId: courses.find((course) => course.instructorId === user.uid)?.id || courses[0]?.id || '',
+    sessionDate: new Date().toISOString().slice(0, 10),
+    mode: 'online' as 'online' | 'offline',
+    status: 'present' as 'present' | 'late' | 'absent',
+  });
+  const recordableCourses = user.role === 'admin'
+    ? courses
+    : courses.filter((course) => course.instructorId === user.uid);
+  const currentAttendanceCourseId = recordableCourses.some((course) => course.id === attendanceForm.courseId)
+    ? attendanceForm.courseId
+    : recordableCourses[0]?.id || '';
+
+  const handleRecordAttendance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const selectedCourse = recordableCourses.find((course) => course.id === currentAttendanceCourseId);
+    if (!selectedCourse) {
+      setErrMsg('No assigned course is available for attendance marking.');
+      return;
+    }
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.recordAttendance({
+        studentEmail: attendanceForm.studentEmail,
+        courseTitle: selectedCourse.title,
+        sessionDate: attendanceForm.sessionDate,
+        mode: attendanceForm.mode,
+        status: attendanceForm.status,
+      });
+      setAttendanceForm({ ...attendanceForm, studentEmail: '' });
+      setNotice('Attendance saved. A repeated same-day entry updates the existing record.');
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to record attendance.');
+    }
+  };
 
   useEffect(() => {
     if (!selectedCourseId && courses[0]) setSelectedCourseId(courses[0].id);
@@ -465,6 +507,66 @@ function TeacherTabContent({
         </div>
       )}
 
+      {tab === 'attendance' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+            <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
+            <input
+              required
+              type="email"
+              placeholder="Registered student email *"
+              value={attendanceForm.studentEmail}
+              onChange={(e) => setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <select
+              required
+              value={currentAttendanceCourseId}
+              onChange={(e) => setAttendanceForm({ ...attendanceForm, courseId: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            >
+              {recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            </select>
+            <input
+              required
+              type="date"
+              value={attendanceForm.sessionDate}
+              onChange={(e) => setAttendanceForm({ ...attendanceForm, sessionDate: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select value={attendanceForm.mode} onChange={(e) => setAttendanceForm({ ...attendanceForm, mode: e.target.value as 'online' | 'offline' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
+              </select>
+              <select value={attendanceForm.status} onChange={(e) => setAttendanceForm({ ...attendanceForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                <option value="present">Present</option>
+                <option value="late">Late</option>
+                <option value="absent">Absent</option>
+              </select>
+            </div>
+            <button type="submit" disabled={recordableCourses.length === 0} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
+              Save Attendance
+            </button>
+            {recordableCourses.length === 0 && <p className={mutedText}>No course is assigned to this teacher account yet.</p>}
+          </form>
+          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
+            <h2 className="text-sm font-extrabold">Attendance Register ({attendance.length})</h2>
+            {attendance.length === 0 ? (
+              <p className={`text-xs ${mutedText}`}>No attendance records for your assigned courses yet.</p>
+            ) : attendance.map((item) => (
+              <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 text-xs ${subPanelCls}`}>
+                <div>
+                  <p className="font-bold">{item.studentName} · {item.courseTitle}</p>
+                  <p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p>
+                </div>
+                <span className="font-bold uppercase">{item.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {tab === 'live' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleCreateLive} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
@@ -738,9 +840,10 @@ export function TeacherPanelView({
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
 
   const isTeacherOrAdmin =
-    user?.role === 'teacher' || user?.role === 'admin' || user?.role === 'super_admin';
+    user?.role === 'teacher' || user?.role === 'admin';
 
   const loadTeacherData = async () => {
     if (!isTeacherOrAdmin) return;
@@ -750,6 +853,7 @@ export function TeacherPanelView({
     setExams(data.exams);
     setAssignments(data.assignments);
     setSubmissions(data.submissions);
+    setAttendance(data.attendance);
     await onRefreshBootstrap();
   };
 
@@ -796,6 +900,7 @@ export function TeacherPanelView({
         { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
         { id: 'courses', label: 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: 'Video & Notes', icon: <Video className="w-4 h-4" /> },
+        { id: 'attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
         { id: 'live', label: 'Live Classes', icon: <Radio className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'exams', label: 'Timed Exams', icon: <HelpCircle className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: 'Assignments', icon: <ClipboardCheck className="w-4 h-4" />, badge: submissions.length },
@@ -832,6 +937,7 @@ export function TeacherPanelView({
         exams={exams}
         assignments={assignments}
         submissions={submissions}
+        attendance={attendance}
         onReload={loadTeacherData}
         lang={lang}
       />

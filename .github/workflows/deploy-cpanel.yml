@@ -1,0 +1,68 @@
+name: Deploy LMS to cPanel
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: "Successful LMS CI run ID from the main branch"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: lms-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Deploy verified release to production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Checkout deployment script
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate successful main-branch CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+        run: |
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "CI run ID must be numeric."; exit 1; fi
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > run.json
+          node -e "const r=require('./run.json'); if(r.conclusion!=='success'||r.headBranch!=='main'||r.workflowName!=='LMS CI') { console.error(r); process.exit(1) } console.log('Verified main CI commit:', r.headSha)"
+      - name: Download exact tested cPanel artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+        run: |
+          mkdir -p release
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name aloms-english-center-lms-cpanel --dir release
+          unzip -t release/aloms-english-center-lms.zip
+          unzip -l release/aloms-english-center-lms.zip | grep -q 'aloms-english-center-lms/app.js'
+          unzip -l release/aloms-english-center-lms.zip | grep -q 'aloms-english-center-lms/server/migrations/mysql/002_attendance_dedup_keys.sql'
+      - name: Configure verified cPanel SSH access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+        run: |
+          test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$SSH_PORT"
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/cpanel_deploy" "$HOME/.ssh/known_hosts"
+      - name: Upload release and deploy with backup and rollback
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+          HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+        run: |
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
+          if [[ "$APP_PATH" != /home/* || "$APP_PATH" == */public_html* ]]; then echo "CPANEL_APP_PATH must be outside public_html"; exit 1; fi
+          REMOTE_ZIP="/tmp/aec-lms-release-$RUN_ID.zip"
+          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$SSH_HOST:$REMOTE_ZIP"
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' ZIP_PATH='$REMOTE_ZIP' HEALTH_URL='$HEALTH_URL' bash -s" < scripts/deploy-cpanel-remote.sh

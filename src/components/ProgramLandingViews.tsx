@@ -68,6 +68,7 @@ interface BookShelfItem {
   deliveryNoteEn: string;
   img: string;
   linkedCategory: string;
+  courseId?: string;
 }
 
 const STORE_SHELF_BOOKS: BookShelfItem[] = [
@@ -311,8 +312,9 @@ function HorizontalBookShelf({
         className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth"
       >
         {books.map((bk) => {
-          const target =
-            courses.find((c) => c.category === bk.linkedCategory) || courses[0];
+          const target = bk.courseId
+            ? courses.find((course) => course.id === bk.courseId)
+            : courses.find((course) => course.category === bk.linkedCategory);
           return (
             <article
               key={bk.id}
@@ -387,6 +389,35 @@ export function ProgramLandingViews({
     branchManagers
   );
   const enrolledMap = new Map(enrollments.map((e) => [e.courseId, e]));
+  // Published Book Store courses are the editable catalogue source. The legacy
+  // shelf is retained only as a visual fallback until products are added in Admin.
+  const adminStoreBooks: BookShelfItem[] = courses
+    .filter((course) => !course.trashed && course.published && course.category === 'Book Store')
+    .map((course) => {
+      const title = `${course.title} ${course.titleBn || ''}`.toLowerCase();
+      const group: BookShelfItem['group'] = title.includes('hsc')
+        ? 'HSC'
+        : title.includes('ssc')
+          ? 'SSC'
+          : title.includes('class 8') || title.includes('৮ম') || title.includes('অষ্টম')
+            ? 'Class 8'
+            : 'English';
+      return {
+        id: course.id,
+        courseId: course.id,
+        group,
+        format: title.includes('pdf') ? 'PDF Guide' : 'Printed Book',
+        titleBn: course.titleBn || course.title,
+        titleEn: course.title,
+        priceBdt: course.priceBdt,
+        priceText: `৳ ${course.priceBdt.toLocaleString('en-BD')}`,
+        deliveryNoteBn: title.includes('pdf') ? 'ইনস্ট্যান্ট PDF' : 'প্রিন্টেড বুক',
+        deliveryNoteEn: title.includes('pdf') ? 'Instant PDF' : 'Printed Book',
+        img: course.thumbnailUrl || '/src/assets/images/hero_aloms_english_1795966049002.jpg',
+        linkedCategory: 'Book Store',
+      };
+    });
+  const storefrontBooks = adminStoreBooks.length > 0 ? adminStoreBooks : STORE_SHELF_BOOKS;
 
   const landingNavTabs: Array<{ id: ProgramLandingProps['view']; labelBn: string; labelEn: string }> = [
     { id: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12' },
@@ -399,9 +430,25 @@ export function ProgramLandingViews({
   ];
 
   const matchCourses = (predicate: (c: Course) => boolean) => {
-    const matched = courses.filter((c) => !c.trashed && predicate(c));
-    return matched.length > 0 ? matched : courses.filter((c) => !c.trashed).slice(0, 6);
+    const matched = courses.filter((c) => !c.trashed && c.published && predicate(c));
+    return matched.length > 0 ? matched : courses.filter((c) => !c.trashed && c.published).slice(0, 6);
   };
+
+  // HSC group tabs must filter the actual course catalogue, not just change the heading.
+  // Course records currently have no dedicated academic-group field, so use explicit
+  // subject keywords and never silently show unrelated courses for a selected group.
+  const hscCourses = courses.filter((course) => {
+    if (course.trashed || !course.published) return false;
+    if (!['Academic (SSC/HSC)', 'Grammar & Writing', 'Admission'].includes(course.category)) return false;
+    if (hscGroup === 'All') return true;
+    const searchable = `${course.title} ${course.titleBn || ''} ${course.subtitle} ${course.subtitleBn || ''}`.toLowerCase();
+    const groupTerms: Record<Exclude<typeof hscGroup, 'All'>, string[]> = {
+      Science: ['science', 'physics', 'chemistry', 'biology', 'বিজ্ঞান', 'পদার্থ', 'রসায়ন', 'রসায়ন', 'জীববিজ্ঞান'],
+      'Business Studies': ['business', 'commerce', 'accounting', 'finance', 'ব্যবসায়', 'ব্যবসায়', 'হিসাববিজ্ঞান', 'ফিন্যান্স'],
+      Humanities: ['humanities', 'arts', 'history', 'civics', 'মানবিক', 'ইতিহাস', 'পৌরনীতি', 'সমাজবিজ্ঞান'],
+    };
+    return groupTerms[hscGroup].some((term) => searchable.includes(term));
+  });
 
   const renderCourseGrid = (list: Course[]) => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -509,6 +556,51 @@ export function ProgramLandingViews({
         </div>
       </section>
 
+      {/* Admin-managed student stories, matching the testimonial section in the reference. */}
+      {(settings.testimonials || []).length > 0 && (
+        <section className="rounded-3xl bg-[#0A1020] border border-white/10 p-6 sm:p-8 space-y-5" data-testid="academic-student-testimonials">
+          <div className="text-center space-y-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              {lang === 'bn' ? 'শিক্ষার্থীদের অভিজ্ঞতা' : 'Student Stories'}
+            </p>
+            <h2 className="text-2xl font-extrabold text-white">
+              {lang === 'bn' ? 'আমাদের শিক্ষার্থীরা যা বলছে' : 'What Our Students Say'}
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {(settings.testimonials || []).slice(0, 6).map((item) => (
+              <article key={item.id} className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 space-y-3">
+                <p className="text-sm text-slate-200 leading-relaxed">“{lang === 'bn' ? item.quoteBn : item.quoteEn}”</p>
+                <div className="border-t border-white/10 pt-3">
+                  <p className="text-xs font-extrabold text-white">{lang === 'bn' ? item.nameBn : item.nameEn}</p>
+                  <p className="text-[11px] text-emerald-400">{lang === 'bn' ? item.roleBn : item.roleEn}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Achievement gallery can be maintained through the existing Media Library. */}
+      {(settings.mediaLibrary || []).some((asset) => /achievement|merit|success/i.test(asset.folder)) && (
+        <section className="rounded-3xl bg-[#0B1221] border border-white/10 p-6 sm:p-8 space-y-5" data-testid="academic-achievement-gallery">
+          <h2 className="text-xl font-extrabold text-center text-white">
+            {lang === 'bn' ? 'সাফল্যের মুহূর্ত ও সংবর্ধনা' : 'Achievements & Merit Moments'}
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {(settings.mediaLibrary || [])
+              .filter((asset) => /achievement|merit|success/i.test(asset.folder))
+              .slice(0, 8)
+              .map((asset) => (
+                <figure key={asset.id} className="rounded-xl overflow-hidden border border-white/10 bg-black/30">
+                  <img src={resolveCdnImageUrl(asset.url, cdnBaseUrl)} alt={asset.name} className="w-full aspect-[4/3] object-cover" loading="lazy" />
+                  <figcaption className="px-3 py-2 text-[11px] text-slate-300 truncate">{asset.name}</figcaption>
+                </figure>
+              ))}
+          </div>
+        </section>
+      )}
+
       {/* FAQ Accordion + Student Advisor CTA Card */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 rounded-3xl bg-[#0A1020] border border-white/10 p-6 space-y-3">
@@ -594,6 +686,37 @@ export function ProgramLandingViews({
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-10">
+        {(view === 'landing-hsc' || view === 'landing-store') &&
+          (settings.heroSliders || [])
+            .filter((slide) => slide.active)
+            .sort((a, b) => a.order - b.order)
+            .slice(0, 1)
+            .map((slide) => (
+              <section key={slide.id} className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] min-h-40 sm:min-h-56" data-testid="landing-promo-banner">
+                <img
+                  src={resolveCdnImageUrl(slide.imageUrl, cdnBaseUrl)}
+                  alt={lang === 'bn' ? slide.titleBn : slide.titleEn}
+                  className="absolute inset-0 w-full h-full object-cover opacity-45"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#050811] via-[#050811]/80 to-transparent" />
+                <div className="relative z-10 max-w-2xl p-6 sm:p-9 space-y-2">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
+                    {lang === 'bn' ? slide.badgeBn : slide.badgeEn}
+                  </p>
+                  <h2 className="text-xl sm:text-3xl font-extrabold text-white">
+                    {lang === 'bn' ? slide.titleBn : slide.titleEn}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-200">
+                    {lang === 'bn' ? slide.subtitleBn : slide.subtitleEn}
+                  </p>
+                  {slide.linkUrl && /^\/(?!\/)|^https:\/\//i.test(slide.linkUrl) && (
+                    <a href={slide.linkUrl} className="inline-flex rounded-xl bg-[#1CAB55] px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-600 transition-colors">
+                      {lang === 'bn' ? slide.ctaBn : slide.ctaEn}
+                    </a>
+                  )}
+                </div>
+              </section>
+            ))}
         {view === 'landing-hsc' && (
           <>
             <div className="rounded-3xl bg-gradient-to-br from-[#0F1F44] via-[#0B1221] to-[#060913] border border-sky-400/20 p-6 sm:p-10">
@@ -655,13 +778,14 @@ export function ProgramLandingViews({
               <h2 className="text-xl font-extrabold">
                 {hscCycle} ({hscGroup}) — {lang === 'bn' ? 'চলমান ব্যাচসমূহ' : 'Recommended Courses'}
               </h2>
-              {renderCourseGrid(
-                matchCourses(
-                  (c) =>
-                    c.category === 'Academic (SSC/HSC)' ||
-                    c.category === 'Grammar & Writing' ||
-                    c.category === 'Admission'
-                )
+              {hscCourses.length > 0 ? (
+                renderCourseGrid(hscCourses)
+              ) : (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center text-sm text-slate-300" data-testid="hsc-empty-filter">
+                  {lang === 'bn'
+                    ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি। Admin Panel থেকে সংশ্লিষ্ট বিষয়ের কোর্স প্রকাশ করুন।'
+                    : 'No published courses are currently assigned to this group. Publish a matching subject course from the Admin Panel.'}
+                </div>
               )}
             </div>
 
@@ -923,7 +1047,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এইচএসসি’র সকল বই' : 'All HSC Books & Bundles'}
                 accentBg="bg-[#0B1526]"
-                books={STORE_SHELF_BOOKS.filter((b) => b.group === 'HSC')}
+                books={storefrontBooks.filter((b) => b.group === 'HSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -936,7 +1060,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এসএসসি’র সকল বই' : 'All SSC Books & Guides'}
                 accentBg="bg-[#1B0D12]"
-                books={STORE_SHELF_BOOKS.filter((b) => b.group === 'SSC')}
+                books={storefrontBooks.filter((b) => b.group === 'SSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -945,15 +1069,24 @@ export function ProgramLandingViews({
               />
             )}
 
-            {(storeGroupFilter === 'All' ||
-              storeGroupFilter === 'Class 8' ||
-              storeGroupFilter === 'English') && (
+            {(storeGroupFilter === 'All' || storeGroupFilter === 'Class 8') && (
               <HorizontalBookShelf
-                title={lang === 'bn' ? 'অষ্টম শ্রেণি ও IELTS স্টাডি বুকস' : 'Class 8 & IELTS Books'}
+                title={lang === 'bn' ? 'অষ্টম শ্রেণির সকল বই' : 'All Class 8 Books'}
                 accentBg="bg-[#091D15]"
-                books={STORE_SHELF_BOOKS.filter(
-                  (b) => b.group === 'Class 8' || b.group === 'English'
-                )}
+                books={storefrontBooks.filter((b) => b.group === 'Class 8')}
+                courses={courses}
+                cdnBaseUrl={cdnBaseUrl}
+                lang={lang}
+                onOpenCourse={onOpenCourse}
+                onSeeAll={() => setStoreGroupFilter('Class 8')}
+              />
+            )}
+
+            {(storeGroupFilter === 'All' || storeGroupFilter === 'English') && (
+              <HorizontalBookShelf
+                title={lang === 'bn' ? 'IELTS ও ইংরেজি স্টাডি বুকস' : 'English & IELTS Study Books'}
+                accentBg="bg-[#102019]"
+                books={storefrontBooks.filter((b) => b.group === 'English')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
