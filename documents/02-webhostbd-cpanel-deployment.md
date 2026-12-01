@@ -1,93 +1,73 @@
 # 02 — Web Host BD cPanel Deployment Guide
 
-This guide walks through deploying **Alom's English Center LMS** on **Web Host BD cPanel Hosting** using **Setup Node.js App (Phusion Passenger)** and **MySQL**.
+This guide deploys Alom's English Center LMS as a self-hosted Node.js application using cPanel Setup Node.js App (Phusion Passenger) and MySQL/MariaDB.
 
-> **বাংলা নির্দেশিকা:** Web Host BD-র cPanel-এ **Setup Node.js App** এবং **MySQL Databases** ব্যবহার করে খুব সহজেই এই LMS লাইভ করা যায়।
+> বাংলা: cPanel-এ Node.js App তৈরি করে MySQL database সংযুক্ত করুন। পুরোনো কোনো ফাইল বা database মুছে ফেলার আগে আলাদা backup রাখুন। এই guide নিজে থেকে cPanel-এর কোনো resource delete করে না।
 
----
+## 1. Create a dedicated MySQL database
 
-## Step 1: Prepare MySQL Database in cPanel
+1. Open cPanel → MySQL Databases.
+2. Create a new database and a new database user.
+3. Assign the user ALL PRIVILEGES to this database.
+4. Record the exact cPanel-prefixed database name, username, password, and host (usually localhost).
 
-1. Log in to your **Web Host BD cPanel** dashboard.
-2. Open **MySQL® Databases**:
-   - Create a database (e.g., `cpaneluser_aloms_lms`).
-   - Create a database user with a strong password.
-   - Assign **ALL PRIVILEGES** for that user to the database.
-3. Note down `DB_HOST` (usually `localhost`), `DB_NAME`, `DB_USER`, and `DB_PASSWORD`.
+## 2. Upload the application outside the public document root
 
----
+1. In File Manager, create an application folder such as /home/CPANEL_USER/aloms-lms (outside public_html).
+2. Upload the release ZIP and extract it into that folder.
+3. Keep .env, storage/, source files, and node_modules/ outside public_html.
+4. Copy .env.example to .env and edit it. Set DB_CLIENT=mysql, the exact database credentials, the production URL, and two different randomly generated 64-character hexadecimal secrets.
+5. Do not put database passwords or signing secrets in GitHub or in a public web directory.
 
-## Step 2: Upload & Extract Project Package
+Example secret generation (run twice; use a different result each time):
 
-1. Open **cPanel → File Manager** and create a folder outside `public_html` or inside your app directory (e.g., `/home/username/aloms-lms`).
-2. Upload `aloms-english-center-lms.zip` and click **Extract**.
-3. Copy `.env.example` to `.env` inside `/home/username/aloms-lms/.env`:
+    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
-```env
-NODE_ENV=production
-PORT=3000
-APP_URL=https://alomsenglishcenter.com
+## 3. Install and build
 
-DB_CLIENT=mysql
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=cpaneluser_aloms_lms
-DB_USER=cpaneluser_lms_user
-DB_PASSWORD=your_strong_mysql_password
+In cPanel Terminal or SSH, change to the application folder and run:
 
-# Generate 64-char random hex secrets:
-SESSION_SECRET=replace_with_random_64_hex
-UPDATE_SIGNING_SECRET=replace_with_random_64_hex
-```
+    chmod +x install.sh
+    ./install.sh
 
----
+If the script creates .env and stops, edit .env as described above and run it again. The script uses the lockfile (npm ci) and builds the frontend and Express server. It does not create demo accounts or default admin credentials. Database migrations run on application startup.
 
-## Step 3: Build Frontend & Server Bundle
+## 4. Configure Setup Node.js App
 
-Run via **cPanel Terminal** or SSH inside your app folder:
+In cPanel → Setup Node.js App → Create Application:
 
-```bash
-npm install
-npm run build
-```
+- Node.js: 20.11+ (use the newest supported LTS version available from your host)
+- Application mode: Production
+- Application root: /home/CPANEL_USER/aloms-lms
+- Application URL: your domain, e.g. alomsenglishcenter.com
+- Startup file: app.js
 
-*(Or run `./install.sh` directly — it installs packages, compiles `dist/` + `dist-server/`, and runs migrations if `.env` exists.)*
+Save the application, ensure its environment variables match .env, then restart it. The startup file loads dist-server/server/index.js; Express serves the built dist/ frontend and API.
 
-Verify both build folders exist:
-- `dist/` (Vite production SPA + PWA assets)
-- `dist-server/` (Compiled Express backend)
+## 5. HTTPS and Apache
 
----
+Enable SSL for the domain in cPanel first. cPanel/Passenger may generate its own .htaccess; do not overwrite Passenger directives. Review .htaccess.example and merge only the HTTPS, no-index, and sensitive-file protection rules that are compatible with the generated configuration.
 
-## Step 4: Configure Setup Node.js App (Phusion Passenger)
+Keep the application root outside public_html. Do not expose .env, SQLite files, backups, source maps, or private storage through Apache.
 
-1. In cPanel, open **Setup Node.js App** → **Create Application**:
-   - **Node.js version**: **Node 20.x or 22.x** (Node 22 recommended so `node:sqlite` fallback also works cleanly)
-   - **Application mode**: **Production**
-   - **Application root**: `/home/username/aloms-lms`
-   - **Application URL**: `alomsenglishcenter.com` (or subdomain)
-   - **Application startup file**: **`app.js`**
-2. Click **Create**, then click **Restart** after adding `.env`.
+## 6. Complete first-run installation
 
-### How `app.js` Works
+Open the HTTPS domain. The one-time installer should appear after the MySQL connection and migrations succeed.
 
-`app.js` bridges Phusion Passenger / IISNode / cPanel environments cleanly:
-- Loads compiled `dist-server/server/index.js`
-- Binds cleanly whether Passenger intercepts `http.Server.listen` or sets `process.env.PORT`
-- Keeps static media (`/uploads`) and PWA manifest accessible under Apache
+- Set the real Super Admin email.
+- Use a unique password of at least 14 characters.
+- Set a 6–12 digit Admin Security PIN that is not reused elsewhere.
+- Choose whether to load starter catalog content.
+- Complete installation and verify the Super Admin can sign in.
 
----
+The installer locks after the first Super Admin is created. Do not manually rerun seed scripts on production.
 
-## Step 5: Configure Apache `.htaccess` (If Needed)
+## 7. Post-install checks
 
-Copy `.htaccess.example` to your domain document root `.htaccess` to enforce HTTPS redirection, disable directory listing, and block direct access to `.env`, `storage/*.sqlite`, or hidden files.
+- Open /api/health and confirm ok: true and dbClient: "mysql".
+- Sign in, sign out, and sign in again.
+- Verify the public homepage, course detail, uploaded media, and admin portal.
+- Confirm the domain redirects to HTTPS and .env is not publicly accessible.
+- Configure off-server database and uploads backups before adding real student data.
 
----
-
-## Step 6: Complete First-Run Web Installer
-
-Visit `https://your-domain.com/` in your browser:
-1. The **First-Run Installer Wizard** appears automatically because no `super_admin` exists yet.
-2. Enter your brand name, Super Admin email, strong password (8+ chars), and a **6–12 digit Admin Security PIN**.
-3. Choose whether to load starter sample courses/carousel/branches, then click **Install Platform**.
-4. Once complete, the installer locks permanently (`HTTP 409`).
+Important: This guide does not certify payment-gateway verification, email/OTP delivery, or every role/branch permission as production-ready. Those integrations require provider credentials and separate acceptance tests.
