@@ -364,7 +364,7 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
 });
 
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
-  const login = await apiJson<{ token: string; user: { role: string } }>('/api/auth/login', {
+  const login = await apiJson<{ token: string; user: { role: string; displayName: string } }>('/api/auth/login', {
     method: 'POST',
     body: { email: 'teacher@alomsenglishcenter.com', password: 'OwnerSecure!2026' },
   });
@@ -381,6 +381,42 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   );
   const foreignCourse = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [foreignCourseId]);
   assert.ok(foreignCourse, 'Expected the test-only foreign course');
+  await db.run(
+    'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['foreign-private-lesson', foreignCourseId, 'Private Lesson', 'Module 1', 1, 10, 'https://media.example/private.mp4', 'Private teacher notes', 0, JSON.stringify([{ id: 'q1', prompt: 'Private quiz' }])]
+  );
+  const foreignLessons = await apiJson<{ unlocked: boolean; lessons: Array<{ videoUrl: string; lectureNotes: string; quizQuestions: unknown[] }> }>(
+    '/api/courses/' + foreignCourseId + '/lessons',
+    { token: login.data.token }
+  );
+  assert.equal(foreignLessons.status, 200);
+  assert.equal(foreignLessons.data.unlocked, false);
+  assert.equal(foreignLessons.data.lessons[0].videoUrl, '');
+  assert.equal(foreignLessons.data.lessons[0].lectureNotes, '');
+  assert.deepEqual(foreignLessons.data.lessons[0].quizQuestions, []);
+  const adminForeignLessons = await apiJson<{ unlocked: boolean; lessons: Array<{ videoUrl: string }> }>(
+    '/api/courses/' + foreignCourseId + '/lessons',
+    { token: adminToken }
+  );
+  assert.equal(adminForeignLessons.data.unlocked, true);
+  assert.equal(adminForeignLessons.data.lessons[0].videoUrl, 'https://media.example/private.mp4');
+
+  const profileRename = await apiJson<{ user: { displayName: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: login.data.token,
+    body: { displayName: 'Another Teacher' },
+  });
+  assert.equal(profileRename.status, 200);
+  assert.equal(profileRename.data.user.displayName, login.data.user.displayName);
+
+  const createdLiveClass = await apiJson<{ liveClass: { id: string; instructorName: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: login.data.token,
+    body: { title: 'Teacher ownership test', meetingLink: 'https://meet.example/teacher-test', instructorName: 'Another Teacher' },
+  });
+  assert.equal(createdLiveClass.status, 201);
+  assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
+
   const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
     method: 'POST',
     token: adminToken,

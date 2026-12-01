@@ -181,7 +181,11 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       newPassword?: string;
     };
 
-    const nextName = (body.displayName ?? user.displayName).trim();
+    // Teacher display names are used by legacy live-class ownership records.
+    // Keep them immutable in self-service until ownership is keyed by user ID.
+    const nextName = user.role === 'teacher'
+      ? user.displayName
+      : (body.displayName ?? user.displayName).trim();
     const nextPhone = (body.phone ?? user.phone ?? '').trim();
     // Branch assignment is security-sensitive: only Admin may change it.
     // Self-service profile updates must never move a user into another branch.
