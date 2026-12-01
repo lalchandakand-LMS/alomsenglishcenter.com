@@ -4,9 +4,12 @@ set -Eeuo pipefail
 : "${ZIP_PATH:?ZIP_PATH is required}"
 : "${HEALTH_URL:?HEALTH_URL is required}"
 case "$APP_PATH" in /home/*) ;; *) echo "Unsafe APP_PATH" >&2; exit 1;; esac
-case "$APP_PATH" in */public_html|*/public_html/*) echo "App must be outside public_html" >&2; exit 1;; esac
 case "$HEALTH_URL" in https://*) ;; *) echo "HTTPS health URL required" >&2; exit 1;; esac
-for bin in node npm unzip tar curl; do command -v "$bin" >/dev/null 2>&1 || { echo "Missing $bin" >&2; exit 1; }; done
+# Resolve symlinks and dot-segments before enforcing the private application-root boundary.
+APP_PATH="$(realpath -e "$APP_PATH")"
+case "$APP_PATH" in /home/*) ;; *) echo "Resolved APP_PATH must remain under /home" >&2; exit 1;; esac
+case "$APP_PATH" in */public_html|*/public_html/*) echo "App must be outside public_html" >&2; exit 1;; esac
+for bin in node npm unzip tar curl realpath; do command -v "$bin" >/dev/null 2>&1 || { echo "Missing $bin" >&2; exit 1; }; done
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || { echo "Node.js 20+ required" >&2; exit 1; }
 [ -f "$ZIP_PATH" ] && [ -f "$APP_PATH/.env" ] || { echo "Release ZIP or existing production .env missing" >&2; exit 1; }
 PARENT_DIR="$(dirname "$APP_PATH")"
