@@ -191,6 +191,36 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     await db.exec(sql);
   }
 
+  // Idempotently add lesson studio fields without replacing existing course content.
+  if (db.client === 'mysql') {
+    const lessonColumns = await db.all<{ COLUMN_NAME: string }>(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'lessons'`
+    );
+    const existingLessonColumns = new Set(lessonColumns.map((column) => column.COLUMN_NAME));
+    if (!existingLessonColumns.has('attachment_url')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT NULL");
+    }
+    if (!existingLessonColumns.has('thumbnail_url')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url VARCHAR(512) DEFAULT ''");
+    }
+    if (!existingLessonColumns.has('is_published')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN is_published TINYINT(1) NOT NULL DEFAULT 1");
+    }
+  } else {
+    const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
+    const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
+    if (!existingLessonColumns.has('attachment_url')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT DEFAULT ''");
+    }
+    if (!existingLessonColumns.has('thumbnail_url')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url TEXT DEFAULT ''");
+    }
+    if (!existingLessonColumns.has('is_published')) {
+      await db.exec("ALTER TABLE lessons ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1");
+    }
+  }
+
   // Idempotently ensure live_classes.instructor_id and users.avatar_url exist
   if (db.client === 'mysql') {
     const col = await db.get<{ COLUMN_NAME: string }>(
