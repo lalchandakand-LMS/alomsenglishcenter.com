@@ -113,7 +113,7 @@ export function AdminDashboardView({
 
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [, setLiveClasses] = useState<LiveClass[]>([]);
+  const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -397,6 +397,7 @@ export function AdminDashboardView({
       ) : (
         <AdminOperationsPanels
           tab={activeTab}
+          onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
           users={users}
           courses={courses}
@@ -422,6 +423,7 @@ export function AdminDashboardView({
 
 function AdminOperationsPanels({
   tab,
+  onSelectTab,
   searchQuery,
   users,
   courses,
@@ -438,6 +440,7 @@ function AdminOperationsPanels({
   lang,
 }: {
   tab: Exclude<AdminTab, 'cms' | 'colors' | 'updates'>;
+  onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   users: UserProfile[];
   courses: Course[];
@@ -531,75 +534,147 @@ function AdminOperationsPanels({
   };
 
   if (tab === 'analytics') {
+    const studentCount = users.filter((item) => item.role === 'student').length;
+    const teacherCount = users.filter((item) => item.role === 'teacher').length;
+    const activeBranchCount = branchManagers.filter((item) => item.active).length;
+    const activeLiveClassCount = liveClasses.filter((item) => item.active).length;
+    const todayLabel = new Date().toLocaleDateString('en-CA');
+    const todayAttendance = attendance.filter((item) => item.sessionDate.slice(0, 10) === todayLabel);
+    const presentToday = todayAttendance.filter((item) => item.status === 'present' || item.status === 'late').length;
+    const recentEnrollments = [...enrollments].slice(0, 6);
+    const statCards = [
+      { label: 'Total Students', value: studentCount, hint: 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
+      { label: 'Teachers', value: teacherCount, hint: 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
+      { label: 'Branches', value: campuses.length || activeBranchCount, hint: 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
+      { label: 'Published Courses', value: analytics.publishedCoursesCount, hint: `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
+      { label: 'Active Enrollments', value: analytics.activeEnrollments, hint: `${analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: 'Verified Revenue', value: formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang), hint: 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
+      { label: 'Pending Payments', value: paySummary.pendingCount, hint: formatLocalizedBdt(paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
+      { label: "Today's Attendance", value: todayAttendance.length ? `${presentToday}/${todayAttendance.length}` : '—', hint: todayAttendance.length ? 'Present / late out of records' : 'No attendance recorded today', tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+    ];
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Verified Revenue</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-emerald-400">
-              {formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang)}
-            </p>
+      <div className="space-y-6" data-testid="admin-analytics-dashboard">
+        <section className={`rounded-3xl p-6 sm:p-8 overflow-hidden relative ${panelCls}`}>
+          <div className="absolute -right-10 -top-16 w-56 h-56 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
+          <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.22em] font-bold text-orange-400">Alom's English Center</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">Management Dashboard</h2>
+              <p className={`mt-2 text-sm ${mutedText}`}>Your institute at a glance — operations, learners, finance and classes.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => onSelectTab('courses')} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white text-xs font-extrabold shadow-lg shadow-orange-500/20">+ Create Course</button>
+              <button type="button" onClick={() => onSelectTab('users')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>Manage Users</button>
+              <button type="button" onClick={() => onSelectTab('payments')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>Review Payments</button>
+            </div>
           </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Pending Verification</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-amber-400">
-              {paySummary.pendingCount} ({formatLocalizedBdt(paySummary.pendingRevenueBdt, lang)})
-            </p>
-          </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Active Enrollments</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-sky-400">
-              {analytics.activeEnrollments + analytics.completedEnrollments}
-            </p>
-          </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Published Courses</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-rose-400">
-              {analytics.publishedCoursesCount}
-            </p>
-          </div>
-        </div>
+        </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">Revenue by Category</h3>
-            {analytics.revenueByCategory.length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>No enrollment revenue recorded yet.</p>
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="Institute statistics">
+          {statCards.map((card) => (
+            <div key={card.label} className={`rounded-2xl p-5 border border-white/10 ${panelCls}`}>
+              <div className="flex items-center justify-between gap-3">
+                <p className={`text-xs font-semibold ${mutedText}`}>{card.label}</p>
+                <span className={card.tone}>{card.icon}</span>
+              </div>
+              <p className={`mt-4 text-2xl sm:text-3xl font-black font-mono tabular-nums ${card.tone}`}>{card.value}</p>
+              <p className={`mt-1 text-[11px] ${mutedText}`}>{card.hint}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className={`xl:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold">Recent Enrollments</h3>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>Latest enrollment records available to the admin workspace</p>
+              </div>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-400 hover:text-orange-300">View all →</button>
+            </div>
+            {recentEnrollments.length === 0 ? (
+              <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>No enrollment records are available yet.</p>
             ) : (
-              analytics.revenueByCategory.map((item) => (
-                <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between ${subPanelCls}`}>
-                  <span className="font-bold">{item.category} ({item.count})</span>
-                  <span className="font-mono text-emerald-400 font-bold">
-                    {formatLocalizedBdt(item.revenueBdt, lang)}
-                  </span>
-                </div>
-              ))
+              <div className="space-y-2">
+                {recentEnrollments.map((item) => {
+                  const course = courses.find((entry) => entry.id === item.courseId);
+                  const learner = users.find((entry) => entry.id === item.userId);
+                  return (
+                    <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 ${subPanelCls}`}>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{learner?.displayName || learner?.email || 'Student account'}</p>
+                        <p className={`mt-1 text-[11px] truncate ${mutedText}`}>{course?.title || item.courseId}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-bold font-mono">{formatLocalizedBdt(item.amountPaidBdt || 0, lang)}</p>
+                        <p className={`mt-1 text-[10px] capitalize ${item.status === 'active' ? 'text-emerald-400' : mutedText}`}>{item.status}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold inline-flex items-center gap-2">
-              <Activity className="w-4 h-4 text-sky-400" />
-              <span>Recent Audit Trail</span>
-            </h3>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {logs.slice(0, 8).map((l) => (
-                <div key={l.id} className={`rounded-xl border p-2.5 text-[11px] ${subPanelCls}`}>
-                  <div className="flex justify-between gap-2">
-                    <span className="font-bold text-amber-300">{l.actionType}</span>
-                    <span className={`font-mono ${mutedText}`}>{l.actorEmail}</span>
-                  </div>
-                  <p className="mt-0.5">{l.summary}</p>
-                </div>
-              ))}
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+            <div>
+              <h3 className="text-sm font-extrabold">Today's Operations</h3>
+              <p className={`mt-1 text-[11px] ${mutedText}`}>Live activity from current records</p>
+            </div>
+            <div className={`rounded-xl p-4 ${subPanelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">Live classes running / scheduled</span>
+                <span className="text-lg font-black text-sky-400">{activeLiveClassCount}</span>
+              </div>
+              <button type="button" onClick={() => onSelectTab('courses')} className="mt-2 text-[11px] font-bold text-orange-400">Manage course catalog →</button>
+            </div>
+            <div className={`rounded-xl p-4 ${subPanelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">Attendance records today</span>
+                <span className="text-lg font-black text-emerald-400">{todayAttendance.length}</span>
+              </div>
+              <p className={`mt-1 text-[11px] ${mutedText}`}>{presentToday} marked present or late</p>
+            </div>
+            <div className={`rounded-xl p-4 ${subPanelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold">Pending payment reviews</span>
+                <span className="text-lg font-black text-orange-400">{paySummary.pendingCount}</span>
+              </div>
+              <button type="button" onClick={() => onSelectTab('payments')} className="mt-2 text-[11px] font-bold text-orange-400">Open payment verification →</button>
             </div>
           </div>
-        </div>
+        </section>
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-sm font-extrabold">Revenue by Category</h3>
+            {analytics.revenueByCategory.length === 0 ? (
+              <p className={`text-xs ${mutedText}`}>No enrollment revenue recorded yet.</p>
+            ) : analytics.revenueByCategory.map((item) => (
+              <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between gap-3 ${subPanelCls}`}>
+                <span className="font-bold">{item.category} ({item.count})</span>
+                <span className="font-mono text-emerald-400 font-bold">{formatLocalizedBdt(item.revenueBdt, lang)}</span>
+              </div>
+            ))}
+          </div>
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-sm font-extrabold inline-flex items-center gap-2"><Activity className="w-4 h-4 text-sky-400" />Recent Audit Trail</h3>
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {logs.slice(0, 8).map((log) => (
+                <div key={log.id} className={`rounded-xl border p-3 text-[11px] ${subPanelCls}`}>
+                  <div className="flex justify-between gap-2"><span className="font-bold text-amber-300">{log.actionType}</span><span className={`font-mono ${mutedText}`}>{log.actorEmail}</span></div>
+                  <p className="mt-1">{log.summary}</p>
+                </div>
+              ))}
+              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>No recent administrative activity has been recorded.</p>}
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
 
-  if (tab === 'courses') {
+  if (tab === 'courses') {  if (tab === 'courses') {
     const visibleCourses = courses.filter(
       (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
     );
