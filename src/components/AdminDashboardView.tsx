@@ -36,6 +36,7 @@ import type {
   Enrollment,
   GuardianReport,
   LiveClass,
+  Lesson,
   PaymentTransaction,
   SiteSettings,
   UserProfile,
@@ -76,6 +77,7 @@ interface AdminDashboardViewProps {
 type AdminTab =
   | 'analytics'
   | 'courses'
+  | 'lessons'
   | 'payments'
   | 'enrollments'
   | 'coupons'
@@ -292,6 +294,7 @@ export function AdminDashboardView({
       items: [
         { id: 'analytics', label: 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
         { id: 'courses', label: 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
+        { id: 'lessons', label: 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'payments', label: 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'enrollments', label: 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -472,6 +475,19 @@ function AdminOperationsPanels({
     published: true,
   });
 
+  // Admin lecture studio (admins can manage every course).
+  const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
+  const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [lessonDraft, setLessonDraft] = useState({
+    title: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '',
+    notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true,
+  });
+  useEffect(() => {
+    if (!lessonCourseId) { setCourseLessons([]); return; }
+    apiClient.getCourseLessons(lessonCourseId).then((result) => setCourseLessons(result.lessons)).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to load course lectures.'));
+  }, [lessonCourseId, onNotify]);
+
   // Payment Filter
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
@@ -504,6 +520,51 @@ function AdminOperationsPanels({
   const analytics = computeAdminAnalytics(courses, enrollments);
   const paySummary = computePaymentSummary(payments);
 
+  const resetLessonDraft = () => {
+    setEditingLessonId(null);
+    setLessonDraft({ title: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '', notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true });
+  };
+  const refreshCourseLessons = async () => {
+    if (!lessonCourseId) return;
+    const result = await apiClient.getCourseLessons(lessonCourseId);
+    setCourseLessons(result.lessons);
+  };
+  const saveAdminLesson = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!lessonCourseId) return;
+    try {
+      if (editingLessonId) await apiClient.updateTeacherLesson(editingLessonId, lessonDraft);
+      else await apiClient.addTeacherLesson(lessonCourseId, lessonDraft);
+      resetLessonDraft();
+      await refreshCourseLessons();
+      onNotify('Lecture saved successfully.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to save lecture.');
+    }
+  };
+  const deleteAdminLesson = async (lessonId: string) => {
+    if (!window.confirm('Delete this lecture? Student progress linked to this lecture may be affected.')) return;
+    try {
+      await apiClient.deleteTeacherLesson(lessonId);
+      await refreshCourseLessons();
+      onNotify('Lecture deleted.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to delete lecture.');
+    }
+  };
+  const moveAdminLesson = async (index: number, direction: -1 | 1) => {
+    const next = [...courseLessons];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    try {
+      await apiClient.reorderTeacherLessons(lessonCourseId, next.map((lesson) => lesson.id));
+      setCourseLessons(next);
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to reorder lectures.');
+    }
+  };
+
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -529,6 +590,44 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'lessons') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={saveAdminLesson} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <h2 className="text-sm font-extrabold">{editingLessonId ? 'Edit Lecture' : 'Add Module / Lecture'}</h2>
+          <label className="block text-xs font-semibold">Course</label>
+          <select value={lessonCourseId} onChange={(event) => { setLessonCourseId(event.target.value); resetLessonDraft(); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input required minLength={2} placeholder="Lecture title" value={lessonDraft.title} onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-3 gap-2">
+            <input required placeholder="Module / Chapter" value={lessonDraft.moduleTitle} onChange={(event) => setLessonDraft({ ...lessonDraft, moduleTitle: event.target.value })} className={`col-span-2 h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input type="number" min={1} max={1440} value={lessonDraft.durationMinutes} onChange={(event) => setLessonDraft({ ...lessonDraft, durationMinutes: Number(event.target.value) })} className={`h-10 px-2 rounded-lg border ${inputCls}`} />
+          </div>
+          <input type="url" placeholder="YouTube Unlisted / Vimeo / MP4 URL" value={lessonDraft.videoUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, videoUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
+          <textarea rows={4} placeholder="Lecture notes (Markdown)" value={lessonDraft.notesMarkdown} onChange={(event) => setLessonDraft({ ...lessonDraft, notesMarkdown: event.target.value })} className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <input type="url" placeholder="PDF / Notes attachment URL" value={lessonDraft.attachmentUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, attachmentUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
+          <ImagePickerField label="Lecture Thumbnail" value={lessonDraft.thumbnailUrl} onChange={(url) => setLessonDraft({ ...lessonDraft, thumbnailUrl: url })} isDark={isDark} folder="lectures" />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.isFreePreview} onChange={(event) => setLessonDraft({ ...lessonDraft, isFreePreview: event.target.checked })} /> Free Preview</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.published} onChange={(event) => setLessonDraft({ ...lessonDraft, published: event.target.checked })} /> Publish to students (unchecked = Draft)</label>
+          <div className="flex gap-2">
+            <button type="submit" disabled={!lessonCourseId} className="flex-1 py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold">{editingLessonId ? 'Update Lecture' : 'Add Lecture'}</button>
+            {editingLessonId && <button type="button" onClick={resetLessonDraft} className="px-4 rounded-xl border">Cancel</button>}
+          </div>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">Course Curriculum ({courseLessons.length})</h2><button type="button" onClick={() => void refreshCourseLessons()} className="text-xs font-bold text-sky-400">Refresh</button></div>
+          {courseLessons.length === 0 ? <p className={`text-xs ${mutedText}`}>No lectures yet. Create a module and add its first lecture.</p> : courseLessons.map((lesson, index) => (
+            <div key={lesson.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+              <div className="min-w-0"><p className="text-xs font-bold">{lesson.moduleTitle} · {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.isFreePreview ? 'Free preview' : 'Enrolled only'}</p></div>
+              <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
+            </div>
+          ))}
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'analytics') {
     return (
