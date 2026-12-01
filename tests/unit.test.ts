@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadOrCreateLocalSecret } from '../server/config/env.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -294,3 +298,19 @@ test('isSafeNavigationUrl and isSafeExternalHttpUrl reject dangerous schemes', (
   assert.equal(isSafeExternalHttpUrl('/relative/only'), false);
 });
 
+test('production secrets must be explicitly configured and development secrets persist across restarts', () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'aec-secret-test-'));
+  try {
+    assert.throws(() => loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'production', undefined), /Production requires SESSION_SECRET/);
+    assert.throws(() => loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'production', 'replace_with_secret'), /Production requires SESSION_SECRET/);
+    assert.throws(() => loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'production', 'too-short'), /Production requires SESSION_SECRET/);
+    const configured = 'a'.repeat(64);
+    assert.equal(loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'production', configured), configured);
+    const first = loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'development', undefined);
+    const second = loadOrCreateLocalSecret('SESSION_SECRET', tempRoot, 'development', undefined);
+    assert.match(first, /^[a-f0-9]{64}$/);
+    assert.equal(second, first);
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});

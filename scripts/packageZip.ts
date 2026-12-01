@@ -13,8 +13,8 @@ import os, zipfile
 
 src_dir = ${JSON.stringify(projectDir)}
 out_zip = ${JSON.stringify(outZip)}
-skip_dirs = {'node_modules', 'dist', 'dist-server', 'release'}
-skip_files = {'metadata.json', 'walkthrough.md'}
+skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server', 'release'}
+skip_files = {'.env', 'metadata.json', 'walkthrough.md'}
 
 os.makedirs(os.path.dirname(out_zip), exist_ok=True)
 with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:

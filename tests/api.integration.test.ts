@@ -141,6 +141,7 @@ test('2. Student self-registration enforces student role and rejects privileged 
       email: 'nabila.student@example.com',
       password: 'StudentPass!2026',
       phone: '+8801711223344',
+      branchId: 'camp-uttara',
       role: 'super_admin', // attempt privilege escalation
     },
   });
@@ -148,6 +149,14 @@ test('2. Student self-registration enforces student role and rejects privileged 
   assert.equal(regRes.data.user.role, 'student');
   studentToken = regRes.data.token;
   studentUid = regRes.data.user.uid;
+
+  const branchChange = await apiJson<{ user: { branchId: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: studentToken,
+    body: { branchId: 'camp-mirpur' },
+  });
+  assert.equal(branchChange.status, 200);
+  assert.equal(branchChange.data.user.branchId, 'camp-uttara', 'self-service profile edits cannot change branch assignment');
 
   const teacherDenied = await apiJson('/api/teacher/overview', { token: studentToken });
   assert.equal(teacherDenied.status, 403);
@@ -195,6 +204,7 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
       priceBdt: 0,
       discountPercent: 100,
       amountBdt: 5,
+      branchId: 'camp-mirpur',
     },
   });
   assert.equal(submitRes.status, 201);
@@ -203,6 +213,11 @@ test('3. Server-authoritative checkout rejects price/discount tampering and calc
   assert.equal(submitRes.data.enrollment.status, 'pending');
   assert.equal(submitRes.data.enrollment.amountPaidBdt, 1960);
   createdPaymentId = submitRes.data.transactionId;
+  const paymentBranch = await db.get<{ branch_id: string }>(
+    'SELECT branch_id FROM payment_transactions WHERE id = ?',
+    [createdPaymentId]
+  );
+  assert.equal(paymentBranch?.branch_id, 'camp-uttara', 'payment branch must come from the signed-in student profile');
 });
 
 test('4. Exam access control blocks unenrolled students and Admin payment verification unlocks active access with hidden correctIndex', async () => {
@@ -349,13 +364,113 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
 });
 
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
-  const login = await apiJson<{ token: string; user: { role: string } }>('/api/auth/login', {
+  const login = await apiJson<{ token: string; user: { role: string; displayName: string } }>('/api/auth/login', {
     method: 'POST',
     body: { email: 'teacher@alomsenglishcenter.com', password: 'OwnerSecure!2026' },
   });
   assert.equal(login.status, 200);
   assert.equal(login.data.user.role, 'teacher');
 
+  const foreignCourseId = 'teacher-rbac-foreign-course';
+  const nowForForeign = new Date().toISOString();
+  await db.run(
+    `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+     SELECT ?, 'Foreign Course Test', title_bn, subtitle, subtitle_bn, category, level, 'Another Teacher', 'another-teacher-uid', branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+     FROM courses WHERE id = ?`,
+    [foreignCourseId, nowForForeign, nowForForeign, 'ielts-band-8-mastery']
+  );
+  const foreignCourse = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [foreignCourseId]);
+  assert.ok(foreignCourse, 'Expected the test-only foreign course');
+  await db.run(
+    'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['foreign-private-lesson', foreignCourseId, 'Private Lesson', 'Module 1', 1, 10, 'https://media.example/private.mp4', 'Private teacher notes', 0, JSON.stringify([{ id: 'q1', prompt: 'Private quiz' }])]
+  );
+  const foreignLessons = await apiJson<{ unlocked: boolean; lessons: Array<{ videoUrl: string; lectureNotes: string; quizQuestions: unknown[] }> }>(
+    '/api/courses/' + foreignCourseId + '/lessons',
+    { token: login.data.token }
+  );
+  assert.equal(foreignLessons.status, 200);
+  assert.equal(foreignLessons.data.unlocked, false);
+  assert.equal(foreignLessons.data.lessons[0].videoUrl, '');
+  assert.equal(foreignLessons.data.lessons[0].lectureNotes, '');
+  assert.deepEqual(foreignLessons.data.lessons[0].quizQuestions, []);
+  const adminForeignLessons = await apiJson<{ unlocked: boolean; lessons: Array<{ videoUrl: string }> }>(
+    '/api/courses/' + foreignCourseId + '/lessons',
+    { token: adminToken }
+  );
+  assert.equal(adminForeignLessons.data.unlocked, true);
+  assert.equal(adminForeignLessons.data.lessons[0].videoUrl, 'https://media.example/private.mp4');
+
+  const profileRename = await apiJson<{ user: { displayName: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: login.data.token,
+    body: { displayName: 'Another Teacher' },
+  });
+  assert.equal(profileRename.status, 200);
+  assert.equal(profileRename.data.user.displayName, login.data.user.displayName);
+
+  const createdLiveClass = await apiJson<{ liveClass: { id: string; instructorName: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: login.data.token,
+    body: { title: 'Teacher ownership test', meetingLink: 'https://meet.example/teacher-test', instructorName: 'Another Teacher' },
+  });
+  assert.equal(createdLiveClass.status, 201);
+  assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
+
+  const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
+    method: 'POST',
+    token: adminToken,
+    body: { courseId: foreignCourseId, title: 'Admin-managed foreign exam' },
+  });
+  assert.equal(adminForeignExam.status, 201);
+  const adminForeignAssignment = await apiJson<{ id: string }>('/api/assignments', {
+    method: 'POST',
+    token: adminToken,
+    body: { courseId: foreignCourseId, title: 'Admin-managed foreign assignment', instructions: 'Test grading access' },
+  });
+  assert.equal(adminForeignAssignment.status, 201);
+  const readForeignExamList = await apiJson('/api/courses/' + foreignCourseId + '/exams', { token: login.data.token });
+  assert.equal(readForeignExamList.status, 403);
+  const readForeignExam = await apiJson('/api/exams/' + adminForeignExam.data.id, { token: login.data.token });
+  assert.equal(readForeignExam.status, 403);
+  const readForeignAssignments = await apiJson('/api/courses/' + foreignCourseId + '/assignments', { token: login.data.token });
+  assert.equal(readForeignAssignments.status, 403);
+  const foreignExamCreate = await apiJson('/api/exams', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized exam' },
+  });
+  assert.equal(foreignExamCreate.status, 403);
+  const foreignAssignmentCreate = await apiJson('/api/assignments', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized assignment', instructions: 'Not allowed' },
+  });
+  assert.equal(foreignAssignmentCreate.status, 403);
+
+  const toggleForeignExam = await apiJson(`/api/exams/${adminForeignExam.data.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleForeignExam.status, 403);
+  const addForeignQuestion = await apiJson('/api/exams/' + adminForeignExam.data.id + '/questions', {
+    method: 'POST',
+    token: login.data.token,
+    body: { prompt: 'Unauthorized question?', options: ['A', 'B'], correctIndex: 0 },
+  });
+  assert.equal(addForeignQuestion.status, 403);
+
+  const foreignSubmissionId = 'teacher-rbac-foreign-submission';
+  await db.run(
+    'INSERT INTO assignment_submissions (id, assignment_id, user_id, submission_text, attachment_url, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [foreignSubmissionId, adminForeignAssignment.data.id, studentUid, 'Test submission', '', 'submitted', nowForForeign]
+  );
+  const gradeForeignSubmission = await apiJson('/api/submissions/' + foreignSubmissionId + '/grade', {
+    method: 'PATCH',
+    token: login.data.token,
+    body: { grade: 90, feedback: 'Unauthorized' },
+  });
+  assert.equal(gradeForeignSubmission.status, 403);
   const course = await db.get<{ title: string; instructor_id: string }>(
     'SELECT title, instructor_id FROM courses WHERE id = ?',
     ['ielts-band-8-mastery']
@@ -524,6 +639,13 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
 });
 
 test('7. Platform Update Center verifies HMAC signatures, blocks tampered manifests, auto-rolls back failures, and supports rollback/restore', async () => {
+  const backupUserUid = 'backup-restore-user';
+  const backupUserNow = new Date().toISOString();
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    [backupUserUid, backupUserUid, 'backup-restore@example.com', 'backup-test-hash', 'Backup Restore User', '', 'student', 'camp-uttara', backupUserNow]
+  );
+
   const backupRes = await apiJson<{ backup: { id: string; version: string } }>(
     '/api/admin/updates/backups',
     {
@@ -535,6 +657,8 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   );
   assert.equal(backupRes.status, 201);
   createdBackupId = backupRes.data.backup.id;
+  await db.run('DELETE FROM users WHERE uid = ?', [backupUserUid]);
+  assert.equal(await db.get('SELECT uid FROM users WHERE uid = ?', [backupUserUid]), undefined);
 
   // Sign valid release v2.1.0
   const signRes = await apiJson<{
@@ -657,6 +781,8 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   });
   assert.equal(restoreRes.status, 200);
   assert.equal(restoreRes.data.restored, true);
+  const restoredUser = await db.get<{ uid: string }>('SELECT uid FROM users WHERE uid = ?', [backupUserUid]);
+  assert.equal(restoredUser?.uid, backupUserUid, 'database restore must recover user accounts');
 });
 
 test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attempts', async () => {

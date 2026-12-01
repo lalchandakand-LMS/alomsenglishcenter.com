@@ -72,7 +72,8 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
     const gateway = (body.gateway || 'bKash').trim();
     const clientTxId = (body.txId || '').trim();
     const studentPhone = (body.studentPhone || user.phone || '').trim();
-    const branchId = (body.branchId || user.branchId || '').trim();
+    // Payment branch attribution must come from the authenticated profile, not the request body.
+    const branchId = user.branchId.trim();
 
     if (!courseId) {
       res.status(400).json({ error: 'courseId is required.' });

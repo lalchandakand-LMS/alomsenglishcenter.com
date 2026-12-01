@@ -333,7 +333,7 @@ portalsRouter.post(
             (body.subtitleBn || '').trim(),
             (body.category || 'IELTS').trim(),
             (body.level || 'Intermediate').trim(),
-            (body.instructorName || req.user!.displayName).trim(),
+            (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
             req.user!.uid,
             req.user!.branchId || '',
             Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
@@ -541,7 +541,7 @@ portalsRouter.post(
         [
           id,
           body.title.trim(),
-          (body.instructorName || req.user!.displayName).trim(),
+          (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
           req.user!.uid,
           (body.track || 'IELTS').trim(),
           req.user!.branchId || '',
@@ -895,23 +895,23 @@ portalsRouter.post(
         return;
       }
       const db = getDb();
-      let resolvedBranchName = (body.branchName || 'All Campuses').trim();
-      if (req.user!.role === 'branch_manager') {
-        const assignedBranchId = String(req.user!.branchId || '').trim();
-        if (!assignedBranchId) {
-          res.status(403).json({ error: 'Your account is not assigned to a branch.' });
-          return;
-        }
-        const br = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [
-          assignedBranchId,
-        ]);
-        resolvedBranchName = br?.name_en || assignedBranchId;
+      const isAdmin = req.user!.role === 'admin';
+      const assignedBranchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !assignedBranchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
       }
-
+      const assignedBranch = !isAdmin
+        ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [assignedBranchId])
+        : undefined;
+      if (!isAdmin && !assignedBranch) {
+        res.status(403).json({ error: 'Your assigned branch could not be verified.' });
+        return;
+      }
       const settings = await getSiteSettings(db);
       const notice = {
         id: `nt-${Date.now()}`,
-        branchName: resolvedBranchName,
+        branchName: isAdmin ? (body.branchName || 'General').trim() : assignedBranch!.name_en,
         titleBn: (body.titleBn || body.titleEn || '').trim(),
         titleEn: (body.titleEn || body.titleBn || '').trim(),
         bodyBn: (body.bodyBn || body.bodyEn || '').trim(),

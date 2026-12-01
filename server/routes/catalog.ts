@@ -209,10 +209,11 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       return;
     }
 
-    const isPrivileged =
-      req.user?.role === 'admin' ||
-      false ||
-      req.user?.role === 'teacher';
+    const isAdmin = req.user?.role === 'admin';
+    const isAssignedTeacher =
+      req.user?.role === 'teacher' &&
+      String(course.instructor_id || '') === req.user.uid;
+    const isPrivileged = Boolean(isAdmin || isAssignedTeacher);
 
     let isEnrolled = false;
     if (req.user && !isPrivileged) {

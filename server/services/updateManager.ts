@@ -5,6 +5,7 @@ import { ENV, PLATFORM_VERSION } from '../config/env.js';
 import { getDb, type DatabaseAdapter } from '../db/adapter.js';
 
 const BACKUP_TABLES = [
+  'users',
   'branches',
   'categories',
   'courses',
@@ -25,6 +26,7 @@ const BACKUP_TABLES = [
   'guardian_reports',
   'branch_managers',
   'site_settings',
+  'activity_logs',
 ] as const;
 
 export interface UpdatePackageManifest {
@@ -204,10 +206,13 @@ export async function restoreBackupSnapshot(
 
   let tablesRestored = 0;
   await db.transaction(async (tx) => {
+    // Delete dependent tables first, then restore in parent-first backup order.
+    for (const table of [...BACKUP_TABLES].reverse()) {
+      await tx.run(`DELETE FROM ${table}`);
+    }
     for (const table of BACKUP_TABLES) {
       const rows = parsed.tables?.[table];
       if (!Array.isArray(rows)) continue;
-      await tx.run(`DELETE FROM ${table}`);
       for (const rec of rows) {
         const cols = Object.keys(rec);
         if (cols.length === 0) continue;

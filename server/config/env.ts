@@ -24,13 +24,26 @@ const envPath = path.join(projectRoot, '.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath });
 }
+const nodeEnv = process.env.NODE_ENV || 'development';
 
-function loadOrCreateLocalSecret(name: string): string {
-  const envVal = process.env[name]?.trim();
-  if (envVal && !envVal.startsWith('replace_with_')) {
-    return envVal;
+export function loadOrCreateLocalSecret(
+  name: string,
+  root: string = projectRoot,
+  runtimeEnv: string = nodeEnv,
+  envValue: string | undefined = process.env[name]
+): string {
+  const configured = envValue?.trim();
+  if (runtimeEnv === 'production') {
+    if (!configured || configured.startsWith('replace_with_') || !/^[a-f0-9]{64}$/i.test(configured)) {
+      throw new Error(`Production requires ${name} to be configured as a unique 64-character hexadecimal secret.`);
+    }
+    return configured;
   }
-  const secretDir = path.join(projectRoot, 'storage');
+  if (configured && !configured.startsWith('replace_with_')) {
+    return configured;
+  }
+
+  const secretDir = path.join(root, 'storage');
   const secretFile = path.join(secretDir, `.${name.toLowerCase()}`);
   try {
     fs.mkdirSync(secretDir, { recursive: true });
@@ -39,16 +52,27 @@ function loadOrCreateLocalSecret(name: string): string {
       if (saved.length >= 32) return saved;
     }
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-    return generated;
-  } catch {
+    try {
+      fs.writeFileSync(secretFile, generated, { mode: 0o600, flag: 'wx' });
+      return generated;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        const saved = fs.readFileSync(secretFile, 'utf8').trim();
+        if (saved.length >= 32) return saved;
+      }
+      throw error;
+    }
+  } catch (error) {
+    if (runtimeEnv === 'production') {
+      throw new Error(`Unable to persist ${name}; refusing to start with an ephemeral production secret.`);
+    }
     return crypto.randomBytes(32).toString('hex');
   }
 }
 
 export const ENV = {
   projectRoot,
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   port: Number(process.env.PORT || 3000),
   appUrl: process.env.APP_URL || 'http://localhost:3000',
   dbClient: (process.env.DB_CLIENT || 'sqlite').toLowerCase() === 'mysql' ? 'mysql' : 'sqlite',

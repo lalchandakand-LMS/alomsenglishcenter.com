@@ -183,12 +183,16 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       newPassword?: string;
     };
 
-    const nextName = (body.displayName ?? user.displayName).trim();
+    // Teacher display names are used by legacy live-class ownership records.
+    // Keep them immutable in self-service until ownership is keyed by user ID.
+    const nextName = user.role === 'teacher'
+      ? user.displayName
+      : (body.displayName ?? user.displayName).trim();
     const nextPhone = (body.phone ?? user.phone ?? '').trim();
     const db = getDb();
 
     let nextBranch = String(user.branchId || '').trim();
-    if (user.role !== 'branch_manager' && user.role !== 'teacher') {
+    if (user.role === 'admin') {
       const requestedBranch = (body.branchId ?? user.branchId ?? '').trim();
       const normalizedBranch = requestedBranch === 'branch-uttara' ? 'camp-uttara' : requestedBranch;
       if (normalizedBranch && normalizedBranch !== 'online') {
