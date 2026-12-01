@@ -141,6 +141,7 @@ test('2. Student self-registration enforces student role and rejects privileged 
       email: 'nabila.student@example.com',
       password: 'StudentPass!2026',
       phone: '+8801711223344',
+      branchId: 'camp-uttara',
       role: 'super_admin', // attempt privilege escalation
     },
   });
@@ -148,6 +149,14 @@ test('2. Student self-registration enforces student role and rejects privileged 
   assert.equal(regRes.data.user.role, 'student');
   studentToken = regRes.data.token;
   studentUid = regRes.data.user.uid;
+
+  const branchChange = await apiJson<{ user: { branchId: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: studentToken,
+    body: { branchId: 'camp-mirpur' },
+  });
+  assert.equal(branchChange.status, 200);
+  assert.equal(branchChange.data.user.branchId, 'camp-uttara', 'self-service profile edits cannot change branch assignment');
 
   const teacherDenied = await apiJson('/api/teacher/overview', { token: studentToken });
   assert.equal(teacherDenied.status, 403);
