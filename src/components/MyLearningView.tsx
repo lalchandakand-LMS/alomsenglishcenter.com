@@ -27,6 +27,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { ImagePickerField } from './ImagePickerField';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -93,7 +94,7 @@ function StudentTabContent({
   user: UserProfile;
   searchQuery: string;
 }) {
-  const { panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls } =
+  const { isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls } =
     usePortalTheme();
   const cdnBaseUrl = siteSettings?.seoMeta?.cdnBaseUrl;
   const courseMap = new Map(courses.map((c) => [c.id, c]));
@@ -103,6 +104,7 @@ function StudentTabContent({
   const [displayName, setDisplayName] = useState(user.displayName);
   const [phone, setPhone] = useState(user.phone || '');
   const [branchId, setBranchId] = useState(user.branchId || 'camp-uttara');
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -129,6 +131,7 @@ function StudentTabContent({
         displayName: displayName.trim(),
         phone: phone.trim(),
         branchId,
+        avatarUrl: avatarUrl.trim(),
       };
       if (newPassword.trim()) {
         payload.currentPassword = currentPassword;
@@ -136,6 +139,7 @@ function StudentTabContent({
       }
       const updated = await apiClient.updateProfile(payload);
       onProfileUpdated(updated);
+      setAvatarUrl(updated.avatarUrl || '');
       setCurrentPassword('');
       setNewPassword('');
       setProfileNotice(
@@ -501,6 +505,14 @@ function StudentTabContent({
       <h2 className="text-base font-extrabold">
         {lang === 'bn' ? 'স্টুডেন্ট প্রোফাইল আপডেট' : 'Update Student Profile'}
       </h2>
+      <ImagePickerField
+        label={lang === 'bn' ? 'প্রোফাইল ছবি (Drag & Drop বা আপলোড)' : 'Profile Picture (Drag & Drop or Upload)'}
+        value={avatarUrl}
+        onChange={setAvatarUrl}
+        folder="avatars"
+        compactIconMode
+        isDark={isDark}
+      />
       <div>
         <label className="block font-semibold mb-1">Full Name</label>
         <input
@@ -630,7 +642,9 @@ export function MyLearningView(props: MyLearningViewProps) {
       role={props.user.role}
       roleTitle={props.lang === 'bn' ? 'স্টুডেন্ট প্যানেল' : 'Student Panel'}
       roleSubtitle={props.user.email}
+      user={props.user}
       userDisplayName={props.user.displayName}
+      userAvatarUrl={props.user.avatarUrl}
       brandName={props.siteSettings?.brandName}
       logoUrl={props.siteSettings?.seoMeta?.logoUrl}
       lang={props.lang}
@@ -645,6 +659,7 @@ export function MyLearningView(props: MyLearningViewProps) {
       onMarkAllNotificationsSeen={props.onMarkAllNotificationsSeen}
       onNavigateView={props.onNavigateView}
       onVisitWebsite={props.onExploreCourses}
+      onProfileUpdated={props.onProfileUpdated}
     >
       <StudentTabContent
         {...props}

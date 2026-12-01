@@ -14,15 +14,22 @@ import os, zipfile
 src_dir = ${JSON.stringify(projectDir)}
 out_zip = ${JSON.stringify(outZip)}
 skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server', 'release'}
-skip_files = {'.env', 'metadata.json', 'walkthrough.md'}
+skip_files = {'.env', '.DS_Store', 'walkthrough.md', 'metadata.json'}
+allow_hidden_files = {'.env.example', '.gitignore', '.gitattributes', '.htaccess.example'}
+allow_hidden_dirs = {'.github'}
 
 os.makedirs(os.path.dirname(out_zip), exist_ok=True)
 with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
     for root, dirs, files in os.walk(src_dir):
-        dirs[:] = [d for d in dirs if d not in skip_dirs and not d.startswith('.')]
+        dirs[:] = [
+            d for d in dirs
+            if d not in skip_dirs and (not d.startswith('.') or d in allow_hidden_dirs)
+        ]
         rel_root = os.path.relpath(root, src_dir)
         for fname in files:
-            if fname.startswith('.') or fname in skip_files:
+            if fname in skip_files:
+                continue
+            if fname.startswith('.') and fname not in allow_hidden_files and not rel_root.startswith('.github'):
                 continue
             if fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm')):
                 continue

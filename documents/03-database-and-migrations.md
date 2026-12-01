@@ -28,7 +28,7 @@ Migrations are maintained under:
 ### Key Schema Groups
 
 1. **Identity & Access Control**:
-   - `users` (`uid`, `email`, `password_hash`, `role`, `branch_id`, `active`)
+   - `users` (`uid`, `email`, `password_hash`, `display_name`, `phone`, `avatar_url`, `role`, `branch_id`, `active`) — includes additive `ALTER TABLE` migration for `avatar_url` on existing databases.
    - `system_secrets` (stores `admin_pin` scrypt hash — never plain text)
    - `activity_logs` (immutable audit trail for logins, payments, updates, rollbacks)
 2. **Academic Catalog & Content**:

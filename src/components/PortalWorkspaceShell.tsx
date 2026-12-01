@@ -3,16 +3,22 @@ import {
   ArrowRight,
   Bell,
   CheckCheck,
+  CheckCircle2,
   ChevronDown,
   GraduationCap,
   Maximize2,
   Minimize2,
   Moon,
+  Pencil,
   RefreshCw,
+  Save,
   Search,
   Sun,
+  X,
 } from 'lucide-react';
-import type { AppNotification, AppView, UserRole } from '../types/lms';
+import type { AppNotification, AppView, UserProfile, UserRole } from '../types/lms';
+import { apiClient } from '../lib/apiClient';
+import { ImagePickerField } from './ImagePickerField';
 import { countUnreadNotifications, isSafeImageSrc } from '../utils/lmsLogic';
 import { CURRENT_APP_VERSION, usePWAInstall } from '../hooks/usePWAInstall';
 import type { AppLanguage } from '../i18n/translations';
@@ -55,6 +61,7 @@ interface PortalWorkspaceShellProps {
   role: UserRole;
   roleTitle: string;
   roleSubtitle: string;
+  user?: UserProfile;
   userDisplayName: string;
   userAvatarUrl?: string;
   brandName?: string;
@@ -71,6 +78,7 @@ interface PortalWorkspaceShellProps {
   onMarkAllNotificationsSeen: () => void;
   onNavigateView?: (view: AppView) => void;
   onVisitWebsite: () => void;
+  onProfileUpdated?: (user: UserProfile) => void;
   headerActions?: ReactNode;
   children: ReactNode;
 }
@@ -79,6 +87,7 @@ export function PortalWorkspaceShell({
   role,
   roleTitle,
   roleSubtitle,
+  user,
   userDisplayName,
   userAvatarUrl,
   brandName = "Alom's English Center",
@@ -95,6 +104,7 @@ export function PortalWorkspaceShell({
   onMarkAllNotificationsSeen,
   onNavigateView,
   onVisitWebsite,
+  onProfileUpdated,
   headerActions,
   children,
 }: PortalWorkspaceShellProps) {
@@ -107,7 +117,59 @@ export function PortalWorkspaceShell({
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileName, setProfileName] = useState(user?.displayName || userDisplayName);
+  const [profilePhone, setProfilePhone] = useState(user?.phone || '');
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState(user?.avatarUrl || userAvatarUrl || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const { updateStatus, checkSafeUpdate, applySafeUpdate } = usePWAInstall();
+
+  const openProfileModal = () => {
+    setProfileName(user?.displayName || userDisplayName);
+    setProfilePhone(user?.phone || '');
+    setProfileAvatarUrl(user?.avatarUrl || userAvatarUrl || '');
+    setCurrentPassword('');
+    setNewPassword('');
+    setProfileError(null);
+    setProfileNotice(null);
+    setProfileModalOpen(true);
+  };
+
+  const handleSavePortalProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !onProfileUpdated) return;
+    setSavingProfile(true);
+    setProfileError(null);
+    setProfileNotice(null);
+    try {
+      const payload: Parameters<typeof apiClient.updateProfile>[0] = {
+        phone: profilePhone.trim(),
+        avatarUrl: profileAvatarUrl.trim(),
+      };
+      if (user.role !== 'teacher') {
+        payload.displayName = profileName.trim();
+      }
+      if (newPassword.trim()) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword.trim();
+      }
+      const updated = await apiClient.updateProfile(payload);
+      onProfileUpdated(updated);
+      setCurrentPassword('');
+      setNewPassword('');
+      setProfileNotice(
+        lang === 'bn' ? 'প্রোফাইল ও ছবি সফলভাবে সেভ হয়েছে।' : 'Profile & photo updated successfully.'
+      );
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to save profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -479,26 +541,188 @@ export function PortalWorkspaceShell({
               )}
             </div>
 
-            <div className="flex items-center gap-2 pl-1">
-              {safeAvatar ? (
-                <img
-                  src={safeAvatar}
-                  alt={userDisplayName}
-                  referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
+            {user && onProfileUpdated ? (
+              <button
+                type="button"
+                onClick={openProfileModal}
+                data-testid="portal-profile-btn"
+                title={lang === 'bn' ? 'প্রোফাইল ও ছবি এডিট করুন' : 'Edit Profile & Photo'}
+                className={`flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border transition-colors cursor-pointer ${
+                  isDark
+                    ? 'border-white/10 hover:border-amber-400/50 bg-[#0D1631]'
+                    : 'border-slate-200 hover:border-amber-400 bg-slate-50'
+                }`}
+              >
+                {safeAvatar ? (
+                  <img
+                    src={safeAvatar}
+                    alt={userDisplayName}
+                    referrerPolicy="no-referrer"
+                    className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="hidden xl:block leading-tight max-w-[130px] text-left">
+                  <p className="text-xs font-bold truncate">{userDisplayName}</p>
+                  <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
                 </div>
-              )}
-              <div className="hidden xl:block leading-tight max-w-[130px]">
-                <p className="text-xs font-bold truncate">{userDisplayName}</p>
-                <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
+                <Pencil className={`w-3 h-3 hidden sm:block ${mutedText}`} />
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 pl-1">
+                {safeAvatar ? (
+                  <img
+                    src={safeAvatar}
+                    alt={userDisplayName}
+                    referrerPolicy="no-referrer"
+                    className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                    {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div className="hidden xl:block leading-tight max-w-[130px]">
+                  <p className="text-xs font-bold truncate">{userDisplayName}</p>
+                  <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </header>
+
+        {profileModalOpen && user && onProfileUpdated && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lang === 'bn' ? 'প্রোফাইল ও ছবি আপডেট' : 'Edit Profile & Photo'}
+          >
+            <form
+              onSubmit={handleSavePortalProfile}
+              className={`w-full max-w-lg rounded-2xl p-6 space-y-4 text-xs shadow-2xl ${panelCls}`}
+            >
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <h2 className="text-base font-extrabold">
+                    {lang === 'bn' ? 'প্রোফাইল ও ছবি আপডেট করুন' : 'Edit Profile & Photo'}
+                  </h2>
+                  <p className={`text-[11px] ${mutedText}`}>
+                    {user.email} · {roleBadgeLabel}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  aria-label="Close profile dialog"
+                  className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <ImagePickerField
+                label={lang === 'bn' ? 'প্রোফাইল ছবি (Drag & Drop বা আপলোড)' : 'Profile Picture (Drag & Drop or Upload)'}
+                value={profileAvatarUrl}
+                onChange={setProfileAvatarUrl}
+                folder="avatars"
+                compactIconMode
+                isDark={isDark}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'পূর্ণ নাম' : 'Full Name'}
+                  </label>
+                  <input
+                    value={profileName}
+                    disabled={user.role === 'teacher'}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls} ${
+                      user.role === 'teacher' ? 'opacity-60 cursor-not-allowed' : ''
+                    }`}
+                  />
+                  {user.role === 'teacher' && (
+                    <p className={`mt-1 text-[10px] ${mutedText}`}>
+                      {lang === 'bn'
+                        ? 'টিচার ডিসপ্লে নাম লাইভ ক্লাস রেকর্ডের জন্য সুরক্ষিত।'
+                        : 'Teacher display name stays fixed for class ownership.'}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'ফোন নম্বর' : 'Phone Number'}
+                  </label>
+                  <input
+                    value={profilePhone}
+                    onChange={(e) => setProfilePhone(e.target.value)}
+                    className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'বর্তমান পাসওয়ার্ড' : 'Current Password (to change)'}
+                  </label>
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {lang === 'bn' ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)' : 'New Password (optional)'}
+                  </label>
+                  <input
+                    type="password"
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 6 characters"
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+              </div>
+
+              {profileError && <p className="text-rose-400 font-semibold">{profileError}</p>}
+              {profileNotice && (
+                <p className="text-emerald-400 font-semibold inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{profileNotice}</span>
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-white/15 font-semibold cursor-pointer"
+                >
+                  {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  data-testid="portal-profile-save-btn"
+                  className="px-4 py-2 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingProfile ? 'Saving...' : lang === 'bn' ? 'সেভ করুন' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 space-y-6">
           <PortalThemeContext.Provider

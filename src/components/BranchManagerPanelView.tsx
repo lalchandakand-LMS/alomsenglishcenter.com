@@ -36,6 +36,7 @@ interface BranchManagerPanelViewProps {
   onBackHome: () => void;
   onNavigateView: (view: AppView) => void;
   onRefreshBootstrap: () => Promise<void>;
+  onProfileUpdated?: (user: UserProfile) => void;
   lang: AppLanguage;
 }
 
@@ -295,6 +296,7 @@ export function BranchManagerPanelView({
   onBackHome,
   onNavigateView,
   onRefreshBootstrap,
+  onProfileUpdated,
   lang,
 }: BranchManagerPanelViewProps) {
   const [activeTab, setActiveTab] = useState<BranchTab>('overview');
@@ -383,7 +385,9 @@ export function BranchManagerPanelView({
       role={user.role}
       roleTitle="Branch Portal"
       roleSubtitle={user.email}
+      user={user}
       userDisplayName={user.displayName}
+      userAvatarUrl={user.avatarUrl}
       brandName={siteSettings?.brandName}
       logoUrl={siteSettings?.seoMeta?.logoUrl}
       lang={lang}
@@ -398,6 +402,7 @@ export function BranchManagerPanelView({
       onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
+      onProfileUpdated={onProfileUpdated}
     >
       {loadError && (
         <div className="mb-4 rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs font-bold text-rose-300">

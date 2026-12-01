@@ -114,6 +114,7 @@ export function ImagePickerField({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   const labelCls = isDark
     ? 'block text-[11px] font-semibold text-slate-300 mb-1'
@@ -122,12 +123,18 @@ export function ImagePickerField({
     ? 'w-full h-9 px-3 rounded-lg bg-[#050914] border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400'
     : 'w-full h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-orange-500';
   const boxCls = isDark
-    ? 'bg-[#060B1A] border border-white/10 rounded-xl p-3 space-y-2.5'
-    : 'bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5';
+    ? `bg-[#060B1A] border rounded-xl p-3 space-y-2.5 transition-colors ${
+        dragActive ? 'border-emerald-400 bg-emerald-500/10' : 'border-white/10'
+      }`
+    : `bg-slate-50 border rounded-xl p-3 space-y-2.5 transition-colors ${
+        dragActive ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'
+      }`;
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processFile = async (file: File) => {
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+      setUploadError('Please drop a PNG, JPG, or WEBP image file.');
+      return;
+    }
     setUploadError(null);
     setProcessing(true);
     try {
@@ -146,11 +153,46 @@ export function ImagePickerField({
     }
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragActive) setDragActive(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    setDragActive(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await processFile(file);
+    }
+  };
+
   const presetMatch = STUDIO_IMAGE_PRESETS.some((p) => p.url === value) ? value : '__custom__';
   const hasPreview = Boolean(value) && isSafeImageSrc(value);
 
   return (
-    <div className={boxCls}>
+    <div
+      className={boxCls}
+      onDragEnter={handleDragOver}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={(e) => void handleDrop(e)}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className={labelCls}>{label}</span>
         {allowEmpty && value && (
@@ -167,9 +209,11 @@ export function ImagePickerField({
 
       <div className="flex flex-col sm:flex-row gap-3 items-start">
         <div
-          className={`shrink-0 rounded-lg overflow-hidden border flex items-center justify-center ${
+          onClick={() => fileRef.current?.click()}
+          title="Click or drop image here"
+          className={`shrink-0 rounded-lg overflow-hidden border flex items-center justify-center cursor-pointer ${
             compactIconMode ? 'w-14 h-14' : 'w-24 h-16'
-          } ${isDark ? 'bg-slate-900 border-white/15' : 'bg-white border-slate-200'}`}
+          } ${isDark ? 'bg-slate-900 border-white/15 hover:border-emerald-400/60' : 'bg-white border-slate-200 hover:border-emerald-500'}`}
         >
           {hasPreview ? (
             <img
@@ -218,7 +262,7 @@ export function ImagePickerField({
               className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>{processing ? 'Uploading...' : 'Upload Image'}</span>
+              <span>{processing ? 'Uploading...' : 'Upload / Drop'}</span>
             </button>
           </div>
 
@@ -230,6 +274,11 @@ export function ImagePickerField({
             placeholder={placeholder}
             className={`${inputCls} font-mono text-[11px]`}
           />
+          <p className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            {dragActive
+              ? 'Release mouse to upload dropped image...'
+              : 'Drag & drop PNG/JPG/WEBP anywhere on this box, or click Upload.'}
+          </p>
         </div>
       </div>
 

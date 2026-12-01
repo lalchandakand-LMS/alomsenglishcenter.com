@@ -210,6 +210,7 @@ export interface UserProfile {
   email: string;
   displayName: string;
   phone?: string;
+  avatarUrl?: string;
   role: UserRole;
   branchId?: string;
   active: boolean;

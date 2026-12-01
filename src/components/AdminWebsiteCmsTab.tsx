@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  GripVertical,
   Image as ImageIcon,
   Palette,
   Plus,
@@ -109,6 +110,70 @@ export function AdminWebsiteCmsTab({
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [carouselSaving, setCarouselSaving] = useState(false);
   const [carouselNotice, setCarouselNotice] = useState<string | null>(null);
+  const [dragState, setDragState] = useState<{
+    list: 'slides' | 'categories' | 'teachers' | 'testimonials';
+    id: string;
+  } | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+
+  const reorderArrayByIds = <T extends { id: string }>(
+    items: T[],
+    sourceId: string,
+    targetId: string
+  ): T[] => {
+    if (sourceId === targetId) return items;
+    const fromIdx = items.findIndex((item) => item.id === sourceId);
+    const toIdx = items.findIndex((item) => item.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return items;
+    const next = [...items];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    return next;
+  };
+
+  const handleDropReorder = (
+    list: 'slides' | 'categories' | 'teachers' | 'testimonials',
+    targetId: string
+  ) => {
+    if (!dragState || dragState.list !== list || dragState.id === targetId) {
+      setDragState(null);
+      setDragOverKey(null);
+      return;
+    }
+    const sourceId = dragState.id;
+    setDragState(null);
+    setDragOverKey(null);
+
+    if (list === 'slides') {
+      setDraft((prev) => {
+        const ordered = [...(prev.heroSliders || [])].sort((a, b) => a.order - b.order);
+        const reordered = reorderArrayByIds(ordered, sourceId, targetId).map((s, idx) => ({
+          ...s,
+          order: idx + 1,
+        }));
+        return { ...prev, heroSliders: reordered };
+      });
+    } else if (list === 'categories') {
+      setDraft((prev) => {
+        const ordered = [...(prev.categories || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+        const reordered = reorderArrayByIds(ordered, sourceId, targetId).map((c, idx) => ({
+          ...c,
+          order: idx + 1,
+        }));
+        return { ...prev, categories: reordered };
+      });
+    } else if (list === 'teachers') {
+      setDraft((prev) => ({
+        ...prev,
+        teachers: reorderArrayByIds(prev.teachers || [], sourceId, targetId),
+      }));
+    } else if (list === 'testimonials') {
+      setDraft((prev) => ({
+        ...prev,
+        testimonials: reorderArrayByIds(prev.testimonials || [], sourceId, targetId),
+      }));
+    }
+  };
 
   const slides = [...(draft.heroSliders || [])].sort((a, b) => a.order - b.order);
   const carouselCfg = {
@@ -573,10 +638,42 @@ export function AdminWebsiteCmsTab({
           </div>
 
           <div className="space-y-4">
-            {slides.map((slide, idx) => (
-              <div key={slide.id} className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+            {slides.map((slide, idx) => {
+              const isDropTarget = dragOverKey === `slides:${slide.id}` && dragState?.id !== slide.id;
+              return (
+              <div
+                key={slide.id}
+                onDragOver={(e) => {
+                  if (dragState?.list !== 'slides') return;
+                  e.preventDefault();
+                  if (dragOverKey !== `slides:${slide.id}`) {
+                    setDragOverKey(`slides:${slide.id}`);
+                  }
+                }}
+                onDrop={(e) => {
+                  if (dragState?.list !== 'slides') return;
+                  e.preventDefault();
+                  handleDropReorder('slides', slide.id);
+                }}
+                className={`rounded-2xl p-5 space-y-4 transition-all ${panelCls} ${
+                  isDropTarget ? 'ring-2 ring-emerald-400 scale-[1.005]' : ''
+                }`}
+              >
+                <div
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    setDragState({ list: 'slides', id: slide.id });
+                  }}
+                  onDragEnd={() => {
+                    setDragState(null);
+                    setDragOverKey(null);
+                  }}
+                  title="Drag to reorder slide"
+                  className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10 cursor-grab active:cursor-grabbing"
+                >
                   <div className="flex items-center gap-2.5">
+                    <GripVertical className={`w-4 h-4 shrink-0 ${mutedText}`} />
                     <span className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold font-mono flex items-center justify-center">
                       #{idx + 1}
                     </span>
@@ -739,7 +836,8 @@ export function AdminWebsiteCmsTab({
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1257,10 +1355,46 @@ export function AdminWebsiteCmsTab({
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {(draft.categories || []).map((cat) => (
-                <div key={cat.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{cat.nameEn || cat.slug}</span>
+              {[...(draft.categories || [])]
+                .sort((a, b) => (a.order || 0) - (b.order || 0))
+                .map((cat) => {
+                  const isDropTarget = dragOverKey === `categories:${cat.id}` && dragState?.id !== cat.id;
+                  return (
+                <div
+                  key={cat.id}
+                  onDragOver={(e) => {
+                    if (dragState?.list !== 'categories') return;
+                    e.preventDefault();
+                    if (dragOverKey !== `categories:${cat.id}`) {
+                      setDragOverKey(`categories:${cat.id}`);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (dragState?.list !== 'categories') return;
+                    e.preventDefault();
+                    handleDropReorder('categories', cat.id);
+                  }}
+                  className={`rounded-xl border p-3.5 space-y-2 transition-all ${subPanelCls} ${
+                    isDropTarget ? 'ring-2 ring-emerald-400' : ''
+                  }`}
+                >
+                  <div
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDragState({ list: 'categories', id: cat.id });
+                    }}
+                    onDragEnd={() => {
+                      setDragState(null);
+                      setDragOverKey(null);
+                    }}
+                    title="Drag to reorder category"
+                    className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
+                  >
+                    <span className="font-bold inline-flex items-center gap-1.5">
+                      <GripVertical className={`w-3.5 h-3.5 ${mutedText}`} />
+                      <span>{cat.nameEn || cat.slug}</span>
+                    </span>
                     <div className="flex items-center gap-2">
                       <label className="inline-flex items-center gap-1 cursor-pointer">
                         <input
@@ -1347,7 +1481,8 @@ export function AdminWebsiteCmsTab({
                     />
                   </div>
                 </div>
-              ))}
+                  );
+                })}
             </div>
           </div>
 
@@ -1376,10 +1511,44 @@ export function AdminWebsiteCmsTab({
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(draft.teachers || []).map((t) => (
-                <div key={t.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{t.name}</span>
+              {(draft.teachers || []).map((t) => {
+                const isDropTarget = dragOverKey === `teachers:${t.id}` && dragState?.id !== t.id;
+                return (
+                <div
+                  key={t.id}
+                  onDragOver={(e) => {
+                    if (dragState?.list !== 'teachers') return;
+                    e.preventDefault();
+                    if (dragOverKey !== `teachers:${t.id}`) {
+                      setDragOverKey(`teachers:${t.id}`);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (dragState?.list !== 'teachers') return;
+                    e.preventDefault();
+                    handleDropReorder('teachers', t.id);
+                  }}
+                  className={`rounded-xl border p-4 space-y-3 transition-all ${subPanelCls} ${
+                    isDropTarget ? 'ring-2 ring-emerald-400' : ''
+                  }`}
+                >
+                  <div
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDragState({ list: 'teachers', id: t.id });
+                    }}
+                    onDragEnd={() => {
+                      setDragState(null);
+                      setDragOverKey(null);
+                    }}
+                    title="Drag to reorder mentor"
+                    className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
+                  >
+                    <span className="font-bold inline-flex items-center gap-1.5">
+                      <GripVertical className={`w-3.5 h-3.5 ${mutedText}`} />
+                      <span>{t.name}</span>
+                    </span>
                     <div className="flex items-center gap-2">
                       <label className="inline-flex items-center gap-1 cursor-pointer">
                         <input
@@ -1497,7 +1666,8 @@ export function AdminWebsiteCmsTab({
                     folder="faculty"
                   />
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -1526,10 +1696,44 @@ export function AdminWebsiteCmsTab({
               </button>
             </div>
             <div className="space-y-3">
-              {(draft.testimonials || []).map((item) => (
-                <div key={item.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{item.nameEn}</span>
+              {(draft.testimonials || []).map((item) => {
+                const isDropTarget = dragOverKey === `testimonials:${item.id}` && dragState?.id !== item.id;
+                return (
+                <div
+                  key={item.id}
+                  onDragOver={(e) => {
+                    if (dragState?.list !== 'testimonials') return;
+                    e.preventDefault();
+                    if (dragOverKey !== `testimonials:${item.id}`) {
+                      setDragOverKey(`testimonials:${item.id}`);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (dragState?.list !== 'testimonials') return;
+                    e.preventDefault();
+                    handleDropReorder('testimonials', item.id);
+                  }}
+                  className={`rounded-xl border p-3.5 space-y-2 transition-all ${subPanelCls} ${
+                    isDropTarget ? 'ring-2 ring-emerald-400' : ''
+                  }`}
+                >
+                  <div
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDragState({ list: 'testimonials', id: item.id });
+                    }}
+                    onDragEnd={() => {
+                      setDragState(null);
+                      setDragOverKey(null);
+                    }}
+                    title="Drag to reorder testimonial"
+                    className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
+                  >
+                    <span className="font-bold inline-flex items-center gap-1.5">
+                      <GripVertical className={`w-3.5 h-3.5 ${mutedText}`} />
+                      <span>{item.nameEn}</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() =>
@@ -1626,7 +1830,8 @@ export function AdminWebsiteCmsTab({
                     />
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

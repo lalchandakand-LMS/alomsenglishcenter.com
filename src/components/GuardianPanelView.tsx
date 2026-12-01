@@ -32,6 +32,7 @@ interface GuardianPanelViewProps {
   onSignIn: () => void;
   onBackHome: () => void;
   onNavigateView: (view: AppView) => void;
+  onProfileUpdated?: (user: UserProfile) => void;
   lang: AppLanguage;
 }
 
@@ -132,6 +133,7 @@ export function GuardianPanelView({
   onSignIn,
   onBackHome,
   onNavigateView,
+  onProfileUpdated,
   lang,
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
@@ -186,7 +188,9 @@ export function GuardianPanelView({
       role={user.role}
       roleTitle="Guardian Portal"
       roleSubtitle={user.email}
+      user={user}
       userDisplayName={user.displayName}
+      userAvatarUrl={user.avatarUrl}
       brandName={siteSettings?.brandName}
       logoUrl={siteSettings?.seoMeta?.logoUrl}
       lang={lang}
@@ -199,6 +203,7 @@ export function GuardianPanelView({
       onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
+      onProfileUpdated={onProfileUpdated}
     >
       <GuardianContent
         reports={reports}

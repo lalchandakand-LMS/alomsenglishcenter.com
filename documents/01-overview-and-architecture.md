@@ -10,7 +10,7 @@
 
 | Layer | Technology | Notes |
 | --- | --- | --- |
-| **Frontend SPA** | React 19 + TypeScript + Vite 6 | Cosmic starfield storefront, bilingual BN/EN UI, PWA offline cache |
+| **Frontend SPA** | React 19 + TypeScript + Vite 8 | Cosmic starfield hero, light-theme Book Store & program landings, bilingual BN/EN UI, PWA offline cache |
 | **Styling & Motion** | Tailwind CSS v4 + Framer Motion | Spotlight hover surfaces, animated metrics, responsive drawers |
 | **Backend API** | Express + TypeScript (`server/index.ts`) | REST API, cookie/Bearer session tokens, scrypt hashing |
 | **Database Layer** | Dual Adapter (`node:sqlite` / `mysql2`) | Seamless switching via `DB_CLIENT=sqlite` or `DB_CLIENT=mysql` |
@@ -37,7 +37,7 @@ aloms-english-center-lms/
 │   ├── routes/               # auth, catalog, learning, exams, admin, media, updates, installer
 │   └── services/             # Server-authoritative pricing & signed update manager
 ├── src/
-│   ├── components/           # Storefront, Classrooms, Admin, Teacher, Branch, Guardian portals
+│   ├── components/           # Storefront, Program & Store Landings, Classrooms, Admin, Teacher, Branch, Guardian portals
 │   ├── data/seedCatalog.ts   # Default courses, academic landings, carousel slides, notices
 │   ├── i18n/translations.ts  # Complete BN/EN copy & localized numeral/currency formatters
 │   ├── types/lms.ts          # Shared TypeScript interfaces

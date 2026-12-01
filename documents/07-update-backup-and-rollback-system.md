@@ -27,3 +27,10 @@ The **Update & Backup Center** protects production sites by refusing unverified 
 ## Signed Release Manifest Example (Admin Generator)
 
 Admins can generate and sign test or production release manifests directly inside the **Admin → Updates & Backups** UI (`POST /api/admin/updates/sign-package`), inspect the signed JSON, verify signature status before applying, and test automatic failure rollback safely.
+
+---
+
+## Clean Source Code ZIP Export (GitHub & cPanel Merge)
+
+1. Click **Download Source ZIP** in **Admin → Updates & Backups** (`GET /api/admin/updates/source-zip`) or run `npm run package:zip` from the CLI.
+2. This builds `release/aloms-english-center-lms.zip` excluding `.env`, `node_modules`, `.git`, local `*.sqlite*` database files, temporary uploads/backups, and environment metadata so you can cleanly merge or upload directly into your GitHub repository or cPanel Node.js folder.

@@ -627,9 +627,18 @@ export function Navbar({
 
           {user ? (
             <div className="flex items-center gap-1.5">
-              <div className="w-7 h-7 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
-                {(user.displayName || user.email || 'U').slice(0, 2).toUpperCase()}
-              </div>
+              {user.avatarUrl && isSafeImageSrc(user.avatarUrl) ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.displayName || user.email}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full object-cover border border-emerald-500/40 shrink-0"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                  {(user.displayName || user.email || 'U').slice(0, 2).toUpperCase()}
+                </div>
+              )}
               <span className="hidden 2xl:inline text-xs opacity-75 max-w-[100px] truncate">
                 {user.displayName || user.email}
                 {isAdmin ? ` · ${t.nav.adminBadge}` : isBranchManager ? ' · BM' : ''}

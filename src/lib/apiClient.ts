@@ -211,6 +211,7 @@ export const apiClient = {
   updateProfile: (patch: {
     displayName?: string;
     phone?: string;
+    avatarUrl?: string;
     branchId?: string;
     currentPassword?: string;
     newPassword?: string;
@@ -779,6 +780,29 @@ export const apiClient = {
       `/api/admin/updates/${encodeURIComponent(releaseId)}/rollback`,
       { method: 'POST' }
     ),
+
+  downloadSourceZip: async () => {
+    const headers = new Headers();
+    const token = getStoredToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const pinToken = getStoredAdminPinToken();
+    if (pinToken) headers.set('x-admin-pin-token', pinToken);
+    const res = await fetch('/api/admin/updates/source-zip', {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) {
+      let msg = `Download failed (${res.status})`;
+      try {
+        const json = (await res.json()) as { error?: string };
+        if (json.error) msg = json.error;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(msg, res.status);
+    }
+    return res.blob();
+  },
 
   // Study Coach
   askStudyCoach: (prompt: string, lang: 'bn' | 'en') =>

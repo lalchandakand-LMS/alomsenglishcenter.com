@@ -1,4 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
+import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
 import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireAdminPin } from './admin.js';
@@ -98,6 +102,24 @@ updatesRouter.post('/backups/:backupId/restore', async (req: AuthenticatedReques
     res.json({ restored: true, version: result.restoredVersion, ...result });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Backup restore failed.' });
+  }
+});
+
+updatesRouter.get('/source-zip', async (_req, res) => {
+  try {
+    const scriptPath = path.join(ENV.projectRoot, 'scripts', 'packageZip.ts');
+    const outZip = path.join(ENV.projectRoot, 'release', 'aloms-english-center-lms.zip');
+    const proc = spawnSync('npx', ['tsx', scriptPath], {
+      cwd: ENV.projectRoot,
+      encoding: 'utf8',
+    });
+    if (proc.status !== 0 || !fs.existsSync(outZip)) {
+      res.status(500).json({ error: proc.stderr || 'Failed to package source ZIP.' });
+      return;
+    }
+    res.download(outZip, 'aloms-english-center-lms.zip');
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to export source ZIP.' });
   }
 });
 

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
+  Download,
   FileCheck2,
   History,
   RefreshCw,
@@ -28,6 +29,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
   const [releases, setReleases] = useState<PlatformReleaseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -248,6 +250,36 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
     }
   };
 
+  const handleDownloadSourceZip = async () => {
+    setDownloadingZip(true);
+    setStatusBanner(null);
+    try {
+      const blob = await apiClient.downloadSourceZip();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'aloms-english-center-lms.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatusBanner({
+        type: 'success',
+        text:
+          lang === 'bn'
+            ? 'ক্লিন GitHub সোর্স কোড ZIP (aloms-english-center-lms.zip) ডাউনলোড শুরু হয়েছে।'
+            : 'Clean GitHub-ready source ZIP (aloms-english-center-lms.zip) downloaded.',
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to export source ZIP.',
+      });
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
+
   return (
     <div className="space-y-6" data-testid="admin-update-center">
       <div className={`rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 ${panelCls}`}>
@@ -266,7 +298,25 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               : 'Every update requires HMAC-SHA256 manifest verification and creates an automatic pre-update database snapshot with failure rollback.'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={downloadingZip || busy}
+            data-testid="download-source-zip-btn"
+            onClick={() => void handleDownloadSourceZip()}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>
+              {downloadingZip
+                ? lang === 'bn'
+                  ? 'ZIP তৈরি হচ্ছে...'
+                  : 'Packaging ZIP...'
+                : lang === 'bn'
+                  ? 'সোর্স কোড ZIP ডাউনলোড'
+                  : 'Download Source ZIP'}
+            </span>
+          </button>
           <div className={`px-4 py-2.5 rounded-xl border text-right ${subPanelCls}`}>
             <p className={`text-[10px] uppercase font-bold ${mutedText}`}>Active Version</p>
             <p className="text-lg font-extrabold font-mono text-emerald-400" data-testid="active-platform-version">

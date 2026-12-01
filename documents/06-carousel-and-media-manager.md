@@ -1,24 +1,29 @@
-# 06 — Carousel & Media Manager Guide
+# 06 — Carousel, Drag & Drop & Media Manager Guide
 
-The **Homepage Carousel & Media Manager** lets Admins manage hero banner slides, responsive mobile banners, headings, CTA buttons, slide order, enable/disable state, and animation behavior directly from the Admin Dashboard.
+The **Homepage Carousel & Media Manager** lets Admins manage hero banner slides, responsive mobile banners, site logo/favicon branding, headings, CTA buttons, slide order, enable/disable state, and animation behavior directly from the Admin Dashboard.
 
-> **বাংলা নির্দেশিকা:** অ্যাডমিন প্যানেলের **Website CMS → Carousel & Slider** ট্যাব থেকে ডেস্কটপ ও মোবাইলের জন্য আলাদা ছবি আপলোড, স্লাইডের শিরোনাম, বাটন লিংক, স্লাইড ক্রম (Up/Down), চালু/বন্ধ এবং অ্যানিমেশন স্পিড নিয়ন্ত্রণ করা যায়।
+> **বাংলা নির্দেশিকা:** অ্যাডমিন প্যানেলের **Website CMS → Carousel & Sliders** ও **Categories, Teachers & FAQ** ট্যাবে ছবি **Drag & Drop** করে আপলোড করা যায় এবং গ্রিপ হ্যান্ডেল (`⋮⋮`) ধরে কার্ড ড্র্যাগ-অ্যান্ড-ড্রপ করে ক্রম পরিবর্তন করা যায়। এছাড়া **SEO, Pixels & Security** ট্যাব থেকে ওয়েবসাইটের **Site Logo** ও **Favicon** পরিবর্তন করা যায়।
 
 ---
 
-## Supported Carousel Capabilities
+## Supported Carousel & Media Capabilities
 
-1. **Desktop & Mobile Image Uploads**:
-   - Upload directly from your computer (`PNG`, `JPG`, `WEBP`, clean `SVG` up to **5 MB**) via `/api/media/upload`, OR pick from uploaded assets in the **Media Library Drawer**, OR paste an HTTPS/relative image URL.
+1. **Drag & Drop Image Uploads (`ImagePickerField`)**:
+   - **Drag and drop** any `PNG`, `JPG`, `WEBP`, or clean `SVG` (up to **5 MB**) directly onto the upload box—or click **Upload Image**—to compress and upload via `POST /api/media/upload`.
+   - Pick from previously uploaded assets in the **Media Library Drawer**, or paste an HTTPS/relative image URL.
    - **Desktop Image (`imageUrl`)**: Used on wide viewports (`>= 768px`).
    - **Mobile Image (`mobileImageUrl`)**: Optional dedicated mobile banner shown automatically on `< 768px` screens (falls back to desktop image when left blank).
-2. **Bilingual Headings, Subtitles & Buttons**:
+2. **Site Logo & Favicon Branding**:
+   - Open **Admin → Website, Carousel & SEO → SEO, Pixels & Security** to upload or drag-and-drop your **Site Logo Image** (`logoUrl`) and **Favicon / OG Share Card**.
+   - Changes apply across the public Navbar, Footer, Portal sidebars, and browser tab metadata once published.
+3. **Bilingual Headings, Subtitles & Buttons**:
    - Edit `titleBn`, `titleEn`, `subtitleBn`, `subtitleEn`, `ctaBn`, and `ctaEn`.
-3. **Destination Routing (`linkUrl` & `targetCategory`)**:
-   - Route CTA clicks to an internal page (`/ielts`, `/store`, `/hsc`, `/live-classes`), an external URL (`https://...`), or filter the homepage catalog by `targetCategory`.
-4. **Slide Ordering, Toggle & Delete**:
-   - Reorder slides with **Up / Down** buttons (`reorderCarouselSlides`), toggle **Active / Hidden** without deleting, or delete slides permanently.
-5. **Animation & Timing Settings (`carouselSettings`)**:
+4. **Destination Routing (`linkUrl` & `targetCategory`)**:
+   - Route CTA clicks to an internal page (`/?view=landing-english`, `/?view=landing-store`, `/?view=landing-hsc`, `/?view=live-classes`), an external URL (`https://...`), or filter the homepage catalog by `targetCategory`.
+5. **Drag & Drop Reordering, Toggle & Delete**:
+   - Drag the card header grip handle (`⋮⋮`) and drop onto another card to reorder **Carousel Slides**, **Course Categories**, **Faculty Mentors**, or **Testimonials** (`Up / Down` buttons also remain available for keyboard/click ordering).
+   - Toggle **Active / Hidden** without deleting, or delete items permanently.
+6. **Animation & Timing Settings (`carouselSettings`)**:
    - **Animation Style**: `coverflow` (3D transition), `fade` (smooth crossfade), or `slide` (horizontal glide).
    - **Autoplay Interval**: Configurable between `2000ms` (2s) and `15000ms` (15s).
    - **Controls**: Toggle Autoplay, Previous/Next Arrows (`showArrows`), and Dot Indicators (`showDots`).
@@ -27,4 +32,5 @@ The **Homepage Carousel & Media Manager** lets Admins manage hero banner slides,
 
 ## Saving Changes
 
-Click **Save Carousel Configuration** (`PUT /api/admin/carousel`). Changes persist immediately in `site_settings` (`main`) and apply to the live storefront on refresh or next visit.
+- For Carousel-only updates, click **Save Carousel & Slides** (`PUT /api/admin/carousel`).
+- For Site Logo, Categories, Faculty, Testimonials, or Homepage Visibility updates, click **Publish All CMS Changes** (`PUT /api/admin/settings`). Changes persist immediately in `site_settings` (`main`) and apply to the live site.

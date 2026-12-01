@@ -125,6 +125,7 @@ export function mapDbUserToProfile(row: Record<string, unknown>): UserProfile {
     email: String(row.email),
     displayName: String(row.display_name),
     phone: row.phone ? String(row.phone) : '',
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : '',
     // Existing installations may still contain the retired super_admin value.
     // Normalize it at the authentication boundary so legacy accounts retain access.
     role: (String(row.role) === 'super_admin' ? 'admin' : String(row.role)) as UserRole,

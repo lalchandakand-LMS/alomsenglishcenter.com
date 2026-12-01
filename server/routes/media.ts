@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Router } from 'express';
 import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
-import { requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
+import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getSiteSettings } from './catalog.js';
 import type { MediaAssetItem, SiteSettings } from '../../src/types/lms.js';
 
@@ -38,13 +38,20 @@ mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) =
   }
 });
 
-mediaRouter.post('/upload', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
       dataUrl?: string;
       filename?: string;
       folder?: string;
     };
+
+    const folder = (body.folder || 'carousel').replace(/[^a-zA-Z0-9_-]/g, '') || 'carousel';
+    const isStaffUploader = ['teacher', 'admin'].includes(req.user?.role || '');
+    if (folder !== 'avatars' && !isStaffUploader) {
+      res.status(403).json({ error: 'Only teachers or administrators can upload site media.' });
+      return;
+    }
 
     const dataUrl = (body.dataUrl || '').trim();
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
@@ -86,7 +93,6 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin'), async (req: Authent
     fs.writeFileSync(fullPath, buffer);
 
     const publicUrl = `/uploads/${storedName}`;
-    const folder = (body.folder || 'carousel').replace(/[^a-zA-Z0-9_-]/g, '') || 'carousel';
 
     const asset: MediaAssetItem = {
       id: `media-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -96,16 +102,18 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin'), async (req: Authent
       addedAtIso: new Date().toISOString(),
     };
 
-    const db = getDb();
-    const settings = await getSiteSettings(db);
-    const updated: SiteSettings = {
-      ...settings,
-      mediaLibrary: [asset, ...(settings.mediaLibrary || [])].slice(0, 80),
-    };
-    await db.run(
-      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
-      [JSON.stringify(updated), new Date().toISOString()]
-    );
+    if (isStaffUploader && folder !== 'avatars') {
+      const db = getDb();
+      const settings = await getSiteSettings(db);
+      const updated: SiteSettings = {
+        ...settings,
+        mediaLibrary: [asset, ...(settings.mediaLibrary || [])].slice(0, 80),
+      };
+      await db.run(
+        "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+        [JSON.stringify(updated), new Date().toISOString()]
+      );
+    }
 
     res.status(201).json({ url: publicUrl, asset });
   } catch (err) {

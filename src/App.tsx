@@ -579,6 +579,7 @@ export default function App() {
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
             onRefreshBootstrap={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
         )}
@@ -598,6 +599,7 @@ export default function App() {
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
             onRefreshBootstrap={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
         )}
@@ -616,6 +618,7 @@ export default function App() {
             }}
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
+            onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
         )}
@@ -637,6 +640,7 @@ export default function App() {
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
             onSettingsSaved={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
         )}

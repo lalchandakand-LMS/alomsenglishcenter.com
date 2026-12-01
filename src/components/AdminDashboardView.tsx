@@ -69,6 +69,7 @@ interface AdminDashboardViewProps {
   onBackHome: () => void;
   onNavigateView: (view: AppView) => void;
   onSettingsSaved: () => Promise<void>;
+  onProfileUpdated?: (user: UserProfile) => void;
   lang: AppLanguage;
 }
 
@@ -96,6 +97,7 @@ export function AdminDashboardView({
   onBackHome,
   onNavigateView,
   onSettingsSaved,
+  onProfileUpdated,
   lang,
 }: AdminDashboardViewProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
@@ -333,7 +335,9 @@ export function AdminDashboardView({
       role={user.role}
       roleTitle={siteSettings.brandName || "Alom's English Center"}
       roleSubtitle="Master Control Center"
+      user={user}
       userDisplayName={user.displayName || user.email}
+      userAvatarUrl={user.avatarUrl}
       brandName={siteSettings.brandName}
       logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl}
       lang={lang}
@@ -348,6 +352,7 @@ export function AdminDashboardView({
       onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
+      onProfileUpdated={onProfileUpdated}
       headerActions={
         <button
           type="button"

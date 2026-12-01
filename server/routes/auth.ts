@@ -13,6 +13,7 @@ import {
   verifySecret,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
+import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
 
 export const authRouter = Router();
 
@@ -178,6 +179,7 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
     const body = req.body as {
       displayName?: string;
       phone?: string;
+      avatarUrl?: string;
       branchId?: string;
       currentPassword?: string;
       newPassword?: string;
@@ -189,6 +191,12 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       ? user.displayName
       : (body.displayName ?? user.displayName).trim();
     const nextPhone = (body.phone ?? user.phone ?? '').trim();
+    const rawAvatar = body.avatarUrl !== undefined ? body.avatarUrl.trim() : (user.avatarUrl || '');
+    if (rawAvatar && !isSafeImageSrc(rawAvatar)) {
+      res.status(400).json({ error: 'Invalid profile image URL.' });
+      return;
+    }
+    const nextAvatar = rawAvatar;
     const db = getDb();
 
     let nextBranch = String(user.branchId || '').trim();
@@ -235,13 +243,13 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       }
       const nextHash = await hashSecret(body.newPassword);
       await db.run(
-        'UPDATE users SET display_name = ?, phone = ?, branch_id = ?, password_hash = ? WHERE uid = ?',
-        [nextName, nextPhone, nextBranch, nextHash, user.uid]
+        'UPDATE users SET display_name = ?, phone = ?, avatar_url = ?, branch_id = ?, password_hash = ? WHERE uid = ?',
+        [nextName, nextPhone, nextAvatar, nextBranch, nextHash, user.uid]
       );
     } else {
       await db.run(
-        'UPDATE users SET display_name = ?, phone = ?, branch_id = ? WHERE uid = ?',
-        [nextName, nextPhone, nextBranch, user.uid]
+        'UPDATE users SET display_name = ?, phone = ?, avatar_url = ?, branch_id = ? WHERE uid = ?',
+        [nextName, nextPhone, nextAvatar, nextBranch, user.uid]
       );
     }
 

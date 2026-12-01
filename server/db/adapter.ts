@@ -191,7 +191,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     await db.exec(sql);
   }
 
-  // Idempotently ensure live_classes.instructor_id exists for strict teacher ownership isolation
+  // Idempotently ensure live_classes.instructor_id and users.avatar_url exist
   if (db.client === 'mysql') {
     const col = await db.get<{ COLUMN_NAME: string }>(
       `SELECT COLUMN_NAME FROM information_schema.COLUMNS
@@ -200,10 +200,21 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     if (!col) {
       await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id VARCHAR(64) DEFAULT ''");
     }
+    const avatarCol = await db.get<{ COLUMN_NAME: string }>(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'`
+    );
+    if (!avatarCol) {
+      await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
+    }
   } else {
     const cols = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
     if (!cols.some((c) => c.name === 'instructor_id')) {
       await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
+    }
+    const userCols = await db.all<{ name: string }>('PRAGMA table_info(users)');
+    if (!userCols.some((c) => c.name === 'avatar_url')) {
+      await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
   }
   await db.run(

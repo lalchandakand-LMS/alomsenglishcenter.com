@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   display_name TEXT NOT NULL,
   phone TEXT DEFAULT '',
+  avatar_url TEXT DEFAULT '',
   role TEXT NOT NULL DEFAULT 'student',
   branch_id TEXT DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1,

@@ -15,16 +15,23 @@
    - Watch embedded video lessons with clean notes (`NotesMarkdown`).
    - Mark lessons complete (`POST /api/learning/complete-lesson`) — reaching 100% automatically issues a unique verifiable certificate (`AEC-YYYY-XXXXXX`).
    - Take lesson quizzes, course timed exams (`ExamRunnerModal`), and submit assignments.
-3. **My Learning Hub (`MyLearningView.tsx`)**:
+3. **My Learning Hub & Profile Picture (`MyLearningView.tsx`)**:
    - Resume active courses, inspect payment receipts, view live attendance history, check exam & assignment scores, download/verify certificates, and update account profile (`PATCH /api/auth/profile`).
+   - Upload or **drag-and-drop a Profile Picture** (`POST /api/media/upload` with `folder="avatars"`) either from the **Profile** tab or by clicking your user avatar chip in the top-right portal header. Your profile photo updates immediately in the Navbar and across all portals.
 4. **Offline PWA & Study Coach**:
    - Install as an app via **Install App** button (`PWAInstallButton.tsx`) for cached offline access.
    - Ask questions anytime via **Study Coach** widget (`/api/study-coach/ask`, grounded local bilingual FAQ + optional self-configured LLM endpoint).
 
 ---
 
+## Portal Profile & Avatar Editing (All Roles)
+
+- **All Authenticated Roles** (`Student`, `Teacher`, `Branch Manager`, `Guardian`, `Admin`): Click the top-right user avatar chip in `PortalWorkspaceShell` to open the **Edit Profile & Photo** modal, drag-and-drop or upload a profile photo (`avatarUrl`), update phone/name, or change your password.
+- Note: Teacher display names stay locked during self-edits to keep existing course and live-class ownership intact.
+
+---
+
 ## Guardian Portal
 
-- Accessible to authenticated `guardian`, `admin`, and `super_admin` users (`GET /api/guardian/overview`).
-- Displays child academic progress percentages, attendance rate, exam average, fee status (`Paid` / `Due`), mentor feedback notes, and campus updates.
-- Supports **Print Progress Report** (`window.print()`) for parent-teacher meetings.
+- Accessible to authenticated `guardian` and `admin` users (`GET /api/guardian/overview`).
+- Displays child academic progress percentages, attendance rate, exam average, and mentor feedback notes.

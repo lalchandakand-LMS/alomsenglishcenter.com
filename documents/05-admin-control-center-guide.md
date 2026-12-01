@@ -37,6 +37,10 @@ The **Admin Control Center** (`AdminDashboardView.tsx`) provides centralized gov
 8. **Certificates & Audit Trail**:
    - Verify or revoke issued `AEC-YYYY-XXXX` certificates and inspect chronological audit events.
 9. **Website CMS (`AdminWebsiteCmsTab`)**:
-   - Manage Homepage Carousel, Hero Headlines, Campuses, Notices, Faculty Mentors, FAQs, SEO/Pixels/CDN, and Color Studio presets.
+   - Toggle Homepage Section Visibility (`branches`, `catalog`, `online`, `offline`, `resources`, `teachers`, `stats`, `testimonials`, `notices`, `admission`, `footer`).
+   - Manage Homepage Carousel, Hero Headlines, Campuses, Notices, Course Categories, Faculty Mentors, Testimonials, FAQs, **Site Logo & Favicon/OG Share Card** (`SEO, Pixels & Security`), and Color Studio presets.
+   - **Drag & Drop Reordering**: Drag cards by their grip handle (`⋮⋮`) to reorder Carousel slides, Course Categories, Faculty Mentors, and Student Testimonials, and drag-and-drop image files directly onto any uploader.
 10. **Platform Updates & Backups (`AdminUpdateCenterTab`)**:
-    - Create/download/restore full DB snapshots, verify HMAC release manifests, apply updates with automatic failure rollback, and roll back releases.
+    - Create/download/restore full DB snapshots, verify HMAC release manifests, apply updates with automatic failure rollback, roll back releases, and **Download Source ZIP** (`aloms-english-center-lms.zip`) for clean GitHub/cPanel packaging.
+11. **Admin Profile & Avatar**:
+    - Click your profile chip in the top-right portal header anytime to drag-and-drop or upload a new profile picture (`avatarUrl`), update your display name/phone, or change your password.
