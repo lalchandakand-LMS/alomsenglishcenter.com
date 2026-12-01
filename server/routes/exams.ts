@@ -35,6 +35,10 @@ examsRouter.get('/courses/:courseId/exams', requireAuth, async (req: Authenticat
   try {
     const { courseId } = req.params;
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, courseId))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       const enrolled = await hasActiveEnrollment(req.user!.uid, courseId);
       if (!enrolled) {
@@ -96,6 +100,10 @@ examsRouter.get('/exams/:examId', requireAuth, async (req: AuthenticatedRequest,
     }
 
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, String(exam.course_id)))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       if (Number(exam.active ?? 0) !== 1) {
         res.status(403).json({ error: 'This exam is currently closed or inactive.' });
@@ -175,6 +183,10 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
     }
 
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, String(exam.course_id)))) {
+      res.status(403).json({ error: 'Teachers can only access exams for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       if (Number(exam.active ?? 0) !== 1) {
         res.status(403).json({ error: 'This exam is closed.' });
@@ -418,6 +430,10 @@ examsRouter.get('/courses/:courseId/assignments', requireAuth, async (req: Authe
   try {
     const { courseId } = req.params;
     const staff = isStaff(req);
+    if (req.user!.role === 'teacher' && !(await canManageCourse(req, courseId))) {
+      res.status(403).json({ error: 'Teachers can only access assignments for their assigned courses.' });
+      return;
+    }
     if (!staff) {
       const enrolled = await hasActiveEnrollment(req.user!.uid, courseId);
       if (!enrolled) {
