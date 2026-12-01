@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
@@ -109,12 +109,23 @@ updatesRouter.get('/source-zip', async (_req, res) => {
   try {
     const scriptPath = path.join(ENV.projectRoot, 'scripts', 'packageZip.ts');
     const outZip = path.join(ENV.projectRoot, 'release', 'aloms-english-center-lms.zip');
-    const proc = spawnSync('npx', ['tsx', scriptPath], {
+    const proc = spawn('npx', ['--no-install', 'tsx', scriptPath], {
       cwd: ENV.projectRoot,
-      encoding: 'utf8',
+      stdio: ['ignore', 'ignore', 'pipe'],
     });
-    if (proc.status !== 0 || !fs.existsSync(outZip)) {
-      res.status(500).json({ error: proc.stderr || 'Failed to package source ZIP.' });
+    let stderr = '';
+    proc.stderr.setEncoding('utf8');
+    proc.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      proc.once('error', reject);
+      proc.once('close', (code) => resolve(code ?? 1));
+    });
+    if (exitCode !== 0 || !fs.existsSync(outZip)) {
+      res.status(500).json({
+        error: stderr.trim() || 'Source ZIP packaging failed. Ensure Node.js, local tsx, and Python 3 are available.',
+      });
       return;
     }
     res.download(outZip, 'aloms-english-center-lms.zip');
