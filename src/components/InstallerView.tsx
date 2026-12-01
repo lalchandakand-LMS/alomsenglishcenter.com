@@ -33,7 +33,7 @@ export function InstallerView({
       setError('Administrator password must be at least 14 characters.');
       return;
     }
-    if (!/^\\d{6,12}$/.test(adminPin.trim())) {
+    if (!/^\d{6,12}$/.test(adminPin.trim())) {
       setError('Admin Security PIN must contain 6 to 12 digits.');
       return;
     }
