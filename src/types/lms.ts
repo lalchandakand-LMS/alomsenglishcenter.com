@@ -52,6 +52,9 @@ export interface Lesson extends LessonSummary {
   courseId: string;
   videoUrl?: string;
   notesMarkdown?: string;
+  attachmentUrl?: string;
+  thumbnailUrl?: string;
+  published?: boolean;
   lectureNotes?: string;
   quizQuestions?: QuizQuestion[];
 }
