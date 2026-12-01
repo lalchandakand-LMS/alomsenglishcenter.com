@@ -457,7 +457,10 @@ export const apiClient = {
       durationMinutes?: number;
       videoUrl?: string;
       notesMarkdown?: string;
+      attachmentUrl?: string;
+      thumbnailUrl?: string;
       isFreePreview?: boolean;
+      published?: boolean;
       quizQuestions?: QuizQuestion[];
     }
   ) =>
@@ -474,7 +477,10 @@ export const apiClient = {
       durationMinutes?: number;
       videoUrl?: string;
       notesMarkdown?: string;
+      attachmentUrl?: string;
+      thumbnailUrl?: string;
       isFreePreview?: boolean;
+      published?: boolean;
       quizQuestions?: QuizQuestion[];
     }
   ) =>
@@ -487,6 +493,12 @@ export const apiClient = {
     request<{ deleted: string; courseId: string }>(
       `/api/teacher/lessons/${encodeURIComponent(lessonId)}`,
       { method: 'DELETE' }
+    ),
+
+  reorderTeacherLessons: (courseId: string, lessonIds: string[]) =>
+    request<{ courseId: string; lessonIds: string[] }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/lessons/reorder`,
+      { method: 'PATCH', body: JSON.stringify({ lessonIds }) }
     ),
 
   createLiveClass: (payload: {
