@@ -130,6 +130,13 @@ test('1. First-run installer detects unconfigured DB, provisions the unified Adm
   assert.equal(repeatRes.status, 409);
 });
 
+test('1a. API responses retain baseline clickjacking and MIME-sniffing protections', async () => {
+  const response = await fetch(`${baseUrl}/api/health`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+});
+
 test('2. Student self-registration enforces student role and rejects privileged RBAC endpoints', async () => {
   const regRes = await apiJson<{
     token: string;
