@@ -327,7 +327,7 @@ portalsRouter.post(
             (body.subtitleBn || '').trim(),
             (body.category || 'IELTS').trim(),
             (body.level || 'Intermediate').trim(),
-            (body.instructorName || req.user!.displayName).trim(),
+            (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
             req.user!.uid,
             req.user!.branchId || '',
             Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
