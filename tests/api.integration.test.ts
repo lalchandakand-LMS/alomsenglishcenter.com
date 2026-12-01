@@ -365,6 +365,52 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(login.status, 200);
   assert.equal(login.data.user.role, 'teacher');
 
+  const foreignCourse = await db.get<{ id: string }>(
+    "SELECT id FROM courses WHERE id <> ? AND COALESCE(instructor_id, '') <> ? LIMIT 1",
+    ['ielts-band-8-mastery', 'demo-teacher-1001']
+  );
+  assert.ok(foreignCourse, 'Expected a course not assigned to the demo teacher');
+  const foreignExamCreate = await apiJson('/api/exams', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized exam' },
+  });
+  assert.equal(foreignExamCreate.status, 403);
+  const foreignAssignmentCreate = await apiJson('/api/assignments', {
+    method: 'POST',
+    token: login.data.token,
+    body: { courseId: foreignCourse.id, title: 'Unauthorized assignment', instructions: 'Not allowed' },
+  });
+  assert.equal(foreignAssignmentCreate.status, 403);
+
+  const foreignExam = await db.get<{ id: string }>('SELECT id FROM exams WHERE course_id = ? LIMIT 1', [foreignCourse.id]);
+  if (foreignExam) {
+    const toggleForeignExam = await apiJson(`/api/exams/${foreignExam.id}/toggle`, {
+      method: 'PATCH',
+      token: login.data.token,
+    });
+    assert.equal(toggleForeignExam.status, 403);
+    const addForeignQuestion = await apiJson('/api/exams/' + foreignExam.id + '/questions', {
+      method: 'POST',
+      token: login.data.token,
+      body: { prompt: 'Unauthorized question?', options: ['A', 'B'], correctIndex: 0 },
+    });
+    assert.equal(addForeignQuestion.status, 403);
+  }
+
+  const foreignSubmission = await db.get<{ id: string }>(
+    'SELECT s.id FROM assignment_submissions s INNER JOIN assignments a ON a.id = s.assignment_id WHERE a.course_id = ? LIMIT 1',
+    [foreignCourse.id]
+  );
+  if (foreignSubmission) {
+    const gradeForeignSubmission = await apiJson('/api/submissions/' + foreignSubmission.id + '/grade', {
+      method: 'PATCH',
+      token: login.data.token,
+      body: { grade: 90, feedback: 'Unauthorized' },
+    });
+    assert.equal(gradeForeignSubmission.status, 403);
+  }
+
   const course = await db.get<{ title: string; instructor_id: string }>(
     'SELECT title, instructor_id FROM courses WHERE id = ?',
     ['ielts-band-8-mastery']
