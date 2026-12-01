@@ -103,10 +103,10 @@ export function HeroSection({
     ...(settings.carouselSettings || {}),
   };
 
-  const primaryAccent = normalizeHexColor(theme.primaryAccent, '#1CAB55');
-  const bannerFrom = normalizeHexColor(theme.bannerFrom, '#064E3B');
-  const bannerVia = normalizeHexColor(theme.bannerVia, '#047857');
-  const heroGlowColor = normalizeHexColor(theme.heroGlowColor, '#1CAB55');
+  const primaryAccent = normalizeHexColor(theme.primaryAccent, '#EA580C');
+  const bannerFrom = normalizeHexColor(theme.bannerFrom, '#7C2D12');
+  const bannerVia = normalizeHexColor(theme.bannerVia, '#C2410C');
+  const heroGlowColor = normalizeHexColor(theme.heroGlowColor, '#F59E0B');
   const spotlightColor = normalizeHexColor(theme.spotlightColor, heroGlowColor);
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
