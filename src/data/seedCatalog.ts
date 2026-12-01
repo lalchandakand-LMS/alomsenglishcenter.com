@@ -1425,7 +1425,7 @@ export const SEED_ACTIVITY_LOGS: ActivityLog[] = [
   {
     id: 'log-seed-1',
     actorEmail: 'admin@alomsenglishcenter.com',
-    actorRole: 'super_admin',
+    actorRole: 'admin',
     actionType: 'SETTINGS_PUBLISHED',
     summary: 'Initialized independent Alom’s English Center LMS catalog, carousel, and 7 payment gateways.',
     createdAt: '2026-11-30T00:00:00.000Z',

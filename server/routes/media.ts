@@ -29,7 +29,7 @@ function detectImageExtension(buf: Buffer, declaredMime?: string): string | null
   return null;
 }
 
-mediaRouter.get('/library', requireRole('teacher', 'admin', 'super_admin'), async (_req, res) => {
+mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) => {
   try {
     const settings = await getSiteSettings();
     res.json({ assets: settings.mediaLibrary || [] });
@@ -38,7 +38,7 @@ mediaRouter.get('/library', requireRole('teacher', 'admin', 'super_admin'), asyn
   }
 });
 
-mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), async (req: AuthenticatedRequest, res) => {
+mediaRouter.post('/upload', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
       dataUrl?: string;
@@ -113,7 +113,7 @@ mediaRouter.post('/upload', requireRole('teacher', 'admin', 'super_admin'), asyn
   }
 });
 
-mediaRouter.delete('/:filename', requireRole('admin', 'super_admin'), async (req, res) => {
+mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename || '');
     if (!safeName || safeName.includes('..')) {

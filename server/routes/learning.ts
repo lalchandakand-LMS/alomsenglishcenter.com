@@ -383,58 +383,10 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
   }
 });
 
-learningRouter.post('/attendance/online', requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const user = req.user!;
-    const body = req.body as { liveClassId?: string; courseTitle?: string; branchName?: string };
-    const db = getDb();
-    const now = new Date().toISOString();
-    const today = now.slice(0, 10);
-
-    let title = (body.courseTitle || '').trim();
-    let branchName = (body.branchName || 'Online Live Studio').trim();
-    if (body.liveClassId) {
-      const lc = await db.get<Record<string, unknown>>(
-        'SELECT title, branch_name FROM live_classes WHERE id = ?',
-        [body.liveClassId]
-      );
-      if (lc) {
-        title = String(lc.title);
-        if (lc.branch_name) branchName = String(lc.branch_name);
-      }
-    }
-    if (!title) title = 'Live English Class';
-
-    const id = `att-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-    await db.run(
-      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        id,
-        user.uid,
-        user.displayName,
-        user.email,
-        user.branchId || '',
-        branchName,
-        body.liveClassId || '',
-        title,
-        today,
-        'online',
-        'present',
-        user.email,
-        now,
-      ]
-    );
-    if (body.liveClassId) {
-      await db.run(
-        'UPDATE live_classes SET seats_booked = CASE WHEN seats_booked < seats_total THEN seats_booked + 1 ELSE seats_booked END WHERE id = ?',
-        [body.liveClassId]
-      );
-    }
-
-    res.status(201).json({ recorded: true, id, sessionDate: today, status: 'present' });
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Unable to mark attendance.',
-    });
-  }
+learningRouter.post('/attendance/online', requireAuth, async (_req, res) => {
+  // A Join click is not proof of attendance. This legacy endpoint is intentionally
+  // closed so older clients cannot self-certify a student as present.
+  res.status(403).json({
+    error: 'Live-class attendance must be recorded by an authorized teacher or Admin after the session.',
+  });
 });

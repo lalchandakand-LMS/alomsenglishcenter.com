@@ -91,7 +91,6 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const isStaff =
       req.user?.role === 'admin' ||
-      req.user?.role === 'super_admin' ||
       req.user?.role === 'teacher';
 
     const courseRows = isStaff
@@ -116,7 +115,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
         hideAdminNavLink: Boolean(settings.securitySettings?.hideAdminNavLink),
         requirePinAndOtp: Boolean(settings.securitySettings?.requirePinAndOtp ?? true),
         adminContactEmail:
-          req.user?.role === 'admin' || req.user?.role === 'super_admin'
+          req.user?.role === 'admin'
             ? settings.securitySettings?.adminContactEmail || settings.supportEmail
             : '',
       },
@@ -186,7 +185,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
 
     const isPrivileged =
       req.user?.role === 'admin' ||
-      req.user?.role === 'super_admin' ||
+      false ||
       req.user?.role === 'teacher';
 
     let isEnrolled = false;

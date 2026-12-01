@@ -8,7 +8,6 @@ export const examsRouter = Router();
 function isStaff(req: AuthenticatedRequest): boolean {
   return (
     req.user?.role === 'admin' ||
-    req.user?.role === 'super_admin' ||
     req.user?.role === 'teacher'
   );
 }
@@ -243,7 +242,7 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
 // Teacher/Admin exam CRUD
 examsRouter.post(
   '/exams',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -320,7 +319,7 @@ examsRouter.post(
 
 examsRouter.patch(
   '/exams/:examId/toggle',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req, res) => {
     try {
       const { examId } = req.params;
@@ -341,7 +340,7 @@ examsRouter.patch(
 
 examsRouter.post(
   '/exams/:examId/questions',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req, res) => {
     try {
       const { examId } = req.params;
@@ -479,7 +478,7 @@ examsRouter.post('/assignments/:assignmentId/submit', requireAuth, async (req: A
 
 examsRouter.post(
   '/assignments',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -517,7 +516,7 @@ examsRouter.post(
 
 examsRouter.patch(
   '/submissions/:submissionId/grade',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req, res) => {
     try {
       const { submissionId } = req.params;

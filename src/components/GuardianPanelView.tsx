@@ -136,7 +136,7 @@ export function GuardianPanelView({
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
   const allowed =
-    user?.role === 'guardian' || user?.role === 'admin' || user?.role === 'super_admin';
+    user?.role === 'guardian' || user?.role === 'admin';
 
   useEffect(() => {
     if (!allowed) return;

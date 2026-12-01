@@ -1,8 +1,7 @@
-import type {
+import type { AttendanceRecord,
   ActivityLog,
   Assignment,
   AssignmentSubmission,
-  AttendanceRecord,
   BranchManagerProfile,
   CarouselSettings,
   Certificate,
@@ -297,19 +296,6 @@ export const apiClient = {
       body: JSON.stringify({ courseId, lessonId, answers }),
     }),
 
-  markOnlineAttendance: (payload: {
-    liveClassId?: string;
-    courseTitle?: string;
-    branchName?: string;
-  }) =>
-    request<{ recorded: boolean; id: string; sessionDate: string; status: string }>(
-      '/api/attendance/online',
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
-    ),
-
   getCourseExams: (courseId: string) =>
     request<{ exams: Exam[] }>(`/api/courses/${encodeURIComponent(courseId)}/exams`).then(
       (r) => r.exams
@@ -442,6 +428,7 @@ export const apiClient = {
       exams: Exam[];
       assignments: Assignment[];
       submissions: AssignmentSubmission[];
+      attendance: AttendanceRecord[];
     }>('/api/teacher/overview'),
 
   saveTeacherCourse: (course: Partial<Course>) =>
@@ -513,15 +500,13 @@ export const apiClient = {
     }>('/api/branch/overview'),
 
   recordAttendance: (payload: {
-    studentName: string;
-    studentEmail?: string;
-    branchName?: string;
+    studentEmail: string;
     courseTitle: string;
     sessionDate?: string;
     mode: 'online' | 'offline';
     status: 'present' | 'late' | 'absent';
   }) =>
-    request<{ id: string; recorded: boolean }>('/api/branch/attendance', {
+    request<{ id: string; recorded: boolean; updated?: boolean; status?: string; sessionDate?: string }>('/api/branch/attendance', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -645,11 +630,8 @@ export const apiClient = {
 
   addGuardianReport: (payload: {
     guardianEmail: string;
-    studentName: string;
-    branchName?: string;
+    studentEmail: string;
     reportPeriod?: string;
-    attendancePercent?: number;
-    examAverage?: number;
     summaryNote?: string;
   }) =>
     request<{ id: string }>('/api/admin/guardian-reports', {

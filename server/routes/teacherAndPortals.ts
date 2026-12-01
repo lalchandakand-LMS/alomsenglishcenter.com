@@ -10,7 +10,7 @@ import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
 export const portalsRouter = Router();
 
 // ==================== STUDENT OVERVIEW ====================
-portalsRouter.get('/student/overview', requireAuth, async (req: AuthenticatedRequest, res) => {
+portalsRouter.get('/student/overview', requireRole('student', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
     const user = req.user!;
     const db = getDb();
@@ -134,25 +134,52 @@ portalsRouter.get('/student/overview', requireAuth, async (req: AuthenticatedReq
 // ==================== TEACHER PORTAL ====================
 portalsRouter.get(
   '/teacher/overview',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (_req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const db = getDb();
-      const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses WHERE trashed = 0 ORDER BY created_at DESC')).map(mapCourseRow);
-      const liveClasses = (await db.all<Record<string, unknown>>('SELECT * FROM live_classes ORDER BY scheduled_iso ASC')).map(mapLiveClassRow);
+      const isAdmin = req.user!.role === 'admin';
+      const teacherId = req.user!.uid;
+      const courses = (await db.all<Record<string, unknown>>(
+        isAdmin
+          ? 'SELECT * FROM courses WHERE trashed = 0 ORDER BY created_at DESC'
+          : 'SELECT * FROM courses WHERE trashed = 0 AND instructor_id = ? ORDER BY created_at DESC',
+        isAdmin ? [] : [teacherId]
+      )).map(mapCourseRow);
+      const liveClasses = (await db.all<Record<string, unknown>>(
+        isAdmin
+          ? 'SELECT * FROM live_classes ORDER BY scheduled_iso ASC'
+          : 'SELECT * FROM live_classes WHERE instructor_name = ? ORDER BY scheduled_iso ASC',
+        isAdmin ? [] : [req.user!.displayName]
+      )).map(mapLiveClassRow);
       const exams = await db.all<Record<string, unknown>>(
         `SELECT e.*, c.title AS course_title, (SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = e.id) AS q_count
-         FROM exams e LEFT JOIN courses c ON e.course_id = c.id ORDER BY e.created_at DESC`
+         FROM exams e INNER JOIN courses c ON e.course_id = c.id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY e.created_at DESC`,
+        isAdmin ? [1, teacherId] : [0, teacherId]
       );
       const assignments = await db.all<Record<string, unknown>>(
-        `SELECT a.*, c.title AS course_title FROM assignments a LEFT JOIN courses c ON a.course_id = c.id ORDER BY a.created_at DESC`
+        `SELECT a.*, c.title AS course_title FROM assignments a INNER JOIN courses c ON a.course_id = c.id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY a.created_at DESC`,
+        isAdmin ? [1, teacherId] : [0, teacherId]
       );
+      const attendanceRows = req.user!.role === 'admin'
+        ? await db.all<Record<string, unknown>>(
+            'SELECT * FROM attendance_records ORDER BY session_date DESC, created_at DESC LIMIT 300'
+          )
+        : await db.all<Record<string, unknown>>(
+            `SELECT * FROM attendance_records
+             WHERE course_id IN (SELECT id FROM courses WHERE instructor_id = ?)
+             ORDER BY session_date DESC, created_at DESC LIMIT 300`,
+            [teacherId]
+          );
       const submissions = await db.all<Record<string, unknown>>(
         `SELECT s.*, a.title AS assignment_title, u.display_name AS student_name, u.email AS student_email
          FROM assignment_submissions s
-         LEFT JOIN assignments a ON s.assignment_id = a.id
+         INNER JOIN assignments a ON s.assignment_id = a.id
+         INNER JOIN courses c ON a.course_id = c.id
          LEFT JOIN users u ON s.user_id = u.uid
-         ORDER BY s.submitted_at DESC`
+         WHERE (? = 1 OR c.instructor_id = ?)
+         ORDER BY s.submitted_at DESC`,
+        isAdmin ? [1, teacherId] : [0, teacherId]
       );
 
       res.json({
@@ -182,6 +209,21 @@ portalsRouter.get(
           active: Number(a.active ?? 1) === 1,
           createdAt: String(a.created_at),
         })),
+        attendance: attendanceRows.map((a) => ({
+          id: String(a.id),
+          studentId: String(a.student_id || ''),
+          studentName: String(a.student_name),
+          studentEmail: String(a.student_email || ''),
+          branchId: String(a.branch_id || ''),
+          branchName: String(a.branch_name || ''),
+          courseId: String(a.course_id || ''),
+          courseTitle: String(a.course_title),
+          sessionDate: String(a.session_date),
+          mode: String(a.mode) as 'online' | 'offline',
+          status: String(a.status) as 'present' | 'late' | 'absent',
+          recordedBy: String(a.recorded_by),
+          createdAt: String(a.created_at),
+        })),
         submissions: submissions.map((s) => ({
           id: String(s.id),
           assignmentId: String(s.assignment_id),
@@ -206,7 +248,7 @@ portalsRouter.get(
 
 portalsRouter.post(
   '/teacher/courses',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -246,7 +288,11 @@ portalsRouter.post(
       }
 
       const db = getDb();
-      const existing = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [slugId]);
+      const existing = await db.get<{ id: string; instructor_id: string }>('SELECT id, instructor_id FROM courses WHERE id = ?', [slugId]);
+      if (existing && req.user!.role === 'teacher' && existing.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only edit courses assigned to their account.' });
+        return;
+      }
       const now = new Date().toISOString();
 
       if (existing) {
@@ -259,7 +305,7 @@ portalsRouter.post(
             (body.subtitleBn || '').trim(),
             (body.category || 'IELTS').trim(),
             (body.level || 'Intermediate').trim(),
-            (body.instructorName || req.user!.displayName).trim(),
+            (req.user!.role === 'admin' ? (body.instructorName || req.user!.displayName) : req.user!.displayName).trim(),
             Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
             Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
             (body.durationLabel || '12 Weeks').trim(),
@@ -305,8 +351,8 @@ portalsRouter.post(
 
 portalsRouter.post(
   '/teacher/courses/:courseId/lessons',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const { courseId } = req.params;
       const body = req.body as {
@@ -323,6 +369,12 @@ portalsRouter.post(
       }
 
       const db = getDb();
+      const course = await db.get<{ instructor_id: string }>('SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+      if (!course) { res.status(404).json({ error: 'Course not found.' }); return; }
+      if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only add lessons to assigned courses.' });
+        return;
+      }
       const countRow = await db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM lessons WHERE course_id = ?', [courseId]);
       const orderIndex = Number(countRow?.cnt ?? 0) + 1;
       const lessonId = `les-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
@@ -353,7 +405,7 @@ portalsRouter.post(
 
 portalsRouter.post(
   '/teacher/live-classes',
-  requireRole('teacher', 'admin', 'super_admin'),
+  requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -401,8 +453,8 @@ portalsRouter.post(
 
 portalsRouter.delete(
   '/teacher/lessons/:lessonId',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const db = getDb();
       const row = await db.get<{ course_id: string }>('SELECT course_id FROM lessons WHERE id = ?', [
@@ -410,6 +462,11 @@ portalsRouter.delete(
       ]);
       if (!row) {
         res.status(404).json({ error: 'Lesson not found.' });
+        return;
+      }
+      const owner = await db.get<{ instructor_id: string }>('SELECT instructor_id FROM courses WHERE id = ?', [row.course_id]);
+      if (req.user!.role === 'teacher' && owner?.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only delete lessons from assigned courses.' });
         return;
       }
       await db.run('DELETE FROM lessons WHERE id = ?', [req.params.lessonId]);
@@ -429,15 +486,19 @@ portalsRouter.delete(
 
 portalsRouter.patch(
   '/teacher/live-classes/:id/toggle',
-  requireRole('teacher', 'admin', 'super_admin'),
-  async (req, res) => {
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const db = getDb();
-      const row = await db.get<{ active: number }>('SELECT active FROM live_classes WHERE id = ?', [
+      const row = await db.get<{ active: number; instructor_name: string }>('SELECT active, instructor_name FROM live_classes WHERE id = ?', [
         req.params.id,
       ]);
       if (!row) {
         res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && row.instructor_name !== req.user!.displayName) {
+        res.status(403).json({ error: 'Teachers can only manage their own live classes.' });
         return;
       }
       const next = Number(row.active) === 1 ? 0 : 1;
@@ -452,16 +513,32 @@ portalsRouter.patch(
 // ==================== BRANCH MANAGER PORTAL ====================
 portalsRouter.get(
   '/branch/overview',
-  requireRole('branch_manager', 'admin', 'super_admin'),
-  async (_req, res) => {
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
     try {
       const db = getDb();
-      const attendance = await db.all<Record<string, unknown>>(
-        'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
-      );
-      const branchPayments = await db.all<Record<string, unknown>>(
-        "SELECT * FROM payment_transactions WHERE gateway = 'Branch Cash' OR branch_id != '' ORDER BY created_at DESC LIMIT 100"
-      );
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !branchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const attendance = isAdmin
+        ? await db.all<Record<string, unknown>>(
+            'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
+          )
+        : await db.all<Record<string, unknown>>(
+            'SELECT * FROM attendance_records WHERE branch_id = ? ORDER BY created_at DESC LIMIT 200',
+            [branchId]
+          );
+      const branchPayments = isAdmin
+        ? await db.all<Record<string, unknown>>(
+            "SELECT * FROM payment_transactions WHERE gateway = 'Branch Cash' OR branch_id != '' ORDER BY created_at DESC LIMIT 100"
+          )
+        : await db.all<Record<string, unknown>>(
+            "SELECT * FROM payment_transactions WHERE branch_id = ? ORDER BY created_at DESC LIMIT 100",
+            [branchId]
+          );
       const settings = await getSiteSettings(db);
       res.json({
         branches: settings.campuses || [],
@@ -499,11 +576,10 @@ portalsRouter.get(
 
 portalsRouter.post(
   '/branch/attendance',
-  requireRole('branch_manager', 'teacher', 'admin', 'super_admin'),
+  requireRole('branch_manager', 'teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
-        studentName?: string;
         studentEmail?: string;
         branchName?: string;
         courseTitle?: string;
@@ -511,31 +587,126 @@ portalsRouter.post(
         mode?: 'online' | 'offline';
         status?: 'present' | 'late' | 'absent';
       };
-      if (!body.studentName || !body.courseTitle) {
-        res.status(400).json({ error: 'Student name and course/batch title are required.' });
+      const studentEmail = (body.studentEmail || '').trim().toLowerCase();
+      const courseTitle = (body.courseTitle || '').trim();
+      const sessionDate = (body.sessionDate || new Date().toISOString().slice(0, 10)).trim();
+      const mode = body.mode === 'online' ? 'online' : 'offline';
+      const status = body.status === 'absent' || body.status === 'late' ? body.status : 'present';
+      if (!studentEmail || !courseTitle) {
+        res.status(400).json({ error: 'A registered student email and course/batch title are required.' });
         return;
       }
-      const id = `att-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
-      const now = new Date().toISOString();
-      await getDb().run(
-        'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          id,
-          '',
-          body.studentName.trim(),
-          (body.studentEmail || '').trim(),
-          req.user!.branchId || '',
-          (body.branchName || 'Uttara').trim(),
-          '',
-          body.courseTitle.trim(),
-          (body.sessionDate || now.slice(0, 10)).trim(),
-          body.mode === 'online' ? 'online' : 'offline',
-          body.status === 'absent' || body.status === 'late' ? body.status : 'present',
-          req.user!.email,
-          now,
-        ]
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(Date.parse(sessionDate)) || new Date(`${sessionDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== sessionDate) {
+        res.status(400).json({ error: 'sessionDate must use YYYY-MM-DD format.' });
+        return;
+      }
+
+      const db = getDb();
+      const student = await db.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
+        "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
+        [studentEmail]
       );
-      res.status(201).json({ id, recorded: true });
+      if (!student) {
+        res.status(404).json({ error: 'No active registered student was found for that email.' });
+        return;
+      }
+
+      const isAdmin = req.user!.role === 'admin';
+      const assignedBranchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !assignedBranchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      if (!isAdmin && String(student.branch_id || '') !== assignedBranchId) {
+        res.status(403).json({ error: 'You can only record attendance for students in your assigned branch.' });
+        return;
+      }
+
+      const branchId = isAdmin ? String(student.branch_id || '').trim() : assignedBranchId;
+      const branch = branchId
+        ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId])
+        : undefined;
+      const branchName = branch?.name_en || (isAdmin ? (body.branchName || 'Unassigned').trim() : branchId);
+
+      const course = await db.get<{ id: string; title: string; instructor_id: string; branch_id: string }>(
+        'SELECT id, title, instructor_id, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 LIMIT 1',
+        [courseTitle]
+      );
+      if (!course) {
+        res.status(404).json({ error: 'Select an existing course from the course catalog.' });
+        return;
+      }
+      const enrollment = await db.get<{ id: string }>(
+        "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed') LIMIT 1",
+        [student.uid, course.id]
+      );
+      if (!enrollment) {
+        res.status(403).json({ error: 'The student does not have an active enrollment in this course.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && String(course.instructor_id || '') !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only record attendance for their assigned courses.' });
+        return;
+      }
+      if (req.user!.role === 'branch_manager' && course.branch_id && course.branch_id !== assignedBranchId) {
+        res.status(403).json({ error: 'You can only record attendance for courses assigned to your branch.' });
+        return;
+      }
+
+      const courseKey = course.id;
+      const now = new Date().toISOString();
+      const recordId = 'att-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
+
+      const saved = await db.transaction(async (tx) => {
+        const existingKey = await tx.get<{ record_id: string }>(
+          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+          [student.uid, courseKey, sessionDate, mode]
+        );
+        if (existingKey) {
+          await tx.run(
+            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+            [student.display_name, student.email, branchId, branchName, courseKey, course.title, status, req.user!.email, now, existingKey.record_id]
+          );
+          return { id: existingKey.record_id, updated: true };
+        }
+
+        const legacy = await tx.get<{ id: string }>(
+          'SELECT id FROM attendance_records WHERE student_id = ? AND course_title = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+          [student.uid, course.title, sessionDate, mode]
+        );
+        const id = legacy?.id || recordId;
+        if (legacy) {
+          await tx.run(
+            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+            [student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, status, req.user!.email, now, id]
+          );
+        } else {
+          await tx.run(
+            'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [id, student.uid, student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, sessionDate, mode, status, req.user!.email, now]
+          );
+        }
+        try {
+          await tx.run(
+            'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+            [student.uid, courseKey, sessionDate, mode, id]
+          );
+        } catch (error) {
+          const raced = await tx.get<{ record_id: string }>(
+            'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+            [student.uid, courseKey, sessionDate, mode]
+          );
+          if (!raced) throw error;
+          await tx.run(
+            'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+            [status, req.user!.email, now, raced.record_id]
+          );
+          return { id: raced.record_id, updated: true };
+        }
+        return { id, updated: Boolean(legacy) };
+      });
+
+      res.status(200).json({ id: saved.id, recorded: true, updated: saved.updated, status, sessionDate });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to record attendance.' });
     }
@@ -544,7 +715,7 @@ portalsRouter.post(
 
 portalsRouter.post(
   '/branch/notices',
-  requireRole('branch_manager', 'admin', 'super_admin'),
+  requireRole('branch_manager', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
@@ -588,12 +759,12 @@ portalsRouter.post(
 // ==================== GUARDIAN PORTAL ====================
 portalsRouter.get(
   '/guardian/overview',
-  requireRole('guardian', 'admin', 'super_admin'),
+  requireRole('guardian', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
       const user = req.user!;
       const db = getDb();
-      const isAdmin = user.role === 'admin' || user.role === 'super_admin';
+      const isAdmin = user.role === 'admin';
       const rows = isAdmin
         ? await db.all<Record<string, unknown>>('SELECT * FROM guardian_reports ORDER BY created_at DESC')
         : await db.all<Record<string, unknown>>(
@@ -601,19 +772,37 @@ portalsRouter.get(
             [user.uid, user.email.toLowerCase()]
           );
 
-      const reports = rows.map((r) => ({
-        id: String(r.id),
-        guardianId: String(r.guardian_id || ''),
-        guardianEmail: String(r.guardian_email),
-        studentId: String(r.student_id || ''),
-        studentName: String(r.student_name),
-        branchName: String(r.branch_name || ''),
-        reportPeriod: String(r.report_period),
-        attendancePercent: Number(r.attendance_percent ?? 0),
-        examAverage: Number(r.exam_average ?? 0),
-        summaryNote: String(r.summary_note || ''),
-        createdBy: String(r.created_by || ''),
-        createdAt: String(r.created_at),
+      const reports = await Promise.all(rows.map(async (r) => {
+        const studentId = String(r.student_id || '');
+        let attendancePercent = Number(r.attendance_percent ?? 0);
+        let examAverage = Number(r.exam_average ?? 0);
+        if (studentId) {
+          const attendance = await db.get<{ total: number; attended: number }>(
+            "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS attended FROM attendance_records WHERE student_id = ?",
+            [studentId]
+          );
+          const attempts = await db.get<{ average: number | null }>(
+            'SELECT AVG(score_percent) AS average FROM exam_attempts WHERE user_id = ?',
+            [studentId]
+          );
+          const total = Number(attendance?.total ?? 0);
+          attendancePercent = total > 0 ? Math.round((Number(attendance?.attended ?? 0) / total) * 100) : 0;
+          examAverage = Math.round(Number(attempts?.average ?? 0));
+        }
+        return {
+          id: String(r.id),
+          guardianId: String(r.guardian_id || ''),
+          guardianEmail: String(r.guardian_email),
+          studentId,
+          studentName: String(r.student_name),
+          branchName: String(r.branch_name || ''),
+          reportPeriod: String(r.report_period),
+          attendancePercent,
+          examAverage,
+          summaryNote: String(r.summary_note || ''),
+          createdBy: String(r.created_by || ''),
+          createdAt: String(r.created_at),
+        };
       }));
 
       res.json({ reports });

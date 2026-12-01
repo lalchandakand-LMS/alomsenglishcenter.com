@@ -15,7 +15,7 @@ import {
 
 export const updatesRouter = Router();
 
-updatesRouter.use(requireRole('super_admin', 'admin'));
+updatesRouter.use(requireRole('admin'));
 updatesRouter.use(requireAdminPin);
 
 updatesRouter.get('/status', async (_req, res) => {
@@ -101,8 +101,8 @@ updatesRouter.post('/backups/:backupId/restore', async (req: AuthenticatedReques
   }
 });
 
-// Generate a signed release package payload for authorized Super Admins
-updatesRouter.post('/sign-package', requireRole('super_admin'), async (req, res) => {
+// Generate a signed release package payload for Admin
+updatesRouter.post('/sign-package', requireRole('admin'), async (req, res) => {
   try {
     const body = req.body as Omit<UpdatePackageManifest, 'payloadSha256' | 'signature'>;
     if (!body.version || !body.changelog || !body.payload) {

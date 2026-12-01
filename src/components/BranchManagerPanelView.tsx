@@ -71,10 +71,8 @@ function BranchTabContent({
   const { panelCls, subPanelCls, inputCls, mutedText, heroBannerCls } = usePortalTheme();
   const [msg, setMsg] = useState<string | null>(null);
   const [attForm, setAttForm] = useState({
-    studentName: '',
     studentEmail: '',
-    branchName: branches[0]?.nameEn || 'Uttara Main Campus',
-    courseTitle: 'IELTS Band 8.0 Mastery',
+    courseTitle: 'IELTS Academic & GT Band 8.0 Complete Mastery',
     mode: 'offline' as 'online' | 'offline',
     status: 'present' as 'present' | 'late' | 'absent',
   });
@@ -88,10 +86,14 @@ function BranchTabContent({
 
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiClient.recordAttendance(attForm);
-    setAttForm({ ...attForm, studentName: '', studentEmail: '' });
-    setMsg('Campus attendance recorded.');
-    await onReload();
+    try {
+      await apiClient.recordAttendance(attForm);
+      setAttForm({ ...attForm, studentEmail: '' });
+      setMsg('Attendance saved. A same-day duplicate updates the existing record.');
+      await onReload();
+    } catch (error) {
+      setMsg(error instanceof Error ? error.message : 'Unable to save attendance.');
+    }
   };
 
   const handlePublishNotice = async (e: React.FormEvent) => {
@@ -138,13 +140,9 @@ function BranchTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Log Student Attendance</h2>
-            <input required placeholder="Student Name *" value={attForm.studentName} onChange={(e) => setAttForm({ ...attForm, studentName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <input placeholder="Student Email" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <select value={attForm.branchName} onChange={(e) => setAttForm({ ...attForm, branchName: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
-              {branches.map((b) => (
-                <option key={b.id} value={b.nameEn}>{b.nameEn}</option>
-              ))}
-            </select>
+            <p className={`text-[11px] ${mutedText}`}>The student name is loaded from the registered account after email verification.</p>
+            <input required type="email" placeholder="Registered Student Email *" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <p className={`text-[11px] ${mutedText}`}>The server uses your assigned branch and checks that the student belongs to it.</p>
             <input required placeholder="Course / Batch" value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <div className="grid grid-cols-2 gap-2">
               <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
@@ -260,7 +258,7 @@ export function BranchManagerPanelView({
   const [notices, setNotices] = useState<NonNullable<SiteSettings['notices']>>([]);
 
   const allowed =
-    user?.role === 'branch_manager' || user?.role === 'admin' || user?.role === 'super_admin';
+    user?.role === 'branch_manager' || user?.role === 'admin';
 
   const loadData = async () => {
     if (!allowed) return;

@@ -284,7 +284,7 @@ export default function App() {
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin', 'super_admin'],
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
         targetView: 'home',
       }));
 
@@ -345,7 +345,7 @@ export default function App() {
     );
   }
 
-  const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'super_admin'));
+  const isAdmin = Boolean(user && user.role === 'admin');
   const isBranchManager = Boolean(user && user.role === 'branch_manager');
   const isPortalWorkspace =
     (activeView === 'my-learning' && Boolean(user)) ||
@@ -511,7 +511,6 @@ export default function App() {
         {activeView === 'live-classes' && (
           <LiveClassesView
             liveClasses={liveClasses}
-            attendanceRecords={attendanceRecords}
             isSignedIn={Boolean(user)}
             onRequireSignIn={() => {
               setAuthModalMode('login');

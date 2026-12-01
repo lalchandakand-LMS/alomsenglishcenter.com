@@ -229,7 +229,7 @@ export async function restoreBackupSnapshot(
     [
       `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
       restoredBy,
-      'super_admin',
+      'admin',
       'backup_restore',
       `Restored system backup ${backupId} (v${parsed.version}) across ${tablesRestored} tables`,
       new Date().toISOString(),

@@ -125,7 +125,9 @@ export function mapDbUserToProfile(row: Record<string, unknown>): UserProfile {
     email: String(row.email),
     displayName: String(row.display_name),
     phone: row.phone ? String(row.phone) : '',
-    role: String(row.role) as UserRole,
+    // Existing installations may still contain the retired super_admin value.
+    // Normalize it at the authentication boundary so legacy accounts retain access.
+    role: (String(row.role) === 'super_admin' ? 'admin' : String(row.role)) as UserRole,
     branchId: row.branch_id ? String(row.branch_id) : '',
     active: Number(row.active ?? 1) === 1,
     createdAt: String(row.created_at),
@@ -162,6 +164,10 @@ export async function attachUser(
       [payload.uid]
     );
     if (row) {
+      if (String(row.role) === 'super_admin') {
+        await getDb().run("UPDATE users SET role = 'admin' WHERE uid = ?", [payload.uid]);
+        row.role = 'admin';
+      }
       req.user = mapDbUserToProfile(row);
     }
     next();

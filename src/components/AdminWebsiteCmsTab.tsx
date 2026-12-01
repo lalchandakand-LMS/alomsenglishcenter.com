@@ -40,7 +40,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
+type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
 
 const THEME_PRESETS: Array<{
   label: string;
@@ -351,6 +351,7 @@ export function AdminWebsiteCmsTab({
         <div className="flex flex-wrap gap-2">
           {(
             [
+              { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
@@ -385,6 +386,55 @@ export function AdminWebsiteCmsTab({
           <span>{saving ? 'Saving CMS...' : 'Publish All CMS Changes'}</span>
         </button>
       </div>
+
+      {cmsTab === 'homepage' && (
+        <div className="space-y-5" data-testid="admin-homepage-section-manager">
+          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-base font-extrabold">Homepage Section Visibility</h3>
+            <p className={`text-xs ${mutedText}`}>Turn homepage sections on or off without deleting their content. Hidden sections can be enabled again at any time.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                ['branches', 'Offline Branches & Programs'],
+                ['catalog', 'Course Catalog'],
+                ['online', 'Online Learning Benefits'],
+                ['offline', 'Offline Campus Experience'],
+                ['resources', 'Study Resources'],
+                ['teachers', 'Faculty & Teachers'],
+                ['stats', 'Impact Statistics'],
+                ['testimonials', 'Student Testimonials'],
+                ['notices', 'Notice Board'],
+                ['admission', 'Admission Banner & PWA Install'],
+                ['footer', 'Website Footer'],
+              ] as const).map(([key, label]) => {
+                const visible = draft.homeSectionVisibility?.[key] !== false;
+                return (
+                  <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${subPanelCls}`}>
+                    <span className="font-semibold">{label}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className={visible ? 'text-emerald-400' : 'text-slate-400'}>{visible ? 'Visible' : 'Hidden'}</span>
+                      <input
+                        type="checkbox"
+                        checked={visible}
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev,
+                          homeSectionVisibility: { ...(prev.homeSectionVisibility || {}), [key]: e.target.checked },
+                        }))}
+                        className="w-4 h-4 accent-emerald-500"
+                      />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex justify-end pt-2">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Homepage Visibility'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
       {cmsTab === 'carousel' && (

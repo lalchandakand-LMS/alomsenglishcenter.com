@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -180,24 +180,9 @@ export function ClassroomPlayerView({
     return () => window.clearInterval(id);
   }, [examTimerRunning, examSecondsLeft]);
 
-  const loggedAttendanceRef = useRef<Set<string>>(new Set());
   const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
   const hasActiveEnrollment = Boolean(enrollment && enrollment.status !== 'suspended');
   const canAccessLesson = hasActiveEnrollment || isAdmin || Boolean(activeLesson?.isFreePreview);
-
-  useEffect(() => {
-    if (isSignedIn && activeLesson && canAccessLesson) {
-      const key = `${course.id}::${activeLesson.id}`;
-      if (!loggedAttendanceRef.current.has(key)) {
-        loggedAttendanceRef.current.add(key);
-        apiClient
-          .markOnlineAttendance({
-            courseTitle: `${course.title} (${activeLesson.title})`,
-          })
-          .catch(() => {});
-      }
-    }
-  }, [isSignedIn, activeLesson?.id, canAccessLesson, course.id, course.title, activeLesson?.title]);
 
   const videoEmbed = extractEmbedVideoUrl(activeLesson?.videoUrl);
   const completedSet = new Set(localCompleted);

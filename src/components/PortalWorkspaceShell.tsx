@@ -179,12 +179,18 @@ export function PortalWorkspaceShell({
             ? lang === 'bn'
               ? 'ব্রাঞ্চ ম্যানেজার'
               : 'Branch Manager'
-            : role === 'super_admin'
-              ? 'Super Admin'
-              : 'Admin';
+            : 'Admin';
 
   return (
-    <div className={`min-h-screen flex flex-col lg:flex-row ${shellBg}`} data-testid={`portal-shell-${role}`}>
+    <div
+      className={`min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? 'aec-admin-motion' : ''}`}
+      data-testid={`portal-shell-${role}`}
+      onPointerMove={role === 'admin' ? (event) => {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty('--aec-pointer-x', `${event.clientX - bounds.left}px`);
+        event.currentTarget.style.setProperty('--aec-pointer-y', `${event.clientY - bounds.top}px`);
+      } : undefined}
+    >
       <aside className={`w-full lg:w-64 shrink-0 flex flex-col justify-between p-4 ${sidebarBg}`}>
         <div>
           <div className="flex items-center gap-3 px-2 py-2.5 mb-3">

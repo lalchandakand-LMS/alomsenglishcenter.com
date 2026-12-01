@@ -501,7 +501,7 @@ export function filterNotificationsByRole(
   notifications: AppNotification[],
   role: UserRole
 ): AppNotification[] {
-  if (role === 'admin' || role === 'super_admin') return notifications;
+  if (role === 'admin') return notifications;
   return notifications.filter((n) => n.targetRoles.includes(role));
 }
 

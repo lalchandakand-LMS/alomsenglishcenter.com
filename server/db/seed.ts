@@ -62,7 +62,7 @@ export async function seedDatabase(options?: {
          WHERE NOT EXISTS (SELECT 1 FROM courses WHERE id = ?)`,
         [
           c.id, c.title, c.titleBn || '', c.subtitle, c.subtitleBn || '', c.category, c.level,
-          c.instructorName, '', '', c.priceBdt, c.originalPriceBdt || 0, c.durationLabel || '',
+          c.instructorName, 'demo-teacher-1001', '', c.priceBdt, c.originalPriceBdt || 0, c.durationLabel || '',
           c.thumbnailUrl || '', c.rating || 4.8, c.enrolledCount || 0, c.lessonCount,
           c.published ? 1 : 0, 0, JSON.stringify(c.syllabusSummary || []), now, now, c.id,
         ]
@@ -215,10 +215,13 @@ export async function seedDatabase(options?: {
     [JSON.stringify({ version: '2.0.0', updatedAt: now }), now]
   );
 
-  // Seed Super Admin if provided (via installer or CLI env)
+  // Normalize existing installations to the single Admin role before checking/creating the account.
+  await db.run("UPDATE users SET role = 'admin' WHERE role = 'super_admin'");
+
+  // Seed the unified Admin account if provided (via installer or CLI env)
   const adminEmail = (options?.adminEmail || ENV.adminInitialEmail).trim().toLowerCase();
   const existingAdmin = await db.get<{ uid: string }>(
-    "SELECT uid FROM users WHERE role = 'super_admin' LIMIT 1"
+    "SELECT uid FROM users WHERE role = 'admin' LIMIT 1"
   );
 
   if (!existingAdmin && options?.adminPassword) {
@@ -226,7 +229,7 @@ export async function seedDatabase(options?: {
     const adminUid = `usr-admin-${crypto.randomBytes(4).toString('hex')}`;
     await db.run(
       'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
-      [adminUid, adminUid, adminEmail, passHash, 'Alomgir Hossain (Super Admin)', '+8801700000000', 'super_admin', 'camp-uttara', now]
+      [adminUid, adminUid, adminEmail, passHash, 'Alomgir Hossain (Admin)', '+8801700000000', 'admin', 'camp-uttara', now]
     );
   }
 
