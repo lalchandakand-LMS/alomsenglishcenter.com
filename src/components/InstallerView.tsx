@@ -29,12 +29,12 @@ export function InstallerView({
       setError('Enter a valid administrator email address.');
       return;
     }
-    if (adminPassword.length < 8) {
-      setError('Administrator password must be at least 8 characters.');
+    if (adminPassword.length < 14) {
+      setError('Administrator password must be at least 14 characters.');
       return;
     }
-    if (adminPin.trim().length < 6) {
-      setError('Admin Security PIN must be at least 6 digits/characters.');
+    if (!/^\\d{6,12}$/.test(adminPin.trim())) {
+      setError('Admin Security PIN must contain 6 to 12 digits.');
       return;
     }
 
@@ -128,7 +128,7 @@ export function InstallerView({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="inst-pass" className="block font-semibold text-slate-300 mb-1">
-                Admin Password (min 8 chars) *
+                Admin Password (min 14 chars) *
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -136,7 +136,7 @@ export function InstallerView({
                   id="inst-pass"
                   type="password"
                   required
-                  minLength={8}
+                  minLength={14}
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -147,7 +147,7 @@ export function InstallerView({
 
             <div>
               <label htmlFor="inst-pin" className="block font-semibold text-slate-300 mb-1">
-                Admin Security PIN (6–12 chars) *
+                Admin Security PIN (6–12 digits) *
               </label>
               <input
                 id="inst-pin"
@@ -155,6 +155,8 @@ export function InstallerView({
                 required
                 minLength={6}
                 maxLength={12}
+                inputMode="numeric"
+                pattern="[0-9]{6,12}"
                 value={adminPin}
                 onChange={(e) => setAdminPin(e.target.value)}
                 placeholder="Enter private PIN"
