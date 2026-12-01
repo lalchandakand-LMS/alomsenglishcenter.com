@@ -31,7 +31,7 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
                 continue
             if fname.startswith('.') and fname not in allow_hidden_files and not rel_root.startswith('.github'):
                 continue
-            if fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm')):
+            if fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm', '.sqlite-journal')):
                 continue
             if rel_root.startswith('storage') and ('backups' in rel_root or 'uploads' in rel_root):
                 continue

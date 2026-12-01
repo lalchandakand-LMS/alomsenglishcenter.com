@@ -124,10 +124,10 @@ export function ImagePickerField({
     : 'w-full h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-orange-500';
   const boxCls = isDark
     ? `bg-[#060B1A] border rounded-xl p-3 space-y-2.5 transition-colors ${
-        dragActive ? 'border-emerald-400 bg-emerald-500/10' : 'border-white/10'
+        dragActive ? 'border-orange-400 bg-orange-500/10' : 'border-white/10'
       }`
     : `bg-slate-50 border rounded-xl p-3 space-y-2.5 transition-colors ${
-        dragActive ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'
+        dragActive ? 'border-orange-500 bg-orange-50' : 'border-slate-200'
       }`;
 
   const processFile = async (file: File) => {
@@ -213,7 +213,7 @@ export function ImagePickerField({
           title="Click or drop image here"
           className={`shrink-0 rounded-lg overflow-hidden border flex items-center justify-center cursor-pointer ${
             compactIconMode ? 'w-14 h-14' : 'w-24 h-16'
-          } ${isDark ? 'bg-slate-900 border-white/15 hover:border-emerald-400/60' : 'bg-white border-slate-200 hover:border-emerald-500'}`}
+          } ${isDark ? 'bg-slate-900 border-white/15 hover:border-orange-400/60' : 'bg-white border-slate-200 hover:border-orange-500'}`}
         >
           {hasPreview ? (
             <img
@@ -259,7 +259,7 @@ export function ImagePickerField({
               type="button"
               disabled={processing}
               onClick={() => fileRef.current?.click()}
-              className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-9 px-3 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{processing ? 'Uploading...' : 'Upload / Drop'}</span>

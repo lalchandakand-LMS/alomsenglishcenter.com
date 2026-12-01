@@ -9,7 +9,7 @@ The **Homepage Carousel & Media Manager** lets Admins manage hero banner slides,
 ## Supported Carousel & Media Capabilities
 
 1. **Drag & Drop Image Uploads (`ImagePickerField`)**:
-   - **Drag and drop** any `PNG`, `JPG`, `WEBP`, or clean `SVG` (up to **5 MB**) directly onto the upload box—or click **Upload Image**—to compress and upload via `POST /api/media/upload`.
+   - **Drag and drop** any `PNG`, `JPG`, or `WEBP` (up to **5 MB**) directly onto the upload box—or click **Upload Image**—to compress and upload via `POST /api/media/upload`.
    - Pick from previously uploaded assets in the **Media Library Drawer**, or paste an HTTPS/relative image URL.
    - **Desktop Image (`imageUrl`)**: Used on wide viewports (`>= 768px`).
    - **Mobile Image (`mobileImageUrl`)**: Optional dedicated mobile banner shown automatically on `< 768px` screens (falls back to desktop image when left blank).

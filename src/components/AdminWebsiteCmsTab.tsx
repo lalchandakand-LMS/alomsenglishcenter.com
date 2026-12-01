@@ -52,7 +52,7 @@ const THEME_PRESETS: Array<{
   colors: Partial<NonNullable<SiteSettings['themeColors']>>;
 }> = [
   {
-    label: 'Emerald Starlight (Default)',
+    label: 'Emerald Starlight',
     colors: {
       primaryAccent: '#1CAB55',
       bannerFrom: '#064E3B',
