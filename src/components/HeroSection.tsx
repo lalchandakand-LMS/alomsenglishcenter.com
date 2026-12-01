@@ -1,0 +1,569 @@
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Headphones,
+  Mic,
+  PenTool,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
+import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
+import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
+import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
+import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
+import { UI_COPY, type AppLanguage } from '../i18n/translations';
+import { isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
+
+interface HeroSectionProps {
+  settings: SiteSettings;
+  onSelectCategory: (category: CourseCategory | string) => void;
+  onExploreCourses: () => void;
+  onEnrollNow: () => void;
+  onOpenClassBatchModal?: () => void;
+  onNavigateLink?: (linkUrl: string) => void;
+  lang: AppLanguage;
+}
+
+function getIconByKey(iconKey?: CategoryDefinition['icon'], category?: string) {
+  if (iconKey) {
+    switch (iconKey) {
+      case 'graduation':
+        return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
+      case 'mic':
+        return <Mic className="w-7 h-7 text-white drop-shadow" />;
+      case 'pen':
+        return <PenTool className="w-7 h-7 text-white drop-shadow" />;
+      case 'book':
+        return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
+      case 'sparkles':
+        return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
+      case 'briefcase':
+        return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
+      case 'award':
+        return <Award className="w-7 h-7 text-white drop-shadow" />;
+      case 'headphones':
+      default:
+        return <Headphones className="w-7 h-7 text-white drop-shadow" />;
+    }
+  }
+
+  switch (category) {
+    case 'IELTS':
+      return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
+    case 'Spoken English':
+      return <Mic className="w-7 h-7 text-white drop-shadow" />;
+    case 'Grammar & Writing':
+      return <PenTool className="w-7 h-7 text-white drop-shadow" />;
+    case 'Academic (SSC/HSC)':
+      return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
+    case 'Kids English':
+      return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
+    case 'Admission':
+      return <Award className="w-7 h-7 text-white drop-shadow" />;
+    case 'Job Preparation':
+      return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
+    default:
+      return <Headphones className="w-7 h-7 text-white drop-shadow" />;
+  }
+}
+
+export function HeroSection({
+  settings,
+  onSelectCategory,
+  onExploreCourses,
+  onEnrollNow,
+  onOpenClassBatchModal,
+  onNavigateLink,
+  lang,
+}: HeroSectionProps) {
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
+  const t = UI_COPY[lang].hero;
+
+  const theme = {
+    ...SEED_SITE_SETTINGS.themeColors!,
+    ...(settings.themeColors || {}),
+  };
+  const carouselCfg = {
+    ...SEED_SITE_SETTINGS.carouselSettings,
+    ...(settings.carouselSettings || {}),
+  };
+
+  const primaryAccent = normalizeHexColor(theme.primaryAccent, '#1CAB55');
+  const bannerFrom = normalizeHexColor(theme.bannerFrom, '#064E3B');
+  const bannerVia = normalizeHexColor(theme.bannerVia, '#047857');
+  const heroGlowColor = normalizeHexColor(theme.heroGlowColor, '#1CAB55');
+  const spotlightColor = normalizeHexColor(theme.spotlightColor, heroGlowColor);
+  const spotlightEnabled = theme.spotlightEnabled !== false;
+  const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
+  const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
+  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
+  const animationsEnabled = theme.animationsEnabled !== false;
+
+  const activeSliders: HeroSliderItem[] = (
+    settings.heroSliders && settings.heroSliders.length > 0
+      ? settings.heroSliders
+      : SEED_SITE_SETTINGS.heroSliders || []
+  )
+    .filter((s) => s.active)
+    .sort((a, b) => a.order - b.order);
+
+  useEffect(() => {
+    if (activeSliders.length <= 1 || !animationsEnabled || !carouselCfg.autoplay) return;
+    const ms = Math.min(15000, Math.max(2000, carouselCfg.intervalMs || 4500));
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % activeSliders.length);
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [activeSliders.length, animationsEnabled, carouselCfg.autoplay, carouselCfg.intervalMs]);
+
+  useEffect(() => {
+    if (slideIdx >= activeSliders.length) setSlideIdx(0);
+  }, [activeSliders.length, slideIdx]);
+
+  const currentSlide = activeSliders[slideIdx];
+  const animationMode = carouselCfg.animationType || 'coverflow';
+
+  const announcementText =
+    lang === 'bn'
+      ? settings.announcementTextBn?.trim() || t.defaultAnnouncement
+      : settings.announcementText?.trim() || t.defaultAnnouncement;
+
+  const announcementCta =
+    lang === 'bn'
+      ? settings.announcementCtaBn?.trim() || t.defaultAnnouncementCta
+      : settings.announcementCta?.trim() || t.defaultAnnouncementCta;
+
+  const headline =
+    lang === 'bn'
+      ? settings.heroHeadlineBn?.trim() || t.defaultHeadline
+      : settings.heroHeadline?.trim() || t.defaultHeadline;
+
+  const subheadline =
+    lang === 'bn'
+      ? settings.heroSubheadlineBn?.trim() || t.defaultSubheadline
+      : settings.heroSubheadline?.trim() || t.defaultSubheadline;
+
+  const exploreCta =
+    lang === 'bn'
+      ? settings.heroExploreCtaBn?.trim() || t.exploreCta
+      : settings.heroExploreCtaEn?.trim() || t.exploreCta;
+
+  const floatingEnrollLabel =
+    lang === 'bn'
+      ? settings.floatingEnrollBn?.trim() || 'এখন ভর্তি হোন'
+      : settings.floatingEnrollEn?.trim() || 'Enroll Now';
+  const showBobbingEnroll = settings.floatingEnrollActive !== false;
+
+  const dynamicCategories = (settings.categories || [])
+    .filter((c) => c.active)
+    .sort((a, b) => a.order - b.order);
+  const tracks =
+    settings.heroTracks && settings.heroTracks.length > 0
+      ? settings.heroTracks
+      : SEED_SITE_SETTINGS.heroTracks!;
+
+  const trackCards =
+    dynamicCategories.length > 0
+      ? dynamicCategories.map((cat) => {
+          const matchTrack = tracks.find((tr) => tr.category === cat.slug);
+          return {
+            id: cat.id,
+            category: cat.slug,
+            titleBn: cat.nameBn,
+            titleEn: cat.nameEn,
+            badge: cat.badge,
+            icon: cat.icon,
+            statusTagBn: matchTrack?.statusTagBn || '',
+            statusTagEn: matchTrack?.statusTagEn || '',
+            highlighted: Boolean(matchTrack?.highlighted),
+            colorFrom: cat.colorFrom,
+            colorTo: cat.colorTo,
+          };
+        })
+      : tracks.map((tr) => ({ ...tr, icon: undefined }));
+
+  const handleSlideCta = (slide: HeroSliderItem) => {
+    if (slide.linkUrl && onNavigateLink && slide.linkUrl.startsWith('/')) {
+      onNavigateLink(slide.linkUrl);
+      return;
+    }
+    if (slide.linkUrl && /^https?:\/\//i.test(slide.linkUrl)) {
+      window.location.href = slide.linkUrl;
+      return;
+    }
+    if (slide.targetCategory) {
+      onSelectCategory(slide.targetCategory);
+    }
+    onExploreCourses();
+  };
+
+  return (
+    <section style={{ backgroundColor: pageBg }} className="relative overflow-hidden text-white">
+      {settings.announcementActive && announcementText && !bannerDismissed && (
+        <div
+          style={{
+            backgroundImage: `linear-gradient(to right, ${bannerFrom}, ${bannerVia}, ${bannerFrom})`,
+          }}
+          className="border-b border-white/15 relative z-20"
+        >
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-9">
+            <p className="text-[11px] sm:text-sm font-bold text-white text-center leading-snug">
+              {announcementText}
+            </p>
+            {announcementCta && (
+              <button
+                type="button"
+                onClick={onExploreCourses}
+                style={{ backgroundColor: primaryAccent }}
+                className={`${animationsEnabled ? 'aec-light-sweep' : ''} px-3 py-0.5 sm:px-3.5 sm:py-1 hover:opacity-90 text-white text-[11px] sm:text-xs font-extrabold rounded-md transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm`}
+              >
+                {announcementCta}
+              </button>
+            )}
+            <span className="hidden md:inline text-xs font-mono font-bold text-slate-950 bg-amber-400 px-2.5 py-1 rounded">
+              {t.codeLabel} {settings.featuredCouponCode || 'ALOM20'}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label="Close banner"
+            onClick={() => setBannerDismissed(true)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-emerald-100 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      <SpotlightSurface
+        spotlightColor={spotlightColor}
+        intensityAlpha={0.2}
+        enabled={spotlightEnabled}
+        colorfulBorder={colorfulBorderEnabled}
+        style={{ backgroundColor: pageBg }}
+        className="relative pt-7 pb-14 sm:pt-10 sm:pb-16 overflow-hidden"
+        data-testid="hero-spotlight-section"
+      >
+        <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
+          <h1
+            style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
+            className="text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+          >
+            {headline}
+          </h1>
+
+          <p className="mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
+            {subheadline}
+          </p>
+
+          <div className="mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
+            {trackCards.map((track) => {
+              const title = lang === 'bn' ? track.titleBn : track.titleEn;
+              const statusTag = lang === 'bn' ? track.statusTagBn : track.statusTagEn;
+              const tileFrom = normalizeHexColor(track.colorFrom, '#38BDF8');
+              const tileTo = normalizeHexColor(track.colorTo, '#2563EB');
+
+              return (
+                <motion.div
+                  key={track.id}
+                  initial={false}
+                  whileHover={animationsEnabled ? { y: -4, scale: 1.02 } : undefined}
+                  transition={{ duration: 0.14 }}
+                  className="flex flex-col items-center"
+                >
+                  <SpotlightSurface
+                    spotlightColor={tileFrom}
+                    intensityAlpha={0.28}
+                    enabled={spotlightEnabled}
+                    colorfulBorder={colorfulBorderEnabled}
+                    className={`w-full rounded-2xl ${
+                      track.highlighted
+                        ? `p-[1.5px] bg-gradient-to-b from-amber-400 via-orange-500 to-rose-600 ${
+                            animationsEnabled ? 'aec-featured-card-glow' : ''
+                          }`
+                        : 'p-[1px] bg-white/15 hover:bg-white/30'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (track.category === 'Academic (SSC/HSC)' && onOpenClassBatchModal) {
+                          onOpenClassBatchModal();
+                          return;
+                        }
+                        onSelectCategory(track.category);
+                        onExploreCourses();
+                      }}
+                      className={`${
+                        animationsEnabled && heroLightSweepEnabled ? 'aec-light-sweep' : ''
+                      } relative w-full rounded-[15px] px-2.5 py-3.5 bg-[#0C0B0F]/95 hover:bg-[#141219] flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-colors text-center overflow-hidden`}
+                    >
+                      <div
+                        style={{
+                          backgroundImage: `linear-gradient(to bottom right, ${tileFrom}, ${tileTo})`,
+                        }}
+                        className="relative w-16 h-14 rounded-2xl flex flex-col items-center justify-center p-1.5 shadow-lg overflow-hidden shrink-0"
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.34),transparent_62%)]"
+                        />
+                        <div className="relative flex flex-col items-center">
+                          {getIconByKey(track.icon, track.category)}
+                        </div>
+                      </div>
+                      <div className="w-full min-w-0">
+                        <p className="text-xs font-extrabold text-white truncate">{title}</p>
+                      </div>
+                    </button>
+                  </SpotlightSurface>
+
+                  {statusTag && (
+                    <div className="flex flex-col items-center">
+                      <span
+                        aria-hidden="true"
+                        className="w-px h-2 bg-gradient-to-b from-rose-500 to-red-700"
+                      />
+                      <div
+                        className={`${animationsEnabled ? 'aec-bob-float' : ''} ${
+                          animationsEnabled && heroLightSweepEnabled ? 'aec-light-sweep' : ''
+                        } px-2.5 py-1 rounded-full bg-gradient-to-b from-rose-600 to-red-900 border border-rose-400/50 text-[10px] font-bold text-white leading-tight shadow-md whitespace-nowrap`}
+                      >
+                        {statusTag}
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+            {showBobbingEnroll && (
+              <BobbingEnrollButton
+                label={floatingEnrollLabel}
+                onClick={onEnrollNow}
+                accentColor={primaryAccent}
+                animated={animationsEnabled}
+                testId="hero-bobbing-enroll-btn"
+              />
+            )}
+
+            <motion.button
+              type="button"
+              whileHover={animationsEnabled ? { scale: 1.04 } : undefined}
+              whileTap={animationsEnabled ? { scale: 0.97 } : undefined}
+              onClick={onExploreCourses}
+              style={{
+                backgroundColor: primaryAccent,
+                borderColor: `${primaryAccent}88`,
+              }}
+              className="px-6 py-3 hover:opacity-95 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-opacity cursor-pointer shadow-lg"
+            >
+              <span>{exploreCta}</span>
+              <ArrowRight className="w-4 h-4" />
+            </motion.button>
+          </div>
+
+          {/* Admin-Configured Hero Promotional Carousel (Coverflow / Fade / Slide + Desktop/Mobile Images) */}
+          {currentSlide && (
+            <div
+              data-testid="hero-promo-slider"
+              data-animation={animationMode}
+              className="relative mt-11"
+            >
+              <div className="relative flex items-center justify-center gap-4 lg:gap-6">
+                {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
+                  const prevSlide =
+                    activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length];
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSlideIdx(
+                          (prev) => (prev - 1 + activeSliders.length) % activeSliders.length
+                        )
+                      }
+                      aria-label="Previous promotional slide"
+                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
+                    >
+                      {isSafeImageSrc(prevSlide.imageUrl) && (
+                        <img
+                          src={resolveCdnImageUrl(prevSlide.imageUrl, cdnBaseUrl)}
+                          alt={lang === 'bn' ? prevSlide.titleBn : prevSlide.titleEn}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/25" />
+                    </button>
+                  );
+                })()}
+
+                <SpotlightSurface
+                  spotlightColor={primaryAccent}
+                  intensityAlpha={0.24}
+                  enabled={spotlightEnabled}
+                  colorfulBorder={colorfulBorderEnabled}
+                  className="w-full max-w-3xl shrink-0 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
+                >
+                  <motion.div
+                    key={currentSlide.id}
+                    initial={
+                      animationMode === 'fade'
+                        ? { opacity: 0 }
+                        : animationMode === 'slide'
+                          ? { opacity: 0.7, x: 24 }
+                          : { opacity: 0.85, scale: 0.98 }
+                    }
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    transition={{ duration: 0.35 }}
+                    className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
+                  >
+                    {/* Desktop Image */}
+                    {isSafeImageSrc(currentSlide.imageUrl) && (
+                      <img
+                        src={resolveCdnImageUrl(currentSlide.imageUrl, cdnBaseUrl)}
+                        alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
+                        referrerPolicy="no-referrer"
+                        className={`${
+                          currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
+                            ? 'hidden md:block'
+                            : 'block'
+                        } w-full h-full object-cover`}
+                      />
+                    )}
+                    {/* Mobile-Optimized Image when provided */}
+                    {currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl) && (
+                      <img
+                        src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
+                        alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
+                        referrerPolicy="no-referrer"
+                        className="md:hidden w-full h-full object-cover"
+                      />
+                    )}
+
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/20"
+                    />
+                    <div className="absolute inset-0 p-5 sm:p-8 flex flex-col justify-end text-left">
+                      {(lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn) && (
+                        <span
+                          style={{ backgroundColor: `${primaryAccent}35` }}
+                          className="self-start px-3 py-1 rounded-full text-[11px] font-bold text-emerald-200 border border-emerald-400/40 backdrop-blur-sm"
+                        >
+                          {lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn}
+                        </span>
+                      )}
+                      <h2 className="mt-2.5 text-lg sm:text-2xl lg:text-[26px] font-extrabold text-white leading-snug max-w-2xl">
+                        {lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
+                      </h2>
+                      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+                        <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 max-w-xl">
+                          {lang === 'bn' ? currentSlide.subtitleBn : currentSlide.subtitleEn}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleSlideCta(currentSlide)}
+                          style={{ backgroundColor: primaryAccent }}
+                          className="px-4 py-2 rounded-xl text-white text-xs font-extrabold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer shadow-lg shrink-0"
+                        >
+                          <span>{lang === 'bn' ? currentSlide.ctaBn : currentSlide.ctaEn}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                </SpotlightSurface>
+
+                {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
+                  const nextSlide = activeSliders[(slideIdx + 1) % activeSliders.length];
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
+                      aria-label="Next promotional slide"
+                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
+                    >
+                      {isSafeImageSrc(nextSlide.imageUrl) && (
+                        <img
+                          src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)}
+                          alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-black/25" />
+                    </button>
+                  );
+                })()}
+              </div>
+
+              {activeSliders.length > 1 && (carouselCfg.showArrows || carouselCfg.showDots) && (
+                <div className="mt-4 max-w-3xl mx-auto flex items-center justify-between px-2">
+                  {carouselCfg.showArrows ? (
+                    <button
+                      type="button"
+                      aria-label="Previous slider"
+                      onClick={() =>
+                        setSlideIdx(
+                          (prev) => (prev - 1 + activeSliders.length) % activeSliders.length
+                        )
+                      }
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <span className="w-9" />
+                  )}
+
+                  {carouselCfg.showDots && (
+                    <div className="flex items-center gap-1.5">
+                      {activeSliders.map((sl, i) => (
+                        <button
+                          key={sl.id}
+                          type="button"
+                          aria-label={`Slide ${i + 1}`}
+                          onClick={() => setSlideIdx(i)}
+                          className={`h-2 rounded-full cursor-pointer ${
+                            i === slideIdx ? 'w-7 bg-white' : 'w-2 bg-white/35 hover:bg-white/60'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {carouselCfg.showArrows ? (
+                    <button
+                      type="button"
+                      aria-label="Next slider"
+                      onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
+                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <span className="w-9" />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </SpotlightSurface>
+    </section>
+  );
+}

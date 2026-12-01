@@ -1,0 +1,190 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import mysql from 'mysql2/promise';
+import { ENV } from '../config/env.js';
+
+const require = createRequire(import.meta.url);
+
+export type SqlParam = string | number | null;
+
+export interface DatabaseAdapter {
+  readonly client: 'sqlite' | 'mysql';
+  exec(sql: string): Promise<void>;
+  get<T = Record<string, unknown>>(sql: string, params?: SqlParam[]): Promise<T | undefined>;
+  all<T = Record<string, unknown>>(sql: string, params?: SqlParam[]): Promise<T[]>;
+  run(sql: string, params?: SqlParam[]): Promise<{ changes: number }>;
+  transaction<T>(fn: (tx: DatabaseAdapter) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
+}
+
+class SqliteAdapter implements DatabaseAdapter {
+  readonly client = 'sqlite' as const;
+  private db: any;
+
+  constructor(filePath: string) {
+    if (filePath !== ':memory:') {
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    }
+    const sqlite = require('node:sqlite');
+    this.db = new sqlite.DatabaseSync(filePath);
+    this.db.exec('PRAGMA foreign_keys = OFF; PRAGMA journal_mode = WAL;');
+  }
+
+  async exec(sql: string): Promise<void> {
+    this.db.exec(sql);
+  }
+
+  async get<T = Record<string, unknown>>(sql: string, params: SqlParam[] = []): Promise<T | undefined> {
+    const stmt = this.db.prepare(sql);
+    const row = stmt.get(...params);
+    return row ? (JSON.parse(JSON.stringify(row)) as T) : undefined;
+  }
+
+  async all<T = Record<string, unknown>>(sql: string, params: SqlParam[] = []): Promise<T[]> {
+    const stmt = this.db.prepare(sql);
+    const rows = stmt.all(...params);
+    return JSON.parse(JSON.stringify(rows)) as T[];
+  }
+
+  async run(sql: string, params: SqlParam[] = []): Promise<{ changes: number }> {
+    const stmt = this.db.prepare(sql);
+    const info = stmt.run(...params);
+    return { changes: Number(info?.changes ?? 0) };
+  }
+
+  async transaction<T>(fn: (tx: DatabaseAdapter) => Promise<T>): Promise<T> {
+    this.db.exec('BEGIN IMMEDIATE;');
+    try {
+      const result = await fn(this);
+      this.db.exec('COMMIT;');
+      return result;
+    } catch (err) {
+      this.db.exec('ROLLBACK;');
+      throw err;
+    }
+  }
+
+  async close(): Promise<void> {
+    this.db.close();
+  }
+}
+
+class MysqlAdapter implements DatabaseAdapter {
+  readonly client = 'mysql' as const;
+  private pool: mysql.Pool;
+  private conn?: mysql.PoolConnection;
+
+  constructor(pool: mysql.Pool, conn?: mysql.PoolConnection) {
+    this.pool = pool;
+    this.conn = conn;
+  }
+
+  private get executor() {
+    return this.conn ?? this.pool;
+  }
+
+  async exec(sql: string): Promise<void> {
+    const statements = sql
+      .split(/;\s*\n/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !s.startsWith('--'));
+    for (const stmt of statements) {
+      await this.executor.query(stmt);
+    }
+  }
+
+  async get<T = Record<string, unknown>>(sql: string, params: SqlParam[] = []): Promise<T | undefined> {
+    const [rows] = await this.executor.execute(sql, params);
+    const list = rows as T[];
+    return list[0];
+  }
+
+  async all<T = Record<string, unknown>>(sql: string, params: SqlParam[] = []): Promise<T[]> {
+    const [rows] = await this.executor.execute(sql, params);
+    return rows as T[];
+  }
+
+  async run(sql: string, params: SqlParam[] = []): Promise<{ changes: number }> {
+    const [res] = await this.executor.execute(sql, params);
+    const info = res as mysql.ResultSetHeader;
+    return { changes: Number(info?.affectedRows ?? 0) };
+  }
+
+  async transaction<T>(fn: (tx: DatabaseAdapter) => Promise<T>): Promise<T> {
+    const conn = await this.pool.getConnection();
+    await conn.beginTransaction();
+    try {
+      const txAdapter = new MysqlAdapter(this.pool, conn);
+      const result = await fn(txAdapter);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
+  async close(): Promise<void> {
+    if (!this.conn) {
+      await this.pool.end();
+    }
+  }
+}
+
+let activeDb: DatabaseAdapter | null = null;
+
+export function createDatabaseAdapter(options?: {
+  client?: 'sqlite' | 'mysql';
+  sqlitePath?: string;
+}): DatabaseAdapter {
+  const client = options?.client ?? ENV.dbClient;
+  if (client === 'mysql') {
+    const pool = mysql.createPool({
+      host: ENV.mysql.host,
+      port: ENV.mysql.port,
+      user: ENV.mysql.user,
+      password: ENV.mysql.password,
+      database: ENV.mysql.database,
+      waitForConnections: true,
+      connectionLimit: 10,
+      multipleStatements: true,
+      charset: 'utf8mb4',
+    });
+    return new MysqlAdapter(pool);
+  }
+  return new SqliteAdapter(options?.sqlitePath ?? ENV.sqlitePath);
+}
+
+export function getDb(): DatabaseAdapter {
+  if (!activeDb) {
+    activeDb = createDatabaseAdapter();
+  }
+  return activeDb;
+}
+
+export function setDbForTesting(db: DatabaseAdapter | null): void {
+  activeDb = db;
+}
+
+export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void> {
+  const subDir = db.client === 'mysql' ? 'mysql' : 'sqlite';
+  const candidates = [
+    path.join(ENV.projectRoot, 'server', 'migrations', subDir),
+    path.join(ENV.projectRoot, 'migrations', subDir),
+  ];
+  const migrationsDir = candidates.find((p) => fs.existsSync(p));
+  if (!migrationsDir) {
+    throw new Error(`Migrations folder missing for ${subDir}`);
+  }
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    await db.exec(sql);
+  }
+}

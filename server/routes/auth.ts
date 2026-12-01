@@ -1,0 +1,221 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { getDb } from '../db/adapter.js';
+import {
+  checkRateLimit,
+  clearSessionCookie,
+  hashSecret,
+  mapDbUserToProfile,
+  requireAuth,
+  resetRateLimit,
+  setSessionCookie,
+  signSessionToken,
+  verifySecret,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
+
+export const authRouter = Router();
+
+authRouter.post('/register', async (req, res) => {
+  try {
+    const body = req.body as {
+      email?: string;
+      password?: string;
+      displayName?: string;
+      phone?: string;
+      branchId?: string;
+    };
+
+    const email = (body.email || '').trim().toLowerCase();
+    const password = body.password || '';
+    const displayName = (body.displayName || '').trim();
+    const phone = (body.phone || '').trim();
+    const branchId = (body.branchId || '').trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (displayName.length < 2 || displayName.length > 100) {
+      res.status(400).json({ error: 'Full name must be between 2 and 100 characters.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      return;
+    }
+
+    const db = getDb();
+    const existing = await db.get<{ uid: string }>(
+      'SELECT uid FROM users WHERE email = ?',
+      [email]
+    );
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+
+    const uid = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const passHash = await hashSecret(password);
+    const now = new Date().toISOString();
+
+    // Self-registration ALWAYS forces 'student' role
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [uid, uid, email, passHash, displayName, phone, 'student', branchId, now]
+    );
+
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        email,
+        'student',
+        'student_register',
+        `New student registered: ${displayName} (${email})`,
+        now,
+      ]
+    );
+
+    const token = signSessionToken(uid, 'student');
+    setSessionCookie(res, token, req);
+
+    res.status(201).json({
+      token,
+      user: {
+        id: uid,
+        uid,
+        email,
+        displayName,
+        phone,
+        role: 'student',
+        branchId,
+        active: true,
+        createdAt: now,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Registration failed.',
+    });
+  }
+});
+
+authRouter.post('/login', async (req, res) => {
+  try {
+    const body = req.body as { email?: string; password?: string };
+    const email = (body.email || '').trim().toLowerCase();
+    const password = body.password || '';
+
+    if (!email || !password) {
+      res.status(400).json({ error: 'Email and password are required.' });
+      return;
+    }
+
+    const rateKey = `login:${req.ip || 'local'}:${email}`;
+    const limit = checkRateLimit(rateKey, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: `Too many login attempts. Please wait ${limit.retryAfterSeconds}s and try again.`,
+      });
+      return;
+    }
+
+    const db = getDb();
+    const row = await db.get<Record<string, unknown>>(
+      'SELECT * FROM users WHERE email = ?',
+      [email]
+    );
+    if (!row || Number(row.active ?? 1) !== 1) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    const valid = await verifySecret(password, String(row.password_hash || ''));
+    if (!valid) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    resetRateLimit(rateKey);
+    const user = mapDbUserToProfile(row);
+    const token = signSessionToken(user.uid, user.role);
+    setSessionCookie(res, token, req);
+
+    res.json({ token, user });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Login failed.',
+    });
+  }
+});
+
+authRouter.post('/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+authRouter.get('/session', (req: AuthenticatedRequest, res) => {
+  if (!req.user) {
+    res.json({ authenticated: false, user: null });
+    return;
+  }
+  res.json({ authenticated: true, user: req.user });
+});
+
+authRouter.get('/me', (req: AuthenticatedRequest, res) => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Not signed in.' });
+    return;
+  }
+  res.json({ user: req.user });
+});
+
+authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = req.user!;
+    const body = req.body as {
+      displayName?: string;
+      phone?: string;
+      branchId?: string;
+      newPassword?: string;
+    };
+
+    const nextName = (body.displayName ?? user.displayName).trim();
+    const nextPhone = (body.phone ?? user.phone ?? '').trim();
+    const nextBranch = (body.branchId ?? user.branchId ?? '').trim();
+
+    if (nextName.length < 2 || nextName.length > 100) {
+      res.status(400).json({ error: 'Display name must be between 2 and 100 characters.' });
+      return;
+    }
+
+    const db = getDb();
+    if (body.newPassword && body.newPassword.length > 0) {
+      if (body.newPassword.length < 6) {
+        res.status(400).json({ error: 'New password must be at least 6 characters.' });
+        return;
+      }
+      const nextHash = await hashSecret(body.newPassword);
+      await db.run(
+        'UPDATE users SET display_name = ?, phone = ?, branch_id = ?, password_hash = ? WHERE uid = ?',
+        [nextName, nextPhone, nextBranch, nextHash, user.uid]
+      );
+    } else {
+      await db.run(
+        'UPDATE users SET display_name = ?, phone = ?, branch_id = ? WHERE uid = ?',
+        [nextName, nextPhone, nextBranch, user.uid]
+      );
+    }
+
+    const updated = await db.get<Record<string, unknown>>(
+      'SELECT * FROM users WHERE uid = ?',
+      [user.uid]
+    );
+    res.json({ user: updated ? mapDbUserToProfile(updated) : user });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Unable to update profile.',
+    });
+  }
+});

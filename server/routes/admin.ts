@@ -1,0 +1,799 @@
+import crypto from 'node:crypto';
+import { Router, type NextFunction, type Response } from 'express';
+import { getDb } from '../db/adapter.js';
+import {
+  checkRateLimit,
+  issueAdminPinGrant,
+  mapDbUserToProfile,
+  requireRole,
+  resetRateLimit,
+  verifyAdminPinGrant,
+  verifySecret,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
+import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
+import type { SiteSettings, UserRole } from '../../src/types/lms.js';
+import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
+
+export const adminRouter = Router();
+
+// All admin routes require admin or super_admin role
+adminRouter.use(requireRole('admin', 'super_admin'));
+
+export async function requireAdminPin(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const settings = await getSiteSettings();
+    if (settings.securitySettings?.requirePinAndOtp === false) {
+      next();
+      return;
+    }
+    const token = String(req.headers['x-admin-pin-token'] || '');
+    if (!verifyAdminPinGrant(token, req.user!.uid)) {
+      res.status(403).json({
+        error: 'Admin Security PIN verification required.',
+        pinRequired: true,
+      });
+      return;
+    }
+    next();
+  } catch {
+    res.status(500).json({ error: 'Unable to validate Admin PIN session.' });
+  }
+}
+
+adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = req.user!;
+    const body = req.body as { pin?: string };
+    const pin = (body.pin || '').trim();
+    if (!pin) {
+      res.status(400).json({ error: 'Security PIN is required.' });
+      return;
+    }
+
+    const rateKey = `admin-pin:${req.ip || 'local'}:${user.uid}`;
+    const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: `Too many invalid PIN attempts. Locked for ${limit.retryAfterSeconds}s.`,
+      });
+      return;
+    }
+
+    const db = getDb();
+    const row = await db.get<{ secret_hash: string }>(
+      "SELECT secret_hash FROM system_secrets WHERE secret_key = 'admin_pin'"
+    );
+    if (!row?.secret_hash) {
+      res.status(403).json({
+        error: 'No Admin PIN configured in database. Run installer or set ADMIN_INITIAL_PIN.',
+      });
+      return;
+    }
+
+    const valid = await verifySecret(pin, row.secret_hash);
+    if (!valid) {
+      res.status(403).json({ error: 'Incorrect Admin Security PIN.' });
+      return;
+    }
+
+    resetRateLimit(rateKey);
+    const pinToken = issueAdminPinGrant(user.uid);
+    res.json({ verified: true, pinToken });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'PIN verification failed.' });
+  }
+});
+
+adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
+  try {
+    const db = getDb();
+    const users = (await db.all<Record<string, unknown>>('SELECT * FROM users ORDER BY created_at DESC')).map(
+      mapDbUserToProfile
+    );
+    const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
+      mapCourseRow
+    );
+    const liveClasses = (await db.all<Record<string, unknown>>('SELECT * FROM live_classes ORDER BY scheduled_iso ASC')).map(
+      mapLiveClassRow
+    );
+    const coupons = await db.all<Record<string, unknown>>('SELECT * FROM coupons ORDER BY created_at DESC');
+    const payments = await db.all<Record<string, unknown>>(
+      'SELECT * FROM payment_transactions ORDER BY created_at DESC LIMIT 200'
+    );
+    const enrollments = await db.all<Record<string, unknown>>(
+      'SELECT * FROM enrollments ORDER BY enrolled_at DESC LIMIT 300'
+    );
+    const attendance = await db.all<Record<string, unknown>>(
+      'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
+    );
+    const logs = await db.all<Record<string, unknown>>(
+      'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 150'
+    );
+    const branchManagers = await db.all<Record<string, unknown>>(
+      'SELECT * FROM branch_managers ORDER BY name ASC'
+    );
+    const guardianReports = await db.all<Record<string, unknown>>(
+      'SELECT * FROM guardian_reports ORDER BY created_at DESC'
+    );
+    const certificates = await db.all<Record<string, unknown>>(
+      'SELECT * FROM certificates ORDER BY id DESC'
+    );
+    const settings = await getSiteSettings(db);
+
+    res.json({
+      users,
+      courses,
+      liveClasses,
+      coupons: coupons.map((c) => ({
+        id: String(c.id),
+        code: String(c.code),
+        discountPercent: Number(c.discount_percent),
+        active: Number(c.active) === 1,
+        expiresAt: String(c.expires_at || ''),
+      })),
+      payments: payments.map((t) => ({
+        id: String(t.id),
+        txId: String(t.tx_id),
+        userId: String(t.user_id),
+        studentName: String(t.student_name),
+        studentEmail: String(t.student_email),
+        studentPhone: String(t.student_phone || ''),
+        courseId: String(t.course_id),
+        courseTitle: String(t.course_title),
+        gateway: String(t.gateway),
+        amountBdt: Number(t.amount_bdt),
+        originalPriceBdt: Number(t.original_price_bdt),
+        couponCode: String(t.coupon_code || ''),
+        discountPercent: Number(t.discount_percent ?? 0),
+        status: String(t.status),
+        verificationNote: String(t.verification_note || ''),
+        branchId: String(t.branch_id || ''),
+        createdAt: String(t.created_at),
+        verifiedAt: String(t.verified_at || ''),
+      })),
+      enrollments: enrollments.map((e) => ({
+        id: String(e.id),
+        userId: String(e.user_id),
+        courseId: String(e.course_id),
+        enrolledAt: String(e.enrolled_at),
+        completedLessonIds: JSON.parse(String(e.completed_lesson_ids_json || '[]')),
+        quizScores: JSON.parse(String(e.quiz_scores_json || '{}')),
+        progressPercent: Number(e.progress_percent ?? 0),
+        paymentMethod: String(e.payment_method || ''),
+        transactionId: String(e.transaction_id || ''),
+        amountPaidBdt: Number(e.amount_paid_bdt ?? 0),
+        couponCode: String(e.coupon_code || ''),
+        status: String(e.status || 'active'),
+      })),
+      attendance: attendance.map((a) => ({
+        id: String(a.id),
+        studentId: String(a.student_id || ''),
+        studentName: String(a.student_name),
+        studentEmail: String(a.student_email || ''),
+        branchName: String(a.branch_name || ''),
+        courseTitle: String(a.course_title),
+        sessionDate: String(a.session_date),
+        mode: String(a.mode),
+        status: String(a.status),
+        recordedBy: String(a.recorded_by),
+        createdAt: String(a.created_at),
+      })),
+      logs: logs.map((l) => ({
+        id: String(l.id),
+        actorEmail: String(l.actor_email),
+        actorRole: String(l.actor_role),
+        actionType: String(l.action_type),
+        summary: String(l.summary),
+        createdAt: String(l.created_at),
+      })),
+      branchManagers: branchManagers.map((b) => ({
+        id: String(b.id),
+        name: String(b.name),
+        email: String(b.email),
+        branchName: String(b.branch_name),
+        city: String(b.city || 'Dhaka'),
+        phone: String(b.phone || ''),
+        active: Number(b.active) === 1,
+      })),
+      guardianReports: guardianReports.map((g) => ({
+        id: String(g.id),
+        guardianEmail: String(g.guardian_email),
+        studentName: String(g.student_name),
+        branchName: String(g.branch_name || ''),
+        reportPeriod: String(g.report_period),
+        attendancePercent: Number(g.attendance_percent ?? 0),
+        examAverage: Number(g.exam_average ?? 0),
+        summaryNote: String(g.summary_note || ''),
+        createdBy: String(g.created_by || ''),
+        createdAt: String(g.created_at),
+      })),
+      certificates: certificates.map((c) => ({
+        id: String(c.id),
+        certId: String(c.cert_id),
+        userId: String(c.user_id),
+        studentName: String(c.student_name),
+        courseId: String(c.course_id),
+        courseTitle: String(c.course_title),
+        scorePercent: Number(c.score_percent ?? 100),
+        issuedAtLabel: String(c.issued_at_label),
+        revoked: Number(c.revoked ?? 0) === 1,
+      })),
+      settings,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load admin overview.' });
+  }
+});
+
+adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const incoming = req.body as Partial<SiteSettings>;
+    const db = getDb();
+    const current = await getSiteSettings(db);
+    const merged: SiteSettings = {
+      ...current,
+      ...incoming,
+      carouselSettings: {
+        ...current.carouselSettings,
+        ...(incoming.carouselSettings || {}),
+      },
+      themeColors: {
+        ...current.themeColors!,
+        ...(incoming.themeColors || {}),
+      },
+      seoMeta: {
+        ...current.seoMeta!,
+        ...(incoming.seoMeta || {}),
+      },
+      securitySettings: {
+        ...current.securitySettings!,
+        ...(incoming.securitySettings || {}),
+      },
+    };
+
+    const now = new Date().toISOString();
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [JSON.stringify(merged), now]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        req.user!.email,
+        req.user!.role,
+        'settings_updated',
+        `Updated platform CMS, Carousel, SEO & Configuration settings`,
+        now,
+      ]
+    );
+    res.json({ settings: merged });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save site settings.' });
+  }
+});
+
+// Dedicated Carousel Settings + Slides Management Endpoints
+adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      heroSliders?: SiteSettings['heroSliders'];
+      carouselSettings?: SiteSettings['carouselSettings'];
+    };
+    const db = getDb();
+    const current = await getSiteSettings(db);
+    const slides = Array.isArray(body.heroSliders)
+      ? body.heroSliders.map((s, idx) => ({
+          ...s,
+          order: idx + 1,
+          active: s.active !== false,
+        }))
+      : current.heroSliders;
+
+    const cSettings = body.carouselSettings
+      ? {
+          autoplay: body.carouselSettings.autoplay !== false,
+          intervalMs: Math.min(15000, Math.max(2000, Number(body.carouselSettings.intervalMs || 4500))),
+          animationType: (['coverflow', 'fade', 'slide'].includes(body.carouselSettings.animationType)
+            ? body.carouselSettings.animationType
+            : 'coverflow') as SiteSettings['carouselSettings']['animationType'],
+          showArrows: body.carouselSettings.showArrows !== false,
+          showDots: body.carouselSettings.showDots !== false,
+        }
+      : current.carouselSettings;
+
+    const updated: SiteSettings = {
+      ...current,
+      heroSliders: slides,
+      carouselSettings: cSettings,
+    };
+
+    const now = new Date().toISOString();
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [JSON.stringify(updated), now]
+    );
+
+    res.json({
+      heroSliders: updated.heroSliders,
+      carouselSettings: updated.carouselSettings,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save carousel configuration.' });
+  }
+});
+
+adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { uid } = req.params;
+    const body = req.body as { role?: UserRole; active?: boolean; branchId?: string };
+    const validRoles: UserRole[] = ['super_admin', 'admin', 'teacher', 'guardian', 'branch_manager', 'student'];
+    if (body.role && !validRoles.includes(body.role)) {
+      res.status(400).json({ error: 'Invalid user role.' });
+      return;
+    }
+
+    const db = getDb();
+    const target = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const nextRole = body.role ?? (String(target.role) as UserRole);
+    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
+    const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
+
+    await db.run('UPDATE users SET role = ?, active = ?, branch_id = ? WHERE uid = ?', [
+      nextRole,
+      nextActive,
+      nextBranch,
+      uid,
+    ]);
+
+    const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+    res.json({ user: updated ? mapDbUserToProfile(updated) : null });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update user.' });
+  }
+});
+
+adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { paymentId } = req.params;
+    const body = req.body as { status?: 'verified' | 'rejected'; note?: string };
+    if (body.status !== 'verified' && body.status !== 'rejected') {
+      res.status(400).json({ error: 'Status must be verified or rejected.' });
+      return;
+    }
+
+    const db = getDb();
+    const txRow = await db.get<Record<string, unknown>>(
+      'SELECT * FROM payment_transactions WHERE id = ?',
+      [paymentId]
+    );
+    if (!txRow) {
+      res.status(404).json({ error: 'Payment transaction not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ?',
+        [
+          body.status!,
+          (body.note || (body.status === 'verified' ? 'Verified by admin' : 'Rejected by admin')).trim(),
+          now,
+          paymentId,
+        ]
+      );
+
+      if (body.status === 'verified') {
+        const enr = await tx.get<{ id: string; status: string }>(
+          'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?',
+          [String(txRow.user_id), String(txRow.course_id)]
+        );
+        if (enr) {
+          if (enr.status !== 'active' && enr.status !== 'completed') {
+            await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [enr.id]);
+            await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [
+              String(txRow.course_id),
+            ]);
+          }
+        } else {
+          await tx.run(
+            `INSERT INTO enrollments (id, user_id, course_id, enrolled_at, completed_lesson_ids_json, quiz_scores_json, progress_percent, payment_method, transaction_id, amount_paid_bdt, coupon_code, status)
+             VALUES (?, ?, ?, ?, '[]', '{}', 0, ?, ?, ?, ?, 'active')`,
+            [
+              `enr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+              String(txRow.user_id),
+              String(txRow.course_id),
+              now,
+              String(txRow.gateway),
+              String(txRow.tx_id),
+              Number(txRow.amount_bdt),
+              String(txRow.coupon_code || ''),
+            ]
+          );
+          await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [
+            String(txRow.course_id),
+          ]);
+        }
+      } else if (body.status === 'rejected') {
+        await tx.run(
+          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
+          [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
+        );
+      }
+
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          req.user!.role,
+          `payment_${body.status}`,
+          `Payment ${String(txRow.tx_id)} (${String(txRow.student_name)}, ৳${txRow.amount_bdt}) marked ${body.status}`,
+          now,
+        ]
+      );
+    });
+
+    res.json({ id: paymentId, status: body.status, verifiedAt: now });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update payment status.' });
+  }
+});
+
+adminRouter.post('/coupons', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as { code?: string; discountPercent?: number; expiresAt?: string; active?: boolean };
+    const code = (body.code || '').trim().toUpperCase();
+    const discount = Math.min(100, Math.max(1, Math.round(Number(body.discountPercent ?? 0))));
+    if (code.length < 3) {
+      res.status(400).json({ error: 'Coupon code must be at least 3 characters.' });
+      return;
+    }
+    const db = getDb();
+    const id = `cpn-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const now = new Date().toISOString();
+    const existing = await db.get<{ id: string }>('SELECT id FROM coupons WHERE UPPER(code) = ?', [code]);
+    if (existing) {
+      await db.run('UPDATE coupons SET discount_percent = ?, active = ?, expires_at = ? WHERE id = ?', [
+        discount,
+        body.active === false ? 0 : 1,
+        (body.expiresAt || '').trim(),
+        existing.id,
+      ]);
+      res.json({ id: existing.id, code, discountPercent: discount });
+    } else {
+      await db.run(
+        'INSERT INTO coupons (id, code, discount_percent, active, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, code, discount, body.active === false ? 0 : 1, (body.expiresAt || '').trim(), now]
+      );
+      res.status(201).json({ id, code, discountPercent: discount });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save coupon.' });
+  }
+});
+
+adminRouter.delete('/coupons/:couponId', requireAdminPin, async (req, res) => {
+  try {
+    await getDb().run('DELETE FROM coupons WHERE id = ?', [req.params.couponId]);
+    res.json({ deleted: req.params.couponId });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete coupon.' });
+  }
+});
+
+adminRouter.post('/courses', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as {
+      id?: string;
+      title?: string;
+      titleBn?: string;
+      subtitle?: string;
+      subtitleBn?: string;
+      category?: string;
+      level?: string;
+      instructorName?: string;
+      priceBdt?: number;
+      originalPriceBdt?: number;
+      durationLabel?: string;
+      thumbnailUrl?: string;
+      published?: boolean;
+      trashed?: boolean;
+    };
+
+    const slugId = (
+      body.id ||
+      (body.title || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+    ).slice(0, 80);
+
+    const errMsg = validateCourseDraft({
+      id: slugId,
+      title: body.title || '',
+      subtitle: body.subtitle || '',
+      instructorName: body.instructorName || 'Alomgir Hossain',
+      priceBdt: Number(body.priceBdt ?? 0),
+    });
+    if (errMsg) {
+      res.status(400).json({ error: errMsg });
+      return;
+    }
+
+    const db = getDb();
+    const existing = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [slugId]);
+    const now = new Date().toISOString();
+
+    if (existing) {
+      await db.run(
+        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
+        [
+          body.title!.trim(),
+          (body.titleBn || '').trim(),
+          body.subtitle!.trim(),
+          (body.subtitleBn || '').trim(),
+          (body.category || 'IELTS').trim(),
+          (body.level || 'Intermediate').trim(),
+          (body.instructorName || 'Alomgir Hossain').trim(),
+          Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
+          Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
+          (body.durationLabel || '12 Weeks').trim(),
+          (body.thumbnailUrl || '').trim(),
+          body.published === false ? 0 : 1,
+          body.trashed ? 1 : 0,
+          now,
+          slugId,
+        ]
+      );
+    } else {
+      await db.run(
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
+        [
+          slugId,
+          body.title!.trim(),
+          (body.titleBn || '').trim(),
+          body.subtitle!.trim(),
+          (body.subtitleBn || '').trim(),
+          (body.category || 'IELTS').trim(),
+          (body.level || 'Intermediate').trim(),
+          (body.instructorName || 'Alomgir Hossain').trim(),
+          Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
+          Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
+          (body.durationLabel || '12 Weeks').trim(),
+          (body.thumbnailUrl || '').trim(),
+          body.published === false ? 0 : 1,
+          now,
+          now,
+        ]
+      );
+    }
+
+    const saved = await db.get<Record<string, unknown>>('SELECT * FROM courses WHERE id = ?', [slugId]);
+    res.status(existing ? 200 : 201).json({ course: saved ? mapCourseRow(saved) : null });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save course.' });
+  }
+});
+
+adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
+  try {
+    const permanent = req.query.permanent === 'true';
+    const db = getDb();
+    if (permanent) {
+      await db.run('DELETE FROM courses WHERE id = ?', [req.params.courseId]);
+    } else {
+      await db.run('UPDATE courses SET trashed = 1, published = 0 WHERE id = ?', [req.params.courseId]);
+    }
+    res.json({ id: req.params.courseId, permanent });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course.' });
+  }
+});
+
+adminRouter.post('/guardian-reports', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      guardianEmail?: string;
+      studentName?: string;
+      branchName?: string;
+      reportPeriod?: string;
+      attendancePercent?: number;
+      examAverage?: number;
+      summaryNote?: string;
+    };
+    if (!body.guardianEmail || !body.studentName) {
+      res.status(400).json({ error: 'guardianEmail and studentName are required.' });
+      return;
+    }
+    const id = `gr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const now = new Date().toISOString();
+    await getDb().run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        '',
+        body.guardianEmail.trim().toLowerCase(),
+        '',
+        body.studentName.trim(),
+        (body.branchName || 'Uttara').trim(),
+        (body.reportPeriod || 'Monthly Progress Report').trim(),
+        Math.min(100, Math.max(0, Number(body.attendancePercent ?? 90))),
+        Math.min(100, Math.max(0, Number(body.examAverage ?? 85))),
+        (body.summaryNote || '').trim(),
+        req.user!.email,
+        now,
+      ]
+    );
+    res.status(201).json({ id });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add guardian report.' });
+  }
+});
+
+adminRouter.post('/enrollments/grant', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { userIdOrEmail?: string; courseId?: string };
+    const needle = (body.userIdOrEmail || '').trim();
+    const courseId = (body.courseId || '').trim();
+    if (!needle || !courseId) {
+      res.status(400).json({ error: 'userIdOrEmail and courseId are required.' });
+      return;
+    }
+    const db = getDb();
+    const targetUser = await db.get<Record<string, unknown>>(
+      'SELECT * FROM users WHERE uid = ? OR LOWER(email) = ?',
+      [needle, needle.toLowerCase()]
+    );
+    if (!targetUser) {
+      res.status(404).json({ error: 'Student account not found.' });
+      return;
+    }
+    const course = await db.get<{ id: string; title: string }>(
+      'SELECT id, title FROM courses WHERE id = ?',
+      [courseId]
+    );
+    if (!course) {
+      res.status(404).json({ error: 'Course not found.' });
+      return;
+    }
+
+    const uid = String(targetUser.uid);
+    const existing = await db.get<{ id: string; status: string }>(
+      'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?',
+      [uid, courseId]
+    );
+    const now = new Date().toISOString();
+    let enrollmentId = existing?.id || `enr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+
+    if (existing) {
+      await db.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+    } else {
+      await db.run(
+        `INSERT INTO enrollments (id, user_id, course_id, enrolled_at, completed_lesson_ids_json, quiz_scores_json, progress_percent, payment_method, transaction_id, amount_paid_bdt, coupon_code, status)
+         VALUES (?, ?, ?, ?, '[]', '{}', 0, 'admin_grant', ?, 0, '', 'active')`,
+        [enrollmentId, uid, courseId, now, `GRANT-${Date.now().toString().slice(-6)}`]
+      );
+      await db.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [courseId]);
+    }
+
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        req.user!.email,
+        req.user!.role,
+        'enrollment_granted',
+        `Granted ${String(targetUser.email)} access to ${course.title}`,
+        now,
+      ]
+    );
+
+    res.status(201).json({ id: enrollmentId, userId: uid, courseId, status: 'active' });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to grant enrollment.' });
+  }
+});
+
+adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { status?: 'active' | 'suspended' | 'completed' };
+    if (!body.status || !['active', 'suspended', 'completed'].includes(body.status)) {
+      res.status(400).json({ error: 'Valid enrollment status is required.' });
+      return;
+    }
+    await getDb().run('UPDATE enrollments SET status = ? WHERE id = ?', [
+      body.status,
+      req.params.enrollmentId,
+    ]);
+    res.json({ id: req.params.enrollmentId, status: body.status });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update enrollment.' });
+  }
+});
+
+adminRouter.post('/branch-managers', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as {
+      id?: string;
+      name?: string;
+      email?: string;
+      branchName?: string;
+      city?: string;
+      phone?: string;
+      active?: boolean;
+    };
+    if (!body.name?.trim() || !body.email?.trim() || !body.branchName?.trim()) {
+      res.status(400).json({ error: 'name, email and branchName are required.' });
+      return;
+    }
+    const db = getDb();
+    const id = body.id?.trim() || `bm-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const existing = await db.get<{ id: string }>('SELECT id FROM branch_managers WHERE id = ?', [id]);
+    if (existing) {
+      await db.run(
+        'UPDATE branch_managers SET name = ?, email = ?, branch_name = ?, city = ?, phone = ?, active = ? WHERE id = ?',
+        [
+          body.name.trim(),
+          body.email.trim().toLowerCase(),
+          body.branchName.trim(),
+          (body.city || 'Dhaka').trim(),
+          (body.phone || '').trim(),
+          body.active === false ? 0 : 1,
+          id,
+        ]
+      );
+    } else {
+      await db.run(
+        'INSERT INTO branch_managers (id, name, email, branch_name, city, phone, active) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          body.name.trim(),
+          body.email.trim().toLowerCase(),
+          body.branchName.trim(),
+          (body.city || 'Dhaka').trim(),
+          (body.phone || '').trim(),
+          body.active === false ? 0 : 1,
+        ]
+      );
+    }
+    res.status(existing ? 200 : 201).json({ id });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save branch manager.' });
+  }
+});
+
+adminRouter.delete('/branch-managers/:id', requireAdminPin, async (req, res) => {
+  try {
+    await getDb().run('DELETE FROM branch_managers WHERE id = ?', [req.params.id]);
+    res.json({ deleted: req.params.id });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete branch manager.' });
+  }
+});
+
+adminRouter.patch('/certificates/:certId/revoke', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as { revoked?: boolean };
+    const revoked = body.revoked !== false ? 1 : 0;
+    await getDb().run('UPDATE certificates SET revoked = ? WHERE cert_id = ?', [
+      revoked,
+      req.params.certId,
+    ]);
+    res.json({ certId: req.params.certId, revoked: revoked === 1 });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update certificate.' });
+  }
+});

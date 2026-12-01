@@ -1,0 +1,539 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import test, { after, before } from 'node:test';
+import { ENV } from '../server/config/env.js';
+import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
+import { createLmsApp } from '../server/index.js';
+
+const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
+
+let db: DatabaseAdapter;
+let server: http.Server;
+let baseUrl = '';
+
+const uploadedFilenames: string[] = [];
+
+async function apiJson<T = Record<string, unknown>>(
+  pathname: string,
+  options?: {
+    method?: string;
+    body?: unknown;
+    token?: string;
+    pinToken?: string;
+  }
+): Promise<{ status: number; data: T }> {
+  const headers: Record<string, string> = {};
+  if (options?.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (options?.token) {
+    headers['Authorization'] = `Bearer ${options.token}`;
+  }
+  if (options?.pinToken) {
+    headers['x-admin-pin-token'] = options.pinToken;
+  }
+
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method: options?.method || 'GET',
+    headers,
+    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? (JSON.parse(text) as T) : ({} as T);
+  return { status: res.status, data };
+}
+
+before(async () => {
+  db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
+  setDbForTesting(db);
+  const app = await createLmsApp({ db, serveFrontend: false });
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      if (addr && typeof addr === 'object') {
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+      }
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  if (server) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  if (db) {
+    await db.close();
+  }
+  setDbForTesting(null);
+  if (fs.existsSync(TEMP_DB)) {
+    fs.unlinkSync(TEMP_DB);
+  }
+  for (const name of uploadedFilenames) {
+    const p = path.join(ENV.uploadDir, name);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  }
+  if (createdBackupId) {
+    const backupFile = path.join(ENV.backupDir, `${createdBackupId}.json`);
+    if (fs.existsSync(backupFile)) fs.unlinkSync(backupFile);
+  }
+});
+
+let adminToken = '';
+let adminPinToken = '';
+let studentToken = '';
+let studentUid = '';
+let createdPaymentId = '';
+let createdBackupId = '';
+let appliedReleaseId = '';
+
+test('1. First-run installer detects unconfigured DB, provisions Super Admin, and locks on repeat call', async () => {
+  const statusBefore = await apiJson<{ needsSetup: boolean; dbClient: string }>('/api/installer/status');
+  assert.equal(statusBefore.status, 200);
+  assert.equal(statusBefore.data.needsSetup, true);
+  assert.equal(statusBefore.data.dbClient, 'sqlite');
+
+  const installRes = await apiJson<{
+    installed: boolean;
+    token: string;
+    pinToken: string;
+    user: { role: string; email: string };
+  }>('/api/installer/complete', {
+    method: 'POST',
+    body: {
+      brandName: "Alom's English Center",
+      adminEmail: 'owner@alomsenglishcenter.com',
+      adminPassword: 'OwnerSecure!2026',
+      adminPin: '492817',
+      includeSampleCatalog: true,
+    },
+  });
+  assert.equal(installRes.status, 201);
+  assert.equal(installRes.data.installed, true);
+  assert.equal(installRes.data.user.role, 'super_admin');
+  adminToken = installRes.data.token;
+  adminPinToken = installRes.data.pinToken;
+
+  const statusAfter = await apiJson<{ needsSetup: boolean }>('/api/installer/status');
+  assert.equal(statusAfter.data.needsSetup, false);
+
+  const repeatRes = await apiJson<{ error: string }>('/api/installer/complete', {
+    method: 'POST',
+    body: {
+      adminEmail: 'attacker@example.com',
+      adminPassword: 'AttackPassword123',
+      adminPin: '123456',
+    },
+  });
+  assert.equal(repeatRes.status, 409);
+});
+
+test('2. Student self-registration enforces student role and rejects privileged RBAC endpoints', async () => {
+  const regRes = await apiJson<{
+    token: string;
+    user: { uid: string; role: string; email: string };
+  }>('/api/auth/register', {
+    method: 'POST',
+    body: {
+      displayName: 'Nabila Rahman',
+      email: 'nabila.student@example.com',
+      password: 'StudentPass!2026',
+      phone: '+8801711223344',
+      role: 'super_admin', // attempt privilege escalation
+    },
+  });
+  assert.equal(regRes.status, 201);
+  assert.equal(regRes.data.user.role, 'student');
+  studentToken = regRes.data.token;
+  studentUid = regRes.data.user.uid;
+
+  const teacherDenied = await apiJson('/api/teacher/overview', { token: studentToken });
+  assert.equal(teacherDenied.status, 403);
+
+  const branchDenied = await apiJson('/api/branch/overview', { token: studentToken });
+  assert.equal(branchDenied.status, 403);
+
+  const adminDenied = await apiJson('/api/admin/overview', { token: studentToken });
+  assert.equal(adminDenied.status, 403);
+
+  const updatesDenied = await apiJson('/api/admin/updates/status', { token: studentToken });
+  assert.equal(updatesDenied.status, 403);
+});
+
+test('3. Server-authoritative checkout rejects price/discount tampering and calculates ALOM20 accurately', async () => {
+  const quoteRes = await apiJson<{
+    quote: { originalPriceBdt: number; discountPercent: number; payableBdt: number };
+  }>('/api/checkout/quote', {
+    method: 'POST',
+    body: {
+      courseId: 'ielts-band-8-mastery',
+      couponCode: 'ALOM20',
+      priceBdt: 1,
+      discountPercent: 99,
+    },
+  });
+  assert.equal(quoteRes.status, 200);
+  assert.equal(quoteRes.data.quote.originalPriceBdt, 2450);
+  assert.equal(quoteRes.data.quote.discountPercent, 20);
+  assert.equal(quoteRes.data.quote.payableBdt, 1960);
+
+  const submitRes = await apiJson<{
+    transactionId: string;
+    status: string;
+    quote: { payableBdt: number };
+    enrollment: { status: string; amountPaidBdt: number };
+  }>('/api/checkout/submit', {
+    method: 'POST',
+    token: studentToken,
+    body: {
+      courseId: 'ielts-band-8-mastery',
+      couponCode: 'ALOM20',
+      gateway: 'bkash',
+      txId: 'BKA99TEST77',
+      priceBdt: 0,
+      discountPercent: 100,
+      amountBdt: 5,
+    },
+  });
+  assert.equal(submitRes.status, 201);
+  assert.equal(submitRes.data.status, 'pending');
+  assert.equal(submitRes.data.quote.payableBdt, 1960);
+  assert.equal(submitRes.data.enrollment.status, 'pending');
+  assert.equal(submitRes.data.enrollment.amountPaidBdt, 1960);
+  createdPaymentId = submitRes.data.transactionId;
+});
+
+test('4. Exam access control blocks unenrolled students and Admin payment verification unlocks active access with hidden correctIndex', async () => {
+  const blockedBefore = await apiJson('/api/exams/exam-ielts-diagnostic-1', { token: studentToken });
+  assert.equal(blockedBefore.status, 403);
+
+  // Admin overview requires valid x-admin-pin-token
+  const adminNoPin = await apiJson('/api/admin/overview', { token: adminToken });
+  assert.equal(adminNoPin.status, 403);
+
+  // Wrong PIN fails, valid PIN succeeds
+  const wrongPin = await apiJson('/api/admin/verify-pin', {
+    method: 'POST',
+    token: adminToken,
+    body: { pin: '000000' },
+  });
+  assert.equal(wrongPin.status, 403);
+
+  const verifyPinRes = await apiJson<{ verified: boolean; pinToken: string }>('/api/admin/verify-pin', {
+    method: 'POST',
+    token: adminToken,
+    body: { pin: '492817' },
+  });
+  assert.equal(verifyPinRes.status, 200);
+  assert.equal(verifyPinRes.data.verified, true);
+  adminPinToken = verifyPinRes.data.pinToken;
+
+  // Admin verifies pending student payment
+  const approveRes = await apiJson<{ id: string; status: string }>(
+    `/api/admin/payments/${createdPaymentId}/verify`,
+    {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { status: 'verified', note: 'Verified test payment' },
+    }
+  );
+  assert.equal(approveRes.status, 200);
+  assert.equal(approveRes.data.status, 'verified');
+
+  // Student can now open IELTS exam, and correctIndex is stripped (-1)
+  const examOpen = await apiJson<{
+    exam: { id: string; questions: Array<{ id: string; correctIndex: number }> };
+  }>('/api/exams/exam-ielts-diagnostic-1', { token: studentToken });
+  assert.equal(examOpen.status, 200);
+  assert.ok(examOpen.data.exam.questions.length >= 3);
+  for (const q of examOpen.data.exam.questions) {
+    assert.equal(q.correctIndex, -1);
+  }
+
+  // Submitting answers computes server-side score accurately (all 3 answers are index 1 in seed)
+  const answers: Record<string, number> = {};
+  for (const q of examOpen.data.exam.questions) {
+    answers[q.id] = 1;
+  }
+  const submitExam = await apiJson<{ attempt: { scorePercent: number; passed: boolean } }>(
+    '/api/exams/exam-ielts-diagnostic-1/submit',
+    {
+      method: 'POST',
+      token: studentToken,
+      body: { answers },
+    }
+  );
+  assert.equal(submitExam.status, 201);
+  assert.equal(submitExam.data.attempt.scorePercent, 100);
+  assert.equal(submitExam.data.attempt.passed, true);
+});
+
+test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG upload', async () => {
+  const spoofPayload = `data:image/png;base64,${Buffer.from('<script>alert(1)</script>').toString('base64')}`;
+  const spoofRes = await apiJson('/api/media/upload', {
+    method: 'POST',
+    token: adminToken,
+    body: { dataUrl: spoofPayload, filename: 'evil.png', folder: 'carousel' },
+  });
+  assert.equal(spoofRes.status, 400);
+
+  // Valid 1x1 transparent PNG
+  const validPngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const uploadRes = await apiJson<{ url: string }>('/api/media/upload', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      dataUrl: `data:image/png;base64,${validPngBase64}`,
+      filename: 'test-banner.png',
+      folder: 'carousel',
+    },
+  });
+  assert.equal(uploadRes.status, 201);
+  assert.ok(uploadRes.data.url.startsWith('/uploads/'));
+  const uploadedName = path.basename(uploadRes.data.url);
+  uploadedFilenames.push(uploadedName);
+
+  const delRes = await apiJson(`/api/media/${uploadedName}`, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(delRes.status, 200);
+});
+
+test('6. Carousel manager persists desktop + mobile slides and animation config to bootstrap', async () => {
+  const carouselRes = await apiJson<{
+    heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
+    carouselSettings: { animationType: string; intervalMs: number };
+  }>('/api/admin/carousel', {
+    method: 'PUT',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: {
+      carouselSettings: {
+        autoplay: true,
+        intervalMs: 6000,
+        animationType: 'fade',
+        showArrows: true,
+        showDots: true,
+      },
+      heroSliders: [
+        {
+          id: 'slide-custom-1',
+          titleBn: 'নতুন ব্যাচ ২০২৭',
+          titleEn: 'IELTS Winter Intake 2027',
+          subtitleBn: 'ডেস্কটপ ও মোবাইল ব্যানার',
+          subtitleEn: 'Responsive Desktop & Mobile Hero Slide',
+          ctaBn: 'ভর্তি হোন',
+          ctaEn: 'Enroll Now',
+          imageUrl: '/assets/slider-ielts.jpg',
+          mobileImageUrl: '/assets/slider-spoken.jpg',
+          targetCategory: 'IELTS',
+          linkUrl: '/ielts',
+          active: true,
+          order: 1,
+        },
+      ],
+    },
+  });
+  assert.equal(carouselRes.status, 200);
+  assert.equal(carouselRes.data.carouselSettings.animationType, 'fade');
+  assert.equal(carouselRes.data.carouselSettings.intervalMs, 6000);
+  assert.equal(carouselRes.data.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
+
+  const bootRes = await apiJson<{
+    settings: {
+      carouselSettings: { animationType: string; intervalMs: number };
+      heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
+    };
+  }>('/api/bootstrap');
+  assert.equal(bootRes.status, 200);
+  assert.equal(bootRes.data.settings.carouselSettings.animationType, 'fade');
+  assert.equal(bootRes.data.settings.heroSliders[0].id, 'slide-custom-1');
+  assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
+});
+
+test('7. Platform Update Center verifies HMAC signatures, blocks tampered manifests, auto-rolls back failures, and supports rollback/restore', async () => {
+  const backupRes = await apiJson<{ backup: { id: string; version: string } }>(
+    '/api/admin/updates/backups',
+    {
+      method: 'POST',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { label: 'Pre-Update Safety Backup' },
+    }
+  );
+  assert.equal(backupRes.status, 201);
+  createdBackupId = backupRes.data.backup.id;
+
+  // Sign valid release v2.1.0
+  const signRes = await apiJson<{
+    manifest: {
+      version: string;
+      changelog: string;
+      payload: Record<string, unknown>;
+      payloadSha256: string;
+      signature: string;
+    };
+  }>('/api/admin/updates/sign-package', {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: {
+      version: '2.1.0',
+      changelog: 'Winter scholarship announcement & ALOM30 promo',
+      payload: {
+        siteSettingsPatch: { featuredCouponCode: 'ALOM30' },
+        couponsToUpsert: [{ id: 'cpn-alom30', code: 'ALOM30', discountPercent: 30, active: true }],
+      },
+      simulateFailure: false,
+    },
+  });
+  assert.equal(signRes.status, 200);
+
+  // Tamper changelog -> verification and apply must reject!
+  const tampered = {
+    ...signRes.data.manifest,
+    changelog: 'Tampered unauthorized script',
+  };
+  const verifyTampered = await apiJson('/api/admin/updates/verify', {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: tampered,
+  });
+  assert.equal(verifyTampered.status, 400);
+
+  const applyTampered = await apiJson('/api/admin/updates/apply', {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: tampered,
+  });
+  assert.equal(applyTampered.status, 403);
+
+  // Sign simulated failure v2.0.5 -> executes auto-rollback leaving version 2.0.0 intact
+  const failSign = await apiJson<{ manifest: Record<string, unknown> }>(
+    '/api/admin/updates/sign-package',
+    {
+      method: 'POST',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        version: '2.0.5',
+        changelog: 'Simulated failed patch',
+        payload: { siteSettingsPatch: { featuredCouponCode: 'BROKEN99' } },
+        simulateFailure: true,
+      },
+    }
+  );
+  const failApply = await apiJson<{ status: string }>('/api/admin/updates/apply', {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: failSign.data.manifest,
+  });
+  assert.equal(failApply.status, 500);
+
+  const statusAfterFail = await apiJson<{ currentVersion: string }>('/api/admin/updates/status', {
+    token: adminToken,
+    pinToken: adminPinToken,
+  });
+  assert.equal(statusAfterFail.data.currentVersion, '2.0.0');
+
+  // Apply valid v2.1.0 update
+  const applyValid = await apiJson<{ releaseId: string; status: string; version: string }>(
+    '/api/admin/updates/apply',
+    {
+      method: 'POST',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: signRes.data.manifest,
+    }
+  );
+  assert.equal(applyValid.status, 201);
+  assert.equal(applyValid.data.status, 'applied');
+  appliedReleaseId = applyValid.data.releaseId;
+
+  const statusAfterValid = await apiJson<{ currentVersion: string }>('/api/admin/updates/status', {
+    token: adminToken,
+    pinToken: adminPinToken,
+  });
+  assert.equal(statusAfterValid.data.currentVersion, '2.1.0');
+
+  // 1-click Rollback back to 2.0.0
+  const rollbackRes = await apiJson<{ rolledBack: boolean; restoredVersion: string }>(
+    `/api/admin/updates/${appliedReleaseId}/rollback`,
+    {
+      method: 'POST',
+      token: adminToken,
+      pinToken: adminPinToken,
+    }
+  );
+  assert.equal(rollbackRes.status, 200);
+  assert.equal(rollbackRes.data.rolledBack, true);
+
+  const statusAfterRollback = await apiJson<{ currentVersion: string }>('/api/admin/updates/status', {
+    token: adminToken,
+    pinToken: adminPinToken,
+  });
+  assert.equal(statusAfterRollback.data.currentVersion, '2.0.0');
+
+  // Explicit backup snapshot restore
+  const restoreRes = await apiJson<{ restored: boolean }>(`/api/admin/updates/backups/${createdBackupId}/restore`, {
+    method: 'POST',
+    token: adminToken,
+    pinToken: adminPinToken,
+  });
+  assert.equal(restoreRes.status, 200);
+  assert.equal(restoreRes.data.restored, true);
+});
+
+test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attempts', async () => {
+  // Promote an isolated admin user so we can test 429 rate limiting without affecting primary super_admin
+  const regAdmin2 = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: {
+      displayName: 'Second Admin',
+      email: 'sec.admin@alomsenglishcenter.com',
+      password: 'AdminTwoPass!2026',
+    },
+  });
+  const secUid = regAdmin2.data.user.uid;
+
+  await apiJson(`/api/admin/users/${secUid}/role`, {
+    method: 'PATCH',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: { role: 'admin', active: true },
+  });
+
+  const loginAdmin2 = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email: 'sec.admin@alomsenglishcenter.com',
+      password: 'AdminTwoPass!2026',
+    },
+  });
+  const admin2Token = loginAdmin2.data.token;
+
+  for (let i = 0; i < 5; i += 1) {
+    const attempt = await apiJson('/api/admin/verify-pin', {
+      method: 'POST',
+      token: admin2Token,
+      body: { pin: '999999' },
+    });
+    assert.equal(attempt.status, 403);
+  }
+
+  const locked = await apiJson('/api/admin/verify-pin', {
+    method: 'POST',
+    token: admin2Token,
+    body: { pin: '492817' },
+  });
+  assert.equal(locked.status, 429);
+  assert.ok(studentUid.length > 0);
+});

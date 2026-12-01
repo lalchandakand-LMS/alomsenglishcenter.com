@@ -1,0 +1,1408 @@
+import { useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  Building2,
+  Eye,
+  EyeOff,
+  Globe,
+  Image as ImageIcon,
+  Palette,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { apiClient } from '../lib/apiClient';
+import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
+import type {
+  CampusItem,
+  CarouselAnimationType,
+  HeroSliderItem,
+  SiteSettings,
+} from '../types/lms';
+import {
+  COURSE_CATEGORIES,
+  normalizeHexColor,
+  reorderCarouselSlides,
+} from '../utils/lmsLogic';
+import { ImagePickerField } from './ImagePickerField';
+import { usePortalTheme } from './PortalWorkspaceShell';
+import type { AppLanguage } from '../i18n/translations';
+
+interface AdminWebsiteCmsTabProps {
+  draft: SiteSettings;
+  setDraft: Dispatch<SetStateAction<SiteSettings>>;
+  mode: 'cms' | 'colors';
+  onSaveSettings: (override?: SiteSettings) => Promise<void>;
+  saving: boolean;
+  lang: AppLanguage;
+}
+
+type CmsSubTab = 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
+
+const THEME_PRESETS: Array<{
+  label: string;
+  colors: Partial<NonNullable<SiteSettings['themeColors']>>;
+}> = [
+  {
+    label: 'Emerald Starlight (Default)',
+    colors: {
+      primaryAccent: '#1CAB55',
+      bannerFrom: '#064E3B',
+      bannerVia: '#047857',
+      heroGlowColor: '#DC2626',
+      pageBg: '#000000',
+      centersGlow: '#10B981',
+      catalogGlow: '#059669',
+      onlineAccent: '#38BDF8',
+      offlineAccent: '#38BDF8',
+      spotlightColor: '#1CAB55',
+    },
+  },
+  {
+    label: 'Royal Indigo Studio',
+    colors: {
+      primaryAccent: '#6366F1',
+      bannerFrom: '#1E1B4B',
+      bannerVia: '#312E81',
+      heroGlowColor: '#8B5CF6',
+      pageBg: '#030712',
+      centersGlow: '#6366F1',
+      catalogGlow: '#4F46E5',
+      onlineAccent: '#60A5FA',
+      offlineAccent: '#A78BFA',
+      spotlightColor: '#6366F1',
+    },
+  },
+  {
+    label: 'Amber & Crimson Academy',
+    colors: {
+      primaryAccent: '#EA580C',
+      bannerFrom: '#450A0A',
+      bannerVia: '#991B1B',
+      heroGlowColor: '#F59E0B',
+      pageBg: '#050509',
+      centersGlow: '#EF4444',
+      catalogGlow: '#F97316',
+      onlineAccent: '#FBBF24',
+      offlineAccent: '#FB7185',
+      spotlightColor: '#F97316',
+    },
+  },
+];
+
+export function AdminWebsiteCmsTab({
+  draft,
+  setDraft,
+  mode,
+  onSaveSettings,
+  saving,
+  lang,
+}: AdminWebsiteCmsTabProps) {
+  const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
+  const [carouselSaving, setCarouselSaving] = useState(false);
+  const [carouselNotice, setCarouselNotice] = useState<string | null>(null);
+
+  const slides = [...(draft.heroSliders || [])].sort((a, b) => a.order - b.order);
+  const carouselCfg = {
+    ...SEED_SITE_SETTINGS.carouselSettings,
+    ...(draft.carouselSettings || {}),
+  };
+  const theme = {
+    ...SEED_SITE_SETTINGS.themeColors!,
+    ...(draft.themeColors || {}),
+  };
+  const seo = {
+    ...SEED_SITE_SETTINGS.seoMeta!,
+    ...(draft.seoMeta || {}),
+  };
+  const sec = {
+    ...SEED_SITE_SETTINGS.securitySettings!,
+    ...(draft.securitySettings || {}),
+  };
+  const stats = {
+    ...SEED_SITE_SETTINGS.statsCounters!,
+    ...(draft.statsCounters || {}),
+  };
+
+  const updateSlide = (id: string, patch: Partial<HeroSliderItem>) => {
+    setDraft((prev) => ({
+      ...prev,
+      heroSliders: (prev.heroSliders || []).map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+  };
+
+  const addSlide = () => {
+    const newSlide: HeroSliderItem = {
+      id: `slide-${Date.now()}`,
+      badgeBn: 'নতুন অফার / ব্যাচ',
+      badgeEn: 'NEW COHORT OPEN',
+      titleBn: 'নতুন লাইভ ব্যাচ ও স্মার্ট ক্যাম্পাস প্রোগ্রাম',
+      titleEn: 'New Live Cohort & Smart Campus Program',
+      subtitleBn: 'অভিজ্ঞ মেন্টরদের সাথে লাইভ ক্লাস, নোটস ও মক টেস্ট।',
+      subtitleEn: 'Interactive live sessions, study sheets, and timed mock exams.',
+      ctaBn: 'এখন দেখুন',
+      ctaEn: 'Explore Now',
+      linkUrl: '/?view=landing-english',
+      imageUrl: '/src/assets/images/slider_online_batch_studio_1796016673104.jpg',
+      mobileImageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
+      targetCategory: 'IELTS',
+      active: true,
+      order: slides.length + 1,
+    };
+    setDraft((prev) => ({
+      ...prev,
+      heroSliders: [...(prev.heroSliders || []), newSlide],
+    }));
+  };
+
+  const removeSlide = (id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      heroSliders: (prev.heroSliders || [])
+        .filter((s) => s.id !== id)
+        .map((s, idx) => ({ ...s, order: idx + 1 })),
+    }));
+  };
+
+  const moveSlide = (id: string, dir: 'up' | 'down') => {
+    setDraft((prev) => ({
+      ...prev,
+      heroSliders: reorderCarouselSlides(prev.heroSliders || [], id, dir),
+    }));
+  };
+
+  const handleSaveCarouselOnly = async () => {
+    setCarouselSaving(true);
+    setCarouselNotice(null);
+    try {
+      const saved = await apiClient.saveCarouselConfig({
+        heroSliders: slides,
+        carouselSettings: carouselCfg,
+      });
+      setDraft((prev) => ({
+        ...prev,
+        heroSliders: saved.heroSliders,
+        carouselSettings: saved.carouselSettings,
+      }));
+      setCarouselNotice(
+        lang === 'bn'
+          ? 'ক্যারোসেল স্লাইড, মোবাইল/ডেস্কটপ ছবি ও অ্যানিমেশন সেটিংস সেভ হয়েছে!'
+          : 'Carousel slides, desktop/mobile images, and animation settings saved!'
+      );
+    } catch (err) {
+      setCarouselNotice(err instanceof Error ? err.message : 'Unable to save carousel.');
+    } finally {
+      setCarouselSaving(false);
+    }
+  };
+
+  if (mode === 'colors') {
+    const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
+      { key: 'primaryAccent', label: 'Primary Brand Accent' },
+      { key: 'bannerFrom', label: 'Top Banner Start' },
+      { key: 'bannerVia', label: 'Top Banner Mid' },
+      { key: 'heroGlowColor', label: 'Hero Starlight Glow' },
+      { key: 'pageBg', label: 'Main Canvas Background' },
+      { key: 'centersBg', label: 'Campuses Card Background' },
+      { key: 'centersGlow', label: 'Campuses Spotlight Glow' },
+      { key: 'catalogBg', label: 'Course Catalog Surface' },
+      { key: 'catalogGlow', label: 'Catalog Spotlight Glow' },
+      { key: 'onlineSectionBg', label: 'Online Section Surface' },
+      { key: 'onlineAccent', label: 'Online Section Accent' },
+      { key: 'offlineSectionBg', label: 'Offline Section Surface' },
+      { key: 'offlineAccent', label: 'Offline Section Accent' },
+      { key: 'footerBg', label: 'Footer Background' },
+      { key: 'navbarBg', label: 'Navbar Background' },
+      { key: 'navbarText', label: 'Navbar Text Color' },
+      { key: 'spotlightColor', label: 'Hover Spotlight Color' },
+    ];
+
+    return (
+      <div className="space-y-6" data-testid="admin-colors-studio">
+        <div className={`rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 ${panelCls}`}>
+          <div>
+            <h2 className="text-lg font-extrabold inline-flex items-center gap-2">
+              <Palette className="w-5 h-5 text-amber-400" />
+              <span>Theme Colors, Spotlight &amp; Motion Studio</span>
+            </h2>
+            <p className={`text-xs mt-1 ${mutedText}`}>
+              Customize live cosmic gradients, spotlight hover glow, and section surface colors.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void onSaveSettings()}
+            className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Saving...' : 'Save Theme Settings'}</span>
+          </button>
+        </div>
+
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+            Quick Palette Presets
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    themeColors: {
+                      ...theme,
+                      ...preset.colors,
+                    },
+                  }))
+                }
+                className={`px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${subPanelCls} hover:border-emerald-400/50`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            {colorKeys.map(({ key, label }) => {
+              const val = normalizeHexColor(String(theme[key] || '#1CAB55'), '#1CAB55');
+              return (
+                <div key={String(key)} className={`rounded-xl border p-3 text-xs ${subPanelCls}`}>
+                  <label className="block font-semibold mb-2">{label}</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={val}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          themeColors: {
+                            ...theme,
+                            [key]: e.target.value.toUpperCase(),
+                          },
+                        }))
+                      }
+                      className="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0"
+                    />
+                    <input
+                      value={val}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          themeColors: {
+                            ...theme,
+                            [key]: e.target.value,
+                          },
+                        }))
+                      }
+                      className={`flex-1 h-9 px-2.5 rounded-lg border font-mono uppercase ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/10 text-xs">
+            {(
+              [
+                { key: 'spotlightEnabled', label: 'Cursor Spotlight Hover Glow' },
+                { key: 'animationsEnabled', label: 'Cosmic Starfield & Motion' },
+                { key: 'colorfulBorderEnabled', label: 'Colorful Card Borders' },
+                { key: 'heroLightSweepEnabled', label: 'Hero Card Light Sweep' },
+              ] as const
+            ).map((toggle) => (
+              <label
+                key={toggle.key}
+                className={`flex items-center justify-between gap-2 p-3 rounded-xl border cursor-pointer ${subPanelCls}`}
+              >
+                <span className="font-semibold">{toggle.label}</span>
+                <input
+                  type="checkbox"
+                  checked={theme[toggle.key] !== false}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      themeColors: {
+                        ...theme,
+                        [toggle.key]: e.target.checked,
+                      },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="admin-website-cms">
+      <div className={`rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${panelCls}`}>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
+              { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
+              { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
+              { id: 'catalog_faculty', label: 'Categories, Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
+              { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setCmsTab(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                cmsTab === t.id
+                  ? 'bg-[#1CAB55] text-white shadow'
+                  : `${subPanelCls} hover:border-emerald-400/40`
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          disabled={saving}
+          data-testid="save-all-cms-btn"
+          onClick={() => void onSaveSettings()}
+          className="px-4 py-2 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <Save className="w-4 h-4" />
+          <span>{saving ? 'Saving CMS...' : 'Publish All CMS Changes'}</span>
+        </button>
+      </div>
+
+      {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
+      {cmsTab === 'carousel' && (
+        <div className="space-y-6" data-testid="admin-carousel-manager">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold">
+                  Carousel Animation &amp; Responsive Slider Manager
+                </h3>
+                <p className={`text-xs mt-0.5 ${mutedText}`}>
+                  Upload dedicated Desktop and Mobile images, configure links, reorder slides, and control transition speed.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={addSlide}
+                  data-testid="add-carousel-slide-btn"
+                  className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Slide</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={carouselSaving}
+                  data-testid="save-carousel-btn"
+                  onClick={() => void handleSaveCarouselOnly()}
+                  className="px-4 py-2 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{carouselSaving ? 'Saving...' : 'Save Carousel & Slides'}</span>
+                </button>
+              </div>
+            </div>
+
+            {carouselNotice && (
+              <p className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-3.5 py-2 text-xs font-bold text-emerald-300">
+                {carouselNotice}
+              </p>
+            )}
+
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+              <div>
+                <label className="block font-semibold mb-1">Animation Style</label>
+                <select
+                  value={carouselCfg.animationType}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      carouselSettings: {
+                        ...carouselCfg,
+                        animationType: e.target.value as CarouselAnimationType,
+                      },
+                    }))
+                  }
+                  className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}
+                >
+                  <option value="coverflow">3D Coverflow</option>
+                  <option value="fade">Smooth Fade</option>
+                  <option value="slide">Horizontal Slide</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Interval (ms)</label>
+                <input
+                  type="number"
+                  min={2000}
+                  max={15000}
+                  step={200}
+                  value={carouselCfg.intervalMs}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      carouselSettings: {
+                        ...carouselCfg,
+                        intervalMs: Number(e.target.value || 4500),
+                      },
+                    }))
+                  }
+                  className={`w-full h-9 px-2.5 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-9">
+                <span className="font-semibold">Autoplay</span>
+                <input
+                  type="checkbox"
+                  checked={carouselCfg.autoplay}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      carouselSettings: { ...carouselCfg, autoplay: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-9">
+                <span className="font-semibold">Show Arrows</span>
+                <input
+                  type="checkbox"
+                  checked={carouselCfg.showArrows}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      carouselSettings: { ...carouselCfg, showArrows: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-9">
+                <span className="font-semibold">Show Dots</span>
+                <input
+                  type="checkbox"
+                  checked={carouselCfg.showDots}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      carouselSettings: { ...carouselCfg, showDots: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {slides.map((slide, idx) => (
+              <div key={slide.id} className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold font-mono flex items-center justify-center">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-sm font-bold">{slide.titleEn || slide.titleBn}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        slide.active
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-slate-500/20 text-slate-400'
+                      }`}
+                    >
+                      {slide.active ? 'Active' : 'Disabled'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveSlide(slide.id, 'up')}
+                      aria-label="Move slide up"
+                      className="p-1.5 rounded-lg border border-white/10 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === slides.length - 1}
+                      onClick={() => moveSlide(slide.id, 'down')}
+                      aria-label="Move slide down"
+                      className="p-1.5 rounded-lg border border-white/10 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSlide(slide.id, { active: !slide.active })}
+                      className="px-2.5 py-1.5 rounded-lg border border-white/10 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {slide.active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      <span>{slide.active ? 'Disable' : 'Enable'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeSlide(slide.id)}
+                      aria-label="Delete slide"
+                      className="p-1.5 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500 hover:text-white cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <ImagePickerField
+                    label="Desktop Banner Image (16:9)"
+                    value={slide.imageUrl}
+                    onChange={(url) => updateSlide(slide.id, { imageUrl: url })}
+                    isDark={isDark}
+                    folder="carousel"
+                  />
+                  <ImagePickerField
+                    label="Mobile Banner Image (Optional Portrait/Compact)"
+                    value={slide.mobileImageUrl || ''}
+                    onChange={(url) => updateSlide(slide.id, { mobileImageUrl: url })}
+                    isDark={isDark}
+                    folder="carousel"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">Heading (EN)</label>
+                    <input
+                      value={slide.titleEn}
+                      onChange={(e) => updateSlide(slide.id, { titleEn: e.target.value })}
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Heading (BN)</label>
+                    <input
+                      value={slide.titleBn}
+                      onChange={(e) => updateSlide(slide.id, { titleBn: e.target.value })}
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Badge (EN / BN)</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        value={slide.badgeEn}
+                        onChange={(e) => updateSlide(slide.id, { badgeEn: e.target.value })}
+                        placeholder="EN"
+                        className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                      />
+                      <input
+                        value={slide.badgeBn}
+                        onChange={(e) => updateSlide(slide.id, { badgeBn: e.target.value })}
+                        placeholder="BN"
+                        className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Subtitle (EN)</label>
+                    <input
+                      value={slide.subtitleEn}
+                      onChange={(e) => updateSlide(slide.id, { subtitleEn: e.target.value })}
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Subtitle (BN)</label>
+                    <input
+                      value={slide.subtitleBn}
+                      onChange={(e) => updateSlide(slide.id, { subtitleBn: e.target.value })}
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Button Text (EN / BN)</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        value={slide.ctaEn}
+                        onChange={(e) => updateSlide(slide.id, { ctaEn: e.target.value })}
+                        className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                      />
+                      <input
+                        value={slide.ctaBn}
+                        onChange={(e) => updateSlide(slide.id, { ctaBn: e.target.value })}
+                        className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                      />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold mb-1">
+                      Destination Link URL (e.g. /?view=landing-hsc or https://...)
+                    </label>
+                    <input
+                      value={slide.linkUrl || ''}
+                      onChange={(e) => updateSlide(slide.id, { linkUrl: e.target.value })}
+                      placeholder="/?view=landing-english"
+                      className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Target Category Fallback</label>
+                    <select
+                      value={slide.targetCategory}
+                      onChange={(e) => updateSlide(slide.id, { targetCategory: e.target.value })}
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    >
+                      {[...COURSE_CATEGORIES, 'Admission', 'Job Preparation', 'Book Store'].map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 2: HERO, ANNOUNCEMENT STRIP & COUNTERS */}
+      {cmsTab === 'hero' && (
+        <div className={`rounded-2xl p-6 space-y-5 text-xs ${panelCls}`}>
+          <h3 className="text-base font-extrabold">Brand Identity, Announcement Bar &amp; Hero Copy</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Brand Name</label>
+              <input
+                value={draft.brandName}
+                onChange={(e) => setDraft({ ...draft, brandName: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Hotline</label>
+              <input
+                value={draft.hotline}
+                onChange={(e) => setDraft({ ...draft, hotline: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Support Email</label>
+              <input
+                value={draft.supportEmail}
+                onChange={(e) => setDraft({ ...draft, supportEmail: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+          </div>
+
+          <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
+            <div className="flex items-center justify-between">
+              <span className="font-bold">Top Promotional Strip</span>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={draft.announcementActive}
+                  onChange={(e) => setDraft({ ...draft, announcementActive: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-500"
+                />
+                <span>Active</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Banner Text (EN)</label>
+                <input
+                  value={draft.announcementText}
+                  onChange={(e) => setDraft({ ...draft, announcementText: e.target.value })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Banner Text (BN)</label>
+                <input
+                  value={draft.announcementTextBn || ''}
+                  onChange={(e) => setDraft({ ...draft, announcementTextBn: e.target.value })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Featured Promo Code</label>
+                <input
+                  value={draft.featuredCouponCode || ''}
+                  onChange={(e) =>
+                    setDraft({ ...draft, featuredCouponCode: e.target.value.toUpperCase() })
+                  }
+                  className={`w-full h-9 px-3 rounded-lg border font-mono uppercase ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Banner CTA (EN / BN)</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    value={draft.announcementCta}
+                    onChange={(e) => setDraft({ ...draft, announcementCta: e.target.value })}
+                    className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                  />
+                  <input
+                    value={draft.announcementCtaBn || ''}
+                    onChange={(e) => setDraft({ ...draft, announcementCtaBn: e.target.value })}
+                    className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Hero Headline (EN)</label>
+              <input
+                value={draft.heroHeadline}
+                onChange={(e) => setDraft({ ...draft, heroHeadline: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Hero Headline (BN)</label>
+              <input
+                value={draft.heroHeadlineBn || ''}
+                onChange={(e) => setDraft({ ...draft, heroHeadlineBn: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Hero Subheadline (EN)</label>
+              <textarea
+                rows={2}
+                value={draft.heroSubheadline}
+                onChange={(e) => setDraft({ ...draft, heroSubheadline: e.target.value })}
+                className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Hero Subheadline (BN)</label>
+              <textarea
+                rows={2}
+                value={draft.heroSubheadlineBn || ''}
+                onChange={(e) => setDraft({ ...draft, heroSubheadlineBn: e.target.value })}
+                className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+              />
+            </div>
+          </div>
+
+          <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
+            <p className="font-bold">Impact Counter Metrics</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Active Learners</label>
+                <input
+                  type="number"
+                  value={stats.activeLearners}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      statsCounters: { ...stats, activeLearners: Number(e.target.value || 0) },
+                    })
+                  }
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Rating Score</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  max={5}
+                  value={stats.ratingScore}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      statsCounters: { ...stats, ratingScore: Number(e.target.value || 4.9) },
+                    })
+                  }
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Success Rate %</label>
+                <input
+                  type="number"
+                  max={100}
+                  value={stats.successRatePercent}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      statsCounters: { ...stats, successRatePercent: Number(e.target.value || 96) },
+                    })
+                  }
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Campus Branches</label>
+                <input
+                  type="number"
+                  value={stats.campusBranches}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      statsCounters: { ...stats, campusBranches: Number(e.target.value || 4) },
+                    })
+                  }
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 3: CAMPUSES & GLOBAL NOTICES */}
+      {cmsTab === 'campuses' && (
+        <div className="space-y-6 text-xs">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Campus Branches</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: CampusItem = {
+                    id: `camp-${Date.now()}`,
+                    nameBn: 'নতুন ক্যাম্পাস',
+                    nameEn: 'New Campus Branch',
+                    addressBn: 'ঢাকা, বাংলাদেশ',
+                    addressEn: 'Dhaka, Bangladesh',
+                    city: 'Dhaka',
+                    phone: '+8801711000000',
+                    active: true,
+                    suspended: false,
+                  };
+                  setDraft({ ...draft, campuses: [...(draft.campuses || []), next] });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Branch</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(draft.campuses || []).map((c) => (
+                <div key={c.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">{c.nameEn}</span>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={c.active !== false && !c.suspended}
+                          onChange={(e) =>
+                            setDraft({
+                              ...draft,
+                              campuses: (draft.campuses || []).map((item) =>
+                                item.id === c.id
+                                  ? { ...item, active: e.target.checked, suspended: !e.target.checked }
+                                  : item
+                              ),
+                            })
+                          }
+                          className="accent-emerald-500"
+                        />
+                        <span>Active</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            campuses: (draft.campuses || []).filter((item) => item.id !== c.id),
+                          })
+                        }
+                        className="text-rose-400 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={c.nameEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          campuses: (draft.campuses || []).map((item) =>
+                            item.id === c.id ? { ...item, nameEn: e.target.value } : item
+                          ),
+                        })
+                      }
+                      placeholder="Name EN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={c.nameBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          campuses: (draft.campuses || []).map((item) =>
+                            item.id === c.id ? { ...item, nameBn: e.target.value } : item
+                          ),
+                        })
+                      }
+                      placeholder="Name BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={c.addressEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          campuses: (draft.campuses || []).map((item) =>
+                            item.id === c.id ? { ...item, addressEn: e.target.value } : item
+                          ),
+                        })
+                      }
+                      placeholder="Address EN"
+                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">Global Notices &amp; Announcements</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    notices: [
+                      {
+                        id: `not-${Date.now()}`,
+                        branchName: 'All Campuses',
+                        titleBn: 'নতুন ব্যাচ নোটিশ',
+                        titleEn: 'New Batch Announcement',
+                        bodyBn: 'বিস্তারিত নোটিশ লিখুন...',
+                        bodyEn: 'Enter notice details...',
+                        dateLabel: new Date().toLocaleDateString('en-GB', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        }),
+                        pinned: false,
+                        active: true,
+                      },
+                      ...(draft.notices || []),
+                    ],
+                  })
+                }
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Notice</span>
+              </button>
+            </div>
+            <div className="space-y-3">
+              {(draft.notices || []).map((n) => (
+                <div key={n.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      value={n.titleEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).map((x) =>
+                            x.id === n.id ? { ...x, titleEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      className={`flex-1 h-8 px-2.5 rounded border font-bold ${inputCls}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).filter((x) => x.id !== n.id),
+                        })
+                      }
+                      className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={n.titleBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).map((x) =>
+                            x.id === n.id ? { ...x, titleBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Notice Title BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={n.branchName || ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).map((x) =>
+                            x.id === n.id ? { ...x, branchName: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Branch Name"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={n.bodyEn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).map((x) =>
+                            x.id === n.id ? { ...x, bodyEn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Body EN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={n.bodyBn}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          notices: (draft.notices || []).map((x) =>
+                            x.id === n.id ? { ...x, bodyBn: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Body BN"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 4: CATEGORIES, FACULTY & FAQ */}
+      {cmsTab === 'catalog_faculty' && (
+        <div className="space-y-6 text-xs">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(draft.teachers || []).map((t) => (
+                <div key={t.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={t.name}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          teachers: (draft.teachers || []).map((x) =>
+                            x.id === t.id ? { ...x, name: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Teacher Name"
+                      className={`h-8 px-2.5 rounded border font-bold ${inputCls}`}
+                    />
+                    <input
+                      value={t.specialty}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          teachers: (draft.teachers || []).map((x) =>
+                            x.id === t.id ? { ...x, specialty: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Specialty"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={t.title}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          teachers: (draft.teachers || []).map((x) =>
+                            x.id === t.id ? { ...x, title: e.target.value } : x
+                          ),
+                        })
+                      }
+                      placeholder="Designation / Bio"
+                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
+                    />
+                  </div>
+                  <ImagePickerField
+                    label="Instructor Portrait"
+                    value={t.imageUrl}
+                    onChange={(url) =>
+                      setDraft({
+                        ...draft,
+                        teachers: (draft.teachers || []).map((x) =>
+                          x.id === t.id ? { ...x, imageUrl: url } : x
+                        ),
+                      })
+                    }
+                    isDark={isDark}
+                    folder="faculty"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">FAQ Accordion Items</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    faqItems: [
+                      ...(draft.faqItems || []),
+                      {
+                        id: `faq-${Date.now()}`,
+                        questionBn: 'নতুন প্রশ্ন?',
+                        questionEn: 'New frequently asked question?',
+                        answerBn: 'উত্তর লিখুন...',
+                        answerEn: 'Write answer...',
+                        active: true,
+                        order: (draft.faqItems || []).length + 1,
+                      },
+                    ],
+                  })
+                }
+                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add FAQ</span>
+              </button>
+            </div>
+            {(draft.faqItems || []).map((faq) => (
+              <div key={faq.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                <div className="flex gap-2">
+                  <input
+                    value={faq.questionEn}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        faqItems: (draft.faqItems || []).map((x) =>
+                          x.id === faq.id ? { ...x, questionEn: e.target.value } : x
+                        ),
+                      })
+                    }
+                    className={`flex-1 h-8 px-2.5 rounded border font-bold ${inputCls}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        faqItems: (draft.faqItems || []).filter((x) => x.id !== faq.id),
+                      })
+                    }
+                    className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <input
+                  value={faq.questionBn}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      faqItems: (draft.faqItems || []).map((x) =>
+                        x.id === faq.id ? { ...x, questionBn: e.target.value } : x
+                      ),
+                    })
+                  }
+                  placeholder="Question BN"
+                  className={`w-full h-8 px-2.5 rounded border ${inputCls}`}
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={faq.answerEn}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        faqItems: (draft.faqItems || []).map((x) =>
+                          x.id === faq.id ? { ...x, answerEn: e.target.value } : x
+                        ),
+                      })
+                    }
+                    placeholder="Answer EN"
+                    className={`h-8 px-2.5 rounded border ${inputCls}`}
+                  />
+                  <input
+                    value={faq.answerBn}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        faqItems: (draft.faqItems || []).map((x) =>
+                          x.id === faq.id ? { ...x, answerBn: e.target.value } : x
+                        ),
+                      })
+                    }
+                    placeholder="Answer BN"
+                    className={`h-8 px-2.5 rounded border ${inputCls}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 5: SEO, PIXELS, LOGOS & SECURITY */}
+      {cmsTab === 'seo_security' && (
+        <div className="space-y-6 text-xs">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <h3 className="text-base font-extrabold">Logos, Favicon &amp; OpenGraph SEO</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <ImagePickerField
+                label="Site Logo Image"
+                value={seo.logoUrl}
+                onChange={(url) => setDraft({ ...draft, logoUrl: url, seoMeta: { ...seo, logoUrl: url } })}
+                isDark={isDark}
+                compactIconMode
+                folder="branding"
+              />
+              <ImagePickerField
+                label="Favicon / OG Share Card"
+                value={seo.ogImageUrl}
+                onChange={(url) =>
+                  setDraft({ ...draft, seoMeta: { ...seo, ogImageUrl: url, faviconUrl: url } })
+                }
+                isDark={isDark}
+                compactIconMode
+                folder="branding"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">HTML Meta Title</label>
+                <input
+                  value={seo.siteTitle}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, siteTitle: e.target.value } })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">HTTPS Asset CDN Base URL (optional)</label>
+                <input
+                  value={seo.cdnBaseUrl}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, cdnBaseUrl: e.target.value } })}
+                  placeholder="https://cdn.alomsenglishcenter.com"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Meta Description</label>
+                <textarea
+                  rows={2}
+                  value={seo.metaDescription}
+                  onChange={(e) =>
+                    setDraft({ ...draft, seoMeta: { ...seo, metaDescription: e.target.value } })
+                  }
+                  className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Google Analytics 4 ID (G-XXXXXXXX)</label>
+                <input
+                  value={seo.gaMeasurementId}
+                  onChange={(e) =>
+                    setDraft({ ...draft, seoMeta: { ...seo, gaMeasurementId: e.target.value } })
+                  }
+                  placeholder="G-XXXXXXXXXX"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Meta / Facebook Pixel ID</label>
+                <input
+                  value={seo.fbPixelId}
+                  onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, fbPixelId: e.target.value } })}
+                  placeholder="123456789012345"
+                  className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-base font-extrabold">Admin Access &amp; PIN Enforcement</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${subPanelCls}`}>
+                <span className="font-semibold">Require Admin Security PIN for Control Center</span>
+                <input
+                  type="checkbox"
+                  checked={sec.requirePinAndOtp}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      securitySettings: { ...sec, requirePinAndOtp: e.target.checked },
+                    })
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+              <label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${subPanelCls}`}>
+                <span className="font-semibold">Hide Public Admin Link for Non-Admins</span>
+                <input
+                  type="checkbox"
+                  checked={sec.hideAdminNavLink}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      securitySettings: { ...sec, hideAdminNavLink: e.target.checked },
+                    })
+                  }
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectDir = path.resolve(__dirname, '..');
+const outZip = path.resolve(projectDir, '..', 'aloms-english-center-lms.zip');
+
+const pythonScript = `
+import os, zipfile
+
+src_dir = ${JSON.stringify(projectDir)}
+out_zip = ${JSON.stringify(outZip)}
+skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server'}
+skip_files = {'.env'}
+
+with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
+    for root, dirs, files in os.walk(src_dir):
+        dirs[:] = [d for d in dirs if d not in skip_dirs]
+        rel_root = os.path.relpath(root, src_dir)
+        for fname in files:
+            if fname in skip_files or fname.endswith('.sqlite') or fname.endswith('.sqlite-wal') or fname.endswith('.sqlite-shm'):
+                continue
+            if fname.startswith('.session_secret') or fname.startswith('.update_signing_secret'):
+                continue
+            if rel_root.startswith('storage') and ('backups' in rel_root or 'uploads' in rel_root):
+                if fname != '.gitkeep':
+                    continue
+            full_path = os.path.join(root, fname)
+            arcname = os.path.join('aloms-english-center-lms', rel_root, fname) if rel_root != '.' else os.path.join('aloms-english-center-lms', fname)
+            zf.write(full_path, arcname)
+print(f"Packaged cleanly to {out_zip} ({os.path.getsize(out_zip)} bytes)")
+`;
+
+if (fs.existsSync(outZip)) {
+  fs.unlinkSync(outZip);
+}
+
+const proc = spawnSync('python3', ['-c', pythonScript], { stdio: 'inherit' });
+if (proc.status !== 0) {
+  process.exit(proc.status ?? 1);
+}

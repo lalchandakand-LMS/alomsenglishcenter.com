@@ -1,0 +1,525 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  ArrowRight,
+  Bell,
+  CheckCheck,
+  ChevronDown,
+  GraduationCap,
+  Maximize2,
+  Minimize2,
+  Moon,
+  RefreshCw,
+  Search,
+  Sun,
+} from 'lucide-react';
+import type { AppNotification, AppView, UserRole } from '../types/lms';
+import { countUnreadNotifications, isSafeImageSrc } from '../utils/lmsLogic';
+import { CURRENT_APP_VERSION, usePWAInstall } from '../hooks/usePWAInstall';
+import type { AppLanguage } from '../i18n/translations';
+
+export interface PortalThemeTokens {
+  isDark: boolean;
+  panelCls: string;
+  subPanelCls: string;
+  inputCls: string;
+  mutedText: string;
+  heroBannerCls: string;
+  heroSubCls: string;
+}
+
+const PortalThemeContext = createContext<PortalThemeTokens>({
+  isDark: true,
+  panelCls: 'bg-[#0A1124] border border-white/10 text-slate-100',
+  subPanelCls: 'bg-[#0F172E] border border-white/10 text-slate-100',
+  inputCls: 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400',
+  mutedText: 'text-slate-400',
+  heroBannerCls: 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white',
+  heroSubCls: 'text-slate-300',
+});
+
+export function usePortalTheme(): PortalThemeTokens {
+  return useContext(PortalThemeContext);
+}
+
+export interface PortalNavGroup {
+  groupLabel: string;
+  items: Array<{
+    id: string;
+    label: string;
+    icon: ReactNode;
+    badge?: number;
+  }>;
+}
+
+interface PortalWorkspaceShellProps {
+  role: UserRole;
+  roleTitle: string;
+  roleSubtitle: string;
+  userDisplayName: string;
+  userAvatarUrl?: string;
+  brandName?: string;
+  logoUrl?: string;
+  lang: AppLanguage;
+  navGroups: PortalNavGroup[];
+  activeTab: string;
+  onSelectTab: (tabId: string) => void;
+  searchQuery?: string;
+  onSearchChange?: (q: string) => void;
+  notifications: AppNotification[];
+  seenNotificationIds: string[];
+  onMarkNotificationSeen: (id: string) => void;
+  onMarkAllNotificationsSeen: () => void;
+  onNavigateView?: (view: AppView) => void;
+  onVisitWebsite: () => void;
+  headerActions?: ReactNode;
+  children: ReactNode;
+}
+
+export function PortalWorkspaceShell({
+  role,
+  roleTitle,
+  roleSubtitle,
+  userDisplayName,
+  userAvatarUrl,
+  brandName = "Alom's English Center",
+  logoUrl = '/aec-logo.png',
+  lang,
+  navGroups,
+  activeTab,
+  onSelectTab,
+  searchQuery = '',
+  onSearchChange,
+  notifications,
+  seenNotificationIds,
+  onMarkNotificationSeen,
+  onMarkAllNotificationsSeen,
+  onNavigateView,
+  onVisitWebsite,
+  headerActions,
+  children,
+}: PortalWorkspaceShellProps) {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('aec_portal_theme') !== 'light';
+    } catch {
+      return true;
+    }
+  });
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const { updateStatus, checkSafeUpdate, applySafeUpdate } = usePWAInstall();
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleTheme = () => {
+    setIsDark((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('aec_portal_theme', next ? 'dark' : 'light');
+      } catch {
+        // ignore storage
+      }
+      return next;
+    });
+  };
+
+  const toggleFullscreen = async () => {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await document.documentElement.requestFullscreen().catch(() => {});
+    }
+  };
+
+  const unreadCount = countUnreadNotifications(notifications, seenNotificationIds);
+  const seenSet = new Set(seenNotificationIds);
+  const safeLogo = logoUrl && isSafeImageSrc(logoUrl) ? logoUrl : '/aec-logo.png';
+  const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
+
+  const shellBg = isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900';
+  const sidebarBg = isDark
+    ? 'bg-[#070B18] border-r border-white/10'
+    : 'bg-white border-r border-slate-200';
+  const topbarBg = isDark
+    ? 'bg-[#070B18]/95 border-b border-white/10'
+    : 'bg-white/95 border-b border-slate-200';
+  const panelCls = isDark
+    ? 'bg-[#0A1124] border border-white/10 text-slate-100'
+    : 'bg-white border border-slate-200 text-slate-900 shadow-sm';
+  const subPanelCls = isDark
+    ? 'bg-[#0F172E] border border-white/10 text-slate-100'
+    : 'bg-slate-50 border border-slate-200 text-slate-900';
+  const inputCls = isDark
+    ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
+    : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
+  const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
+  const heroBannerCls = isDark
+    ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white'
+    : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
+  const heroSubCls = isDark ? 'text-slate-300' : 'text-slate-600';
+
+  const roleBadgeLabel =
+    role === 'student'
+      ? lang === 'bn'
+        ? 'স্টুডেন্ট'
+        : 'Student'
+      : role === 'teacher'
+        ? lang === 'bn'
+          ? 'শিক্ষক'
+          : 'Teacher'
+        : role === 'guardian'
+          ? lang === 'bn'
+            ? 'অভিভাবক'
+            : 'Guardian'
+          : role === 'branch_manager'
+            ? lang === 'bn'
+              ? 'ব্রাঞ্চ ম্যানেজার'
+              : 'Branch Manager'
+            : role === 'super_admin'
+              ? 'Super Admin'
+              : 'Admin';
+
+  return (
+    <div className={`min-h-screen flex flex-col lg:flex-row ${shellBg}`} data-testid={`portal-shell-${role}`}>
+      <aside className={`w-full lg:w-64 shrink-0 flex flex-col justify-between p-4 ${sidebarBg}`}>
+        <div>
+          <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
+            <img
+              src={safeLogo}
+              alt={brandName}
+              className="w-10 h-10 rounded-full object-cover border border-amber-400/50 bg-white shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold tracking-tight font-display leading-none truncate">
+                {brandName}
+              </p>
+              <span className="inline-block mt-1 px-2 py-0.5 rounded bg-orange-500/20 text-amber-400 text-[10px] font-bold uppercase">
+                {roleBadgeLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {navGroups.map((group) => (
+              <div key={group.groupLabel}>
+                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>
+                  {group.groupLabel}
+                </p>
+                <nav aria-label={group.groupLabel} className="space-y-1">
+                  {group.items.map((item) => {
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onSelectTab(item.id)}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25'
+                            : isDark
+                              ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                              : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          {item.icon}
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {typeof item.badge === 'number' && item.badge > 0 ? (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${
+                              active
+                                ? 'bg-white/25 text-white'
+                                : isDark
+                                  ? 'bg-white/10 text-slate-200'
+                                  : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        ) : (
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 shrink-0 opacity-60 ${active ? 'text-white' : ''}`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 space-y-3">
+          <div
+            className={`rounded-2xl p-4 text-center shadow-lg border ${
+              isDark
+                ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
+                : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
+            }`}
+          >
+            <div
+              className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
+                isDark
+                  ? 'bg-sky-500/20 border-sky-400/30'
+                  : 'bg-sky-100 border-sky-200'
+              }`}
+            >
+              <GraduationCap className={`w-5 h-5 ${isDark ? 'text-sky-300' : 'text-sky-600'}`} />
+            </div>
+            <p className="text-xs font-extrabold">{roleTitle}</p>
+            <p className={`text-[11px] mb-3 truncate ${isDark ? 'text-sky-200/80' : 'text-slate-600'}`}>
+              {roleSubtitle}
+            </p>
+            <button
+              type="button"
+              onClick={onVisitWebsite}
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-slate-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>{lang === 'bn' ? 'ওয়েবসাইট দেখুন' : 'Visit Website'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className={`text-[10px] text-center leading-relaxed ${mutedText}`}>
+            © 2026 {brandName}
+            <br />
+            All Rights Reserved.
+          </p>
+        </div>
+      </aside>
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className={`sticky top-0 z-30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
+          <div className="relative flex-1 max-w-md">
+            <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${mutedText}`} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              placeholder={
+                lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
+              }
+              className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
+                isDark
+                  ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
+                  : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+              }`}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {headerActions}
+
+            <button
+              type="button"
+              onClick={() =>
+                updateStatus === 'update-available' ? void applySafeUpdate() : void checkSafeUpdate()
+              }
+              data-testid="portal-safe-update-btn"
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
+                updateStatus === 'update-available'
+                  ? 'bg-emerald-600 border-emerald-500 text-white'
+                  : isDark
+                    ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
+                    : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
+              }`}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
+              />
+              <span>
+                {updateStatus === 'checking'
+                  ? lang === 'bn'
+                    ? 'চেক হচ্ছে...'
+                    : 'Checking...'
+                  : updateStatus === 'update-available'
+                    ? lang === 'bn'
+                      ? 'নিরাপদ আপডেট দিন'
+                      : 'Apply Safe Update'
+                    : updateStatus === 'up-to-date'
+                      ? lang === 'bn'
+                        ? `আপডেটেড v${CURRENT_APP_VERSION}`
+                        : `Up-to-date v${CURRENT_APP_VERSION}`
+                      : lang === 'bn'
+                        ? 'সেফ আপডেট'
+                        : 'Safe Update'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle Dark or Light Mode"
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
+                isDark
+                  ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
+                  : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
+              }`}
+            >
+              {isDark ? (
+                <Sun className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-indigo-600" />
+              )}
+              <span className="hidden md:inline">{isDark ? 'Light' : 'Dark'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label="Toggle Fullscreen"
+              className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${
+                isDark
+                  ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                  : 'border-slate-200 bg-slate-100 text-slate-700'
+              }`}
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="portal-notif-bell"
+                onClick={() => setNotifOpen((p) => !p)}
+                aria-label="Notifications"
+                className={`relative p-2 rounded-xl border cursor-pointer ${
+                  isDark
+                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                    : 'border-slate-200 bg-slate-100 text-slate-700'
+                }`}
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span
+                    data-testid="portal-notif-badge"
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums"
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div
+                  data-testid="portal-notif-popover"
+                  className={`absolute right-0 mt-2 w-80 rounded-2xl p-3 z-40 border shadow-2xl ${panelCls}`}
+                >
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
+                    <p className="text-xs font-extrabold">
+                      {lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} ({unreadCount})
+                    </p>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        data-testid="portal-mark-all-seen"
+                        onClick={onMarkAllNotificationsSeen}
+                        className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <p className={`text-xs py-4 text-center ${mutedText}`}>
+                      {lang === 'bn' ? 'কোনো নোটিফিকেশন নেই।' : 'No notifications right now.'}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                      {notifications.map((n) => {
+                        const isSeen = seenSet.has(n.id);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              onMarkNotificationSeen(n.id);
+                              if (n.targetView && onNavigateView) {
+                                onNavigateView(n.targetView);
+                                setNotifOpen(false);
+                              }
+                            }}
+                            className={`w-full text-left p-2.5 rounded-xl text-[11px] border cursor-pointer ${
+                              isSeen
+                                ? `${subPanelCls} opacity-65`
+                                : isDark
+                                  ? 'bg-emerald-500/10 border-emerald-400/35'
+                                  : 'bg-emerald-50 border-emerald-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold truncate">{n.title}</span>
+                              {!isSeen && (
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                              )}
+                            </div>
+                            <p className={`mt-0.5 line-clamp-2 ${mutedText}`}>{n.message}</p>
+                            <p className="mt-1 text-[10px] font-mono text-amber-400">
+                              {n.createdAtLabel}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pl-1">
+              {safeAvatar ? (
+                <img
+                  src={safeAvatar}
+                  alt={userDisplayName}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="hidden xl:block leading-tight max-w-[130px]">
+                <p className="text-xs font-bold truncate">{userDisplayName}</p>
+                <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 space-y-6">
+          <PortalThemeContext.Provider
+            value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
+          >
+            <div className={isDark ? 'text-slate-100' : 'text-slate-900'}>{children}</div>
+          </PortalThemeContext.Provider>
+        </main>
+
+        <footer
+          className={`px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+            isDark
+              ? 'bg-[#060A17] border-white/10 text-slate-400'
+              : 'bg-white border-slate-200 text-slate-500'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              System Online
+            </span>
+            <span>|</span>
+            <span>Version: v{CURRENT_APP_VERSION}</span>
+          </div>
+          <span>Powered by {brandName}</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

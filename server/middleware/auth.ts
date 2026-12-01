@@ -1,0 +1,248 @@
+import crypto from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import { ENV } from '../config/env.js';
+import { getDb } from '../db/adapter.js';
+import type { UserProfile, UserRole } from '../../src/types/lms.js';
+
+export const SESSION_COOKIE_NAME = 'aec_lms_session';
+
+export interface AuthenticatedRequest extends Request {
+  user?: UserProfile;
+}
+
+export async function hashSecret(plain: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    crypto.scrypt(plain, salt, 64, { N: 16384, r: 8, p: 1 }, (err, buf) => {
+      if (err) reject(err);
+      else resolve(buf);
+    });
+  });
+  return `scrypt$${salt}$${derived.toString('hex')}`;
+}
+
+export async function verifySecret(plain: string, storedHash: string): Promise<boolean> {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hexDigest] = parts;
+  if (!salt || !hexDigest) return false;
+  const expected = Buffer.from(hexDigest, 'hex');
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    crypto.scrypt(plain, salt, expected.length, { N: 16384, r: 8, p: 1 }, (err, buf) => {
+      if (err) reject(err);
+      else resolve(buf);
+    });
+  });
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+interface SessionPayload {
+  uid: string;
+  role: UserRole;
+  exp: number;
+}
+
+export function signSessionToken(uid: string, role: UserRole, ttlSeconds = 60 * 60 * 24 * 7): string {
+  const payload: SessionPayload = {
+    uid,
+    role,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', ENV.sessionSecret)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifySessionToken(token: string): SessionPayload | null {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', ENV.sessionSecret)
+    .update(encoded)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
+    if (!payload.uid || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+export function setSessionCookie(res: Response, token: string, req?: Request): void {
+  const isHttps = req
+    ? req.secure || String(req.headers['x-forwarded-proto'] || '').split(',')[0]?.trim() === 'https'
+    : ENV.appUrl.startsWith('https://');
+  const secure = ENV.nodeEnv === 'production' && isHttps;
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${60 * 60 * 24 * 7}`,
+  ];
+  if (secure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(res: Response): void {
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}
+
+export function mapDbUserToProfile(row: Record<string, unknown>): UserProfile {
+  return {
+    id: String(row.id),
+    uid: String(row.uid),
+    email: String(row.email),
+    displayName: String(row.display_name),
+    phone: row.phone ? String(row.phone) : '',
+    role: String(row.role) as UserRole,
+    branchId: row.branch_id ? String(row.branch_id) : '',
+    active: Number(row.active ?? 1) === 1,
+    createdAt: String(row.created_at),
+  };
+}
+
+export function extractRequestToken(req: Request): string {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[SESSION_COOKIE_NAME] || '';
+}
+
+export async function attachUser(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const token = extractRequestToken(req);
+    if (!token) {
+      next();
+      return;
+    }
+    const payload = verifySessionToken(token);
+    if (!payload) {
+      next();
+      return;
+    }
+    const row = await getDb().get<Record<string, unknown>>(
+      'SELECT * FROM users WHERE uid = ? AND active = 1',
+      [payload.uid]
+    );
+    if (row) {
+      req.user = mapDbUserToProfile(row);
+    }
+    next();
+  } catch {
+    next();
+  }
+}
+
+export function requireAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    return;
+  }
+  next();
+}
+
+export function requireRole(...allowedRoles: UserRole[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      res.status(403).json({
+        error: `Access denied. Required role: ${allowedRoles.join(' or ')}.`,
+      });
+      return;
+    }
+    next();
+  };
+}
+
+// Rate limiter for sensitive PIN / Login actions
+const attemptBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function checkRateLimit(key: string, maxAttempts = 5, windowMs = 15 * 60 * 1000): {
+  allowed: boolean;
+  retryAfterSeconds: number;
+} {
+  const now = Date.now();
+  const entry = attemptBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    attemptBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  if (entry.count >= maxAttempts) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+export function resetRateLimit(key: string): void {
+  attemptBuckets.delete(key);
+}
+
+// One-time Admin PIN verification tokens (valid for 2 hours, bound to user uid)
+const pinSessionTokens = new Map<string, { uid: string; exp: number }>();
+
+export function issueAdminPinGrant(uid: string): string {
+  const token = crypto.randomBytes(24).toString('hex');
+  pinSessionTokens.set(token, {
+    uid,
+    exp: Date.now() + 2 * 60 * 60 * 1000,
+  });
+  return token;
+}
+
+export function verifyAdminPinGrant(token: string | undefined, uid: string): boolean {
+  if (!token) return false;
+  const entry = pinSessionTokens.get(token);
+  if (!entry || entry.uid !== uid || entry.exp < Date.now()) {
+    if (entry && entry.exp < Date.now()) pinSessionTokens.delete(token);
+    return false;
+  }
+  return true;
+}

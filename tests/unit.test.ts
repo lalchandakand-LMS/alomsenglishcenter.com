@@ -1,0 +1,279 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateCourseProgress,
+  calculateDiscountedPrice,
+  computeAdminAnalytics,
+  computePaymentSummary,
+  filterCourses,
+  getAcademicTimelineSteps,
+  gradeQuiz,
+  isSafeImageSrc,
+  reorderCarouselSlides,
+  validateAnalyticsStack,
+  validateCourseDraft,
+} from '../src/utils/lmsLogic.js';
+import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion } from '../src/types/lms.js';
+
+test('calculateDiscountedPrice clamps bounds and computes exact savings', () => {
+  assert.deepEqual(calculateDiscountedPrice(2450, 20), {
+    finalPriceBdt: 1960,
+    savingsBdt: 490,
+  });
+  assert.deepEqual(calculateDiscountedPrice(1000, 150), {
+    finalPriceBdt: 0,
+    savingsBdt: 1000,
+  });
+  assert.deepEqual(calculateDiscountedPrice(-200, 25), {
+    finalPriceBdt: 0,
+    savingsBdt: 0,
+  });
+});
+
+test('gradeQuiz computes scorePercent and pass/fail accurately', () => {
+  const questions: QuizQuestion[] = [
+    { id: 'q1', question: 'Q1', options: ['A', 'B'], correctIndex: 1, explanation: '' },
+    { id: 'q2', question: 'Q2', options: ['A', 'B'], correctIndex: 0, explanation: '' },
+    { id: 'q3', question: 'Q3', options: ['A', 'B'], correctIndex: 1, explanation: '' },
+  ];
+  const passRes = gradeQuiz(questions, { q1: 1, q2: 0, q3: 0 }, 60);
+  assert.equal(passRes.correctCount, 2);
+  assert.equal(passRes.scorePercent, 67);
+  assert.equal(passRes.passed, true);
+
+  const failRes = gradeQuiz(questions, { q1: 0, q2: 1, q3: 0 }, 60);
+  assert.equal(failRes.correctCount, 0);
+  assert.equal(failRes.scorePercent, 0);
+  assert.equal(failRes.passed, false);
+});
+
+test('calculateCourseProgress deduplicates completed lesson IDs', () => {
+  assert.equal(calculateCourseProgress(['l1', 'l1', 'l2'], 4), 50);
+  assert.equal(calculateCourseProgress(['l1', 'l2', 'l3'], 3), 100);
+  assert.equal(calculateCourseProgress(['l1'], 0), 0);
+});
+
+test('validateCourseDraft enforces slug, lengths, and BDT range', () => {
+  assert.equal(
+    validateCourseDraft({
+      id: 'ielts-pro',
+      title: 'IELTS Pro Batch',
+      subtitle: 'Academic & GT Band 8.0 preparation',
+      instructorName: 'Alomgir Hossain',
+      priceBdt: 2450,
+    }),
+    null
+  );
+  assert.ok(
+    validateCourseDraft({
+      id: 'x',
+      title: 'Ok',
+      subtitle: 'Valid subtitle',
+      instructorName: 'Alom',
+      priceBdt: 100,
+    })
+  );
+  assert.ok(
+    validateCourseDraft({
+      id: 'valid-slug',
+      title: 'Valid Course',
+      subtitle: 'Valid subtitle',
+      instructorName: 'Alom',
+      priceBdt: -5,
+    })
+  );
+});
+
+test('reorderCarouselSlides swaps order cleanly without mutating input', () => {
+  const slides: HeroSliderItem[] = [
+    {
+      id: 's1',
+      titleBn: '১',
+      titleEn: 'One',
+      subtitleBn: '',
+      subtitleEn: '',
+      ctaBn: 'Go',
+      ctaEn: 'Go',
+      imageUrl: '/assets/a.jpg',
+      active: true,
+      order: 1,
+    },
+    {
+      id: 's2',
+      titleBn: '২',
+      titleEn: 'Two',
+      subtitleBn: '',
+      subtitleEn: '',
+      ctaBn: 'Go',
+      ctaEn: 'Go',
+      imageUrl: '/assets/b.jpg',
+      active: true,
+      order: 2,
+    },
+    {
+      id: 's3',
+      titleBn: '৩',
+      titleEn: 'Three',
+      subtitleBn: '',
+      subtitleEn: '',
+      ctaBn: 'Go',
+      ctaEn: 'Go',
+      imageUrl: '/assets/c.jpg',
+      active: true,
+      order: 3,
+    },
+  ];
+
+  const movedDown = reorderCarouselSlides(slides, 's1', 'down');
+  assert.deepEqual(
+    movedDown.map((s) => `${s.id}:${s.order}`),
+    ['s2:1', 's1:2', 's3:3']
+  );
+  const movedUp = reorderCarouselSlides(movedDown, 's3', 'up');
+  assert.deepEqual(
+    movedUp.map((s) => `${s.id}:${s.order}`),
+    ['s2:1', 's3:2', 's1:3']
+  );
+  assert.equal(slides[0].order, 1);
+});
+
+test('getAcademicTimelineSteps returns 4 structured phases for HSC and SSC', () => {
+  const hscBn = getAcademicTimelineSteps('hsc', 'HSC 26', 'bn');
+  const sscEn = getAcademicTimelineSteps('ssc', 'SSC 28', 'en');
+  assert.equal(hscBn.length, 4);
+  assert.equal(sscEn.length, 4);
+  assert.ok(hscBn[0].monthLabel.includes('HSC 26'));
+  assert.equal(sscEn[0].monthLabel, 'Jul - Sep');
+});
+
+test('isSafeImageSrc blocks javascript URIs and accepts valid local/https/data URIs', () => {
+  assert.equal(isSafeImageSrc('/assets/hero.jpg'), true);
+  assert.equal(isSafeImageSrc('https://cdn.example.com/banner.webp'), true);
+  assert.equal(isSafeImageSrc('data:image/png;base64,iVBORw0KGgo='), true);
+  assert.equal(isSafeImageSrc('javascript:alert(1)'), false);
+  assert.equal(isSafeImageSrc('//evil.example.com/a.png'), false);
+  assert.equal(isSafeImageSrc(''), false);
+});
+
+test('validateAnalyticsStack validates IDs strictly and normalizes CDN URL', () => {
+  const valid = validateAnalyticsStack({
+    fbPixelId: '123456789012',
+    gaMeasurementId: 'g-abc12345',
+    hotjarSiteId: '4567890',
+    gtmContainerId: 'gtm-xyz123',
+    cdnBaseUrl: 'https://cdn.alomsenglishcenter.com/',
+  });
+  assert.equal(valid.validFbPixelId, '123456789012');
+  assert.equal(valid.validGaId, 'G-ABC12345');
+  assert.equal(valid.validHotjarId, '4567890');
+  assert.equal(valid.validGtmId, 'GTM-XYZ123');
+  assert.equal(valid.validCdnBaseUrl, 'https://cdn.alomsenglishcenter.com');
+
+  const invalid = validateAnalyticsStack({
+    fbPixelId: 'abc<script>',
+    gaMeasurementId: 'bad-id',
+    cdnBaseUrl: 'http://insecure.example.com',
+  });
+  assert.equal(invalid.validFbPixelId, null);
+  assert.equal(invalid.validGaId, null);
+  assert.equal(invalid.validCdnBaseUrl, null);
+});
+
+test('filterCourses, computeAdminAnalytics, and computePaymentSummary aggregate correctly', () => {
+  const courses: Course[] = [
+    {
+      id: 'c1',
+      title: 'IELTS Mastery',
+      subtitle: 'Band 8',
+      category: 'IELTS',
+      level: 'Intermediate',
+      instructorName: 'Alomgir',
+      priceBdt: 2450,
+      durationLabel: '12w',
+      rating: 4.9,
+      enrolledCount: 100,
+      lessonCount: 10,
+      published: true,
+    },
+    {
+      id: 'c2',
+      title: 'Hidden Draft',
+      subtitle: 'Internal',
+      category: 'Spoken English',
+      level: 'Beginner',
+      instructorName: 'Nusrat',
+      priceBdt: 1000,
+      durationLabel: '8w',
+      rating: 4.5,
+      enrolledCount: 0,
+      lessonCount: 5,
+      published: false,
+      trashed: false,
+    },
+  ];
+  assert.equal(filterCourses(courses, { category: 'IELTS' }).length, 1);
+  assert.equal(filterCourses(courses, { includeUnpublished: true }).length, 2);
+
+  const enrollments: Enrollment[] = [
+    {
+      id: 'e1',
+      userId: 'u1',
+      courseId: 'c1',
+      enrolledAt: '2026-11-01',
+      completedLessonIds: ['l1'],
+      quizScores: {},
+      progressPercent: 80,
+      amountPaidBdt: 1960,
+      status: 'active',
+    },
+    {
+      id: 'e2',
+      userId: 'u2',
+      courseId: 'c1',
+      enrolledAt: '2026-11-02',
+      completedLessonIds: [],
+      quizScores: {},
+      progressPercent: 0,
+      amountPaidBdt: 2450,
+      status: 'suspended',
+    },
+  ];
+  const analytics = computeAdminAnalytics(courses, enrollments);
+  assert.equal(analytics.totalRevenueBdt, 1960);
+  assert.equal(analytics.publishedCoursesCount, 1);
+  assert.equal(analytics.draftCoursesCount, 1);
+
+  const txs: PaymentTransaction[] = [
+    {
+      id: 't1',
+      txId: 'TX1',
+      userId: 'u1',
+      studentName: 'S1',
+      studentEmail: 's1@test.com',
+      courseId: 'c1',
+      courseTitle: 'IELTS',
+      gateway: 'bkash',
+      amountBdt: 1960,
+      status: 'verified',
+      createdAt: '2026-11-01',
+    },
+    {
+      id: 't2',
+      txId: 'TX2',
+      userId: 'u2',
+      studentName: 'S2',
+      studentEmail: 's2@test.com',
+      courseId: 'c1',
+      courseTitle: 'IELTS',
+      gateway: 'nagad',
+      amountBdt: 1250,
+      status: 'pending',
+      createdAt: '2026-11-02',
+    },
+  ];
+  const summary = computePaymentSummary(txs);
+  assert.equal(summary.verifiedRevenueBdt, 1960);
+  assert.equal(summary.pendingRevenueBdt, 1250);
+  assert.equal(summary.verifiedCount, 1);
+  assert.equal(summary.pendingCount, 1);
+});
