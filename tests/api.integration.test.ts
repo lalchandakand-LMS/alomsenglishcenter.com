@@ -387,6 +387,12 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
     body: { courseId: foreignCourseId, title: 'Admin-managed foreign assignment', instructions: 'Test grading access' },
   });
   assert.equal(adminForeignAssignment.status, 201);
+  const readForeignExamList = await apiJson('/api/courses/' + foreignCourseId + '/exams', { token: login.data.token });
+  assert.equal(readForeignExamList.status, 403);
+  const readForeignExam = await apiJson('/api/exams/' + adminForeignExam.data.id, { token: login.data.token });
+  assert.equal(readForeignExam.status, 403);
+  const readForeignAssignments = await apiJson('/api/courses/' + foreignCourseId + '/assignments', { token: login.data.token });
+  assert.equal(readForeignAssignments.status, 403);
   const foreignExamCreate = await apiJson('/api/exams', {
     method: 'POST',
     token: login.data.token,
