@@ -431,7 +431,7 @@ portalsRouter.post(
         [
           id,
           body.title.trim(),
-          (body.instructorName || req.user!.displayName).trim(),
+          (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
           (body.track || 'IELTS').trim(),
           req.user!.branchId || '',
           (body.branchName || 'Online Live Studio').trim(),
