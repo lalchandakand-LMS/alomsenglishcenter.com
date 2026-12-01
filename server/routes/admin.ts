@@ -345,7 +345,13 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       return;
     }
 
-    const nextRole = body.role ?? (String(target.role) as UserRole);
+    const currentRole = String(target.role) as UserRole;
+    const nextRole = body.role ?? currentRole;
+    // A regular admin must never be able to grant or alter super-admin access.
+    if (req.user!.role !== 'super_admin' && (nextRole === 'super_admin' || currentRole === 'super_admin')) {
+      res.status(403).json({ error: 'Only a Super Admin can grant or modify Super Admin accounts.' });
+      return;
+    }
     const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
     const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
 
