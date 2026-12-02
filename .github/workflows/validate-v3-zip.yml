@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate-v3:
@@ -132,3 +132,20 @@ jobs:
           path: ${{ runner.temp }}/aec-v3/release/aloms-english-center-lms.zip
           if-no-files-found: error
           retention-days: 14
+
+      - name: Sync tested v3 source into feature branch for PR review
+        if: success()
+        run: |
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude="alom's-english-center-lms .zip" \
+            --exclude='.github/workflows/validate-v3-zip.yml' \
+            --exclude='node_modules/' --exclude='dist/' --exclude='dist-server/' --exclude='release/' \
+            "$RUNNER_TEMP/aec-v3/" "$GITHUB_WORKSPACE/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: integrate validated LMS v3 admin dashboard"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
