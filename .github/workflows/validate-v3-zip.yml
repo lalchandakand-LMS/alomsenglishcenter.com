@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   validate-v3:
-    name: Install, lint, test and build embedded v3 source
+    name: Clean, install, lint, test and build v3 source
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,8 +22,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package.json
 
       - name: Extract uploaded v3 source archive
         run: |
@@ -33,7 +31,31 @@ jobs:
           test -f "$RUNNER_TEMP/aec-v3/src/components/admin/AdminDashboardShell.tsx"
           test -f "$RUNNER_TEMP/aec-v3/server/index.ts"
 
-      - name: Install v3 dependencies and generate npm lockfile
+      - name: Remove unused AI Studio references and fix Vite peer dependency
+        working-directory: ${{ runner.temp }}/aec-v3
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          delete pkg.dependencies['@google/genai'];
+          pkg.devDependencies.esbuild = '^0.28.2';
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\\n');
+          const env = fs.readFileSync('.env.example', 'utf8')
+            .split(/\\r?\\n/)
+            .filter(line => !/GEMINI_API_KEY|AI Studio|AI studio|applet is hosted|Cloud Run service URL|Secrets panel/i.test(line))
+            .join('\\n')
+            .replace(/\\n{3,}/g, '\\n\\n');
+          fs.writeFileSync('.env.example', env.trimEnd() + '\\n');
+          fs.rmSync('bun.lock', { force: true });
+          fs.rmSync('public/assets/aistudio', { recursive: true, force: true });
+          NODE
+          if grep -RniE 'aistudio|google ai studio|GEMINI_API_KEY|@google/genai|generativelanguage' . \
+            --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=dist-server --exclude='*.png'; then
+            echo "::error::AI Studio/Gemini references remain."
+            exit 1
+          fi
+
+      - name: Install dependencies and generate npm lockfile
         working-directory: ${{ runner.temp }}/aec-v3
         run: npm install --no-audit --no-fund
 
@@ -49,13 +71,14 @@ jobs:
         working-directory: ${{ runner.temp }}/aec-v3
         run: npm run build
 
-      - name: Check for unwanted AI Studio / Gemini references
+      - name: Package clean cPanel ZIP
         working-directory: ${{ runner.temp }}/aec-v3
-        shell: bash
-        run: |
-          if grep -RniE 'aistudio|google ai studio|GEMINI_API_KEY|@google/genai|generativelanguage' . \
-            --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=dist-server --exclude='bun.lock'; then
-            echo "::warning::Unwanted AI Studio/Gemini references remain and must be removed before production."
-          else
-            echo "No AI Studio/Gemini references found."
-          fi
+        run: npm run package:zip
+
+      - name: Upload tested cPanel release
+        uses: actions/upload-artifact@v4
+        with:
+          name: aloms-english-center-lms-v3-clean
+          path: ${{ runner.temp }}/aec-v3/release/aloms-english-center-lms.zip
+          if-no-files-found: error
+          retention-days: 14
