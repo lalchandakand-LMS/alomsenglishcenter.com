@@ -3,6 +3,7 @@ import { Router, type NextFunction, type Response } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
   checkRateLimit,
+  hashSecret,
   issueAdminPinGrant,
   mapDbUserToProfile,
   requireRole,
@@ -123,10 +124,36 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const certificates = await db.all<Record<string, unknown>>(
       'SELECT * FROM certificates ORDER BY id DESC'
     );
+    const applications = await db.all<Record<string, unknown>>(
+      'SELECT * FROM role_applications ORDER BY created_at DESC LIMIT 200'
+    );
     const settings = await getSiteSettings(db);
 
     res.json({
       users,
+      applications: applications.map((a) => ({
+        id: String(a.id),
+        userId: String(a.user_id),
+        displayName: String(a.display_name),
+        email: String(a.email),
+        phone: String(a.phone || ''),
+        requestedRole: String(a.requested_role),
+        branchId: String(a.branch_id || ''),
+        qualification: String(a.qualification || ''),
+        experience: String(a.experience || ''),
+        bio: String(a.bio || ''),
+        portfolioUrl: String(a.portfolio_url || ''),
+        studentEmail: String(a.student_email || ''),
+        relation: String(a.relation || ''),
+        payoutMethod: String(a.payout_method || ''),
+        payoutAccount: String(a.payout_account || ''),
+        referralCode: String(a.referral_code || ''),
+        commissionPercent: Number(a.commission_percent ?? 15),
+        status: String(a.status || 'pending'),
+        reviewedBy: String(a.reviewed_by || ''),
+        createdAt: String(a.created_at),
+        reviewedAt: String(a.reviewed_at || ''),
+      })),
       courses,
       liveClasses,
       coupons: coupons.map((c) => ({
@@ -254,6 +281,38 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         ...current.securitySettings!,
         ...(incoming.securitySettings || {}),
       },
+      landingHeroConfig: {
+        ...(current.landingHeroConfig || {}),
+        ...(incoming.landingHeroConfig || {}),
+      },
+      landingMeritHeading: incoming.landingMeritHeading
+        ? {
+            ...(current.landingMeritHeading || { eyebrowBn: '', eyebrowEn: '', titleBn: '', titleEn: '' }),
+            ...incoming.landingMeritHeading,
+          }
+        : current.landingMeritHeading,
+      academicTimelines: incoming.academicTimelines
+        ? {
+            hsc: incoming.academicTimelines.hsc || current.academicTimelines?.hsc || [],
+            ssc: incoming.academicTimelines.ssc || current.academicTimelines?.ssc || [],
+          }
+        : current.academicTimelines,
+      footerConfig: incoming.footerConfig
+        ? {
+            ...current.footerConfig!,
+            ...incoming.footerConfig,
+            socialLinks: {
+              ...(current.footerConfig?.socialLinks || {}),
+              ...(incoming.footerConfig.socialLinks || {}),
+            },
+          }
+        : current.footerConfig,
+      sectionCopy: incoming.sectionCopy
+        ? {
+            ...current.sectionCopy!,
+            ...incoming.sectionCopy,
+          }
+        : current.sectionCopy,
     };
 
     const now = new Date().toISOString();
@@ -361,7 +420,7 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
   try {
     const { uid } = req.params;
     const body = req.body as { role?: UserRole; active?: boolean; branchId?: string };
-    const validRoles: UserRole[] = ['admin', 'teacher', 'guardian', 'branch_manager', 'student'];
+    const validRoles: UserRole[] = ['admin', 'teacher', 'guardian', 'branch_manager', 'student', 'affiliate'];
     if (body.role && !validRoles.includes(body.role)) {
       res.status(400).json({ error: 'Invalid user role.' });
       return;
@@ -390,6 +449,213 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update user.' });
+  }
+});
+
+adminRouter.patch('/applications/:appId/review', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const { appId } = req.params;
+    const body = req.body as { status?: 'approved' | 'rejected'; commissionPercent?: number; branchId?: string };
+    if (body.status !== 'approved' && body.status !== 'rejected') {
+      res.status(400).json({ error: 'Review status must be approved or rejected.' });
+      return;
+    }
+
+    const db = getDb();
+    const appRow = await db.get<Record<string, unknown>>(
+      'SELECT * FROM role_applications WHERE id = ?',
+      [appId]
+    );
+    if (!appRow) {
+      res.status(404).json({ error: 'Application not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const userId = String(appRow.user_id);
+    const role = String(appRow.requested_role);
+    const isApproved = body.status === 'approved';
+    const nextBranchId = (body.branchId ?? String(appRow.branch_id || '')).trim();
+    const commissionPct = Math.min(50, Math.max(5, Math.round(Number(body.commissionPercent ?? appRow.commission_percent ?? 15))));
+
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE role_applications SET status = ?, reviewed_by = ?, reviewed_at = ?, commission_percent = ?, branch_id = ? WHERE id = ?',
+        [body.status!, req.user!.email, now, commissionPct, nextBranchId, appId]
+      );
+      await tx.run('UPDATE users SET active = ?, branch_id = ? WHERE uid = ?', [
+        isApproved ? 1 : 0,
+        nextBranchId,
+        userId,
+      ]);
+
+      if (isApproved && role === 'teacher') {
+        const settings = await getSiteSettings(tx);
+        const existingTeachers = settings.teachers || [];
+        const nameLower = String(appRow.display_name || '').trim().toLowerCase();
+        if (!existingTeachers.some((t) => t.name.trim().toLowerCase() === nameLower)) {
+          const nextTeachers = [
+            ...existingTeachers,
+            {
+              id: `tch-${Date.now()}`,
+              name: String(appRow.display_name),
+              title: String(appRow.qualification || 'Faculty Instructor'),
+              specialty: String(appRow.experience || 'English & Academic'),
+              imageUrl: '',
+              studentsCount: 0,
+              rating: 4.9,
+              active: true,
+            },
+          ];
+          await tx.run(
+            "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+            [JSON.stringify({ ...settings, teachers: nextTeachers }), now]
+          );
+        }
+      }
+
+      if (isApproved && role === 'guardian' && appRow.student_email) {
+        const studentEmail = String(appRow.student_email).trim().toLowerCase();
+        const student = await tx.get<{ uid: string; display_name: string; branch_id: string }>(
+          "SELECT uid, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' LIMIT 1",
+          [studentEmail]
+        );
+        if (student) {
+          const existingReport = await tx.get<{ id: string }>(
+            'SELECT id FROM guardian_reports WHERE guardian_id = ? AND student_id = ?',
+            [userId, student.uid]
+          );
+          if (!existingReport) {
+            const branch = student.branch_id
+              ? await tx.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [student.branch_id])
+              : undefined;
+            await tx.run(
+              'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)',
+              [
+                `gr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+                userId,
+                String(appRow.email).toLowerCase(),
+                student.uid,
+                student.display_name,
+                branch?.name_en || 'Online / General',
+                'Live Student Progress',
+                `Verified ${String(appRow.relation || 'Guardian')} link upon approval`,
+                req.user!.email,
+                now,
+              ]
+            );
+          }
+        }
+      }
+
+      if (isApproved && role === 'affiliate' && appRow.referral_code) {
+        const refCode = String(appRow.referral_code).trim().toUpperCase();
+        const existingCoupon = await tx.get<{ id: string }>(
+          'SELECT id FROM coupons WHERE UPPER(code) = ?',
+          [refCode]
+        );
+        if (!existingCoupon) {
+          await tx.run(
+            'INSERT INTO coupons (id, code, discount_percent, active, expires_at, created_at) VALUES (?, ?, 10, 1, ?, ?)',
+            [`cpn-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, refCode, '', now]
+          );
+        } else {
+          await tx.run('UPDATE coupons SET active = 1 WHERE id = ?', [existingCoupon.id]);
+        }
+      }
+
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          req.user!.role,
+          `application_${body.status}`,
+          `${role.toUpperCase()} application for ${String(appRow.display_name)} (${String(appRow.email)}) ${body.status}`,
+          now,
+        ]
+      );
+    });
+
+    res.json({ id: appId, status: body.status, userId, requestedRole: role });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to review application.' });
+  }
+});
+
+adminRouter.post('/users', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      displayName?: string;
+      email?: string;
+      password?: string;
+      phone?: string;
+      role?: UserRole;
+      branchId?: string;
+      avatarUrl?: string;
+    };
+    const email = (body.email || '').trim().toLowerCase();
+    const displayName = (body.displayName || '').trim();
+    const password = body.password || 'Instructor@2026';
+    const validRoles: UserRole[] = ['admin', 'teacher', 'guardian', 'branch_manager', 'student', 'affiliate'];
+    const role: UserRole = body.role && validRoles.includes(body.role) ? body.role : 'teacher';
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'A valid email address is required.' });
+      return;
+    }
+    if (displayName.length < 2) {
+      res.status(400).json({ error: 'Display name must be at least 2 characters.' });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ error: 'Password must be at least 6 characters.' });
+      return;
+    }
+
+    const db = getDb();
+    const existing = await db.get<{ uid: string }>('SELECT uid FROM users WHERE LOWER(email) = ?', [email]);
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+
+    const uid = `usr-${role === 'teacher' ? 'tch' : 'adm'}-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const passHash = await hashSecret(password);
+    const now = new Date().toISOString();
+
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, avatar_url, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [
+        uid,
+        uid,
+        email,
+        passHash,
+        displayName,
+        (body.phone || '').trim(),
+        (body.avatarUrl || '').trim(),
+        role,
+        (body.branchId || '').trim(),
+        now,
+      ]
+    );
+
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+        req.user!.email,
+        req.user!.role,
+        'user_created_by_admin',
+        `Created ${role} account: ${displayName} (${email})`,
+        now,
+      ]
+    );
+
+    const created = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+    res.status(201).json({ user: created ? mapDbUserToProfile(created) : null });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create user account.' });
   }
 });
 
@@ -462,6 +728,11 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
         );
       }
 
+      await tx.run('UPDATE affiliate_referrals SET status = ? WHERE payment_id = ?', [
+        body.status!,
+        paymentId,
+      ]);
+
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [
@@ -533,7 +804,10 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       subtitleBn?: string;
       category?: string;
       level?: string;
+      deliveryMode?: string;
       instructorName?: string;
+      instructorId?: string;
+      branchId?: string;
       priceBdt?: number;
       originalPriceBdt?: number;
       durationLabel?: string;
@@ -563,12 +837,21 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
     }
 
     const db = getDb();
-    const existing = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [slugId]);
+    const existing = await db.get<{ id: string; instructor_id: string; branch_id: string; delivery_mode: string }>(
+      'SELECT id, instructor_id, branch_id, delivery_mode FROM courses WHERE id = ?',
+      [slugId]
+    );
     const now = new Date().toISOString();
+    const rawMode = String(body.deliveryMode || existing?.delivery_mode || 'online').toLowerCase();
+    const deliveryMode = rawMode === 'offline' || rawMode === 'hybrid' ? rawMode : 'online';
+    const nextInstructorId =
+      body.instructorId !== undefined ? body.instructorId.trim() : existing?.instructor_id || '';
+    const nextBranchId =
+      body.branchId !== undefined ? body.branchId.trim() : existing?.branch_id || '';
 
     if (existing) {
       await db.run(
-        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, delivery_mode = ?, instructor_name = ?, instructor_id = ?, branch_id = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
         [
           body.title!.trim(),
           (body.titleBn || '').trim(),
@@ -576,7 +859,10 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           (body.subtitleBn || '').trim(),
           (body.category || 'IELTS').trim(),
           (body.level || 'Intermediate').trim(),
+          deliveryMode,
           (body.instructorName || 'Alomgir Hossain').trim(),
+          nextInstructorId,
+          nextBranchId,
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
           (body.durationLabel || '12 Weeks').trim(),
@@ -589,8 +875,8 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       );
     } else {
       await db.run(
-        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, delivery_mode, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
         [
           slugId,
           body.title!.trim(),
@@ -599,7 +885,10 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           (body.subtitleBn || '').trim(),
           (body.category || 'IELTS').trim(),
           (body.level || 'Intermediate').trim(),
+          deliveryMode,
           (body.instructorName || 'Alomgir Hossain').trim(),
+          nextInstructorId,
+          nextBranchId,
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
           (body.durationLabel || '12 Weeks').trim(),

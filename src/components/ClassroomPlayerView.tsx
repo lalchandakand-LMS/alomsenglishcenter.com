@@ -13,11 +13,12 @@ import {
   RotateCcw,
   Send,
 } from 'lucide-react';
-import type { Assignment, Course, Enrollment, Exam, Lesson } from '../types/lms';
+import type { Assignment, Course, Enrollment, Exam, Lesson, SiteSettings } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
+  isSafeNavigationUrl,
   type QuizGradeResult,
 } from '../utils/lmsLogic';
 import type { AppLanguage } from '../i18n/translations';
@@ -68,6 +69,7 @@ interface ClassroomPlayerViewProps {
   lessons: Lesson[];
   initialLessonId?: string;
   enrollment: Enrollment | undefined;
+  siteSettings?: SiteSettings;
   isSignedIn: boolean;
   isAdmin: boolean;
   lang?: AppLanguage;
@@ -93,6 +95,7 @@ export function ClassroomPlayerView({
   lessons,
   initialLessonId,
   enrollment,
+  siteSettings,
   isSignedIn,
   isAdmin,
   lang = 'bn',
@@ -903,6 +906,52 @@ export function ClassroomPlayerView({
                   );
                 })}
               </div>
+
+              {(() => {
+                const books = (siteSettings?.courseMasterbooks || []).filter(
+                  (m) => m.active && m.courseId === course.id
+                );
+                if (books.length === 0) return null;
+                return (
+                  <div className="border-t border-slate-200 p-4 space-y-2.5 bg-slate-50">
+                    <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>
+                        {lang === 'bn' ? 'মাস্টারবুক ও PDF শিট' : 'Masterbooks & PDF Sheets'}
+                      </span>
+                    </p>
+                    {books.map((mb) => {
+                      const unlocked = hasActiveEnrollment || isAdmin || Boolean(mb.isFreePreview);
+                      const safePdf = mb.pdfUrl && isSafeNavigationUrl(mb.pdfUrl) ? mb.pdfUrl : '';
+                      return (
+                        <div
+                          key={mb.id}
+                          className="rounded-lg bg-white border border-slate-200 p-2.5 text-xs flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">
+                              {lang === 'bn' ? mb.titleBn || mb.titleEn : mb.titleEn || mb.titleBn}
+                            </p>
+                            <p className="text-[10px] text-slate-500">{mb.format}</p>
+                          </div>
+                          {unlocked && safePdf ? (
+                            <a
+                              href={safePdf}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 rounded bg-[#1CAB55] text-white font-bold text-[11px] shrink-0"
+                            >
+                              PDF
+                            </a>
+                          ) : (
+                            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </aside>
           </div>
         )}

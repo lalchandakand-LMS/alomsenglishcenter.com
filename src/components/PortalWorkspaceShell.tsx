@@ -33,7 +33,7 @@ export interface PortalThemeTokens {
   heroSubCls: string;
 }
 
-const PortalThemeContext = createContext<PortalThemeTokens>({
+export const PortalThemeContext = createContext<PortalThemeTokens>({
   isDark: true,
   panelCls: 'bg-[#0A1124] border border-white/10 text-slate-100',
   subPanelCls: 'bg-[#0F172E] border border-white/10 text-slate-100',
@@ -241,7 +241,11 @@ export function PortalWorkspaceShell({
             ? lang === 'bn'
               ? 'ব্রাঞ্চ ম্যানেজার'
               : 'Branch Manager'
-            : 'Admin';
+            : role === 'affiliate'
+              ? lang === 'bn'
+                ? 'অ্যাফিলিয়েট'
+                : 'Affiliate'
+              : 'Admin';
 
   return (
     <div

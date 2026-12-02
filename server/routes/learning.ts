@@ -62,6 +62,7 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
     const body = req.body as {
       courseId?: string;
       couponCode?: string;
+      referralCode?: string;
       gateway?: string;
       txId?: string;
       studentPhone?: string;
@@ -72,6 +73,7 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
     const gateway = (body.gateway || 'bKash').trim();
     const clientTxId = (body.txId || '').trim();
     const studentPhone = (body.studentPhone || user.phone || '').trim();
+    const incomingRefCode = (body.referralCode || body.couponCode || '').trim().toUpperCase();
     // Payment branch attribution must come from the authenticated profile, not the request body.
     const branchId = user.branchId.trim();
 
@@ -82,6 +84,13 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
 
     const db = getDb();
     const quote = await calculateServerCheckout(courseId, body.couponCode, db);
+
+    const affiliateMatch = incomingRefCode
+      ? await db.get<{ user_id: string; referral_code: string; commission_percent: number }>(
+          "SELECT ra.user_id, ra.referral_code, ra.commission_percent FROM role_applications ra INNER JOIN users u ON ra.user_id = u.uid WHERE ra.requested_role = 'affiliate' AND ra.status = 'approved' AND u.active = 1 AND UPPER(ra.referral_code) = ? LIMIT 1",
+          [incomingRefCode]
+        )
+      : undefined;
 
     const isOfflineGateway =
       gateway.toLowerCase() === 'offline' || gateway.toLowerCase() === 'branch cash';
@@ -129,8 +138,8 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       );
       await tx.run(
         `INSERT INTO payment_transactions
-         (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, referral_code, discount_percent, status, verification_note, branch_id, created_at, verified_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           paymentId,
           finalTxId,
@@ -144,6 +153,7 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
           quote.payableBdt,
           quote.originalPriceBdt,
           quote.couponCode,
+          affiliateMatch?.referral_code || '',
           quote.discountPercent,
           txStatus,
           isFree ? 'Auto-verified free course enrollment' : 'Awaiting admin verification',
@@ -152,6 +162,28 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
           isFree ? now : '',
         ]
       );
+
+      if (affiliateMatch) {
+        const commPct = Math.max(1, Math.min(50, Number(affiliateMatch.commission_percent || 15)));
+        const commBdt = Math.round((quote.payableBdt * commPct) / 100);
+        await tx.run(
+          `INSERT INTO affiliate_referrals (id, affiliate_user_id, referral_code, payment_id, student_name, course_title, amount_bdt, commission_percent, commission_bdt, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            `affref-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+            affiliateMatch.user_id,
+            affiliateMatch.referral_code,
+            paymentId,
+            user.displayName,
+            quote.courseTitle,
+            quote.payableBdt,
+            commPct,
+            commBdt,
+            txStatus,
+            now,
+          ]
+        );
+      }
 
       if (existingEnrollment) {
         await tx.run(

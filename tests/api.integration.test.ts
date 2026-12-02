@@ -191,7 +191,7 @@ test('2a. Media uploads reject declared MIME types that do not match the image s
     },
   });
   assert.equal(mismatch.status, 400);
-  assert.match(mismatch.data.error, /unsupported or invalid image binary/i);
+  assert.match(mismatch.data.error, /unsupported or invalid.*binary/i);
 
   const forbiddenFolder = await apiJson<{ error: string }>('/api/media/upload', {
     method: 'POST',

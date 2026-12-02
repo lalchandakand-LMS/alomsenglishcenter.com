@@ -33,6 +33,7 @@ import {
   reorderCarouselSlides,
 } from '../utils/lmsLogic';
 import { ImagePickerField } from './ImagePickerField';
+import { HeroLiveBackgroundControls } from './admin/HeroLiveBackgroundControls';
 import { usePortalTheme } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
@@ -410,6 +411,8 @@ export function AdminWebsiteCmsTab({
             ))}
           </div>
         </div>
+
+        <HeroLiveBackgroundControls draft={draft} setDraft={setDraft} />
       </div>
     );
   }
@@ -834,6 +837,28 @@ export function AdminWebsiteCmsTab({
                       ))}
                     </select>
                   </div>
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Image Fit Mode (No Cropping Default)
+                    </label>
+                    <select
+                      value={slide.imageFit === 'cover' ? 'cover' : 'contain'}
+                      onChange={(e) =>
+                        updateSlide(slide.id, {
+                          imageFit: e.target.value as 'contain' | 'cover',
+                        })
+                      }
+                      className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                    >
+                      <option value="contain">Full Image (No Crop · Blurred Backdrop)</option>
+                      <option value="cover">Fill Frame (Edge-to-Edge Crop)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2 flex items-end">
+                    <p className={`text-[11px] ${mutedText}`}>
+                      Recommended upload: 1600×900px (16:9). Non-16:9 flyers display without cropping in Full Image mode.
+                    </p>
+                  </div>
                 </div>
               </div>
               );
@@ -985,6 +1010,8 @@ export function AdminWebsiteCmsTab({
               />
             </div>
           </div>
+
+          <HeroLiveBackgroundControls draft={draft} setDraft={setDraft} compactLayout />
 
           <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
             <div className="flex items-center justify-between">

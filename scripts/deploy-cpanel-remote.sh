@@ -11,7 +11,9 @@ APP_PATH="$(realpath -e "$APP_PATH")"
 case "$APP_PATH" in /home/*) ;; *) echo "Resolved APP_PATH must remain under /home" >&2; exit 1;; esac
 case "$APP_PATH" in */public_html|*/public_html/*) echo "App must be outside public_html" >&2; exit 1;; esac
 for bin in node npm unzip tar curl; do command -v "$bin" >/dev/null 2>&1 || { echo "Missing $bin" >&2; exit 1; }; done
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || { echo "Node.js 20+ required" >&2; exit 1; }
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+NODE_MINOR="$(node -p 'process.versions.node.split(".")[1]')"
+if ! { [ "$NODE_MAJOR" -gt 22 ] || { [ "$NODE_MAJOR" -eq 22 ] && [ "$NODE_MINOR" -ge 12 ]; } || { [ "$NODE_MAJOR" -eq 20 ] && [ "$NODE_MINOR" -ge 19 ]; }; }; then echo "Node.js 20.19+ or 22.12+ required by Vite 8" >&2; exit 1; fi
 [ -f "$ZIP_PATH" ] && [ -f "$APP_PATH/.env" ] || { echo "Release ZIP or existing production .env missing" >&2; exit 1; }
 PARENT_DIR="$(dirname "$APP_PATH")"
 APP_NAME="$(basename "$APP_PATH")"

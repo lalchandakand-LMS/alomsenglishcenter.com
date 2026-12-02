@@ -50,15 +50,42 @@ export function SpotlightSurface({
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseMove}
       onMouseLeave={() => setCoords((prev) => ({ ...prev, active: false }))}
-      style={style}
-      className={`relative overflow-hidden group ${className}`}
+      style={{
+        ...(enabled && colorfulBorder
+          ? {
+              boxShadow: coords.active
+                ? `0 0 28px -6px ${spotlightColor}55, 0 0 18px -8px rgba(236, 72, 153, 0.35)`
+                : `0 0 20px -10px ${spotlightColor}33`,
+            }
+          : undefined),
+        ...style,
+      }}
+      className={`relative overflow-hidden group transition-shadow duration-300 ${className}`}
     >
+      {enabled && colorfulBorder && (
+        <div
+          aria-hidden="true"
+          style={{
+            background: `linear-gradient(135deg, rgba(255,255,255,0.26) 0%, ${spotlightColor}99 26%, rgba(236,72,153,0.58) 54%, rgba(249,115,22,0.48) 78%, rgba(56,189,248,0.45) 100%)`,
+            WebkitMask:
+              'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+            WebkitMaskComposite: 'xor',
+            mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+            maskComposite: 'exclude',
+            padding: '1.5px',
+          }}
+          className={`pointer-events-none absolute inset-0 rounded-[inherit] z-20 transition-opacity duration-300 ${
+            coords.active ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
+          }`}
+        />
+      )}
+
       {enabled && (
         <div
           aria-hidden="true"
           style={{
             opacity: coords.active ? 1 : 0,
-            background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}${alphaHex}, transparent 70%)`,
+            background: `radial-gradient(380px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}${alphaHex}, rgba(236,72,153,0.08) 45%, transparent 72%)`,
           }}
           className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
         />
@@ -68,14 +95,15 @@ export function SpotlightSurface({
         <div
           aria-hidden="true"
           style={{
-            background: `radial-gradient(240px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}AA, transparent 70%)`,
+            background: `radial-gradient(260px circle at ${coords.x}px ${coords.y}px, #EC4899CC 0%, #F97316BB 32%, ${spotlightColor}CC 65%, transparent 100%)`,
             WebkitMask:
               'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
             WebkitMaskComposite: 'xor',
+            mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
             maskComposite: 'exclude',
-            padding: '1.5px',
+            padding: '1.75px',
           }}
-          className="pointer-events-none absolute inset-0 rounded-[inherit] z-20 transition-opacity duration-200"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] z-30 transition-opacity duration-200"
         />
       )}
 

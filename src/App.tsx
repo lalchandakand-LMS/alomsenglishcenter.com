@@ -21,7 +21,10 @@ import type {
   UserProfile,
 } from './types/lms';
 import {
+  canAccessPortalView,
+  filterActiveStorefrontBranches,
   filterNotificationsByRole,
+  getDefaultViewForRole,
   markAllNotificationsSeen,
   markNotificationSeen,
   parseInitialAppRoute,
@@ -37,6 +40,7 @@ import { MyLearningView } from './components/MyLearningView';
 import { TeacherPanelView } from './components/TeacherPanelView';
 import { BranchManagerPanelView } from './components/BranchManagerPanelView';
 import { GuardianPanelView } from './components/GuardianPanelView';
+import { AffiliatePortalView } from './components/AffiliatePortalView';
 import { CertificateVerifyView } from './components/CertificateVerifyView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { InstallerView } from './components/InstallerView';
@@ -200,6 +204,17 @@ export default function App() {
   }, [refreshBootstrap, refreshStudentOverview]);
 
   useEffect(() => {
+    try {
+      const refCode = new URLSearchParams(window.location.search).get('ref')?.trim();
+      if (refCode) {
+        sessionStorage.setItem('aec_referral_code', refCode.toUpperCase());
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
     window.addEventListener('online', onOnline);
@@ -242,6 +257,25 @@ export default function App() {
   };
 
   const handleNavigateView = (view: AppView) => {
+    const restrictedViews: AppView[] = [
+      'my-learning',
+      'teacher',
+      'branch-manager',
+      'guardian',
+      'affiliate-portal',
+      'admin',
+    ];
+    if (restrictedViews.includes(view) && !canAccessPortalView(user?.role, view)) {
+      if (!user) {
+        setAuthModalMode('login');
+        setAuthModalOpen(true);
+        return;
+      }
+      const fallback = getDefaultViewForRole(user.role);
+      setActiveView(fallback);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
       setSelectedCourse(courses[0]);
     }
@@ -276,7 +310,13 @@ export default function App() {
       setExamAttempts([]);
       setAssignmentSubmissions([]);
       setBookedLiveClassIds([]);
-      if (activeView === 'admin' || activeView === 'teacher' || activeView === 'branch-manager' || activeView === 'guardian') {
+      if (
+        activeView === 'admin' ||
+        activeView === 'teacher' ||
+        activeView === 'branch-manager' ||
+        activeView === 'guardian' ||
+        activeView === 'affiliate-portal'
+      ) {
         setActiveView('home');
       }
     } finally {
@@ -285,6 +325,7 @@ export default function App() {
   };
 
   const notifications: AppNotification[] = useMemo(() => {
+    if (!user) return [];
     const base: AppNotification[] = (siteSettings.notices || [])
       .filter((n) => n.active)
       .map((n) => ({
@@ -292,11 +333,11 @@ export default function App() {
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'affiliate', 'admin'],
         targetView: 'home',
       }));
 
-    if (user?.role === 'student') {
+    if (user.role === 'student') {
       base.unshift({
         id: 'welcome-student',
         title: lang === 'bn' ? 'লাইভ ব্যাচ ও টাইমড এক্সাম' : 'Live Cohorts & Timed Exams',
@@ -310,8 +351,8 @@ export default function App() {
       });
     }
 
-    return filterNotificationsByRole(base, user?.role || 'student');
-  }, [lang, siteSettings.notices, user?.role]);
+    return filterNotificationsByRole(base, user.role);
+  }, [lang, siteSettings.notices, user]);
 
   const handleMarkSeen = (id: string) => {
     setSeenNotificationIds((prev) => {
@@ -361,6 +402,8 @@ export default function App() {
     (activeView === 'branch-manager' &&
       Boolean(user && (user.role === 'branch_manager' || isAdmin))) ||
     (activeView === 'guardian' && Boolean(user && (user.role === 'guardian' || isAdmin))) ||
+    (activeView === 'affiliate-portal' &&
+      Boolean(user && (user.role === 'affiliate' || isAdmin))) ||
     (activeView === 'admin' && isAdmin);
 
   const activeSelectedCourse = selectedCourse || courses[0];
@@ -375,7 +418,10 @@ export default function App() {
     activeView === 'landing-english' ||
     activeView === 'landing-skills' ||
     activeView === 'landing-free' ||
-    activeView === 'landing-store';
+    activeView === 'landing-store' ||
+    activeView === 'landing-instructors' ||
+    activeView === 'landing-join-teacher' ||
+    activeView === 'landing-affiliate';
 
   const scrollToCatalog = () => {
     setActiveView('home');
@@ -447,6 +493,7 @@ export default function App() {
               enrollments={enrollments}
               settings={siteSettings}
               branchManagers={branchManagers}
+              user={user}
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               searchQuery={searchQuery}
@@ -470,6 +517,7 @@ export default function App() {
             enrollments={enrollments}
             settings={siteSettings}
             branchManagers={branchManagers}
+            user={user}
             onBack={() => handleNavigateView('home')}
             onOpenCourse={openCourseDetail}
             onNavigateView={handleNavigateView}
@@ -483,6 +531,7 @@ export default function App() {
             enrollment={selectedEnrollment}
             liveClasses={liveClasses}
             siteSettings={siteSettings}
+            branchManagers={branchManagers}
             isSignedIn={Boolean(user)}
             onBack={() => handleNavigateView('home')}
             onOpenClassroom={(crs, lid) => void openClassroom(crs, lid)}
@@ -504,6 +553,7 @@ export default function App() {
             lessons={classroomLessons}
             initialLessonId={initialLessonId}
             enrollment={selectedEnrollment}
+            siteSettings={siteSettings}
             isSignedIn={Boolean(user)}
             isAdmin={isAdmin}
             lang={lang}
@@ -623,6 +673,25 @@ export default function App() {
           />
         )}
 
+        {activeView === 'affiliate-portal' && (
+          <AffiliatePortalView
+            user={user}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            siteSettings={siteSettings}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onBackHome={() => handleNavigateView('home')}
+            onNavigateView={handleNavigateView}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+
         {activeView === 'verify-cert' && <CertificateVerifyView lang={lang} />}
 
         {activeView === 'admin' && (
@@ -637,6 +706,7 @@ export default function App() {
               setAuthModalMode('login');
               setAuthModalOpen(true);
             }}
+            onSignOut={() => void handleSignOut()}
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
             onSettingsSaved={refreshBootstrap}
@@ -653,8 +723,14 @@ export default function App() {
         onAuthenticated={async (authenticatedUser) => {
           setUser(authenticatedUser);
           await refreshStudentOverview();
+          if (activeView !== 'course-detail' && activeView !== 'classroom') {
+            const target = getDefaultViewForRole(authenticatedUser.role);
+            setActiveView(target);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         }}
-        campuses={siteSettings.campuses || []}
+        onNavigateView={handleNavigateView}
+        campuses={filterActiveStorefrontBranches(siteSettings.campuses || [], branchManagers)}
         lang={lang}
       />
 

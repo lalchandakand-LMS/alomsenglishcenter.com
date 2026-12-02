@@ -1,12 +1,15 @@
-import type { AttendanceRecord,
+import type {
   ActivityLog,
+  AffiliateOverview,
   Assignment,
   AssignmentSubmission,
+  AttendanceRecord,
   BranchManagerProfile,
   CarouselSettings,
   Certificate,
   Coupon,
   Course,
+  CourseMasterbookItem,
   Enrollment,
   Exam,
   ExamAttempt,
@@ -18,6 +21,7 @@ import type { AttendanceRecord,
   PaymentTransaction,
   PlatformReleaseRecord,
   QuizQuestion,
+  RoleApplicationRecord,
   SiteSettings,
   SystemBackupRecord,
   UserProfile,
@@ -183,6 +187,63 @@ export const apiClient = {
     return res.user;
   },
 
+  registerTeacherApplication: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    phone: string;
+    branchId?: string;
+    qualification?: string;
+    experience?: string;
+    bio?: string;
+    portfolioUrl?: string;
+  }) =>
+    request<{ pendingApproval: boolean; applicationId: string; message: string }>(
+      '/api/auth/register-teacher',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  registerGuardianAccount: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    phone?: string;
+    studentEmail: string;
+    relation?: string;
+    branchId?: string;
+  }) =>
+    request<{ pendingApproval: boolean; applicationId: string; message: string }>(
+      '/api/auth/register-guardian',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  registerAffiliateAccount: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    phone: string;
+    payoutMethod?: string;
+    payoutAccount?: string;
+    bio?: string;
+    portfolioUrl?: string;
+    preferredCode?: string;
+  }) =>
+    request<{
+      pendingApproval: boolean;
+      applicationId: string;
+      referralCode: string;
+      message: string;
+    }>('/api/auth/register-affiliate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   login: async (email: string, password: string) => {
     const res = await request<{ token: string; user: UserProfile }>('/api/auth/login', {
       method: 'POST',
@@ -249,6 +310,7 @@ export const apiClient = {
   submitCheckout: (payload: {
     courseId: string;
     couponCode?: string;
+    referralCode?: string;
     gateway: string;
     txId?: string;
     studentPhone?: string;
@@ -437,6 +499,14 @@ export const apiClient = {
     request<{
       courses: Course[];
       liveClasses: LiveClass[];
+      enrolledStudents?: Array<{
+        uid: string;
+        displayName: string;
+        email: string;
+        branchId: string;
+        courseId: string;
+        courseTitle: string;
+      }>;
       exams: Exam[];
       assignments: Assignment[];
       submissions: AssignmentSubmission[];
@@ -448,6 +518,11 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(course),
     }).then((r) => r.course),
+
+  deleteTeacherCourse: (courseId: string) =>
+    request<{ deleted: string }>(`/api/teacher/courses/${encodeURIComponent(courseId)}`, {
+      method: 'DELETE',
+    }),
 
   addTeacherLesson: (
     courseId: string,
@@ -489,9 +564,23 @@ export const apiClient = {
       { method: 'DELETE' }
     ),
 
+  saveCourseMasterbook: (payload: Partial<CourseMasterbookItem> & { courseId: string }) =>
+    request<{ masterbook: CourseMasterbookItem; courseMasterbooks: CourseMasterbookItem[] }>(
+      '/api/teacher/masterbooks',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  deleteCourseMasterbook: (id: string) =>
+    request<{ deleted: string; courseMasterbooks: CourseMasterbookItem[] }>(
+      `/api/teacher/masterbooks/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
+
   createLiveClass: (payload: {
+    courseId?: string;
     title: string;
     instructorName?: string;
+    instructorId?: string;
     track?: string;
     branchName?: string;
     scheduledAtLabel?: string;
@@ -499,11 +588,42 @@ export const apiClient = {
     durationMinutes?: number;
     seatsTotal?: number;
     meetingLink: string;
+    platform?: string;
+    status?: string;
   }) =>
     request<{ liveClass: LiveClass }>('/api/teacher/live-classes', {
       method: 'POST',
       body: JSON.stringify(payload),
     }).then((r) => r.liveClass),
+
+  updateLiveClass: (
+    id: string,
+    payload: {
+      courseId?: string;
+      title?: string;
+      instructorName?: string;
+      instructorId?: string;
+      track?: string;
+      branchName?: string;
+      scheduledAtLabel?: string;
+      scheduledIso?: string;
+      durationMinutes?: number;
+      seatsTotal?: number;
+      meetingLink?: string;
+      platform?: string;
+      status?: 'scheduled' | 'live' | 'completed';
+      active?: boolean;
+    }
+  ) =>
+    request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }).then((r) => r.liveClass),
+
+  deleteLiveClass: (id: string) =>
+    request<{ deleted: string }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
 
   toggleLiveClass: (id: string) =>
     request<{ id: string; active: boolean }>(
@@ -521,6 +641,14 @@ export const apiClient = {
     request<{
       branches: SiteSettings['campuses'];
       notices: SiteSettings['notices'];
+      enrolledStudents?: Array<{
+        uid: string;
+        displayName: string;
+        email: string;
+        branchId: string;
+        courseId: string;
+        courseTitle: string;
+      }>;
       attendance: AttendanceRecord[];
       admissions: Array<{
         id: string;
@@ -547,6 +675,28 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  recordBulkAttendance: (payload: {
+    courseId?: string;
+    courseTitle?: string;
+    sessionDate?: string;
+    mode: 'online' | 'offline';
+    branchId?: string;
+    branchName?: string;
+    entries: Array<{ studentEmail: string; status: 'present' | 'late' | 'absent' }>;
+  }) =>
+    request<{ recordedCount: number; courseId: string; sessionDate: string; mode: string }>(
+      '/api/branch/attendance/bulk',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  deleteAttendanceRecord: (id: string) =>
+    request<{ deleted: string }>(`/api/branch/attendance/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
   publishBranchNotice: (payload: {
     branchName: string;
     titleBn?: string;
@@ -561,6 +711,8 @@ export const apiClient = {
 
   getGuardianOverview: () =>
     request<{ reports: GuardianReport[] }>('/api/guardian/overview').then((r) => r.reports),
+
+  getAffiliateOverview: () => request<AffiliateOverview>('/api/affiliate/overview'),
 
   // Media Library & Uploads
   getMediaLibrary: () =>
@@ -590,6 +742,7 @@ export const apiClient = {
   getAdminOverview: () =>
     request<{
       users: UserProfile[];
+      applications?: RoleApplicationRecord[];
       courses: Course[];
       liveClasses: LiveClass[];
       coupons: Coupon[];
@@ -602,6 +755,18 @@ export const apiClient = {
       certificates: Certificate[];
       settings: SiteSettings;
     }>('/api/admin/overview'),
+
+  reviewAdminApplication: (
+    appId: string,
+    payload: { status: 'approved' | 'rejected'; commissionPercent?: number; branchId?: string }
+  ) =>
+    request<{ id: string; status: string; userId: string; requestedRole: string }>(
+      `/api/admin/applications/${encodeURIComponent(appId)}/review`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
 
   saveAdminSettings: (settings: Partial<SiteSettings>) =>
     request<{ settings: SiteSettings }>('/api/admin/settings', {
@@ -620,6 +785,20 @@ export const apiClient = {
         body: JSON.stringify(payload),
       }
     ),
+
+  createAdminUser: (payload: {
+    displayName: string;
+    email: string;
+    password: string;
+    phone?: string;
+    role: UserRole;
+    branchId?: string;
+    avatarUrl?: string;
+  }) =>
+    request<{ user: UserProfile }>('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.user),
 
   updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string }) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
@@ -788,6 +967,29 @@ export const apiClient = {
     const pinToken = getStoredAdminPinToken();
     if (pinToken) headers.set('x-admin-pin-token', pinToken);
     const res = await fetch('/api/admin/updates/source-zip', {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) {
+      let msg = `Download failed (${res.status})`;
+      try {
+        const json = (await res.json()) as { error?: string };
+        if (json.error) msg = json.error;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(msg, res.status);
+    }
+    return res.blob();
+  },
+
+  downloadCpanelZip: async () => {
+    const headers = new Headers();
+    const token = getStoredToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const pinToken = getStoredAdminPinToken();
+    if (pinToken) headers.set('x-admin-pin-token', pinToken);
+    const res = await fetch('/api/admin/updates/cpanel-zip', {
       credentials: 'include',
       headers,
     });

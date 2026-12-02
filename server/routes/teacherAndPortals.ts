@@ -188,9 +188,27 @@ portalsRouter.get(
         isAdmin ? [1, teacherId] : [0, teacherId]
       );
 
+      const enrolledRows = await db.all<Record<string, unknown>>(
+        `SELECT DISTINCT u.uid, u.display_name, u.email, u.branch_id, c.id AS course_id, c.title AS course_title
+         FROM enrollments e
+         INNER JOIN users u ON e.user_id = u.uid
+         INNER JOIN courses c ON e.course_id = c.id
+         WHERE e.status IN ('active', 'completed') AND u.active = 1 AND (? = 1 OR c.instructor_id = ?)
+         ORDER BY u.display_name ASC LIMIT 300`,
+        isAdmin ? [1, teacherId] : [0, teacherId]
+      );
+
       res.json({
         courses,
         liveClasses,
+        enrolledStudents: enrolledRows.map((s) => ({
+          uid: String(s.uid),
+          displayName: String(s.display_name),
+          email: String(s.email),
+          branchId: String(s.branch_id || ''),
+          courseId: String(s.course_id),
+          courseTitle: String(s.course_title),
+        })),
         exams: exams.map((e) => ({
           id: String(e.id),
           courseId: String(e.course_id),
@@ -265,6 +283,7 @@ portalsRouter.post(
         subtitleBn?: string;
         category?: string;
         level?: string;
+        deliveryMode?: string;
         instructorName?: string;
         priceBdt?: number;
         originalPriceBdt?: number;
@@ -294,16 +313,21 @@ portalsRouter.post(
       }
 
       const db = getDb();
-      const existing = await db.get<{ id: string; instructor_id: string }>('SELECT id, instructor_id FROM courses WHERE id = ?', [slugId]);
+      const existing = await db.get<{ id: string; instructor_id: string; delivery_mode: string }>(
+        'SELECT id, instructor_id, delivery_mode FROM courses WHERE id = ?',
+        [slugId]
+      );
       if (existing && req.user!.role === 'teacher' && existing.instructor_id !== req.user!.uid) {
         res.status(403).json({ error: 'Teachers can only edit courses assigned to their account.' });
         return;
       }
       const now = new Date().toISOString();
+      const rawMode = String(body.deliveryMode || existing?.delivery_mode || 'online').toLowerCase();
+      const deliveryMode = rawMode === 'offline' || rawMode === 'hybrid' ? rawMode : 'online';
 
       if (existing) {
         await db.run(
-          `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, updated_at = ? WHERE id = ?`,
+          `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, delivery_mode = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, updated_at = ? WHERE id = ?`,
           [
             body.title!.trim(),
             (body.titleBn || '').trim(),
@@ -311,6 +335,7 @@ portalsRouter.post(
             (body.subtitleBn || '').trim(),
             (body.category || 'IELTS').trim(),
             (body.level || 'Intermediate').trim(),
+            deliveryMode,
             (req.user!.role === 'admin' ? (body.instructorName || req.user!.displayName) : req.user!.displayName).trim(),
             Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
             Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
@@ -323,8 +348,8 @@ portalsRouter.post(
         );
       } else {
         await db.run(
-          `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
+          `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, delivery_mode, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
           [
             slugId,
             body.title!.trim(),
@@ -333,6 +358,7 @@ portalsRouter.post(
             (body.subtitleBn || '').trim(),
             (body.category || 'IELTS').trim(),
             (body.level || 'Intermediate').trim(),
+            deliveryMode,
             (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
             req.user!.uid,
             req.user!.branchId || '',
@@ -351,6 +377,32 @@ portalsRouter.post(
       res.status(existing ? 200 : 201).json({ course: saved ? mapCourseRow(saved) : null });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save course.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/teacher/courses/:courseId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const course = await db.get<{ id: string; instructor_id: string }>(
+        'SELECT id, instructor_id FROM courses WHERE id = ?',
+        [req.params.courseId]
+      );
+      if (!course) {
+        res.status(404).json({ error: 'Course not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only archive their own assigned courses.' });
+        return;
+      }
+      await db.run('UPDATE courses SET trashed = 1, published = 0 WHERE id = ?', [req.params.courseId]);
+      res.json({ deleted: req.params.courseId });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course.' });
     }
   }
 );
@@ -514,8 +566,10 @@ portalsRouter.post(
   async (req: AuthenticatedRequest, res) => {
     try {
       const body = req.body as {
+        courseId?: string;
         title?: string;
         instructorName?: string;
+        instructorId?: string;
         track?: string;
         branchName?: string;
         scheduledAtLabel?: string;
@@ -523,6 +577,8 @@ portalsRouter.post(
         durationMinutes?: number;
         seatsTotal?: number;
         meetingLink?: string;
+        platform?: string;
+        status?: string;
       };
       if (!body.title || !body.meetingLink) {
         res.status(400).json({ error: 'Live class title and meeting link are required.' });
@@ -536,13 +592,27 @@ portalsRouter.post(
 
       const id = `lc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
+      const platform = ['Zoom', 'Google Meet', 'YouTube Live', 'Live Studio'].includes(body.platform || '')
+        ? body.platform!
+        : 'Zoom';
+      const status = ['scheduled', 'live', 'completed'].includes(body.status || '')
+        ? body.status!
+        : 'scheduled';
+      const instructorId =
+        req.user!.role === 'admin' && body.instructorId?.trim() ? body.instructorId.trim() : req.user!.uid;
+      const instructorName =
+        req.user!.role === 'teacher'
+          ? req.user!.displayName
+          : (body.instructorName || req.user!.displayName).trim();
+
       await getDb().run(
-        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?)',
+        'INSERT INTO live_classes (id, course_id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, platform, status, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, ?)',
         [
           id,
+          (body.courseId || '').trim(),
           body.title.trim(),
-          (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
-          req.user!.uid,
+          instructorName,
+          instructorId,
           (body.track || 'IELTS').trim(),
           req.user!.branchId || '',
           (body.branchName || 'Online Live Studio').trim(),
@@ -551,6 +621,8 @@ portalsRouter.post(
           Math.max(15, Number(body.durationMinutes ?? 60)),
           Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
+          platform,
+          status,
           now,
         ]
       );
@@ -558,6 +630,121 @@ portalsRouter.post(
       res.status(201).json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create live class.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/teacher/live-classes/:id',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const row = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [
+        req.params.id,
+      ]);
+      if (!row) {
+        res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      const ownerId = String(row.instructor_id || '');
+      const ownsClass = ownerId
+        ? ownerId === req.user!.uid
+        : String(row.instructor_name || '') === req.user!.displayName;
+      if (req.user!.role === 'teacher' && !ownsClass) {
+        res.status(403).json({ error: 'Teachers can only edit their own live classes.' });
+        return;
+      }
+      const body = req.body as {
+        courseId?: string;
+        title?: string;
+        instructorName?: string;
+        instructorId?: string;
+        track?: string;
+        branchName?: string;
+        scheduledAtLabel?: string;
+        scheduledIso?: string;
+        durationMinutes?: number;
+        seatsTotal?: number;
+        meetingLink?: string;
+        platform?: string;
+        status?: 'scheduled' | 'live' | 'completed';
+        active?: boolean;
+      };
+      const meetingLink = body.meetingLink !== undefined ? body.meetingLink.trim() : String(row.meeting_link);
+      if (!/^https?:\/\//i.test(meetingLink)) {
+        res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
+        return;
+      }
+      const nextStatus =
+        body.status && ['scheduled', 'live', 'completed'].includes(body.status)
+          ? body.status
+          : String(row.status || 'scheduled');
+      const nextActive =
+        body.active !== undefined
+          ? body.active
+            ? 1
+            : 0
+          : nextStatus === 'completed'
+            ? Number(row.active ?? 1)
+            : 1;
+
+      await db.run(
+        `UPDATE live_classes SET course_id = ?, title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, platform = ?, status = ?, active = ? WHERE id = ?`,
+        [
+          (body.courseId ?? String(row.course_id || '')).trim(),
+          (body.title ?? String(row.title)).trim(),
+          (req.user!.role === 'admin' && body.instructorName ? body.instructorName : String(row.instructor_name)).trim(),
+          (req.user!.role === 'admin' && body.instructorId !== undefined ? body.instructorId : String(row.instructor_id || '')).trim(),
+          (body.track ?? String(row.track)).trim(),
+          (body.branchName ?? String(row.branch_name || 'Online Live Studio')).trim(),
+          (body.scheduledAtLabel ?? String(row.scheduled_at_label)).trim(),
+          (body.scheduledIso ?? String(row.scheduled_iso)).trim(),
+          Math.max(15, Number(body.durationMinutes ?? row.duration_minutes ?? 60)),
+          Math.max(10, Number(body.seatsTotal ?? row.seats_total ?? 150)),
+          meetingLink,
+          (body.platform ?? String(row.platform || 'Zoom')).trim(),
+          nextStatus,
+          nextActive,
+          req.params.id,
+        ]
+      );
+      const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [
+        req.params.id,
+      ]);
+      res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update live class.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/teacher/live-classes/:id',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const row = await db.get<{ instructor_id: string; instructor_name: string }>(
+        'SELECT instructor_id, instructor_name FROM live_classes WHERE id = ?',
+        [req.params.id]
+      );
+      if (!row) {
+        res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      const ownsClass = row.instructor_id
+        ? row.instructor_id === req.user!.uid
+        : row.instructor_name === req.user!.displayName;
+      if (req.user!.role === 'teacher' && !ownsClass) {
+        res.status(403).json({ error: 'Teachers can only delete their own live classes.' });
+        return;
+      }
+      await db.run('DELETE FROM live_class_bookings WHERE live_class_id = ?', [req.params.id]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [req.params.id]);
+      res.json({ deleted: req.params.id });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete live class.' });
     }
   }
 );
@@ -705,15 +892,43 @@ portalsRouter.get(
             [branchId]
           );
       const settings = await getSiteSettings(db);
+      const enrolledRows = isAdmin
+        ? await db.all<Record<string, unknown>>(
+            `SELECT DISTINCT u.uid, u.display_name, u.email, u.branch_id, c.id AS course_id, c.title AS course_title
+             FROM enrollments e
+             INNER JOIN users u ON e.user_id = u.uid
+             INNER JOIN courses c ON e.course_id = c.id
+             WHERE e.status IN ('active', 'completed') AND u.active = 1
+             ORDER BY u.display_name ASC LIMIT 300`
+          )
+        : await db.all<Record<string, unknown>>(
+            `SELECT DISTINCT u.uid, u.display_name, u.email, u.branch_id, c.id AS course_id, c.title AS course_title
+             FROM enrollments e
+             INNER JOIN users u ON e.user_id = u.uid
+             INNER JOIN courses c ON e.course_id = c.id
+             WHERE e.status IN ('active', 'completed') AND u.active = 1 AND u.branch_id = ?
+             ORDER BY u.display_name ASC LIMIT 300`,
+            [branchId]
+          );
       res.json({
         branches: settings.campuses || [],
         notices: settings.notices || [],
+        enrolledStudents: enrolledRows.map((s) => ({
+          uid: String(s.uid),
+          displayName: String(s.display_name),
+          email: String(s.email),
+          branchId: String(s.branch_id || ''),
+          courseId: String(s.course_id),
+          courseTitle: String(s.course_title),
+        })),
         attendance: attendance.map((a) => ({
           id: String(a.id),
           studentId: String(a.student_id || ''),
           studentName: String(a.student_name),
           studentEmail: String(a.student_email || ''),
+          branchId: String(a.branch_id || ''),
           branchName: String(a.branch_name || ''),
+          courseId: String(a.course_id || ''),
           courseTitle: String(a.course_title),
           sessionDate: String(a.session_date),
           mode: String(a.mode),
@@ -879,6 +1094,157 @@ portalsRouter.post(
 );
 
 portalsRouter.post(
+  '/branch/attendance/bulk',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = req.body as {
+        courseId?: string;
+        courseTitle?: string;
+        sessionDate?: string;
+        mode?: 'online' | 'offline';
+        branchId?: string;
+        branchName?: string;
+        entries?: Array<{ studentEmail: string; status: 'present' | 'late' | 'absent' }>;
+      };
+      const sessionDate = (body.sessionDate || new Date().toISOString().slice(0, 10)).trim();
+      const mode = body.mode === 'online' ? 'online' : 'offline';
+      const entries = Array.isArray(body.entries) ? body.entries : [];
+      if (entries.length === 0) {
+        res.status(400).json({ error: 'At least one student attendance entry is required.' });
+        return;
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+        res.status(400).json({ error: 'sessionDate must use YYYY-MM-DD format.' });
+        return;
+      }
+
+      const db = getDb();
+      const course = body.courseId
+        ? await db.get<{ id: string; title: string; instructor_id: string; branch_id: string }>(
+            'SELECT id, title, instructor_id, branch_id FROM courses WHERE id = ? AND trashed = 0 LIMIT 1',
+            [body.courseId]
+          )
+        : await db.get<{ id: string; title: string; instructor_id: string; branch_id: string }>(
+            'SELECT id, title, instructor_id, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 LIMIT 1',
+            [(body.courseTitle || '').trim()]
+          );
+
+      if (!course) {
+        res.status(404).json({ error: 'Course not found in catalog.' });
+        return;
+      }
+
+      const isAdmin = req.user!.role === 'admin';
+      const assignedBranchId = String(req.user!.branchId || '').trim();
+      if (req.user!.role === 'teacher' && String(course.instructor_id || '') !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only mark attendance for their assigned courses.' });
+        return;
+      }
+      if (req.user!.role === 'branch_manager' && !assignedBranchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      let recordedCount = 0;
+
+      await db.transaction(async (tx) => {
+        for (const entry of entries) {
+          const email = (entry.studentEmail || '').trim().toLowerCase();
+          if (!email) continue;
+          const student = await tx.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
+            "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
+            [email]
+          );
+          if (!student) continue;
+          if (req.user!.role === 'branch_manager' && String(student.branch_id || '') !== assignedBranchId) {
+            continue;
+          }
+          const enrollment = await tx.get<{ id: string }>(
+            "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed') LIMIT 1",
+            [student.uid, course.id]
+          );
+          if (!enrollment) continue;
+
+          const status = entry.status === 'absent' || entry.status === 'late' ? entry.status : 'present';
+          const effectiveBranchId = isAdmin
+            ? (body.branchId || String(student.branch_id || '')).trim()
+            : assignedBranchId || String(student.branch_id || '');
+          const branchRow = effectiveBranchId
+            ? await tx.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [effectiveBranchId])
+            : undefined;
+          const effectiveBranchName = branchRow?.name_en || (body.branchName || 'Unassigned').trim();
+
+          const existingKey = await tx.get<{ record_id: string }>(
+            'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+            [student.uid, course.id, sessionDate, mode]
+          );
+
+          if (existingKey) {
+            await tx.run(
+              'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+              [student.display_name, student.email, effectiveBranchId, effectiveBranchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id]
+            );
+          } else {
+            const id = `att-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+            await tx.run(
+              'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [id, student.uid, student.display_name, student.email, effectiveBranchId, effectiveBranchName, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
+            );
+            await tx.run(
+              'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+              [student.uid, course.id, sessionDate, mode, id]
+            );
+          }
+          recordedCount += 1;
+        }
+      });
+
+      res.status(200).json({ recordedCount, courseId: course.id, sessionDate, mode });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to record batch attendance.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/branch/attendance/:id',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const row = await db.get<{ id: string; course_id: string; branch_id: string }>(
+        'SELECT id, course_id, branch_id FROM attendance_records WHERE id = ?',
+        [req.params.id]
+      );
+      if (!row) {
+        res.status(404).json({ error: 'Attendance record not found.' });
+        return;
+      }
+      if (req.user!.role === 'branch_manager' && row.branch_id !== String(req.user!.branchId || '')) {
+        res.status(403).json({ error: 'Branch managers can only delete records for their own branch.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && row.course_id) {
+        const crs = await db.get<{ instructor_id: string }>('SELECT instructor_id FROM courses WHERE id = ?', [
+          row.course_id,
+        ]);
+        if (crs && crs.instructor_id !== req.user!.uid) {
+          res.status(403).json({ error: 'Teachers can only delete attendance for assigned courses.' });
+          return;
+        }
+      }
+      await db.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.id]);
+      await db.run('DELETE FROM attendance_records WHERE id = ?', [req.params.id]);
+      res.json({ deleted: req.params.id });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete attendance record.' });
+    }
+  }
+);
+
+portalsRouter.post(
   '/branch/notices',
   requireRole('branch_manager', 'admin'),
   async (req: AuthenticatedRequest, res) => {
@@ -986,6 +1352,196 @@ portalsRouter.get(
       res.json({ reports });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load guardian reports.' });
+    }
+  }
+);
+
+// ==================== AFFILIATE PORTAL ====================
+portalsRouter.get(
+  '/affiliate/overview',
+  requireRole('affiliate', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const db = getDb();
+      const appRow = await db.get<Record<string, unknown>>(
+        "SELECT * FROM role_applications WHERE user_id = ? AND requested_role = 'affiliate' ORDER BY created_at DESC LIMIT 1",
+        [user.uid]
+      );
+      const referralCode = String(
+        appRow?.referral_code ||
+          `${user.displayName.split(/\s+/)[0] || 'ALOM'}`.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '10'
+      );
+      const commissionPercent = Number(appRow?.commission_percent ?? 15);
+      const coupon = await db.get<{ discount_percent: number; active: number }>(
+        'SELECT discount_percent, active FROM coupons WHERE UPPER(code) = ? LIMIT 1',
+        [referralCode.toUpperCase()]
+      );
+      const referrals = await db.all<Record<string, unknown>>(
+        'SELECT * FROM affiliate_referrals WHERE affiliate_user_id = ? OR UPPER(referral_code) = ? ORDER BY created_at DESC LIMIT 200',
+        [user.uid, referralCode.toUpperCase()]
+      );
+
+      let totalSalesBdt = 0;
+      let earnedCommissionBdt = 0;
+      let verifiedReferrals = 0;
+      const mapped = referrals.map((r) => {
+        const amt = Number(r.amount_bdt ?? 0);
+        const comm = Number(r.commission_bdt ?? 0);
+        const st = String(r.status || 'pending');
+        if (st === 'verified') {
+          verifiedReferrals += 1;
+          totalSalesBdt += amt;
+          earnedCommissionBdt += comm;
+        }
+        return {
+          id: String(r.id),
+          studentName: String(r.student_name),
+          courseTitle: String(r.course_title),
+          amountBdt: amt,
+          commissionBdt: comm,
+          status: st,
+          createdAt: String(r.created_at),
+        };
+      });
+
+      res.json({
+        referralCode,
+        commissionPercent,
+        couponDiscountPercent: coupon && Number(coupon.active) === 1 ? Number(coupon.discount_percent) : 0,
+        payoutMethod: String(appRow?.payout_method || 'bKash'),
+        payoutAccount: String(appRow?.payout_account || user.phone || ''),
+        totalReferrals: mapped.length,
+        verifiedReferrals,
+        totalSalesBdt,
+        earnedCommissionBdt,
+        referrals: mapped,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load affiliate overview.' });
+    }
+  }
+);
+
+// ==================== COURSE MASTERBOOKS & PDF CRUD ====================
+portalsRouter.post(
+  '/teacher/masterbooks',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = req.body as {
+        id?: string;
+        courseId?: string;
+        titleBn?: string;
+        titleEn?: string;
+        descBn?: string;
+        descEn?: string;
+        format?: 'PDF' | 'Printed + PDF' | 'Printed Book';
+        pdfUrl?: string;
+        coverUrl?: string;
+        isFreePreview?: boolean;
+        active?: boolean;
+      };
+      const courseId = (body.courseId || '').trim();
+      const titleEn = (body.titleEn || body.titleBn || '').trim();
+      const titleBn = (body.titleBn || body.titleEn || '').trim();
+      if (!courseId || !titleEn) {
+        res.status(400).json({ error: 'Course and Masterbook/PDF title are required.' });
+        return;
+      }
+
+      const db = getDb();
+      const course = await db.get<{ id: string; instructor_id: string }>(
+        'SELECT id, instructor_id FROM courses WHERE id = ? AND trashed = 0',
+        [courseId]
+      );
+      if (!course) {
+        res.status(404).json({ error: 'Linked course not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only manage Masterbooks & PDFs for their assigned courses.' });
+        return;
+      }
+
+      const pdfUrl = (body.pdfUrl || '').trim();
+      if (pdfUrl && !/^(\/(?!\/)|https?:\/\/)/i.test(pdfUrl)) {
+        res.status(400).json({ error: 'PDF URL must be a valid relative path or http/https link.' });
+        return;
+      }
+
+      const settings = await getSiteSettings(db);
+      const list = Array.isArray(settings.courseMasterbooks) ? [...settings.courseMasterbooks] : [];
+      const itemId = (body.id || '').trim() || `cmb-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+      const format: 'PDF' | 'Printed + PDF' | 'Printed Book' =
+        body.format === 'Printed + PDF' || body.format === 'Printed Book' ? body.format : 'PDF';
+
+      const entry = {
+        id: itemId,
+        courseId,
+        titleBn,
+        titleEn,
+        descBn: (body.descBn || '').trim(),
+        descEn: (body.descEn || '').trim(),
+        format,
+        pdfUrl,
+        coverUrl: (body.coverUrl || '').trim(),
+        isFreePreview: Boolean(body.isFreePreview),
+        active: body.active !== false,
+      };
+
+      const existingIdx = list.findIndex((item) => item.id === itemId);
+      if (existingIdx >= 0) {
+        list[existingIdx] = entry;
+      } else {
+        list.unshift(entry);
+      }
+
+      const updated: SiteSettings = { ...settings, courseMasterbooks: list };
+      await db.run(
+        "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+        [JSON.stringify(updated), new Date().toISOString()]
+      );
+      res.status(existingIdx >= 0 ? 200 : 201).json({ masterbook: entry, courseMasterbooks: list });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save course masterbook.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/teacher/masterbooks/:id',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const settings = await getSiteSettings(db);
+      const list = Array.isArray(settings.courseMasterbooks) ? settings.courseMasterbooks : [];
+      const target = list.find((item) => item.id === req.params.id);
+      if (!target) {
+        res.status(404).json({ error: 'Course Masterbook not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher') {
+        const course = await db.get<{ instructor_id: string }>(
+          'SELECT instructor_id FROM courses WHERE id = ?',
+          [target.courseId]
+        );
+        if (course?.instructor_id !== req.user!.uid) {
+          res.status(403).json({ error: 'Teachers can only delete Masterbooks from their assigned courses.' });
+          return;
+        }
+      }
+
+      const nextList = list.filter((item) => item.id !== req.params.id);
+      const updated: SiteSettings = { ...settings, courseMasterbooks: nextList };
+      await db.run(
+        "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+        [JSON.stringify(updated), new Date().toISOString()]
+      );
+      res.json({ deleted: req.params.id, courseMasterbooks: nextList });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course masterbook.' });
     }
   }
 );

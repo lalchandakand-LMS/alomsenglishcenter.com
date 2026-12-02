@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  BranchManagerProfile,
   Course,
   Enrollment,
   LiveClass,
@@ -31,6 +32,8 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { apiClient, type CheckoutQuote } from '../lib/apiClient';
 import {
   buildCourseSharePath,
+  filterActiveStorefrontBranches,
+  isSafeNavigationUrl,
   resolveCdnImageUrl,
   summarizeCourseContentBreakdown,
 } from '../utils/lmsLogic';
@@ -49,6 +52,7 @@ interface CourseDetailViewProps {
   enrollment: Enrollment | undefined;
   liveClasses?: LiveClass[];
   siteSettings?: SiteSettings;
+  branchManagers?: BranchManagerProfile[];
   isSignedIn: boolean;
   onBack: () => void;
   onOpenClassroom: (course: Course, initialLessonId?: string) => void;
@@ -80,6 +84,7 @@ export function CourseDetailView({
   enrollment,
   liveClasses = [],
   siteSettings,
+  branchManagers = [],
   isSignedIn,
   onBack,
   onOpenClassroom,
@@ -88,6 +93,15 @@ export function CourseDetailView({
   lang,
 }: CourseDetailViewProps) {
   const [promoInput, setPromoInput] = useState('');
+  const [referralCode, setReferralCode] = useState(() => {
+    try {
+      return typeof window !== 'undefined'
+        ? sessionStorage.getItem('aec_referral_code') || ''
+        : '';
+    } catch {
+      return '';
+    }
+  });
   const [serverQuote, setServerQuote] = useState<CheckoutQuote | null>(null);
   const [promoStatus, setPromoStatus] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
@@ -101,6 +115,14 @@ export function CourseDetailView({
       ? siteSettings.paymentGateways
       : SEED_SITE_SETTINGS.paymentGateways!
   ).filter((g) => g.enabled);
+
+  const activeCampuses = filterActiveStorefrontBranches(
+    siteSettings?.campuses || SEED_SITE_SETTINGS.campuses || [],
+    branchManagers
+  );
+  const courseMasterbooks = (siteSettings?.courseMasterbooks || []).filter(
+    (m) => m.active && m.courseId === course.id
+  );
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>(
@@ -212,6 +234,7 @@ export function CourseDetailView({
         const res = await apiClient.submitCheckout({
           courseId: course.id,
           couponCode: quote.couponCode || undefined,
+          referralCode: referralCode.trim() || undefined,
           gateway: 'free',
         });
         await onCheckoutCompleted(res.enrollment);
@@ -242,6 +265,7 @@ export function CourseDetailView({
       const res = await apiClient.submitCheckout({
         courseId: course.id,
         couponCode: appliedCouponCode || undefined,
+        referralCode: referralCode.trim() || undefined,
         gateway: selectedMethod,
         txId: trxClean || undefined,
         studentPhone: studentPhone.trim() || undefined,
@@ -343,19 +367,22 @@ export function CourseDetailView({
 
             <div className="lg:col-span-4 bg-white text-slate-900 rounded-xl border border-slate-200 overflow-hidden">
               <div className="aspect-[16/9] bg-slate-900 overflow-hidden">
-                {course.thumbnailUrl && !imgError ? (
-                  <img
-                    src={resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl)}
-                    alt={localized.title}
-                    referrerPolicy="no-referrer"
-                    onError={() => setImgError(true)}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-slate-900 to-rose-950 p-5 flex items-end text-white">
-                    <p className="font-bold text-sm">{localized.title}</p>
-                  </div>
-                )}
+                {(() => {
+                  const thumbSrc = resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl);
+                  return thumbSrc && !imgError ? (
+                    <img
+                      src={thumbSrc}
+                      alt={localized.title}
+                      referrerPolicy="no-referrer"
+                      onError={() => setImgError(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-slate-900 to-rose-950 p-5 flex items-end text-white">
+                      <p className="font-bold text-sm">{localized.title}</p>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="p-6">
@@ -617,6 +644,70 @@ export function CourseDetailView({
           </div>
 
           <aside className="lg:col-span-4 space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm" data-testid="course-masterbooks-panel">
+              <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold uppercase tracking-wider">
+                <FileText className="w-4 h-4" />
+                <span>
+                  {lang === 'bn' ? 'কোর্স মাস্টারবুক ও PDF নোটস' : 'Course Masterbooks & PDFs'}
+                </span>
+              </div>
+              {courseMasterbooks.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  {lang === 'bn'
+                    ? 'ভর্তি সম্পন্ন হলে কোর্সের লেকচার শিট ও PDF রিসোর্স আনলক হবে।'
+                    : 'Course PDFs and masterbooks appear here when published by faculty.'}
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2.5">
+                  {courseMasterbooks.map((mb) => {
+                    const isUnlocked = Boolean(enrollment && enrollment.status === 'active') || Boolean(mb.isFreePreview);
+                    const safePdf = mb.pdfUrl && isSafeNavigationUrl(mb.pdfUrl) ? mb.pdfUrl : '';
+                    return (
+                      <div
+                        key={mb.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900">
+                              {lang === 'bn' ? mb.titleBn || mb.titleEn : mb.titleEn || mb.titleBn}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {mb.format}
+                              {mb.isFreePreview ? ' · Free Preview' : ''}
+                            </p>
+                          </div>
+                        </div>
+                        {(mb.descBn || mb.descEn) && (
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            {lang === 'bn' ? mb.descBn || mb.descEn : mb.descEn || mb.descBn}
+                          </p>
+                        )}
+                        {isUnlocked && safePdf ? (
+                          <a
+                            href={safePdf}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 text-white font-bold"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{lang === 'bn' ? 'PDF খুলুন / ডাউনলোড' : 'Open / Download PDF'}</span>
+                          </a>
+                        ) : !isUnlocked ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                            <Lock className="w-3 h-3" />
+                            <span>
+                              {lang === 'bn' ? 'ভর্তির পর PDF আনলক হবে' : 'Enroll to unlock PDF'}
+                            </span>
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center gap-2 text-rose-600 text-xs font-bold uppercase tracking-wider">
                 <Radio className="w-4 h-4" />
@@ -797,15 +888,16 @@ export function CourseDetailView({
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      {lang === 'bn' ? 'ক্যাম্পাস / ব্রাঞ্চ (ঐচ্ছিক)' : 'Branch Campus (Optional)'}
+                      {lang === 'bn' ? 'সক্রিয় ক্যাম্পাস / ব্রাঞ্চ' : 'Active Branch Campus'}
                     </label>
                     <select
+                      data-testid="checkout-branch-select"
                       value={branchId}
                       onChange={(e) => setBranchId(e.target.value)}
                       className="w-full h-10 px-3 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-[#1CAB55]"
                     >
                       <option value="online">Online Batch</option>
-                      {(siteSettings?.campuses || SEED_SITE_SETTINGS.campuses || []).map((c) => (
+                      {activeCampuses.map((c) => (
                         <option key={c.id} value={c.id}>
                           {lang === 'bn' ? c.nameBn : c.nameEn}
                         </option>
@@ -814,24 +906,38 @@ export function CourseDetailView({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    {selectedMethod === 'offline'
-                      ? lang === 'bn'
-                        ? 'মানি রিসিপ্ট / ভাউচার নং (ঐচ্ছিক)'
-                        : 'Cash Receipt / Voucher No. (Optional)'
-                      : lang === 'bn'
-                        ? 'Transaction ID / ব্যাংক রেফারেন্স নম্বর *'
-                        : 'Transaction ID / Bank Reference *'}
-                  </label>
-                  <input
-                    type="text"
-                    required={selectedMethod !== 'offline'}
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value)}
-                    placeholder={selectedMethod === 'offline' ? 'REC-2026-001' : 'e.g. TRX9A8B7C6D'}
-                    className="w-full h-10 px-3 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-[#1CAB55]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {selectedMethod === 'offline'
+                        ? lang === 'bn'
+                          ? 'মানি রিসিপ্ট / ভাউচার নং (ঐচ্ছিক)'
+                          : 'Cash Receipt / Voucher No. (Optional)'
+                        : lang === 'bn'
+                          ? 'Transaction ID / ব্যাংক রেফারেন্স নম্বর *'
+                          : 'Transaction ID / Bank Reference *'}
+                    </label>
+                    <input
+                      type="text"
+                      required={selectedMethod !== 'offline'}
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      placeholder={selectedMethod === 'offline' ? 'REC-2026-001' : 'e.g. TRX9A8B7C6D'}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-[#1CAB55]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      {lang === 'bn' ? 'অ্যাফিলিয়েট / রেফারেল কোড (ঐচ্ছিক)' : 'Affiliate / Referral Code (Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={referralCode}
+                      onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                      placeholder="e.g. ALOM-PARTNER"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-200 text-xs font-mono uppercase focus:outline-none focus:border-[#1CAB55]"
+                    />
+                  </div>
                 </div>
 
                 {checkoutError && (

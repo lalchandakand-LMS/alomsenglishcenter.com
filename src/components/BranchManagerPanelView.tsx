@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  Building2,
   CalendarCheck,
   CheckCircle2,
   CreditCard,
+  Download,
   LayoutDashboard,
   Lock,
   Megaphone,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import type {
   AppNotification,
@@ -23,7 +24,17 @@ import {
   usePortalTheme,
   type PortalNavGroup,
 } from './PortalWorkspaceShell';
+import { computeAttendanceMetrics, serializeAttendanceCsv } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+
+interface BranchEnrolledStudent {
+  uid: string;
+  displayName: string;
+  email: string;
+  branchId: string;
+  courseId: string;
+  courseTitle: string;
+}
 
 interface BranchManagerPanelViewProps {
   user: UserProfile | null;
@@ -50,6 +61,7 @@ function BranchTabContent({
   attendance,
   admissions,
   notices,
+  enrolledStudents,
   onReload,
   lang,
 }: {
@@ -70,6 +82,7 @@ function BranchTabContent({
     createdAt: string;
   }>;
   notices: NonNullable<SiteSettings['notices']>;
+  enrolledStudents: BranchEnrolledStudent[];
   onReload: () => Promise<void>;
   lang: AppLanguage;
 }) {
@@ -83,6 +96,7 @@ function BranchTabContent({
   const [attForm, setAttForm] = useState({
     studentEmail: '',
     courseTitle: 'IELTS Academic & GT Band 8.0 Complete Mastery',
+    sessionDate: new Date().toISOString().slice(0, 10),
     mode: 'offline' as 'online' | 'offline',
     status: 'present' as 'present' | 'late' | 'absent',
   });
@@ -113,6 +127,39 @@ function BranchTabContent({
     }
   };
 
+  const handleMarkAllPresent = async () => {
+    if (enrolledStudents.length === 0) {
+      setMsg({ type: 'error', text: 'No enrolled branch students found for bulk marking.' });
+      return;
+    }
+    setMsg(null);
+    try {
+      const uniqueEmails = Array.from(new Set(enrolledStudents.map((s) => s.email)));
+      const res = await apiClient.recordBulkAttendance({
+        courseTitle: attForm.courseTitle,
+        sessionDate: attForm.sessionDate,
+        mode: attForm.mode,
+        branchName: assignedBranchName,
+        entries: uniqueEmails.map((email) => ({ studentEmail: email, status: 'present' })),
+      });
+      setMsg({ type: 'success', text: `Marked ${res.recordedCount} branch student(s) Present.` });
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to mark bulk attendance.' });
+    }
+  };
+
+  const handleDeleteAttendance = async (id: string) => {
+    setMsg(null);
+    try {
+      await apiClient.deleteAttendanceRecord(id);
+      setMsg({ type: 'success', text: 'Attendance record removed.' });
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to delete attendance.' });
+    }
+  };
+
   const handlePublishNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
@@ -134,7 +181,7 @@ function BranchTabContent({
       !q ||
       a.studentName.toLowerCase().includes(q) ||
       a.courseTitle.toLowerCase().includes(q) ||
-      a.branchName.toLowerCase().includes(q)
+      (a.branchName || '').toLowerCase().includes(q)
   );
   const filteredAdmissions = admissions.filter(
     (ad) =>
@@ -190,40 +237,123 @@ function BranchTabContent({
       )}
 
       {tab === 'attendance' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Log Student Attendance</h2>
-            <p className={`text-[11px] ${mutedText}`}>The student name is loaded from the registered account after email verification.</p>
-            <input required type="email" placeholder="Registered Student Email *" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <p className={`text-[11px] ${mutedText}`}>The server uses your assigned branch and checks that the student belongs to it.</p>
-            <input required placeholder="Course / Batch" value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <div className="grid grid-cols-2 gap-2">
-              <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="offline">Offline</option>
-                <option value="online">Online</option>
-              </select>
-              <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="present">Present</option>
-                <option value="late">Late</option>
-                <option value="absent">Absent</option>
-              </select>
-            </div>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
-              Save Attendance
-            </button>
-          </form>
-
-          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
-            {filteredAttendance.map((a) => (
-              <div key={a.id} className={`rounded-xl p-3 flex items-center justify-between text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
-                  <p className={mutedText}>{a.branchName} · {a.mode} · {a.sessionDate}</p>
+        <div className="space-y-6">
+          {(() => {
+            const metrics = computeAttendanceMetrics(filteredAttendance);
+            return (
+              <div className="grid grid-cols-3 gap-4">
+                <div className={`rounded-2xl p-4 ${panelCls}`}>
+                  <p className={`text-xs ${mutedText}`}>Attendance Rate</p>
+                  <p className="mt-1 text-2xl font-extrabold font-mono text-emerald-400">{metrics.attendanceRatePercent}%</p>
                 </div>
-                <span className="font-bold uppercase text-emerald-400">{a.status}</span>
+                <div className={`rounded-2xl p-4 ${panelCls}`}>
+                  <p className={`text-xs ${mutedText}`}>Present / Late</p>
+                  <p className="mt-1 text-2xl font-extrabold font-mono text-sky-400">{metrics.presentCount + metrics.lateCount}</p>
+                </div>
+                <div className={`rounded-2xl p-4 ${panelCls}`}>
+                  <p className={`text-xs ${mutedText}`}>Absent</p>
+                  <p className="mt-1 text-2xl font-extrabold font-mono text-rose-400">{metrics.absentCount}</p>
+                </div>
               </div>
-            ))}
+            );
+          })()}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+              <h2 className="text-sm font-extrabold">Log Student Attendance</h2>
+              <p className={`text-[11px] ${mutedText}`}>The student name is loaded from the registered account after email verification.</p>
+              {enrolledStudents.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      const matched = enrolledStudents.find((s) => s.email === e.target.value);
+                      setAttForm({
+                        ...attForm,
+                        studentEmail: e.target.value,
+                        courseTitle: matched?.courseTitle || attForm.courseTitle,
+                      });
+                    }
+                  }}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="">-- Quick pick branch student --</option>
+                  {enrolledStudents.map((s) => (
+                    <option key={`${s.uid}-${s.courseId}`} value={s.email}>
+                      {s.displayName} ({s.email})
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input required type="email" placeholder="Registered Student Email *" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+              <input required placeholder="Course / Batch" value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+              <input required type="date" value={attForm.sessionDate} onChange={(e) => setAttForm({ ...attForm, sessionDate: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+              <div className="grid grid-cols-2 gap-2">
+                <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                  <option value="offline">Offline</option>
+                  <option value="online">Online</option>
+                </select>
+                <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                  <option value="present">Present</option>
+                  <option value="late">Late</option>
+                  <option value="absent">Absent</option>
+                </select>
+              </div>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
+                Save Attendance
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleMarkAllPresent()}
+                className="w-full py-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-bold cursor-pointer"
+              >
+                Mark All Branch Present
+              </button>
+            </form>
+
+            <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = serializeAttendanceCsv(filteredAttendance);
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `branch-attendance-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+              {filteredAttendance.map((a) => (
+                <div key={a.id} className={`rounded-xl p-3 flex items-center justify-between text-xs ${subPanelCls}`}>
+                  <div>
+                    <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
+                    <p className={mutedText}>{a.branchName} · {a.mode} · {a.sessionDate}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`font-bold uppercase ${a.status === 'present' ? 'text-emerald-400' : a.status === 'late' ? 'text-amber-400' : 'text-rose-400'}`}>
+                      {a.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteAttendance(a.id)}
+                      aria-label={`Delete attendance for ${a.studentName}`}
+                      className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -315,6 +445,7 @@ export function BranchManagerPanelView({
     createdAt: string;
   }>>([]);
   const [notices, setNotices] = useState<NonNullable<SiteSettings['notices']>>([]);
+  const [enrolledStudents, setEnrolledStudents] = useState<BranchEnrolledStudent[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const allowed =
@@ -329,6 +460,7 @@ export function BranchManagerPanelView({
       setAttendance(data.attendance || []);
       setAdmissions(data.admissions || []);
       setNotices(data.notices || []);
+      setEnrolledStudents(data.enrolledStudents || []);
       await onRefreshBootstrap();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load Branch Portal data.');
@@ -417,6 +549,7 @@ export function BranchManagerPanelView({
         attendance={attendance}
         admissions={admissions}
         notices={notices}
+        enrolledStudents={enrolledStudents}
         onReload={loadData}
         lang={lang}
       />

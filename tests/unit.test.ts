@@ -8,18 +8,22 @@ import {
   calculateCourseProgress,
   calculateDiscountedPrice,
   computeAdminAnalytics,
+  computeAnalyticsSeries,
+  computeCourseProgressBreakdown,
   computePaymentSummary,
+  computeTopStudents,
   filterCourses,
   getAcademicTimelineSteps,
   gradeQuiz,
   isSafeExternalHttpUrl,
   isSafeImageSrc,
   isSafeNavigationUrl,
+  normalizeHeroSunConfig,
   reorderCarouselSlides,
   validateAnalyticsStack,
   validateCourseDraft,
 } from '../src/utils/lmsLogic.js';
-import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion } from '../src/types/lms.js';
+import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion, UserProfile } from '../src/types/lms.js';
 
 test('calculateDiscountedPrice clamps bounds and computes exact savings', () => {
   assert.deepEqual(calculateDiscountedPrice(2450, 20), {
@@ -314,3 +318,339 @@ test('production secrets must be explicitly configured and development secrets p
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test('computeCourseProgressBreakdown computes completed, in-progress, and not-started splits', () => {
+  const empty = computeCourseProgressBreakdown([]);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.overallPercent, 0);
+
+  const enrollments: Enrollment[] = [
+    {
+      id: 'e1',
+      userId: 's1',
+      courseId: 'c1',
+      enrolledAt: '2026-10-01T10:00:00Z',
+      completedLessonIds: ['l1', 'l2'],
+      quizScores: {},
+      progressPercent: 100,
+      status: 'completed',
+    },
+    {
+      id: 'e2',
+      userId: 's2',
+      courseId: 'c1',
+      enrolledAt: '2026-10-05T10:00:00Z',
+      completedLessonIds: ['l1'],
+      quizScores: {},
+      progressPercent: 50,
+      status: 'active',
+    },
+    {
+      id: 'e3',
+      userId: 's3',
+      courseId: 'c1',
+      enrolledAt: '2026-10-10T10:00:00Z',
+      completedLessonIds: [],
+      quizScores: {},
+      progressPercent: 0,
+      status: 'active',
+    },
+    {
+      id: 'e4',
+      userId: 's4',
+      courseId: 'c1',
+      enrolledAt: '2026-10-11T10:00:00Z',
+      completedLessonIds: [],
+      quizScores: {},
+      progressPercent: 0,
+      status: 'suspended',
+    },
+  ];
+  const res = computeCourseProgressBreakdown(enrollments);
+  assert.equal(res.total, 3);
+  assert.equal(res.completedCount, 1);
+  assert.equal(res.inProgressCount, 1);
+  assert.equal(res.notStartedCount, 1);
+  assert.equal(res.completedPercent + res.inProgressPercent + res.notStartedPercent, 100);
+  assert.equal(res.overallPercent, 50);
+});
+
+test('computeTopStudents ranks students by average progress and excludes non-students', () => {
+  const users: UserProfile[] = [
+    { id: 's1', uid: 's1', email: 'sadia@test.com', displayName: 'Sadia Akter', role: 'student', active: true, createdAt: '2026-09-01T00:00:00Z' },
+    { id: 's2', uid: 's2', email: 'rahim@test.com', displayName: 'Rahim Ahmed', role: 'student', active: true, createdAt: '2026-09-05T00:00:00Z' },
+    { id: 'a1', uid: 'a1', email: 'admin@test.com', displayName: 'Admin', role: 'admin', active: true, createdAt: '2026-08-01T00:00:00Z' },
+  ];
+  const courses: Course[] = [
+    { id: 'c1', title: 'Spoken English', subtitle: 'Batch', category: 'Spoken English', level: 'Beginner', instructorName: 'Alom', priceBdt: 1500, lessonCount: 10, published: true },
+  ];
+  const enrollments: Enrollment[] = [
+    { id: 'e1', userId: 's2', courseId: 'c1', enrolledAt: '2026-09-10', completedLessonIds: ['l1'], quizScores: {}, progressPercent: 60, status: 'active' },
+    { id: 'e2', userId: 's1', courseId: 'c1', enrolledAt: '2026-09-10', completedLessonIds: ['l1', 'l2'], quizScores: {}, progressPercent: 98, status: 'active' },
+    { id: 'e3', userId: 'a1', courseId: 'c1', enrolledAt: '2026-09-10', completedLessonIds: ['l1', 'l2'], quizScores: {}, progressPercent: 100, status: 'completed' },
+  ];
+
+  const top = computeTopStudents(users, enrollments, courses, 3);
+  assert.equal(top.length, 2);
+  assert.equal(top[0].displayName, 'Sadia Akter');
+  assert.equal(top[0].progressPercent, 98);
+  assert.equal(top[1].displayName, 'Rahim Ahmed');
+});
+
+test('computeAnalyticsSeries returns exact month buckets anchored at reference date', () => {
+  const users: UserProfile[] = [
+    { id: 's1', uid: 's1', email: 's1@test.com', displayName: 'S1', role: 'student', active: true, createdAt: '2026-07-10T00:00:00Z' },
+    { id: 's2', uid: 's2', email: 's2@test.com', displayName: 'S2', role: 'student', active: true, createdAt: '2026-10-12T00:00:00Z' },
+  ];
+  const courses: Course[] = [
+    { id: 'c1', title: 'IELTS', subtitle: 'Pro', category: 'IELTS', level: 'Intermediate', instructorName: 'Alom', priceBdt: 2000, lessonCount: 12, published: true },
+  ];
+  const enrollments: Enrollment[] = [
+    { id: 'e1', userId: 's1', courseId: 'c1', enrolledAt: '2026-08-05T00:00:00Z', completedLessonIds: ['l1'], quizScores: {}, progressPercent: 50, status: 'active' },
+  ];
+
+  const series = computeAnalyticsSeries(users, enrollments, courses, 6, new Date('2026-11-15T00:00:00Z'));
+  assert.equal(series.length, 6);
+  assert.deepEqual(
+    series.map((p) => p.label),
+    ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']
+  );
+  assert.equal(series[0].students, 0);
+  assert.equal(series[1].students, 1);
+  assert.equal(series[5].students, 2);
+  assert.equal(series[5].enrollments, 1);
+});
+
+test('normalizeHeroSunConfig returns sane defaults, clamps bounds, and validates colors', () => {
+  const defaults = normalizeHeroSunConfig(undefined);
+  assert.equal(defaults.enabled, true);
+  assert.equal(defaults.animated, true);
+  assert.equal(defaults.coreColor, '#F59E0B');
+  assert.equal(defaults.horizonColor, '#EA580C');
+  assert.equal(defaults.speedSec, 28);
+  assert.equal(defaults.intensityPercent, 75);
+  assert.equal(defaults.sizePx, 340);
+
+  const clamped = normalizeHeroSunConfig({
+    heroSunEnabled: true,
+    animationsEnabled: false,
+    heroSunColor: 'not-a-color',
+    heroGlowColor: '#38BDF8',
+    heroSunHorizonColor: '#10B981',
+    heroSunSpeedSec: 2,
+    heroSunIntensity: 250,
+    heroSunSizePx: 1200,
+  });
+  assert.equal(clamped.enabled, true);
+  assert.equal(clamped.animated, false);
+  assert.equal(clamped.coreColor, '#F59E0B');
+  assert.equal(clamped.horizonColor, '#10B981');
+  assert.equal(clamped.speedSec, 8);
+  assert.equal(clamped.intensityPercent, 100);
+  assert.equal(clamped.opacityScale, 1);
+  assert.equal(clamped.sizePx, 640);
+
+  const disabled = normalizeHeroSunConfig({ heroSunEnabled: false, animationsEnabled: true });
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.animated, false);
+});
+
+import {
+  buildBookStoreDurationTag,
+  canAccessPortalView,
+  computeLiveClassStatus,
+  extractEmbedVideoUrl,
+  extractYoutubeVideoId,
+  getDefaultViewForRole,
+  getVisiblePortalLinksForUser,
+  parseBookStoreMetadata,
+  serializeAttendanceCsv,
+} from '../src/utils/lmsLogic.js';
+
+test('role-based navigation visibility and default redirects strictly isolate panels by role', () => {
+  assert.equal(getDefaultViewForRole('student'), 'my-learning');
+  assert.equal(getDefaultViewForRole('teacher'), 'teacher');
+  assert.equal(getDefaultViewForRole('branch_manager'), 'branch-manager');
+  assert.equal(getDefaultViewForRole('guardian'), 'guardian');
+  assert.equal(getDefaultViewForRole('admin'), 'admin');
+  assert.equal(getDefaultViewForRole(undefined), 'home');
+
+  assert.equal(canAccessPortalView('student', 'my-learning'), true);
+  assert.equal(canAccessPortalView('student', 'teacher'), false);
+  assert.equal(canAccessPortalView('teacher', 'teacher'), true);
+  assert.equal(canAccessPortalView('teacher', 'admin'), false);
+  assert.equal(canAccessPortalView(undefined, 'my-learning'), false);
+
+  const guestLinks = getVisiblePortalLinksForUser(null).map((l) => l.view);
+  assert.deepEqual(guestLinks, ['live-classes', 'verify-cert']);
+
+  const studentLinks = getVisiblePortalLinksForUser({
+    id: 's1',
+    uid: 's1',
+    email: 's@test.com',
+    displayName: 'Student',
+    role: 'student',
+    active: true,
+    createdAt: '',
+  }).map((l) => l.view);
+  assert.deepEqual(studentLinks, ['my-learning', 'live-classes', 'verify-cert']);
+});
+
+test('extractYoutubeVideoId and extractEmbedVideoUrl handle unlisted YouTube watch, youtu.be, live, and shorts URLs', () => {
+  assert.equal(extractYoutubeVideoId('https://youtu.be/dQw4w9WgXcQ?si=unlisted123'), 'dQw4w9WgXcQ');
+  assert.equal(extractYoutubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&ab_channel=AEC'), 'dQw4w9WgXcQ');
+  assert.equal(extractYoutubeVideoId('https://www.youtube.com/live/abcDEF12345'), 'abcDEF12345');
+
+  const embed = extractEmbedVideoUrl('https://youtu.be/dQw4w9WgXcQ?si=unlisted123');
+  assert.equal(embed.kind, 'iframe');
+  assert.equal(embed.src, 'https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0');
+});
+
+test('Book Store metadata, Live Class status, and Attendance CSV serializer work cleanly', () => {
+  const tag = buildBookStoreDurationTag('HSC', 'PDF Guide', 'Instant PDF Download');
+  const parsed = parseBookStoreMetadata({
+    id: 'bk-1',
+    title: 'HSC English Paper 1',
+    subtitle: 'Guide',
+    category: 'Book Store',
+    level: 'Intermediate',
+    instructorName: 'AEC Editorial',
+    priceBdt: 190,
+    durationLabel: tag,
+    lessonCount: 1,
+    published: true,
+  });
+  assert.equal(parsed.group, 'HSC');
+  assert.equal(parsed.format, 'PDF Guide');
+  assert.equal(parsed.deliveryNoteEn, 'Instant PDF Download');
+
+  assert.equal(
+    computeLiveClassStatus({
+      id: 'lc-1',
+      title: 'Live Clinic',
+      instructorName: 'Alom',
+      track: 'IELTS',
+      scheduledAtLabel: 'Fri 8 PM',
+      scheduledIso: '2026-12-04T20:00:00Z',
+      durationMinutes: 60,
+      seatsTotal: 100,
+      seatsBooked: 10,
+      meetingLink: 'https://meet.google.com/abc',
+      status: 'live',
+      active: true,
+    }),
+    'live'
+  );
+
+  const csv = serializeAttendanceCsv([
+    {
+      id: 'a1',
+      studentName: 'Rafi "Topper"',
+      studentEmail: 'rafi@test.com',
+      courseTitle: 'IELTS Mastery',
+      branchName: 'Uttara Campus',
+      sessionDate: '2026-12-01',
+      mode: 'offline',
+      status: 'present',
+      recordedBy: 'teacher@test.com',
+      createdAt: '2026-12-01T10:00:00Z',
+    },
+  ]);
+  assert.ok(csv.includes('"Rafi ""Topper"""'));
+  assert.ok(csv.includes('"Uttara Campus"'));
+});
+
+import {
+  filterActiveStorefrontBranches,
+  parseInitialAppRoute,
+  resolveHeroSliderImageFit,
+} from '../src/utils/lmsLogic.js';
+
+test('parseInitialAppRoute supports instructors, join-teacher, affiliate, and affiliate-portal routes', () => {
+  assert.equal(parseInitialAppRoute('?view=instructors', '/').view, 'landing-instructors');
+  assert.equal(parseInitialAppRoute('', '/instructors').view, 'landing-instructors');
+  assert.equal(parseInitialAppRoute('?view=join-teacher', '/').view, 'landing-join-teacher');
+  assert.equal(parseInitialAppRoute('', '/join-teacher').view, 'landing-join-teacher');
+  assert.equal(parseInitialAppRoute('?view=affiliate', '/').view, 'landing-affiliate');
+  assert.equal(parseInitialAppRoute('', '/affiliate').view, 'landing-affiliate');
+  assert.equal(parseInitialAppRoute('?view=affiliate-portal', '/').view, 'affiliate-portal');
+});
+
+test('affiliate role isolation and portal navigation links work as expected', () => {
+  assert.equal(getDefaultViewForRole('affiliate'), 'affiliate-portal');
+  assert.equal(canAccessPortalView('affiliate', 'affiliate-portal'), true);
+  assert.equal(canAccessPortalView('affiliate', 'teacher'), false);
+  assert.equal(canAccessPortalView('affiliate', 'admin'), false);
+  assert.equal(canAccessPortalView('student', 'affiliate-portal'), false);
+
+  const affLinks = getVisiblePortalLinksForUser({
+    id: 'af1',
+    uid: 'af1',
+    email: 'aff@test.com',
+    displayName: 'Partner',
+    role: 'affiliate',
+    active: true,
+    createdAt: '',
+  }).map((l) => l.view);
+  assert.deepEqual(affLinks, ['affiliate-portal', 'live-classes', 'verify-cert']);
+});
+
+test('resolveHeroSliderImageFit defaults to contain to avoid image cropping and honors cover', () => {
+  assert.equal(resolveHeroSliderImageFit(undefined), 'contain');
+  assert.equal(resolveHeroSliderImageFit({}), 'contain');
+  assert.equal(resolveHeroSliderImageFit({ imageFit: 'contain' }), 'contain');
+  assert.equal(resolveHeroSliderImageFit({ imageFit: 'cover' }), 'cover');
+});
+
+test('filterActiveStorefrontBranches hides inactive, suspended, and manager-disabled branches', () => {
+  const campuses = [
+    {
+      id: 'b-active',
+      nameEn: 'Uttara Campus',
+      nameBn: 'উত্তরা',
+      addressEn: 'Sector 7',
+      addressBn: 'সেক্টর ৭',
+      phone: '01700000001',
+      active: true,
+    },
+    {
+      id: 'b-inactive',
+      nameEn: 'Dhanmondi Campus',
+      nameBn: 'ধানমন্ডি',
+      addressEn: 'Road 9A',
+      addressBn: 'রোড ৯এ',
+      phone: '01700000002',
+      active: false,
+    },
+    {
+      id: 'b-suspended',
+      nameEn: 'Mirpur Campus',
+      nameBn: 'মিরপুর',
+      addressEn: 'Mirpur 10',
+      addressBn: 'মিরপুর ১০',
+      phone: '01700000003',
+      active: true,
+      suspended: true,
+    },
+    {
+      id: 'b-mgr-off',
+      nameEn: 'Sylhet Campus',
+      nameBn: 'সিলেট',
+      addressEn: 'Zindabazar',
+      addressBn: 'জিন্দাবাজার',
+      phone: '01700000004',
+      active: true,
+    },
+  ];
+  const managers = [
+    { id: 'm1', name: 'M1', email: 'm1@t.com', branchName: 'Uttara Campus', active: true },
+    { id: 'm2', name: 'M2', email: 'm2@t.com', branchName: 'Sylhet Campus', active: false },
+  ];
+
+  const activeOnly = filterActiveStorefrontBranches(campuses, managers);
+  assert.deepEqual(
+    activeOnly.map((b) => b.id),
+    ['b-active']
+  );
+});
+

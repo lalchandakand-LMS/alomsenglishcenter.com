@@ -34,7 +34,7 @@ import {
   type PortalNavGroup,
 } from './PortalWorkspaceShell';
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
-import { resolveCdnImageUrl } from '../utils/lmsLogic';
+import { computeAttendanceMetrics, resolveCdnImageUrl } from '../utils/lmsLogic';
 
 interface MyLearningViewProps {
   user: UserProfile | null;
@@ -245,7 +245,7 @@ function StudentTabContent({
                     <div className="min-w-0">
                       <p className="text-sm font-bold truncate">{course.title}</p>
                       <p className={`text-xs ${mutedText}`}>
-                        {enr.status.toUpperCase()} · {enr.progressPercent}% Complete
+                        {(enr.status || 'active').toUpperCase()} · {enr.progressPercent}% Complete
                       </p>
                     </div>
                     <button
@@ -300,13 +300,20 @@ function StudentTabContent({
           {filteredEnrollments.map((enr) => {
             const course = courseMap.get(enr.courseId);
             if (!course) return null;
+            const thumbSrc = resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl);
             return (
               <div key={enr.id} className={`rounded-2xl overflow-hidden flex flex-col justify-between ${subPanelCls}`}>
-                <img
-                  src={resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl)}
-                  alt={course.title}
-                  className="w-full aspect-[16/9] object-cover"
-                />
+                {thumbSrc ? (
+                  <img
+                    src={thumbSrc}
+                    alt={course.title}
+                    className="w-full aspect-[16/9] object-cover"
+                  />
+                ) : (
+                  <div className="w-full aspect-[16/9] bg-gradient-to-br from-slate-900 to-emerald-950 flex items-end p-4 text-white font-bold text-xs">
+                    {course.title}
+                  </div>
+                )}
                 <div className="p-4 space-y-3">
                   <div>
                     <p className="text-sm font-extrabold">{course.title}</p>
@@ -385,34 +392,90 @@ function StudentTabContent({
   }
 
   if (tab === 'attendance') {
+    const stats = computeAttendanceMetrics(attendanceRecords);
     return (
-      <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-        <h2 className="text-base font-extrabold">
-          {lang === 'bn' ? 'উপস্থিতির ইতিহাস' : 'Online & Campus Attendance Logs'}
-        </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-slate-400">
-              <tr>
-                <th className="py-2 pr-4">Course / Session</th>
-                <th className="py-2 pr-4">Branch</th>
-                <th className="py-2 pr-4">Mode</th>
-                <th className="py-2 pr-4">Date</th>
-                <th className="py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/10">
-              {attendanceRecords.map((a) => (
-                <tr key={a.id}>
-                  <td className="py-2.5 pr-4 font-semibold">{a.courseTitle}</td>
-                  <td className="py-2.5 pr-4">{a.branchName}</td>
-                  <td className="py-2.5 pr-4 uppercase font-mono">{a.mode}</td>
-                  <td className="py-2.5 pr-4 font-mono">{a.sessionDate}</td>
-                  <td className="py-2.5 font-bold text-emerald-400 uppercase">{a.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className={`rounded-2xl p-4 ${panelCls}`}>
+            <p className={`text-[11px] font-semibold ${mutedText}`}>
+              {lang === 'bn' ? 'উপস্থিত (Present)' : 'Present'}
+            </p>
+            <p className="mt-1 text-2xl font-extrabold font-mono text-emerald-400 tabular-nums">
+              {toLocalizedDigits(stats.presentCount, lang)}
+            </p>
+          </div>
+          <div className={`rounded-2xl p-4 ${panelCls}`}>
+            <p className={`text-[11px] font-semibold ${mutedText}`}>
+              {lang === 'bn' ? 'বিলম্বিত (Late)' : 'Late'}
+            </p>
+            <p className="mt-1 text-2xl font-extrabold font-mono text-amber-400 tabular-nums">
+              {toLocalizedDigits(stats.lateCount, lang)}
+            </p>
+          </div>
+          <div className={`rounded-2xl p-4 ${panelCls}`}>
+            <p className={`text-[11px] font-semibold ${mutedText}`}>
+              {lang === 'bn' ? 'অনুপস্থিত (Absent)' : 'Absent'}
+            </p>
+            <p className="mt-1 text-2xl font-extrabold font-mono text-rose-400 tabular-nums">
+              {toLocalizedDigits(stats.absentCount, lang)}
+            </p>
+          </div>
+          <div className={`rounded-2xl p-4 ${panelCls}`}>
+            <p className={`text-[11px] font-semibold ${mutedText}`}>
+              {lang === 'bn' ? 'উপস্থিতির হার' : 'Attendance Rate'}
+            </p>
+            <p className="mt-1 text-2xl font-extrabold font-mono text-sky-400 tabular-nums">
+              {toLocalizedDigits(stats.attendanceRatePercent, lang)}%
+            </p>
+          </div>
+        </div>
+
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <h2 className="text-base font-extrabold">
+            {lang === 'bn' ? 'উপস্থিতির ইতিহাস' : 'Online & Campus Attendance Logs'}
+          </h2>
+          {attendanceRecords.length === 0 ? (
+            <p className={`text-xs ${mutedText}`}>
+              {lang === 'bn' ? 'এখনো কোনো উপস্থিতি রেকর্ড হয়নি।' : 'No attendance records logged yet.'}
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 text-slate-400">
+                  <tr>
+                    <th className="py-2 pr-4">Course / Session</th>
+                    <th className="py-2 pr-4">Branch</th>
+                    <th className="py-2 pr-4">Mode</th>
+                    <th className="py-2 pr-4">Date</th>
+                    <th className="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {attendanceRecords.map((a) => (
+                    <tr key={a.id}>
+                      <td className="py-2.5 pr-4 font-semibold">{a.courseTitle}</td>
+                      <td className="py-2.5 pr-4">{a.branchName}</td>
+                      <td className="py-2.5 pr-4 uppercase font-mono">{a.mode}</td>
+                      <td className="py-2.5 pr-4 font-mono tabular-nums">{a.sessionDate}</td>
+                      <td className="py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            a.status === 'present'
+                              ? 'bg-emerald-500/20 text-emerald-400'
+                              : a.status === 'late'
+                                ? 'bg-amber-500/20 text-amber-400'
+                                : 'bg-rose-500/20 text-rose-400'
+                          }`}
+                        >
+                          {a.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -537,11 +600,13 @@ function StudentTabContent({
           className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}
         >
           <option value="online">Online Campus</option>
-          {(siteSettings?.campuses || []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {lang === 'bn' ? c.nameBn : c.nameEn}
-            </option>
-          ))}
+          {(siteSettings?.campuses || [])
+            .filter((c) => c.active !== false && !c.suspended)
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {lang === 'bn' ? c.nameBn : c.nameEn}
+              </option>
+            ))}
         </select>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">

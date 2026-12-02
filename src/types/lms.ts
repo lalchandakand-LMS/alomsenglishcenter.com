@@ -23,7 +23,8 @@ export type UserRole =
   | 'teacher'
   | 'guardian'
   | 'branch_manager'
-  | 'student';
+  | 'student'
+  | 'affiliate';
 
 export type CarouselAnimationType = 'coverflow' | 'fade' | 'slide';
 
@@ -56,6 +57,8 @@ export interface Lesson extends LessonSummary {
   quizQuestions?: QuizQuestion[];
 }
 
+export type CourseDeliveryMode = 'online' | 'offline' | 'hybrid';
+
 export interface Course {
   id: string;
   title: string;
@@ -64,6 +67,7 @@ export interface Course {
   subtitleBn?: string;
   category: CourseCategory | string;
   level: CourseLevel;
+  deliveryMode?: CourseDeliveryMode;
   instructorName: string;
   instructorTitle?: string;
   instructorId?: string;
@@ -97,8 +101,12 @@ export interface Enrollment {
   status?: 'active' | 'completed' | 'pending' | 'suspended';
 }
 
+export type LiveClassPlatform = 'Zoom' | 'Google Meet' | 'YouTube Live' | 'Live Studio';
+export type LiveClassStatus = 'scheduled' | 'live' | 'completed';
+
 export interface LiveClass {
   id: string;
+  courseId?: string;
   title: string;
   instructorName: string;
   instructorId?: string;
@@ -111,6 +119,8 @@ export interface LiveClass {
   seatsTotal: number;
   seatsBooked: number;
   meetingLink: string;
+  platform?: LiveClassPlatform;
+  status?: LiveClassStatus;
   active: boolean;
   trashed?: boolean;
 }
@@ -230,6 +240,7 @@ export interface HeroSliderItem {
   linkUrl?: string;
   imageUrl: string;
   mobileImageUrl?: string;
+  imageFit?: 'contain' | 'cover';
   targetCategory: string;
   active: boolean;
   order: number;
@@ -529,6 +540,12 @@ export interface ThemeColorsSettings {
   animationsEnabled?: boolean;
   colorfulBorderEnabled?: boolean;
   heroLightSweepEnabled?: boolean;
+  heroSunEnabled?: boolean;
+  heroSunColor?: string;
+  heroSunHorizonColor?: string;
+  heroSunSpeedSec?: number;
+  heroSunIntensity?: number;
+  heroSunSizePx?: number;
 }
 
 export interface MediaAssetItem {
@@ -537,6 +554,113 @@ export interface MediaAssetItem {
   url: string;
   folder: string;
   addedAtIso: string;
+}
+
+export type FeatureIconKey =
+  | 'radio'
+  | 'video'
+  | 'sparkles'
+  | 'book'
+  | 'file'
+  | 'message'
+  | 'trophy'
+  | 'users';
+
+export interface LandingFeatureCard {
+  id: string;
+  iconKey: FeatureIconKey;
+  colorTheme: 'rose' | 'blue' | 'purple' | 'amber' | 'indigo' | 'teal' | 'orange' | 'sky';
+  titleBn: string;
+  titleEn: string;
+  descBn: string;
+  descEn: string;
+  active: boolean;
+}
+
+export interface MeritShowcaseItem {
+  id: string;
+  url: string;
+  captionBn: string;
+  captionEn: string;
+  active: boolean;
+}
+
+export interface AcademicTimelinePhase {
+  id: string;
+  monthLabelBn: string;
+  monthLabelEn: string;
+  titleBn: string;
+  titleEn: string;
+  subtitleBn: string;
+  subtitleEn: string;
+}
+
+export interface CourseMasterbookItem {
+  id: string;
+  courseId: string;
+  titleBn: string;
+  titleEn: string;
+  descBn?: string;
+  descEn?: string;
+  format: 'PDF' | 'Printed + PDF' | 'Printed Book';
+  pdfUrl?: string;
+  coverUrl?: string;
+  isFreePreview?: boolean;
+  active: boolean;
+}
+
+export interface StorePromoSlide {
+  id: string;
+  badgeBn: string;
+  badgeEn: string;
+  titleBn: string;
+  titleEn: string;
+  subtitleBn: string;
+  subtitleEn: string;
+  active: boolean;
+}
+
+export interface LandingHeroEntry {
+  badgeBn: string;
+  badgeEn: string;
+  titleBn: string;
+  titleEn: string;
+  subBn: string;
+  subEn: string;
+}
+
+export interface FooterLinkItem {
+  id: string;
+  labelBn: string;
+  labelEn: string;
+  targetView?: AppView;
+  href?: string;
+  active: boolean;
+}
+
+export interface FooterConfig {
+  showAppButtons: boolean;
+  playStoreUrl?: string;
+  appStoreUrl?: string;
+  companyTitleBn: string;
+  companyTitleEn: string;
+  companyLinks: FooterLinkItem[];
+  othersTitleBn: string;
+  othersTitleEn: string;
+  othersLinks: FooterLinkItem[];
+  outsidePhone: string;
+  partnershipEmail: string;
+  advisorTitleBn?: string;
+  advisorTitleEn?: string;
+  advisorDescBn?: string;
+  advisorDescEn?: string;
+  socialLinks: {
+    facebook?: string;
+    instagram?: string;
+    linkedin?: string;
+    youtube?: string;
+    tiktok?: string;
+  };
 }
 
 export interface SiteSettings {
@@ -577,6 +701,33 @@ export interface SiteSettings {
   notices?: GlobalNoticeItem[];
   paymentGateways?: PaymentGatewayOption[];
   mediaLibrary?: MediaAssetItem[];
+  landingFeatureCards?: LandingFeatureCard[];
+  landingMeritGallery?: MeritShowcaseItem[];
+  landingMeritHeading?: {
+    eyebrowBn: string;
+    eyebrowEn: string;
+    titleBn: string;
+    titleEn: string;
+  };
+  landingHeroConfig?: Partial<
+    Record<
+      | 'landing-class'
+      | 'landing-ssc'
+      | 'landing-hsc'
+      | 'landing-english'
+      | 'landing-skills'
+      | 'landing-free'
+      | 'landing-store',
+      LandingHeroEntry
+    >
+  >;
+  academicTimelines?: {
+    hsc: AcademicTimelinePhase[];
+    ssc: AcademicTimelinePhase[];
+  };
+  storePromoSlides?: StorePromoSlide[];
+  courseMasterbooks?: CourseMasterbookItem[];
+  footerConfig?: FooterConfig;
   statsCounters?: {
     activeLearners: number;
     ratingScore: number;
@@ -666,6 +817,53 @@ export interface PlatformReleaseRecord {
   rolledBackAt?: string | null;
 }
 
+export interface RoleApplicationRecord {
+  id: string;
+  userId: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  requestedRole: 'teacher' | 'guardian' | 'affiliate';
+  branchId?: string;
+  qualification?: string;
+  experience?: string;
+  bio?: string;
+  portfolioUrl?: string;
+  studentEmail?: string;
+  relation?: string;
+  payoutMethod?: string;
+  payoutAccount?: string;
+  referralCode?: string;
+  commissionPercent?: number;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewedBy?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export interface AffiliateReferralItem {
+  id: string;
+  studentName: string;
+  courseTitle: string;
+  amountBdt: number;
+  commissionBdt: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface AffiliateOverview {
+  referralCode: string;
+  commissionPercent: number;
+  couponDiscountPercent: number;
+  payoutMethod: string;
+  payoutAccount: string;
+  totalReferrals: number;
+  verifiedReferrals: number;
+  totalSalesBdt: number;
+  earnedCommissionBdt: number;
+  referrals: AffiliateReferralItem[];
+}
+
 export type AppView =
   | 'home'
   | 'course-detail'
@@ -675,6 +873,7 @@ export type AppView =
   | 'teacher'
   | 'guardian'
   | 'branch-manager'
+  | 'affiliate-portal'
   | 'verify-cert'
   | 'admin'
   | 'landing-class'
@@ -683,7 +882,10 @@ export type AppView =
   | 'landing-english'
   | 'landing-skills'
   | 'landing-free'
-  | 'landing-store';
+  | 'landing-store'
+  | 'landing-instructors'
+  | 'landing-join-teacher'
+  | 'landing-affiliate';
 
 export interface AppNotification {
   id: string;

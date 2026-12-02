@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Calendar, CheckCircle2, Clock, ExternalLink, TicketCheck, Users, Video } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, ExternalLink, Radio, TicketCheck, Users, Video } from 'lucide-react';
 import type { LiveClass } from '../types/lms';
 import { toLocalizedDigits, UI_COPY, type AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
-import { isSafeExternalHttpUrl } from '../utils/lmsLogic';
+import { computeLiveClassStatus, isSafeExternalHttpUrl } from '../utils/lmsLogic';
 
 interface LiveClassesViewProps {
   liveClasses: LiveClass[];
@@ -90,6 +90,7 @@ export function LiveClassesView({
             const seatsLeft = Math.max(0, totalSeats - bookedCount);
             const isReserved = bookedSet.has(session.id);
             const hasSafeMeetingUrl = isSafeExternalHttpUrl(session.meetingLink);
+            const liveStatus = computeLiveClassStatus(session);
 
             return (
               <article
@@ -97,16 +98,47 @@ export function LiveClassesView({
                 className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between shadow-sm"
               >
                 <div>
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-semibold text-[#1CAB55]">
-                      {session.track}
-                      {session.branchName ? ` · ${session.branchName}` : ''}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
+                          liveStatus === 'live'
+                            ? 'bg-rose-600 text-white animate-pulse'
+                            : liveStatus === 'completed'
+                              ? 'bg-slate-200 text-slate-700'
+                              : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {liveStatus === 'live' && <Radio className="w-3 h-3" />}
+                        <span>
+                          {liveStatus === 'live'
+                            ? lang === 'bn'
+                              ? 'এখন লাইভ'
+                              : 'LIVE NOW'
+                            : liveStatus === 'completed'
+                              ? lang === 'bn'
+                                ? 'সম্পন্ন'
+                                : 'COMPLETED'
+                              : lang === 'bn'
+                                ? 'আসন্ন'
+                                : 'UPCOMING'}
+                        </span>
+                      </span>
+                      {session.platform && (
+                        <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
+                          {session.platform}
+                        </span>
+                      )}
+                    </div>
                     <span className="font-mono tabular-nums">
                       {toLocalizedDigits(seatsLeft, lang)} {t.seatsLeft}
                     </span>
                   </div>
-                  <h2 className="mt-2.5 text-lg font-bold text-slate-900 leading-snug">
+                  <p className="mt-2 text-xs font-semibold text-[#1CAB55]">
+                    {session.track}
+                    {session.branchName ? ` · ${session.branchName}` : ''}
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold text-slate-900 leading-snug">
                     {session.title}
                   </h2>
                   <p className="mt-1.5 text-xs text-slate-600">

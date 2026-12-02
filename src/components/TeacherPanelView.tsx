@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   BookOpen,
-  CalendarPlus,
   CalendarCheck,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   ExternalLink,
+  FileText,
   HelpCircle,
   LayoutDashboard,
   Lock,
@@ -13,6 +14,7 @@ import {
   Plus,
   Radio,
   Trash2,
+  Upload,
   Video,
 } from 'lucide-react';
 import type {
@@ -24,6 +26,7 @@ import type {
   Course,
   CourseCategory,
   CourseLevel,
+  CourseMasterbookItem,
   Exam,
   Lesson,
   LiveClass,
@@ -36,7 +39,16 @@ import {
   usePortalTheme,
   type PortalNavGroup,
 } from './PortalWorkspaceShell';
-import { COURSE_CATEGORIES, isSafeNavigationUrl, sanitizeSlug } from '../utils/lmsLogic';
+import {
+  COURSE_CATEGORIES,
+  COURSE_LEVELS,
+  computeLiveClassStatus,
+  extractEmbedVideoUrl,
+  isSafeExternalHttpUrl,
+  isSafeNavigationUrl,
+  sanitizeSlug,
+  serializeAttendanceCsv,
+} from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 
 interface TeacherPanelViewProps {
@@ -56,28 +68,41 @@ interface TeacherPanelViewProps {
 
 type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments' | 'attendance';
 
+interface TeacherEnrolledStudent {
+  uid: string;
+  displayName: string;
+  email: string;
+  branchId: string;
+  courseId: string;
+  courseTitle: string;
+}
+
 function TeacherTabContent({
   tab,
   searchQuery,
   user,
+  siteSettings,
   courses,
   liveClasses,
   exams,
   assignments,
   submissions,
   attendance,
+  enrolledStudents,
   onReload,
   lang,
 }: {
   tab: TeacherTab;
   searchQuery: string;
   user: UserProfile;
+  siteSettings?: SiteSettings;
   courses: Course[];
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
   submissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
+  enrolledStudents: TeacherEnrolledStudent[];
   onReload: () => Promise<void>;
   lang: AppLanguage;
 }) {
@@ -87,14 +112,19 @@ function TeacherTabContent({
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const q = searchQuery.trim().toLowerCase();
 
-  // Course creation
+  // Course creation / edit
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [courseDraft, setCourseDraft] = useState({
     title: '',
+    titleBn: '',
     subtitle: '',
     category: 'IELTS' as CourseCategory,
     level: 'Intermediate' as CourseLevel,
     priceBdt: 2500,
     durationLabel: '12 Weeks',
+    deliveryMode: 'online' as 'online' | 'offline' | 'hybrid',
+    thumbnailUrl: '',
+    published: true,
   });
 
   // Lesson studio
@@ -125,8 +155,33 @@ function TeacherTabContent({
     quizQuestions: [],
   });
 
+  // Masterbook PDF CRUD
+  const [editingMasterbookId, setEditingMasterbookId] = useState<string | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [mbForm, setMbForm] = useState<{
+    courseId: string;
+    titleEn: string;
+    titleBn: string;
+    descEn: string;
+    descBn: string;
+    pdfUrl: string;
+    format: CourseMasterbookItem['format'];
+    isFreePreview: boolean;
+  }>({
+    courseId: courses[0]?.id || '',
+    titleEn: '',
+    titleBn: '',
+    descEn: '',
+    descBn: '',
+    pdfUrl: '',
+    format: 'PDF',
+    isFreePreview: false,
+  });
+
   // Live class
+  const [editingLiveId, setEditingLiveId] = useState<string | null>(null);
   const [liveForm, setLiveForm] = useState({
+    courseId: courses[0]?.id || '',
     title: '',
     track: 'IELTS',
     branchName: 'Online Studio',
@@ -134,6 +189,8 @@ function TeacherTabContent({
     durationMinutes: 60,
     seatsTotal: 150,
     meetingLink: 'https://zoom.us/j/1234567890',
+    platform: 'Zoom',
+    status: 'scheduled' as 'scheduled' | 'live' | 'completed',
   });
 
   // Exam & Question bank
@@ -208,9 +265,66 @@ function TeacherTabContent({
     }
   };
 
+  const handleMarkAllPresent = async () => {
+    const selectedCourse = recordableCourses.find((course) => course.id === currentAttendanceCourseId);
+    if (!selectedCourse) {
+      setErrMsg('No assigned course is available for attendance marking.');
+      return;
+    }
+    const matchingStudents = enrolledStudents.filter((s) => s.courseId === selectedCourse.id);
+    if (matchingStudents.length === 0) {
+      setErrMsg('No enrolled students found for this course yet.');
+      return;
+    }
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      const res = await apiClient.recordBulkAttendance({
+        courseId: selectedCourse.id,
+        courseTitle: selectedCourse.title,
+        sessionDate: attendanceForm.sessionDate,
+        mode: attendanceForm.mode,
+        entries: matchingStudents.map((s) => ({ studentEmail: s.email, status: 'present' })),
+      });
+      setNotice(`Marked ${res.recordedCount} enrolled student(s) Present for ${selectedCourse.title}.`);
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save bulk attendance.');
+    }
+  };
+
+  const handleDeleteAttendance = async (id: string) => {
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.deleteAttendanceRecord(id);
+      setNotice('Attendance record deleted.');
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to delete attendance record.');
+    }
+  };
+
+  const handleExportAttendanceCsv = () => {
+    const csv = serializeAttendanceCsv(filteredAttendance);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `teacher-attendance-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   useEffect(() => {
     if (!selectedCourseId && courses[0]) setSelectedCourseId(courses[0].id);
   }, [courses, selectedCourseId]);
+
+  useEffect(() => {
+    if (!mbForm.courseId && (selectedCourseId || courses[0]?.id)) {
+      setMbForm((prev) => ({ ...prev, courseId: selectedCourseId || courses[0]?.id || '' }));
+    }
+  }, [courses, selectedCourseId, mbForm.courseId]);
 
   useEffect(() => {
     if (!selectedCourseId) return;
@@ -220,30 +334,51 @@ function TeacherTabContent({
       .catch(() => {});
   }, [selectedCourseId]);
 
+  const resetCourseDraft = () => {
+    setEditingCourseId(null);
+    setCourseDraft({
+      title: '',
+      titleBn: '',
+      subtitle: '',
+      category: 'IELTS',
+      level: 'Intermediate',
+      priceBdt: 2500,
+      durationLabel: '12 Weeks',
+      deliveryMode: 'online',
+      thumbnailUrl: '',
+      published: true,
+    });
+  };
+
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
     setErrMsg(null);
     try {
-      const slug = sanitizeSlug(courseDraft.title);
+      const slug = editingCourseId || sanitizeSlug(courseDraft.title);
       await apiClient.saveTeacherCourse({
         id: slug,
         ...courseDraft,
         instructorName: user.displayName,
-        published: true,
       });
-      setCourseDraft({
-        title: '',
-        subtitle: '',
-        category: 'IELTS',
-        level: 'Intermediate',
-        priceBdt: 2500,
-        durationLabel: '12 Weeks',
-      });
-      setNotice('Course published!');
+      resetCourseDraft();
+      setNotice(editingCourseId ? 'Course updated!' : 'Course published!');
       await onReload();
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Unable to save course.');
+    }
+  };
+
+  const handleDeleteCourse = async (courseId: string) => {
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.deleteTeacherCourse(courseId);
+      if (editingCourseId === courseId) resetCourseDraft();
+      setNotice('Course removed.');
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to remove course.');
     }
   };
 
@@ -312,28 +447,128 @@ function TeacherTabContent({
     }
   };
 
+  const resetLiveForm = () => {
+    setEditingLiveId(null);
+    setLiveForm({
+      courseId: courses[0]?.id || '',
+      title: '',
+      track: 'IELTS',
+      branchName: 'Online Studio',
+      scheduledAtLabel: 'Friday · 8:00 PM',
+      durationMinutes: 60,
+      seatsTotal: 150,
+      meetingLink: 'https://zoom.us/j/1234567890',
+      platform: 'Zoom',
+      status: 'scheduled',
+    });
+  };
+
   const handleCreateLive = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
     setErrMsg(null);
     try {
-      await apiClient.createLiveClass({
-        ...liveForm,
-        instructorName: user.displayName,
-      });
-      setLiveForm({
-        title: '',
-        track: 'IELTS',
-        branchName: 'Online Studio',
-        scheduledAtLabel: 'Friday · 8:00 PM',
-        durationMinutes: 60,
-        seatsTotal: 150,
-        meetingLink: 'https://zoom.us/j/1234567890',
-      });
-      setNotice('Live session scheduled!');
+      if (editingLiveId) {
+        await apiClient.updateLiveClass(editingLiveId, {
+          ...liveForm,
+          instructorName: user.displayName,
+        });
+        setNotice('Live session updated!');
+      } else {
+        await apiClient.createLiveClass({
+          ...liveForm,
+          instructorName: user.displayName,
+        });
+        setNotice('Live session scheduled!');
+      }
+      resetLiveForm();
       await onReload();
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : 'Unable to create live session.');
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save live session.');
+    }
+  };
+
+  const handleUploadMasterbookPdf = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPdf(true);
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read PDF file.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await apiClient.uploadMedia({
+        dataUrl,
+        filename: file.name,
+        folder: 'masterbooks',
+      });
+      setMbForm((prev) => ({
+        ...prev,
+        pdfUrl: res.url,
+      }));
+      setNotice('PDF uploaded cleanly. Save the Masterbook entry to attach it.');
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'PDF upload failed.');
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const resetMasterbookForm = () => {
+    setEditingMasterbookId(null);
+    setMbForm({
+      courseId: selectedCourseId || courses[0]?.id || '',
+      titleEn: '',
+      titleBn: '',
+      descEn: '',
+      descBn: '',
+      pdfUrl: '',
+      format: 'PDF',
+      isFreePreview: false,
+    });
+  };
+
+  const handleSaveMasterbook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetCourseId = mbForm.courseId || selectedCourseId || courses[0]?.id;
+    if (!targetCourseId) return;
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.saveCourseMasterbook({
+        id: editingMasterbookId || undefined,
+        courseId: targetCourseId,
+        titleEn: mbForm.titleEn,
+        titleBn: mbForm.titleBn || mbForm.titleEn,
+        descEn: mbForm.descEn,
+        descBn: mbForm.descBn || mbForm.descEn,
+        pdfUrl: mbForm.pdfUrl,
+        format: mbForm.format,
+        isFreePreview: mbForm.isFreePreview,
+        active: true,
+      });
+      resetMasterbookForm();
+      setNotice('Course Masterbook & PDF saved.');
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save Masterbook.');
+    }
+  };
+
+  const handleDeleteMasterbook = async (id: string) => {
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.deleteCourseMasterbook(id);
+      if (editingMasterbookId === id) resetMasterbookForm();
+      setNotice('Masterbook removed.');
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to remove Masterbook.');
     }
   };
 
@@ -422,7 +657,7 @@ function TeacherTabContent({
     (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
   );
   const filteredLessons = lessons.filter(
-    (l) => !q || l.title.toLowerCase().includes(q) || l.moduleTitle.toLowerCase().includes(q)
+    (l) => !q || l.title.toLowerCase().includes(q) || (l.moduleTitle || '').toLowerCase().includes(q)
   );
   const filteredLive = liveClasses.filter(
     (lc) => !q || lc.title.toLowerCase().includes(q) || lc.track.toLowerCase().includes(q)
@@ -433,15 +668,15 @@ function TeacherTabContent({
   const filteredSubmissions = submissions.filter(
     (s) =>
       !q ||
-      s.studentName.toLowerCase().includes(q) ||
-      s.studentEmail.toLowerCase().includes(q) ||
+      (s.studentName || '').toLowerCase().includes(q) ||
+      (s.studentEmail || '').toLowerCase().includes(q) ||
       s.submissionText.toLowerCase().includes(q)
   );
   const filteredAttendance = attendance.filter(
     (a) =>
       !q ||
       a.studentName.toLowerCase().includes(q) ||
-      a.studentEmail.toLowerCase().includes(q) ||
+      (a.studentEmail || '').toLowerCase().includes(q) ||
       a.courseTitle.toLowerCase().includes(q)
   );
 
@@ -494,12 +729,31 @@ function TeacherTabContent({
       {tab === 'courses' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleSaveCourse} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Create New Course</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold">
+                {editingCourseId ? 'Edit Course' : 'Create New Course'}
+              </h2>
+              {editingCourseId && (
+                <button
+                  type="button"
+                  onClick={resetCourseDraft}
+                  className="text-[11px] font-bold text-amber-300 underline cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
             <input
               required
-              placeholder="Course Title *"
+              placeholder="Course Title (EN) *"
               value={courseDraft.title}
               onChange={(e) => setCourseDraft({ ...courseDraft, title: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <input
+              placeholder="Course Title (BN)"
+              value={courseDraft.titleBn}
+              onChange={(e) => setCourseDraft({ ...courseDraft, titleBn: e.target.value })}
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             />
             <textarea
@@ -520,6 +774,17 @@ function TeacherTabContent({
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>
+              <select
+                value={courseDraft.level}
+                onChange={(e) => setCourseDraft({ ...courseDraft, level: e.target.value as CourseLevel })}
+                className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+              >
+                {COURSE_LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>{lv}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
                 min={0}
@@ -528,20 +793,88 @@ function TeacherTabContent({
                 placeholder="Fee (BDT)"
                 className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
+              <input
+                value={courseDraft.durationLabel}
+                onChange={(e) => setCourseDraft({ ...courseDraft, durationLabel: e.target.value })}
+                placeholder="12 Weeks"
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <select
+                value={courseDraft.deliveryMode}
+                onChange={(e) =>
+                  setCourseDraft({
+                    ...courseDraft,
+                    deliveryMode: e.target.value as 'online' | 'offline' | 'hybrid',
+                  })
+                }
+                className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+              >
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
             </div>
+            <input
+              placeholder="Thumbnail Image URL (optional)"
+              value={courseDraft.thumbnailUrl}
+              onChange={(e) => setCourseDraft({ ...courseDraft, thumbnailUrl: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+            />
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={courseDraft.published}
+                onChange={(e) => setCourseDraft({ ...courseDraft, published: e.target.checked })}
+              />
+              <span>Publish immediately on public catalog</span>
+            </label>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
-              Publish Course
+              {editingCourseId ? 'Update Course' : 'Publish Course'}
             </button>
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Published Courses ({filteredCourses.length})</h2>
+            <h2 className="text-sm font-extrabold">Courses ({filteredCourses.length})</h2>
             <div className="space-y-2.5">
               {filteredCourses.map((c) => (
-                <div key={c.id} className={`rounded-xl p-3.5 flex items-center justify-between text-xs ${subPanelCls}`}>
-                  <div>
-                    <p className="font-bold">{c.title}</p>
-                    <p className={mutedText}>{c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.lessonCount} Lessons</p>
+                <div key={c.id} className={`rounded-xl p-3.5 flex items-center justify-between gap-2 text-xs ${subPanelCls}`}>
+                  <div className="min-w-0">
+                    <p className="font-bold truncate">{c.title}</p>
+                    <p className={mutedText}>
+                      {c.category} · {c.deliveryMode || 'online'} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.lessonCount} Lessons · {c.published ? 'Published' : 'Draft'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCourseId(c.id);
+                        setCourseDraft({
+                          title: c.title,
+                          titleBn: c.titleBn || '',
+                          subtitle: c.subtitle,
+                          category: c.category as CourseCategory,
+                          level: c.level,
+                          priceBdt: c.priceBdt,
+                          durationLabel: c.durationLabel || '12 Weeks',
+                          deliveryMode: (c.deliveryMode as 'online' | 'offline' | 'hybrid') || 'online',
+                          thumbnailUrl: c.thumbnailUrl || '',
+                          published: c.published,
+                        });
+                      }}
+                      aria-label={`Edit ${c.title}`}
+                      className="p-1.5 rounded text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteCourse(c.id)}
+                      aria-label={`Delete ${c.title}`}
+                      className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -551,235 +884,407 @@ function TeacherTabContent({
       )}
 
       {tab === 'lessons' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleSaveLesson} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold">
-                {editingLessonId ? 'Edit Syllabus Lesson' : 'Upload Video, Notes & Quiz Lesson'}
-              </h2>
-              {editingLessonId && (
-                <button
-                  type="button"
-                  onClick={resetLessonForm}
-                  className="text-[11px] font-bold text-amber-300 underline cursor-pointer"
-                >
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-            <select
-              value={selectedCourseId}
-              disabled={Boolean(editingLessonId)}
-              onChange={(e) => setSelectedCourseId(e.target.value)}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>{c.title}</option>
-              ))}
-            </select>
-            <input
-              required
-              placeholder="Lesson Title *"
-              value={lessonForm.title}
-              onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                placeholder="Module Title"
-                value={lessonForm.moduleTitle}
-                onChange={(e) => setLessonForm({ ...lessonForm, moduleTitle: e.target.value })}
-                className={`col-span-2 h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-              <input
-                type="number"
-                min={1}
-                placeholder="Mins"
-                value={lessonForm.durationMinutes}
-                onChange={(e) => setLessonForm({ ...lessonForm, durationMinutes: Number(e.target.value || 15) })}
-                className={`h-9 px-2.5 rounded-lg border font-mono ${inputCls}`}
-              />
-            </div>
-            <input
-              placeholder="YouTube / Vimeo / MP4 Video URL"
-              value={lessonForm.videoUrl}
-              onChange={(e) => setLessonForm({ ...lessonForm, videoUrl: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-            />
-            <textarea
-              rows={3}
-              placeholder="Study Notes (Markdown supported)..."
-              value={lessonForm.notesMarkdown}
-              onChange={(e) => setLessonForm({ ...lessonForm, notesMarkdown: e.target.value })}
-              className={`w-full p-2.5 rounded-lg border ${inputCls}`}
-            />
-
-            <div className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
-              <div className="flex items-center justify-between">
-                <span className="font-bold">Lesson Quiz Questions ({lessonForm.quizQuestions.length})</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLessonForm({
-                      ...lessonForm,
-                      quizQuestions: [
-                        ...lessonForm.quizQuestions,
-                        {
-                          id: `q-${Date.now()}`,
-                          question: '',
-                          options: ['', ''],
-                          correctIndex: 0,
-                          explanation: '',
-                        },
-                      ],
-                    })
-                  }
-                  className="px-2 py-1 rounded bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
-                >
-                  + Add Quiz Q
-                </button>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onSubmit={handleSaveLesson} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold">
+                  {editingLessonId ? 'Edit Syllabus Lesson' : 'Upload Video, Notes & Quiz Lesson'}
+                </h2>
+                {editingLessonId && (
+                  <button
+                    type="button"
+                    onClick={resetLessonForm}
+                    className="text-[11px] font-bold text-amber-300 underline cursor-pointer"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
               </div>
-              {lessonForm.quizQuestions.map((qq, idx) => (
-                <div key={qq.id} className="p-2.5 rounded-lg border border-white/10 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-amber-300">Q{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
+              <select
+                value={selectedCourseId}
+                disabled={Boolean(editingLessonId)}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="Lesson Title *"
+                value={lessonForm.title}
+                onChange={(e) => setLessonForm({ ...lessonForm, title: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  placeholder="Module Title"
+                  value={lessonForm.moduleTitle}
+                  onChange={(e) => setLessonForm({ ...lessonForm, moduleTitle: e.target.value })}
+                  className={`col-span-2 h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="Mins"
+                  value={lessonForm.durationMinutes}
+                  onChange={(e) => setLessonForm({ ...lessonForm, durationMinutes: Number(e.target.value || 15) })}
+                  className={`h-9 px-2.5 rounded-lg border font-mono ${inputCls}`}
+                />
+              </div>
+              <input
+                placeholder="YouTube Unlisted / Vimeo / MP4 Video URL"
+                value={lessonForm.videoUrl}
+                onChange={(e) => setLessonForm({ ...lessonForm, videoUrl: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+              {(() => {
+                const preview = extractEmbedVideoUrl(lessonForm.videoUrl);
+                if (preview.kind === 'iframe') {
+                  return (
+                    <div className="rounded-xl overflow-hidden border border-white/10 aspect-video bg-black">
+                      <iframe
+                        src={preview.src}
+                        title="Lesson Video Preview"
+                        className="w-full h-full"
+                        allowFullScreen
+                      />
+                    </div>
+                  );
+                }
+                if (preview.kind === 'video') {
+                  return (
+                    <video src={preview.src} controls className="w-full rounded-xl border border-white/10 aspect-video bg-black" />
+                  );
+                }
+                return null;
+              })()}
+              <textarea
+                rows={3}
+                placeholder="Study Notes (Markdown supported)..."
+                value={lessonForm.notesMarkdown}
+                onChange={(e) => setLessonForm({ ...lessonForm, notesMarkdown: e.target.value })}
+                className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+              />
+
+              <div className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold">Lesson Quiz Questions ({lessonForm.quizQuestions.length})</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLessonForm({
+                        ...lessonForm,
+                        quizQuestions: [
+                          ...lessonForm.quizQuestions,
+                          {
+                            id: `q-${Date.now()}`,
+                            question: '',
+                            options: ['', ''],
+                            correctIndex: 0,
+                            explanation: '',
+                          },
+                        ],
+                      })
+                    }
+                    className="px-2 py-1 rounded bg-sky-600 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    + Add Quiz Q
+                  </button>
+                </div>
+                {lessonForm.quizQuestions.map((qq, idx) => (
+                  <div key={qq.id} className="p-2.5 rounded-lg border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-amber-300">Q{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLessonForm({
+                            ...lessonForm,
+                            quizQuestions: lessonForm.quizQuestions.filter((item) => item.id !== qq.id),
+                          })
+                        }
+                        className="text-rose-400 text-[11px] underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <input
+                      placeholder="Question text"
+                      value={qq.question}
+                      onChange={(e) =>
                         setLessonForm({
                           ...lessonForm,
-                          quizQuestions: lessonForm.quizQuestions.filter((item) => item.id !== qq.id),
+                          quizQuestions: lessonForm.quizQuestions.map((item) =>
+                            item.id === qq.id ? { ...item, question: e.target.value } : item
+                          ),
                         })
                       }
-                      className="text-rose-400 text-[11px] underline cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                  <input
-                    placeholder="Question text"
-                    value={qq.question}
-                    onChange={(e) =>
-                      setLessonForm({
-                        ...lessonForm,
-                        quizQuestions: lessonForm.quizQuestions.map((item) =>
-                          item.id === qq.id ? { ...item, question: e.target.value } : item
-                        ),
-                      })
-                    }
-                    className={`w-full h-8 px-2.5 rounded border ${inputCls}`}
-                  />
-                  <input
-                    placeholder="Options (comma separated, e.g. A, B, C, D)"
-                    value={qq.options.join(', ')}
-                    onChange={(e) =>
-                      setLessonForm({
-                        ...lessonForm,
-                        quizQuestions: lessonForm.quizQuestions.map((item) =>
-                          item.id === qq.id
-                            ? { ...item, options: e.target.value.split(',').map((s) => s.trimStart()) }
-                            : item
-                        ),
-                      })
-                    }
-                    className={`w-full h-8 px-2.5 rounded border ${inputCls}`}
-                  />
-                  <div className="grid grid-cols-3 gap-2">
+                      className={`w-full h-8 px-2.5 rounded border ${inputCls}`}
+                    />
                     <input
-                      type="number"
-                      min={0}
-                      max={Math.max(0, qq.options.length - 1)}
-                      placeholder="Correct index (0..)"
-                      value={qq.correctIndex}
+                      placeholder="Options (comma separated, e.g. A, B, C, D)"
+                      value={qq.options.join(', ')}
                       onChange={(e) =>
                         setLessonForm({
                           ...lessonForm,
                           quizQuestions: lessonForm.quizQuestions.map((item) =>
                             item.id === qq.id
-                              ? { ...item, correctIndex: Number(e.target.value || 0) }
+                              ? { ...item, options: e.target.value.split(',').map((s) => s.trimStart()) }
                               : item
                           ),
                         })
                       }
-                      className={`h-8 px-2 rounded border font-mono ${inputCls}`}
+                      className={`w-full h-8 px-2.5 rounded border ${inputCls}`}
                     />
-                    <input
-                      placeholder="Explanation (optional)"
-                      value={qq.explanation}
-                      onChange={(e) =>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={Math.max(0, qq.options.length - 1)}
+                        placeholder="Correct index (0..)"
+                        value={qq.correctIndex}
+                        onChange={(e) =>
+                          setLessonForm({
+                            ...lessonForm,
+                            quizQuestions: lessonForm.quizQuestions.map((item) =>
+                              item.id === qq.id
+                                ? { ...item, correctIndex: Number(e.target.value || 0) }
+                                : item
+                            ),
+                          })
+                        }
+                        className={`h-8 px-2 rounded border font-mono ${inputCls}`}
+                      />
+                      <input
+                        placeholder="Explanation (optional)"
+                        value={qq.explanation}
+                        onChange={(e) =>
+                          setLessonForm({
+                            ...lessonForm,
+                            quizQuestions: lessonForm.quizQuestions.map((item) =>
+                              item.id === qq.id ? { ...item, explanation: e.target.value } : item
+                            ),
+                          })
+                        }
+                        className={`col-span-2 h-8 px-2.5 rounded border ${inputCls}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lessonForm.isFreePreview}
+                  onChange={(e) => setLessonForm({ ...lessonForm, isFreePreview: e.target.checked })}
+                />
+                <span>Mark as Free Preview Lesson</span>
+              </label>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                <Plus className="w-4 h-4" />
+                <span>{editingLessonId ? 'Update Lesson' : 'Add Lesson'}</span>
+              </button>
+            </form>
+
+            <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+              <h2 className="text-sm font-extrabold">Syllabus Lessons ({filteredLessons.length})</h2>
+              {filteredLessons.map((l) => (
+                <div key={l.id} className={`rounded-xl p-3 flex items-center justify-between gap-2 text-xs ${subPanelCls}`}>
+                  <div>
+                    <p className="font-bold">{l.title}</p>
+                    <p className={mutedText}>{l.moduleTitle} · {l.type} · {l.durationLabel}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingLessonId(l.id);
                         setLessonForm({
-                          ...lessonForm,
-                          quizQuestions: lessonForm.quizQuestions.map((item) =>
-                            item.id === qq.id ? { ...item, explanation: e.target.value } : item
-                          ),
-                        })
-                      }
-                      className={`col-span-2 h-8 px-2.5 rounded border ${inputCls}`}
-                    />
+                          title: l.title,
+                          moduleTitle: l.moduleTitle || 'Module 1: Core Lessons',
+                          durationMinutes: l.durationMinutes,
+                          videoUrl: l.videoUrl || '',
+                          notesMarkdown: l.notesMarkdown || '',
+                          isFreePreview: Boolean(l.isFreePreview),
+                          quizQuestions: (l.quizQuestions || []).map((qq) => ({
+                            id: qq.id,
+                            question: qq.question,
+                            options: qq.options,
+                            correctIndex: qq.correctIndex,
+                            explanation: qq.explanation || '',
+                          })),
+                        });
+                      }}
+                      aria-label={`Edit ${l.title}`}
+                      className="p-1.5 rounded text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteLesson(l.id)}
+                      aria-label={`Delete ${l.title}`}
+                      className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
+          </div>
 
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={lessonForm.isFreePreview}
-                onChange={(e) => setLessonForm({ ...lessonForm, isFreePreview: e.target.checked })}
-              />
-              <span>Mark as Free Preview Lesson</span>
-            </label>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-              <Plus className="w-4 h-4" />
-              <span>{editingLessonId ? 'Update Lesson' : 'Add Lesson'}</span>
-            </button>
-          </form>
-
-          <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Syllabus Lessons ({filteredLessons.length})</h2>
-            {filteredLessons.map((l) => (
-              <div key={l.id} className={`rounded-xl p-3 flex items-center justify-between gap-2 text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{l.title}</p>
-                  <p className={mutedText}>{l.moduleTitle} · {l.type} · {l.durationLabel}</p>
-                </div>
-                <div className="flex items-center gap-1.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <form onSubmit={handleSaveMasterbook} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold inline-flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-amber-400" />
+                  <span>{editingMasterbookId ? 'Edit Course Masterbook PDF' : 'Add Course Masterbook & PDF'}</span>
+                </h2>
+                {editingMasterbookId && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingLessonId(l.id);
-                      setLessonForm({
-                        title: l.title,
-                        moduleTitle: l.moduleTitle,
-                        durationMinutes: l.durationMinutes,
-                        videoUrl: l.videoUrl || '',
-                        notesMarkdown: l.notesMarkdown || '',
-                        isFreePreview: Boolean(l.isFreePreview),
-                        quizQuestions: (l.quizQuestions || []).map((qq) => ({
-                          id: qq.id,
-                          question: qq.question,
-                          options: qq.options,
-                          correctIndex: qq.correctIndex,
-                          explanation: qq.explanation || '',
-                        })),
-                      });
-                    }}
-                    aria-label={`Edit ${l.title}`}
-                    className="p-1.5 rounded text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+                    onClick={resetMasterbookForm}
+                    className="text-[11px] font-bold text-amber-300 underline cursor-pointer"
                   >
-                    <Pencil className="w-4 h-4" />
+                    Cancel Edit
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteLesson(l.id)}
-                    aria-label={`Delete ${l.title}`}
-                    className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                )}
               </div>
-            ))}
+              <select
+                value={mbForm.courseId || courses[0]?.id || ''}
+                onChange={(e) => setMbForm({ ...mbForm, courseId: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}</option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  required
+                  placeholder="Masterbook Title (EN) *"
+                  value={mbForm.titleEn}
+                  onChange={(e) => setMbForm({ ...mbForm, titleEn: e.target.value })}
+                  className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+                <input
+                  placeholder="Masterbook Title (BN)"
+                  value={mbForm.titleBn}
+                  onChange={(e) => setMbForm({ ...mbForm, titleBn: e.target.value })}
+                  className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                />
+              </div>
+              <input
+                placeholder="Short Description (EN)"
+                value={mbForm.descEn}
+                onChange={(e) => setMbForm({ ...mbForm, descEn: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <div className="flex items-center gap-2">
+                <input
+                  required
+                  placeholder="PDF URL or upload file -> *"
+                  value={mbForm.pdfUrl}
+                  onChange={(e) => setMbForm({ ...mbForm, pdfUrl: e.target.value })}
+                  className={`flex-1 h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+                />
+                <label className="h-9 px-3 rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-300 font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingPdf ? 'Uploading...' : 'Upload PDF'}</span>
+                  <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void handleUploadMasterbookPdf(e)} />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2 items-center">
+                <select
+                  value={mbForm.format}
+                  onChange={(e) =>
+                    setMbForm({ ...mbForm, format: e.target.value as CourseMasterbookItem['format'] })
+                  }
+                  className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="PDF">PDF</option>
+                  <option value="Printed + PDF">Printed + PDF</option>
+                  <option value="Printed Book">Printed Book</option>
+                </select>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={mbForm.isFreePreview}
+                    onChange={(e) => setMbForm({ ...mbForm, isFreePreview: e.target.checked })}
+                  />
+                  <span>Free Preview Sample</span>
+                </label>
+              </div>
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
+                {editingMasterbookId ? 'Update Masterbook PDF' : 'Save Masterbook PDF'}
+              </button>
+            </form>
+
+            <div className={`lg:col-span-7 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
+              <h2 className="text-sm font-extrabold">
+                Course Masterbooks &amp; PDFs ({(siteSettings?.courseMasterbooks || []).length})
+              </h2>
+              {(siteSettings?.courseMasterbooks || []).length === 0 ? (
+                <p className={`text-xs ${mutedText}`}>No course masterbook PDFs attached yet.</p>
+              ) : (
+                (siteSettings?.courseMasterbooks || []).map((mb: CourseMasterbookItem) => (
+                  <div key={mb.id} className={`rounded-xl p-3 flex items-center justify-between gap-2 text-xs ${subPanelCls}`}>
+                    <div className="min-w-0">
+                      <p className="font-bold truncate">{mb.titleEn}</p>
+                      <p className={mutedText}>
+                        Course: {courses.find((c) => c.id === mb.courseId)?.title || mb.courseId} · {mb.format || 'PDF'} · {mb.isFreePreview ? 'Free Preview' : 'Enrolled Students'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {mb.pdfUrl && (
+                        <a
+                          href={mb.pdfUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded text-emerald-400 hover:bg-emerald-500/15"
+                          title="Open PDF"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMasterbookId(mb.id);
+                          setMbForm({
+                            courseId: mb.courseId,
+                            titleEn: mb.titleEn,
+                            titleBn: mb.titleBn || '',
+                            descEn: mb.descEn || '',
+                            descBn: mb.descBn || '',
+                            pdfUrl: mb.pdfUrl || '',
+                            format: mb.format || 'PDF',
+                            isFreePreview: Boolean(mb.isFreePreview),
+                          });
+                        }}
+                        aria-label={`Edit ${mb.titleEn}`}
+                        className="p-1.5 rounded text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMasterbook(mb.id)}
+                        aria-label={`Delete ${mb.titleEn}`}
+                        className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -788,14 +1293,6 @@ function TeacherTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
-            <input
-              required
-              type="email"
-              placeholder="Registered student email *"
-              value={attendanceForm.studentEmail}
-              onChange={(e) => setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            />
             <select
               required
               value={currentAttendanceCourseId}
@@ -804,6 +1301,32 @@ function TeacherTabContent({
             >
               {recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
             </select>
+            {enrolledStudents.filter((s) => s.courseId === currentAttendanceCourseId).length > 0 && (
+              <select
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value });
+                }}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              >
+                <option value="">-- Quick pick enrolled student --</option>
+                {enrolledStudents
+                  .filter((s) => s.courseId === currentAttendanceCourseId)
+                  .map((s) => (
+                    <option key={`${s.uid}-${s.courseId}`} value={s.email}>
+                      {s.displayName} ({s.email})
+                    </option>
+                  ))}
+              </select>
+            )}
+            <input
+              required
+              type="email"
+              placeholder="Registered student email *"
+              value={attendanceForm.studentEmail}
+              onChange={(e) => setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            />
             <input
               required
               type="date"
@@ -822,13 +1345,31 @@ function TeacherTabContent({
                 <option value="absent">Absent</option>
               </select>
             </div>
-            <button type="submit" disabled={recordableCourses.length === 0} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
+            <button type="submit" disabled={recordableCourses.length === 0} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50 cursor-pointer">
               Save Attendance
+            </button>
+            <button
+              type="button"
+              disabled={recordableCourses.length === 0}
+              onClick={() => void handleMarkAllPresent()}
+              className="w-full py-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-bold disabled:opacity-50 cursor-pointer"
+            >
+              Mark All Enrolled Present (Today)
             </button>
             {recordableCourses.length === 0 && <p className={mutedText}>No course is assigned to this teacher account yet.</p>}
           </form>
           <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
+              <button
+                type="button"
+                onClick={handleExportAttendanceCsv}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </div>
             {filteredAttendance.length === 0 ? (
               <p className={`text-xs ${mutedText}`}>No attendance records for your assigned courses yet.</p>
             ) : filteredAttendance.map((item) => (
@@ -837,67 +1378,19 @@ function TeacherTabContent({
                   <p className="font-bold">{item.studentName} · {item.courseTitle}</p>
                   <p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p>
                 </div>
-                <span className="font-bold uppercase">{item.status}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === 'attendance' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
-            <input
-              required
-              type="email"
-              placeholder="Registered student email *"
-              value={attendanceForm.studentEmail}
-              onChange={(e) => setAttendanceForm({ ...attendanceForm, studentEmail: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <select
-              required
-              value={currentAttendanceCourseId}
-              onChange={(e) => setAttendanceForm({ ...attendanceForm, courseId: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            >
-              {recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
-            </select>
-            <input
-              required
-              type="date"
-              value={attendanceForm.sessionDate}
-              onChange={(e) => setAttendanceForm({ ...attendanceForm, sessionDate: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select value={attendanceForm.mode} onChange={(e) => setAttendanceForm({ ...attendanceForm, mode: e.target.value as 'online' | 'offline' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="online">Online</option>
-                <option value="offline">Offline</option>
-              </select>
-              <select value={attendanceForm.status} onChange={(e) => setAttendanceForm({ ...attendanceForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="present">Present</option>
-                <option value="late">Late</option>
-                <option value="absent">Absent</option>
-              </select>
-            </div>
-            <button type="submit" disabled={recordableCourses.length === 0} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
-              Save Attendance
-            </button>
-            {recordableCourses.length === 0 && <p className={mutedText}>No course is assigned to this teacher account yet.</p>}
-          </form>
-          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register ({attendance.length})</h2>
-            {attendance.length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>No attendance records for your assigned courses yet.</p>
-            ) : attendance.map((item) => (
-              <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{item.studentName} · {item.courseTitle}</p>
-                  <p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p>
+                <div className="flex items-center gap-2">
+                  <span className={`font-bold uppercase ${item.status === 'present' ? 'text-emerald-400' : item.status === 'late' ? 'text-amber-400' : 'text-rose-400'}`}>
+                    {item.status}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteAttendance(item.id)}
+                    aria-label={`Delete attendance for ${item.studentName}`}
+                    className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <span className="font-bold uppercase">{item.status}</span>
               </div>
             ))}
           </div>
@@ -907,7 +1400,30 @@ function TeacherTabContent({
       {tab === 'live' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleCreateLive} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Schedule Live Session</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold">
+                {editingLiveId ? 'Edit Live Class Session' : 'Schedule Live Session'}
+              </h2>
+              {editingLiveId && (
+                <button
+                  type="button"
+                  onClick={resetLiveForm}
+                  className="text-[11px] font-bold text-amber-300 underline cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+            <select
+              value={liveForm.courseId || courses[0]?.id || ''}
+              onChange={(e) => setLiveForm({ ...liveForm, courseId: e.target.value })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            >
+              <option value="">-- Linked Course (Optional) --</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{c.title}</option>
+              ))}
+            </select>
             <input
               required
               placeholder="Live Class Title *"
@@ -917,7 +1433,7 @@ function TeacherTabContent({
             />
             <input
               required
-              placeholder="Meeting Link (Zoom / Meet URL) *"
+              placeholder="Meeting Link (Zoom / Meet / YouTube Live URL) *"
               value={liveForm.meetingLink}
               onChange={(e) => setLiveForm({ ...liveForm, meetingLink: e.target.value })}
               className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
@@ -936,36 +1452,134 @@ function TeacherTabContent({
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={liveForm.platform}
+                onChange={(e) => setLiveForm({ ...liveForm, platform: e.target.value })}
+                className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+              >
+                <option value="Zoom">Zoom</option>
+                <option value="Google Meet">Google Meet</option>
+                <option value="YouTube Live">YouTube Live</option>
+                <option value="Live Studio">Live Studio</option>
+              </select>
+              <select
+                value={liveForm.status}
+                onChange={(e) =>
+                  setLiveForm({
+                    ...liveForm,
+                    status: e.target.value as 'scheduled' | 'live' | 'completed',
+                  })
+                }
+                className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+              >
+                <option value="scheduled">Scheduled</option>
+                <option value="live">Live Now</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
-              Publish Live Class
+              {editingLiveId ? 'Update Live Class' : 'Publish Live Class'}
             </button>
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Scheduled Live Classes ({filteredLive.length})</h2>
-            {filteredLive.map((lc) => (
-              <div key={lc.id} className={`rounded-xl p-3.5 flex items-center justify-between text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{lc.title}</p>
-                  <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName}</p>
+            {filteredLive.map((lc) => {
+              const lcStatus = computeLiveClassStatus(lc);
+              return (
+                <div key={lc.id} className={`rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs ${subPanelCls}`}>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold">{lc.title}</p>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          lcStatus === 'live'
+                            ? 'bg-rose-500/20 text-rose-400'
+                            : lcStatus === 'completed'
+                              ? 'bg-slate-600/30 text-slate-300'
+                              : 'bg-sky-500/20 text-sky-400'
+                        }`}
+                      >
+                        {lcStatus}
+                      </span>
+                    </div>
+                    <p className={mutedText}>{lc.scheduledAtLabel} · {lc.platform || 'Zoom'} · {lc.branchName}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isSafeExternalHttpUrl(lc.meetingLink) && (
+                      <a
+                        href={lc.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded bg-sky-600 text-white font-bold inline-flex items-center gap-1"
+                      >
+                        <span>Host Class</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          const nextStatus = lcStatus === 'live' ? 'completed' : 'live';
+                          await apiClient.updateLiveClass(lc.id, { status: nextStatus, active: nextStatus !== 'completed' });
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to update live class status.');
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded font-bold cursor-pointer ${
+                        lcStatus === 'live'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-rose-500/20 text-rose-300'
+                      }`}
+                    >
+                      {lcStatus === 'live' ? 'Complete' : 'Go Live'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingLiveId(lc.id);
+                        setLiveForm({
+                          courseId: lc.courseId || '',
+                          title: lc.title,
+                          track: lc.track,
+                          branchName: lc.branchName || 'Online Studio',
+                          scheduledAtLabel: lc.scheduledAtLabel,
+                          durationMinutes: lc.durationMinutes || 60,
+                          seatsTotal: lc.seatsTotal || 150,
+                          meetingLink: lc.meetingLink,
+                          platform: lc.platform || 'Zoom',
+                          status: lcStatus,
+                        });
+                      }}
+                      aria-label={`Edit ${lc.title}`}
+                      className="p-1.5 rounded text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          await apiClient.deleteLiveClass(lc.id);
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to delete live class.');
+                        }
+                      }}
+                      aria-label={`Delete ${lc.title}`}
+                      className="p-1.5 rounded text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setErrMsg(null);
-                    try {
-                      await apiClient.toggleLiveClass(lc.id);
-                      await onReload();
-                    } catch (err) {
-                      setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
-                >
-                  {lc.active ? 'Active' : 'Paused'}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1223,6 +1837,7 @@ export function TeacherPanelView({
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [enrolledStudents, setEnrolledStudents] = useState<TeacherEnrolledStudent[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const isTeacherOrAdmin =
@@ -1239,6 +1854,7 @@ export function TeacherPanelView({
       setAssignments(data.assignments);
       setSubmissions(data.submissions);
       setAttendance(data.attendance);
+      setEnrolledStudents(data.enrolledStudents || []);
       await onRefreshBootstrap();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load Teacher Studio data.');
@@ -1329,12 +1945,14 @@ export function TeacherPanelView({
         tab={activeTab}
         searchQuery={searchQuery}
         user={user}
+        siteSettings={siteSettings}
         courses={courses}
         liveClasses={liveClasses}
         exams={exams}
         assignments={assignments}
         submissions={submissions}
         attendance={attendance}
+        enrolledStudents={enrolledStudents}
         onReload={loadTeacherData}
         lang={lang}
       />

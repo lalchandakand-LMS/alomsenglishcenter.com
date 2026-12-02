@@ -1,7 +1,7 @@
 {
   "name": "aloms-english-center-lms",
-  "version": "2.0.0",
   "private": true,
+  "version": "3.0.0",
   "description": "Alom's English Center — Self-Hosted LMS Platform (React + TypeScript + Express + MySQL/SQLite)",
   "type": "module",
   "scripts": {
@@ -16,32 +16,34 @@
     "backup": "tsx scripts/backup.ts",
     "restore": "tsx scripts/restore.ts",
     "test": "tsx --test tests/*.test.ts",
-    "package:zip": "tsx scripts/packageZip.ts"
+    "package:zip": "tsx scripts/packageZip.ts",
+    "package:prebuilt": "npm run build && tsx scripts/packageZip.ts --prebuilt"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
-    "mysql2": "^3.14.1",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tsx": "^4.21.0"
+    "mysql2": "^3.26.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.14",
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
-    "@types/react": "^19.0.10",
-    "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^5.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "tailwindcss": "^4.1.14",
-    "typescript": "~5.8.2",
-    "vite": "^6.2.0",
-    "vite-plugin-pwa": "^1.2.0"
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
   },
   "engines": {
-    "node": ">=20.11.0"
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

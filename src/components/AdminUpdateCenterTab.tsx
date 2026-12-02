@@ -23,13 +23,14 @@ interface AdminUpdateCenterTabProps {
 }
 
 export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCenterTabProps) {
-  const { panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [currentVersion, setCurrentVersion] = useState('2.0.0');
   const [backups, setBackups] = useState<SystemBackupRecord[]>([]);
   const [releases, setReleases] = useState<PlatformReleaseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
+  const [downloadingCpanel, setDownloadingCpanel] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error' | 'info';
     text: string;
@@ -280,11 +281,41 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
     }
   };
 
+  const handleDownloadCpanelZip = async () => {
+    setDownloadingCpanel(true);
+    setStatusBanner(null);
+    try {
+      const blob = await apiClient.downloadCpanelZip();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'aloms-lms-cpanel-upload.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setStatusBanner({
+        type: 'success',
+        text:
+          lang === 'bn'
+            ? 'cPanel ডিপ্লয়মেন্ট প্যাকেজ (aloms-lms-cpanel-upload.zip) ডাউনলোড হয়েছে। CPANEL_DEPLOY.md অনুযায়ী File Manager-এ আপলোড করুন।'
+            : 'cPanel production package (aloms-lms-cpanel-upload.zip) downloaded with pre-built dist/, server/, app.cjs, and CPANEL_DEPLOY.md.',
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to export cPanel upload ZIP.',
+      });
+    } finally {
+      setDownloadingCpanel(false);
+    }
+  };
+
   return (
     <div className="space-y-6" data-testid="admin-update-center">
       <div className={`rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 ${panelCls}`}>
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+          <p className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
             {lang === 'bn'
               ? 'ভেরিফাইড সিস্টেম আপডেট ও অটো-ব্যাকআপ ইঞ্জিন'
               : 'Verified Platform Updates, Backups & Auto-Rollback'}
@@ -299,6 +330,24 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={downloadingCpanel || busy}
+            data-testid="download-cpanel-zip-btn"
+            onClick={() => void handleDownloadCpanelZip()}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <UploadCloud className="w-4 h-4" />
+            <span>
+              {downloadingCpanel
+                ? lang === 'bn'
+                  ? 'প্যাকেজ তৈরি হচ্ছে...'
+                  : 'Building cPanel ZIP...'
+                : lang === 'bn'
+                  ? 'cPanel আপলোড ZIP ডাউনলোড'
+                  : 'Download cPanel Upload ZIP'}
+            </span>
+          </button>
           <button
             type="button"
             disabled={downloadingZip || busy}
@@ -319,7 +368,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
           </button>
           <div className={`px-4 py-2.5 rounded-xl border text-right ${subPanelCls}`}>
             <p className={`text-[10px] uppercase font-bold ${mutedText}`}>Active Version</p>
-            <p className="text-lg font-extrabold font-mono text-emerald-400" data-testid="active-platform-version">
+            <p className={`text-lg font-extrabold font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} data-testid="active-platform-version">
               v{currentVersion}
             </p>
           </div>
@@ -327,7 +376,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
             type="button"
             onClick={() => void loadStatus()}
             disabled={loading || busy}
-            className="p-2.5 rounded-xl border border-white/15 hover:bg-white/10 cursor-pointer"
+            className={`p-2.5 rounded-xl border cursor-pointer ${isDark ? 'border-white/15 hover:bg-white/10 text-slate-200' : 'border-slate-300 hover:bg-slate-100 text-slate-700'}`}
             aria-label="Refresh update status"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -335,15 +384,55 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
         </div>
       </div>
 
+      {/* cPanel Hosting Deployment Guide Card */}
+      <div className={`rounded-2xl p-5 space-y-2.5 border border-emerald-500/30 ${panelCls}`} data-testid="cpanel-deploy-guide">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className={`text-sm font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+            {lang === 'bn'
+              ? 'cPanel হোস্টিংয়ে সরাসরি আপলোড ও ইনস্টল নির্দেশিকা (Node.js + MySQL)'
+              : 'cPanel Shared/Cloud Hosting Deployment Steps (app.cjs + MySQL)'}
+          </h3>
+          <span className={`text-[11px] font-mono ${mutedText}`}>Startup File: app.cjs</span>
+        </div>
+        <ol className={`grid grid-cols-1 md:grid-cols-5 gap-2.5 text-[11px] ${mutedText}`}>
+          <li className={`rounded-xl p-2.5 ${subPanelCls}`}>
+            <strong className={`${isDark ? 'text-white' : 'text-slate-900'} block mb-0.5`}>1. Download ZIP</strong>
+            Click <em>Download cPanel Upload ZIP</em> above.
+          </li>
+          <li className={`rounded-xl p-2.5 ${subPanelCls}`}>
+            <strong className={`${isDark ? 'text-white' : 'text-slate-900'} block mb-0.5`}>2. MySQL Database</strong>
+            Create a MySQL DB &amp; user inside cPanel MySQL Wizard.
+          </li>
+          <li className={`rounded-xl p-2.5 ${subPanelCls}`}>
+            <strong className={`${isDark ? 'text-white' : 'text-slate-900'} block mb-0.5`}>3. Upload &amp; Extract</strong>
+            Extract ZIP in your domain app directory via File Manager.
+          </li>
+          <li className={`rounded-xl p-2.5 ${subPanelCls}`}>
+            <strong className={`${isDark ? 'text-white' : 'text-slate-900'} block mb-0.5`}>4. Setup Node.js App</strong>
+            Set Application Startup File to <code className={isDark ? 'text-emerald-300 font-semibold' : 'text-emerald-700 font-semibold'}>app.cjs</code> &amp; run <code className={isDark ? 'text-emerald-300 font-semibold' : 'text-emerald-700 font-semibold'}>npm install --omit=dev</code>.
+          </li>
+          <li className={`rounded-xl p-2.5 ${subPanelCls}`}>
+            <strong className={`${isDark ? 'text-white' : 'text-slate-900'} block mb-0.5`}>5. Web Installer</strong>
+            Configure <code className={isDark ? 'text-emerald-300 font-semibold' : 'text-emerald-700 font-semibold'}>.env</code> or open your domain installer wizard to apply migrations.
+          </li>
+        </ol>
+      </div>
+
       {statusBanner && (
         <div
           data-testid="update-center-banner"
           className={`rounded-xl px-4 py-3 text-xs font-bold border flex items-center gap-2.5 ${
             statusBanner.type === 'success'
-              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+              ? isDark
+                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               : statusBanner.type === 'error'
-                ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
-                : 'bg-sky-500/15 border-sky-400/40 text-sky-300'
+                ? isDark
+                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+                : isDark
+                  ? 'bg-sky-500/15 border-sky-400/40 text-sky-300'
+                  : 'bg-sky-50 border-sky-200 text-sky-800'
           }`}
         >
           {statusBanner.type === 'error' ? (
@@ -472,8 +561,12 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               data-testid="manifest-verify-result"
               className={`rounded-xl px-3.5 py-2.5 text-xs font-bold border flex items-center gap-2 ${
                 verifyResult.valid
-                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                  : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                  ? isDark
+                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : isDark
+                    ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
             >
               {verifyResult.valid ? (
@@ -548,7 +641,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold truncate">{b.label}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-mono">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${isDark ? 'bg-sky-500/20 text-sky-300' : 'bg-sky-50 text-sky-700'}`}>
                           {b.backupType}
                         </span>
                       </div>
@@ -561,7 +654,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                       type="button"
                       disabled={busy}
                       onClick={() => void handleRestoreBackup(b.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-[11px] font-bold shrink-0 inline-flex items-center gap-1 cursor-pointer"
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 inline-flex items-center gap-1 cursor-pointer ${isDark ? 'bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-300' : 'bg-amber-50 border border-amber-200 hover:bg-amber-500 hover:text-white text-amber-800'}`}
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>Restore</span>
@@ -574,7 +667,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
 
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <h3 className="text-sm font-extrabold inline-flex items-center gap-2">
-              <History className="w-4 h-4 text-sky-400" />
+              <History className="w-4 h-4 text-sky-500" />
               <span>{lang === 'bn' ? 'রিলিজ ও রোলব্যাক ইতিহাস' : 'Release History & 1-Click Rollback'}</span>
             </h3>
 
@@ -592,10 +685,16 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             rel.status === 'applied'
-                              ? 'bg-emerald-500/20 text-emerald-300'
+                              ? isDark
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-emerald-50 text-emerald-700'
                               : rel.status === 'rolled_back'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-rose-500/20 text-rose-300'
+                                ? isDark
+                                  ? 'bg-amber-500/20 text-amber-300'
+                                  : 'bg-amber-50 text-amber-800'
+                                : isDark
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-rose-50 text-rose-700'
                           }`}
                         >
                           {rel.status}
@@ -606,7 +705,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                           type="button"
                           disabled={busy}
                           onClick={() => void handleManualRollback(rel.id)}
-                          className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${isDark ? 'bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white' : 'bg-rose-50 border border-rose-200 hover:bg-rose-600 text-rose-700 hover:text-white'}`}
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>Rollback</span>

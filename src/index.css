@@ -97,6 +97,34 @@
   }
 }
 
+@keyframes aec-hero-sun-rise {
+  0% {
+    transform: translate3d(-50%, 36%, 0) scale(0.92);
+    opacity: 0.78;
+  }
+  48% {
+    transform: translate3d(-50%, -4%, 0) scale(1.03);
+    opacity: 1;
+  }
+  72% {
+    transform: translate3d(-50%, -8%, 0) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-50%, 36%, 0) scale(0.92);
+    opacity: 0.78;
+  }
+}
+
+@keyframes aec-hero-sun-rays {
+  0% {
+    transform: translate3d(-50%, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0) rotate(360deg);
+  }
+}
+
 .aec-starfield {
   background-color: #06070b;
 }
@@ -231,6 +259,8 @@
   .aec-sparkle-dot,
   .aec-marquee-track,
   .aec-bob-float,
+  .aec-hero-sun-disc,
+  .aec-hero-sun-rays,
   .aec-light-sweep::after {
     animation: none !important;
   }

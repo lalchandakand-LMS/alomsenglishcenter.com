@@ -1,25 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Activity,
-  Award,
-  BarChart3,
-  BookOpen,
-  Building2,
-  CheckCircle2,
-  CreditCard,
-  Globe,
-  KeyRound,
-  Lock,
-  Palette,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Tag,
-  Trash2,
-  UploadCloud,
-  Users,
-  XCircle,
-} from 'lucide-react';
+import { KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
@@ -28,35 +8,23 @@ import type {
   AppView,
   AttendanceRecord,
   BranchManagerProfile,
-  CampusItem,
   Certificate,
   Coupon,
   Course,
-  CourseLevel,
   Enrollment,
   GuardianReport,
   LiveClass,
   PaymentTransaction,
+  RoleApplicationRecord,
   SiteSettings,
   UserProfile,
-  UserRole,
 } from '../types/lms';
-import {
-  computeAdminAnalytics,
-  computePaymentSummary,
-  COURSE_CATEGORIES,
-  COURSE_LEVELS,
-  sanitizeSlug,
-} from '../utils/lmsLogic';
-import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
-import { ImagePickerField } from './ImagePickerField';
-import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
-import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
-import {
-  PortalWorkspaceShell,
-  usePortalTheme,
-  type PortalNavGroup,
-} from './PortalWorkspaceShell';
+import type { AppLanguage } from '../i18n/translations';
+import { AdminCourseBuilderTab } from './admin/AdminCourseBuilderTab';
+import { AdminDashboardOverview } from './admin/AdminDashboardOverview';
+import { AdminDashboardShell, type AdminV3Tab } from './admin/AdminDashboardShell';
+import { AdminOperationsTabs } from './admin/AdminOperationsTabs';
+import { AdminPaymentSettingsTab } from './admin/AdminPaymentSettingsTab';
 
 interface AdminDashboardViewProps {
   user: UserProfile | null;
@@ -66,25 +34,13 @@ interface AdminDashboardViewProps {
   onMarkNotificationSeen: (id: string) => void;
   onMarkAllNotificationsSeen: () => void;
   onSignIn: () => void;
+  onSignOut?: () => void;
   onBackHome: () => void;
   onNavigateView: (view: AppView) => void;
   onSettingsSaved: () => Promise<void>;
   onProfileUpdated?: (user: UserProfile) => void;
   lang: AppLanguage;
 }
-
-type AdminTab =
-  | 'analytics'
-  | 'courses'
-  | 'payments'
-  | 'enrollments'
-  | 'coupons'
-  | 'users'
-  | 'branches'
-  | 'certificates'
-  | 'cms'
-  | 'colors'
-  | 'updates';
 
 export function AdminDashboardView({
   user,
@@ -94,13 +50,14 @@ export function AdminDashboardView({
   onMarkNotificationSeen,
   onMarkAllNotificationsSeen,
   onSignIn,
+  onSignOut,
   onBackHome,
   onNavigateView,
   onSettingsSaved,
   onProfileUpdated,
   lang,
 }: AdminDashboardViewProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
+  const [activeTab, setActiveTab] = useState<AdminV3Tab>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinRequired, setPinRequired] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -113,15 +70,16 @@ export function AdminDashboardView({
 
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [, setLiveClasses] = useState<LiveClass[]>([]);
+  const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [applications, setApplications] = useState<RoleApplicationRecord[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
   const isAdminUser = Boolean(user && user.role === 'admin');
@@ -146,6 +104,7 @@ export function AdminDashboardView({
       setBranchManagers(ov.branchManagers);
       setGuardianReports(ov.guardianReports);
       setCertificates(ov.certificates);
+      setApplications(ov.applications || []);
       setCmsDraft(ov.settings);
     } catch (err) {
       if (err instanceof ApiError && (err.pinRequired || err.status === 403)) {
@@ -186,7 +145,7 @@ export function AdminDashboardView({
           <ShieldCheck className="w-12 h-12 text-amber-400 mx-auto" />
           <h1 className="text-xl font-extrabold">Admin Control Center</h1>
           <p className="text-xs text-slate-300">
-            Sign in with an administrator account to access platform controls, payments, CMS, and updates.
+            Sign in with an administrator account to access LMS v3.0 controls, course builder, payments, and updates.
           </p>
           <button
             type="button"
@@ -285,36 +244,6 @@ export function AdminDashboardView({
     );
   }
 
-  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
-  const navGroups: PortalNavGroup[] = [
-    {
-      groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
-      items: [
-        { id: 'analytics', label: 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
-        { id: 'payments', label: 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
-        { id: 'enrollments', label: 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
-        { id: 'coupons', label: 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
-      ],
-    },
-    {
-      groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Branches',
-      items: [
-        { id: 'users', label: 'Users & RBAC', icon: <Users className="w-4 h-4" />, badge: users.length },
-        { id: 'branches', label: 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'certificates', label: 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
-      ],
-    },
-    {
-      groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
-      items: [
-        { id: 'cms', label: 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
-        { id: 'colors', label: 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
-        { id: 'updates', label: 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
-      ],
-    },
-  ];
-
   const handleSaveSettings = async (override?: SiteSettings) => {
     setSavingSettings(true);
     setFeedback(null);
@@ -322,7 +251,7 @@ export function AdminDashboardView({
       const saved = await apiClient.saveAdminSettings(override || cmsDraft);
       setCmsDraft(saved);
       await onSettingsSaved();
-      setFeedback('Platform CMS, Carousel, SEO & Configuration settings saved.');
+      setFeedback('Platform payment & configuration settings saved successfully.');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Unable to save settings.');
     } finally {
@@ -330,20 +259,17 @@ export function AdminDashboardView({
     }
   };
 
+  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const activeNoticesCount = (cmsDraft.notices || []).filter((n) => n.active).length;
+
   return (
-    <PortalWorkspaceShell
-      role={user.role}
-      roleTitle={siteSettings.brandName || "Alom's English Center"}
-      roleSubtitle="Master Control Center"
+    <AdminDashboardShell
       user={user}
-      userDisplayName={user.displayName || user.email}
-      userAvatarUrl={user.avatarUrl}
       brandName={siteSettings.brandName}
       logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl}
       lang={lang}
-      navGroups={navGroups}
       activeTab={activeTab}
-      onSelectTab={(id) => setActiveTab(id as AdminTab)}
+      onSelectTab={setActiveTab}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
       notifications={notifications}
@@ -352,62 +278,49 @@ export function AdminDashboardView({
       onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
+      onSignOut={onSignOut}
       onProfileUpdated={onProfileUpdated}
-      headerActions={
-        <button
-          type="button"
-          onClick={() => void loadOverview()}
-          disabled={loading}
-          className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Refresh</span>
-        </button>
-      }
+      onRefreshOverview={() => void loadOverview()}
+      refreshing={loading}
+      pendingPaymentsCount={pendingPaymentsCount}
+      messagesBadgeCount={activeNoticesCount}
     >
       {feedback && (
         <div
           data-testid="admin-feedback-banner"
-          className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center justify-between"
+          className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between shadow-xs"
         >
           <span>{feedback}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="underline font-extrabold text-emerald-700 cursor-pointer"
+          >
             Dismiss
           </button>
         </div>
       )}
 
-      {activeTab === 'cms' || activeTab === 'colors' ? (
-        <AdminWebsiteCmsTab
-          draft={cmsDraft}
-          setDraft={setCmsDraft}
-          mode={activeTab}
-          onSaveSettings={handleSaveSettings}
-          saving={savingSettings}
-          lang={lang}
-        />
-      ) : activeTab === 'updates' ? (
-        <AdminUpdateCenterTab
-          lang={lang}
-          onSettingsReloaded={async () => {
-            await loadOverview();
-            await onSettingsSaved();
-          }}
-        />
-      ) : (
-        <AdminOperationsPanels
-          tab={activeTab}
-          searchQuery={searchQuery}
+      {activeTab === 'dashboard' && (
+        <AdminDashboardOverview
+          brandName={siteSettings.brandName}
+          adminName={user.displayName || 'Admin'}
           users={users}
           courses={courses}
-          coupons={coupons}
-          payments={payments}
+          liveClasses={liveClasses}
           enrollments={enrollments}
+          payments={payments}
           logs={logs}
-          branchManagers={branchManagers}
-          campuses={cmsDraft.campuses || []}
-          guardianReports={guardianReports}
-          certificates={certificates}
+          onNavigateTab={setActiveTab}
+          lang={lang}
+        />
+      )}
+
+      {activeTab === 'courses' && (
+        <AdminCourseBuilderTab
+          courses={courses}
+          users={users}
+          searchQuery={searchQuery}
           onReload={async () => {
             await loadOverview();
             await onSettingsSaved();
@@ -416,941 +329,53 @@ export function AdminDashboardView({
           lang={lang}
         />
       )}
-    </PortalWorkspaceShell>
-  );
-}
 
-function AdminOperationsPanels({
-  tab,
-  searchQuery,
-  users,
-  courses,
-  coupons,
-  payments,
-  enrollments,
-  logs,
-  branchManagers,
-  campuses,
-  guardianReports,
-  certificates,
-  onReload,
-  onNotify,
-  lang,
-}: {
-  tab: Exclude<AdminTab, 'cms' | 'colors' | 'updates'>;
-  searchQuery: string;
-  users: UserProfile[];
-  courses: Course[];
-  coupons: Coupon[];
-  payments: PaymentTransaction[];
-  enrollments: Enrollment[];
-  logs: ActivityLog[];
-  branchManagers: BranchManagerProfile[];
-  campuses: CampusItem[];
-  guardianReports: GuardianReport[];
-  certificates: Certificate[];
-  onReload: () => Promise<void>;
-  onNotify: (msg: string) => void;
-  lang: AppLanguage;
-}) {
-  const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
-  const q = searchQuery.trim().toLowerCase();
-
-  // Course Editor State
-  const [courseForm, setCourseForm] = useState({
-    id: '',
-    title: '',
-    titleBn: '',
-    subtitle: '',
-    category: 'IELTS',
-    level: 'Intermediate' as CourseLevel,
-    instructorName: 'Alomgir Hossain',
-    priceBdt: 1500,
-    originalPriceBdt: 2500,
-    durationLabel: '12 Weeks',
-    thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
-    published: true,
-  });
-
-  // Payment Filter
-  const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
-
-  // Enrollment Grant
-  const [grantUser, setGrantUser] = useState('');
-  const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
-
-  // Coupon Form
-  const [couponCode, setCouponCode] = useState('');
-  const [couponDiscount, setCouponDiscount] = useState(20);
-  const [couponExpires, setCouponExpires] = useState('');
-
-  // Branch Manager Form
-  const [bmForm, setBmForm] = useState({
-    name: '',
-    email: '',
-    branchName: 'Uttara Campus',
-    city: 'Dhaka',
-    phone: '',
-  });
-
-  // Guardian Report Form
-  const [grForm, setGrForm] = useState({
-    guardianEmail: '',
-    studentEmail: '',
-    reportPeriod: 'Live Student Progress',
-    summaryNote: '',
-  });
-
-  const analytics = computeAdminAnalytics(courses, enrollments);
-  const paySummary = computePaymentSummary(payments);
-
-  const handleSaveCourse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const slug = courseForm.id.trim() || sanitizeSlug(courseForm.title);
-      await apiClient.saveAdminCourse({ ...courseForm, id: slug });
-      onNotify(`Course "${courseForm.title}" saved successfully.`);
-      setCourseForm({
-        id: '',
-        title: '',
-        titleBn: '',
-        subtitle: '',
-        category: 'IELTS',
-        level: 'Intermediate',
-        instructorName: 'Alomgir Hossain',
-        priceBdt: 1500,
-        originalPriceBdt: 2500,
-        durationLabel: '12 Weeks',
-        thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
-        published: true,
-      });
-      await onReload();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to save course.');
-    }
-  };
-
-  if (tab === 'analytics') {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Verified Revenue</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-emerald-400">
-              {formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang)}
-            </p>
-          </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Pending Verification</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-amber-400">
-              {paySummary.pendingCount} ({formatLocalizedBdt(paySummary.pendingRevenueBdt, lang)})
-            </p>
-          </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Active Enrollments</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-sky-400">
-              {analytics.activeEnrollments + analytics.completedEnrollments}
-            </p>
-          </div>
-          <div className={`rounded-2xl p-5 ${panelCls}`}>
-            <p className={`text-xs font-semibold ${mutedText}`}>Published Courses</p>
-            <p className="mt-2 text-2xl font-extrabold font-mono text-rose-400">
-              {analytics.publishedCoursesCount}
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">Revenue by Category</h3>
-            {analytics.revenueByCategory.length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>No enrollment revenue recorded yet.</p>
-            ) : (
-              analytics.revenueByCategory.map((item) => (
-                <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between ${subPanelCls}`}>
-                  <span className="font-bold">{item.category} ({item.count})</span>
-                  <span className="font-mono text-emerald-400 font-bold">
-                    {formatLocalizedBdt(item.revenueBdt, lang)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold inline-flex items-center gap-2">
-              <Activity className="w-4 h-4 text-sky-400" />
-              <span>Recent Audit Trail</span>
-            </h3>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {logs.slice(0, 8).map((l) => (
-                <div key={l.id} className={`rounded-xl border p-2.5 text-[11px] ${subPanelCls}`}>
-                  <div className="flex justify-between gap-2">
-                    <span className="font-bold text-amber-300">{l.actionType}</span>
-                    <span className={`font-mono ${mutedText}`}>{l.actorEmail}</span>
-                  </div>
-                  <p className="mt-0.5">{l.summary}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'courses') {
-    const visibleCourses = courses.filter(
-      (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
-    );
-    return (
-      <div className="space-y-6">
-        <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
-          <h3 className="text-base font-extrabold inline-flex items-center gap-2">
-            <Plus className="w-4 h-4 text-emerald-400" />
-            <span>{courseForm.id ? `Edit Course (${courseForm.id})` : 'Create New Course'}</span>
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label className="block font-semibold mb-1">Course Title (EN) *</label>
-              <input
-                required
-                value={courseForm.title}
-                onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Course Title (BN)</label>
-              <input
-                value={courseForm.titleBn}
-                onChange={(e) => setCourseForm({ ...courseForm, titleBn: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Category *</label>
-              <select
-                value={courseForm.category}
-                onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              >
-                {[...COURSE_CATEGORIES, 'Admission', 'Job Preparation', 'Book Store'].map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Level</label>
-              <select
-                value={courseForm.level}
-                onChange={(e) => setCourseForm({ ...courseForm, level: e.target.value as CourseLevel })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              >
-                {COURSE_LEVELS.map((l) => (
-                  <option key={l} value={l}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-semibold mb-1">Subtitle / Summary *</label>
-              <input
-                required
-                value={courseForm.subtitle}
-                onChange={(e) => setCourseForm({ ...courseForm, subtitle: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Price (BDT) *</label>
-              <input
-                type="number"
-                min={0}
-                value={courseForm.priceBdt}
-                onChange={(e) => setCourseForm({ ...courseForm, priceBdt: Number(e.target.value) })}
-                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Instructor Name *</label>
-              <input
-                required
-                value={courseForm.instructorName}
-                onChange={(e) => setCourseForm({ ...courseForm, instructorName: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-          </div>
-
-          <ImagePickerField
-            label="Course Thumbnail"
-            value={courseForm.thumbnailUrl}
-            onChange={(url) => setCourseForm({ ...courseForm, thumbnailUrl: url })}
-            isDark={isDark}
-            folder="courses"
-          />
-
-          <div className="flex items-center justify-between">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={courseForm.published}
-                onChange={(e) => setCourseForm({ ...courseForm, published: e.target.checked })}
-                className="accent-emerald-500"
-              />
-              <span>Published immediately on storefront</span>
-            </label>
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white font-extrabold cursor-pointer"
-            >
-              Save Course
-            </button>
-          </div>
-        </form>
-
-        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">All Courses ({visibleCourses.length})</h3>
-          <div className="space-y-2.5">
-            {visibleCourses.map((c) => (
-              <div
-                key={c.id}
-                className={`rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold truncate">{c.title}</span>
-                    {c.trashed ? (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
-                        Trashed
-                      </span>
-                    ) : c.published ? (
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                        Published
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                        Draft
-                      </span>
-                    )}
-                  </div>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCourseForm({
-                        id: c.id,
-                        title: c.title,
-                        titleBn: c.titleBn || '',
-                        subtitle: c.subtitle,
-                        category: c.category,
-                        level: c.level,
-                        instructorName: c.instructorName,
-                        priceBdt: c.priceBdt,
-                        originalPriceBdt: c.originalPriceBdt || c.priceBdt,
-                        durationLabel: c.durationLabel || '12 Weeks',
-                        thumbnailUrl: c.thumbnailUrl || '',
-                        published: c.published,
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
-                        onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
-                        await onReload();
-                      } catch (err) {
-                        onNotify(err instanceof Error ? err.message : 'Unable to update course.');
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold cursor-pointer"
-                  >
-                    {c.trashed ? 'Delete Permanently' : 'Trash'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'payments') {
-    const visible = payments.filter((p) => {
-      if (payFilter !== 'all' && p.status !== payFilter) return false;
-      if (!q) return true;
-      return (
-        p.txId.toLowerCase().includes(q) ||
-        p.studentName.toLowerCase().includes(q) ||
-        p.studentEmail.toLowerCase().includes(q)
-      );
-    });
-    return (
-      <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-extrabold">Payment Verification Ledger ({visible.length})</h3>
-          <div className="flex gap-1.5">
-            {(['all', 'pending', 'verified', 'rejected'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setPayFilter(f)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
-                  payFilter === f ? 'bg-[#1CAB55] text-white' : subPanelCls
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-2.5">
-          {visible.map((p) => (
-            <div
-              key={p.id}
-              className={`rounded-xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
-            >
-              <div>
-                <p className="font-bold">
-                  {p.studentName} ({p.studentEmail}) · {p.courseTitle}
-                </p>
-                <p className={`text-[11px] font-mono mt-0.5 ${mutedText}`}>
-                  TrxID: {p.txId} · Gateway: {p.gateway.toUpperCase()} · Amount: {formatLocalizedBdt(p.amountBdt, lang)}
-                  {p.couponCode ? ` · Coupon: ${p.couponCode}` : ''}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                    p.status === 'verified'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : p.status === 'rejected'
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : 'bg-amber-500/20 text-amber-300'
-                  }`}
-                >
-                  {p.status}
-                </span>
-                {p.status !== 'verified' && (
-                  <button
-                    type="button"
-                    data-testid={`verify-payment-${p.id}`}
-                    onClick={async () => {
-                      try {
-                        await apiClient.verifyPayment(p.id, 'verified');
-                        onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
-                        await onReload();
-                      } catch (err) {
-                        onNotify(err instanceof Error ? err.message : 'Unable to verify payment.');
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Verify</span>
-                  </button>
-                )}
-                {p.status !== 'rejected' && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await apiClient.verifyPayment(p.id, 'rejected');
-                        onNotify(`Payment ${p.txId} marked rejected.`);
-                        await onReload();
-                      } catch (err) {
-                        onNotify(err instanceof Error ? err.message : 'Unable to reject payment.');
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Reject</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'enrollments') {
-    return (
-      <div className="space-y-6 text-xs">
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await apiClient.grantEnrollment(grantUser, grantCourseId);
-              onNotify(`Granted enrollment access to ${grantUser}.`);
-              setGrantUser('');
-              await onReload();
-            } catch (err) {
-              onNotify(err instanceof Error ? err.message : 'Unable to grant enrollment.');
-            }
+      {activeTab === 'payments' && (
+        <AdminPaymentSettingsTab
+          payments={payments}
+          coupons={coupons}
+          cmsDraft={cmsDraft}
+          setCmsDraft={setCmsDraft}
+          searchQuery={searchQuery}
+          onSaveSettings={handleSaveSettings}
+          savingSettings={savingSettings}
+          onReload={async () => {
+            await loadOverview();
+            await onSettingsSaved();
           }}
-          className={`rounded-2xl p-6 space-y-3 ${panelCls}`}
-        >
-          <h3 className="text-sm font-extrabold">Grant Direct Course Access</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              required
-              value={grantUser}
-              onChange={(e) => setGrantUser(e.target.value)}
-              placeholder="Student email or UID"
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <select
-              value={grantCourseId}
-              onChange={(e) => setGrantCourseId(e.target.value)}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
-            >
-              Grant Access
-            </button>
-          </div>
-        </form>
+          onNotify={setFeedback}
+          lang={lang}
+        />
+      )}
 
-        <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Student Enrollments ({enrollments.length})</h3>
-          {enrollments.map((enr) => {
-            const stu = users.find((u) => u.uid === enr.userId);
-            const crs = courses.find((c) => c.id === enr.courseId);
-            return (
-              <div
-                key={enr.id}
-                className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${subPanelCls}`}
-              >
-                <div>
-                  <p className="font-bold">
-                    {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
-                  </p>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Progress: {enr.progressPercent}% · Status: {enr.status}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const nextStatus = enr.status === 'suspended' ? 'active' : 'suspended';
-                    try {
-                      await apiClient.updateEnrollmentStatus(enr.id, nextStatus);
-                      onNotify(`Enrollment ${enr.id} updated to ${nextStatus}.`);
-                      await onReload();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
-                >
-                  {enr.status === 'suspended' ? 'Reactivate' : 'Suspend'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'coupons') {
-    return (
-      <div className="space-y-6 text-xs">
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              await apiClient.saveCoupon({
-                code: couponCode.trim().toUpperCase(),
-                discountPercent: couponDiscount,
-                expiresAt: couponExpires || undefined,
-                active: true,
-              });
-              onNotify(`Coupon ${couponCode.toUpperCase()} (${couponDiscount}% OFF) saved.`);
-              setCouponCode('');
-              await onReload();
-            } catch (err) {
-              onNotify(err instanceof Error ? err.message : 'Unable to save coupon.');
-            }
+      {activeTab !== 'dashboard' && activeTab !== 'courses' && activeTab !== 'payments' && (
+        <AdminOperationsTabs
+          tab={activeTab}
+          searchQuery={searchQuery}
+          users={users}
+          courses={courses}
+          liveClasses={liveClasses}
+          enrollments={enrollments}
+          payments={payments}
+          attendance={attendance}
+          logs={logs}
+          branchManagers={branchManagers}
+          campuses={cmsDraft.campuses || []}
+          guardianReports={guardianReports}
+          certificates={certificates}
+          applications={applications}
+          cmsDraft={cmsDraft}
+          setCmsDraft={setCmsDraft}
+          onSaveSettings={handleSaveSettings}
+          savingSettings={savingSettings}
+          onReload={async () => {
+            await loadOverview();
+            await onSettingsSaved();
           }}
-          className={`rounded-2xl p-6 space-y-3 ${panelCls}`}
-        >
-          <h3 className="text-sm font-extrabold">Create or Update Promo Coupon</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input
-              required
-              value={couponCode}
-              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-              placeholder="Code (e.g. WINTER25)"
-              className={`h-9 px-3 rounded-lg border font-mono uppercase ${inputCls}`}
-            />
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={couponDiscount}
-              onChange={(e) => setCouponDiscount(Number(e.target.value))}
-              className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-            />
-            <input
-              type="date"
-              value={couponExpires}
-              onChange={(e) => setCouponExpires(e.target.value)}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <button
-              type="submit"
-              className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
-            >
-              Save Coupon
-            </button>
-          </div>
-        </form>
-
-        <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Active Coupons ({coupons.length})</h3>
-          {coupons.map((cpn) => (
-            <div
-              key={cpn.id}
-              className={`rounded-xl border p-3 flex items-center justify-between ${subPanelCls}`}
-            >
-              <div>
-                <p className="font-extrabold font-mono text-emerald-400">
-                  {cpn.code} — {cpn.discountPercent}% OFF
-                </p>
-                <p className={`text-[11px] ${mutedText}`}>
-                  {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await apiClient.deleteCoupon(cpn.id);
-                    onNotify(`Deleted coupon ${cpn.code}.`);
-                    await onReload();
-                  } catch (err) {
-                    onNotify(err instanceof Error ? err.message : 'Unable to delete coupon.');
-                  }
-                }}
-                className="p-1.5 rounded-lg bg-rose-500/20 text-rose-400 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'users') {
-    const filtered = users.filter(
-      (u) =>
-        !q ||
-        u.email.toLowerCase().includes(q) ||
-        u.displayName.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q)
-    );
-    return (
-      <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
-        <h3 className="text-base font-extrabold">User Accounts &amp; Role Assignment ({filtered.length})</h3>
-        <div className="space-y-2">
-          {filtered.map((u) => (
-            <div
-              key={u.uid}
-              className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
-            >
-              <div>
-                <p className="font-bold">
-                  {u.displayName} ({u.email})
-                </p>
-                <p className={`text-[11px] font-mono ${mutedText}`}>
-                  UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`Branch for ${u.email}`}
-                  value={u.branchId || 'online'}
-                  onChange={async (e) => {
-                    try {
-                      await apiClient.updateUserRole(u.uid, { branchId: e.target.value });
-                      onNotify(`Updated ${u.email} branch to ${e.target.value}.`);
-                      await onReload();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'Unable to update user branch.');
-                    }
-                  }}
-                  className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
-                >
-                  <option value="online">Online</option>
-                  {campuses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nameEn}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label={`Role for ${u.email}`}
-                  value={u.role}
-                  onChange={async (e) => {
-                    try {
-                      await apiClient.updateUserRole(u.uid, { role: e.target.value as UserRole });
-                      onNotify(`Updated ${u.email} role to ${e.target.value}.`);
-                      await onReload();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'Unable to update user role.');
-                    }
-                  }}
-                  className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
-                >
-                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[]).map(
-                    (r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    )
-                  )}
-                </select>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await apiClient.updateUserRole(u.uid, { active: !u.active });
-                      onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
-                      await onReload();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'Unable to update user status.');
-                    }
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
-                >
-                  {u.active ? 'Suspend' : 'Activate'}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (tab === 'branches') {
-    return (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
-        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Branch Managers Directory</h3>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await apiClient.saveBranchManager(bmForm);
-                onNotify(`Branch Manager ${bmForm.name} saved.`);
-                setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' });
-                await onReload();
-              } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'Unable to save branch manager.');
-              }
-            }}
-            className="grid grid-cols-2 gap-2"
-          >
-            <input
-              required
-              placeholder="Manager Name"
-              value={bmForm.name}
-              onChange={(e) => setBmForm({ ...bmForm, name: e.target.value })}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <input
-              required
-              type="email"
-              placeholder="Manager Email"
-              value={bmForm.email}
-              onChange={(e) => setBmForm({ ...bmForm, email: e.target.value })}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <input
-              required
-              placeholder="Branch Name"
-              value={bmForm.branchName}
-              onChange={(e) => setBmForm({ ...bmForm, branchName: e.target.value })}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            />
-            <input
-              placeholder="Phone"
-              value={bmForm.phone}
-              onChange={(e) => setBmForm({ ...bmForm, phone: e.target.value })}
-              className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-            />
-            <button
-              type="submit"
-              className="col-span-2 h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
-            >
-              Add Branch Manager
-            </button>
-          </form>
-
-          <div className="space-y-2">
-            {branchManagers.map((bm) => (
-              <div key={bm.id} className={`rounded-xl border p-3 flex justify-between items-center ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{bm.name} · {bm.branchName}</p>
-                  <p className={`text-[11px] ${mutedText}`}>{bm.email} · {bm.phone}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await apiClient.deleteBranchManager(bm.id);
-                      onNotify(`Removed branch manager ${bm.name}.`);
-                      await onReload();
-                    } catch (err) {
-                      onNotify(err instanceof Error ? err.message : 'Unable to delete branch manager.');
-                    }
-                  }}
-                  className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Publish Guardian Progress Report</h3>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await apiClient.addGuardianReport(grForm);
-                onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
-                setGrForm({
-                  guardianEmail: '',
-                  studentEmail: '',
-                  reportPeriod: 'Live Student Progress',
-                  summaryNote: '',
-                });
-                await onReload();
-              } catch (err) {
-                onNotify(err instanceof Error ? err.message : 'Unable to publish guardian report.');
-              }
-            }}
-            className="space-y-2.5"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <input
-                required
-                type="email"
-                placeholder="Registered Guardian Email"
-                value={grForm.guardianEmail}
-                onChange={(e) => setGrForm({ ...grForm, guardianEmail: e.target.value })}
-                className={`h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-              <input
-                required
-                type="email"
-                placeholder="Registered Student Email"
-                value={grForm.studentEmail}
-                onChange={(e) => setGrForm({ ...grForm, studentEmail: e.target.value })}
-                className={`h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-            <p className={`text-[11px] ${mutedText}`}>Attendance and exam averages are calculated from the student's saved records, not manually entered percentages.</p>
-            <textarea
-              rows={2}
-              placeholder="Academic progress summary..."
-              value={grForm.summaryNote}
-              onChange={(e) => setGrForm({ ...grForm, summaryNote: e.target.value })}
-              className={`w-full p-2.5 rounded-lg border ${inputCls}`}
-            />
-            <button
-              type="submit"
-              className="w-full h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
-            >
-              Publish Guardian Report ({guardianReports.length} total)
-            </button>
-          </form>
-
-          {guardianReports.length > 0 && (
-            <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
-              {guardianReports.map((gr) => (
-                <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
-                  <p className="font-bold">
-                    {gr.studentName} · Guardian: {gr.guardianEmail}
-                  </p>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
-      <h3 className="text-base font-extrabold">Issued Digital Certificates ({certificates.length})</h3>
-      <div className="space-y-2">
-        {certificates.map((cert) => (
-          <div key={cert.id} className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${subPanelCls}`}>
-            <div>
-              <p className="font-bold font-mono text-emerald-400">
-                {cert.certId} — {cert.studentName}
-              </p>
-              <p className={mutedText}>
-                {cert.courseTitle} · {cert.scorePercent}% · {cert.issuedAtLabel}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await apiClient.toggleCertificateRevoke(cert.certId, !cert.revoked);
-                  onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
-                  await onReload();
-                } catch (err) {
-                  onNotify(err instanceof Error ? err.message : 'Unable to update certificate.');
-                }
-              }}
-              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-                cert.revoked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-              }`}
-            >
-              {cert.revoked ? 'Restore Certificate' : 'Revoke'}
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
+          onNotify={setFeedback}
+          lang={lang}
+        />
+      )}
+    </AdminDashboardShell>
   );
 }

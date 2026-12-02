@@ -10,9 +10,9 @@ import type { MediaAssetItem, SiteSettings } from '../../src/types/lms.js';
 
 export const mediaRouter = Router();
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024; // 12 MB (supports Course Masterbook PDFs)
 
-function detectImageExtension(buf: Buffer, declaredMime: string): string | null {
+function detectUploadedExtension(buf: Buffer, declaredMime: string): string | null {
   let detectedMime: string | null = null;
   let extension: string | null = null;
 
@@ -29,6 +29,9 @@ function detectImageExtension(buf: Buffer, declaredMime: string): string | null 
   ) {
     detectedMime = 'image/webp';
     extension = 'webp';
+  } else if (buf.length >= 5 && buf.subarray(0, 4).toString('ascii') === '%PDF') {
+    detectedMime = 'application/pdf';
+    extension = 'pdf';
   }
 
   return detectedMime === declaredMime ? extension : null;
@@ -59,29 +62,33 @@ mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) 
     }
 
     const dataUrl = (body.dataUrl || '').trim();
-    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+    const match = /^data:((?:image\/[a-zA-Z0-9.+-]+)|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
     if (!match) {
       res.status(400).json({
-        error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.',
+        error: 'Invalid file payload. Expected PNG, JPEG, WEBP, or PDF data URI.',
       });
       return;
     }
 
     const declaredMime = match[1].toLowerCase();
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(declaredMime)) {
-      res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
+    const allowedMimes = isStaffUploader
+      ? ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+      : ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedMimes.includes(declaredMime)) {
+      res.status(400).json({ error: 'Only PNG, JPG, WEBP, and staff PDF uploads are supported.' });
       return;
     }
     const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
-    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
-      res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
+    const maxAllowed = declaredMime === 'application/pdf' ? MAX_UPLOAD_BYTES : 5 * 1024 * 1024;
+    if (buffer.length === 0 || buffer.length > maxAllowed) {
+      res.status(400).json({ error: 'File size exceeds allowed limit (5 MB for images, 12 MB for PDF).' });
       return;
     }
 
-    const ext = detectImageExtension(buffer, declaredMime);
+    const ext = detectUploadedExtension(buffer, declaredMime);
     if (!ext) {
       res.status(400).json({
-        error: 'Rejected unsupported or invalid image binary. Only PNG, JPG, or WEBP allowed.',
+        error: 'Rejected unsupported or invalid binary. Only PNG, JPG, WEBP, or PDF allowed.',
       });
       return;
     }

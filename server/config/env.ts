@@ -96,4 +96,4 @@ export const ENV = {
   backupDir: path.join(projectRoot, 'storage', 'backups'),
 } as const;
 
-export const PLATFORM_VERSION = '2.0.0';
+export const PLATFORM_VERSION = '3.0.0';

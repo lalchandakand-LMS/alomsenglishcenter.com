@@ -17,6 +17,9 @@ export function mapCourseRow(row: Record<string, unknown>): Course {
       syllabus = [];
     }
   }
+  const rawMode = String(row.delivery_mode || 'online').toLowerCase();
+  const deliveryMode: Course['deliveryMode'] =
+    rawMode === 'offline' || rawMode === 'hybrid' ? rawMode : 'online';
   return {
     id: String(row.id),
     title: String(row.title),
@@ -25,6 +28,7 @@ export function mapCourseRow(row: Record<string, unknown>): Course {
     subtitleBn: row.subtitle_bn ? String(row.subtitle_bn) : '',
     category: String(row.category),
     level: String(row.level) as Course['level'],
+    deliveryMode,
     instructorName: String(row.instructor_name),
     instructorId: row.instructor_id ? String(row.instructor_id) : '',
     branchId: row.branch_id ? String(row.branch_id) : '',
@@ -43,8 +47,21 @@ export function mapCourseRow(row: Record<string, unknown>): Course {
 }
 
 export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
+  const rawPlatform = String(row.platform || 'Zoom');
+  const platform: LiveClass['platform'] =
+    rawPlatform === 'Google Meet' || rawPlatform === 'YouTube Live' || rawPlatform === 'Live Studio'
+      ? rawPlatform
+      : 'Zoom';
+  const rawStatus = String(row.status || '').toLowerCase();
+  const status: LiveClass['status'] =
+    rawStatus === 'live' || rawStatus === 'completed' || rawStatus === 'scheduled'
+      ? rawStatus
+      : Number(row.active ?? 1) === 1
+        ? 'scheduled'
+        : 'completed';
   return {
     id: String(row.id),
+    courseId: row.course_id ? String(row.course_id) : '',
     title: String(row.title),
     instructorName: String(row.instructor_name),
     instructorId: row.instructor_id ? String(row.instructor_id) : '',
@@ -57,6 +74,8 @@ export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
     seatsTotal: Number(row.seats_total ?? 150),
     seatsBooked: Number(row.seats_booked ?? 0),
     meetingLink: String(row.meeting_link),
+    platform,
+    status,
     active: Number(row.active ?? 1) === 1,
   };
 }
@@ -75,9 +94,59 @@ export async function getSiteSettings(db = getDb()): Promise<SiteSettings> {
           ...SEED_SITE_SETTINGS.carouselSettings,
           ...(parsed.carouselSettings || {}),
         },
+        themeColors: {
+          ...SEED_SITE_SETTINGS.themeColors!,
+          ...(parsed.themeColors || {}),
+        },
         securitySettings: {
           ...SEED_SITE_SETTINGS.securitySettings!,
           ...(parsed.securitySettings || {}),
+        },
+        landingHeroConfig: {
+          ...SEED_SITE_SETTINGS.landingHeroConfig!,
+          ...(parsed.landingHeroConfig || {}),
+        },
+        landingMeritHeading: {
+          ...SEED_SITE_SETTINGS.landingMeritHeading!,
+          ...(parsed.landingMeritHeading || {}),
+        },
+        academicTimelines: {
+          hsc: parsed.academicTimelines?.hsc?.length
+            ? parsed.academicTimelines.hsc
+            : SEED_SITE_SETTINGS.academicTimelines!.hsc,
+          ssc: parsed.academicTimelines?.ssc?.length
+            ? parsed.academicTimelines.ssc
+            : SEED_SITE_SETTINGS.academicTimelines!.ssc,
+        },
+        landingFeatureCards:
+          Array.isArray(parsed.landingFeatureCards) && parsed.landingFeatureCards.length > 0
+            ? parsed.landingFeatureCards
+            : SEED_SITE_SETTINGS.landingFeatureCards,
+        landingMeritGallery:
+          Array.isArray(parsed.landingMeritGallery) && parsed.landingMeritGallery.length > 0
+            ? parsed.landingMeritGallery
+            : SEED_SITE_SETTINGS.landingMeritGallery,
+        storePromoSlides:
+          Array.isArray(parsed.storePromoSlides) && parsed.storePromoSlides.length > 0
+            ? parsed.storePromoSlides
+            : SEED_SITE_SETTINGS.storePromoSlides,
+        footerConfig: {
+          ...SEED_SITE_SETTINGS.footerConfig!,
+          ...(parsed.footerConfig || {}),
+          socialLinks: {
+            ...SEED_SITE_SETTINGS.footerConfig!.socialLinks,
+            ...(parsed.footerConfig?.socialLinks || {}),
+          },
+          companyLinks: Array.isArray(parsed.footerConfig?.companyLinks)
+            ? parsed.footerConfig.companyLinks
+            : SEED_SITE_SETTINGS.footerConfig!.companyLinks,
+          othersLinks: Array.isArray(parsed.footerConfig?.othersLinks)
+            ? parsed.footerConfig.othersLinks
+            : SEED_SITE_SETTINGS.footerConfig!.othersLinks,
+        },
+        sectionCopy: {
+          ...SEED_SITE_SETTINGS.sectionCopy!,
+          ...(parsed.sectionCopy || {}),
         },
       };
     } catch {

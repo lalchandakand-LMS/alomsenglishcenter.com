@@ -6,14 +6,31 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectDir = path.resolve(__dirname, '..');
 const releaseDir = path.join(projectDir, 'release');
-const outZip = path.join(releaseDir, 'aloms-english-center-lms.zip');
+const isPrebuilt = process.argv.includes('--prebuilt');
+const outZip = path.join(
+  releaseDir,
+  isPrebuilt ? 'aloms-english-center-lms-prebuilt.zip' : 'aloms-english-center-lms.zip'
+);
+
+if (isPrebuilt) {
+  const hasDist = fs.existsSync(path.join(projectDir, 'dist', 'index.html'));
+  const hasServerDist = fs.existsSync(path.join(projectDir, 'dist-server', 'server', 'index.js'));
+  if (!hasDist || !hasServerDist) {
+    console.error('Missing dist/ or dist-server/. Run npm run build first.');
+    process.exit(1);
+  }
+}
+
+const skipDirs = isPrebuilt
+  ? ['node_modules', '.git', '.playwright-cli', 'release']
+  : ['node_modules', '.git', '.playwright-cli', 'dist', 'dist-server', 'release'];
 
 const pythonScript = `
 import os, zipfile
 
 src_dir = ${JSON.stringify(projectDir)}
 out_zip = ${JSON.stringify(outZip)}
-skip_dirs = {'node_modules', '.git', '.playwright-cli', 'dist', 'dist-server', 'release'}
+skip_dirs = set(${JSON.stringify(skipDirs)})
 skip_files = {'.env', '.DS_Store', 'walkthrough.md', 'metadata.json'}
 allow_hidden_files = {'.env.example', '.gitignore', '.gitattributes', '.htaccess.example'}
 allow_hidden_dirs = {'.github'}

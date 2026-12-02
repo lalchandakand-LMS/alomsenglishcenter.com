@@ -134,6 +134,59 @@ updatesRouter.get('/source-zip', async (_req, res) => {
   }
 });
 
+updatesRouter.get('/cpanel-zip', async (_req, res) => {
+  try {
+    const distHtml = path.join(ENV.projectRoot, 'dist', 'index.html');
+    const serverEntry = path.join(ENV.projectRoot, 'dist-server', 'server', 'index.js');
+    if (!fs.existsSync(distHtml) || !fs.existsSync(serverEntry)) {
+      const buildProc = spawn('npm', ['run', 'build'], {
+        cwd: ENV.projectRoot,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+      let buildErr = '';
+      buildProc.stderr.setEncoding('utf8');
+      buildProc.stderr.on('data', (chunk: string) => {
+        buildErr += chunk;
+      });
+      const buildCode = await new Promise<number>((resolve, reject) => {
+        buildProc.once('error', reject);
+        buildProc.once('close', (code) => resolve(code ?? 1));
+      });
+      if (buildCode !== 0) {
+        res.status(500).json({
+          error: buildErr.trim() || 'Production build failed before cPanel packaging.',
+        });
+        return;
+      }
+    }
+
+    const scriptPath = path.join(ENV.projectRoot, 'scripts', 'packageZip.ts');
+    const outZip = path.join(ENV.projectRoot, 'release', 'aloms-english-center-lms-prebuilt.zip');
+    const proc = spawn('npx', ['--no-install', 'tsx', scriptPath, '--prebuilt'], {
+      cwd: ENV.projectRoot,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    proc.stderr.setEncoding('utf8');
+    proc.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      proc.once('error', reject);
+      proc.once('close', (code) => resolve(code ?? 1));
+    });
+    if (exitCode !== 0 || !fs.existsSync(outZip)) {
+      res.status(500).json({
+        error: stderr.trim() || 'cPanel ZIP packaging failed. Ensure Node.js and Python 3 are available.',
+      });
+      return;
+    }
+    res.download(outZip, 'aloms-lms-cpanel-upload.zip');
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to export cPanel ZIP.' });
+  }
+});
+
 // Generate a signed release package payload for Admin
 updatesRouter.post('/sign-package', requireRole('admin'), async (req, res) => {
   try {

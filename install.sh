@@ -6,12 +6,13 @@ echo "  Alom's English Center LMS — Linux / cPanel Setup"
 echo "================================================="
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Error: Node.js v20+ is required."
+  echo "Error: Node.js 20.19+ or 22.12+ is required by the production toolchain."
   exit 1
 fi
 
 NODE_MAJOR=$(node -v | sed 's/v//' | cut -d. -f1)
-if [ "$NODE_MAJOR" -lt 20 ]; then
+NODE_MINOR=$(node -p 'process.versions.node.split(".")[1]')
+if ! { [ "$NODE_MAJOR" -gt 22 ] || { [ "$NODE_MAJOR" -eq 22 ] && [ "$NODE_MINOR" -ge 12 ]; } || { [ "$NODE_MAJOR" -eq 20 ] && [ "$NODE_MINOR" -ge 19 ]; }; }; then
   echo "Error: Node.js v20+ required (found $(node -v))."
   exit 1
 fi
@@ -24,7 +25,7 @@ if [ ! -f .env ]; then
   exit 2
 fi
 
-if grep -Eq 'YOUR_CPANEL_|REPLACE_WITH_' .env; then
+if grep -Eiq 'YOUR_CPANEL_|REPLACE_WITH_|MY_APP_URL|replace_with_' .env; then
   echo "Error: .env still contains placeholder values. Configure DB credentials and secrets first."
   exit 1
 fi

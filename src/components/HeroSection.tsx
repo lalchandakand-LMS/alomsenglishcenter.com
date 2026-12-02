@@ -16,15 +16,17 @@ import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
-import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
+import { CosmicStarfieldCanvas, HeroRisingSunLayer } from './CosmicStarfieldCanvas';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { UI_COPY, type AppLanguage } from '../i18n/translations';
 import {
   isSafeExternalHttpUrl,
   isSafeImageSrc,
   isSafeNavigationUrl,
+  normalizeHeroSunConfig,
   normalizeHexColor,
   resolveCdnImageUrl,
+  resolveHeroSliderImageFit,
 } from '../utils/lmsLogic';
 
 interface HeroSectionProps {
@@ -113,6 +115,7 @@ export function HeroSection({
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
   const pageBg = normalizeHexColor(theme.pageBg, '#000000');
   const animationsEnabled = theme.animationsEnabled !== false;
+  const heroSunCfg = normalizeHeroSunConfig(theme);
 
   const activeSliders: HeroSliderItem[] = (
     settings.heroSliders && settings.heroSliders.length > 0
@@ -263,13 +266,16 @@ export function HeroSection({
       >
         <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <h1
-            style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
-            className="text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
-          >
-            {headline}
-          </h1>
+        <div className="relative">
+          <HeroRisingSunLayer {...heroSunCfg} />
+
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center pb-12 sm:pb-14">
+            <h1
+              style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
+              className="text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            >
+              {headline}
+            </h1>
 
           <p className="mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
             {subheadline}
@@ -383,13 +389,16 @@ export function HeroSection({
               <ArrowRight className="w-4 h-4" />
             </motion.button>
           </div>
+          </div>
+        </div>
 
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           {/* Admin-Configured Hero Promotional Carousel (Coverflow / Fade / Slide + Desktop/Mobile Images) */}
           {currentSlide && (
             <div
               data-testid="hero-promo-slider"
               data-animation={animationMode}
-              className="relative mt-11"
+              className="relative mt-4 sm:mt-6"
             >
               <div className="relative flex items-center justify-center gap-4 lg:gap-6">
                 {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
@@ -404,15 +413,30 @@ export function HeroSection({
                         )
                       }
                       aria-label="Previous promotional slide"
-                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
+                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 bg-[#060E15] relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
                     >
                       {isSafeImageSrc(prevSlide.imageUrl) && (
-                        <img
-                          src={resolveCdnImageUrl(prevSlide.imageUrl, cdnBaseUrl)}
-                          alt={lang === 'bn' ? prevSlide.titleBn : prevSlide.titleEn}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
+                        <>
+                          {resolveHeroSliderImageFit(prevSlide) === 'contain' && (
+                            <img
+                              src={resolveCdnImageUrl(prevSlide.imageUrl, cdnBaseUrl)}
+                              alt=""
+                              aria-hidden="true"
+                              referrerPolicy="no-referrer"
+                              className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+                            />
+                          )}
+                          <img
+                            src={resolveCdnImageUrl(prevSlide.imageUrl, cdnBaseUrl)}
+                            alt={lang === 'bn' ? prevSlide.titleBn : prevSlide.titleEn}
+                            referrerPolicy="no-referrer"
+                            className={`relative w-full h-full ${
+                              resolveHeroSliderImageFit(prevSlide) === 'cover'
+                                ? 'object-cover'
+                                : 'object-contain'
+                            }`}
+                          />
+                        </>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/25" />
                     </button>
@@ -441,25 +465,59 @@ export function HeroSection({
                   >
                     {/* Desktop Image */}
                     {isSafeImageSrc(currentSlide.imageUrl) && (
-                      <img
-                        src={resolveCdnImageUrl(currentSlide.imageUrl, cdnBaseUrl)}
-                        alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
-                        referrerPolicy="no-referrer"
-                        className={`${
-                          currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
-                            ? 'hidden md:block'
-                            : 'block'
-                        } w-full h-full object-cover`}
-                      />
+                      <>
+                        {resolveHeroSliderImageFit(currentSlide) === 'contain' && (
+                          <img
+                            src={resolveCdnImageUrl(currentSlide.imageUrl, cdnBaseUrl)}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className={`${
+                              currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
+                                ? 'hidden md:block'
+                                : 'block'
+                            } absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-45 pointer-events-none`}
+                          />
+                        )}
+                        <img
+                          src={resolveCdnImageUrl(currentSlide.imageUrl, cdnBaseUrl)}
+                          alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
+                          referrerPolicy="no-referrer"
+                          className={`${
+                            currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
+                              ? 'hidden md:block'
+                              : 'block'
+                          } relative w-full h-full ${
+                            resolveHeroSliderImageFit(currentSlide) === 'cover'
+                              ? 'object-cover'
+                              : 'object-contain'
+                          }`}
+                        />
+                      </>
                     )}
                     {/* Mobile-Optimized Image when provided */}
                     {currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl) && (
-                      <img
-                        src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
-                        alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
-                        referrerPolicy="no-referrer"
-                        className="md:hidden w-full h-full object-cover"
-                      />
+                      <>
+                        {resolveHeroSliderImageFit(currentSlide) === 'contain' && (
+                          <img
+                            src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="md:hidden absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-45 pointer-events-none"
+                          />
+                        )}
+                        <img
+                          src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
+                          alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
+                          referrerPolicy="no-referrer"
+                          className={`md:hidden relative w-full h-full ${
+                            resolveHeroSliderImageFit(currentSlide) === 'cover'
+                              ? 'object-cover'
+                              : 'object-contain'
+                          }`}
+                        />
+                      </>
                     )}
 
                     <div
@@ -503,15 +561,30 @@ export function HeroSection({
                       type="button"
                       onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
                       aria-label="Next promotional slide"
-                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
+                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 bg-[#060E15] relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
                     >
                       {isSafeImageSrc(nextSlide.imageUrl) && (
-                        <img
-                          src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)}
-                          alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
+                        <>
+                          {resolveHeroSliderImageFit(nextSlide) === 'contain' && (
+                            <img
+                              src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)}
+                              alt=""
+                              aria-hidden="true"
+                              referrerPolicy="no-referrer"
+                              className="absolute inset-0 w-full h-full object-cover blur-xl scale-110 opacity-45"
+                            />
+                          )}
+                          <img
+                            src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)}
+                            alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn}
+                            referrerPolicy="no-referrer"
+                            className={`relative w-full h-full ${
+                              resolveHeroSliderImageFit(nextSlide) === 'cover'
+                                ? 'object-cover'
+                                : 'object-contain'
+                            }`}
+                          />
+                        </>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-black/25" />
                     </button>

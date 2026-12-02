@@ -191,33 +191,126 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     await db.exec(sql);
   }
 
-  // Idempotently ensure live_classes.instructor_id and users.avatar_url exist
+  // Idempotently ensure live_classes.instructor_id, course_id, platform, status, courses.delivery_mode and users.avatar_url exist
   if (db.client === 'mysql') {
-    const col = await db.get<{ COLUMN_NAME: string }>(
-      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'live_classes' AND COLUMN_NAME = 'instructor_id'`
-    );
-    if (!col) {
-      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id VARCHAR(64) DEFAULT ''");
-    }
-    const avatarCol = await db.get<{ COLUMN_NAME: string }>(
-      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'`
-    );
-    if (!avatarCol) {
-      await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
-    }
+    const ensureMysqlColumn = async (table: string, colName: string, defSql: string) => {
+      const col = await db.get<{ COLUMN_NAME: string }>(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+        [table, colName]
+      );
+      if (!col) {
+        await db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${defSql}`);
+      }
+    };
+    await ensureMysqlColumn('live_classes', 'instructor_id', "VARCHAR(64) DEFAULT ''");
+    await ensureMysqlColumn('live_classes', 'course_id', "VARCHAR(128) DEFAULT ''");
+    await ensureMysqlColumn('live_classes', 'platform', "VARCHAR(48) DEFAULT 'Zoom'");
+    await ensureMysqlColumn('live_classes', 'status', "VARCHAR(32) DEFAULT 'scheduled'");
+    await ensureMysqlColumn('courses', 'delivery_mode', "VARCHAR(32) DEFAULT 'online'");
+    await ensureMysqlColumn('users', 'avatar_url', "VARCHAR(512) DEFAULT ''");
+    await ensureMysqlColumn('payment_transactions', 'referral_code', "VARCHAR(64) DEFAULT ''");
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS role_applications (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        display_name VARCHAR(160) NOT NULL,
+        email VARCHAR(191) NOT NULL,
+        phone VARCHAR(64) DEFAULT '',
+        requested_role VARCHAR(32) NOT NULL,
+        branch_id VARCHAR(64) DEFAULT '',
+        qualification TEXT,
+        experience TEXT,
+        bio TEXT,
+        portfolio_url VARCHAR(512) DEFAULT '',
+        student_email VARCHAR(191) DEFAULT '',
+        relation VARCHAR(80) DEFAULT '',
+        payout_method VARCHAR(64) DEFAULT '',
+        payout_account VARCHAR(128) DEFAULT '',
+        referral_code VARCHAR(64) DEFAULT '',
+        commission_percent INT NOT NULL DEFAULT 15,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        reviewed_by VARCHAR(191) DEFAULT '',
+        created_at VARCHAR(64) NOT NULL,
+        reviewed_at VARCHAR(64) DEFAULT ''
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+      CREATE TABLE IF NOT EXISTS affiliate_referrals (
+        id VARCHAR(96) PRIMARY KEY,
+        affiliate_user_id VARCHAR(96) NOT NULL,
+        referral_code VARCHAR(64) NOT NULL,
+        payment_id VARCHAR(96) NOT NULL,
+        student_name VARCHAR(160) NOT NULL,
+        course_title VARCHAR(255) NOT NULL,
+        amount_bdt INT NOT NULL DEFAULT 0,
+        commission_percent INT NOT NULL DEFAULT 15,
+        commission_bdt INT NOT NULL DEFAULT 0,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        created_at VARCHAR(64) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
   } else {
-    const cols = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
-    if (!cols.some((c) => c.name === 'instructor_id')) {
-      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
-    }
-    const userCols = await db.all<{ name: string }>('PRAGMA table_info(users)');
-    if (!userCols.some((c) => c.name === 'avatar_url')) {
-      await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
-    }
+    const ensureSqliteColumn = async (table: string, colName: string, defSql: string) => {
+      const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+      if (!cols.some((c) => c.name === colName)) {
+        await db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${defSql}`);
+      }
+    };
+    await ensureSqliteColumn('live_classes', 'instructor_id', "TEXT DEFAULT ''");
+    await ensureSqliteColumn('live_classes', 'course_id', "TEXT DEFAULT ''");
+    await ensureSqliteColumn('live_classes', 'platform', "TEXT DEFAULT 'Zoom'");
+    await ensureSqliteColumn('live_classes', 'status', "TEXT DEFAULT 'scheduled'");
+    await ensureSqliteColumn('courses', 'delivery_mode', "TEXT DEFAULT 'online'");
+    await ensureSqliteColumn('users', 'avatar_url', "TEXT DEFAULT ''");
+    await ensureSqliteColumn('payment_transactions', 'referral_code', "TEXT DEFAULT ''");
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS role_applications (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        phone TEXT DEFAULT '',
+        requested_role TEXT NOT NULL,
+        branch_id TEXT DEFAULT '',
+        qualification TEXT DEFAULT '',
+        experience TEXT DEFAULT '',
+        bio TEXT DEFAULT '',
+        portfolio_url TEXT DEFAULT '',
+        student_email TEXT DEFAULT '',
+        relation TEXT DEFAULT '',
+        payout_method TEXT DEFAULT '',
+        payout_account TEXT DEFAULT '',
+        referral_code TEXT DEFAULT '',
+        commission_percent INTEGER NOT NULL DEFAULT 15,
+        status TEXT NOT NULL DEFAULT 'pending',
+        reviewed_by TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        reviewed_at TEXT DEFAULT ''
+      );
+      CREATE TABLE IF NOT EXISTS affiliate_referrals (
+        id TEXT PRIMARY KEY,
+        affiliate_user_id TEXT NOT NULL,
+        referral_code TEXT NOT NULL,
+        payment_id TEXT NOT NULL,
+        student_name TEXT NOT NULL,
+        course_title TEXT NOT NULL,
+        amount_bdt INTEGER NOT NULL DEFAULT 0,
+        commission_percent INTEGER NOT NULL DEFAULT 15,
+        commission_bdt INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL
+      );
+    `);
   }
   await db.run(
     "UPDATE live_classes SET instructor_id = 'demo-teacher-1001' WHERE instructor_name LIKE '%Alomgir%' AND (instructor_id IS NULL OR instructor_id = '')"
+  );
+  await db.run(
+    "UPDATE live_classes SET status = CASE WHEN active = 1 THEN 'scheduled' ELSE 'completed' END WHERE status IS NULL OR status = ''"
+  );
+  await db.run(
+    "UPDATE live_classes SET platform = 'Zoom' WHERE platform IS NULL OR platform = ''"
+  );
+  await db.run(
+    "UPDATE courses SET delivery_mode = 'online' WHERE delivery_mode IS NULL OR delivery_mode = ''"
   );
 }

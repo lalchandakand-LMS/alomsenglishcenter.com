@@ -22,6 +22,7 @@ import { UI_COPY, type AppLanguage } from '../i18n/translations';
 import {
   countUnreadNotifications,
   COURSE_CATEGORIES,
+  getVisiblePortalLinksForUser,
   isSafeImageSrc,
   normalizeHexColor,
 } from '../utils/lmsLogic';
@@ -76,11 +77,10 @@ export function Navbar({
   const [notifOpen, setNotifOpen] = useState(false);
   const [classMenuOpen, setClassMenuOpen] = useState(false);
   const [tracksOpen, setTracksOpen] = useState(false);
-  const [portalsOpen, setPortalsOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchPopoverOpen, setSearchPopoverOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
-  const hoverOpenedRef = useRef<{ menu: 'class' | 'tracks' | 'portals' | null; ts: number }>({
+  const hoverOpenedRef = useRef<{ menu: 'class' | 'tracks' | null; ts: number }>({
     menu: null,
     ts: 0,
   });
@@ -90,7 +90,6 @@ export function Navbar({
     const closeAllMenus = () => {
       setClassMenuOpen(false);
       setTracksOpen(false);
-      setPortalsOpen(false);
       setNotifOpen(false);
       setSearchPopoverOpen(false);
       hoverOpenedRef.current = { menu: null, ts: 0 };
@@ -141,42 +140,44 @@ export function Navbar({
     { id: 'landing-free', labelBn: 'ফ্রি কোর্সসমূহ', labelEn: 'Free Courses' },
   ];
 
+  const visibleRoleLinks = getVisiblePortalLinksForUser(user);
+  const roleOnlyPortalItems = visibleRoleLinks.filter(
+    (item) => item.view !== 'live-classes' && item.view !== 'verify-cert'
+  );
+
   const primaryNavItems: Array<{ id: AppView; label: string }> = [
     { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
     { id: 'live-classes', label: t.nav.liveClasses },
-    { id: 'my-learning', label: t.nav.myLearning },
-  ];
-
-  const portalNavItems: Array<{ id: AppView; label: string }> = [
-    { id: 'teacher', label: t.nav.teacher },
-    { id: 'guardian', label: t.nav.guardian },
-    { id: 'branch-manager', label: t.nav.branchManager },
-    { id: 'verify-cert', label: t.nav.verifyCert },
-    ...(isAdmin ? [{ id: 'admin' as AppView, label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' }] : []),
+    { id: 'verify-cert', label: lang === 'bn' ? 'সার্টিফিকেট যাচাই' : 'Verify' },
+    { id: 'landing-instructors', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Instructors' },
   ];
 
   const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
     ...classLandingItems,
     ...englishLandingItems,
+    { id: 'landing-instructors', labelBn: 'অভিজ্ঞ মেন্টর প্যানেল', labelEn: 'Instructors Panel' },
     { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF' },
+    { id: 'landing-join-teacher', labelBn: 'শিক্ষক হিসেবে যোগ দিন', labelEn: 'Join as a Teacher' },
+    { id: 'landing-affiliate', labelBn: 'অ্যাফিলিয়েট প্রোগ্রাম', labelEn: 'Affiliate Program' },
   ];
 
   const navItems: Array<{ id: AppView; label: string }> = [
     { id: 'home', label: t.nav.courses },
     ...primaryNavItems,
-    ...portalNavItems,
+    ...roleOnlyPortalItems.map((r) => ({
+      id: r.view,
+      label: lang === 'bn' ? r.labelBn : r.labelEn,
+    })),
   ];
 
-  const openMenuOnHover = (menu: 'class' | 'tracks' | 'portals') => {
+  const openMenuOnHover = (menu: 'class' | 'tracks') => {
     hoverOpenedRef.current = { menu, ts: Date.now() };
     setClassMenuOpen(menu === 'class');
     setTracksOpen(menu === 'tracks');
-    setPortalsOpen(menu === 'portals');
   };
 
-  const toggleMenuOnClick = (menu: 'class' | 'tracks' | 'portals') => {
-    const isCurrentlyOpen =
-      menu === 'class' ? classMenuOpen : menu === 'tracks' ? tracksOpen : portalsOpen;
+  const toggleMenuOnClick = (menu: 'class' | 'tracks') => {
+    const isCurrentlyOpen = menu === 'class' ? classMenuOpen : tracksOpen;
     const justHoveredOpen =
       hoverOpenedRef.current.menu === menu && Date.now() - hoverOpenedRef.current.ts < 600;
     hoverOpenedRef.current = { menu: null, ts: 0 };
@@ -188,14 +189,12 @@ export function Navbar({
     const nextOpen = !isCurrentlyOpen;
     setClassMenuOpen(menu === 'class' ? nextOpen : false);
     setTracksOpen(menu === 'tracks' ? nextOpen : false);
-    setPortalsOpen(menu === 'portals' ? nextOpen : false);
   };
 
   const handleNavClick = (view: AppView) => {
     onNavigate(view);
     setMobileMenuOpen(false);
     setNotifOpen(false);
-    setPortalsOpen(false);
     setTracksOpen(false);
     setClassMenuOpen(false);
     setSearchPopoverOpen(false);
@@ -231,7 +230,7 @@ export function Navbar({
           className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-extrabold tracking-tight whitespace-nowrap shrink min-w-0 font-display"
         >
           <img
-            src={logoUrl}
+            src={logoUrl && logoUrl.trim() ? logoUrl : '/aec-logo.png'}
             alt={brandName}
             referrerPolicy="no-referrer"
             className="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover border border-amber-400/50 bg-white shrink-0"
@@ -349,6 +348,26 @@ export function Navbar({
                       <span className="text-[10px] font-mono text-emerald-600">{cat.badge}</span>
                     </button>
                   ))}
+                  <div className="my-1.5 border-t border-slate-100" />
+                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {lang === 'bn' ? 'পার্টনার ও ক্যারিয়ার' : 'Careers & Partners'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('landing-join-teacher')}
+                    className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-700 hover:bg-emerald-50 cursor-pointer text-left"
+                  >
+                    <span>{lang === 'bn' ? 'শিক্ষক হিসেবে যোগ দিন' : 'Join as a Teacher'}</span>
+                    <span className="text-[10px] font-bold">Apply</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('landing-affiliate')}
+                    className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-700 hover:bg-amber-50 cursor-pointer text-left"
+                  >
+                    <span>{lang === 'bn' ? 'অ্যাফিলিয়েট রেজিস্ট্রেশন' : 'Affiliate Program'}</span>
+                    <span className="text-[10px] font-bold">15%</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -373,46 +392,25 @@ export function Navbar({
             );
           })}
 
-          <div
-            className="relative"
-            onMouseEnter={() => openMenuOnHover('portals')}
-            onMouseLeave={() => setPortalsOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => toggleMenuOnClick('portals')}
-              style={{
-                color: portalNavItems.some((p) => p.id === activeView) ? primaryAccent : navbarText,
-              }}
-              className="inline-flex items-center gap-1 text-xs xl:text-[13px] font-semibold whitespace-nowrap py-1 hover:opacity-80 cursor-pointer"
-            >
-              <span>{lang === 'bn' ? 'অন্যান্য ও পোর্টাল' : 'Portals'}</span>
-              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-            </button>
-            {portalsOpen && (
-              <div className="absolute left-0 top-full pt-1.5 z-50 w-56">
-                <div className="rounded-2xl bg-white border border-slate-200 shadow-2xl p-2 text-slate-900">
-                  <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {lang === 'bn' ? 'রোল ও ভেরিফিকেশন প্যানেল' : 'Panels & Verification'}
-                  </p>
-                  {portalNavItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left ${
-                        activeView === item.id
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'text-slate-800 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {user &&
+            roleOnlyPortalItems.slice(0, 2).map((item) => {
+              const isActive = activeView === item.view;
+              return (
+                <button
+                  key={item.view}
+                  type="button"
+                  onClick={() => handleNavClick(item.view)}
+                  style={
+                    isActive
+                      ? { backgroundColor: primaryAccent, color: '#FFFFFF', borderColor: primaryAccent }
+                      : { color: primaryAccent, borderColor: `${primaryAccent}55` }
+                  }
+                  className="px-2.5 py-1 rounded-lg border text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90 cursor-pointer"
+                >
+                  {lang === 'bn' ? item.labelBn : item.labelEn}
+                </button>
+              );
+            })}
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -503,89 +501,91 @@ export function Navbar({
             <PWAInstallButton variant="compact" lang={lang} />
           </div>
 
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="navbar-notif-bell"
-              aria-label="Notifications"
-              onClick={() => setNotifOpen((p) => !p)}
-              className="relative p-1.5 sm:p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span
-                  data-testid="navbar-notif-badge"
-                  className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums"
-                >
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div
-                data-testid="navbar-notif-popover"
-                className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-slate-200 text-slate-900 shadow-2xl p-3 z-50"
+          {user && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="navbar-notif-bell"
+                aria-label="Notifications"
+                onClick={() => setNotifOpen((p) => !p)}
+                className="relative p-1.5 sm:p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
               >
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-                  <p className="text-xs font-extrabold">
-                    {lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} ({unreadCount})
-                  </p>
-                  {unreadCount > 0 && onMarkAllNotificationsSeen && (
-                    <button
-                      type="button"
-                      data-testid="navbar-mark-all-seen"
-                      onClick={onMarkAllNotificationsSeen}
-                      className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <CheckCheck className="w-3.5 h-3.5" />
-                      <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
-                    </button>
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span
+                    data-testid="navbar-notif-badge"
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums"
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div
+                  data-testid="navbar-notif-popover"
+                  className="absolute right-0 mt-2 w-80 rounded-2xl bg-white border border-slate-200 text-slate-900 shadow-2xl p-3 z-50"
+                >
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                    <p className="text-xs font-extrabold">
+                      {lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'} ({unreadCount})
+                    </p>
+                    {unreadCount > 0 && onMarkAllNotificationsSeen && (
+                      <button
+                        type="button"
+                        data-testid="navbar-mark-all-seen"
+                        onClick={onMarkAllNotificationsSeen}
+                        className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">
+                      {lang === 'bn' ? 'কোনো নতুন নোটিফিকেশন নেই।' : 'No notifications right now.'}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                      {notifications.map((n) => {
+                        const seen = seenSet.has(n.id);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              onMarkNotificationSeen?.(n.id);
+                              if (n.targetView) {
+                                handleNavClick(n.targetView);
+                              }
+                            }}
+                            className={`w-full text-left p-2.5 rounded-xl border text-[11px] cursor-pointer ${
+                              seen
+                                ? 'bg-slate-50 border-slate-100 opacity-70'
+                                : 'bg-emerald-50 border-emerald-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 truncate">{n.title}</span>
+                              {!seen && (
+                                <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-slate-600 line-clamp-2">{n.message}</p>
+                            <p className="mt-1 text-[10px] font-mono text-slate-400">
+                              {n.createdAtLabel}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-
-                {notifications.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">
-                    {lang === 'bn' ? 'কোনো নতুন নোটিফিকেশন নেই।' : 'No notifications right now.'}
-                  </p>
-                ) : (
-                  <div className="space-y-1.5 max-h-72 overflow-y-auto">
-                    {notifications.map((n) => {
-                      const seen = seenSet.has(n.id);
-                      return (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={() => {
-                            onMarkNotificationSeen?.(n.id);
-                            if (n.targetView) {
-                              handleNavClick(n.targetView);
-                            }
-                          }}
-                          className={`w-full text-left p-2.5 rounded-xl border text-[11px] cursor-pointer ${
-                            seen
-                              ? 'bg-slate-50 border-slate-100 opacity-70'
-                              : 'bg-emerald-50 border-emerald-200'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900 truncate">{n.title}</span>
-                            {!seen && (
-                              <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-slate-600 line-clamp-2">{n.message}</p>
-                          <p className="mt-1 text-[10px] font-mono text-slate-400">
-                            {n.createdAtLabel}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           <div
             role="group"

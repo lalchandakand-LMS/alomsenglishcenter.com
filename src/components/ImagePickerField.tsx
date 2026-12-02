@@ -76,7 +76,7 @@ async function compressToDataUrl(
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
-        const maxWidth = compactIconMode ? 256 : 1280;
+        const maxWidth = compactIconMode ? 256 : 1600;
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         const targetW = Math.max(16, Math.round(img.width * scale));
         const targetH = Math.max(16, Math.round(img.height * scale));
@@ -91,8 +91,9 @@ async function compressToDataUrl(
         }
         ctx.drawImage(img, 0, 0, targetW, targetH);
 
-        const mime = compactIconMode ? 'image/png' : 'image/jpeg';
-        const dataUrl = canvas.toDataURL(mime, compactIconMode ? undefined : 0.82);
+        const isPng = compactIconMode || file.type === 'image/png';
+        const mime = isPng ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mime, isPng ? undefined : 0.9);
         resolve(dataUrl);
       };
       img.src = String(reader.result);
@@ -212,15 +213,15 @@ export function ImagePickerField({
           onClick={() => fileRef.current?.click()}
           title="Click or drop image here"
           className={`shrink-0 rounded-lg overflow-hidden border flex items-center justify-center cursor-pointer ${
-            compactIconMode ? 'w-14 h-14' : 'w-24 h-16'
-          } ${isDark ? 'bg-slate-900 border-white/15 hover:border-orange-400/60' : 'bg-white border-slate-200 hover:border-orange-500'}`}
+            compactIconMode ? 'w-14 h-14' : 'w-28 h-16'
+          } ${isDark ? 'bg-slate-950/70 border-white/15 hover:border-orange-400/60' : 'bg-slate-100 border-slate-200 hover:border-orange-500'}`}
         >
           {hasPreview ? (
             <img
               src={value}
               alt={label}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           ) : (
             <ImageIcon className="w-5 h-5 text-slate-500" />
