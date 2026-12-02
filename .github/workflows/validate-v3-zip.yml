@@ -1,0 +1,61 @@
+name: Validate Embedded LMS v3 ZIP
+
+on:
+  push:
+    branches:
+      - feature/validate-v3-admin-dashboard-zip
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-v3:
+    name: Install, lint, test and build embedded v3 source
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Extract uploaded v3 source archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/aec-v3"
+          unzip -q "alom's-english-center-lms .zip" -d "$RUNNER_TEMP/aec-v3"
+          test -f "$RUNNER_TEMP/aec-v3/package.json"
+          test -f "$RUNNER_TEMP/aec-v3/src/components/admin/AdminDashboardShell.tsx"
+          test -f "$RUNNER_TEMP/aec-v3/server/index.ts"
+
+      - name: Install v3 dependencies and generate npm lockfile
+        working-directory: ${{ runner.temp }}/aec-v3
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript lint
+        working-directory: ${{ runner.temp }}/aec-v3
+        run: npm run lint
+
+      - name: Automated tests
+        working-directory: ${{ runner.temp }}/aec-v3
+        run: npm test
+
+      - name: Production build
+        working-directory: ${{ runner.temp }}/aec-v3
+        run: npm run build
+
+      - name: Check for unwanted AI Studio / Gemini references
+        working-directory: ${{ runner.temp }}/aec-v3
+        shell: bash
+        run: |
+          if grep -RniE 'aistudio|google ai studio|GEMINI_API_KEY|@google/genai|generativelanguage' . \
+            --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=dist-server --exclude='bun.lock'; then
+            echo "::warning::Unwanted AI Studio/Gemini references remain and must be removed before production."
+          else
+            echo "No AI Studio/Gemini references found."
+          fi
