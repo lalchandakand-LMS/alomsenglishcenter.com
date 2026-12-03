@@ -91,6 +91,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [isInstalledApp, setIsInstalledApp] = useState(() => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)));
 
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
@@ -198,6 +199,22 @@ export default function App() {
       active = false;
     };
   }, [refreshBootstrap, refreshStudentOverview]);
+
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches
+      || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    setIsInstalledApp(standalone);
+  }, []);
+
+  useEffect(() => {
+    if (!installerState.checked || installerState.needsSetup || !isInstalledApp) return;
+    if (!user) {
+      setAuthModalMode('login');
+      setAuthModalOpen(true);
+    } else {
+      setAuthModalOpen(false);
+    }
+  }, [installerState.checked, installerState.needsSetup, isInstalledApp, user]);
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -698,7 +715,7 @@ export default function App() {
       <AuthModal
         open={authModalOpen}
         initialMode={authModalMode}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => { if (!isInstalledApp || user) setAuthModalOpen(false); }}
         onAuthenticated={async (authenticatedUser) => {
           setUser(authenticatedUser);
           await refreshStudentOverview();
