@@ -201,12 +201,12 @@ authRouter.post('/login', async (req, res) => {
     }
 
     const valid = await verifySecret(password, String(row.password_hash || ''));
-    if (Number(row.email_verified ?? 1) !== 1) {
-      res.status(403).json({ error: 'Please verify your email address before signing in.', verificationRequired: true });
-      return;
-    }
     if (!valid) {
       res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+    if (Number(row.email_verified ?? 1) !== 1) {
+      res.status(403).json({ error: 'Please verify your email address before signing in.', verificationRequired: true });
       return;
     }
 
