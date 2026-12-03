@@ -286,6 +286,24 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       appliedSet.add(file);
     }
 
+    // Ensure additive security tables also exist on pre-ledger legacy databases. Legacy
+    // schema baselining intentionally skips historical migrations, so keep this idempotent.
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS email_verification_codes (
+        id VARCHAR(96) PRIMARY KEY, user_uid VARCHAR(64) NOT NULL, email VARCHAR(191) NOT NULL,
+        code_hash CHAR(64) NOT NULL, expires_at BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0,
+        created_at VARCHAR(64) NOT NULL, INDEX idx_email_verification_user (user_uid),
+        INDEX idx_email_verification_expiry (expires_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS email_verification_codes (
+        id TEXT PRIMARY KEY, user_uid TEXT NOT NULL, email TEXT NOT NULL, code_hash TEXT NOT NULL,
+        expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+      )`);
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_email_verification_user ON email_verification_codes(user_uid)');
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_email_verification_expiry ON email_verification_codes(expires_at)');
+    }
+
     // Additive compatibility columns for databases created before the migration ledger.
     // These checks are idempotent and never replace existing course/lesson content.
     if (db.client === 'mysql') {
