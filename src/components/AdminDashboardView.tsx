@@ -709,6 +709,13 @@ function AdminOperationsPanels({
           </div>
         </section>
 
+        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><BarChart3 className="h-5 w-5" /></span>
+            <div><h2 className="text-lg font-extrabold">{lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</h2><p className="text-[11px] text-slate-500">{lang === 'bn' ? 'আপনার LMS-এর সার্বিক চিত্র' : 'Overview of your LMS system'}</p></div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">{new Date().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+        </div>
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
           {statCards.map((card, index) => {
             const cardTones = [
@@ -770,30 +777,32 @@ function AdminOperationsPanels({
           </div>
 
           <div className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
-            <div>
-              <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আজকের কার্যক্রম' : "Today's Operations"}</h3>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সিস্টেমের বর্তমান তথ্য থেকে' : 'Live activity from current records'}</p>
-            </div>
-            <div className={`rounded-xl p-4 ${subPanelCls}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">চলমান / নির্ধারিত লাইভ ক্লাস</span>
-                <span className="text-lg font-black text-sky-400">{activeLiveClassCount}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'প্রয়োজনীয় অ্যাডমিন কাজ এক ক্লিকে' : 'Common admin tasks in one click'}</p>
               </div>
-              <button type="button" onClick={() => onSelectTab('courses')} className="mt-2 text-[11px] font-bold text-orange-400">কোর্স ক্যাটালগ পরিচালনা →</button>
+              <Activity className="h-5 w-5 text-blue-500" />
             </div>
-            <div className={`rounded-xl p-4 ${subPanelCls}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">আজকের উপস্থিতির রেকর্ড</span>
-                <span className="text-lg font-black text-emerald-400">{todayAttendance.length}</span>
-              </div>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>{presentToday} জন উপস্থিত বা দেরিতে এসেছেন</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {[
+                { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', icon: <BookOpen className="h-5 w-5" />, tone: 'bg-blue-50 text-blue-700 border-blue-100' },
+                { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী / শিক্ষক' : 'Add Student / Teacher', icon: <Users className="h-5 w-5" />, tone: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+                { id: 'payments' as AdminTab, label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review Payments', icon: <CreditCard className="h-5 w-5" />, tone: 'bg-rose-50 text-rose-700 border-rose-100' },
+                { id: 'cms' as AdminTab, label: lang === 'bn' ? 'ওয়েবসাইট সম্পাদনা' : 'Website Builder', icon: <Globe className="h-5 w-5" />, tone: 'bg-violet-50 text-violet-700 border-violet-100' },
+                { id: 'updates' as AdminTab, label: lang === 'bn' ? 'ব্যাকআপ ও আপডেট' : 'Backup & Updates', icon: <UploadCloud className="h-5 w-5" />, tone: 'bg-orange-50 text-orange-700 border-orange-100' },
+                { id: 'certificates' as AdminTab, label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="h-5 w-5" />, tone: 'bg-teal-50 text-teal-700 border-teal-100' },
+              ].map((action) => (
+                <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`min-h-20 rounded-xl border p-3 flex flex-col items-center justify-center gap-2 text-center text-[11px] font-bold hover:-translate-y-0.5 hover:shadow-md ${action.tone}`}>
+                  {action.icon}
+                  <span>{action.label}</span>
+                </button>
+              ))}
             </div>
-            <div className={`rounded-xl p-4 ${subPanelCls}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">যাচাইয়ের অপেক্ষায় পেমেন্ট</span>
-                <span className="text-lg font-black text-orange-400">{paySummary.pendingCount}</span>
-              </div>
-              <button type="button" onClick={() => onSelectTab('payments')} className="mt-2 text-[11px] font-bold text-orange-400">পেমেন্ট যাচাই খুলুন →</button>
+            <div className={`grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center`}>
+              <div><p className="text-lg font-black text-blue-600">{activeLiveClassCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes'}</p></div>
+              <div><p className="text-lg font-black text-emerald-600">{todayAttendance.length}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
+              <div><p className="text-lg font-black text-orange-600">{paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
             </div>
           </div>
         </section>
