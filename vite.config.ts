@@ -22,8 +22,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/aloms-english-center',
-          name: "Alom's English Center — LMS & Academy",
-          short_name: "Alom's LMS",
+          name: "Alom's English Center",
+          short_name: 'AEC',
           description:
             "Interactive Bangla & English LMS for IELTS Band 8.0, Spoken English, Academic Grammar, and Kids Phonics.",
           theme_color: '#06070b',
