@@ -172,7 +172,7 @@ export function setDbForTesting(db: DatabaseAdapter | null): void {
   activeDb = db;
 }
 
-let migrationRun: Promise<void> | null = null;
+const migrationRuns = new WeakMap<DatabaseAdapter, Promise<void>>();
 
 async function tableExists(db: DatabaseAdapter, table: string): Promise<boolean> {
   if (db.client === 'mysql') {
@@ -226,8 +226,9 @@ async function baselineLegacySchema(db: DatabaseAdapter): Promise<boolean> {
 
 export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void> {
   // Prevent duplicate migration execution inside a single Node.js process.
-  if (migrationRun) return migrationRun;
-  migrationRun = (async () => {
+  const existingRun = migrationRuns.get(db);
+  if (existingRun) return existingRun;
+  const currentRun = (async () => {
     const subDir = db.client === 'mysql' ? 'mysql' : 'sqlite';
     const candidates = [
       path.join(ENV.projectRoot, 'server', 'migrations', subDir),
@@ -323,8 +324,9 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
   })().catch((error) => {
-    migrationRun = null;
+    migrationRuns.delete(db);
     throw error;
   });
-  return migrationRun;
+  migrationRuns.set(db, currentRun);
+  return currentRun;
 }
