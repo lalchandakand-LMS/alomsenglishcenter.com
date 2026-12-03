@@ -85,6 +85,7 @@ echo "Creating a consistent MySQL dump..." >&2
 [ -s "$DUMP_TMP" ] || { echo "Database dump is empty." >&2; exit 1; }
 gzip -c "$DUMP_TMP" > "$BACKUP_FILE"
 gzip -t "$BACKUP_FILE"
+gzip -cd "$BACKUP_FILE" | grep -q 'CREATE TABLE' || { echo "Database dump contains no CREATE TABLE statements." >&2; exit 1; }
 BACKUP_SHA256="$(sha256sum "$BACKUP_FILE" | awk '{print $1}')"
 [[ "$BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "Database backup checksum is invalid." >&2; exit 1; }
 chmod 600 "$BACKUP_FILE"
