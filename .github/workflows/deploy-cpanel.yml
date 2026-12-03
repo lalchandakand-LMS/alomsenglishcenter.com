@@ -17,7 +17,7 @@ jobs:
     name: Deploy verified release to production
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout deployment script
         uses: actions/checkout@v4
@@ -28,6 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.ci_run_id }}
         run: |
+          set -euo pipefail
           if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "CI run ID must be numeric."; exit 1; fi
           gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > run.json
           node -e "const r=require('./run.json'); if(r.conclusion!=='success'||r.headBranch!=='main'||r.workflowName!=='LMS CI') { console.error(r); process.exit(1) } console.log('Verified main CI commit:', r.headSha)"
@@ -36,6 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.ci_run_id }}
         run: |
+          set -euo pipefail
           mkdir -p release
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name aloms-english-center-lms-cpanel --dir release
           unzip -t release/aloms-english-center-lms.zip
@@ -47,12 +49,57 @@ jobs:
           SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
           SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
         run: |
+          set -euo pipefail
           test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$SSH_PORT"
           mkdir -p "$HOME/.ssh"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/cpanel_deploy" "$HOME/.ssh/known_hosts"
-      - name: Upload release and deploy with backup and rollback
+      - name: Create and verify production database backup
+        id: db_backup
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH"
+          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' bash -s" < scripts/backup-cpanel-database.sh)"
+          DB_BACKUP_PATH="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
+          DB_BACKUP_SHA256="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
+          [[ "$DB_BACKUP_PATH" == /home/*/.aec-deploy-backups/*.sql.gz ]]
+          [[ "$DB_BACKUP_PATH" != *public_html* ]]
+          [[ "$DB_BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          mkdir -p release/database-backup
+          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST:$DB_BACKUP_PATH" release/database-backup/production.sql.gz
+          gzip -t release/database-backup/production.sql.gz
+          LOCAL_SHA256="$(sha256sum release/database-backup/production.sql.gz | awk '{print $1}')"
+          test "$LOCAL_SHA256" = "$DB_BACKUP_SHA256"
+          echo "DB_BACKUP_PATH=$DB_BACKUP_PATH" >> "$GITHUB_ENV"
+          echo "DB_BACKUP_SHA256=$DB_BACKUP_SHA256" >> "$GITHUB_ENV"
+          echo "Production database backup copied and checksum verified."
+      - name: Encrypt database backup for private artifact storage
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.CPANEL_BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "Missing CPANEL_BACKUP_ENCRYPTION_PASSPHRASE secret; refusing deployment."; exit 1; }
+          test "${#BACKUP_ENCRYPTION_PASSPHRASE}" -ge 32 || { echo "Backup encryption passphrase must be at least 32 characters."; exit 1; }
+          PASSFILE="$RUNNER_TEMP/aec-backup-passphrase"
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" > "$PASSFILE"
+          chmod 600 "$PASSFILE"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" --symmetric --cipher-algo AES256 --output release/database-backup/production.sql.gz.gpg release/database-backup/production.sql.gz
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" --decrypt release/database-backup/production.sql.gz.gpg | gzip -t
+          rm -f "$PASSFILE" release/database-backup/production.sql.gz
+      - name: Store encrypted production database backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: aec-production-db-backup-${{ inputs.ci_run_id }}
+          path: release/database-backup/production.sql.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload release and deploy with verified backup and rollback
         env:
           SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
           SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
@@ -60,9 +107,13 @@ jobs:
           APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
           HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
           RUN_ID: ${{ inputs.ci_run_id }}
+          DB_BACKUP_PATH: ${{ env.DB_BACKUP_PATH }}
+          DB_BACKUP_SHA256: ${{ env.DB_BACKUP_SHA256 }}
         run: |
+          set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
+          test -n "$DB_BACKUP_PATH" && test -n "$DB_BACKUP_SHA256"
           if [[ "$APP_PATH" != /home/* || "$APP_PATH" == */public_html* ]]; then echo "CPANEL_APP_PATH must be outside public_html"; exit 1; fi
           REMOTE_ZIP="/tmp/aec-lms-release-$RUN_ID.zip"
           scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$SSH_HOST:$REMOTE_ZIP"
-          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' ZIP_PATH='$REMOTE_ZIP' HEALTH_URL='$HEALTH_URL' bash -s" < scripts/deploy-cpanel-remote.sh
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' ZIP_PATH='$REMOTE_ZIP' HEALTH_URL='$HEALTH_URL' DB_BACKUP_PATH='$DB_BACKUP_PATH' DB_BACKUP_SHA256='$DB_BACKUP_SHA256' bash -s" < scripts/deploy-cpanel-remote.sh
