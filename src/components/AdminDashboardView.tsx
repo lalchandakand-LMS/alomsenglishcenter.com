@@ -88,6 +88,7 @@ type AdminTab =
   | 'live-classes'
   | 'exams'
   | 'assignments'
+  | 'attendance'
   | 'payments'
   | 'enrollments'
   | 'coupons'
@@ -318,6 +319,7 @@ export function AdminDashboardView({
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
+        { id: 'attendance', label: lang === 'bn' ? 'শিক্ষার্থী উপস্থিতি' : 'Student Attendance', icon: <CheckCircle2 className="w-4 h-4" />, badge: attendance.length },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -636,6 +638,48 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'attendance') {
+    const students = users.filter((item) => item.role === 'student' && item.active);
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const studentEmail = String(data.get('studentEmail') || '');
+          const courseId = String(data.get('courseId') || '');
+          const course = courses.find((item) => item.id === courseId);
+          if (!course) { onNotify('Please select a valid course.'); return; }
+          try {
+            await apiClient.recordAttendance({
+              studentEmail,
+              courseTitle: course.title,
+              sessionDate: String(data.get('sessionDate') || ''),
+              mode: String(data.get('mode') || 'online') as 'online' | 'offline',
+              status: String(data.get('status') || 'present') as 'present' | 'late' | 'absent',
+            });
+            onNotify('Attendance saved successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
+          }
+        }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
+          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
+          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
+          <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
+          {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No active student accounts are available.</p>}
+        </form>
+        <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{item.sessionDate}</td><td className="py-2 pr-3 capitalize">{item.mode}</td><td className="py-2 capitalize">{item.status}</td></tr>)}</tbody></table></div>
+          {attendance.length === 0 && <p className={`text-center py-6 text-xs ${mutedText}`}>No attendance records yet.</p>}
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'assignments') {
     const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
