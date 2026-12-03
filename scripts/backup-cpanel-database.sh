@@ -10,6 +10,19 @@ case "$APP_PATH" in /home/*) ;; *) echo "Resolved APP_PATH must remain under /ho
 case "$APP_PATH" in */public_html|*/public_html/*) echo "Application must remain outside public_html" >&2; exit 1;; esac
 [ -f "$APP_PATH/.env" ] || { echo "Production .env is missing" >&2; exit 1; }
 
+# cPanel's Node.js selector exposes Node through nodevenv activation. SSH
+# non-interactive shells do not reliably load that environment, so activate
+# the newest app-specific virtual environment explicitly before using Node.
+APP_NAME="$(basename "$APP_PATH")"
+NODE_VENV_ROOT="$HOME/nodevenv/$APP_NAME"
+if [ -d "$NODE_VENV_ROOT" ]; then
+  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 2 -maxdepth 2 -type f -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
+  if [ -n "$NODE_ACTIVATE" ]; then
+    # shellcheck disable=SC1090
+    . "$NODE_ACTIVATE"
+  fi
+fi
+
 for bin in node gzip sha256sum; do
   command -v "$bin" >/dev/null 2>&1 || { echo "Missing required command: $bin" >&2; exit 1; }
 done
