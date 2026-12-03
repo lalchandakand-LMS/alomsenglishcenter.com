@@ -804,6 +804,20 @@ export function HomeShowcaseSections({
         </section>
       )}
 
+      {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => a.order - b.order).map((section) => (
+        <section key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+          <div className="rounded-3xl border border-white/10 p-6 sm:p-9 shadow-xl" style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A" }}>
+            <div className="flex flex-col md:flex-row items-center gap-6">
+              <div className="flex-1 min-w-0">
+                <h2 className="text-2xl sm:text-3xl font-extrabold">{lang === "bn" ? section.titleBn : section.titleEn}</h2>
+                {(lang === "bn" ? section.descriptionBn : section.descriptionEn) && <p className="mt-3 text-sm leading-7 text-slate-200 whitespace-pre-line">{lang === "bn" ? section.descriptionBn : section.descriptionEn}</p>}
+              </div>
+              {section.imageUrl && isSafeImageSrc(section.imageUrl) && <img src={resolveCdnImageUrl(section.imageUrl, cdnBaseUrl)} alt={lang === "bn" ? section.titleBn : section.titleEn} loading="lazy" referrerPolicy="no-referrer" className="w-full md:w-72 aspect-[16/10] rounded-2xl object-cover border border-white/10" />}
+            </div>
+          </div>
+        </section>
+      ))}
+
       {/* SECTION 12: FOOTER */}
       <footer hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
         className="mt-10 border-t border-white/10 text-slate-300 py-12"
