@@ -666,9 +666,9 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-sky-300/20 bg-gradient-to-r from-[#082B55] via-[#123D70] to-[#071B38] p-6 sm:p-8 shadow-2xl shadow-sky-950/30">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-orange-300/25 bg-gradient-to-br from-[#17100B] via-[#3A1D0B] to-[#10131D] p-6 sm:p-8 shadow-2xl shadow-orange-950/30">
           <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-sky-400/10 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-orange-400/15 blur-3xl" />
           <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="relative z-10 max-w-2xl">
               <p className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
@@ -679,7 +679,7 @@ function AdminOperationsPanels({
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
                 <span className="mt-1 block text-amber-300">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-sky-100/85 sm:text-sm">
+              <p className="mt-3 max-w-xl text-xs leading-6 text-orange-50/85 sm:text-sm">
                 {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -699,7 +699,7 @@ function AdminOperationsPanels({
               <img
                 src={adminHeroArtwork}
                 alt={lang === 'bn' ? 'Alom’s English Center শিক্ষার পরিবেশ' : "Alom's English Center learning environment"}
-                className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-white/15 sm:max-h-64 lg:max-h-60"
+                className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-200/20 sm:max-h-64 lg:max-h-60"
                 loading="eager"
               />
               <p className="absolute -bottom-3 right-3 rounded-xl border border-amber-200/30 bg-[#071B38]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
@@ -712,9 +712,9 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
           {statCards.map((card, index) => {
             const cardTones = [
-              'from-[#2563EB] via-[#1D4ED8] to-[#172554]',
-              'from-[#059669] via-[#047857] to-[#064E3B]',
-              'from-[#7C3AED] via-[#6D28D9] to-[#3B0764]',
+              'from-[#F97316] via-[#EA580C] to-[#7C2D12]',
+              'from-[#D97706] via-[#B45309] to-[#78350F]',
+              'from-[#C2410C] via-[#9A3412] to-[#431407]',
               'from-[#F97316] via-[#EA580C] to-[#7C2D12]',
             ];
             const featured = index < 4;
