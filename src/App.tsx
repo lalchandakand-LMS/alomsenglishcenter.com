@@ -242,6 +242,23 @@ export default function App() {
   };
 
   const handleNavigateView = (view: AppView) => {
+    const role = user?.role;
+    const allowedPortalRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
+      'my-learning': ['student', 'admin'],
+      teacher: ['teacher', 'admin'],
+      'branch-manager': ['branch_manager', 'admin'],
+      guardian: ['guardian', 'admin'],
+      admin: ['admin'],
+    };
+    const requiredRoles = allowedPortalRoles[view];
+    if (requiredRoles && (!role || !requiredRoles.includes(role))) {
+      if (!user) {
+        setAuthModalMode('login');
+        setAuthModalOpen(true);
+      }
+      setActiveView('home');
+      return;
+    }
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
       setSelectedCourse(courses[0]);
     }
@@ -288,7 +305,7 @@ export default function App() {
       setExamAttempts([]);
       setAssignmentSubmissions([]);
       setBookedLiveClassIds([]);
-      if (activeView === 'admin' || activeView === 'teacher' || activeView === 'branch-manager' || activeView === 'guardian') {
+      if (['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning'].includes(activeView)) {
         setActiveView('home');
       }
     } finally {
@@ -368,7 +385,7 @@ export default function App() {
   const isAdmin = Boolean(user && user.role === 'admin');
   const isBranchManager = Boolean(user && user.role === 'branch_manager');
   const isPortalWorkspace =
-    (activeView === 'my-learning' && Boolean(user)) ||
+    (activeView === 'my-learning' && Boolean(user && (user.role === 'student' || isAdmin))) ||
     (activeView === 'teacher' && Boolean(user && (user.role === 'teacher' || isAdmin))) ||
     (activeView === 'branch-manager' &&
       Boolean(user && (user.role === 'branch_manager' || isAdmin))) ||
