@@ -1,6 +1,6 @@
 # 03 — Database Architecture & Migrations
 
-The LMS ships with a dual relational database adapter (`server/db/adapter.ts`) supporting both **MySQL 8 / MariaDB 10.6+** (for cPanel & production hosting) and **SQLite (`node:sqlite`)** (for zero-config local execution and testing).
+The LMS ships with a migration ledger (`schema_migrations`) that records successfully applied SQL migration filenames. Complete legacy schemas are baselined without replaying old data-changing migrations; incomplete legacy schemas fail closed and require backup-backed review. Fresh databases apply each migration once. The LMS also ships with a dual relational database adapter (`server/db/adapter.ts`) supporting both **MySQL 8 / MariaDB 10.6+** (for cPanel & production hosting) and **SQLite (`node:sqlite`)** (for zero-config local execution and testing).
 
 > **বাংলা সারাংশ:** সিস্টেমটি `.env` ফাইলের `DB_CLIENT` সেটিং অনুযায়ী **MySQL** (cPanel প্রোডাকশনের জন্য) এবং **SQLite** (লোকাল টেস্ট বা সিঙ্গেল সার্ভারের জন্য)—দুই ধরনের ডাটাবেসেই স্বয়ংক্রিয়ভাবে মাইগ্রেশন চালাতে পারে।
 
@@ -53,11 +53,11 @@ Migrations are maintained under:
 
 ```bash
 # Apply SQL schema migrations to the configured database
-npm run db:migrate
+npm run migrate
 
-# Optional: Seed sample courses, branches, and demo accounts via CLI
-# (Only use after setting ADMIN_INITIAL_PASSWORD and ADMIN_INITIAL_PIN if seeding via CLI)
-npm run db:seed
+# Optional: Seed sample courses, branches, and demo accounts in a fresh, non-production setup only.
+# Never run this on an established production database.
+npm run seed
 ```
 
-When using the browser **First-Run Installer Wizard**, both schema migration and initial database seeding run automatically.
+When using the browser **First-Run Installer Wizard** on a genuinely empty database, schema migration and initial setup run automatically. On an established production database, do not rerun the installer or seed command.
