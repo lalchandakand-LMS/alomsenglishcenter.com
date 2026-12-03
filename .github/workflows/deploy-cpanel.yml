@@ -41,8 +41,10 @@ jobs:
           mkdir -p release
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name aloms-english-center-lms-cpanel --dir release
           unzip -t release/aloms-english-center-lms.zip
-          unzip -l release/aloms-english-center-lms.zip | grep -q 'aloms-english-center-lms/app.js'
-          unzip -l release/aloms-english-center-lms.zip | grep -q 'aloms-english-center-lms/server/migrations/mysql/002_attendance_dedup_keys.sql'
+          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'app.js'
+          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'package.json'
+          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'server/migrations/mysql/002_attendance_dedup_keys.sql'
+          unzip -p release/aloms-english-center-lms.zip package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).version!=='3.0.0')process.exit(1)})"
       - name: Configure verified cPanel SSH access
         env:
           SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
