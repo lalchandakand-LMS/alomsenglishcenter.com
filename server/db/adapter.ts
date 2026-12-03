@@ -275,8 +275,18 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
 
     for (const file of files) {
       if (appliedSet.has(file)) continue;
-      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-      await db.exec(sql);
+      // Older installs may already have email_verified even when their
+      // migration ledger is missing/incomplete. Treat this additive migration
+      // as applied when the target column already exists, avoiding duplicate
+      // ALTER TABLE failures on SQLite and MySQL.
+      const alreadyPresentEmailVerificationColumn =
+        file === '006_user_email_verified.sql' &&
+        (await tableExists(db, 'users')) &&
+        (await hasColumn(db, 'users', 'email_verified'));
+      if (!alreadyPresentEmailVerificationColumn) {
+        const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+        await db.exec(sql);
+      }
       await db.run(
         db.client === 'mysql'
           ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
