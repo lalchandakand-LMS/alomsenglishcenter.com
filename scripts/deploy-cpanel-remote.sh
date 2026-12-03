@@ -14,6 +14,31 @@ command -v realpath >/dev/null 2>&1 || { echo "Missing realpath" >&2; exit 1; }
 APP_PATH="$(realpath -e "$APP_PATH")"
 case "$APP_PATH" in /home/*) ;; *) echo "Resolved APP_PATH must remain under /home" >&2; exit 1;; esac
 case "$APP_PATH" in */public_html|*/public_html/*) echo "App must be outside public_html" >&2; exit 1;; esac
+
+# cPanel's Node.js selector exposes Node through an app-specific nodevenv.
+# SSH non-interactive shells do not reliably load it, so activate it explicitly.
+APP_NAME="$(basename "$APP_PATH")"
+NODE_VENV_ROOT="$HOME/nodevenv/$APP_NAME"
+if [ -d "$NODE_VENV_ROOT" ]; then
+  # cPanel may expose activate as a symlink; do not require -type f.
+  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 3 -maxdepth 3 -name activate -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
+  if [ -n "$NODE_ACTIVATE" ] && [ -r "$NODE_ACTIVATE" ]; then
+    # cPanel's generated activation script may reference optional variables
+    # that are unset in a strict non-interactive shell.
+    # shellcheck disable=SC1090
+    set +u
+    . "$NODE_ACTIVATE"
+    set -u
+  else
+    echo "No readable cPanel Node activation script found under $NODE_VENV_ROOT." >&2
+    find "$NODE_VENV_ROOT" -maxdepth 5 -name activate -print >&2 2>/dev/null || true
+    exit 1
+  fi
+else
+  echo "cPanel Node environment directory is missing: $NODE_VENV_ROOT" >&2
+  exit 1
+fi
+
 for bin in node npm unzip tar curl gzip sha256sum; do
   command -v "$bin" >/dev/null 2>&1 || { echo "Missing required command: $bin" >&2; exit 1; }
 done
