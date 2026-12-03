@@ -37,6 +37,7 @@ import type {
   Course,
   CourseLevel,
   Enrollment,
+  Exam,
   GuardianReport,
   LiveClass,
   Lesson,
@@ -82,6 +83,7 @@ type AdminTab =
   | 'courses'
   | 'lessons'
   | 'live-classes'
+  | 'exams'
   | 'payments'
   | 'enrollments'
   | 'coupons'
@@ -120,6 +122,7 @@ export function AdminDashboardView({
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -144,6 +147,10 @@ export function AdminDashboardView({
       setUsers(ov.users);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
+      const examGroups = await Promise.all(ov.courses.map(async (course) => {
+        try { return await apiClient.getCourseExams(course.id); } catch { return []; }
+      }));
+      setExams(examGroups.flat());
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
@@ -300,6 +307,7 @@ export function AdminDashboardView({
         { id: 'courses', label: lang === 'bn' ? 'কোর্স ও ট্র্যাশ' : 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
+        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -410,6 +418,7 @@ export function AdminDashboardView({
           users={users}
           courses={courses}
           liveClasses={liveClasses}
+          exams={exams}
           attendance={attendance}
           coupons={coupons}
           payments={payments}
@@ -438,6 +447,7 @@ function AdminOperationsPanels({
   users,
   courses,
   liveClasses,
+  exams,
   attendance,
   coupons,
   payments,
@@ -457,6 +467,7 @@ function AdminOperationsPanels({
   users: UserProfile[];
   courses: Course[];
   liveClasses: LiveClass[];
+  exams: Exam[];
   attendance: AttendanceRecord[];
   coupons: Coupon[];
   payments: PaymentTransaction[];
@@ -609,6 +620,82 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'exams') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const courseId = String(data.get('courseId') || '');
+          const options = [0, 1, 2, 3].map((i) => String(data.get(`option${i}`) || '').trim());
+          try {
+            await apiClient.createExam({
+              courseId,
+              title: String(data.get('title') || '').trim(),
+              titleBn: String(data.get('titleBn') || '').trim(),
+              description: String(data.get('description') || '').trim(),
+              durationMinutes: Number(data.get('durationMinutes') || 30),
+              passMarkPercent: Number(data.get('passMarkPercent') || 40),
+              questions: [{
+                prompt: String(data.get('prompt') || '').trim(),
+                options,
+                correctIndex: Number(data.get('correctIndex') || 0),
+                marks: Number(data.get('marks') || 1),
+              }],
+            });
+            form.reset();
+            onNotify('Exam and first question created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create exam.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div>
+            <h2 className="text-sm font-extrabold">Create Exam</h2>
+            <p className={`text-[11px] mt-1 ${mutedText}`}>Create a course-linked exam with an initial multiple-choice question.</p>
+          </div>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} placeholder="Exam title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="description" rows={2} placeholder="Exam instructions / description" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Pass mark (%)<input name="passMarkPercent" type="number" min="0" max="100" defaultValue="40" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2">
+            <p className="text-xs font-bold">First MCQ Question</p>
+            <textarea name="prompt" required minLength={3} rows={2} placeholder="Write the question..." className={`w-full p-3 rounded-lg border ${inputCls}`} />
+            {[0,1,2,3].map((i) => <input key={i} name={`option${i}`} required placeholder={`Option ${String.fromCharCode(65+i)}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />)}
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`text-[11px] ${mutedText}`}>Correct answer<select name="correctIndex" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}>{[0,1,2,3].map(i=><option key={i} value={i}>Option {String.fromCharCode(65+i)}</option>)}</select></label>
+              <label className={`text-[11px] ${mutedText}`}>Marks<input name="marks" type="number" min="1" max="100" defaultValue="1" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            </div>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Exam</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div><h2 className="text-sm font-extrabold">Course Exams ({exams.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Exam status and question totals are loaded from saved course records.</p></div>
+            <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
+          </div>
+          <div className="space-y-2">
+            {exams.map((exam) => (
+              <div key={exam.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+                <div className="min-w-0"><p className="text-xs font-bold">{exam.title}</p><p className={`text-[11px] ${mutedText}`}>{courses.find((course) => course.id === exam.courseId)?.title || exam.courseId} · {exam.questionCount ?? exam.questions?.length ?? 0} questions · {exam.durationMinutes} min · Pass {exam.passMarkPercent}%</p></div>
+                <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+              </div>
+            ))}
+            {exams.length === 0 && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No course exams found. Select a course to create the first exam.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'live-classes') {
     return (
