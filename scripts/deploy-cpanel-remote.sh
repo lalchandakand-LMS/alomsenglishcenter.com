@@ -41,11 +41,20 @@ STAGE_DIR="$(mktemp -d "$PARENT_DIR/.aec-stage.XXXXXX")"
 ROLLBACK_PATH="$PARENT_DIR/.${APP_NAME}.rollback-$STAMP"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-cleanup() { rm -rf "$STAGE_DIR"; rm -f "$ZIP_PATH"; }
+cleanup() { rm -rf "$STAGE_DIR"; }
 trap cleanup EXIT
 unzip -q "$ZIP_PATH" -d "$STAGE_DIR"
-RELEASE_DIR="$STAGE_DIR/aloms-english-center-lms"
-[ -f "$RELEASE_DIR/app.js" ] && [ -f "$RELEASE_DIR/package-lock.json" ] || { echo "Invalid release archive" >&2; exit 1; }
+# The CI packageZip script places application files directly at the ZIP root.
+RELEASE_DIR="$STAGE_DIR"
+[ -f "$RELEASE_DIR/app.js" ] && [ -f "$RELEASE_DIR/package-lock.json" ] && [ -f "$RELEASE_DIR/server/index.ts" ] || {
+  echo "Invalid release archive: expected app.js, package-lock.json and server/ at ZIP root" >&2
+  exit 1
+}
+RELEASE_VERSION="$(node -p 'require("./package.json").version')"
+[ "$RELEASE_VERSION" = "3.0.0" ] || {
+  echo "Expected release version 3.0.0; found $RELEASE_VERSION. Refusing deployment." >&2
+  exit 1
+}
 # Install and build in the isolated release directory BEFORE touching the live app.
 # This deliberately creates a release-local node_modules directory; it never runs npm
 # against cPanel's existing nodevenv symlink or shared virtual-environment packages.
@@ -91,14 +100,18 @@ touch tmp/restart.txt
 
 HEALTH_OK=0
 for attempt in $(seq 1 18); do
-  if curl --connect-timeout 5 --max-time 15 -fsS "${HEALTH_URL%/}/api/health" -o "$STAGE_DIR/health.json" && grep -q '"ok"[[:space:]]*:[[:space:]]*true' "$STAGE_DIR/health.json"; then
-    HEALTH_OK=1
-    break
+  if curl --connect-timeout 5 --max-time 15 -fsS "${HEALTH_URL%/}/api/health" -o "$PARENT_DIR/.aec-health-$STAMP.json"; then
+    if node -e 'const fs=require("node:fs"); const h=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.exit(h.ok===true && h.version==="3.0.0" && h.dbClient==="mysql" ? 0 : 1)' "$PARENT_DIR/.aec-health-$STAMP.json"; then
+      HEALTH_OK=1
+      rm -f "$PARENT_DIR/.aec-health-$STAMP.json"
+      break
+    fi
   fi
   sleep 5
 done
 [ "$HEALTH_OK" -eq 1 ] || { echo "Production health check failed" >&2; false; }
 trap - ERR
-rm -rf "$ROLLBACK_PATH"
+# Keep the previous application available for manual rollback until post-deploy smoke tests are approved.
+echo "Previous application retained for rollback at: $ROLLBACK_PATH"
 echo "Deployment successful. Application backup: $BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
 echo "Verified database backup retained at: $DB_BACKUP_PATH"
