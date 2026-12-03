@@ -115,6 +115,7 @@ export function AdminWebsiteCmsTab({
     id: string;
   } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [homeSectionDragId, setHomeSectionDragId] = useState<string | null>(null);
 
   const reorderArrayByIds = <T extends { id: string }>(
     items: T[],
@@ -512,7 +513,64 @@ export function AdminWebsiteCmsTab({
 
 
       {cmsTab === 'homepage' && (
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
+          
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-section-order">
+            <div>
+              <h3 className="text-base font-extrabold">Homepage Section Order</h3>
+              <p className={`text-xs mt-1 ${mutedText}`}>Drag and drop the existing sections to change their order below the current hero slider. The slider itself stays in place.</p>
+            </div>
+            {(() => {
+              const sectionItems = [
+                ['branches', 'Offline Branches & Programs'], ['catalog', 'Course Catalog'],
+                ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
+                ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
+                ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
+                ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
+                ['footer', 'Website Footer'],
+              ] as const;
+              const currentOrder: string[] = [];
+              (draft.homeSectionOrder || sectionItems.map(([key]) => key)).forEach((key) => {
+                if (sectionItems.some(([id]) => id === key) && !currentOrder.includes(key)) currentOrder.push(key);
+              });
+              sectionItems.forEach(([key]) => { if (!currentOrder.includes(key)) currentOrder.push(key); });
+              const reorderSections = (targetId: string) => {
+                if (!homeSectionDragId || homeSectionDragId === targetId) return;
+                const next = [...currentOrder];
+                const from = next.indexOf(homeSectionDragId);
+                const to = next.indexOf(targetId);
+                if (from < 0 || to < 0) return;
+                const [moved] = next.splice(from, 1);
+                next.splice(to, 0, moved);
+                setDraft((prev) => ({ ...prev, homeSectionOrder: next }));
+                setHomeSectionDragId(null);
+              };
+              return (
+                <div className="space-y-2">
+                  {currentOrder.map((key, index) => (
+                    <div key={key} draggable
+                      onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; setHomeSectionDragId(key); }}
+                      onDragOver={(event) => { if (homeSectionDragId) event.preventDefault(); }}
+                      onDrop={(event) => { event.preventDefault(); reorderSections(key); }}
+                      onDragEnd={() => setHomeSectionDragId(null)}
+                      className={`flex items-center gap-3 rounded-xl border p-3 ${subPanelCls} cursor-grab active:cursor-grabbing ${homeSectionDragId === key ? 'opacity-50' : ''}`}>
+                      <GripVertical className="w-4 h-4 text-slate-400" />
+                      <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center">{index + 1}</span>
+                      <span className="text-sm font-semibold">{sectionItems.find(([id]) => id === key)?.[1] || key}</span>
+                      <span className="ml-auto text-[10px] text-slate-400">Drag to move</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Section Order'}</span>
+              </button>
+            </div>
+          </div>
+
+      <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
             <div>
               <h3 className="text-base font-extrabold">Homepage Section Content (Bangla & English)</h3>
               <p className={`text-xs mt-1 ${mutedText}`}>Edit the headings, descriptions and call-to-action text shown below the existing hero slider. These changes do not replace or reorder your slider.</p>
