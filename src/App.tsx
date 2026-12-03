@@ -215,7 +215,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        setActiveView('admin');
+        handleNavigateView('admin');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -244,6 +244,18 @@ export default function App() {
   const handleNavigateView = (view: AppView) => {
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
       setSelectedCourse(courses[0]);
+    }
+    // Keep the current workspace in the URL so browser refresh/back restores it.
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      if (view === 'home') {
+        nextUrl.searchParams.delete('view');
+        nextUrl.searchParams.delete('admin');
+      } else {
+        nextUrl.searchParams.set('view', view);
+        nextUrl.searchParams.delete('admin');
+      }
+      window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
     }
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
