@@ -511,6 +511,8 @@ export interface SeoMetaSettings {
 }
 
 export interface ThemeColorsSettings {
+  /** Global Bengali typography preset selected from the Admin Theme Studio. */
+  bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   primaryAccent: string;
   bannerFrom: string;
   bannerVia: string;
