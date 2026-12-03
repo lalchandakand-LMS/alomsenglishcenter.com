@@ -197,6 +197,11 @@ export function AdminWebsiteCmsTab({
     ...(draft.statsCounters || {}),
   };
 
+  const sectionCopy = {
+    ...SEED_SITE_SETTINGS.sectionCopy!,
+    ...(draft.sectionCopy || {}),
+  };
+
   const updateSlide = (id: string, patch: Partial<HeroSliderItem>) => {
     setDraft((prev) => ({
       ...prev,
@@ -504,6 +509,64 @@ export function AdminWebsiteCmsTab({
           </div>
         </div>
       )}
+
+
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
+            <div>
+              <h3 className="text-base font-extrabold">Homepage Section Content (Bangla & English)</h3>
+              <p className={`text-xs mt-1 ${mutedText}`}>Edit the headings, descriptions and call-to-action text shown below the existing hero slider. These changes do not replace or reorder your slider.</p>
+            </div>
+            {([
+              { title: 'Branches & Campus', fields: [['centerHeadingBn', 'Heading (BN)'], ['centerHeadingEn', 'Heading (EN)'], ['centerSubBn', 'Description (BN)'], ['centerSubEn', 'Description (EN)'], ['centerCtaBn', 'Button (BN)'], ['centerCtaEn', 'Button (EN)']] },
+              { title: 'Course Catalog', fields: [['catalogHeadingBn', 'Heading (BN)'], ['catalogHeadingEn', 'Heading (EN)'], ['catalogSubBn', 'Description (BN)'], ['catalogSubEn', 'Description (EN)'], ['catalogExploreCtaBn', 'Button (BN)'], ['catalogExploreCtaEn', 'Button (EN)']] },
+              { title: 'Online Learning', fields: [['onlineHeadingBn', 'Heading (BN)'], ['onlineHeadingEn', 'Heading (EN)'], ['onlineSubBn', 'Description (BN)'], ['onlineSubEn', 'Description (EN)']] },
+              { title: 'Offline Learning', fields: [['offlineHeadingBn', 'Heading (BN)'], ['offlineHeadingEn', 'Heading (EN)'], ['offlineSubBn', 'Description (BN)'], ['offlineSubEn', 'Description (EN)']] },
+              { title: 'Study Resources', fields: [['resourcesHeadingBn', 'Heading (BN)'], ['resourcesHeadingEn', 'Heading (EN)'], ['resourcesSubBn', 'Description (BN)'], ['resourcesSubEn', 'Description (EN)']] },
+              { title: 'Teachers & Faculty', fields: [['teachersHeadingBn', 'Heading (BN)'], ['teachersHeadingEn', 'Heading (EN)'], ['teachersSubBn', 'Description (BN)'], ['teachersSubEn', 'Description (EN)']] },
+              { title: 'Student Outcomes', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)']] },
+              { title: 'Website Footer', fields: [['footerTaglineBn', 'Tagline (BN)'], ['footerTaglineEn', 'Tagline (EN)'], ['footerCopyrightBn', 'Copyright (BN)'], ['footerCopyrightEn', 'Copyright (EN)']] },
+            ] as const).map((group) => (
+              <section key={group.title} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                <h4 className="font-bold">{group.title}</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {group.fields.map(([key, label]) => {
+                    const isLong = key.toLowerCase().includes('sub');
+                    return (
+                      <label key={key} className="block min-w-0">
+                        <span className="block font-semibold mb-1">{label}</span>
+                        {isLong ? (
+                          <textarea
+                            rows={2}
+                            value={sectionCopy[key]}
+                            onChange={(e) => setDraft((prev) => ({
+                              ...prev,
+                              sectionCopy: { ...sectionCopy, [key]: e.target.value },
+                            }))}
+                            className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+                          />
+                        ) : (
+                          <input
+                            value={sectionCopy[key]}
+                            onChange={(e) => setDraft((prev) => ({
+                              ...prev,
+                              sectionCopy: { ...sectionCopy, [key]: e.target.value },
+                            }))}
+                            className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                          />
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Homepage Content'}</span>
+              </button>
+            </div>
+          </div>
 
       {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
       {cmsTab === 'carousel' && (
