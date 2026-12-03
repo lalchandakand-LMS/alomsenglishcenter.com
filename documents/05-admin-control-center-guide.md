@@ -2,13 +2,13 @@
 
 The **Admin Control Center** (`AdminDashboardView.tsx`) provides centralized governance over courses, payments, enrollments, users, campuses, website content, carousel slides, theme colors, certificates, and platform updates.
 
-> **বাংলা নির্দেশিকা:** অ্যাডমিন প্যানেলে প্রবেশ করতে `/admin-secret` লিংকে গিয়ে Super Admin ইমেইল/পাসওয়ার্ড দিয়ে লগইন করে আপনার ৬–১২ ডিজিটের **Security PIN** দিয়ে আনলক করুন।
+> **বাংলা নির্দেশিকা:** অ্যাডমিন প্যানেলে প্রবেশ করতে `/admin-secret` লিংকে গিয়ে আপনার Admin ইমেইল/পাসওয়ার্ড দিয়ে লগইন করে আপনার ৬–১২ ডিজিটের **Security PIN** দিয়ে আনলক করুন।
 
 ---
 
 ## Unlocking the Admin Console
 
-1. Sign in with an `admin` or `super_admin` account.
+1. Sign in with your `admin` account.
 2. Navigate to **Admin Console** (via Portals menu, `/admin-secret`, or `Ctrl+Shift+A`).
 3. Enter your **Admin Security PIN** (verified via `POST /api/admin/verify-pin`, valid for 8 hours).
 
@@ -31,7 +31,7 @@ The **Admin Control Center** (`AdminDashboardView.tsx`) provides centralized gov
 5. **Coupons**:
    - Create percentage discount codes (e.g., `ALOM20`, `EID25`) with expiry labels and toggle active state.
 6. **Users & RBAC**:
-   - Promote/demote roles (`student`, `teacher`, `branch_manager`, `guardian`, `admin`, `super_admin`) and activate/suspend user accounts.
+   - Manage user roles (`student`, `teacher`, `branch_manager`, `guardian`, `admin`) and activate/suspend user accounts.
 7. **Branches & Guardian Reports**:
    - Add/deactivate campus branch manager profiles and publish student guardian progress reports.
 8. **Certificates & Audit Trail**:

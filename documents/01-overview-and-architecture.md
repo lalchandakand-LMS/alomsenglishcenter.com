@@ -50,7 +50,7 @@ aloms-english-center-lms/
 
 ## Core User Roles & Portals
 
-1. **Super Admin & Admin**: Full system control via secret route (`/admin-secret` or `Ctrl+Shift+A`) protected by a separate hashed Admin Security PIN.
+1. **Admin**: One unified administrator role with full system control via the protected Admin Console (`/admin-secret` or `Ctrl+Shift+A`) and a separate hashed Admin Security PIN.
 2. **Teacher / Instructor**: Course creation, syllabus modules, video lessons, live Zoom/Meet schedules, MCQ question banks, timed exams, and assignment grading.
 3. **Branch Manager**: Campus operations, offline & online attendance recording, cash admission intake, and branch notices.
 4. **Guardian / Parent**: Progress, attendance percentages, quiz averages, fee status, and mentor summary notes.
