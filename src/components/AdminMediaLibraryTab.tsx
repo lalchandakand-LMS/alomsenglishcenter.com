@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Copy, Image as ImageIcon, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { apiClient } from '../lib/apiClient';
+import type { MediaAssetItem } from '../types/lms';
+
+const folders = ['carousel', 'banners', 'courses', 'teachers', 'blog', 'general'];
+
+export function AdminMediaLibraryTab() {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [assets, setAssets] = useState<MediaAssetItem[]>([]);
+  const [folder, setFolder] = useState('general');
+  const [filter, setFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setAssets(await apiClient.getMediaLibrary());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Media library could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const upload = async (file?: File) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setError('শুধু PNG, JPG অথবা WEBP ছবি আপলোড করা যাবে।');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('ছবির সাইজ সর্বোচ্চ ৫ MB হতে পারবে।');
+      return;
+    }
+    setUploading(true);
+    setError('');
+    setMessage('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।'));
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsDataURL(file);
+      });
+      await apiClient.uploadMedia({ dataUrl, filename: file.name, folder });
+      setMessage('ছবিটি Media Library-তে সংরক্ষিত হয়েছে।');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const remove = async (asset: MediaAssetItem) => {
+    const filename = asset.url.split('/').pop() || '';
+    if (!filename || !window.confirm(`“${asset.name}” ছবিটি স্থায়ীভাবে মুছে ফেলবেন?`)) return;
+    setBusyId(asset.id);
+    setError('');
+    setMessage('');
+    try {
+      await apiClient.deleteMedia(filename);
+      setAssets((current) => current.filter((item) => item.id !== asset.id));
+      setMessage('ছবিটি মুছে ফেলা হয়েছে।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ছবিটি মুছতে সমস্যা হয়েছে।');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const copyUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(new URL(url, window.location.origin).toString());
+      setMessage('ছবির URL কপি হয়েছে।');
+    } catch {
+      setError('এই ব্রাউজারে URL কপি করা যায়নি।');
+    }
+  };
+
+  const visible = filter === 'all' ? assets : assets.filter((asset) => asset.folder === filter);
+
+  return (
+    <section className="space-y-5" data-testid="admin-media-library">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-900">Media Library</h2>
+          <p className="mt-1 text-sm text-slate-500">সাইটের ছবি আপলোড, খুঁজে বের করা, URL কপি ও মুছে ফেলার জায়গা।</p>
+        </div>
+        <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-slate-600">Upload image (PNG / JPG / WEBP, max 5 MB)</label>
+            <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void upload(event.target.files?.[0])} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-orange-700" />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-slate-600">Save to folder</label>
+            <select value={folder} onChange={(event) => setFolder(event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800">
+              {folders.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 text-sm font-bold text-white hover:bg-orange-500 disabled:opacity-50">
+            <UploadCloud className="h-4 w-4" /> {uploading ? 'Uploading…' : 'Choose & Upload'}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">ছবি সার্ভারের uploads ফোল্ডারে থাকবে এবং Media Library-তে তালিকাভুক্ত হবে।</p>
+      </div>
+
+      {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{message}</p>}
+      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-bold text-slate-700">{assets.length}টি সংরক্ষিত ছবি</p>
+        <select aria-label="Filter media folder" value={filter} onChange={(event) => setFilter(event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+          <option value="all">সব ফোল্ডার</option>
+          {folders.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+      </div>
+
+      {loading ? <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Media Library লোড হচ্ছে…</div> :
+        visible.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"><ImageIcon className="mx-auto mb-2 h-8 w-8 text-slate-400" /><p className="text-sm font-semibold text-slate-600">এই ফোল্ডারে কোনো ছবি নেই।</p></div> :
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((asset) => (
+            <article key={asset.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="aspect-[16/9] bg-slate-100">
+                <img src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" />
+              </div>
+              <div className="space-y-2 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-800" title={asset.name}>{asset.name}</p><p className="text-[11px] text-slate-500">{asset.folder} · {new Date(asset.addedAtIso).toLocaleDateString()}</p></div>
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">{asset.folder}</span>
+                </div>
+                <p className="truncate rounded-md bg-slate-50 px-2 py-1.5 font-mono text-[10px] text-slate-500" title={asset.url}>{asset.url}</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => void copyUrl(asset.url)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"><Copy className="h-3.5 w-3.5" /> Copy URL</button>
+                  <button type="button" onClick={() => void remove(asset)} disabled={busyId === asset.id} aria-label={`Delete ${asset.name}`} className="inline-flex items-center justify-center rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>}
+    </section>
+  );
+}
