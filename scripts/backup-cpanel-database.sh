@@ -19,8 +19,13 @@ if [ -d "$NODE_VENV_ROOT" ]; then
   # cPanel may expose activate as a symlink; do not require -type f.
   NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 3 -maxdepth 3 -name activate -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
   if [ -n "$NODE_ACTIVATE" ] && [ -r "$NODE_ACTIVATE" ]; then
+    # cPanel's generated activation script may reference optional variables
+    # that are unset in a strict non-interactive shell. Temporarily disable
+    # nounset only while sourcing the vendor script, then restore strict mode.
     # shellcheck disable=SC1090
+    set +u
     . "$NODE_ACTIVATE"
+    set -u
   else
     echo "No readable cPanel Node activation script found under $NODE_VENV_ROOT." >&2
     find "$NODE_VENV_ROOT" -maxdepth 5 -name activate -print >&2 2>/dev/null || true
