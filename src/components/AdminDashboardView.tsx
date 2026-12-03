@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Award,
+  Image as ImageIcon,
   BarChart3,
   BookOpen,
   Building2,
@@ -60,6 +61,7 @@ import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
+import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -96,6 +98,7 @@ type AdminTab =
   | 'branches'
   | 'certificates'
   | 'cms'
+  | 'media'
   | 'colors'
   | 'updates';
 
@@ -337,6 +340,7 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
       items: [
         { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
+        { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
       ],
@@ -405,7 +409,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'cms' || activeTab === 'colors' ? (
+      {activeTab === 'media' ? (
+        <AdminMediaLibraryTab />
+      ) : activeTab === 'cms' || activeTab === 'colors' ? (
         <AdminWebsiteCmsTab
           draft={cmsDraft}
           setDraft={setCmsDraft}
