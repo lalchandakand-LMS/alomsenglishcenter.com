@@ -145,18 +145,26 @@ export function Navbar({
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
   const primaryNavItems: Array<{ id: AppView; label: string }> = [
-    { id: 'teacher', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Teachers' },
     { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
     { id: 'live-classes', label: t.nav.liveClasses },
     { id: 'verify-cert', label: t.nav.verifyCert },
-    { id: 'my-learning', label: t.nav.myLearning },
   ];
 
-  const portalNavItems: Array<{ id: AppView; label: string }> = [
-    { id: 'guardian', label: t.nav.guardian },
-    { id: 'branch-manager', label: t.nav.branchManager },
-    ...(isAdmin ? [{ id: 'admin' as AppView, label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' }] : []),
-  ];
+  // Only show a portal shortcut to the matching signed-in role.
+  // Admins retain their single Admin Console entry; public visitors see no private panels.
+  const portalNavItems: Array<{ id: AppView; label: string }> = !user
+    ? []
+    : isAdmin
+      ? [{ id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' }]
+      : user.role === 'student'
+        ? [{ id: 'my-learning', label: lang === 'bn' ? 'শিক্ষার্থী প্যানেল' : 'Student Panel' }]
+        : user.role === 'guardian'
+          ? [{ id: 'guardian', label: lang === 'bn' ? 'অভিভাবক প্যানেল' : 'Guardian Panel' }]
+          : user.role === 'branch_manager'
+            ? [{ id: 'branch-manager', label: lang === 'bn' ? 'ব্রাঞ্চ প্যানেল' : 'Branch Panel' }]
+            : user.role === 'teacher'
+              ? [{ id: 'teacher', label: lang === 'bn' ? 'শিক্ষক প্যানেল' : 'Teacher Panel' }]
+              : [];
 
   const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
     ...classLandingItems,
