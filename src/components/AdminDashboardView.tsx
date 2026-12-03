@@ -666,24 +666,24 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-orange-300/25 bg-gradient-to-br from-[#17100B] via-[#3A1D0B] to-[#10131D] p-6 sm:p-8 shadow-2xl shadow-orange-950/30">
-          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-orange-400/15 blur-3xl" />
+        <section className="relative isolate overflow-hidden rounded-3xl border border-blue-200/30 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] p-6 sm:p-8 shadow-2xl shadow-blue-950/25">
+          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-300/20 blur-3xl" />
           <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="relative z-10 max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
+              <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/30 bg-cyan-200/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-100">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
                 Alom's English Center · LMS
               </p>
               <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
-                <span className="mt-1 block text-amber-300">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
+                <span className="mt-1 block text-[#FFE16B]">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-orange-50/85 sm:text-sm">
+              <p className="mt-3 max-w-xl text-xs leading-6 text-blue-50/90 sm:text-sm">
                 {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onSelectTab('courses')} className="rounded-xl bg-gradient-to-r from-[#FFB02E] to-[#F97316] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/30">
+                <button type="button" onClick={() => onSelectTab('courses')} className="rounded-xl bg-gradient-to-r from-[#FFD83D] to-[#FF9E00] px-4 py-2.5 text-xs font-extrabold text-[#14234B] shadow-lg shadow-blue-950/30">
                   {lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}
                 </button>
                 <button type="button" onClick={() => onSelectTab('users')} className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">
@@ -702,7 +702,7 @@ function AdminOperationsPanels({
                 className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-200/20 sm:max-h-64 lg:max-h-60"
                 loading="eager"
               />
-              <p className="absolute -bottom-3 right-3 rounded-xl border border-amber-200/30 bg-[#071B38]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-cyan-100/30 bg-[#071B58]/90 px-4 py-2 text-xs font-bold italic text-cyan-100 shadow-xl">
                 {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
               </p>
             </div>
@@ -712,10 +712,10 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
           {statCards.map((card, index) => {
             const cardTones = [
-              'from-[#F97316] via-[#EA580C] to-[#7C2D12]',
-              'from-[#D97706] via-[#B45309] to-[#78350F]',
-              'from-[#C2410C] via-[#9A3412] to-[#431407]',
-              'from-[#F97316] via-[#EA580C] to-[#7C2D12]',
+              'from-[#168DFF] via-[#246BFF] to-[#1545C0]',
+              'from-[#12B981] via-[#059669] to-[#047857]',
+              'from-[#9B4DFF] via-[#7C3AED] to-[#5B21B6]',
+              'from-[#FFB21C] via-[#F28A00] to-[#D96500]',
             ];
             const featured = index < 4;
             return (
@@ -743,7 +743,7 @@ function AdminOperationsPanels({
                 <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
                 <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
               </div>
-              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-400 hover:text-orange-300">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
             </div>
             {recentEnrollments.length === 0 ? (
               <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
