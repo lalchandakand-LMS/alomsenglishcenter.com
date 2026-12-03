@@ -210,11 +210,10 @@ async function baselineLegacySchema(db: DatabaseAdapter): Promise<boolean> {
   for (const table of coreTables) {
     if (!(await tableExists(db, table))) return false;
   }
+  // These three lesson fields are additive compatibility columns created below.
+  // They may be absent on an older installation while the rest of its schema is valid.
   const requiredColumns: Array<[string, string]> = [
     ['courses', 'instructor_id'],
-    ['lessons', 'attachment_url'],
-    ['lessons', 'thumbnail_url'],
-    ['lessons', 'is_published'],
     ['live_classes', 'instructor_id'],
     ['users', 'avatar_url'],
   ];
