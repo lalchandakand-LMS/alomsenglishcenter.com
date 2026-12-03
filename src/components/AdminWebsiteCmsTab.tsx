@@ -638,6 +638,7 @@ export function AdminWebsiteCmsTab({
               <button type="button" aria-label="Delete custom section" onClick={() => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) }))} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {([["titleBn","Heading (Bangla)"],["titleEn","Heading (English)"],["descriptionBn","Description (Bangla)"],["descriptionEn","Description (English)"]] as const).map(([field,label]) => <label key={field} className="block text-xs font-semibold space-y-1"><span>{label}</span><input value={section[field] || ""} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, [field]: e.target.value } : item) }))} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>)}
               <div className="md:col-span-2"><ImagePickerField label="Section Image" value={section.imageUrl || ""} onChange={url => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, imageUrl: url } : item) }))} isDark={isDark} folder="banners" /></div>
