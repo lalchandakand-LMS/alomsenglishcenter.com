@@ -533,6 +533,9 @@ export function AdminWebsiteCmsTab({
                 if (sectionItems.some(([id]) => id === key) && !currentOrder.includes(key)) currentOrder.push(key);
               });
               sectionItems.forEach(([key]) => { if (!currentOrder.includes(key)) currentOrder.push(key); });
+              const applySectionOrder = (next: string[]) => {
+                setDraft((prev) => ({ ...prev, homeSectionOrder: next }));
+              };
               const reorderSections = (targetId: string) => {
                 if (!homeSectionDragId || homeSectionDragId === targetId) return;
                 const next = [...currentOrder];
@@ -541,8 +544,16 @@ export function AdminWebsiteCmsTab({
                 if (from < 0 || to < 0) return;
                 const [moved] = next.splice(from, 1);
                 next.splice(to, 0, moved);
-                setDraft((prev) => ({ ...prev, homeSectionOrder: next }));
+                applySectionOrder(next);
                 setHomeSectionDragId(null);
+              };
+              const moveSection = (key: string, direction: -1 | 1) => {
+                const from = currentOrder.indexOf(key);
+                const to = from + direction;
+                if (from < 0 || to < 0 || to >= currentOrder.length) return;
+                const next = [...currentOrder];
+                [next[from], next[to]] = [next[to], next[from]];
+                applySectionOrder(next);
               };
               return (
                 <div className="space-y-2">
@@ -552,11 +563,23 @@ export function AdminWebsiteCmsTab({
                       onDragOver={(event) => { if (homeSectionDragId) event.preventDefault(); }}
                       onDrop={(event) => { event.preventDefault(); reorderSections(key); }}
                       onDragEnd={() => setHomeSectionDragId(null)}
-                      className={`flex items-center gap-3 rounded-xl border p-3 ${subPanelCls} cursor-grab active:cursor-grabbing ${homeSectionDragId === key ? 'opacity-50' : ''}`}>
-                      <GripVertical className="w-4 h-4 text-slate-400" />
+                      className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${subPanelCls} cursor-grab active:cursor-grabbing ${homeSectionDragId === key ? 'opacity-50' : ''}`}>
+                      <GripVertical className="w-4 h-4 text-slate-400 hidden sm:block" aria-hidden="true" />
                       <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center">{index + 1}</span>
-                      <span className="text-sm font-semibold">{sectionItems.find(([id]) => id === key)?.[1] || key}</span>
-                      <span className="ml-auto text-[10px] text-slate-400">Drag to move</span>
+                      <span className="text-sm font-semibold flex-1 min-w-0">{sectionItems.find(([id]) => id === key)?.[1] || key}</span>
+                      <div className="ml-auto flex items-center gap-1">
+                        <button type="button" onClick={() => moveSection(key, -1)} disabled={index === 0}
+                          aria-label={`Move ${key} section up`} title="Move up"
+                          className="p-2 rounded-lg border border-white/10 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed">
+                          <ArrowUp className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => moveSection(key, 1)} disabled={index === currentOrder.length - 1}
+                          aria-label={`Move ${key} section down`} title="Move down"
+                          className="p-2 rounded-lg border border-white/10 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed">
+                          <ArrowDown className="w-4 h-4" />
+                        </button>
+                        <span className="hidden sm:inline text-[10px] text-slate-400 ml-1">Drag to move</span>
+                      </div>
                     </div>
                   ))}
                 </div>
