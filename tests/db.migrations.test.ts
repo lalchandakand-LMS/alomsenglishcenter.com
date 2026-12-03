@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createDatabaseAdapter, runMigrations, type DatabaseAdapter } from '../server/db/adapter.js';
+
+test('schema migrations are recorded once and do not replay legacy data updates', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const first = await db.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.deepEqual(
+      first.map((row) => row.migration_id),
+      [
+        '001_initial.sql',
+        '002_attendance_dedup_keys.sql',
+        '003_assign_seed_courses_to_teacher.sql',
+        '004_security_and_completeness.sql',
+      ]
+    );
+
+    await db.run(
+      `INSERT INTO courses (
+        id, title, subtitle, category, level, instructor_name, instructor_id,
+        price_bdt, lesson_count, syllabus_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['migration-test-course', 'Migration Test', '', 'test', 'beginner', 'Alomgir Hossain', '', 0, 0, '[]', 'now', 'now']
+    );
+    await db.run(
+      `INSERT INTO live_classes (
+        id, title, instructor_name, track, scheduled_at_label, scheduled_iso,
+        meeting_link, created_at, instructor_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['migration-test-live', 'Migration Test Live', 'Alomgir Hossain', 'test', 'today', '2026-12-03', '', 'now', '']
+    );
+
+    await runMigrations(db);
+    const course = await db.get<{ instructor_id: string }>(
+      'SELECT instructor_id FROM courses WHERE id = ?',
+      ['migration-test-course']
+    );
+    const liveClass = await db.get<{ instructor_id: string }>(
+      'SELECT instructor_id FROM live_classes WHERE id = ?',
+      ['migration-test-live']
+    );
+    assert.equal(course?.instructor_id, '');
+    assert.equal(liveClass?.instructor_id, '');
+
+    const second = await db.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.deepEqual(second, first);
+  } finally {
+    await db.close();
+  }
+});
+
+test('each database adapter receives its own migration run', async () => {
+  const first = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  const second = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(first);
+    await runMigrations(second);
+    const [a, b] = await Promise.all([
+      first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
+      second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
+    ]);
+    assert.equal(Number(a?.count), 4);
+    assert.equal(Number(b?.count), 4);
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});
