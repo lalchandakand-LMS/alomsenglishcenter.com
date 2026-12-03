@@ -29,7 +29,7 @@
   }
 
   :lang(bn) {
-    font-family: "Noto Sans Bengali", "Anek Bangla", "Hind Siliguri", sans-serif;
+    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
     letter-spacing: 0;
   }
 
@@ -38,7 +38,7 @@
   :lang(bn) h3,
   :lang(bn) h4,
   :lang(bn) .font-display {
-    font-family: "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif;
+    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
     letter-spacing: -0.01em;
     line-height: 1.35;
   }
