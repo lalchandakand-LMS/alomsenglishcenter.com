@@ -402,6 +402,8 @@ export function AdminDashboardView({
           searchQuery={searchQuery}
           users={users}
           courses={courses}
+          liveClasses={liveClasses}
+          attendance={attendance}
           coupons={coupons}
           payments={payments}
           enrollments={enrollments}
@@ -428,6 +430,8 @@ function AdminOperationsPanels({
   searchQuery,
   users,
   courses,
+  liveClasses,
+  attendance,
   coupons,
   payments,
   enrollments,
@@ -445,6 +449,8 @@ function AdminOperationsPanels({
   searchQuery: string;
   users: UserProfile[];
   courses: Course[];
+  liveClasses: LiveClass[];
+  attendance: AttendanceRecord[];
   coupons: Coupon[];
   payments: PaymentTransaction[];
   enrollments: Enrollment[];
