@@ -110,7 +110,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
       ['legacy-lesson']
     );
     assert.equal(lesson?.title, 'Existing lesson');
-    assert.equal(lesson?.attachment_url, null);
+    assert.equal(lesson?.attachment_url, '');
     assert.equal(lesson?.thumbnail_url, '');
     assert.equal(Number(lesson?.is_published), 1);
 
