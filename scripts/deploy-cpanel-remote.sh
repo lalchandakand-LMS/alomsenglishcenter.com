@@ -128,7 +128,7 @@ touch tmp/restart.txt
 HEALTH_OK=0
 for attempt in $(seq 1 18); do
   if curl --connect-timeout 5 --max-time 15 -fsS "${HEALTH_URL%/}/api/health" -o "$PARENT_DIR/.aec-health-$STAMP.json"; then
-    if node -e 'const fs=require("node:fs"); const h=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.exit(h.ok===true && h.version==="3.0.0" && h.dbClient==="mysql" ? 0 : 1)' "$PARENT_DIR/.aec-health-$STAMP.json"; then
+    if node -e 'const fs=require("node:fs"); const h=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.exit(h.ok===true && h.buildVersion==="3.0.0" && h.dbClient==="mysql" ? 0 : 1)' "$PARENT_DIR/.aec-health-$STAMP.json"; then
       HEALTH_OK=1
       rm -f "$PARENT_DIR/.aec-health-$STAMP.json"
       break
