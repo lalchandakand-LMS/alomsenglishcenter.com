@@ -172,82 +172,159 @@ export function setDbForTesting(db: DatabaseAdapter | null): void {
   activeDb = db;
 }
 
-export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void> {
-  const subDir = db.client === 'mysql' ? 'mysql' : 'sqlite';
-  const candidates = [
-    path.join(ENV.projectRoot, 'server', 'migrations', subDir),
-    path.join(ENV.projectRoot, 'migrations', subDir),
+let migrationRun: Promise<void> | null = null;
+
+async function tableExists(db: DatabaseAdapter, table: string): Promise<boolean> {
+  if (db.client === 'mysql') {
+    return Boolean(await db.get(
+      'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+      [table]
+    ));
+  }
+  return Boolean(await db.get(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [table]
+  ));
+}
+
+async function hasColumn(db: DatabaseAdapter, table: string, column: string): Promise<boolean> {
+  if (db.client === 'mysql') {
+    return Boolean(await db.get(
+      'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [table, column]
+    ));
+  }
+  const columns = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+  return columns.some((item) => item.name === column);
+}
+
+async function baselineLegacySchema(db: DatabaseAdapter): Promise<boolean> {
+  const coreTables = [
+    'users', 'branches', 'categories', 'courses', 'lessons', 'live_classes',
+    'coupons', 'enrollments', 'exams', 'exam_questions', 'exam_attempts',
+    'assignments', 'assignment_submissions', 'attendance_records',
+    'payment_transactions', 'certificates', 'guardian_reports',
+    'branch_managers', 'site_settings', 'system_secrets', 'system_backups',
+    'platform_releases', 'activity_logs', 'attendance_dedup_keys', 'live_class_bookings',
   ];
-  const migrationsDir = candidates.find((p) => fs.existsSync(p));
-  if (!migrationsDir) {
-    throw new Error(`Migrations folder missing for ${subDir}`);
+  for (const table of coreTables) {
+    if (!(await tableExists(db, table))) return false;
   }
-  const files = fs
-    .readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    await db.exec(sql);
+  const requiredColumns: Array<[string, string]> = [
+    ['courses', 'instructor_id'],
+    ['lessons', 'attachment_url'],
+    ['lessons', 'thumbnail_url'],
+    ['lessons', 'is_published'],
+    ['live_classes', 'instructor_id'],
+    ['users', 'avatar_url'],
+  ];
+  for (const [table, column] of requiredColumns) {
+    if (!(await hasColumn(db, table, column))) return false;
   }
+  return true;
+}
 
-  // Idempotently add lesson studio fields without replacing existing course content.
-  if (db.client === 'mysql') {
-    const lessonColumns = await db.all<{ COLUMN_NAME: string }>(
-      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'lessons'`
-    );
-    const existingLessonColumns = new Set(lessonColumns.map((column) => column.COLUMN_NAME));
-    if (!existingLessonColumns.has('attachment_url')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT NULL");
-    }
-    if (!existingLessonColumns.has('thumbnail_url')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url VARCHAR(512) DEFAULT ''");
-    }
-    if (!existingLessonColumns.has('is_published')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN is_published TINYINT(1) NOT NULL DEFAULT 1");
-    }
-  } else {
-    const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
-    const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
-    if (!existingLessonColumns.has('attachment_url')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT DEFAULT ''");
-    }
-    if (!existingLessonColumns.has('thumbnail_url')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url TEXT DEFAULT ''");
-    }
-    if (!existingLessonColumns.has('is_published')) {
-      await db.exec("ALTER TABLE lessons ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1");
-    }
-  }
+export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void> {
+  // Prevent duplicate migration execution inside a single Node.js process.
+  if (migrationRun) return migrationRun;
+  migrationRun = (async () => {
+    const subDir = db.client === 'mysql' ? 'mysql' : 'sqlite';
+    const candidates = [
+      path.join(ENV.projectRoot, 'server', 'migrations', subDir),
+      path.join(ENV.projectRoot, 'migrations', subDir),
+    ];
+    const migrationsDir = candidates.find((p) => fs.existsSync(p));
+    if (!migrationsDir) throw new Error(`Migrations folder missing for ${subDir}`);
 
-  // Idempotently ensure live_classes.instructor_id and users.avatar_url exist
-  if (db.client === 'mysql') {
-    const col = await db.get<{ COLUMN_NAME: string }>(
-      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'live_classes' AND COLUMN_NAME = 'instructor_id'`
-    );
-    if (!col) {
-      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id VARCHAR(64) DEFAULT ''");
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+        migration_id VARCHAR(191) PRIMARY KEY,
+        applied_at VARCHAR(64) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+        migration_id TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      )`);
     }
-    const avatarCol = await db.get<{ COLUMN_NAME: string }>(
-      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'`
-    );
-    if (!avatarCol) {
-      await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
+
+    const applied = await db.all<{ migration_id: string }>('SELECT migration_id FROM schema_migrations');
+    const appliedSet = new Set(applied.map((row) => row.migration_id));
+    const files = fs.readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort();
+
+    // Existing pre-ledger installations are baselined only when the complete known
+    // schema is present. Incomplete legacy databases fail closed rather than replaying
+    // potentially data-changing migrations without knowing their prior state.
+    if (appliedSet.size === 0 && (await tableExists(db, 'users'))) {
+      if (!(await baselineLegacySchema(db))) {
+        throw new Error(
+          'Legacy database schema is incomplete; automatic migration was stopped. Take a verified backup and review the missing tables/columns before upgrading.'
+        );
+      }
+      const now = new Date().toISOString();
+      for (const file of files) {
+        await db.run(
+          db.client === 'mysql'
+            ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
+            : 'INSERT OR IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)',
+          [file, now]
+        );
+        appliedSet.add(file);
+      }
     }
-  } else {
-    const cols = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
-    if (!cols.some((c) => c.name === 'instructor_id')) {
-      await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
+
+    for (const file of files) {
+      if (appliedSet.has(file)) continue;
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      await db.exec(sql);
+      await db.run(
+        db.client === 'mysql'
+          ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
+          : 'INSERT OR IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)',
+        [file, new Date().toISOString()]
+      );
+      appliedSet.add(file);
     }
-    const userCols = await db.all<{ name: string }>('PRAGMA table_info(users)');
-    if (!userCols.some((c) => c.name === 'avatar_url')) {
-      await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
+
+    // Additive compatibility columns for databases created before the migration ledger.
+    // These checks are idempotent and never replace existing course/lesson content.
+    if (db.client === 'mysql') {
+      const lessonColumns = await db.all<{ COLUMN_NAME: string }>(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'lessons'`
+      );
+      const existingLessonColumns = new Set(lessonColumns.map((column) => column.COLUMN_NAME));
+      if (!existingLessonColumns.has('attachment_url')) {
+        await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT NULL");
+      }
+      if (!existingLessonColumns.has('thumbnail_url')) {
+        await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url VARCHAR(512) DEFAULT ''");
+      }
+      if (!existingLessonColumns.has('is_published')) {
+        await db.exec("ALTER TABLE lessons ADD COLUMN is_published TINYINT(1) NOT NULL DEFAULT 1");
+      }
+      const instructorCol = await db.get(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'live_classes' AND COLUMN_NAME = 'instructor_id'"
+      );
+      if (!instructorCol) await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id VARCHAR(64) DEFAULT ''");
+      const avatarCol = await db.get(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'"
+      );
+      if (!avatarCol) await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
+    } else {
+      const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
+      const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
+      if (!existingLessonColumns.has('attachment_url')) await db.exec("ALTER TABLE lessons ADD COLUMN attachment_url TEXT DEFAULT ''");
+      if (!existingLessonColumns.has('thumbnail_url')) await db.exec("ALTER TABLE lessons ADD COLUMN thumbnail_url TEXT DEFAULT ''");
+      if (!existingLessonColumns.has('is_published')) await db.exec("ALTER TABLE lessons ADD COLUMN is_published INTEGER NOT NULL DEFAULT 1");
+      const liveColumns = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
+      if (!liveColumns.some((column) => column.name === 'instructor_id')) await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
+      const userColumns = await db.all<{ name: string }>('PRAGMA table_info(users)');
+      if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
-  }
-  await db.run(
-    "UPDATE live_classes SET instructor_id = 'demo-teacher-1001' WHERE instructor_name LIKE '%Alomgir%' AND (instructor_id IS NULL OR instructor_id = '')"
-  );
+  })().catch((error) => {
+    migrationRun = null;
+    throw error;
+  });
+  return migrationRun;
 }
