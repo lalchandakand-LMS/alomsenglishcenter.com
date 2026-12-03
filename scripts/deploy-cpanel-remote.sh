@@ -126,17 +126,44 @@ mkdir -p tmp
 touch tmp/restart.txt
 
 HEALTH_OK=0
+HEALTH_URL_CHECK="${HEALTH_URL%/}/api/health"
+HEALTH_FILE="$PARENT_DIR/.aec-health-$STAMP.json"
 for attempt in $(seq 1 18); do
-  if curl --connect-timeout 5 --max-time 15 -fsS "${HEALTH_URL%/}/api/health" -o "$PARENT_DIR/.aec-health-$STAMP.json"; then
-    if node -e 'const fs=require("node:fs"); const h=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.exit(h.ok===true && h.buildVersion==="3.0.0" && h.dbClient==="mysql" ? 0 : 1)' "$PARENT_DIR/.aec-health-$STAMP.json"; then
+  HTTP_STATUS="$(curl --connect-timeout 5 --max-time 15 -sS -o "$HEALTH_FILE" -w '%{http_code}' "$HEALTH_URL_CHECK" || true)"
+  if [ "$HTTP_STATUS" = "200" ]; then
+    if node -e '
+      const fs = require("node:fs");
+      let h;
+      try { h = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); }
+      catch { process.exit(2); }
+      if (h.ok === true && h.buildVersion === "3.0.0" && h.dbClient === "mysql") process.exit(0);
+      process.exit(1);
+    ' "$HEALTH_FILE"; then
       HEALTH_OK=1
-      rm -f "$PARENT_DIR/.aec-health-$STAMP.json"
+      rm -f "$HEALTH_FILE"
       break
+    else
+      echo "Health endpoint returned HTTP 200 but release validation did not pass (expected ok=true, buildVersion=3.0.0, dbClient=mysql)." >&2
+      node -e '
+        const fs = require("node:fs");
+        try {
+          const h = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          console.error("Observed health fields:", JSON.stringify({
+            ok: h.ok,
+            buildVersion: h.buildVersion,
+            dbClient: h.dbClient
+          }));
+        } catch {
+          console.error("Health endpoint body was not valid JSON.");
+        }
+      ' "$HEALTH_FILE" >&2 || true
     fi
+  else
+    echo "Health endpoint attempt $attempt returned HTTP ${HTTP_STATUS:-no-response}." >&2
   fi
   sleep 5
 done
-[ "$HEALTH_OK" -eq 1 ] || { echo "Production health check failed" >&2; false; }
+[ "$HEALTH_OK" -eq 1 ] || { echo "Production health check failed after 18 attempts: $HEALTH_URL_CHECK" >&2; false; }
 trap - ERR
 # Keep the previous application available for manual rollback until post-deploy smoke tests are approved.
 echo "Previous application retained for rollback at: $ROLLBACK_PATH"
