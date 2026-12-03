@@ -30,7 +30,7 @@ authRouter.post('/register', async (req, res) => {
     const rawBranch = (body.branchId || '').trim();
     const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
 
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' }); return;
     }
     if (displayName.length < 2 || displayName.length > 100) {
@@ -91,7 +91,7 @@ authRouter.post('/verify-email', async (req, res) => {
     const body = req.body as { email?: string; code?: string };
     const email = (body.email || '').trim().toLowerCase();
     const code = (body.code || '').trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
       res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
     }
     const rateKey = `verify-email:${req.ip || 'local'}:${email}`;
@@ -136,7 +136,7 @@ authRouter.post('/verify-email', async (req, res) => {
 authRouter.post('/resend-verification', async (req, res) => {
   try {
     const email = String((req.body as { email?: string }).email || '').trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Enter a valid email address.' }); return;
     }
     const rateKey = `resend-email:${req.ip || 'local'}:${email}`;
