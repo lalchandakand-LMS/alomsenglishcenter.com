@@ -1331,8 +1331,8 @@ function AdminOperationsPanels({
       const columns = ['Transaction ID', 'Student', 'Email', 'Course', 'Gateway', 'Amount BDT', 'Status', 'Created At', 'Verified At'];
       const rows = payments.map((payment) => [payment.txId, payment.studentName, payment.studentEmail, payment.courseTitle, payment.gateway, String(payment.amountBdt), payment.status, payment.createdAt, payment.verifiedAt]);
       const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-      const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\\r\\n');
-      const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+      const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
