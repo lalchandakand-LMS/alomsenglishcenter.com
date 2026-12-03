@@ -16,7 +16,7 @@ case "$APP_PATH" in */public_html|*/public_html/*) echo "Application must remain
 APP_NAME="$(basename "$APP_PATH")"
 NODE_VENV_ROOT="$HOME/nodevenv/$APP_NAME"
 if [ -d "$NODE_VENV_ROOT" ]; then
-  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 2 -maxdepth 2 -type f -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
+  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 3 -maxdepth 3 -type f -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
   if [ -n "$NODE_ACTIVATE" ]; then
     # shellcheck disable=SC1090
     . "$NODE_ACTIVATE"
