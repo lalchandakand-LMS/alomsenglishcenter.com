@@ -110,7 +110,7 @@ export function PortalWorkspaceShell({
 }: PortalWorkspaceShellProps) {
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('aec_portal_theme') !== 'light';
+      return role === 'admin' ? localStorage.getItem('aec_admin_theme') === 'dark' : localStorage.getItem('aec_portal_theme') !== 'light';
     } catch {
       return true;
     }
@@ -181,7 +181,7 @@ export function PortalWorkspaceShell({
     setIsDark((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('aec_portal_theme', next ? 'dark' : 'light');
+        localStorage.setItem(role === 'admin' ? 'aec_admin_theme' : 'aec_portal_theme', next ? 'dark' : 'light');
       } catch {
         // ignore storage
       }
@@ -202,23 +202,13 @@ export function PortalWorkspaceShell({
   const safeLogo = logoUrl && isSafeImageSrc(logoUrl) ? logoUrl : '/aec-logo.png';
   const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
 
-  const shellBg = isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900';
-  const sidebarBg = isDark
-    ? 'bg-[#070B18] border-r border-white/10'
-    : 'bg-white border-r border-slate-200';
-  const topbarBg = isDark
-    ? 'bg-[#070B18]/95 border-b border-white/10'
-    : 'bg-white/95 border-b border-slate-200';
-  const panelCls = isDark
-    ? 'bg-[#0A1124] border border-white/10 text-slate-100'
-    : 'bg-white border border-slate-200 text-slate-900 shadow-sm';
-  const subPanelCls = isDark
-    ? 'bg-[#0F172E] border border-white/10 text-slate-100'
-    : 'bg-slate-50 border border-slate-200 text-slate-900';
-  const inputCls = isDark
-    ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
-    : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
-  const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
+  const shellBg = role === 'admin' ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]') : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
+  const sidebarBg = role === 'admin' ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15' : 'bg-gradient-to-b from-[#071B58] via-[#101C68] to-[#080F3A] border-r border-blue-300/20') : (isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200');
+  const topbarBg = role === 'admin' ? (isDark ? 'bg-[#0B1A42]/95 border-b border-blue-300/15' : 'bg-gradient-to-r from-[#F7F8FF]/95 via-white/95 to-[#E7EEFF]/95 border-b border-blue-100') : (isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200');
+  const panelCls = role === 'admin' ? (isDark ? 'bg-[#0D1D43] border border-blue-300/15 text-slate-100 shadow-xl shadow-blue-950/20' : 'bg-white border border-[#DCE5FF] text-[#17264E] shadow-[0_8px_30px_rgba(48,76,150,0.10)]') : (isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm');
+  const subPanelCls = role === 'admin' ? (isDark ? 'bg-[#102653] border border-blue-300/15 text-slate-100' : 'bg-[#F5F8FF] border border-[#E1E9FF] text-[#1B2A52]') : (isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900');
+  const inputCls = role === 'admin' ? (isDark ? 'bg-[#091735] border border-blue-200/20 text-white placeholder:text-blue-100/50' : 'bg-white border border-[#CFDAF5] text-[#17264E] placeholder:text-slate-400 focus:border-blue-500') : (isDark ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400' : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400');
+  const mutedText = role === 'admin' ? (isDark ? 'text-blue-100/65' : 'text-[#6B7899]') : (isDark ? 'text-slate-400' : 'text-slate-600');
   const heroBannerCls = isDark
     ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white'
     : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
@@ -253,7 +243,7 @@ export function PortalWorkspaceShell({
         event.currentTarget.style.setProperty('--aec-pointer-y', `${event.clientY - bounds.top}px`);
       } : undefined}
     >
-      <aside className={`w-full lg:w-64 shrink-0 flex flex-col justify-between p-4 ${sidebarBg}`}>
+      <aside className={`w-full ${role === 'admin' ? 'lg:w-52 xl:w-56 lg:min-h-screen' : 'lg:w-64'} shrink-0 flex flex-col justify-between p-4 ${sidebarBg}`}>
         <div>
           <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
             <img
@@ -287,7 +277,7 @@ export function PortalWorkspaceShell({
                         onClick={() => onSelectTab(item.id)}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
-                            ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25'
+                            ? role === 'admin' ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25'
                             : isDark
                               ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                               : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
@@ -724,7 +714,7 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 space-y-6">
+        <main className={`flex-1 min-w-0 p-4 sm:p-6 space-y-6 ${role === 'admin' ? 'aec-admin-dashboard-main' : ''}`}>
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >
