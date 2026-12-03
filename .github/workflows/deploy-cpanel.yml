@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH"
-          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' bash -s" < scripts/backup-cpanel-database.sh)"
+          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" bash -s'" < scripts/backup-cpanel-database.sh)"
           DB_BACKUP_PATH="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
           DB_BACKUP_SHA256="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
           [[ "$DB_BACKUP_PATH" == /home/*/.aec-deploy-backups/*.sql.gz ]]
@@ -116,4 +116,4 @@ jobs:
           if [[ "$APP_PATH" != /home/* || "$APP_PATH" == */public_html* ]]; then echo "CPANEL_APP_PATH must be outside public_html"; exit 1; fi
           REMOTE_ZIP="/tmp/aec-lms-release-$RUN_ID.zip"
           scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$SSH_HOST:$REMOTE_ZIP"
-          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' ZIP_PATH='$REMOTE_ZIP' HEALTH_URL='$HEALTH_URL' DB_BACKUP_PATH='$DB_BACKUP_PATH' DB_BACKUP_SHA256='$DB_BACKUP_SHA256' bash -s" < scripts/deploy-cpanel-remote.sh
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" ZIP_PATH=\"$REMOTE_ZIP\" HEALTH_URL=\"$HEALTH_URL\" DB_BACKUP_PATH=\"$DB_BACKUP_PATH\" DB_BACKUP_SHA256=\"$DB_BACKUP_SHA256\" bash -s'" < scripts/deploy-cpanel-remote.sh
