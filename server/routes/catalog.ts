@@ -105,7 +105,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     );
 
     const lessonRows = await db.all<Record<string, unknown>>(
-      'SELECT id, course_id, title, module_title, order_index, duration_minutes, is_free_preview, video_url, quiz_json FROM lessons ORDER BY order_index ASC'
+      'SELECT id, course_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
     );
 
     const branchManagerRows = await db.all<Record<string, unknown>>(
@@ -225,7 +225,9 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
     }
 
     const rows = await db.all<Record<string, unknown>>(
-      'SELECT * FROM lessons WHERE course_id = ? ORDER BY order_index ASC',
+      isPrivileged
+        ? 'SELECT * FROM lessons WHERE course_id = ? ORDER BY order_index ASC'
+        : 'SELECT * FROM lessons WHERE course_id = ? AND is_published = 1 ORDER BY order_index ASC',
       [courseId]
     );
 
@@ -248,12 +250,15 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         title: String(r.title),
         moduleTitle: String(r.module_title || 'Module 1'),
         orderIndex: Number(r.order_index ?? 1),
-        type: hasQuiz ? 'quiz' : 'video',
+        type: hasQuiz ? 'quiz' : (String(r.video_url || '').trim() ? 'video' : 'reading'),
         durationMinutes: Number(r.duration_minutes ?? 10),
         isFreePreview: freePreview,
         videoUrl: canAccess ? String(r.video_url || '') : '',
         notesMarkdown: canAccess ? String(r.lecture_notes || '') : '',
         lectureNotes: canAccess ? String(r.lecture_notes || '') : '',
+        attachmentUrl: canAccess ? String(r.attachment_url || '') : '',
+        thumbnailUrl: String(r.thumbnail_url || ''),
+        published: Number(r.is_published ?? 1) === 1,
         quizQuestions: canAccess ? quizQuestions : [],
       };
     });

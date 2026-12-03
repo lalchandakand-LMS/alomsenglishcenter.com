@@ -367,7 +367,10 @@ portalsRouter.post(
         durationMinutes?: number;
         videoUrl?: string;
         notesMarkdown?: string;
+        attachmentUrl?: string;
+        thumbnailUrl?: string;
         isFreePreview?: boolean;
+        published?: boolean;
         quizQuestions?: Array<{
           id?: string;
           question?: string;
@@ -408,7 +411,7 @@ portalsRouter.post(
         : [];
 
       await db.run(
-        'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, attachment_url, thumbnail_url, is_free_preview, is_published, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           lessonId,
           courseId,
@@ -418,7 +421,10 @@ portalsRouter.post(
           Math.max(1, Number(body.durationMinutes ?? 15)),
           (body.videoUrl || '').trim(),
           (body.notesMarkdown || '').trim(),
+          (body.attachmentUrl || '').trim(),
+          (body.thumbnailUrl || '').trim(),
           body.isFreePreview ? 1 : 0,
+          body.published === false ? 0 : 1,
           JSON.stringify(cleanQuiz),
         ]
       );
@@ -457,7 +463,10 @@ portalsRouter.patch(
         durationMinutes?: number;
         videoUrl?: string;
         notesMarkdown?: string;
+        attachmentUrl?: string;
+        thumbnailUrl?: string;
         isFreePreview?: boolean;
+        published?: boolean;
         quizQuestions?: Array<{
           id?: string;
           question?: string;
@@ -489,14 +498,17 @@ portalsRouter.patch(
         : String(row.quiz_json || '[]');
 
       await db.run(
-        'UPDATE lessons SET title = ?, module_title = ?, duration_minutes = ?, video_url = ?, lecture_notes = ?, is_free_preview = ?, quiz_json = ? WHERE id = ?',
+        'UPDATE lessons SET title = ?, module_title = ?, duration_minutes = ?, video_url = ?, lecture_notes = ?, attachment_url = ?, thumbnail_url = ?, is_free_preview = ?, is_published = ?, quiz_json = ? WHERE id = ?',
         [
           title,
           (body.moduleTitle ?? String(row.module_title || 'Module 1')).trim(),
           Math.max(1, Number(body.durationMinutes ?? row.duration_minutes ?? 15)),
           (body.videoUrl ?? String(row.video_url || '')).trim(),
           (body.notesMarkdown ?? String(row.lecture_notes || '')).trim(),
+          (body.attachmentUrl ?? String(row.attachment_url || '')).trim(),
+          (body.thumbnailUrl ?? String(row.thumbnail_url || '')).trim(),
           body.isFreePreview === undefined ? Number(row.is_free_preview ?? 0) : body.isFreePreview ? 1 : 0,
+          body.published === undefined ? Number(row.is_published ?? 1) : body.published ? 1 : 0,
           quizJson,
           req.params.lessonId,
         ]
@@ -591,6 +603,51 @@ portalsRouter.delete(
       res.json({ deleted: req.params.lessonId, courseId: row.course_id });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete lesson.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/teacher/courses/:courseId/lessons/reorder',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = req.body as { lessonIds?: string[] };
+      if (!Array.isArray(body.lessonIds) || body.lessonIds.some((id) => typeof id !== 'string') ||
+          new Set(body.lessonIds).size !== body.lessonIds.length) {
+        res.status(400).json({ error: 'lessonIds must be a unique ordered list.' });
+        return;
+      }
+      const db = getDb();
+      const course = await db.get<{ instructor_id: string }>(
+        'SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0',
+        [req.params.courseId]
+      );
+      if (!course) { res.status(404).json({ error: 'Course not found.' }); return; }
+      if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+        res.status(403).json({ error: 'Teachers can only reorder lessons in assigned courses.' });
+        return;
+      }
+      const existing = await db.all<{ id: string }>(
+        'SELECT id FROM lessons WHERE course_id = ?',
+        [req.params.courseId]
+      );
+      const existingIds = new Set(existing.map((row) => String(row.id)));
+      if (body.lessonIds.length !== existingIds.size || body.lessonIds.some((id) => !existingIds.has(id))) {
+        res.status(400).json({ error: 'The ordered list must contain every lesson in this course exactly once.' });
+        return;
+      }
+      await db.transaction(async (tx) => {
+        for (const [index, lessonId] of body.lessonIds!.entries()) {
+          await tx.run(
+            'UPDATE lessons SET order_index = ? WHERE id = ? AND course_id = ?',
+            [index + 1, lessonId, req.params.courseId]
+          );
+        }
+      });
+      res.json({ courseId: req.params.courseId, lessonIds: body.lessonIds });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to reorder lessons.' });
     }
   }
 );

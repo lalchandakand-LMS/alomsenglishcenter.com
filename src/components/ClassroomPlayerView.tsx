@@ -647,6 +647,7 @@ export function ClassroomPlayerView({
                           ) : (
                             <div className="p-6 flex flex-col items-center justify-center">
                               <PlayCircle className="w-12 h-12 text-rose-500 mb-3" />
+                              {activeLesson.thumbnailUrl && <img src={activeLesson.thumbnailUrl} alt="" className="w-full max-h-52 object-cover rounded-lg mb-3" loading="lazy" />}
                               <p className="text-base font-bold">{activeLesson.title}</p>
                               <p className="mt-1 text-xs text-slate-400 font-mono tabular-nums">
                                 {lang === 'bn' ? 'ভিডিও লেসন' : 'Video Lesson'} · {activeLesson.durationLabel || '15:00'}
@@ -694,6 +695,12 @@ export function ClassroomPlayerView({
 
                       {activeLesson.notesMarkdown && (
                         <FormattedStudyNotes markdown={activeLesson.notesMarkdown} />
+                      )}
+                      {activeLesson.attachmentUrl && (
+                        <a href={activeLesson.attachmentUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-bold text-sky-800 hover:bg-sky-100">
+                          <FileText className="h-4 w-4" />
+                          {lang === 'bn' ? 'Lecture Notes / PDF ডাউনলোড করুন' : 'Open Lecture Notes / PDF'}
+                        </a>
                       )}
 
                       {activeLesson.type === 'quiz' && activeLesson.quizQuestions && (

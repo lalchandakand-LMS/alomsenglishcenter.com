@@ -256,7 +256,7 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
     }
 
     const courseLessons = await db.all<{ id: string }>(
-      'SELECT id FROM lessons WHERE course_id = ?',
+      'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1',
       [courseId]
     );
     const validLessonIds = new Set(courseLessons.map((lesson) => String(lesson.id)));
@@ -388,7 +388,7 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
 
     if (result.passed) {
       const courseLessons = await db.all<{ id: string }>(
-        'SELECT id FROM lessons WHERE course_id = ?',
+        'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1',
         [body.courseId]
       );
       const validIds = new Set(courseLessons.map((l) => String(l.id)));
