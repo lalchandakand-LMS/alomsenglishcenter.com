@@ -542,6 +542,17 @@ export interface MediaAssetItem {
   addedAtIso: string;
 }
 
+export interface CustomHomepageSection {
+  id: string;
+  titleBn: string;
+  titleEn: string;
+  descriptionBn: string;
+  descriptionEn: string;
+  imageUrl?: string;
+  backgroundColor: string;
+  active: boolean;
+  order: number;
+}
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -607,6 +618,8 @@ export interface SiteSettings {
   homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
   /** Admin-defined display order for the existing homepage sections. */
   homeSectionOrder?: string[];
+  /** Admin-created homepage sections rendered before the footer. */
+  customHomepageSections?: CustomHomepageSection[];
   sectionCopy?: {
     centerHeadingBn: string;
     centerHeadingEn: string;
