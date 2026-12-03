@@ -46,6 +46,22 @@ trap cleanup EXIT
 unzip -q "$ZIP_PATH" -d "$STAGE_DIR"
 RELEASE_DIR="$STAGE_DIR/aloms-english-center-lms"
 [ -f "$RELEASE_DIR/app.js" ] && [ -f "$RELEASE_DIR/package-lock.json" ] || { echo "Invalid release archive" >&2; exit 1; }
+# Install and build in the isolated release directory BEFORE touching the live app.
+# This deliberately creates a release-local node_modules directory; it never runs npm
+# against cPanel's existing nodevenv symlink or shared virtual-environment packages.
+cd "$RELEASE_DIR"
+npm ci --no-audit --no-fund
+[ -d "$RELEASE_DIR/node_modules" ] && [ ! -L "$RELEASE_DIR/node_modules" ] || {
+  echo "Release dependencies must be a real, isolated directory; refusing promotion" >&2
+  exit 1
+}
+npm run build
+npm prune --omit=dev --no-audit --no-fund
+[ -d "$RELEASE_DIR/node_modules" ] && [ ! -L "$RELEASE_DIR/node_modules" ] || {
+  echo "Release-local runtime dependencies are invalid" >&2
+  exit 1
+}
+
 cp -p "$APP_PATH/.env" "$RELEASE_DIR/.env"
 if [ -d "$APP_PATH/storage" ]; then
   rm -rf "$RELEASE_DIR/storage"
@@ -70,8 +86,6 @@ mv "$APP_PATH" "$ROLLBACK_PATH"
 APP_MOVED=1
 mv "$RELEASE_DIR" "$APP_PATH"
 cd "$APP_PATH"
-npm ci --no-audit --no-fund
-npm run build
 mkdir -p tmp
 touch tmp/restart.txt
 
