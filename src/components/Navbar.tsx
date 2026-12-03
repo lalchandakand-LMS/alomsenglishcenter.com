@@ -141,17 +141,20 @@ export function Navbar({
     { id: 'landing-free', labelBn: 'ফ্রি কোর্সসমূহ', labelEn: 'Free Courses' },
   ];
 
+  // Keep the most-used public destinations visible in the desktop header,
+  // matching the supplied AEC navigation reference. Role-specific workspaces
+  // remain grouped under Portals.
   const primaryNavItems: Array<{ id: AppView; label: string }> = [
+    { id: 'teacher', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Teachers' },
     { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
     { id: 'live-classes', label: t.nav.liveClasses },
+    { id: 'verify-cert', label: t.nav.verifyCert },
     { id: 'my-learning', label: t.nav.myLearning },
   ];
 
   const portalNavItems: Array<{ id: AppView; label: string }> = [
-    { id: 'teacher', label: t.nav.teacher },
     { id: 'guardian', label: t.nav.guardian },
     { id: 'branch-manager', label: t.nav.branchManager },
-    { id: 'verify-cert', label: t.nav.verifyCert },
     ...(isAdmin ? [{ id: 'admin' as AppView, label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' }] : []),
   ];
 
