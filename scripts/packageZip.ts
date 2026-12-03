@@ -29,6 +29,9 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
         for fname in files:
             if fname in skip_files:
                 continue
+            # Never bundle source/release archives inside the deployment package.
+            if fname.lower().endswith('.zip'):
+                continue
             if fname.startswith('.') and fname not in allow_hidden_files and not rel_root.startswith('.github'):
                 continue
             if fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm', '.sqlite-journal')):
@@ -36,7 +39,9 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
             if rel_root.startswith('storage') and ('backups' in rel_root or 'uploads' in rel_root):
                 continue
             full_path = os.path.join(root, fname)
-            arcname = os.path.join('aloms-english-center-lms', rel_root, fname) if rel_root != '.' else os.path.join('aloms-english-center-lms', fname)
+            # Put app files directly at the archive root so cPanel's Application Root
+            # contains app.js, install.sh, package.json, and the server/ directory.
+            arcname = os.path.join(rel_root, fname) if rel_root != '.' else fname
             zf.write(full_path, arcname)
 print(f"Packaged cleanly to {out_zip} ({os.path.getsize(out_zip)} bytes)")
 `;

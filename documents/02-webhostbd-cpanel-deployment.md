@@ -13,12 +13,13 @@ This guide deploys Alom's English Center LMS as a self-hosted Node.js applicatio
 
 ## 2. Obtain the release package and upload it outside the public document root
 
-1. Open this repository's GitHub Actions page and download the artifact named aloms-english-center-lms-cpanel from the latest successful LMS CI run. The ZIP is created only after lint, tests, build, and packaging succeed.
-2. In File Manager, create an application folder such as /home/CPANEL_USER/aloms-lms (outside public_html).
-2. Upload the release ZIP and extract it into that folder.
-3. Keep .env, storage/, source files, and node_modules/ outside public_html.
-4. Copy .env.example to .env and edit it. Set DB_CLIENT=mysql, the exact database credentials, the production URL, and two different randomly generated 64-character hexadecimal secrets.
-5. Do not put database passwords or signing secrets in GitHub or in a public web directory.
+1. Open this repository's GitHub Actions page and download the artifact named `aloms-english-center-lms-cpanel` from the latest successful LMS CI run. The workflow runs lint, tests, the production build, and ZIP packaging before uploading it.
+2. Extract the downloaded GitHub artifact wrapper on your computer. It contains the actual deployment file named `aloms-english-center-lms.zip`. Upload this inner deployment ZIP to cPanel; do not upload the wrapper ZIP.
+3. In File Manager, create an application folder such as `/home/CPANEL_USER/aloms-lms` (outside `public_html`), then extract the inner deployment ZIP directly into that folder.
+4. Confirm that `app.js`, `install.sh`, `package.json`, `server/`, and `src/` are directly inside the application folder. There must not be an extra `aloms-english-center-lms/` subfolder between the Application Root and these files.
+5. Keep `.env`, `storage/`, source files, and `node_modules/` outside `public_html`.
+6. Copy `.env.example` to `.env` and edit it. Set `DB_CLIENT=mysql`, the exact database credentials, the production URL, and two different randomly generated 64-character hexadecimal secrets.
+7. Do not put database passwords or signing secrets in GitHub or in a public web directory.
 
 Example secret generation (run twice; use a different result each time):
 
