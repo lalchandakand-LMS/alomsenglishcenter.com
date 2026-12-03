@@ -43,8 +43,18 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
-      - name: Create clean cPanel release ZIP
+      - name: Prepare runtime-only release dependencies
+        run: npm prune --omit=dev --no-audit --no-fund
+      - name: Create self-contained cPanel release ZIP
         run: npm run package:zip
+      - name: Validate self-contained cPanel release ZIP
+        run: |
+          set -euo pipefail
+          ZIP=release/aloms-english-center-lms.zip
+          unzip -t "$ZIP"
+          for required in app.js package.json dist/index.html dist-server/server/index.js node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
+            unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
+          done
       - name: Upload cPanel release package
         uses: actions/upload-artifact@v4
         with:
