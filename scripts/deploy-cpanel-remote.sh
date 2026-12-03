@@ -91,10 +91,12 @@ RELEASE_VERSION="$(node -p 'require(process.argv[1]).version' "$RELEASE_DIR/pack
   echo "Release ZIP is missing the prebuilt client or server output; refusing promotion" >&2
   exit 1
 }
-[ -x "$RELEASE_DIR/node_modules/.bin/tsx" ] || {
-  echo "Release ZIP is missing its runtime TypeScript loader; refusing promotion" >&2
-  exit 1
-}
+for dependency in express mysql2 dotenv; do
+  [ -f "$RELEASE_DIR/node_modules/$dependency/package.json" ] || {
+    echo "Release ZIP is missing required runtime dependency: $dependency" >&2
+    exit 1
+  }
+done
 
 cp -p "$APP_PATH/.env" "$RELEASE_DIR/.env"
 if [ -d "$APP_PATH/storage" ]; then
