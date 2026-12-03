@@ -63,7 +63,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       res.json({
         ok: true,
         platform: "Alom's English Center LMS",
+        // Preserve the persisted version for UI compatibility while exposing the
+        // actual running package version for deployment health checks.
         version,
+        buildVersion: PLATFORM_VERSION,
         dbClient: db.client,
       });
     } catch (err) {
