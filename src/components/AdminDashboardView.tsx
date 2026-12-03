@@ -6,6 +6,7 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
+  CalendarDays,
   CreditCard,
   Globe,
   GraduationCap,
@@ -80,6 +81,7 @@ type AdminTab =
   | 'analytics'
   | 'courses'
   | 'lessons'
+  | 'live-classes'
   | 'payments'
   | 'enrollments'
   | 'coupons'
@@ -297,6 +299,7 @@ export function AdminDashboardView({
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
         { id: 'courses', label: lang === 'bn' ? 'কোর্স ও ট্র্যাশ' : 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -606,6 +609,87 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'live-classes') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const scheduledIso = String(data.get('scheduledIso') || '');
+          try {
+            await apiClient.createLiveClass({
+              title: String(data.get('title') || '').trim(),
+              instructorName: String(data.get('instructorName') || '').trim(),
+              track: String(data.get('track') || '').trim(),
+              branchName: String(data.get('branchName') || '').trim(),
+              scheduledIso,
+              scheduledAtLabel: scheduledIso ? new Date(scheduledIso).toLocaleString() : '',
+              durationMinutes: Number(data.get('durationMinutes') || 60),
+              seatsTotal: Number(data.get('seatsTotal') || 30),
+              meetingLink: String(data.get('meetingLink') || '').trim(),
+            });
+            form.reset();
+            onNotify('Live class created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create live class.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div>
+            <h2 className="text-sm font-extrabold">Create Live Class</h2>
+            <p className={`text-[11px] mt-1 ${mutedText}`}>Schedule a session and publish its meeting link for enrolled learners.</p>
+          </div>
+          <label className="block text-xs font-semibold">Class title</label>
+          <input name="title" required maxLength={160} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input name="instructorName" placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="track" placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="branchName" placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="scheduledIso" type="datetime-local" aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="durationMinutes" type="number" min="10" max="600" defaultValue="60" aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue="30" aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+          </div>
+          <label className="block text-xs font-semibold">Meeting URL</label>
+          <input name="meetingLink" type="url" required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">Create Live Class</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold">Scheduled Live Classes ({liveClasses.filter((item) => !item.trashed).length})</h2>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Enable or disable published sessions. Refresh after changes to sync dashboard counts.</p>
+            </div>
+            <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
+          </div>
+          <div className="space-y-2">
+            {liveClasses.filter((item) => !item.trashed).map((item) => (
+              <div key={item.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">{item.title}</p>
+                  <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
+                  <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
+                </div>
+                <button type="button" onClick={async () => {
+                  try {
+                    await apiClient.toggleLiveClass(item.id);
+                    onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
+                    await onReload();
+                  } catch (error) {
+                    onNotify(error instanceof Error ? error.message : 'Unable to update live class.');
+                  }
+                }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${item.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>
+                  {item.active ? 'Published · Disable' : 'Disabled · Enable'}
+                </button>
+              </div>
+            ))}
+            {liveClasses.every((item) => item.trashed) && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No live classes have been scheduled yet.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'lessons') {
     return (
