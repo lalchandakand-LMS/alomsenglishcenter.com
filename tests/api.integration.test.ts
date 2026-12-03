@@ -5,6 +5,7 @@ import path from 'node:path';
 import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
+import { setVerificationMailerForTests } from '../server/services/emailVerification.js';
 import { createLmsApp } from '../server/index.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
@@ -12,6 +13,7 @@ const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).sl
 let db: DatabaseAdapter;
 let server: http.Server;
 let baseUrl = '';
+let latestVerificationCode = '';
 
 const uploadedFilenames: string[] = [];
 
@@ -48,6 +50,7 @@ async function apiJson<T = Record<string, unknown>>(
 before(async () => {
   db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
   setDbForTesting(db);
+  setVerificationMailerForTests(async (_email, code) => { latestVerificationCode = code; });
   const app = await createLmsApp({ db, serveFrontend: false });
   await new Promise<void>((resolve) => {
     server = app.listen(0, '127.0.0.1', () => {
@@ -68,6 +71,7 @@ after(async () => {
     await db.close();
   }
   setDbForTesting(null);
+  setVerificationMailerForTests(null);
   if (fs.existsSync(TEMP_DB)) {
     fs.unlinkSync(TEMP_DB);
   }
@@ -139,8 +143,9 @@ test('1a. API responses retain baseline clickjacking and MIME-sniffing protectio
 
 test('2. Student self-registration enforces student role and rejects privileged RBAC endpoints', async () => {
   const regRes = await apiJson<{
-    token: string;
-    user: { uid: string; role: string; email: string };
+    verificationRequired: boolean;
+    email: string;
+    message: string;
   }>('/api/auth/register', {
     method: 'POST',
     body: {
@@ -153,9 +158,28 @@ test('2. Student self-registration enforces student role and rejects privileged 
     },
   });
   assert.equal(regRes.status, 201);
-  assert.equal(regRes.data.user.role, 'student');
-  studentToken = regRes.data.token;
-  studentUid = regRes.data.user.uid;
+  assert.equal(regRes.data.verificationRequired, true);
+  assert.equal(regRes.data.email, 'nabila.student@example.com');
+  const loginBeforeVerification = await apiJson<{ verificationRequired: boolean }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(loginBeforeVerification.status, 403);
+  assert.equal(loginBeforeVerification.data.verificationRequired, true);
+
+  const verifyRes = await apiJson<{
+    verified: boolean;
+    token: string;
+    user: { uid: string; role: string; email: string };
+  }>('/api/auth/verify-email', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', code: latestVerificationCode },
+  });
+  assert.equal(verifyRes.status, 200);
+  assert.equal(verifyRes.data.verified, true);
+  assert.equal(verifyRes.data.user.role, 'student');
+  studentToken = verifyRes.data.token;
+  studentUid = verifyRes.data.user.uid;
 
   const branchChange = await apiJson<{ user: { branchId: string } }>('/api/auth/profile', {
     method: 'PATCH',
