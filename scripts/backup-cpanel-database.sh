@@ -24,7 +24,7 @@ fi
 
 PARENT_DIR="$(dirname "$APP_PATH")"
 BACKUP_DIR="$PARENT_DIR/.aec-deploy-backups"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 APP_NAME="$(basename "$APP_PATH")"
 BACKUP_FILE="$BACKUP_DIR/$APP_NAME-db-$STAMP.sql.gz"
 DUMP_TMP="$BACKUP_DIR/.$APP_NAME-db-$STAMP.sql.tmp"
