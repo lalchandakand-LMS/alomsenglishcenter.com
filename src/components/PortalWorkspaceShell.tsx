@@ -7,6 +7,7 @@ import {
   ChevronDown,
   GraduationCap,
   Maximize2,
+  Menu,
   Minimize2,
   Moon,
   Pencil,
@@ -116,6 +117,7 @@ export function PortalWorkspaceShell({
     }
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileName, setProfileName] = useState(user?.displayName || userDisplayName);
@@ -253,7 +255,18 @@ export function PortalWorkspaceShell({
         event.currentTarget.style.setProperty('--aec-pointer-y', `${event.clientY - bounds.top}px`);
       } : undefined}
     >
-      <aside className={`w-full lg:w-64 shrink-0 flex flex-col justify-between p-4 ${sidebarBg}`}>
+      {mobileNavOpen && (
+        <button
+          type="button"
+          aria-label={lang === 'bn' ? 'মেনু বন্ধ করুন' : 'Close menu'}
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-[2px] lg:hidden"
+        />
+      )}
+      <aside
+        id="portal-navigation"
+        className={`fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+      >
         <div>
           <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
             <img
@@ -269,6 +282,14 @@ export function PortalWorkspaceShell({
                 {roleBadgeLabel}
               </span>
             </div>
+            <button
+              type="button"
+              aria-label={lang === 'bn' ? 'মেনু বন্ধ করুন' : 'Close menu'}
+              onClick={() => setMobileNavOpen(false)}
+              className={`ml-auto p-2 rounded-lg lg:hidden ${isDark ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-100'}`}
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="space-y-4">
@@ -284,7 +305,10 @@ export function PortalWorkspaceShell({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => onSelectTab(item.id)}
+                        onClick={() => {
+                          onSelectTab(item.id);
+                          setMobileNavOpen(false);
+                        }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
                             ? 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25'
@@ -362,7 +386,17 @@ export function PortalWorkspaceShell({
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className={`sticky top-0 z-30 px-4 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
+        <header className={`sticky top-0 z-30 px-3 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
+          <button
+            type="button"
+            aria-label={lang === 'bn' ? 'মেনু খুলুন' : 'Open menu'}
+            aria-controls="portal-navigation"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen(true)}
+            className={`shrink-0 p-2 rounded-xl border lg:hidden ${isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'}`}
+          >
+            <Menu className="w-4 h-4" />
+          </button>
           <div className="relative flex-1 max-w-md">
             <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${mutedText}`} />
             <input
