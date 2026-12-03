@@ -21,6 +21,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.jpg';
 import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
@@ -655,9 +656,9 @@ function AdminOperationsPanels({
     const recentEnrollments = [...enrollments].slice(0, 6);
     const statCards = [
       { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analytics.draftCoursesCount}টি খসড়া` : `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analytics.draftCoursesCount}টি খসড়া` : `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analytics.activeEnrollments, hint: lang === 'bn' ? `${analytics.completedEnrollments}টি সম্পন্ন` : `${analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: paySummary.pendingCount, hint: formatLocalizedBdt(paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
@@ -665,33 +666,74 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className={`rounded-3xl p-6 sm:p-8 overflow-hidden relative ${panelCls}`}>
-          <div className="absolute -right-10 -top-16 w-56 h-56 rounded-full bg-orange-500/10 blur-3xl pointer-events-none" />
-          <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.22em] font-bold text-orange-400">Alom's English Center</p>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">{lang === 'bn' ? 'প্রশাসনিক ড্যাশবোর্ড' : 'Management Dashboard'}</h2>
-              <p className={`mt-2 text-sm ${mutedText}`}>{lang === 'bn' ? 'প্রতিষ্ঠানের শিক্ষার্থী, কোর্স, আয়, পেমেন্ট ও ক্লাসের সার্বিক চিত্র এক জায়গায়।' : 'Your institute at a glance — operations, learners, finance and classes.'}</p>
+        <section className="relative isolate overflow-hidden rounded-3xl border border-sky-300/20 bg-gradient-to-r from-[#082B55] via-[#123D70] to-[#071B38] p-6 sm:p-8 shadow-2xl shadow-sky-950/30">
+          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-amber-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-sky-400/10 blur-3xl" />
+          <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="relative z-10 max-w-2xl">
+              <p className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
+                Alom's English Center · LMS
+              </p>
+              <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
+                {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
+                <span className="mt-1 block text-amber-300">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
+              </h2>
+              <p className="mt-3 max-w-xl text-xs leading-6 text-sky-100/85 sm:text-sm">
+                {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => onSelectTab('courses')} className="rounded-xl bg-gradient-to-r from-[#FFB02E] to-[#F97316] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/30">
+                  {lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}
+                </button>
+                <button type="button" onClick={() => onSelectTab('users')} className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">
+                  {lang === 'bn' ? 'ব্যবহারকারী পরিচালনা' : 'Manage Users'}
+                </button>
+                <button type="button" onClick={() => onSelectTab('payments')} className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">
+                  {lang === 'bn' ? 'পেমেন্ট যাচাই করুন' : 'Review Payments'}
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => onSelectTab('courses')} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white text-xs font-extrabold shadow-lg shadow-orange-500/20">{lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}</button>
-              <button type="button" onClick={() => onSelectTab('users')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>{lang === 'bn' ? 'ব্যবহারকারী পরিচালনা' : 'Manage Users'}</button>
-              <button type="button" onClick={() => onSelectTab('payments')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>{lang === 'bn' ? 'পেমেন্ট যাচাই করুন' : 'Review Payments'}</button>
+            <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
+              <div className="absolute inset-x-8 bottom-0 h-8 rounded-full bg-black/40 blur-xl" />
+              <img
+                src={adminHeroArtwork}
+                alt={lang === 'bn' ? 'Alom’s English Center শিক্ষার পরিবেশ' : "Alom's English Center learning environment"}
+                className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-white/15 sm:max-h-64 lg:max-h-60"
+                loading="eager"
+              />
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-amber-200/30 bg-[#071B38]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
+                {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
+              </p>
             </div>
           </div>
         </section>
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="Institute statistics">
-          {statCards.map((card) => (
-            <div key={card.label} className={`rounded-2xl p-5 border border-white/10 ${panelCls}`}>
-              <div className="flex items-center justify-between gap-3">
-                <p className={`text-xs font-semibold ${mutedText}`}>{card.label}</p>
-                <span className={card.tone}>{card.icon}</span>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
+          {statCards.map((card, index) => {
+            const cardTones = [
+              'from-[#2563EB] via-[#1D4ED8] to-[#172554]',
+              'from-[#059669] via-[#047857] to-[#064E3B]',
+              'from-[#7C3AED] via-[#6D28D9] to-[#3B0764]',
+              'from-[#F97316] via-[#EA580C] to-[#7C2D12]',
+            ];
+            const featured = index < 4;
+            return (
+              <div
+                key={card.label}
+                className={`relative isolate overflow-hidden rounded-2xl border border-white/10 p-5 shadow-lg ${featured ? `bg-gradient-to-br ${cardTones[index]} text-white` : panelCls}`}
+              >
+                {featured && <div className="pointer-events-none absolute -bottom-10 -right-8 h-28 w-28 rounded-full border-[18px] border-white/10" />}
+                <div className="relative flex items-center justify-between gap-3">
+                  <p className={`text-xs font-semibold ${featured ? 'text-white/85' : mutedText}`}>{card.label}</p>
+                  <span className={featured ? 'text-white' : card.tone}>{card.icon}</span>
+                </div>
+                <p className={`relative mt-4 text-2xl font-black tabular-nums sm:text-3xl ${featured ? 'text-white' : card.tone}`}>{card.value}</p>
+                <p className={`relative mt-1 text-[11px] ${featured ? 'text-white/75' : mutedText}`}>{card.hint}</p>
+                {featured && <div className="relative mt-4 flex h-5 items-end gap-1 opacity-35" aria-hidden="true">{[8, 13, 10, 17, 12, 20, 15, 18, 11, 22, 16, 24].map((height, barIndex) => <span key={barIndex} className="w-1.5 rounded-t-full bg-white" style={{ height: `${height}px` }} />)}</div>}
               </div>
-              <p className={`mt-4 text-2xl sm:text-3xl font-black font-mono tabular-nums ${card.tone}`}>{card.value}</p>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>{card.hint}</p>
-            </div>
-          ))}
+            );
+          })}
         </section>
 
         <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
