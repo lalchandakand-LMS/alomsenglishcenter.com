@@ -80,28 +80,19 @@ RELEASE_VERSION="$(node -p 'require(process.argv[1]).version' "$RELEASE_DIR/pack
   echo "Expected release version 3.0.0; found $RELEASE_VERSION. Refusing deployment." >&2
   exit 1
 }
-# Install dependencies in a separate, fresh directory, then copy them into the
-# release. Some cPanel Node Selector setups expose node_modules as a symlink;
-# never let npm ci operate on that link or on the shared nodevenv packages.
-DEPS_DIR="$STAGE_DIR/.release-dependencies"
-mkdir -m 700 "$DEPS_DIR"
-cp "$RELEASE_DIR/package.json" "$RELEASE_DIR/package-lock.json" "$DEPS_DIR/"
-cd "$DEPS_DIR"
-npm ci --no-audit --no-fund
-[ -d "$DEPS_DIR/node_modules" ] && [ ! -L "$DEPS_DIR/node_modules" ] || {
-  echo "Isolated dependency installation did not create a real directory; refusing promotion" >&2
+# The CI artifact is a complete, prebuilt release with production-only dependencies.
+# Do not run npm on cPanel: Node Selector may redirect node_modules into its shared
+# virtual environment. Validate the bundled runtime and built outputs before promotion.
+[ -d "$RELEASE_DIR/node_modules" ] && [ ! -L "$RELEASE_DIR/node_modules" ] || {
+  echo "Release ZIP must contain a real, bundled node_modules directory; refusing promotion" >&2
   exit 1
 }
-cp -a "$DEPS_DIR/node_modules" "$RELEASE_DIR/node_modules"
-[ -d "$RELEASE_DIR/node_modules" ] && [ ! -L "$RELEASE_DIR/node_modules" ] || {
-  echo "Release dependencies must be a real, isolated directory; refusing promotion" >&2
+[ -f "$RELEASE_DIR/dist/index.html" ] && [ -f "$RELEASE_DIR/dist-server/server/index.js" ] || {
+  echo "Release ZIP is missing the prebuilt client or server output; refusing promotion" >&2
   exit 1
 }
-cd "$RELEASE_DIR"
-npm run build
-npm prune --omit=dev --no-audit --no-fund
-[ -d "$RELEASE_DIR/node_modules" ] && [ ! -L "$RELEASE_DIR/node_modules" ] || {
-  echo "Release-local runtime dependencies are invalid" >&2
+[ -x "$RELEASE_DIR/node_modules/.bin/tsx" ] || {
+  echo "Release ZIP is missing its runtime TypeScript loader; refusing promotion" >&2
   exit 1
 }
 
