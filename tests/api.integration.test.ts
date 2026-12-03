@@ -858,7 +858,7 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
 
 test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attempts', async () => {
   // Promote an isolated admin user so we can test 429 rate limiting without affecting primary super_admin
-  const regAdmin2 = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
+  const regAdmin2 = await apiJson<{ verificationRequired: boolean }>('/api/auth/register', {
     method: 'POST',
     body: {
       displayName: 'Second Admin',
@@ -866,7 +866,16 @@ test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attem
       password: 'AdminTwoPass!2026',
     },
   });
-  const secUid = regAdmin2.data.user.uid;
+  assert.equal(regAdmin2.status, 201);
+  assert.equal(regAdmin2.data.verificationRequired, true);
+  const adminVerification = await apiJson('/api/auth/verify-email', {
+    method: 'POST',
+    body: { email: 'sec.admin@alomsenglishcenter.com', code: latestVerificationCode },
+  });
+  assert.equal(adminVerification.status, 200);
+  const secUser = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', ['sec.admin@alomsenglishcenter.com']);
+  assert.ok(secUser?.uid);
+  const secUid = secUser!.uid;
 
   await apiJson(`/api/admin/users/${secUid}/role`, {
     method: 'PATCH',
@@ -927,11 +936,19 @@ test('9. Profile password guard, branch normalization, live-class booking capaci
   assert.equal(okProfile.data.user.branchId, 'camp-uttara');
 
   // Unassigned teacher cannot create exams for someone else's course (IDOR protection)
-  const rogueTeacher = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+  const rogueTeacher = await apiJson<{ verificationRequired: boolean }>('/api/auth/register', {
     method: 'POST',
     body: { displayName: 'Rogue Teacher', email: 'rogue.teacher@example.com', password: 'RoguePass!2026' },
   });
-  await apiJson(`/api/admin/users/${rogueTeacher.data.user.uid}/role`, {
+  assert.equal(rogueTeacher.status, 201);
+  const rogueVerification = await apiJson('/api/auth/verify-email', {
+    method: 'POST',
+    body: { email: 'rogue.teacher@example.com', code: latestVerificationCode },
+  });
+  assert.equal(rogueVerification.status, 200);
+  const rogueUser = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', ['rogue.teacher@example.com']);
+  assert.ok(rogueUser?.uid);
+  await apiJson(`/api/admin/users/${rogueUser!.uid}/role`, {
     method: 'PATCH',
     token: adminToken,
     pinToken: adminPinToken,
