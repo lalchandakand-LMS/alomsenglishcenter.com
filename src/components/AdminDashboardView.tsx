@@ -483,7 +483,7 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
-  tab: Exclude<AdminTab, 'cms' | 'colors' | 'updates'>;
+  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   users: UserProfile[];
