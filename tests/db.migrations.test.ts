@@ -72,3 +72,53 @@ test('each database adapter receives its own migration run', async () => {
     await second.close();
   }
 });
+
+
+test('legacy schema with missing additive lesson columns is repaired without replaying migrations', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    await db.run(
+      'INSERT INTO lessons (id, course_id, title) VALUES (?, ?, ?)',
+      ['legacy-lesson', 'legacy-course', 'Existing lesson']
+    );
+
+    // Simulate a pre-ledger production schema whose three additive lesson columns
+    // were never installed, while all core tables and other required columns exist.
+    await db.exec('DELETE FROM schema_migrations');
+    await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
+    await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
+    await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
+
+    // Use a fresh adapter identity to simulate a process restart; the migration
+    // runner intentionally memoizes each adapter's first execution.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const lesson = await legacyDb.get<{
+      title: string;
+      attachment_url: string | null;
+      thumbnail_url: string;
+      is_published: number;
+    }>(
+      'SELECT title, attachment_url, thumbnail_url, is_published FROM lessons WHERE id = ?',
+      ['legacy-lesson']
+    );
+    assert.equal(lesson?.title, 'Existing lesson');
+    assert.equal(lesson?.attachment_url, '');
+    assert.equal(lesson?.thumbnail_url, '');
+    assert.equal(Number(lesson?.is_published), 1);
+
+    const migrations = await legacyDb.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.equal(migrations.length, 4);
+  } finally {
+    await db.close();
+  }
+});
