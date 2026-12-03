@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Award,
+  Image as ImageIcon,
   BarChart3,
   BookOpen,
   Building2,
   CheckCircle2,
   CalendarDays,
+  ClipboardList,
   CreditCard,
   Globe,
   GraduationCap,
@@ -20,6 +22,7 @@ import {
   Trash2,
   UploadCloud,
   Users,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.jpg';
@@ -28,6 +31,8 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   ActivityLog,
   AppNotification,
+  Assignment,
+  AssignmentSubmission,
   AppView,
   AttendanceRecord,
   BranchManagerProfile,
@@ -37,6 +42,7 @@ import type {
   Course,
   CourseLevel,
   Enrollment,
+  Exam,
   GuardianReport,
   LiveClass,
   Lesson,
@@ -56,6 +62,7 @@ import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
+import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -82,13 +89,18 @@ type AdminTab =
   | 'courses'
   | 'lessons'
   | 'live-classes'
+  | 'exams'
+  | 'assignments'
+  | 'attendance'
   | 'payments'
+  | 'finance'
   | 'enrollments'
   | 'coupons'
   | 'users'
   | 'branches'
   | 'certificates'
   | 'cms'
+  | 'media'
   | 'colors'
   | 'updates';
 
@@ -120,6 +132,9 @@ export function AdminDashboardView({
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -144,6 +159,21 @@ export function AdminDashboardView({
       setUsers(ov.users);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
+      // Assignment data is a secondary admin workspace feed. A temporary failure here
+      // must not prevent core dashboard, finance, attendance, and CMS data from loading.
+      try {
+        const teachingOverview = await apiClient.getTeacherOverview();
+        setAssignments(teachingOverview.assignments);
+        setAssignmentSubmissions(teachingOverview.submissions);
+      } catch {
+        setAssignments([]);
+        setAssignmentSubmissions([]);
+        setFeedback('Admin records loaded, but assignment data could not be refreshed. Use Refresh to try again.');
+      }
+      const examGroups = await Promise.all(ov.courses.map(async (course) => {
+        try { return await apiClient.getCourseExams(course.id); } catch { return []; }
+      }));
+      setExams(examGroups.flat());
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
@@ -300,7 +330,11 @@ export function AdminDashboardView({
         { id: 'courses', label: lang === 'bn' ? 'কোর্স ও ট্র্যাশ' : 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
+        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
+        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
+        { id: 'attendance', label: lang === 'bn' ? 'শিক্ষার্থী উপস্থিতি' : 'Student Attendance', icon: <CheckCircle2 className="w-4 h-4" />, badge: attendance.length },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'finance', label: lang === 'bn' ? 'ফাইন্যান্স রিপোর্ট' : 'Finance Reports', icon: <Wallet className="w-4 h-4" /> },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
       ],
@@ -317,6 +351,7 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
       items: [
         { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
+        { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
       ],
@@ -385,7 +420,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'cms' || activeTab === 'colors' ? (
+      {activeTab === 'media' ? (
+        <AdminMediaLibraryTab />
+      ) : activeTab === 'cms' || activeTab === 'colors' ? (
         <AdminWebsiteCmsTab
           draft={cmsDraft}
           setDraft={setCmsDraft}
@@ -410,6 +447,9 @@ export function AdminDashboardView({
           users={users}
           courses={courses}
           liveClasses={liveClasses}
+          exams={exams}
+          assignments={assignments}
+          assignmentSubmissions={assignmentSubmissions}
           attendance={attendance}
           coupons={coupons}
           payments={payments}
@@ -438,6 +478,9 @@ function AdminOperationsPanels({
   users,
   courses,
   liveClasses,
+  exams,
+  assignments,
+  assignmentSubmissions,
   attendance,
   coupons,
   payments,
@@ -451,12 +494,15 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
-  tab: Exclude<AdminTab, 'cms' | 'colors' | 'updates'>;
+  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   users: UserProfile[];
   courses: Course[];
   liveClasses: LiveClass[];
+  exams: Exam[];
+  assignments: Assignment[];
+  assignmentSubmissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
   coupons: Coupon[];
   payments: PaymentTransaction[];
@@ -609,6 +655,179 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'attendance') {
+    const students = users.filter((item) => item.role === 'student' && item.active);
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const studentEmail = String(data.get('studentEmail') || '');
+          const courseId = String(data.get('courseId') || '');
+          const course = courses.find((item) => item.id === courseId);
+          if (!course) { onNotify('Please select a valid course.'); return; }
+          try {
+            await apiClient.recordAttendance({
+              studentEmail,
+              courseTitle: course.title,
+              sessionDate: String(data.get('sessionDate') || ''),
+              mode: String(data.get('mode') || 'online') as 'online' | 'offline',
+              status: String(data.get('status') || 'present') as 'present' | 'late' | 'absent',
+            });
+            onNotify('Attendance saved successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
+          }
+        }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
+          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
+          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
+          <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
+          {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No active student accounts are available.</p>}
+        </form>
+        <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{item.sessionDate}</td><td className="py-2 pr-3 capitalize">{item.mode}</td><td className="py-2 capitalize">{item.status}</td></tr>)}</tbody></table></div>
+          {attendance.length === 0 && <p className={`text-center py-6 text-xs ${mutedText}`}>No attendance records yet.</p>}
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'assignments') {
+    const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          try {
+            await apiClient.createAssignment({
+              courseId: String(data.get('courseId') || ''),
+              title: String(data.get('title') || '').trim(),
+              instructions: String(data.get('instructions') || '').trim(),
+              dueDate: String(data.get('dueDate') || '') || undefined,
+              maxMarks: Number(data.get('maxMarks') || 100),
+            });
+            form.reset();
+            onNotify('Assignment created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create assignment.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Create Assignment</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="instructions" required minLength={5} rows={4} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue="100" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Assignment</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Assignments ({assignments.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>{pendingSubmissions.length} submission(s) awaiting grading.</p></div>
+          <div className="space-y-2">
+            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div>)}
+            {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
+            {assignmentSubmissions.map((submission) => <form key={submission.id} onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { await apiClient.gradeSubmission(submission.id, Number(data.get('grade')), String(data.get('feedback') || '')); onNotify('Submission graded successfully.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to grade submission.'); } }} className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+              <div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-bold">{submission.assignmentTitle || 'Assignment'} · {submission.studentName || submission.studentEmail || 'Student'}</p><p className={`text-[11px] ${mutedText}`}>{submission.submittedAt} · {submission.status}</p></div>{submission.attachmentUrl && <a href={submission.attachmentUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View attachment</a>}</div>
+              <p className="text-xs whitespace-pre-wrap break-words">{submission.submissionText}</p>
+              <div className="grid grid-cols-[100px_1fr_auto] gap-2"><input name="grade" type="number" min="0" max={assignments.find((item) => item.id === submission.assignmentId)?.maxMarks || 100} defaultValue={submission.grade ?? ''} required placeholder="Marks" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><input name="feedback" defaultValue={submission.feedback || ''} placeholder="Teacher feedback" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><button type="submit" className="px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Save grade</button></div>
+            </form>)}
+            {assignmentSubmissions.length === 0 && <p className={`text-xs ${mutedText}`}>No student submissions yet.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'exams') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const courseId = String(data.get('courseId') || '');
+          const options = [0, 1, 2, 3].map((i) => String(data.get(`option${i}`) || '').trim());
+          try {
+            await apiClient.createExam({
+              courseId,
+              title: String(data.get('title') || '').trim(),
+              titleBn: String(data.get('titleBn') || '').trim(),
+              description: String(data.get('description') || '').trim(),
+              durationMinutes: Number(data.get('durationMinutes') || 30),
+              passMarkPercent: Number(data.get('passMarkPercent') || 40),
+              questions: [{
+                prompt: String(data.get('prompt') || '').trim(),
+                options,
+                correctIndex: Number(data.get('correctIndex') || 0),
+                marks: Number(data.get('marks') || 1),
+              }],
+            });
+            form.reset();
+            onNotify('Exam and first question created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create exam.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div>
+            <h2 className="text-sm font-extrabold">Create Exam</h2>
+            <p className={`text-[11px] mt-1 ${mutedText}`}>Create a course-linked exam with an initial multiple-choice question.</p>
+          </div>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} placeholder="Exam title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="description" rows={2} placeholder="Exam instructions / description" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Pass mark (%)<input name="passMarkPercent" type="number" min="0" max="100" defaultValue="40" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2">
+            <p className="text-xs font-bold">First MCQ Question</p>
+            <textarea name="prompt" required minLength={3} rows={2} placeholder="Write the question..." className={`w-full p-3 rounded-lg border ${inputCls}`} />
+            {[0,1,2,3].map((i) => <input key={i} name={`option${i}`} required placeholder={`Option ${String.fromCharCode(65+i)}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />)}
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`text-[11px] ${mutedText}`}>Correct answer<select name="correctIndex" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}>{[0,1,2,3].map(i=><option key={i} value={i}>Option {String.fromCharCode(65+i)}</option>)}</select></label>
+              <label className={`text-[11px] ${mutedText}`}>Marks<input name="marks" type="number" min="1" max="100" defaultValue="1" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            </div>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Exam</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div><h2 className="text-sm font-extrabold">Course Exams ({exams.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Exam status and question totals are loaded from saved course records.</p></div>
+            <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
+          </div>
+          <div className="space-y-2">
+            {exams.map((exam) => (
+              <div key={exam.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+                <div className="min-w-0"><p className="text-xs font-bold">{exam.title}</p><p className={`text-[11px] ${mutedText}`}>{courses.find((course) => course.id === exam.courseId)?.title || exam.courseId} · {exam.questionCount ?? exam.questions?.length ?? 0} questions · {exam.durationMinutes} min · Pass {exam.passMarkPercent}%</p></div>
+                <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+              </div>
+            ))}
+            {exams.length === 0 && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No course exams found. Select a course to create the first exam.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'live-classes') {
     return (
@@ -1107,6 +1326,48 @@ function AdminOperationsPanels({
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (tab === 'finance') {
+    const verified = payments.filter((payment) => payment.status === 'verified');
+    const pending = payments.filter((payment) => payment.status === 'pending');
+    const rejected = payments.filter((payment) => payment.status === 'rejected');
+    const verifiedTotal = verified.reduce((sum, payment) => sum + payment.amountBdt, 0);
+    const pendingTotal = pending.reduce((sum, payment) => sum + payment.amountBdt, 0);
+    const exportCsv = () => {
+      const columns = ['Transaction ID', 'Student', 'Email', 'Course', 'Gateway', 'Amount BDT', 'Status', 'Created At', 'Verified At'];
+      const rows = payments.map((payment) => [payment.txId, payment.studentName, payment.studentEmail, payment.courseTitle, payment.gateway, String(payment.amountBdt), payment.status, payment.createdAt, payment.verifiedAt]);
+      const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+      const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `aec-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+    const cards = [
+      { label: 'Verified Collections', value: formatLocalizedBdt(verifiedTotal, lang), count: `${verified.length} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
+      { label: 'Pending Collections', value: formatLocalizedBdt(pendingTotal, lang), count: `${pending.length} awaiting review`, tone: 'text-amber-600 bg-amber-50' },
+      { label: 'Rejected Payments', value: String(rejected.length), count: formatLocalizedBdt(rejected.reduce((sum, payment) => sum + payment.amountBdt, 0), lang), tone: 'text-rose-600 bg-rose-50' },
+      { label: 'Active Enrollments', value: String(enrollments.filter((item) => item.status === 'active' || item.status === 'completed').length), count: `${enrollments.length} total records`, tone: 'text-blue-600 bg-blue-50' },
+    ];
+    return (
+      <section className={`space-y-5 ${panelCls}`} data-testid="admin-finance-reports">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-lg font-extrabold">Finance Reports</h3><p className={`mt-1 text-xs ${mutedText}`}>Payment and enrollment totals calculated from recorded LMS transactions.</p></div>
+          <button type="button" onClick={exportCsv} disabled={payments.length === 0} className="rounded-xl bg-[#1CAB55] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">Export CSV</button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((card) => <article key={card.label} className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`}><p className="text-xs font-semibold text-slate-500">{card.label}</p><p className="mt-2 text-xl font-extrabold text-slate-900">{card.value}</p><p className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${card.tone}`}>{card.count}</p></article>)}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-100 px-4 py-3"><h4 className="text-sm font-extrabold text-slate-800">Recent Financial Transactions</h4></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Transaction','Student','Course','Gateway','Amount','Status','Date'].map((heading) => <th key={heading} className="px-4 py-3 font-bold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{[...payments].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12).map((payment) => <tr key={payment.id}><td className="px-4 py-3 font-mono text-slate-600">{payment.txId}</td><td className="px-4 py-3"><p className="font-bold text-slate-800">{payment.studentName}</p><p className="text-[10px] text-slate-500">{payment.studentEmail}</p></td><td className="px-4 py-3 text-slate-600">{payment.courseTitle}</td><td className="px-4 py-3 capitalize text-slate-600">{payment.gateway}</td><td className="px-4 py-3 font-bold text-slate-800">{formatLocalizedBdt(payment.amountBdt, lang)}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${payment.status === 'verified' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{payment.status}</span></td><td className="px-4 py-3 text-slate-500">{new Date(payment.createdAt).toLocaleDateString()}</td></tr>)}{payments.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">No payment transactions recorded yet.</td></tr>}</tbody></table></div>
+        </div>
+      </section>
     );
   }
 

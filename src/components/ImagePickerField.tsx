@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Image as ImageIcon, Trash2, Upload } from 'lucide-react';
+import { Image as ImageIcon, Library, Trash2, Upload, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { isSafeImageSrc } from '../utils/lmsLogic';
 
@@ -115,6 +115,23 @@ export function ImagePickerField({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryAssets, setLibraryAssets] = useState<Awaited<ReturnType<typeof apiClient.getMediaLibrary>>>([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+
+  const openLibrary = async () => {
+    setLibraryOpen(true);
+    setLibraryLoading(true);
+    setLibraryError(null);
+    try {
+      setLibraryAssets(await apiClient.getMediaLibrary());
+    } catch (err) {
+      setLibraryError(err instanceof Error ? err.message : 'Unable to load media library.');
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
 
   const labelCls = isDark
     ? 'block text-[11px] font-semibold text-slate-300 mb-1'
@@ -257,6 +274,14 @@ export function ImagePickerField({
             />
             <button
               type="button"
+              onClick={() => void openLibrary()}
+              className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${isDark ? 'border-white/15 text-slate-200 hover:border-orange-400' : 'border-slate-200 text-slate-700 hover:border-orange-500'}`}
+            >
+              <Library className="w-3.5 h-3.5" />
+              <span>Browse Library</span>
+            </button>
+            <button
+              type="button"
               disabled={processing}
               onClick={() => fileRef.current?.click()}
               className="h-9 px-3 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
@@ -283,6 +308,28 @@ export function ImagePickerField({
       </div>
 
       {uploadError && <p className="text-[11px] text-rose-400">{uploadError}</p>}
+      {libraryOpen && (
+        <div className="fixed inset-0 z-[120] bg-slate-950/80 p-3 sm:p-6 flex items-center justify-center" role="dialog" aria-modal="true" aria-label="Choose an image from Media Library">
+          <div className="w-full max-w-4xl max-h-[85vh] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl flex flex-col">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div><h3 className="font-extrabold text-base">Choose from Media Library</h3><p className="text-xs text-slate-500">Select an uploaded image to use here.</p></div>
+              <button type="button" onClick={() => setLibraryOpen(false)} aria-label="Close media library" className="p-2 rounded-lg hover:bg-slate-100"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-4 overflow-y-auto">
+              {libraryLoading ? <p className="text-sm text-slate-500 py-8 text-center">Loading media...</p> : libraryError ? <p role="alert" className="text-sm text-rose-600 py-8 text-center">{libraryError}</p> : libraryAssets.length === 0 ? <p className="text-sm text-slate-500 py-8 text-center">No uploaded images found. Upload an image first from Media Library.</p> : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {libraryAssets.map((asset) => (
+                    <button key={asset.id} type="button" onClick={() => { onChange(asset.url); setLibraryOpen(false); }} className="text-left rounded-xl border border-slate-200 overflow-hidden hover:border-orange-500 hover:ring-2 hover:ring-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                      <div className="aspect-[4/3] bg-slate-100"><img src={asset.url} alt={asset.name} loading="lazy" className="w-full h-full object-cover" /></div>
+                      <div className="p-2"><p className="text-xs font-semibold truncate">{asset.name}</p><p className="text-[10px] text-slate-500">{asset.folder}</p></div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
