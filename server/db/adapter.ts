@@ -329,6 +329,10 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
         "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'"
       );
       if (!avatarCol) await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
+      const verifiedCol = await db.get(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'email_verified'"
+      );
+      if (!verifiedCol) await db.exec('ALTER TABLE users ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 1');
     } else {
       const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
       const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
@@ -339,6 +343,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!liveColumns.some((column) => column.name === 'instructor_id')) await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
       const userColumns = await db.all<{ name: string }>('PRAGMA table_info(users)');
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
+      if (!userColumns.some((column) => column.name === 'email_verified')) await db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1');
     }
   })().catch((error) => {
     migrationRuns.delete(db);
