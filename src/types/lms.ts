@@ -605,6 +605,8 @@ export interface SiteSettings {
     adminContactEmail: string;
   };
   homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  /** Admin-defined display order for the existing homepage sections. */
+  homeSectionOrder?: string[];
   sectionCopy?: {
     centerHeadingBn: string;
     centerHeadingEn: string;
