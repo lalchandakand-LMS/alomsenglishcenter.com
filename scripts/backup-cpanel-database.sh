@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+: "${APP_PATH:?APP_PATH is required}"
+case "$APP_PATH" in /home/*) ;; *) echo "Unsafe APP_PATH" >&2; exit 1;; esac
+command -v realpath >/dev/null 2>&1 || { echo "Missing realpath" >&2; exit 1; }
+APP_PATH="$(realpath -e "$APP_PATH")"
+case "$APP_PATH" in /home/*) ;; *) echo "Resolved APP_PATH must remain under /home" >&2; exit 1;; esac
+case "$APP_PATH" in */public_html|*/public_html/*) echo "Application must remain outside public_html" >&2; exit 1;; esac
+[ -f "$APP_PATH/.env" ] || { echo "Production .env is missing" >&2; exit 1; }
+
+for bin in node gzip sha256sum; do
+  command -v "$bin" >/dev/null 2>&1 || { echo "Missing required command: $bin" >&2; exit 1; }
+done
+if command -v mysqldump >/dev/null 2>&1; then
+  DUMP_BIN="$(command -v mysqldump)"
+elif command -v mariadb-dump >/dev/null 2>&1; then
+  DUMP_BIN="$(command -v mariadb-dump)"
+else
+  echo "Neither mysqldump nor mariadb-dump is installed; refusing deployment without a database backup." >&2
+  exit 1
+fi
+
+PARENT_DIR="$(dirname "$APP_PATH")"
+BACKUP_DIR="$PARENT_DIR/.aec-deploy-backups"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+APP_NAME="$(basename "$APP_PATH")"
+BACKUP_FILE="$BACKUP_DIR/$APP_NAME-db-$STAMP.sql.gz"
+DUMP_TMP="$BACKUP_DIR/.$APP_NAME-db-$STAMP.sql.tmp"
+MYSQL_CNF="$BACKUP_DIR/.$APP_NAME-mysql-$STAMP.cnf"
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+cleanup() {
+  rm -f "$DUMP_TMP" "$MYSQL_CNF"
+}
+trap cleanup EXIT
+
+cd "$APP_PATH"
+DB_NAME="$(node --input-type=module - "$APP_PATH/.env" "$MYSQL_CNF" <<'NODE'
+import fs from 'node:fs';
+import dotenv from 'dotenv';
+
+const envPath = process.argv[2];
+const configPath = process.argv[3];
+const env = dotenv.parse(fs.readFileSync(envPath, 'utf8'));
+const client = String(env.DB_CLIENT || 'sqlite').toLowerCase();
+if (client !== 'mysql') {
+  throw new Error('Automatic production deployment requires DB_CLIENT=mysql; no database changes were made.');
+}
+const database = String(env.DB_NAME || '').trim();
+const host = String(env.DB_HOST || 'localhost').trim();
+const port = String(env.DB_PORT || '3306').trim();
+const user = String(env.DB_USER || '').trim();
+const password = String(env.DB_PASSWORD || '');
+if (!database || !/^[A-Za-z0-9_$-]+$/.test(database)) throw new Error('DB_NAME is missing or contains unsupported characters.');
+if (!host || /[\r\n]/.test(host)) throw new Error('DB_HOST is invalid.');
+if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('DB_PORT is invalid.');
+if (!user || /[\r\n]/.test(user)) throw new Error('DB_USER is missing or invalid.');
+if (!password) throw new Error('DB_PASSWORD is empty; refusing to create an unprotected database backup.');
+
+const quote = (value) => '"' + String(value)
+  .replace(/\\/g, '\\\\')
+  .replace(/"/g, '\\"')
+  .replace(/\r/g, '\\r')
+  .replace(/\n/g, '\\n') + '"';
+const content = [
+  '[client]',
+  'host=' + quote(host),
+  'port=' + port,
+  'user=' + quote(user),
+  'password=' + quote(password),
+  'default-character-set=utf8mb4',
+  ''
+].join('\n');
+fs.writeFileSync(configPath, content, { mode: 0o600, flag: 'wx' });
+fs.chmodSync(configPath, 0o600);
+process.stdout.write(database);
+NODE
+)"
+[ -n "$DB_NAME" ] || { echo "Could not read production database name." >&2; exit 1; }
+
+echo "Creating a consistent MySQL dump..." >&2
+"$DUMP_BIN" --defaults-extra-file="$MYSQL_CNF" --single-transaction --quick --hex-blob --default-character-set=utf8mb4 --databases "$DB_NAME" > "$DUMP_TMP"
+[ -s "$DUMP_TMP" ] || { echo "Database dump is empty." >&2; exit 1; }
+gzip -c "$DUMP_TMP" > "$BACKUP_FILE"
+gzip -t "$BACKUP_FILE"
+BACKUP_SHA256="$(sha256sum "$BACKUP_FILE" | awk '{print $1}')"
+[[ "$BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]] || { echo "Database backup checksum is invalid." >&2; exit 1; }
+chmod 600 "$BACKUP_FILE"
+rm -f "$DUMP_TMP" "$MYSQL_CNF"
+trap - EXIT
+
+echo "Database dump created and verified." >&2
+printf 'DATABASE_BACKUP_PATH=%s\n' "$BACKUP_FILE"
+printf 'DATABASE_BACKUP_SHA256=%s\n' "$BACKUP_SHA256"
