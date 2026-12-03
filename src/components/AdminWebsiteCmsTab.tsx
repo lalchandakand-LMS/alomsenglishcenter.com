@@ -511,6 +511,7 @@ export function AdminWebsiteCmsTab({
       )}
 
 
+      {cmsTab === 'homepage' && (
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
             <div>
               <h3 className="text-base font-extrabold">Homepage Section Content (Bangla & English)</h3>
@@ -567,6 +568,7 @@ export function AdminWebsiteCmsTab({
               </button>
             </div>
           </div>
+      )}
 
       {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
       {cmsTab === 'carousel' && (
