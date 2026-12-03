@@ -39,14 +39,6 @@ authRouter.post('/register', async (req, res) => {
     if (password.length < 8) {
       res.status(400).json({ error: 'Password must be at least 8 characters.' }); return;
     }
-    if (!process.env.NODE_ENV || process.env.NODE_ENV === 'production') {
-      // Delivery configuration is checked before creating a pending account.
-      if (!process.env.RESEND_API_KEY?.trim() || !process.env.EMAIL_FROM?.trim()) {
-        res.status(503).json({ error: 'Email verification is temporarily unavailable. Please contact the site administrator.' });
-        return;
-      }
-    }
-
     const db = getDb();
     const existing = await db.get<{ uid: string; email_verified?: number }>(
       'SELECT uid, email_verified FROM users WHERE email = ?', [email]
