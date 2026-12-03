@@ -107,8 +107,6 @@ jobs:
           APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
           HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
           RUN_ID: ${{ inputs.ci_run_id }}
-          DB_BACKUP_PATH: ${{ env.DB_BACKUP_PATH }}
-          DB_BACKUP_SHA256: ${{ env.DB_BACKUP_SHA256 }}
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
