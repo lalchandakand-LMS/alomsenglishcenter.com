@@ -90,9 +90,17 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
 
-    await runMigrations(db);
+    // Use a fresh adapter identity to simulate a process restart; the migration
+    // runner intentionally memoizes each adapter's first execution.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
 
-    const lesson = await db.get<{
+    const lesson = await legacyDb.get<{
       title: string;
       attachment_url: string | null;
       thumbnail_url: string;
@@ -106,7 +114,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     assert.equal(lesson?.thumbnail_url, '');
     assert.equal(Number(lesson?.is_published), 1);
 
-    const migrations = await db.all<{ migration_id: string }>(
+    const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
     assert.equal(migrations.length, 4);
