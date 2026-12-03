@@ -392,6 +392,26 @@ export default function App() {
     (activeView === 'guardian' && Boolean(user && (user.role === 'guardian' || isAdmin))) ||
     (activeView === 'admin' && isAdmin);
 
+
+  useEffect(() => {
+    if (!installerState.checked) return;
+    const allowedRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
+      'my-learning': ['student', 'admin'],
+      teacher: ['teacher', 'admin'],
+      'branch-manager': ['branch_manager', 'admin'],
+      guardian: ['guardian', 'admin'],
+      admin: ['admin'],
+    };
+    const requiredRoles = allowedRoles[activeView];
+    if (requiredRoles && (!user || !requiredRoles.includes(user.role))) {
+      setActiveView('home');
+      if (!user) {
+        setAuthModalMode('login');
+        setAuthModalOpen(true);
+      }
+    }
+  }, [activeView, installerState.checked, user]);
+
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse
     ? enrollments.find((e) => e.courseId === activeSelectedCourse.id)
