@@ -245,17 +245,17 @@ export default function App() {
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
       setSelectedCourse(courses[0]);
     }
-    // Keep the current workspace in the URL so browser refresh/back restores it.
+    // Persist only the Admin workspace; other views keep their existing URL behavior.
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
-      if (view === 'home') {
+      if (view === 'admin') {
+        nextUrl.searchParams.set('view', 'admin');
+        nextUrl.searchParams.delete('admin');
+        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+      } else if (view === 'home' && nextUrl.searchParams.get('view') === 'admin') {
         nextUrl.searchParams.delete('view');
-        nextUrl.searchParams.delete('admin');
-      } else {
-        nextUrl.searchParams.set('view', view);
-        nextUrl.searchParams.delete('admin');
+        window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
       }
-      window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
     }
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
