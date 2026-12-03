@@ -215,7 +215,7 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        setActiveView('admin');
+        handleNavigateView('admin');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -244,6 +244,18 @@ export default function App() {
   const handleNavigateView = (view: AppView) => {
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
       setSelectedCourse(courses[0]);
+    }
+    // Persist only the Admin workspace; other views keep their existing URL behavior.
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      if (view === 'admin') {
+        nextUrl.searchParams.set('view', 'admin');
+        nextUrl.searchParams.delete('admin');
+        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+      } else if (view === 'home' && nextUrl.searchParams.get('view') === 'admin') {
+        nextUrl.searchParams.delete('view');
+        window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
+      }
     }
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -15,11 +15,22 @@ import {
   isSafeExternalHttpUrl,
   isSafeImageSrc,
   isSafeNavigationUrl,
+  parseInitialAppRoute,
   reorderCarouselSlides,
   validateAnalyticsStack,
   validateCourseDraft,
 } from '../src/utils/lmsLogic.js';
 import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion } from '../src/types/lms.js';
+
+test('parseInitialAppRoute restores admin workspace after browser refresh', () => {
+  assert.deepEqual(parseInitialAppRoute('?view=admin', '/'), {
+    view: 'admin',
+    courseId: null,
+    isSecretAdmin: false,
+  });
+  assert.equal(parseInitialAppRoute('', '/').view, 'home');
+  assert.equal(parseInitialAppRoute('?view=live-classes', '/').view, 'live-classes');
+});
 
 test('calculateDiscountedPrice clamps bounds and computes exact savings', () => {
   assert.deepEqual(calculateDiscountedPrice(2450, 20), {
