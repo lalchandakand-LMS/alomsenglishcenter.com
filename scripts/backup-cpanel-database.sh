@@ -16,11 +16,19 @@ case "$APP_PATH" in */public_html|*/public_html/*) echo "Application must remain
 APP_NAME="$(basename "$APP_PATH")"
 NODE_VENV_ROOT="$HOME/nodevenv/$APP_NAME"
 if [ -d "$NODE_VENV_ROOT" ]; then
-  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 3 -maxdepth 3 -type f -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
-  if [ -n "$NODE_ACTIVATE" ]; then
+  # cPanel may expose activate as a symlink; do not require -type f.
+  NODE_ACTIVATE="$(find "$NODE_VENV_ROOT" -mindepth 3 -maxdepth 3 -name activate -path '*/bin/activate' -print 2>/dev/null | sort -V | tail -n 1)"
+  if [ -n "$NODE_ACTIVATE" ] && [ -r "$NODE_ACTIVATE" ]; then
     # shellcheck disable=SC1090
     . "$NODE_ACTIVATE"
+  else
+    echo "No readable cPanel Node activation script found under $NODE_VENV_ROOT." >&2
+    find "$NODE_VENV_ROOT" -maxdepth 5 -name activate -print >&2 2>/dev/null || true
+    exit 1
   fi
+else
+  echo "cPanel Node environment directory is missing: $NODE_VENV_ROOT" >&2
+  exit 1
 fi
 
 for bin in node gzip sha256sum; do
