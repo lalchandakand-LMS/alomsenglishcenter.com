@@ -1,0 +1,62 @@
+name: Diagnose cPanel Passenger Startup
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout diagnostics branch
+        uses: actions/checkout@v4
+        with:
+          ref: diagnostics/cpanel-passenger-startup
+
+      - name: Configure cPanel SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/cpanel_deploy" "$HOME/.ssh/known_hosts"
+
+      - name: Collect sanitized Passenger startup diagnostics
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$SSH_PORT" && test -n "$APP_PATH"
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=10 \
+            "$SSH_USER@$SSH_HOST" "APP_PATH='$APP_PATH' bash -s" <<'REMOTE'
+          set -eu
+          echo "=== cPanel app and runtime ==="
+          printf 'APP_PATH=%s\n' "$APP_PATH"
+          if [ -d "$APP_PATH" ]; then
+            ls -ld "$APP_PATH" "$APP_PATH/node_modules" "$APP_PATH/dist-server" "$APP_PATH/storage" 2>&1 || true
+            if [ -f "$APP_PATH/package.json" ]; then node -p '"packageVersion="+require(process.argv[1]).version' "$APP_PATH/package.json" 2>&1 || true; fi
+          fi
+          echo "=== Node processes ==="
+          ps -u "$USER" -o pid,etime,args 2>/dev/null | grep -E 'Passenger|app\.js|dist-server' | grep -v grep || true
+          echo "=== Recent application/server error logs (secrets redacted) ==="
+          for f in "$APP_PATH/stderr.log" "$APP_PATH/error_log" "$APP_PATH/tmp/stderr.log" "$HOME/logs/alomsenglishcenter.com-ssl_error_log" "$HOME/logs/alomsenglishcenter.com_error_log" "$HOME/logs/error_log"; do
+            if [ -f "$f" ]; then
+              echo "--- $f ---"
+              tail -n 100 "$f" 2>/dev/null | sed -E 's/((password|passwd|token|secret|api[_-]?key)[[:space:]]*[:=][[:space:]]*)[^[:space:],;]+/\1[REDACTED]/Ig'
+            fi
+          done
+          echo "=== Other recent Passenger/error log candidates ==="
+          find "$HOME" -maxdepth 5 -type f \( -name 'stderr.log' -o -name 'error_log' -o -name '*error_log' \) -mmin -240 -print 2>/dev/null | head -n 30
+          REMOTE
