@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   CalendarDays,
+  ClipboardList,
   CreditCard,
   Globe,
   GraduationCap,
@@ -28,6 +29,8 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   ActivityLog,
   AppNotification,
+  Assignment,
+  AssignmentSubmission,
   AppView,
   AttendanceRecord,
   BranchManagerProfile,
@@ -84,6 +87,7 @@ type AdminTab =
   | 'lessons'
   | 'live-classes'
   | 'exams'
+  | 'assignments'
   | 'payments'
   | 'enrollments'
   | 'coupons'
@@ -123,6 +127,8 @@ export function AdminDashboardView({
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -147,6 +153,9 @@ export function AdminDashboardView({
       setUsers(ov.users);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
+      const teachingOverview = await apiClient.getTeacherOverview();
+      setAssignments(teachingOverview.assignments);
+      setAssignmentSubmissions(teachingOverview.submissions);
       const examGroups = await Promise.all(ov.courses.map(async (course) => {
         try { return await apiClient.getCourseExams(course.id); } catch { return []; }
       }));
@@ -308,6 +317,7 @@ export function AdminDashboardView({
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
+        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -419,6 +429,8 @@ export function AdminDashboardView({
           courses={courses}
           liveClasses={liveClasses}
           exams={exams}
+          assignments={assignments}
+          assignmentSubmissions={assignmentSubmissions}
           attendance={attendance}
           coupons={coupons}
           payments={payments}
@@ -448,6 +460,8 @@ function AdminOperationsPanels({
   courses,
   liveClasses,
   exams,
+  assignments,
+  assignmentSubmissions,
   attendance,
   coupons,
   payments,
@@ -468,6 +482,8 @@ function AdminOperationsPanels({
   courses: Course[];
   liveClasses: LiveClass[];
   exams: Exam[];
+  assignments: Assignment[];
+  assignmentSubmissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
   coupons: Coupon[];
   payments: PaymentTransaction[];
@@ -620,6 +636,61 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (tab === 'assignments') {
+    const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          try {
+            await apiClient.createAssignment({
+              courseId: String(data.get('courseId') || ''),
+              title: String(data.get('title') || '').trim(),
+              instructions: String(data.get('instructions') || '').trim(),
+              dueDate: String(data.get('dueDate') || '') || undefined,
+              maxMarks: Number(data.get('maxMarks') || 100),
+            });
+            form.reset();
+            onNotify('Assignment created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create assignment.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Create Assignment</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="instructions" required minLength={5} rows={4} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue="100" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Assignment</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Assignments ({assignments.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>{pendingSubmissions.length} submission(s) awaiting grading.</p></div>
+          <div className="space-y-2">
+            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div>)}
+            {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
+            {assignmentSubmissions.map((submission) => <form key={submission.id} onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { await apiClient.gradeSubmission(submission.id, Number(data.get('grade')), String(data.get('feedback') || '')); onNotify('Submission graded successfully.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to grade submission.'); } }} className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+              <div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-bold">{submission.assignmentTitle || 'Assignment'} · {submission.studentName || submission.studentEmail || 'Student'}</p><p className={`text-[11px] ${mutedText}`}>{submission.submittedAt} · {submission.status}</p></div>{submission.attachmentUrl && <a href={submission.attachmentUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View attachment</a>}</div>
+              <p className="text-xs whitespace-pre-wrap break-words">{submission.submissionText}</p>
+              <div className="grid grid-cols-[100px_1fr_auto] gap-2"><input name="grade" type="number" min="0" max={assignments.find((item) => item.id === submission.assignmentId)?.maxMarks || 100} defaultValue={submission.grade ?? ''} required placeholder="Marks" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><input name="feedback" defaultValue={submission.feedback || ''} placeholder="Teacher feedback" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><button type="submit" className="px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Save grade</button></div>
+            </form>)}
+            {assignmentSubmissions.length === 0 && <p className={`text-xs ${mutedText}`}>No student submissions yet.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'exams') {
     return (
