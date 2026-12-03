@@ -319,6 +319,33 @@ export function AdminWebsiteCmsTab({
           </button>
         </div>
 
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-bengali-typography">
+          <div>
+            <h3 className="text-base font-extrabold">Premium Bengali Typography</h3>
+            <p className={`text-xs mt-1 ${mutedText}`}>Choose the Bengali font used across the public website, homepage, landing pages and panels. English typography remains unchanged.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {([
+              { value: 'anek', name: 'Anek Bangla', detail: 'Modern · Bold headings' },
+              { value: 'noto', name: 'Noto Sans Bengali', detail: 'Clean · Highly readable' },
+              { value: 'hind', name: 'Hind Siliguri', detail: 'Friendly · Smooth reading' },
+              { value: 'tiro', name: 'Tiro Bangla', detail: 'Elegant · Editorial style' },
+            ] as const).map((font) => {
+              const selected = (theme.bengaliFont || 'anek') === font.value;
+              return (
+                <button key={font.value} type="button" aria-pressed={selected}
+                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...theme, bengaliFont: font.value } }))}
+                  className={`rounded-xl border p-4 text-left transition-colors ${selected ? 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/30' : subPanelCls}`}>
+                  <span className="block text-lg font-bold" style={{ fontFamily: font.value === 'tiro' ? '"Tiro Bangla", serif' : font.value === 'hind' ? '"Hind Siliguri", sans-serif' : font.value === 'noto' ? '"Noto Sans Bengali", sans-serif' : '"Anek Bangla", sans-serif' }}>বাংলা শিখুন</span>
+                  <span className="block mt-2 text-xs font-extrabold">{font.name}</span>
+                  <span className={`block mt-1 text-[11px] ${mutedText}`}>{font.detail}</span>
+                  {selected && <span className="inline-block mt-2 text-[10px] font-bold text-emerald-400">ACTIVE</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
             Quick Palette Presets
