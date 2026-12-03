@@ -28,6 +28,8 @@ export function AuthModal({
   const [phone, setPhone] = useState('');
   const [branchId, setBranchId] = useState(campuses[0]?.id || 'camp-uttara');
   const [busy, setBusy] = useState(false);
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,39 +40,31 @@ export function AuthModal({
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
+    e.preventDefault(); setError(null); setBusy(true);
     try {
-      if (mode === 'login') {
+      if (verificationPending) {
+        const user = await apiClient.verifyEmail(email.trim(), verificationCode.trim());
+        onAuthenticated(user); onClose();
+      } else if (mode === 'login') {
         const user = await apiClient.login(email.trim(), password);
-        onAuthenticated(user);
-        onClose();
+        onAuthenticated(user); onClose();
       } else {
-        if (!displayName.trim() || password.length < 6) {
-          setError(
-            lang === 'bn'
-              ? 'সম্পূর্ণ নাম এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।'
-              : 'Please enter your full name and a password of at least 6 characters.'
-          );
-          setBusy(false);
+        if (!displayName.trim() || password.length < 8) {
+          setError(lang === 'bn' ? 'সম্পূর্ণ নাম এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন।' : 'Please enter your full name and a password of at least 8 characters.');
           return;
         }
-        const user = await apiClient.registerStudent({
-          email: email.trim(),
-          password,
-          displayName: displayName.trim(),
-          phone: phone.trim() || undefined,
-          branchId,
-        });
-        onAuthenticated(user);
-        onClose();
+        await apiClient.registerStudent({ email: email.trim(), password, displayName: displayName.trim(), phone: phone.trim() || undefined, branchId });
+        setVerificationPending(true); setVerificationCode('');
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Authentication failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const handleResendCode = async () => {
+    setBusy(true); setError(null);
+    try { const result = await apiClient.resendVerificationCode(email.trim()); setError(result.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to resend code.'); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -107,7 +101,7 @@ export function AuthModal({
         </div>
 
         <div className="p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.06] border border-white/10">
+          {!verificationPending && <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.06] border border-white/10">
             <button
               type="button"
               onClick={() => {
@@ -132,10 +126,10 @@ export function AuthModal({
             >
               {lang === 'bn' ? 'নতুন অ্যাকাউন্ট' : 'Register'}
             </button>
-          </div>
+          </div>}
 
           <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            {mode === 'register' && (
+            {!verificationPending && mode === 'register' && (
               <div>
                 <label className="block font-semibold text-slate-300 mb-1">
                   {lang === 'bn' ? 'সম্পূর্ণ নাম *' : 'Full Name *'}
@@ -153,7 +147,7 @@ export function AuthModal({
               </div>
             )}
 
-            <div>
+            {!verificationPending && <div>
               <label className="block font-semibold text-slate-300 mb-1">
                 {lang === 'bn' ? 'ইমেইল ঠিকানা *' : 'Email Address *'}
               </label>
@@ -162,15 +156,16 @@ export function AuthModal({
                 <input
                   type="email"
                   required
+                  disabled={verificationPending}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
                 />
               </div>
-            </div>
+            </div>}
 
-            {mode === 'register' && (
+            {!verificationPending && mode === 'register' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-300 mb-1">
@@ -207,7 +202,7 @@ export function AuthModal({
               </div>
             )}
 
-            <div>
+            {!verificationPending && <div>
               <label className="block font-semibold text-slate-300 mb-1">
                 {lang === 'bn' ? 'পাসওয়ার্ড *' : 'Password *'}
               </label>
@@ -216,14 +211,21 @@ export function AuthModal({
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
                 />
               </div>
-            </div>
+            </div>}
+
+            {verificationPending && <div className="space-y-3">
+              <p className="text-sm text-slate-300">{lang === 'bn' ? 'আপনার ইমেইলে ৬ সংখ্যার কোড পাঠানো হয়েছে। কোডটি ১০ মিনিট কার্যকর থাকবে।' : 'We sent a 6-digit code to your email. It expires in 10 minutes.'}</p>
+              <label className="block font-semibold text-slate-300 mb-1">{lang === 'bn' ? '৬ সংখ্যার OTP কোড' : '6-digit OTP code'}</label>
+              <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="w-full h-12 px-4 rounded-xl bg-[#050814] border border-white/15 text-white text-center text-2xl tracking-[0.5em] font-mono focus:outline-none focus:border-emerald-400" />
+              <button type="button" disabled={busy} onClick={() => void handleResendCode()} className="text-emerald-300 font-bold underline disabled:opacity-50">{lang === 'bn' ? 'নতুন কোড পাঠান' : 'Resend code'}</button>
+            </div>}
 
             {error && (
               <p className="text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2 font-semibold">
@@ -236,7 +238,7 @@ export function AuthModal({
               disabled={busy}
               className="w-full py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              {mode === 'login' ? (
+              {mode === 'login' || verificationPending ? (
                 <>
                   <ShieldCheck className="w-4 h-4" />
                   <span>
