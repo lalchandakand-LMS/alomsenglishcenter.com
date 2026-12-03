@@ -293,28 +293,28 @@ export function AdminDashboardView({
     {
       groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
       items: [
-        { id: 'analytics', label: 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
-        { id: 'lessons', label: 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
-        { id: 'payments', label: 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
-        { id: 'enrollments', label: 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
-        { id: 'coupons', label: 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
+        { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স ও ট্র্যাশ' : 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
+        { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
+        { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
       ],
     },
     {
       groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Branches',
       items: [
-        { id: 'users', label: 'Users & RBAC', icon: <Users className="w-4 h-4" />, badge: users.length },
-        { id: 'branches', label: 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'certificates', label: 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
+        { id: 'users', label: lang === 'bn' ? 'ব্যবহারকারী ও অনুমতি' : 'Users & RBAC', icon: <Users className="w-4 h-4" />, badge: users.length },
+        { id: 'branches', label: lang === 'bn' ? 'শাখা ও অভিভাবক' : 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট ও লগ' : 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
       ],
     },
     {
       groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
       items: [
-        { id: 'cms', label: 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
-        { id: 'colors', label: 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
-        { id: 'updates', label: 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
+        { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
+        { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
+        { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
       ],
     },
   ];
@@ -654,14 +654,14 @@ function AdminOperationsPanels({
     const presentToday = todayAttendance.filter((item) => item.status === 'present' || item.status === 'late').length;
     const recentEnrollments = [...enrollments].slice(0, 6);
     const statCards = [
-      { label: 'Total Students', value: studentCount, hint: 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
-      { label: 'Teachers', value: teacherCount, hint: 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
-      { label: 'Branches', value: campuses.length || activeBranchCount, hint: 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
-      { label: 'Published Courses', value: analytics.publishedCoursesCount, hint: `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
-      { label: 'Active Enrollments', value: analytics.activeEnrollments, hint: `${analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
-      { label: 'Verified Revenue', value: formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang), hint: 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
-      { label: 'Pending Payments', value: paySummary.pendingCount, hint: formatLocalizedBdt(paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
-      { label: "Today's Attendance", value: todayAttendance.length ? `${presentToday}/${todayAttendance.length}` : '—', hint: todayAttendance.length ? 'Present / late out of records' : 'No attendance recorded today', tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analytics.draftCoursesCount}টি খসড়া` : `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analytics.activeEnrollments, hint: lang === 'bn' ? `${analytics.completedEnrollments}টি সম্পন্ন` : `${analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: paySummary.pendingCount, hint: formatLocalizedBdt(paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'আজকের উপস্থিতি' : "Today's Attendance", value: todayAttendance.length ? `${presentToday}/${todayAttendance.length}` : '—', hint: todayAttendance.length ? (lang === 'bn' ? 'উপস্থিত / দেরিতে আসা শিক্ষার্থী' : 'Present / late out of records') : (lang === 'bn' ? 'আজ উপস্থিতির তথ্য নেই' : 'No attendance recorded today'), tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
@@ -670,13 +670,13 @@ function AdminOperationsPanels({
           <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             <div>
               <p className="text-[11px] uppercase tracking-[0.22em] font-bold text-orange-400">Alom's English Center</p>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">Management Dashboard</h2>
-              <p className={`mt-2 text-sm ${mutedText}`}>Your institute at a glance — operations, learners, finance and classes.</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">{lang === 'bn' ? 'প্রশাসনিক ড্যাশবোর্ড' : 'Management Dashboard'}</h2>
+              <p className={`mt-2 text-sm ${mutedText}`}>{lang === 'bn' ? 'প্রতিষ্ঠানের শিক্ষার্থী, কোর্স, আয়, পেমেন্ট ও ক্লাসের সার্বিক চিত্র এক জায়গায়।' : 'Your institute at a glance — operations, learners, finance and classes.'}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => onSelectTab('courses')} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white text-xs font-extrabold shadow-lg shadow-orange-500/20">+ Create Course</button>
-              <button type="button" onClick={() => onSelectTab('users')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>Manage Users</button>
-              <button type="button" onClick={() => onSelectTab('payments')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>Review Payments</button>
+              <button type="button" onClick={() => onSelectTab('courses')} className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white text-xs font-extrabold shadow-lg shadow-orange-500/20">{lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}</button>
+              <button type="button" onClick={() => onSelectTab('users')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>{lang === 'bn' ? 'ব্যবহারকারী পরিচালনা' : 'Manage Users'}</button>
+              <button type="button" onClick={() => onSelectTab('payments')} className={`px-4 py-2.5 rounded-xl border text-xs font-bold ${subPanelCls}`}>{lang === 'bn' ? 'পেমেন্ট যাচাই করুন' : 'Review Payments'}</button>
             </div>
           </div>
         </section>
@@ -698,13 +698,13 @@ function AdminOperationsPanels({
           <div className={`xl:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-extrabold">Recent Enrollments</h3>
-                <p className={`mt-1 text-[11px] ${mutedText}`}>Latest enrollment records available to the admin workspace</p>
+                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
               </div>
-              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-400 hover:text-orange-300">View all →</button>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-400 hover:text-orange-300">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
             </div>
             {recentEnrollments.length === 0 ? (
-              <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>No enrollment records are available yet.</p>
+              <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
             ) : (
               <div className="space-y-2">
                 {recentEnrollments.map((item) => {
@@ -729,38 +729,38 @@ function AdminOperationsPanels({
 
           <div className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
             <div>
-              <h3 className="text-sm font-extrabold">Today's Operations</h3>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>Live activity from current records</p>
+              <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আজকের কার্যক্রম' : "Today's Operations"}</h3>
+              <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সিস্টেমের বর্তমান তথ্য থেকে' : 'Live activity from current records'}</p>
             </div>
             <div className={`rounded-xl p-4 ${subPanelCls}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">Live classes running / scheduled</span>
+                <span className="text-xs font-semibold">চলমান / নির্ধারিত লাইভ ক্লাস</span>
                 <span className="text-lg font-black text-sky-400">{activeLiveClassCount}</span>
               </div>
-              <button type="button" onClick={() => onSelectTab('courses')} className="mt-2 text-[11px] font-bold text-orange-400">Manage course catalog →</button>
+              <button type="button" onClick={() => onSelectTab('courses')} className="mt-2 text-[11px] font-bold text-orange-400">কোর্স ক্যাটালগ পরিচালনা →</button>
             </div>
             <div className={`rounded-xl p-4 ${subPanelCls}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">Attendance records today</span>
+                <span className="text-xs font-semibold">আজকের উপস্থিতির রেকর্ড</span>
                 <span className="text-lg font-black text-emerald-400">{todayAttendance.length}</span>
               </div>
-              <p className={`mt-1 text-[11px] ${mutedText}`}>{presentToday} marked present or late</p>
+              <p className={`mt-1 text-[11px] ${mutedText}`}>{presentToday} জন উপস্থিত বা দেরিতে এসেছেন</p>
             </div>
             <div className={`rounded-xl p-4 ${subPanelCls}`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">Pending payment reviews</span>
+                <span className="text-xs font-semibold">যাচাইয়ের অপেক্ষায় পেমেন্ট</span>
                 <span className="text-lg font-black text-orange-400">{paySummary.pendingCount}</span>
               </div>
-              <button type="button" onClick={() => onSelectTab('payments')} className="mt-2 text-[11px] font-bold text-orange-400">Open payment verification →</button>
+              <button type="button" onClick={() => onSelectTab('payments')} className="mt-2 text-[11px] font-bold text-orange-400">পেমেন্ট যাচাই খুলুন →</button>
             </div>
           </div>
         </section>
 
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">Revenue by Category</h3>
+            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী আয়' : 'Revenue by Category'}</h3>
             {analytics.revenueByCategory.length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>No enrollment revenue recorded yet.</p>
+              <p className={`text-xs ${mutedText}`}>এখনো কোনো ভর্তি আয় রেকর্ড হয়নি।</p>
             ) : analytics.revenueByCategory.map((item) => (
               <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between gap-3 ${subPanelCls}`}>
                 <span className="font-bold">{item.category} ({item.count})</span>
@@ -769,7 +769,7 @@ function AdminOperationsPanels({
             ))}
           </div>
           <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold inline-flex items-center gap-2"><Activity className="w-4 h-4 text-sky-400" />Recent Audit Trail</h3>
+            <h3 className="text-sm font-extrabold inline-flex items-center gap-2"><Activity className="w-4 h-4 text-sky-400" />সাম্প্রতিক অ্যাডমিন কার্যক্রম</h3>
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {logs.slice(0, 8).map((log) => (
                 <div key={log.id} className={`rounded-xl border p-3 text-[11px] ${subPanelCls}`}>
@@ -777,7 +777,7 @@ function AdminOperationsPanels({
                   <p className="mt-1">{log.summary}</p>
                 </div>
               ))}
-              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>No recent administrative activity has been recorded.</p>}
+              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>সাম্প্রতিক কোনো প্রশাসনিক কার্যক্রম রেকর্ড হয়নি।</p>}
             </div>
           </div>
         </section>
