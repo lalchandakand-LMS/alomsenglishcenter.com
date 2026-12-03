@@ -601,7 +601,7 @@ export function AdminWebsiteCmsTab({
           <button type="button" onClick={() => setDraft(prev => ({ ...prev, customHomepageSections: [...(prev.customHomepageSections || []), { id: globalThis.crypto?.randomUUID?.() || `aec-${Date.now()}`, titleBn: "নতুন সেকশন", titleEn: "New section", descriptionBn: "", descriptionEn: "", imageUrl: "", backgroundColor: "#10243A", active: true, order: (prev.customHomepageSections || []).length }] }))} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Section</button>
         </div>
         {(draft.customHomepageSections || []).length === 0 && <p className={`text-xs ${mutedText}`}>No custom sections yet. Use “Add Section” to create one.</p>}
-        {(draft.customHomepageSections || []).map((section, index) => (
+        {(draft.customHomepageSections || []).slice().sort((a, b) => a.order - b.order).map((section, index) => (
           <div key={section.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
             <div className="flex items-center justify-between gap-3"><strong className="text-sm">Section {index + 1}</strong><div className="flex items-center gap-1">
               <button type="button" disabled={index === 0} aria-label="Move section up" onClick={() => setDraft(prev => { const items = [...(prev.customHomepageSections || [])].sort((a,b) => a.order - b.order); [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, customHomepageSections: items.map((item, order) => ({ ...item, order })) }; })} className="p-2 rounded-lg disabled:opacity-30 hover:bg-slate-500/10"><ArrowUp className="w-4 h-4" /></button>
