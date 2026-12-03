@@ -111,6 +111,20 @@ export function HomeShowcaseSections({
 
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
 
+  const defaultHomeSectionOrder = [
+    'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
+    'stats', 'testimonials', 'notices', 'admission', 'footer',
+  ];
+  const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)]
+    .filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
+  defaultHomeSectionOrder.forEach((key) => {
+    if (!homeSectionOrder.includes(key)) homeSectionOrder.push(key);
+  });
+  const sectionOrderStyle = (key: string) => ({
+    order: homeSectionOrder.indexOf(key) < 0 ? defaultHomeSectionOrder.indexOf(key) : homeSectionOrder.indexOf(key),
+  });
+
+
   const theme = {
     ...SEED_SITE_SETTINGS.themeColors!,
     ...(settings.themeColors || {}),
@@ -205,9 +219,9 @@ export function HomeShowcaseSections({
   };
 
   return (
-    <div style={{ backgroundColor: pageBg }} className="text-white">
+    <div style={{ backgroundColor: pageBg }} className="flex flex-col text-white">
       {/* SECTION 2: OFFLINE BRANCHES & PROGRAMS */}
-      <section hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
+      <section style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
         <SpotlightSurface
           spotlightColor={centersGlow}
           intensityAlpha={0.22}
@@ -305,7 +319,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 3: COURSE CATALOG WITH LIVE SEARCH & TRACK FILTERS */}
-      <section hidden={settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('catalog')} hidden={settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <SpotlightSurface
           spotlightColor={catalogGlow}
           intensityAlpha={0.22}
@@ -398,7 +412,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 4: ONLINE LEARNING BENEFITS */}
-      <section hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -464,7 +478,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 5: OFFLINE CAMPUS LEARNING EXPERIENCE */}
-      <section hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('offline')} hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#0A0708] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -518,7 +532,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 6: STUDY RESOURCE HUB & FREE PDFs */}
-      <section hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#080B14] p-6 sm:p-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
@@ -593,7 +607,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
       {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
-        <section hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <section style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#0A0D18] p-6 sm:p-10">
             <div className="text-center max-w-2xl mx-auto">
               <h2 className="text-2xl sm:text-3xl font-extrabold">
@@ -628,7 +642,7 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 8: IMPACT ANIMATED COUNTERS */}
-      <section hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('stats')} hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-gradient-to-r from-[#081226] via-[#0A1830] to-[#081226] p-6 sm:p-10">
           <div className="text-center max-w-2xl mx-auto mb-8">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
@@ -695,7 +709,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 9: STUDENT OUTCOMES */}
       {testimonials.length > 0 && (
-        <section hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 overflow-hidden">
+        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 overflow-hidden">
           <h2 className="text-2xl font-extrabold text-center mb-6">
             {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
           </h2>
@@ -724,7 +738,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 10: NOTICE BOARD */}
       {(settings.notices || SEED_SITE_SETTINGS.notices || []).filter((n) => n.active).length > 0 && (
-        <section hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <section style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#080B13] p-6 sm:p-8">
             <h2 className="text-xl font-extrabold mb-4">
               {lang === 'bn' ? 'ক্যাম্পাস নোটিশ ও ব্যাচ আপডেট' : 'Campus Notice Board'}
@@ -756,7 +770,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
       {admissionBanner.headlineEn && (
-        <section hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <section style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl bg-gradient-to-r from-[#0B2D1F] via-[#0B1730] to-[#261115] border border-emerald-400/20 p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="max-w-xl">
               <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold text-emerald-300 mb-3">
@@ -791,8 +805,7 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 12: FOOTER */}
-      <footer hidden={settings.homeSectionVisibility?.footer === false}
-        style={{ backgroundColor: footerBg }}
+      <footer hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
         className="mt-10 border-t border-white/10 text-slate-300 py-12"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
