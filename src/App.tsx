@@ -210,6 +210,19 @@ export default function App() {
     };
   }, []);
 
+  // Apply the admin-selected Bengali font globally without overriding English typography.
+  useEffect(() => {
+    const fontStacks: Record<string, string> = {
+      anek: '"Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif',
+      noto: '"Noto Sans Bengali", "Anek Bangla", "Hind Siliguri", sans-serif',
+      hind: '"Hind Siliguri", "Noto Sans Bengali", "Anek Bangla", sans-serif',
+      tiro: '"Tiro Bangla", "Noto Sans Bengali", "Anek Bangla", serif',
+    };
+    const selected = siteSettings.themeColors?.bengaliFont || 'anek';
+    document.documentElement.style.setProperty('--aec-bengali-font', fontStacks[selected] || fontStacks.anek);
+    document.documentElement.style.setProperty('--aec-bengali-display', fontStacks[selected] || fontStacks.anek);
+  }, [siteSettings.themeColors?.bengaliFont]);
+
   // Secret keyboard shortcut for Admins (Ctrl/Cmd/Alt + Shift + A)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
