@@ -41,7 +41,7 @@ STAGE_DIR="$(mktemp -d "$PARENT_DIR/.aec-stage.XXXXXX")"
 ROLLBACK_PATH="$PARENT_DIR/.${APP_NAME}.rollback-$STAMP"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-cleanup() { rm -rf "$STAGE_DIR"; }
+cleanup() { rm -rf "$STAGE_DIR"; rm -f "$PARENT_DIR/.aec-health-$STAMP.json"; }
 trap cleanup EXIT
 unzip -q "$ZIP_PATH" -d "$STAGE_DIR"
 # The CI packageZip script places application files directly at the ZIP root.
@@ -50,7 +50,7 @@ RELEASE_DIR="$STAGE_DIR"
   echo "Invalid release archive: expected app.js, package-lock.json and server/ at ZIP root" >&2
   exit 1
 }
-RELEASE_VERSION="$(node -p 'require("./package.json").version')"
+RELEASE_VERSION="$(node -p 'require(process.argv[1]).version' "$RELEASE_DIR/package.json")"
 [ "$RELEASE_VERSION" = "3.0.0" ] || {
   echo "Expected release version 3.0.0; found $RELEASE_VERSION. Refusing deployment." >&2
   exit 1
