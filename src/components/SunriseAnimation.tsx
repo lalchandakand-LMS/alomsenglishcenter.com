@@ -1,5 +1,6 @@
 import type { SiteSettings, SunriseScene } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
+import { getSunriseMotionConfig } from '../utils/sunrise';
 
 interface SunriseAnimationProps {
   settings: SiteSettings;
@@ -18,17 +19,9 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
 
   if (!scene) return null;
 
-  const sunSize = Math.max(120, Math.min(420, Math.round((scene.sunSize || 118) * 1.55)));
-  // A very slow rise; the sun settles and remains visible after the animation completes.
-  const duration = Math.max(75, Math.min(120, (scene.durationSeconds || 12) * 7.5));
-  const delay = Math.max(0, Math.min(30, scene.delaySeconds || 0));
-  // Rise a little higher while staying within the hero headline area.
-  const distance = Math.max(110, Math.min(150, Math.round((scene.sunRiseDistance || 130) * 0.9)));
-  const glow = Math.max(0, Math.min(100, scene.glowIntensity || 0));
+  const motion = getSunriseMotionConfig(scene);
   const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const sunX = Math.max(5, Math.min(95, scene.sunPositionX || 50));
-  const horizonHeight = Math.max(8, Math.min(80, scene.horizonHeight || 22));
-  // Never loop back down: once risen, the sun stays in place.
+  // The live sun always rises once and remains at its final position.
   const repeatCount = '1';
 
   return (
@@ -42,7 +35,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
       <style>{`
         @keyframes ${animationName} {
           0% {
-            transform: translate(-50%, ${distance}px);
+            transform: translate(-50%, ${motion.riseDistancePx}px);
             opacity: .02;
           }
           72% { opacity: 1; }
@@ -66,8 +59,8 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         className="absolute inset-x-0 bottom-0"
         style={{
           height: '100%',
-          background: `radial-gradient(ellipse at ${sunX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
-          opacity: Math.max(0.08, glow / 100),
+          background: `radial-gradient(ellipse at ${motion.sunPositionX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
+          opacity: Math.max(0.08, motion.glowIntensity / 100),
           filter: 'blur(8px)',
           mixBlendMode: 'screen',
         }}
@@ -84,7 +77,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           transform: 'translateX(-50%)',
           borderColor: `${scene.horizonColor}CC`,
           background: `radial-gradient(ellipse at 50% 0%, ${scene.glowColor}22 0%, rgba(124, 28, 48, .12) 28%, transparent 68%)`,
-          boxShadow: `0 -12px ${horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
+          boxShadow: `0 -12px ${motion.horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
         }}
       />
 
@@ -94,13 +87,13 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         className="absolute rounded-full"
         data-sunrise-motion={scene.id}
         style={{
-          width: sunSize,
-          height: sunSize,
-          left: `${sunX}%`,
+          width: motion.sunSizePx,
+          height: motion.sunSizePx,
+          left: `${motion.sunPositionX}%`,
           bottom: '15%',
           background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 16%, ${scene.glowColor} 48%, #F05A43 78%, #B9233D 100%)`,
-          boxShadow: `0 0 ${Math.round(sunSize * glow / 28)}px ${Math.round(sunSize * glow / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(sunSize * glow / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
-          animation: `${animationName} ${duration}s ease-in-out ${delay}s ${repeatCount}`,
+          boxShadow: `0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 28)}px ${Math.round(motion.sunSizePx * motion.glowIntensity / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
+          animation: `${animationName} ${motion.durationSeconds}s ${motion.easing} ${motion.delaySeconds}s ${repeatCount}`,
           animationFillMode: 'forwards',
           opacity: 0,
           willChange: 'transform, opacity',

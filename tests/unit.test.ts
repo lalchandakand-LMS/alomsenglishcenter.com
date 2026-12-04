@@ -4,6 +4,7 @@ import path from 'node:path';
 import { loadOrCreateLocalSecret } from '../server/config/env.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getSunriseMotionConfig } from '../src/utils/sunrise.js';
 import {
   calculateCourseProgress,
   calculateDiscountedPrice,
@@ -20,7 +21,7 @@ import {
   validateAnalyticsStack,
   validateCourseDraft,
 } from '../src/utils/lmsLogic.js';
-import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion } from '../src/types/lms.js';
+import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion, SunriseScene } from '../src/types/lms.js';
 
 test('parseInitialAppRoute restores admin workspace after browser refresh', () => {
   assert.deepEqual(parseInitialAppRoute('?view=admin', '/'), {
@@ -32,6 +33,36 @@ test('parseInitialAppRoute restores admin workspace after browser refresh', () =
   assert.equal(parseInitialAppRoute('?view=live-classes', '/').view, 'live-classes');
   assert.equal(parseInitialAppRoute('?view=landing-teachers', '/').view, 'landing-teachers');
   assert.equal(parseInitialAppRoute('', '/teachers').view, 'landing-teachers');
+});
+
+test('sunrise motion settings stay within admin bounds and honor a zero rise distance', () => {
+  const scene: SunriseScene = {
+    id: 'test-sunrise',
+    name: 'Test sunrise',
+    active: true,
+    sunSize: 300,
+    sunPositionX: 2,
+    sunRiseDistance: 0,
+    durationSeconds: 45,
+    delaySeconds: 12,
+    repeatMode: 'loop',
+    glowIntensity: 120,
+    glowColor: '#FDBA4D',
+    skyTopColor: '#020617',
+    skyBottomColor: '#071426',
+    horizonColor: '#111827',
+    horizonHeight: 90,
+    easing: 'linear',
+  };
+  const motion = getSunriseMotionConfig(scene);
+  assert.equal(motion.sunSizePx, 420);
+  assert.equal(motion.sunPositionX, 5);
+  assert.equal(motion.riseDistancePx, 0);
+  assert.equal(motion.durationSeconds, 30);
+  assert.equal(motion.delaySeconds, 10);
+  assert.equal(motion.glowIntensity, 100);
+  assert.equal(motion.horizonHeight, 70);
+  assert.equal(motion.easing, 'linear');
 });
 
 test('calculateDiscountedPrice clamps bounds and computes exact savings', () => {
