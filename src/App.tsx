@@ -30,6 +30,7 @@ import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
+import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
 import { CourseDetailView } from './components/CourseDetailView';
 import { ClassroomPlayerView } from './components/ClassroomPlayerView';
 import { LiveClassesView } from './components/LiveClassesView';
