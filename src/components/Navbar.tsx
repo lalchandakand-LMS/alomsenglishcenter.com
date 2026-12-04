@@ -74,6 +74,7 @@ export function Navbar({
   onMarkAllNotificationsSeen,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [classMenuOpen, setClassMenuOpen] = useState(false);
   const [tracksOpen, setTracksOpen] = useState(false);
@@ -122,6 +123,13 @@ export function Navbar({
   const rawLogoUrl = settings?.seoMeta?.logoUrl;
   const logoUrl = rawLogoUrl && isSafeImageSrc(rawLogoUrl) ? rawLogoUrl : '/aec-logo.png';
   const hotlineText = (settings?.hotline?.trim() || '16910').split(' ')[0];
+  const announcementText = lang === 'bn'
+    ? settings?.announcementTextBn?.trim() || settings?.announcementText?.trim() || ''
+    : settings?.announcementText?.trim() || '';
+  const announcementCta = lang === 'bn'
+    ? settings?.announcementCtaBn?.trim() || settings?.announcementCta?.trim() || ''
+    : settings?.announcementCta?.trim() || '';
+  const showAnnouncement = Boolean(settings?.announcementActive && announcementText && !announcementDismissed);
   const theme = settings?.themeColors;
   const primaryAccent = normalizeHexColor(theme?.primaryAccent, '#1CAB55');
   const navbarBg = normalizeHexColor(theme?.navbarBg, '#FFFFFF');
@@ -160,7 +168,7 @@ export function Navbar({
   // Keep the most-used public destinations visible in the desktop header,
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
-  const primaryNavItems: Array<{ id: AppView; label: string }> = hasCustomNavigation
+  const primaryNavItems: Array<{ id: AppView; label: string; scrollTarget?: string }> = hasCustomNavigation
     ? configuredNavigation
         .filter((item) => item.group === 'primary')
         .map((item) => ({
@@ -171,6 +179,9 @@ export function Navbar({
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
         { id: 'live-classes', label: t.nav.liveClasses },
         { id: 'verify-cert', label: t.nav.verifyCert },
+        ...((settings?.teachers || []).some((teacher) => teacher.active)
+          ? [{ id: 'home' as AppView, label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers', scrollTarget: 'home-teachers' }]
+          : []),
       ];
 
   // Only show a portal shortcut to the matching signed-in role.
@@ -195,7 +206,7 @@ export function Navbar({
     { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF' },
   ];
 
-  const navItems: Array<{ id: AppView; label: string }> = [
+  const navItems: Array<{ id: AppView; label: string; scrollTarget?: string }> = [
     { id: 'home', label: t.nav.courses },
     ...primaryNavItems,
     ...portalNavItems,
@@ -236,6 +247,17 @@ export function Navbar({
     hoverOpenedRef.current = { menu: null, ts: 0 };
   };
 
+  const handleNavItemClick = (item: { id: AppView; scrollTarget?: string }) => {
+    if (!item.scrollTarget) {
+      handleNavClick(item.id);
+      return;
+    }
+    handleNavClick('home');
+    window.setTimeout(() => {
+      document.getElementById(item.scrollTarget!)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 90);
+  };
+
   const handleSelectTrackAndScroll = (slug: CourseCategory | string) => {
     setTracksOpen(false);
     setClassMenuOpen(false);
@@ -252,9 +274,9 @@ export function Navbar({
     <header
       ref={headerRef}
       style={{ backgroundColor: navbarBg, color: navbarText }}
-      className="sticky top-0 z-40 backdrop-blur border-b border-slate-200/80"
+      className="aec-public-header sticky top-0 z-40 backdrop-blur border-b border-slate-200/80 shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
     >
-      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-4 h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+      <div className="aec-public-nav-row max-w-[1440px] mx-auto px-2.5 sm:px-4 h-[60px] flex items-center justify-between gap-1.5 sm:gap-2">
         <a
           href="#top"
           onClick={(e) => {
@@ -273,7 +295,7 @@ export function Navbar({
           <span className="max-w-[92px] sm:max-w-[140px] xl:max-w-[175px] truncate">{brandName}</span>
         </a>
 
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-2.5 xl:gap-3.5">
+        <nav aria-label="Primary navigation" className="aec-primary-nav hidden lg:flex items-center gap-2.5 xl:gap-3.5">
           <div
             className="relative"
             onMouseEnter={() => openMenuOnHover('class')}
@@ -389,14 +411,14 @@ export function Navbar({
           </div>
 
           {primaryNavItems.map((item) => {
-            const isActive = activeView === item.id;
+            const isActive = !item.scrollTarget && activeView === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleNavClick(item.id)}
+                onClick={() => handleNavItemClick(item)}
                 style={
-                  isActive
+                  isActive && !item.scrollTarget
                     ? { color: primaryAccent, borderColor: primaryAccent }
                     : { color: navbarText, borderColor: 'transparent' }
                 }
@@ -722,6 +744,36 @@ export function Navbar({
         </div>
       </div>
 
+      {showAnnouncement && (
+        <div
+          data-testid="navbar-announcement-bar"
+          className="aec-announcement-bar border-t border-orange-300/30 text-white"
+        >
+          <div className="max-w-[1440px] mx-auto min-h-[44px] px-3 sm:px-5 py-2 flex items-center justify-center gap-2 sm:gap-3 relative">
+            <p className="text-[11px] sm:text-xs md:text-[13px] leading-snug font-semibold text-center flex-1">
+              {announcementText}
+            </p>
+            {announcementCta && (
+              <button
+                type="button"
+                onClick={() => handleNavClick(classLandingItems[0]?.id || 'landing-class')}
+                className="shrink-0 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-[10px] sm:text-xs font-extrabold whitespace-nowrap transition-colors"
+              >
+                {announcementCta}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={lang === 'bn' ? 'ঘোষণা বন্ধ করুন' : 'Dismiss announcement'}
+              onClick={() => setAnnouncementDismissed(true)}
+              className="shrink-0 rounded-full p-1 text-white/80 hover:text-white hover:bg-white/15 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {mobileMenuOpen && (
         <div
           style={{ backgroundColor: navbarBg, color: navbarText }}
@@ -748,12 +800,12 @@ export function Navbar({
             {lang === 'bn' ? 'প্যানেল ও নেভিগেশন' : 'Portals & Navigation'}
           </p>
           {navItems.map((item) => {
-            const isActive = activeView === item.id;
+            const isActive = !item.scrollTarget && activeView === item.id;
             return (
               <button
-                key={item.id}
+                key={item.scrollTarget || item.id}
                 type="button"
-                onClick={() => handleNavClick(item.id)}
+                onClick={() => handleNavItemClick(item)}
                 style={isActive ? { color: primaryAccent } : undefined}
                 className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium cursor-pointer ${
                   isActive ? 'bg-emerald-50/80' : 'hover:bg-slate-100/60'
