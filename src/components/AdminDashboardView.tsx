@@ -227,7 +227,7 @@ export function AdminDashboardView({
           <button
             type="button"
             onClick={onSignIn}
-            className="w-full py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+            className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
           >
             Sign In as Administrator
           </button>
@@ -265,10 +265,10 @@ export function AdminDashboardView({
       >
         <form
           onSubmit={handleUnlockPin}
-          className="max-w-md w-full rounded-3xl bg-[#0B1221] border border-white/15 p-8 space-y-5 shadow-2xl"
+          className="max-w-md w-full rounded-3xl bg-[#24160F] border border-orange-300/20 p-8 space-y-5 shadow-2xl"
         >
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-400/30 text-orange-300 flex items-center justify-center mx-auto">
               <KeyRound className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-extrabold">Verify Admin Security PIN</h1>
@@ -289,7 +289,7 @@ export function AdminDashboardView({
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder="Enter Security PIN"
-              className="w-full h-11 px-4 rounded-xl bg-[#050816] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400"
+              className="w-full h-11 px-4 rounded-xl bg-[#2B1B11] border border-orange-300/20 text-white font-mono text-sm focus:outline-none focus:border-orange-400"
             />
           </div>
 
@@ -311,7 +311,7 @@ export function AdminDashboardView({
               type="submit"
               disabled={pinBusy}
               data-testid="admin-pin-unlock-btn"
-              className="flex-1 py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
+              className="flex-1 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
             >
               {pinBusy ? 'Verifying PIN...' : 'Unlock Control Center'}
             </button>
@@ -401,7 +401,7 @@ export function AdminDashboardView({
           type="button"
           onClick={() => void loadOverview()}
           disabled={loading}
-          className="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-slate-200"
+          className="px-3 py-1.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-orange-400/40 shadow-sm shadow-orange-950/20"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span className="hidden sm:inline">Refresh</span>
@@ -969,7 +969,7 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-blue-200/20 bg-gradient-to-br from-[#08245A] via-[#0755B8] to-[#1686E8] p-6 sm:p-8 shadow-2xl shadow-blue-950/25">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-orange-200/20 bg-gradient-to-br from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] p-6 sm:p-8 shadow-2xl shadow-orange-950/25">
           <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-sky-200/20 blur-3xl" />
           <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-200/15 blur-3xl" />
           <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
@@ -982,7 +982,7 @@ function AdminOperationsPanels({
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
                 <span className="mt-1 block text-amber-300">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-blue-50/90 sm:text-sm">
+              <p className="mt-3 max-w-xl text-xs leading-6 text-orange-50/90 sm:text-sm">
                 {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -1005,7 +1005,7 @@ function AdminOperationsPanels({
                 className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-200/20 sm:max-h-64 lg:max-h-60"
                 loading="eager"
               />
-              <p className="absolute -bottom-3 right-3 rounded-xl border border-blue-100/30 bg-[#071B38]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-orange-100/30 bg-[#351A0B]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
                 {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
               </p>
             </div>
@@ -1053,7 +1053,7 @@ function AdminOperationsPanels({
                 <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
                 <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
               </div>
-              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-600 hover:text-orange-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
             </div>
             {recentEnrollments.length === 0 ? (
               <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
@@ -1085,7 +1085,7 @@ function AdminOperationsPanels({
                 <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
                 <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'প্রয়োজনীয় অ্যাডমিন কাজ এক ক্লিকে' : 'Common admin tasks in one click'}</p>
               </div>
-              <Activity className="h-5 w-5 text-blue-500" />
+              <Activity className="h-5 w-5 text-orange-500" />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {[

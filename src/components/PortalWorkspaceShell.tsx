@@ -112,7 +112,7 @@ export function PortalWorkspaceShell({
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return role === 'admin'
-        ? localStorage.getItem('aec_admin_theme') === 'dark'
+        ? (localStorage.getItem('aec_admin_theme') ?? 'dark') === 'dark'
         : localStorage.getItem('aec_portal_theme') !== 'light';
     } catch {
       return role !== 'admin';
@@ -208,26 +208,30 @@ export function PortalWorkspaceShell({
 
   const isAdminWorkspace = role === 'admin';
   const shellBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#071326] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
+    ? (isDark ? 'bg-[#160F0A] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isAdminWorkspace
-    ? 'bg-[#071B49] border-r border-blue-950 text-white'
+    ? 'bg-[#24160F] border-r border-orange-950/70 text-white'
     : isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200';
   const topbarBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#0B1B39]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200')
+    ? (isDark ? 'bg-[#21170F]/95 border-b border-orange-300/10' : 'bg-white/95 border-b border-slate-200')
     : isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200';
   const panelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#0C1D3B] border border-white/10 text-slate-100' : 'bg-white border border-[#E2EAF6] text-[#15264B] shadow-sm')
+    ? (isDark ? 'bg-[#21180F] border border-orange-300/15 text-slate-100' : 'bg-white border border-[#E2EAF6] text-[#15264B] shadow-sm')
     : isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm';
   const subPanelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#10264B] border border-white/10 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
+    ? (isDark ? 'bg-[#302014] border border-orange-300/15 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
     : isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900';
-  const inputCls = isDark
-    ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
-    : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
+  const inputCls = isAdminWorkspace
+    ? (isDark
+      ? 'bg-[#2B1B11] border border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
+      : 'bg-orange-50 border border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500')
+    : isDark
+      ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
+      : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
   const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
   const heroBannerCls = isAdminWorkspace
-    ? (isDark ? 'border border-blue-300/20 bg-gradient-to-r from-[#08245A] via-[#0B48A0] to-[#0756C8] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#0B2D72] via-[#0755B8] to-[#1686E8] text-white shadow-lg')
+    ? (isDark ? 'border border-orange-300/25 bg-gradient-to-r from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] text-white' : 'border border-orange-200 bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#F59E0B] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
   const heroSubCls = isDark || isAdminWorkspace ? 'text-slate-200' : 'text-slate-600';
 
@@ -252,7 +256,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? 'aec-admin-motion' : ''}`}
+      className={`min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? `aec-admin-motion ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}` : ''}`}
       data-testid={`portal-shell-${role}`}
       onPointerMove={role === 'admin' ? (event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -300,7 +304,7 @@ export function PortalWorkspaceShell({
           <div className="space-y-4">
             {navGroups.map((group) => (
               <div key={group.groupLabel}>
-                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-blue-200/70' : mutedText}`}>
+                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-orange-200/75' : mutedText}`}>
                   {group.groupLabel}
                 </p>
                 <nav aria-label={group.groupLabel} className="space-y-1">
@@ -316,9 +320,9 @@ export function PortalWorkspaceShell({
                         }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
-                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#1677FF] to-[#268BFF] text-white shadow-lg shadow-blue-950/35' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
+                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-950/35' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
                             : isAdminWorkspace
-                              ? 'text-blue-50/90 hover:bg-white/10 hover:text-white'
+                              ? 'text-orange-50/95 hover:bg-orange-400/15 hover:text-white'
                               : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                         }`}
                       >
@@ -355,17 +359,19 @@ export function PortalWorkspaceShell({
         <div className="mt-6 space-y-3">
           <div
             className={`rounded-2xl p-4 text-center shadow-lg border ${
-              isDark
-                ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
-                : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
+              isAdminWorkspace
+                ? 'bg-gradient-to-br from-[#3A1D0C] via-[#7C2D12] to-[#C2410C] border-orange-300/25 text-white'
+                : isDark
+                  ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
+                  : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
             }`}
           >
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
-                isDark || isAdminWorkspace ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
+                isAdminWorkspace ? 'bg-orange-400/20 border-orange-300/30' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
               }`}
             >
-              <GraduationCap className={`w-5 h-5 ${isDark || isAdminWorkspace ? 'text-sky-300' : 'text-sky-600'}`} />
+              <GraduationCap className={`w-5 h-5 ${isAdminWorkspace ? 'text-orange-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
             </div>
             <p className="text-xs font-extrabold">{roleTitle}</p>
             <p className={`text-[11px] mb-3 truncate ${isDark || isAdminWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
@@ -396,7 +402,11 @@ export function PortalWorkspaceShell({
             aria-controls="portal-navigation"
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen(true)}
-            className={`shrink-0 p-2 rounded-xl border lg:hidden ${isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'}`}
+            className={`shrink-0 p-2 rounded-xl border lg:hidden ${
+              isAdminWorkspace
+                ? isDark ? 'border-orange-300/20 bg-[#302014] text-orange-100' : 'border-orange-200 bg-orange-50 text-orange-800'
+                : isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'
+            }`}
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -410,9 +420,13 @@ export function PortalWorkspaceShell({
                 lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
               }
               className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
-                isDark
-                  ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
-                  : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'bg-[#2B1B11] border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
+                    : 'bg-orange-50 border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                  : isDark
+                    ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
+                    : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
               }`}
             />
           </div>
@@ -428,10 +442,12 @@ export function PortalWorkspaceShell({
               data-testid="portal-safe-update-btn"
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 updateStatus === 'update-available'
-                  ? 'bg-emerald-600 border-emerald-500 text-white'
-                  : isDark
-                    ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
-                    : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
+                  ? (isAdminWorkspace ? 'bg-orange-600 border-orange-500 text-white' : 'bg-emerald-600 border-emerald-500 text-white')
+                  : isAdminWorkspace
+                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
+                    : isDark
+                      ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
+                      : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
               }`}
             >
               <RefreshCw
@@ -461,9 +477,13 @@ export function PortalWorkspaceShell({
               onClick={toggleTheme}
               aria-label="Toggle Dark or Light Mode"
               className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
-                isDark
-                  ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
-                  : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
+                    : 'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
+                  : isDark
+                    ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
+                    : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
               }`}
             >
               {isDark ? (
@@ -479,9 +499,13 @@ export function PortalWorkspaceShell({
               onClick={toggleFullscreen}
               aria-label="Toggle Fullscreen"
               className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${
-                isDark
-                  ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
+                    : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                  : isDark
+                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                    : 'border-slate-200 bg-slate-100 text-slate-700'
               }`}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -494,9 +518,13 @@ export function PortalWorkspaceShell({
                 onClick={() => setNotifOpen((p) => !p)}
                 aria-label="Notifications"
                 className={`relative p-2 rounded-xl border cursor-pointer ${
-                  isDark
-                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-slate-700'
+                  isAdminWorkspace
+                    ? isDark
+                      ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
+                      : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                    : isDark
+                      ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                      : 'border-slate-200 bg-slate-100 text-slate-700'
                 }`}
               >
                 <Bell className="w-4 h-4" />
@@ -524,7 +552,7 @@ export function PortalWorkspaceShell({
                         type="button"
                         data-testid="portal-mark-all-seen"
                         onClick={onMarkAllNotificationsSeen}
-                        className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className={`text-[11px] font-bold ${isAdminWorkspace ? 'text-orange-400' : 'text-emerald-400'} hover:underline inline-flex items-center gap-1 cursor-pointer`}
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
                         <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
@@ -554,15 +582,19 @@ export function PortalWorkspaceShell({
                             className={`w-full text-left p-2.5 rounded-xl text-[11px] border cursor-pointer ${
                               isSeen
                                 ? `${subPanelCls} opacity-65`
-                                : isDark
-                                  ? 'bg-emerald-500/10 border-emerald-400/35'
-                                  : 'bg-emerald-50 border-emerald-200'
+                                : isAdminWorkspace
+                                  ? isDark
+                                    ? 'bg-orange-500/10 border-orange-400/35'
+                                    : 'bg-orange-50 border-orange-200'
+                                  : isDark
+                                    ? 'bg-emerald-500/10 border-emerald-400/35'
+                                    : 'bg-emerald-50 border-emerald-200'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold truncate">{n.title}</span>
                               {!isSeen && (
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isAdminWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}`} />
                               )}
                             </div>
                             <p className={`mt-0.5 line-clamp-2 ${mutedText}`}>{n.message}</p>

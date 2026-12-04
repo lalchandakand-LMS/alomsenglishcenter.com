@@ -304,7 +304,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
             disabled={downloadingZip || busy}
             data-testid="download-source-zip-btn"
             onClick={() => void handleDownloadSourceZip()}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>
@@ -443,7 +443,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               disabled={busy}
               data-testid="generate-signed-manifest-btn"
               onClick={() => void handleGenerateSignedManifest()}
-              className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FileCheck2 className="w-4 h-4" />
               <span>Generate Signed Manifest</span>
@@ -495,7 +495,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               disabled={busy || !manifestText.trim()}
               data-testid="verify-manifest-btn"
               onClick={() => void handleVerifyManifest()}
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
             >
               Verify Signature Only
             </button>
@@ -504,7 +504,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               disabled={busy || !manifestText.trim()}
               data-testid="apply-manifest-btn"
               onClick={() => void handleApplyUpdate()}
-              className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
             >
               Backup &amp; Apply Verified Update
             </button>
@@ -530,7 +530,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                 type="submit"
                 disabled={busy}
                 data-testid="create-backup-btn"
-                className="px-3.5 h-9 rounded-lg bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                className="px-3.5 h-9 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
               >
                 Create Backup
               </button>

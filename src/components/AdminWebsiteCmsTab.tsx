@@ -312,7 +312,7 @@ export function AdminWebsiteCmsTab({
             type="button"
             disabled={saving}
             onClick={() => void onSaveSettings()}
-            className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'Saving...' : 'Save Theme Settings'}</span>
@@ -339,7 +339,7 @@ export function AdminWebsiteCmsTab({
                   <span className="block text-lg font-bold" style={{ fontFamily: font.value === 'tiro' ? '"Tiro Bangla", serif' : font.value === 'hind' ? '"Hind Siliguri", sans-serif' : font.value === 'noto' ? '"Noto Sans Bengali", sans-serif' : '"Anek Bangla", sans-serif' }}>বাংলা শিখুন</span>
                   <span className="block mt-2 text-xs font-extrabold">{font.name}</span>
                   <span className={`block mt-1 text-[11px] ${mutedText}`}>{font.detail}</span>
-                  {selected && <span className="inline-block mt-2 text-[10px] font-bold text-emerald-400">ACTIVE</span>}
+                  {selected && <span className="inline-block mt-2 text-[10px] font-bold text-orange-400">ACTIVE</span>}
                 </button>
               );
             })}
@@ -347,7 +347,7 @@ export function AdminWebsiteCmsTab({
         </div>
 
         <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+          <p className="text-xs font-bold uppercase tracking-wider text-orange-400">
             Quick Palette Presets
           </p>
           <div className="flex flex-wrap gap-2">
@@ -437,7 +437,7 @@ export function AdminWebsiteCmsTab({
                       },
                     }))
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
             ))}
@@ -483,7 +483,7 @@ export function AdminWebsiteCmsTab({
           disabled={saving}
           data-testid="save-all-cms-btn"
           onClick={() => void onSaveSettings()}
-          className="px-4 py-2 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? 'Saving CMS...' : 'Publish All CMS Changes'}</span>
@@ -514,7 +514,7 @@ export function AdminWebsiteCmsTab({
                   <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${subPanelCls}`}>
                     <span className="font-semibold">{label}</span>
                     <span className="inline-flex items-center gap-2">
-                      <span className={visible ? 'text-emerald-400' : 'text-slate-400'}>{visible ? 'Visible' : 'Hidden'}</span>
+                      <span className={visible ? 'text-orange-400' : 'text-slate-400'}>{visible ? 'Visible' : 'Hidden'}</span>
                       <input
                         type="checkbox"
                         checked={visible}
@@ -522,7 +522,7 @@ export function AdminWebsiteCmsTab({
                           ...prev,
                           homeSectionVisibility: { ...(prev.homeSectionVisibility || {}), [key]: e.target.checked },
                         }))}
-                        className="w-4 h-4 accent-emerald-500"
+                        className="w-4 h-4 accent-orange-500"
                       />
                     </span>
                   </label>
@@ -530,7 +530,7 @@ export function AdminWebsiteCmsTab({
               })}
             </div>
             <div className="flex justify-end pt-2">
-              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
                 <Save className="w-4 h-4" />
                 <span>{saving ? 'Saving...' : 'Save Homepage Visibility'}</span>
               </button>
@@ -614,7 +614,7 @@ export function AdminWebsiteCmsTab({
               );
             })()}
             <div className="flex justify-end">
-              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer">
                 <Save className="w-4 h-4" />
                 <span>{saving ? 'Saving...' : 'Save Section Order'}</span>
               </button>
@@ -741,7 +741,7 @@ export function AdminWebsiteCmsTab({
                   disabled={carouselSaving}
                   data-testid="save-carousel-btn"
                   onClick={() => void handleSaveCarouselOnly()}
-                  className="px-4 py-2 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{carouselSaving ? 'Saving...' : 'Save Carousel & Slides'}</span>
@@ -809,7 +809,7 @@ export function AdminWebsiteCmsTab({
                       carouselSettings: { ...carouselCfg, autoplay: e.target.checked },
                     }))
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
 
@@ -824,7 +824,7 @@ export function AdminWebsiteCmsTab({
                       carouselSettings: { ...carouselCfg, showArrows: e.target.checked },
                     }))
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
 
@@ -839,7 +839,7 @@ export function AdminWebsiteCmsTab({
                       carouselSettings: { ...carouselCfg, showDots: e.target.checked },
                     }))
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
             </div>
@@ -1089,7 +1089,7 @@ export function AdminWebsiteCmsTab({
                   type="checkbox"
                   checked={draft.announcementActive}
                   onChange={(e) => setDraft({ ...draft, announcementActive: e.target.checked })}
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
                 <span>Active</span>
               </label>
@@ -1202,7 +1202,7 @@ export function AdminWebsiteCmsTab({
                   type="checkbox"
                   checked={draft.floatingEnrollActive !== false}
                   onChange={(e) => setDraft({ ...draft, floatingEnrollActive: e.target.checked })}
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
                 <span>Active</span>
               </label>
@@ -1344,7 +1344,7 @@ export function AdminWebsiteCmsTab({
                               ),
                             })
                           }
-                          className="accent-emerald-500"
+                          className="accent-orange-500"
                         />
                         <span>Active</span>
                       </label>
@@ -1616,7 +1616,7 @@ export function AdminWebsiteCmsTab({
                               ),
                             })
                           }
-                          className="accent-emerald-500"
+                          className="accent-orange-500"
                         />
                         <span>Active</span>
                       </label>
@@ -1770,7 +1770,7 @@ export function AdminWebsiteCmsTab({
                               ),
                             })
                           }
-                          className="accent-emerald-500"
+                          className="accent-orange-500"
                         />
                         <span>Active</span>
                       </label>
@@ -2084,7 +2084,7 @@ export function AdminWebsiteCmsTab({
                               ),
                             })
                           }
-                          className="accent-emerald-500"
+                          className="accent-orange-500"
                         />
                         <span>Enabled</span>
                       </label>
@@ -2501,7 +2501,7 @@ export function AdminWebsiteCmsTab({
                       securitySettings: { ...sec, requirePinAndOtp: e.target.checked },
                     })
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
               <label className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${subPanelCls}`}>
@@ -2515,7 +2515,7 @@ export function AdminWebsiteCmsTab({
                       securitySettings: { ...sec, hideAdminNavLink: e.target.checked },
                     })
                   }
-                  className="w-4 h-4 accent-emerald-500"
+                  className="w-4 h-4 accent-orange-500"
                 />
               </label>
             </div>
