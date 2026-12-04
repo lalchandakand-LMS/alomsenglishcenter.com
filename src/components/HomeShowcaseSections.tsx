@@ -170,7 +170,9 @@ export function HomeShowcaseSections({
     ...(settings.admissionBanner || {}),
   };
   const testimonials = settings.testimonials || SEED_SITE_SETTINGS.testimonials!;
-  const visibleTestimonials = testimonials;
+  const visibleTestimonials = testimonials.filter(
+    (item) => item.active !== false && (item.quoteBn || item.quoteEn)
+  );
   useEffect(() => {
     if (visibleTestimonials.length < 2 || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const timer = window.setInterval(() => {
