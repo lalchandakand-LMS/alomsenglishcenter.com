@@ -511,6 +511,8 @@ export interface SeoMetaSettings {
 }
 
 export interface ThemeColorsSettings {
+  /** Admin-selected global Bengali font preset. */
+  bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   primaryAccent: string;
   bannerFrom: string;
   bannerVia: string;
@@ -540,6 +542,18 @@ export interface MediaAssetItem {
   url: string;
   folder: string;
   addedAtIso: string;
+}
+
+export interface CustomHomepageSection {
+  id: string;
+  titleBn: string;
+  titleEn: string;
+  descriptionBn: string;
+  descriptionEn: string;
+  imageUrl?: string;
+  backgroundColor: string;
+  active: boolean;
+  order: number;
 }
 
 export interface SiteSettings {
@@ -605,6 +619,8 @@ export interface SiteSettings {
     adminContactEmail: string;
   };
   homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  /** Admin-created homepage sections rendered before the footer. */
+  customHomepageSections?: CustomHomepageSection[];
   /** Admin-defined display order for the existing homepage sections. */
   homeSectionOrder?: string[];
   sectionCopy?: {
