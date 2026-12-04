@@ -59,7 +59,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         className="absolute inset-x-0 bottom-0"
         style={{
           height: '100%',
-          background: `radial-gradient(ellipse at ${sunX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
+          background: `radial-gradient(ellipse at ${motion.sunPositionX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
           opacity: Math.max(0.08, motion.glowIntensity / 100),
           filter: 'blur(8px)',
           mixBlendMode: 'screen',
@@ -93,7 +93,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           bottom: '15%',
           background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 16%, ${scene.glowColor} 48%, #F05A43 78%, #B9233D 100%)`,
           boxShadow: `0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 28)}px ${Math.round(motion.sunSizePx * motion.glowIntensity / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
-          animation: `${animationName} ${duration}s ease-in-out ${delay}s ${repeatCount}`,
+          animation: `${animationName} ${motion.durationSeconds}s ${motion.easing} ${motion.delaySeconds}s ${repeatCount}`,
           animationFillMode: 'forwards',
           opacity: 0,
           willChange: 'transform, opacity',
