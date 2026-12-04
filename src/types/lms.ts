@@ -570,6 +570,16 @@ export interface LandingPageCopy {
   descriptionEn?: string;
 }
 
+export interface NavigationMenuItem {
+  id: string;
+  group: 'primary' | 'class' | 'english';
+  view: AppView;
+  labelBn: string;
+  labelEn: string;
+  active: boolean;
+  order: number;
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -594,6 +604,7 @@ export interface SiteSettings {
   heroExploreCtaEn?: string;
   heroSliders: HeroSliderItem[];
   carouselSettings: CarouselSettings;
+  navigationMenus?: NavigationMenuItem[];
   heroTracks?: HeroTrackPill[];
   categories?: CategoryDefinition[];
   courseLevels?: CourseLevelDefinition[];
