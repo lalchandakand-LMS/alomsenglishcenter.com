@@ -239,8 +239,8 @@ export function HomeShowcaseSections({
       style={{ backgroundColor: pageBg }}
       className="aec-home-effects flex flex-col text-white"
       data-aec-card-lift={theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
-      data-aec-card-scale={theme.hoverScaleEnabled === true ? 'true' : 'false'}
-      data-aec-border-glow={theme.sectionBorderGlowEnabled === true && colorfulBorderEnabled ? 'true' : 'false'}
+      data-aec-card-scale={theme.hoverScaleEnabled !== false ? 'true' : 'false'}
+      data-aec-border-glow={theme.sectionBorderGlowEnabled !== false && colorfulBorderEnabled ? 'true' : 'false'}
     >
       <style>{`
         .aec-home-effects section .rounded-2xl,
