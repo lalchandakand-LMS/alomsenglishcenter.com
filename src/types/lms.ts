@@ -552,6 +552,9 @@ export interface CustomHomepageSection {
   descriptionEn: string;
   imageUrl?: string;
   backgroundColor: string;
+  borderColor?: string;
+  glowEnabled?: boolean;
+  hoverLightEnabled?: boolean;
   active: boolean;
   order: number;
 }
