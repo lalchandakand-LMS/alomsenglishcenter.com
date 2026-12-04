@@ -503,6 +503,8 @@ export default function App() {
       <main id="top">
         {activeView === 'home' && (
           <>
+            {/* Admin-selected sunrise motion belongs above the existing hero slider. */}
+            <SunriseAnimation settings={siteSettings} />
             <HeroSection
               settings={siteSettings}
               onSelectCategory={(cat) => setSelectedCategory(cat)}
