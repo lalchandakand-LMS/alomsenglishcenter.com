@@ -222,8 +222,9 @@ export function AdminWebsiteCmsTab({
       ctaBn: 'এখন দেখুন',
       ctaEn: 'Explore Now',
       linkUrl: '/?view=landing-english',
-      imageUrl: '/src/assets/images/slider_online_batch_studio_1796016673104.jpg',
-      mobileImageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
+      // New slides start empty; choose uploaded assets from the Media Library.
+      imageUrl: '',
+      mobileImageUrl: '',
       targetCategory: 'IELTS',
       active: true,
       order: slides.length + 1,

@@ -2,51 +2,62 @@ import { useRef, useState } from 'react';
 import { Image as ImageIcon, Library, Trash2, Upload, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { isSafeImageSrc } from '../utils/lmsLogic';
+import onlineBatchStudio from '../assets/images/slider_online_batch_studio_1796016673104.jpg';
+import ieltsLiveMasterclass from '../assets/images/slider_ielts_live_masterclass_1796016673495.jpg';
+import admissionJobPrep from '../assets/images/course_admission_job_prep_1796016685757.jpg';
+import heroStudioClassroom from '../assets/images/hero_aloms_english_1795966049002.jpg';
+import ieltsMasteryDesk from '../assets/images/course_ielts_mastery_1795966048880.jpg';
+import spokenEnglishStudio from '../assets/images/course_spoken_english_1795966048554.jpg';
+import grammarWritingDesk from '../assets/images/course_grammar_writing_1795966049746.jpg';
+import kidsPhonicsDesk from '../assets/images/course_kids_english_1795966049784.jpg';
+import teacherMentorStudio from '../assets/images/teacher_mentor_studio_1795970287988.jpg';
+import studyNotesMockTests from '../assets/images/study_notes_mocktest_1795970288489.jpg';
+import smartEnglishClassroom from '../assets/images/smart_english_classroom_1795970288741.jpg';
 
 export const STUDIO_IMAGE_PRESETS = [
   {
     label: 'Online Batch Studio (Slider)',
-    url: '/src/assets/images/slider_online_batch_studio_1796016673104.jpg',
+    url: onlineBatchStudio,
   },
   {
     label: 'IELTS Live Masterclass (Slider)',
-    url: '/src/assets/images/slider_ielts_live_masterclass_1796016673495.jpg',
+    url: ieltsLiveMasterclass,
   },
   {
     label: 'Admission & Job Prep Desk',
-    url: '/src/assets/images/course_admission_job_prep_1796016685757.jpg',
+    url: admissionJobPrep,
   },
   {
     label: 'Hero Studio Classroom',
-    url: '/src/assets/images/hero_aloms_english_1795966049002.jpg',
+    url: heroStudioClassroom,
   },
   {
     label: 'IELTS Mastery Desk',
-    url: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
+    url: ieltsMasteryDesk,
   },
   {
     label: 'Spoken English Studio',
-    url: '/src/assets/images/course_spoken_english_1795966048554.jpg',
+    url: spokenEnglishStudio,
   },
   {
     label: 'Grammar & Writing Desk',
-    url: '/src/assets/images/course_grammar_writing_1795966049746.jpg',
+    url: grammarWritingDesk,
   },
   {
     label: 'Kids Phonics Desk',
-    url: '/src/assets/images/course_kids_english_1795966049784.jpg',
+    url: kidsPhonicsDesk,
   },
   {
     label: 'Teacher Mentor Studio',
-    url: '/src/assets/images/teacher_mentor_studio_1795970287988.jpg',
+    url: teacherMentorStudio,
   },
   {
     label: 'Study Notes & Mock Tests',
-    url: '/src/assets/images/study_notes_mocktest_1795970288489.jpg',
+    url: studyNotesMockTests,
   },
   {
     label: 'Smart English Classroom',
-    url: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
+    url: smartEnglishClassroom,
   },
   {
     label: 'PWA App Icon',
