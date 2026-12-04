@@ -112,7 +112,7 @@ export function PortalWorkspaceShell({
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return role === 'admin'
-        ? localStorage.getItem('aec_admin_theme') === 'dark'
+        ? (localStorage.getItem('aec_admin_theme') ?? 'dark') === 'dark'
         : localStorage.getItem('aec_portal_theme') !== 'light';
     } catch {
       return role !== 'admin';
@@ -208,7 +208,7 @@ export function PortalWorkspaceShell({
 
   const isAdminWorkspace = role === 'admin';
   const shellBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#071326] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
+    ? (isDark ? 'bg-[#160F0A] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isAdminWorkspace
     ? 'bg-[#24160F] border-r border-orange-950/70 text-white'
