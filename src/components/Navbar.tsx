@@ -4,7 +4,9 @@ import {
   ChevronDown,
   Globe,
   Menu,
+  Moon,
   Phone,
+  Sun,
   Search,
   UserPlus,
   X,
@@ -79,6 +81,9 @@ export function Navbar({
   const [portalsOpen, setPortalsOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchPopoverOpen, setSearchPopoverOpen] = useState(false);
+  const [publicLightMode, setPublicLightMode] = useState<boolean>(() => {
+    try { return localStorage.getItem('aec_public_theme') === 'light'; } catch { return false; }
+  });
   const headerRef = useRef<HTMLElement | null>(null);
   const hoverOpenedRef = useRef<{ menu: 'class' | 'tracks' | 'portals' | null; ts: number }>({
     menu: null,
@@ -145,6 +150,7 @@ export function Navbar({
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
   const primaryNavItems: Array<{ id: AppView; label: string }> = [
+    { id: 'mentors', label: lang === 'bn' ? 'আমাদের মেন্টর' : 'Our Mentors' },
     { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
     { id: 'live-classes', label: t.nav.liveClasses },
     { id: 'verify-cert', label: t.nav.verifyCert },
@@ -597,6 +603,10 @@ export function Navbar({
               </div>
             )}
           </div>
+
+          <button type="button" aria-label={publicLightMode ? 'Switch to dark mode' : 'Switch to light mode'} title={publicLightMode ? 'Dark mode' : 'Light mode'} onClick={() => setPublicLightMode((value) => !value)} className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 shrink-0 cursor-pointer">
+            {publicLightMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+          </button>
 
           <div
             role="group"
