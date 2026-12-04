@@ -433,6 +433,9 @@ export function AdminWebsiteCmsTab({
                 { key: 'animationsEnabled', label: 'Cosmic Starfield & Motion' },
                 { key: 'colorfulBorderEnabled', label: 'Colorful Card Borders' },
                 { key: 'heroLightSweepEnabled', label: 'Hero Card Light Sweep' },
+                { key: 'cardHoverLiftEnabled', label: 'Lift Cards on Hover (Homepage)' },
+                { key: 'sectionBorderGlowEnabled', label: 'Animated Border Glow (Homepage)' },
+                { key: 'hoverScaleEnabled', label: 'Subtle Card Scale on Hover' },
               ] as const
             ).map((toggle) => (
               <label

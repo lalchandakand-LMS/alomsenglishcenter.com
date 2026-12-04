@@ -536,6 +536,12 @@ export interface ThemeColorsSettings {
   animationsEnabled?: boolean;
   colorfulBorderEnabled?: boolean;
   heroLightSweepEnabled?: boolean;
+  /** Global card hover lift, scoped to homepage content cards. */
+  cardHoverLiftEnabled?: boolean;
+  /** Global animated border highlight for homepage cards and sections. */
+  sectionBorderGlowEnabled?: boolean;
+  /** Subtle scale-up on homepage card hover. */
+  hoverScaleEnabled?: boolean;
 }
 
 export interface MediaAssetItem {

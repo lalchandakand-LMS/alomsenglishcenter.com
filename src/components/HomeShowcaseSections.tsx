@@ -235,7 +235,40 @@ export function HomeShowcaseSections({
   };
 
   return (
-    <div style={{ backgroundColor: pageBg }} className="flex flex-col text-white">
+    <div
+      style={{ backgroundColor: pageBg }}
+      className="aec-home-effects flex flex-col text-white"
+      data-aec-card-lift={theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
+      data-aec-card-scale={theme.hoverScaleEnabled !== false ? 'true' : 'false'}
+      data-aec-border-glow={theme.sectionBorderGlowEnabled !== false && colorfulBorderEnabled ? 'true' : 'false'}
+    >
+      <style>{`
+        .aec-home-effects section .rounded-2xl,
+        .aec-home-effects section .rounded-3xl {
+          transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+        }
+        .aec-home-effects[data-aec-card-lift="true"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-card-lift="true"] section .rounded-3xl:hover {
+          transform: translateY(-4px);
+        }
+        .aec-home-effects[data-aec-card-scale="true"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover {
+          transform: translateY(-4px) scale(1.012);
+        }
+        .aec-home-effects[data-aec-border-glow="true"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-border-glow="true"] section .rounded-3xl:hover {
+          border-color: var(--aec-hover-glow, rgba(56,189,248,.65));
+          box-shadow: 0 0 0 1px rgba(56,189,248,.14), 0 10px 30px rgba(14,165,233,.12);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects section .rounded-2xl,
+          .aec-home-effects section .rounded-3xl { transition: none; }
+          .aec-home-effects[data-aec-card-lift="true"] section .rounded-2xl:hover,
+          .aec-home-effects[data-aec-card-lift="true"] section .rounded-3xl:hover,
+          .aec-home-effects[data-aec-card-scale="true"] section .rounded-2xl:hover,
+          .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover { transform: none; }
+        }
+      `}</style>
       {/* SECTION 2: AEC LEARNING PATH */}
       <section
         style={sectionOrderStyle('learning-path')}
