@@ -1363,7 +1363,7 @@ export function ProgramLandingViews({
                 {lang === 'bn' ? currentStoreSlide.badgeBn : currentStoreSlide.badgeEn}
               </p>
               <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
-              {landingTitle}
+              {storeHeroTitle}
             </h1>
               <p className="text-xs sm:text-sm text-slate-300">
                 {lang === 'bn' ? currentStoreSlide.subtitleBn : currentStoreSlide.subtitleEn}
@@ -1452,27 +1452,7 @@ export function ProgramLandingViews({
               </div>
             )}
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
-              {view === 'landing-hsc'
-                ? 'HSC'
-                : view === 'landing-ssc'
-                  ? 'SSC'
-                  : view === 'landing-class'
-                    ? lang === 'bn'
-                      ? 'ক্লাস ৫–১২ একাডেমিক প্রোগ্রাম'
-                      : 'Class 5–12 Academic Program'
-                    : view === 'landing-english'
-                      ? lang === 'bn'
-                        ? 'ইংরেজি (অনলাইন ও অফলাইন ক্যাম্পাস)'
-                        : 'English Center — Online & Offline'
-                      : view === 'landing-skills'
-                        ? lang === 'bn'
-                          ? 'স্কিলস ও ক্যারিয়ার ডেভেলপমেন্ট'
-                          : 'Skills & Career Readiness'
-                        : lang === 'bn'
-                          ? 'ফ্রি কোর্স ও স্টাডি রিসোর্স'
-                          : 'Free Courses & Demo Lessons'}
-            </h1>
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">{landingTitle}</h1>
 
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
               {landingDescription}
