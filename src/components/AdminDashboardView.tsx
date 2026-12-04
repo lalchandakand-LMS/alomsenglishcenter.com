@@ -1625,6 +1625,8 @@ function AdminOperationsPanels({
                   {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'}
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { setCouponCode(cpn.code); setCouponDiscount(cpn.discountPercent); setCouponExpires(cpn.expiresAt || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
               <button
                 type="button"
                 onClick={async () => {
@@ -1640,6 +1642,7 @@ function AdminOperationsPanels({
               >
                 <Trash2 className="w-4 h-4" />
               </button>
+              </div>
             </div>
           ))}
         </div>
