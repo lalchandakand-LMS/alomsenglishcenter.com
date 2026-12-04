@@ -363,7 +363,7 @@ adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, 
 adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const { uid } = req.params;
-    const body = req.body as { role?: UserRole; active?: boolean; branchId?: string };
+    const body = req.body as { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string };
     const validRoles: UserRole[] = ['admin', 'teacher', 'guardian', 'branch_manager', 'student'];
     if (body.role && !validRoles.includes(body.role)) {
       res.status(400).json({ error: 'Invalid user role.' });
@@ -382,12 +382,17 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
     const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
 
-    await db.run('UPDATE users SET role = ?, active = ?, branch_id = ? WHERE uid = ?', [
-      nextRole,
-      nextActive,
-      nextBranch,
-      uid,
-    ]);
+    const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : String(target.display_name || '');
+    if (body.displayName !== undefined && !nextDisplayName) {
+      res.status(400).json({ error: 'Display name cannot be empty.' });
+      return;
+    }
+    const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
+
+    await db.run(
+      'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
+      [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
+    );
 
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
