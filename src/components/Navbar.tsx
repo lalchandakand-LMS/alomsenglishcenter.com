@@ -182,10 +182,10 @@ export function Navbar({
         { id: 'landing-teachers', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers' },
       ];
 
-  // Custom CMS navigation must not hide the public teacher-directory destination
-  // shown in the approved homepage reference. Add it when active faculty exist.
-  const hasActiveTeachers = (settings?.teachers || []).some((teacher) => teacher.active);
-  const hasTeacherDestination = primaryNavItems.some((item) => /teacher|শিক্ষক/i.test(item.label));
+  // Keep the public teacher directory reachable even when CMS navigation is customized.
+  const hasTeacherDestination = primaryNavItems.some(
+    (item) => item.id === 'landing-teachers' || /teacher|শিক্ষক/i.test(item.label)
+  );
   if (!hasTeacherDestination) {
     primaryNavItems.push({
       id: 'landing-teachers',
