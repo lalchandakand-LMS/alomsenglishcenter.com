@@ -28,6 +28,7 @@ import {
 } from './utils/lmsLogic';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { SunriseAnimation } from './components/SunriseAnimation';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
 import { CourseDetailView } from './components/CourseDetailView';
