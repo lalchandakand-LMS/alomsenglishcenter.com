@@ -241,6 +241,8 @@ export interface HeroSliderItem {
 export interface CarouselSettings {
   autoplay: boolean;
   intervalMs: number;
+  /** Duration of each slide transition, in milliseconds. */
+  transitionDurationMs?: number;
   animationType: CarouselAnimationType;
   showArrows: boolean;
   showDots: boolean;
