@@ -174,6 +174,59 @@
   will-change: transform, opacity;
 }
 
+@keyframes aec-hero-text-blink {
+  0%, 7%, 100% {
+    opacity: 0.9;
+    filter: brightness(1);
+    text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+  }
+  11% {
+    opacity: 1;
+    filter: brightness(1.08);
+    text-shadow: 0 0 5px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) calc(var(--aec-hero-text-glow-strength, 68%) * 0.45), transparent),
+      0 0 18px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) calc(var(--aec-hero-text-glow-strength, 68%) * 0.7), transparent);
+  }
+  15%, 19% {
+    opacity: 1;
+    filter: brightness(1.18);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) calc(var(--aec-hero-text-glow-strength, 68%) * 0.65), transparent),
+      0 0 25px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) var(--aec-hero-text-glow-strength, 68%), transparent);
+  }
+  23%, 28% {
+    opacity: 0.94;
+    filter: brightness(1.02);
+    text-shadow: 0 0 3px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) 22%, transparent);
+  }
+  32%, 36% {
+    opacity: 1;
+    filter: brightness(1.12);
+    text-shadow: 0 0 6px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) calc(var(--aec-hero-text-glow-strength, 68%) * 0.55), transparent),
+      0 0 20px color-mix(in srgb, var(--aec-hero-text-glow-color, #F59E0B) calc(var(--aec-hero-text-glow-strength, 68%) * 0.8), transparent);
+  }
+  41%, 45% {
+    opacity: 0.92;
+    filter: brightness(1);
+    text-shadow: 0 0 0 rgba(255, 255, 255, 0);
+  }
+}
+
+.aec-hero-text-blink {
+  animation: aec-hero-text-blink var(--aec-hero-text-blink-duration, 9s) ease-in-out infinite;
+  will-change: opacity, filter, text-shadow;
+}
+
+.aec-hero-text-blink-secondary {
+  animation-duration: calc(var(--aec-hero-text-blink-duration, 9s) + 1.2s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-text-blink {
+    animation: none !important;
+    filter: none !important;
+    text-shadow: none !important;
+  }
+}
+
 .aec-spotlight-surface {
   --mx: 50%;
   --my: 50%;
