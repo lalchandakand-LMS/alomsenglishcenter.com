@@ -643,7 +643,7 @@ export interface SiteSettings {
     requirePinAndOtp: boolean;
     adminContactEmail: string;
   };
-  homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
   /** Admin-editable bilingual hero copy for each program landing page. */
   landingPageCopy?: Partial<Record<LandingPageKey, LandingPageCopy>>;
   /** Admin-created homepage sections rendered before the footer. */
