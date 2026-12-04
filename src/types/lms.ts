@@ -633,6 +633,13 @@ export interface SiteSettings {
     durationMs: number;
     staggerMs: number;
     riseDistancePx: number;
+    headlineColorStart: string;
+    headlineColorMiddle: string;
+    headlineColorEnd: string;
+    subheadlineColorStart: string;
+    subheadlineColorEnd: string;
+    glowColor: string;
+    glowIntensity: number;
   };
   heroExploreCtaBn?: string;
   heroExploreCtaEn?: string;
