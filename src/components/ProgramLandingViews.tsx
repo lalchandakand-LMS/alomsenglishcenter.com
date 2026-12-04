@@ -726,16 +726,21 @@ export function ProgramLandingViews({
     .filter((slide) => slide.active)
     .sort((a, b) => a.order - b.order);
 
+  const storeConfig = {
+    ...SEED_SITE_SETTINGS.storefrontSettings!,
+    ...(settings.storefrontSettings || {}),
+  };
   const storeHeroSlides = [
     {
       id: 'store-slide-1',
-      badgeBn: `${settings.brandName || "আলম'স"} স্টোর`,
-      badgeEn: `${settings.brandName || "Alom's"} Store`,
-      titleBn: 'সেরা শিক্ষার্থীদের প্রয়োজনীয় উপকরণ',
-      titleEn: 'Essential Masterbooks & Study Guides',
-      subtitleBn: 'HSC, SSC, Class 6–8 ও IELTS-এর বোর্ড স্ট্যান্ডার্ড প্রিন্টেড মাস্টারবুক এবং প্রশ্নব্যাংক',
-      subtitleEn: 'Board-standard printed masterbooks, grammar compendiums, and practice test packs',
-      books: storefrontBooks.slice(0, 5),
+      badgeBn: storeConfig.heroBadgeBn,
+      badgeEn: storeConfig.heroBadgeEn,
+      titleBn: storeConfig.heroTitleBn,
+      titleEn: storeConfig.heroTitleEn,
+      subtitleBn: storeConfig.heroSubtitleBn,
+      subtitleEn: storeConfig.heroSubtitleEn,
+      imageUrl: storeConfig.heroImageUrl,
+      books: storeConfig.showHeroBooks ? storefrontBooks.slice(0, 5) : [],
     },
     ...(activePromoSlides.length > 0
       ? [
@@ -1368,9 +1373,10 @@ export function ProgramLandingViews({
 
       {/* STORE HERO CAROUSEL BANNER (Screenshot 1 Top Section) */}
       {view === 'landing-store' && currentStoreSlide && (
-        <section className="bg-[#06080E] text-white border-b border-slate-800" data-testid="landing-promo-banner">
+        <section className="bg-[#06080E] text-white border-b border-slate-800 relative overflow-hidden" data-testid="landing-promo-banner">
+          {currentStoreSlide.imageUrl && <img src={resolveCdnImageUrl(currentStoreSlide.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-20" />}
           <motion.div key={currentStoreSlide.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }} className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
-            <div className="text-center max-w-2xl mx-auto space-y-2">
+            <div className="text-center max-w-2xl mx-auto space-y-2 relative z-10">
               <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
                 {lang === 'bn' ? currentStoreSlide.badgeBn : currentStoreSlide.badgeEn}
               </p>
@@ -1382,7 +1388,7 @@ export function ProgramLandingViews({
               </p>
             </div>
 
-            <div className="mt-7 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 max-w-5xl mx-auto items-end">
+            {storeConfig.showHeroBooks && <div className="mt-7 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 max-w-5xl mx-auto items-end relative z-10">
               {currentStoreSlide.books.map((bk, idx) => {
                 const target = bk.courseId
                   ? courses.find((c) => c.id === bk.courseId)
@@ -1414,7 +1420,7 @@ export function ProgramLandingViews({
                   </button>
                 );
               })}
-            </div>
+            </div>}
 
             {storeHeroSlides.length > 1 && (
               <div className="mt-6 flex items-center justify-center gap-2">

@@ -83,6 +83,16 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     showArrows: true,
     showDots: true,
   },
+  storefrontSettings: {
+    heroBadgeBn: "আলম'স ইংলিশ সেন্টার বুক স্টোর",
+    heroBadgeEn: "Alom's English Center Book Store",
+    heroTitleBn: 'সেরা শিক্ষার্থীদের প্রয়োজনীয় উপকরণ',
+    heroTitleEn: 'Essential Masterbooks & Study Guides',
+    heroSubtitleBn: 'HSC, SSC, Class 6–8 ও IELTS-এর বই, গাইড ও প্রশ্নব্যাংক এক জায়গায়',
+    heroSubtitleEn: 'Board-standard books, grammar guides and practice packs in one place',
+    heroImageUrl: '',
+    showHeroBooks: true,
+  },
   themeColors: {
     primaryAccent: '#EA580C',
     bannerFrom: '#7C2D12',
