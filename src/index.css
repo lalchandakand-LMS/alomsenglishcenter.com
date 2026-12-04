@@ -421,28 +421,28 @@
 .aec-admin-motion button[class~="hover:bg-purple-500"]:hover {
   background-color: #c2410c !important;
 }
-.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-white"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-slate-50"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-slate-100"] {
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-white"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-slate-50"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-slate-100"] {
   background-color: #21180f !important;
 }
-.aec-admin-motion [data-testid="admin-media-library"] [class~="border-slate-200"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="border-slate-300"] {
+.aec-admin-dark [data-testid="admin-media-library"] [class~="border-slate-200"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="border-slate-300"] {
   border-color: rgba(251, 146, 60, 0.2) !important;
 }
-.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-900"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-800"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-700"] {
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-900"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-800"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-700"] {
   color: #f5e8dc !important;
 }
-.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-600"],
-.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-500"] {
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-600"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-500"] {
   color: #c4a995 !important;
 }
-.aec-admin-motion [data-testid="admin-media-library"] input[type="file"] {
+.aec-admin-dark [data-testid="admin-media-library"] input[type="file"] {
   color: #e7d5c5;
 }
-.aec-admin-motion [data-testid="admin-media-library"] input[type="file"]::file-selector-button {
+.aec-admin-dark [data-testid="admin-media-library"] input[type="file"]::file-selector-button {
   background: rgba(249, 115, 22, 0.16);
   color: #fdba74;
 }
