@@ -10,7 +10,9 @@ interface SunriseAnimationProps {
  * existing dark hero. No sky panel or replacement background is introduced.
  */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
-  const scenes = settings.sunriseScenes ?? SEED_SITE_SETTINGS.sunriseScenes ?? [];
+  const scenes = settings.sunriseScenes?.length
+    ? settings.sunriseScenes
+    : SEED_SITE_SETTINGS.sunriseScenes ?? [];
   const scene =
     scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
     scenes.find((item) => item.active);
@@ -115,7 +117,9 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
 }
 
 export function getActiveSunriseScene(settings: SiteSettings): SunriseScene | undefined {
-  const scenes = settings.sunriseScenes || [];
+  const scenes = settings.sunriseScenes?.length
+    ? settings.sunriseScenes
+    : SEED_SITE_SETTINGS.sunriseScenes ?? [];
   return (
     scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
     scenes.find((item) => item.active)
