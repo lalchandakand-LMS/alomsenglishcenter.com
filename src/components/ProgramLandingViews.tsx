@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +21,7 @@ import {
   PlayCircle,
   Plus,
   Radio,
+  Search,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -418,12 +420,13 @@ function HorizontalBookShelf({
           {books.map((bk) => {
             const target = bk.courseId
               ? courses.find((course) => course.id === bk.courseId)
-              : courses.find((course) => course.category === bk.linkedCategory) || courses[0];
+              : courses.find((course) => !course.trashed && course.published && course.category === 'Book Store' && course.category === bk.linkedCategory);
             return (
               <article
                 key={bk.id}
                 onClick={() => target && onOpenCourse(target)}
-                className="w-56 sm:w-64 shrink-0 snap-start rounded-xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all overflow-hidden flex flex-col justify-between p-3.5 cursor-pointer group"
+                aria-disabled={!target}
+                className={`w-56 sm:w-64 shrink-0 snap-start rounded-xl bg-white border border-slate-200/90 shadow-sm transition-all overflow-hidden flex flex-col justify-between p-3.5 group ${target ? "cursor-pointer hover:shadow-md hover:border-emerald-300" : "cursor-default opacity-90"}`}
               >
                 <div>
                   <div className="aspect-square bg-[#F4F6F8] rounded-lg overflow-hidden p-3 flex items-center justify-center mb-3">
@@ -454,7 +457,8 @@ function HorizontalBookShelf({
                       e.stopPropagation();
                       if (target) onOpenCourse(target);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    disabled={!target}
+                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span>{lang === 'bn' ? 'অর্ডার' : 'Order'}</span>
                     <ArrowRight className="w-3 h-3" />
@@ -605,7 +609,11 @@ export function ProgramLandingViews({
   const [hscGroup, setHscGroup] = useState<'All' | 'Science' | 'Business Studies' | 'Humanities'>('All');
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
   const [skillFilter, setSkillFilter] = useState<string>('All');
+  const [categoryCourseSearchQuery, setCategoryCourseSearchQuery] = useState('');
   const [storeGroupFilter, setStoreGroupFilter] = useState<'All' | StoreBookGroup>('All');
+  const [storeSearchQuery, setStoreSearchQuery] = useState('');
+  const [storeFormatFilter, setStoreFormatFilter] = useState<'All' | 'Printed' | 'PDF'>('All');
+  const [storeSortOrder, setStoreSortOrder] = useState<'featured' | 'price-low' | 'price-high'>('featured');
   const [storeHeroIndex, setStoreHeroIndex] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [expandedTestimonialId, setExpandedTestimonialId] = useState<string | null>(null);
@@ -615,6 +623,7 @@ export function ProgramLandingViews({
     quote: string;
     img: string;
   } | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const mentorRailRef = useRef<HTMLDivElement | null>(null);
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
@@ -663,6 +672,21 @@ export function ProgramLandingViews({
       };
     });
   const storefrontBooks = adminStoreBooks.length > 0 ? adminStoreBooks : STORE_SHELF_BOOKS;
+  const visibleStoreBooks = useMemo(() => {
+    const query = storeSearchQuery.trim().toLocaleLowerCase();
+    const filtered = storefrontBooks.filter((book) => {
+      if (storeGroupFilter !== 'All' && book.group !== storeGroupFilter) return false;
+      const isPdf = book.formatEn.toLowerCase().includes('pdf');
+      if (storeFormatFilter === 'PDF' && !isPdf) return false;
+      if (storeFormatFilter === 'Printed' && isPdf) return false;
+      const searchable = [book.titleBn, book.titleEn, book.group, book.formatBn, book.formatEn].join(' ').toLocaleLowerCase();
+      if (query && !searchable.includes(query)) return false;
+      return true;
+    });
+    if (storeSortOrder === 'price-low') return [...filtered].sort((a, b) => a.priceBdt - b.priceBdt);
+    if (storeSortOrder === 'price-high') return [...filtered].sort((a, b) => b.priceBdt - a.priceBdt);
+    return filtered;
+  }, [storefrontBooks, storeGroupFilter, storeSearchQuery, storeFormatFilter, storeSortOrder]);
 
   const landingNavTabs: Array<{ id: ProgramLandingProps['view']; labelBn: string; labelEn: string }> = [
     { id: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12' },
@@ -674,15 +698,20 @@ export function ProgramLandingViews({
     { id: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store' },
   ];
 
-  const matchCourses = (predicate: (c: Course) => boolean) => {
-    const matched = courses.filter((c) => !c.trashed && c.published && predicate(c));
-    return matched.length > 0 ? matched : courses.filter((c) => !c.trashed && c.published).slice(0, 6);
+  const matchesCategorySearch = (course: Course) => {
+    const query = categoryCourseSearchQuery.trim().toLocaleLowerCase();
+    if (!query) return true;
+    return [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.category, course.instructorName]
+      .filter(Boolean).join(' ').toLocaleLowerCase().includes(query);
   };
+  const matchCourses = (predicate: (c: Course) => boolean) =>
+    courses.filter((course) => !course.trashed && course.published && predicate(course) && matchesCategorySearch(course));
 
   // Preserve strict HSC group filtering
   const hscCourses = courses.filter((course) => {
     if (course.trashed || !course.published) return false;
     if (!['Academic (SSC/HSC)', 'Grammar & Writing', 'Admission'].includes(course.category)) return false;
+    if (!matchesCategorySearch(course)) return false;
     if (hscGroup === 'All') return true;
     const searchable = `${course.title} ${course.titleBn || ''} ${course.subtitle} ${course.subtitleBn || ''}`.toLowerCase();
     const groupTerms: Record<Exclude<typeof hscGroup, 'All'>, string[]> = {
@@ -726,6 +755,16 @@ export function ProgramLandingViews({
 
   const currentStoreSlide = storeHeroSlides[storeHeroIndex % storeHeroSlides.length];
 
+  useEffect(() => {
+    const carousel = settings.carouselSettings;
+    if (view !== 'landing-store' || !carousel?.autoplay || storeHeroSlides.length < 2) return;
+    const interval = Math.max(2500, Math.min(20000, carousel.intervalMs || 6500));
+    const timer = window.setInterval(() => {
+      setStoreHeroIndex((current) => (current + 1) % storeHeroSlides.length);
+    }, interval);
+    return () => window.clearInterval(timer);
+  }, [view, settings.carouselSettings?.autoplay, settings.carouselSettings?.intervalMs, storeHeroSlides.length]);
+
   const landingPageDefaults: Record<ProgramLandingProps['view'], { titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string }> = {
     'landing-class': { titleBn: 'ক্লাস ৫–১২ একাডেমিক প্রোগ্রাম', titleEn: 'Class 5–12 Academic Program', descriptionBn: 'প্রতিদিন লাইভ ক্লাস, লেকচার নোট, সাপ্তাহিক পরীক্ষা ও অভিভাবক রিপোর্ট', descriptionEn: 'Daily live classes, practice books, weekly tests, and guardian updates' },
     'landing-ssc': { titleBn: 'এসএসসি পূর্ণাঙ্গ প্রস্তুতি', titleEn: 'SSC Complete Preparation', descriptionBn: 'SSC বাংলা ও ইংরেজি ভার্সন পূর্ণাঙ্গ লাইভ ব্যাচ ও মডেল টেস্ট', descriptionEn: 'SSC Live Batches, Recorded Revision & Model Tests' },
@@ -742,6 +781,11 @@ export function ProgramLandingViews({
   const landingDescription = lang === 'bn'
     ? (landingCopy?.descriptionBn || landingPageDefaults[view].descriptionBn)
     : (landingCopy?.descriptionEn || landingPageDefaults[view].descriptionEn);
+  const storeHeroTitle = currentStoreSlide?.id === 'store-slide-1'
+    ? landingTitle
+    : lang === 'bn'
+      ? currentStoreSlide?.titleBn || landingTitle
+      : currentStoreSlide?.titleEn || landingTitle;
 
   const academicFaqs = [
     {
@@ -863,7 +907,7 @@ export function ProgramLandingViews({
             className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600"
             data-testid={emptyTestId}
           >
-            {emptyText}
+            {emptyText || (lang === 'bn' ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স নেই। Admin Panel থেকে কোর্স প্রকাশ করুন অথবা সার্চ পরিবর্তন করুন।' : 'No published courses match this category or search. Publish a course from the Admin Panel or change your search.')}
           </div>
         )}
 
@@ -1325,13 +1369,13 @@ export function ProgramLandingViews({
       {/* STORE HERO CAROUSEL BANNER (Screenshot 1 Top Section) */}
       {view === 'landing-store' && currentStoreSlide && (
         <section className="bg-[#06080E] text-white border-b border-slate-800" data-testid="landing-promo-banner">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
+          <motion.div key={currentStoreSlide.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }} className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
             <div className="text-center max-w-2xl mx-auto space-y-2">
               <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
                 {lang === 'bn' ? currentStoreSlide.badgeBn : currentStoreSlide.badgeEn}
               </p>
               <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
-              {landingTitle}
+              {storeHeroTitle}
             </h1>
               <p className="text-xs sm:text-sm text-slate-300">
                 {lang === 'bn' ? currentStoreSlide.subtitleBn : currentStoreSlide.subtitleEn}
@@ -1342,14 +1386,15 @@ export function ProgramLandingViews({
               {currentStoreSlide.books.map((bk, idx) => {
                 const target = bk.courseId
                   ? courses.find((c) => c.id === bk.courseId)
-                  : courses.find((c) => c.category === bk.linkedCategory) || courses[0];
+                  : courses.find((c) => !c.trashed && c.published && c.category === 'Book Store' && c.category === bk.linkedCategory);
                 const isCenter = idx === 2;
                 return (
                   <button
                     key={bk.id}
                     type="button"
+                    disabled={!target}
                     onClick={() => target && onOpenCourse(target)}
-                    className={`rounded-xl bg-white/5 border border-white/15 p-2.5 text-left hover:border-emerald-400/60 transition-all cursor-pointer ${
+                    className={`rounded-xl bg-white/5 border border-white/15 p-2.5 text-left hover:border-emerald-400/60 disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer ${
                       isCenter ? 'sm:-translate-y-2 ring-1 ring-emerald-400/40 bg-white/10' : ''
                     }`}
                   >
@@ -1388,7 +1433,7 @@ export function ProgramLandingViews({
                 ))}
               </div>
             )}
-          </div>
+          </motion.div>
         </section>
       )}
 
@@ -1420,27 +1465,7 @@ export function ProgramLandingViews({
               </div>
             )}
 
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
-              {view === 'landing-hsc'
-                ? 'HSC'
-                : view === 'landing-ssc'
-                  ? 'SSC'
-                  : view === 'landing-class'
-                    ? lang === 'bn'
-                      ? 'ক্লাস ৫–১২ একাডেমিক প্রোগ্রাম'
-                      : 'Class 5–12 Academic Program'
-                    : view === 'landing-english'
-                      ? lang === 'bn'
-                        ? 'ইংরেজি (অনলাইন ও অফলাইন ক্যাম্পাস)'
-                        : 'English Center — Online & Offline'
-                      : view === 'landing-skills'
-                        ? lang === 'bn'
-                          ? 'স্কিলস ও ক্যারিয়ার ডেভেলপমেন্ট'
-                          : 'Skills & Career Readiness'
-                        : lang === 'bn'
-                          ? 'ফ্রি কোর্স ও স্টাডি রিসোর্স'
-                          : 'Free Courses & Demo Lessons'}
-            </h1>
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">{landingTitle}</h1>
 
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
               {landingDescription}
@@ -1553,9 +1578,31 @@ export function ProgramLandingViews({
 
       {/* MAIN LIGHT CONTENT CONTAINER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10">
+        {view !== 'landing-store' && (
+          <label className="relative block max-w-xl" data-testid="category-course-search">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input type="search" value={categoryCourseSearchQuery} onChange={(event) => setCategoryCourseSearchQuery(event.target.value)} placeholder={lang === 'bn' ? 'এই বিভাগের কোর্স খুঁজুন...' : 'Search courses in this category...'} aria-label={lang === 'bn' ? 'বিভাগের কোর্স খুঁজুন' : 'Search category courses'} className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15" />
+          </label>
+        )}
         {/* STORE BOOK SHELVES */}
         {view === 'landing-store' && (
           <>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,1fr)_auto_auto] gap-3 items-center">
+              <label className="relative block">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input type="search" value={storeSearchQuery} onChange={(event) => setStoreSearchQuery(event.target.value)} placeholder={lang === 'bn' ? 'বই, গাইড বা বিষয় খুঁজুন...' : 'Search books, guides or subjects...'} aria-label={lang === 'bn' ? 'বই খুঁজুন' : 'Search books'} className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15" />
+              </label>
+              <select value={storeFormatFilter} onChange={(event) => setStoreFormatFilter(event.target.value as typeof storeFormatFilter)} aria-label={lang === 'bn' ? 'বইয়ের ধরন' : 'Book format'} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">
+                <option value="All">{lang === 'bn' ? 'সব ধরন' : 'All formats'}</option>
+                <option value="Printed">{lang === 'bn' ? 'প্রিন্টেড বই' : 'Printed books'}</option>
+                <option value="PDF">{lang === 'bn' ? 'PDF গাইড' : 'PDF guides'}</option>
+              </select>
+              <select value={storeSortOrder} onChange={(event) => setStoreSortOrder(event.target.value as typeof storeSortOrder)} aria-label={lang === 'bn' ? 'দাম অনুযায়ী সাজান' : 'Sort by price'} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">
+                <option value="featured">{lang === 'bn' ? 'প্রস্তাবিত ক্রম' : 'Featured order'}</option>
+                <option value="price-low">{lang === 'bn' ? 'কম দাম আগে' : 'Price: low to high'}</option>
+                <option value="price-high">{lang === 'bn' ? 'বেশি দাম আগে' : 'Price: high to low'}</option>
+              </select>
+            </div>
             <div className="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-[#F8FAFC] border border-slate-200 w-fit">
               {storeFilterTabs.map((g) => (
                 <button
@@ -1577,7 +1624,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এইচএসসি’র সকল বই' : 'All HSC Books & Bundles'}
                 accentContainerClass="bg-[#EFF6FA] border-sky-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'HSC')}
+                books={visibleStoreBooks.filter((b) => b.group === 'HSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1590,7 +1637,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এসএসসি’র সকল বই' : 'All SSC Books & Guides'}
                 accentContainerClass="bg-[#FDF3F2] border-rose-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'SSC')}
+                books={visibleStoreBooks.filter((b) => b.group === 'SSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1603,7 +1650,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'অষ্টম শ্রেণি’র সকল বই' : 'All Class 8 Books'}
                 accentContainerClass="bg-[#ECF7ED] border-emerald-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 8')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 8')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1616,7 +1663,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? '৭ম শ্রেণি’র সকল বই' : 'All Class 7 Books'}
                 accentContainerClass="bg-[#F5F3FF] border-violet-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 7')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 7')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1629,7 +1676,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? '৬ষ্ঠ শ্রেণি’র সকল বই' : 'All Class 6 Books'}
                 accentContainerClass="bg-[#FFFBEB] border-amber-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 6')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 6')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1638,11 +1685,19 @@ export function ProgramLandingViews({
               />
             )}
 
+            {visibleStoreBooks.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center" data-testid="store-empty-results">
+                <BookOpen className="w-9 h-9 text-slate-400 mx-auto mb-3" />
+                <h2 className="text-base font-extrabold text-slate-800">{lang === 'bn' ? 'কোনো বই পাওয়া যায়নি' : 'No books found'}</h2>
+                <p className="mt-1 text-sm text-slate-500">{lang === 'bn' ? 'অন্য শব্দ দিয়ে খুঁজুন অথবা ফিল্টার পরিবর্তন করুন।' : 'Try another search term or change the filters.'}</p>
+                <button type="button" onClick={() => { setStoreSearchQuery(''); setStoreFormatFilter('All'); setStoreGroupFilter('All'); setStoreSortOrder('featured'); }} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button>
+              </div>
+            )}
             {(storeGroupFilter === 'All' || storeGroupFilter === 'English') && (
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'IELTS ও ইংরেজি স্টাডি বুকস' : 'English & IELTS Study Books'}
                 accentContainerClass="bg-[#EEF6F4] border-teal-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'English')}
+                books={visibleStoreBooks.filter((b) => b.group === 'English')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}

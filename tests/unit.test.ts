@@ -80,6 +80,19 @@ test('calculateDiscountedPrice clamps bounds and computes exact savings', () => 
   });
 });
 
+test('filterCourses never substitutes unrelated categories when a category has no matches', () => {
+  const courses: Course[] = [
+    { id: 'ssc-english', title: 'SSC English', subtitle: 'Board preparation', category: 'Academic (SSC/HSC)', level: 'Intermediate', instructorName: 'Teacher A', priceBdt: 1200, lessonCount: 12, published: true },
+    { id: 'ielts', title: 'IELTS Mastery', subtitle: 'Band preparation', category: 'IELTS', level: 'Advanced', instructorName: 'Teacher B', priceBdt: 2500, lessonCount: 20, published: true },
+    { id: 'draft-book', title: 'Draft book', subtitle: 'Not public', category: 'Book Store', level: 'Beginner', instructorName: 'Teacher C', priceBdt: 300, lessonCount: 0, published: false },
+  ];
+  const ssc = filterCourses(courses, { category: 'Academic (SSC/HSC)' });
+  assert.deepEqual(ssc.map((course) => course.id), ['ssc-english']);
+  const missing = filterCourses(courses, { category: 'Kids English' });
+  assert.deepEqual(missing, []);
+  const store = filterCourses(courses, { category: 'Book Store' });
+  assert.deepEqual(store, []);
+});
 test('gradeQuiz computes scorePercent and pass/fail accurately', () => {
   const questions: QuizQuestion[] = [
     { id: 'q1', question: 'Q1', options: ['A', 'B'], correctIndex: 1, explanation: '' },
