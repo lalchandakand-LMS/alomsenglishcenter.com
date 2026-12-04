@@ -319,6 +319,33 @@ export function AdminWebsiteCmsTab({
           </button>
         </div>
 
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-bengali-typography">
+          <div>
+            <h3 className="text-base font-extrabold">Premium Bengali Typography</h3>
+            <p className={`text-xs mt-1 ${mutedText}`}>Choose the Bengali font used across the public website, homepage, landing pages and panels. English typography remains unchanged.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {([
+              { value: 'anek', name: 'Anek Bangla', detail: 'Modern · Bold headings' },
+              { value: 'noto', name: 'Noto Sans Bengali', detail: 'Clean · Highly readable' },
+              { value: 'hind', name: 'Hind Siliguri', detail: 'Friendly · Smooth reading' },
+              { value: 'tiro', name: 'Tiro Bangla', detail: 'Elegant · Editorial style' },
+            ] as const).map((font) => {
+              const selected = (theme.bengaliFont || 'anek') === font.value;
+              return (
+                <button key={font.value} type="button" aria-pressed={selected}
+                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...theme, bengaliFont: font.value } }))}
+                  className={`rounded-xl border p-4 text-left transition-colors ${selected ? 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/30' : subPanelCls}`}>
+                  <span className="block text-lg font-bold" style={{ fontFamily: font.value === 'tiro' ? '"Tiro Bangla", serif' : font.value === 'hind' ? '"Hind Siliguri", sans-serif' : font.value === 'noto' ? '"Noto Sans Bengali", sans-serif' : '"Anek Bangla", sans-serif' }}>বাংলা শিখুন</span>
+                  <span className="block mt-2 text-xs font-extrabold">{font.name}</span>
+                  <span className={`block mt-1 text-[11px] ${mutedText}`}>{font.detail}</span>
+                  {selected && <span className="inline-block mt-2 text-[10px] font-bold text-emerald-400">ACTIVE</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
             Quick Palette Presets
@@ -593,6 +620,36 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
         )}
+
+      <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
+          <button type="button" onClick={() => setDraft(prev => ({ ...prev, customHomepageSections: [...(prev.customHomepageSections || []), { id: globalThis.crypto?.randomUUID?.() || `aec-${Date.now()}`, titleBn: "নতুন সেকশন", titleEn: "New section", descriptionBn: "", descriptionEn: "", imageUrl: "", backgroundColor: "#10243A", active: true, order: (prev.customHomepageSections || []).length }] }))} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Section</button>
+        </div>
+        {(draft.customHomepageSections || []).length === 0 && <p className={`text-xs ${mutedText}`}>No custom sections yet. Use “Add Section” to create one.</p>}
+        {(draft.customHomepageSections || []).slice().sort((a, b) => a.order - b.order).map((section, index) => (
+          <div key={section.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+            <div className="flex items-center justify-between gap-3"><strong className="text-sm">Section {index + 1}</strong><div className="flex items-center gap-1">
+              <button type="button" disabled={index === 0} aria-label="Move section up" onClick={() => setDraft(prev => { const items = [...(prev.customHomepageSections || [])].sort((a,b) => a.order - b.order); [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, customHomepageSections: items.map((item, order) => ({ ...item, order })) }; })} className="p-2 rounded-lg disabled:opacity-30 hover:bg-slate-500/10"><ArrowUp className="w-4 h-4" /></button>
+              <button type="button" disabled={index === (draft.customHomepageSections || []).length - 1} aria-label="Move section down" onClick={() => setDraft(prev => { const items = [...(prev.customHomepageSections || [])].sort((a,b) => a.order - b.order); [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, customHomepageSections: items.map((item, order) => ({ ...item, order })) }; })} className="p-2 rounded-lg disabled:opacity-30 hover:bg-slate-500/10"><ArrowDown className="w-4 h-4" /></button>
+              <div className="flex items-center gap-3">
+              <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={section.active} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, active: e.target.checked } : item) }))} /> Visible</label>
+              <button type="button" aria-label="Delete custom section" onClick={() => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) }))} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {([["titleBn","Heading (Bangla)"],["titleEn","Heading (English)"],["descriptionBn","Description (Bangla)"],["descriptionEn","Description (English)"]] as const).map(([field,label]) => <label key={field} className="block text-xs font-semibold space-y-1"><span>{label}</span><input value={section[field] || ""} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, [field]: e.target.value } : item) }))} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>)}
+              <div className="md:col-span-2"><ImagePickerField label="Section Image" value={section.imageUrl || ""} onChange={url => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, imageUrl: url } : item) }))} isDark={isDark} folder="banners" /></div>
+              <label className="block text-xs font-semibold space-y-1"><span>Background color</span><input type="color" value={section.backgroundColor || "#10243A"} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, backgroundColor: e.target.value } : item) }))} className="h-10 w-full rounded-lg border p-1" /></label>
+            </div>
+          </div>
+        ))}
+        <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2"><Save className="w-4 h-4" />{saving ? "Saving..." : "Save Custom Sections"}</button></div>
+      </div>
+      )}
+
+      {cmsTab === 'homepage' && (
 
       {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
