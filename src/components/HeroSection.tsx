@@ -137,7 +137,8 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  const animationMode = carouselCfg.animationType || 'coverflow';
+  // Show one promotional banner at a time; replace the multi-card coverflow with a single fade slide.
+  const animationMode = carouselCfg.animationType === 'coverflow' ? 'fade' : carouselCfg.animationType || 'fade';
 
   const announcementText =
     lang === 'bn'
