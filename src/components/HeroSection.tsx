@@ -112,6 +112,8 @@ export function HeroSection({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
+  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
+  const animationsEnabled = theme.animationsEnabled !== false;
   const heroTextBlinkEnabled = theme.heroTextBlinkEnabled !== false && animationsEnabled;
   const heroTextBlinkDurationSeconds = Math.min(18, Math.max(5, theme.heroTextBlinkDurationSeconds ?? 9));
   const heroTextGlowIntensity = Math.min(100, Math.max(0, theme.heroTextGlowIntensity ?? 68));
@@ -120,8 +122,6 @@ export function HeroSection({
     '--aec-hero-text-glow-strength': `${heroTextGlowIntensity}%`,
     '--aec-hero-text-blink-duration': `${heroTextBlinkDurationSeconds}s`,
   } as CSSProperties;
-  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
-  const animationsEnabled = theme.animationsEnabled !== false;
 
   const activeSliders: HeroSliderItem[] = (
     settings.heroSliders && settings.heroSliders.length > 0
