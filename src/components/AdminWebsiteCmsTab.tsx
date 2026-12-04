@@ -1797,6 +1797,46 @@ export function AdminWebsiteCmsTab({
                       placeholder="Designation / Bio"
                       className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
                     />
+                    <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {([
+                        ['qualification', 'Academic Qualification'],
+                        ['experience', 'Teaching Experience'],
+                        ['phone', 'Public Contact Phone'],
+                        ['email', 'Public Contact Email'],
+                        ['languages', 'Languages'],
+                        ['branch', 'Campus / Branch'],
+                        ['courses', 'Courses & Subjects'],
+                        ['achievements', 'Awards / Achievements'],
+                        ['facebookUrl', 'Facebook Profile URL'],
+                        ['linkedinUrl', 'LinkedIn Profile URL'],
+                      ] as const).map(([field, label]) => (
+                        <input
+                          key={field}
+                          value={t[field] || ''}
+                          onChange={(e) => setDraft({
+                            ...draft,
+                            teachers: (draft.teachers || []).map((x) =>
+                              x.id === t.id ? { ...x, [field]: e.target.value } : x
+                            ),
+                          })}
+                          placeholder={label}
+                          aria-label={label}
+                          className={`h-8 px-2.5 rounded border ${inputCls}`}
+                        />
+                      ))}
+                      <textarea
+                        value={t.bioBn || ''}
+                        onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioBn: e.target.value } : x) })}
+                        placeholder="শিক্ষকের বিস্তারিত পরিচিতি (বাংলা)"
+                        className={`min-h-20 p-2.5 rounded border ${inputCls}`}
+                      />
+                      <textarea
+                        value={t.bioEn || ''}
+                        onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioEn: e.target.value } : x) })}
+                        placeholder="Full teacher biography (English)"
+                        className={`min-h-20 p-2.5 rounded border ${inputCls}`}
+                      />
+                    </div>
                     <input
                       type="number"
                       value={t.studentsCount}
