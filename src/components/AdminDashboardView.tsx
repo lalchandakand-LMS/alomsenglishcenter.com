@@ -572,6 +572,7 @@ function AdminOperationsPanels({
 
   // Guardian Report Form
   const [grForm, setGrForm] = useState({
+    id: '',
     guardianEmail: '',
     studentEmail: '',
     reportPeriod: 'Live Student Progress',
@@ -1834,9 +1835,15 @@ function AdminOperationsPanels({
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                await apiClient.addGuardianReport(grForm);
-                onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                if (grForm.id) {
+                  await apiClient.updateGuardianReport(grForm.id, grForm);
+                  onNotify(`Guardian progress report for ${grForm.studentEmail} updated.`);
+                } else {
+                  await apiClient.addGuardianReport(grForm);
+                  onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                }
                 setGrForm({
+                  id: '',
                   guardianEmail: '',
                   studentEmail: '',
                   reportPeriod: 'Live Student Progress',
@@ -1879,7 +1886,7 @@ function AdminOperationsPanels({
               type="submit"
               className="w-full h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
             >
-              Publish Guardian Report ({guardianReports.length} total)
+              {grForm.id ? 'Update Guardian Report' : `Publish Guardian Report (${guardianReports.length} total)`}
             </button>
           </form>
 
@@ -1887,12 +1894,47 @@ function AdminOperationsPanels({
             <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
               {guardianReports.map((gr) => (
                 <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
-                  <p className="font-bold">
-                    {gr.studentName} · Guardian: {gr.guardianEmail}
-                  </p>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold">
+                        {gr.studentName} · Guardian: {gr.guardianEmail}
+                      </p>
+                      <p className={`text-[11px] font-mono ${mutedText}`}>
+                        Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setGrForm({
+                          id: gr.id,
+                          guardianEmail: gr.guardianEmail,
+                          studentEmail: users.find((item) => item.uid === gr.studentId)?.email || '',
+                          reportPeriod: gr.reportPeriod,
+                          summaryNote: gr.summaryNote || '',
+                        })}
+                        className="px-2 py-1 rounded-lg bg-orange-500/15 text-orange-300 font-bold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Delete the guardian report for ${gr.studentName}?`)) return;
+                          try {
+                            await apiClient.deleteGuardianReport(gr.id);
+                            onNotify('Guardian report deleted.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to delete guardian report.');
+                          }
+                        }}
+                        className="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
