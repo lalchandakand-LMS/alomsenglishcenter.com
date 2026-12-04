@@ -208,30 +208,30 @@ export function PortalWorkspaceShell({
 
   const isAdminWorkspace = role === 'admin';
   const shellBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#160F0A] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
+    ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isAdminWorkspace
-    ? 'bg-[#24160F] border-r border-orange-950/70 text-white'
-    : isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200';
+    ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15 text-white' : 'bg-gradient-to-b from-[#071B58] via-[#101C68] to-[#080F3A] border-r border-blue-300/20 text-white')
+    : (isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200');
   const topbarBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#21170F]/95 border-b border-orange-300/10' : 'bg-white/95 border-b border-slate-200')
-    : isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200';
+    ? (isDark ? 'bg-[#0B1A42]/95 border-b border-blue-300/15' : 'bg-gradient-to-r from-[#F7F8FF]/95 via-white/95 to-[#E7EEFF]/95 border-b border-blue-100')
+    : (isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200');
   const panelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#21180F] border border-orange-300/15 text-slate-100' : 'bg-white border border-[#E2EAF6] text-[#15264B] shadow-sm')
-    : isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm';
+    ? (isDark ? 'bg-[#0D1D43] border border-blue-300/15 text-slate-100 shadow-xl shadow-blue-950/20' : 'bg-white border border-[#DCE5FF] text-[#17264E] shadow-[0_8px_30px_rgba(48,76,150,0.10)]')
+    : (isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm');
   const subPanelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#302014] border border-orange-300/15 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
-    : isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900';
+    ? (isDark ? 'bg-[#102653] border border-blue-300/15 text-slate-100' : 'bg-[#F5F8FF] border border-[#E1E9FF] text-[#1B2A52]')
+    : (isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900');
   const inputCls = isAdminWorkspace
     ? (isDark
-      ? 'bg-[#2B1B11] border border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
-      : 'bg-orange-50 border border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500')
+      ? 'bg-[#091735] border border-blue-200/20 text-white placeholder:text-blue-100/50 focus:border-cyan-400'
+      : 'bg-white border border-[#CFDAF5] text-[#17264E] placeholder:text-slate-400 focus:border-blue-500')
     : isDark
       ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
       : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
-  const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
+  const mutedText = isAdminWorkspace ? (isDark ? 'text-blue-100/65' : 'text-[#6B7899]') : (isDark ? 'text-slate-400' : 'text-slate-600');
   const heroBannerCls = isAdminWorkspace
-    ? (isDark ? 'border border-orange-300/25 bg-gradient-to-r from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] text-white' : 'border border-orange-200 bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#F59E0B] text-white shadow-lg')
+    ? (isDark ? 'border border-blue-300/25 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
   const heroSubCls = isDark || isAdminWorkspace ? 'text-slate-200' : 'text-slate-600';
 
@@ -281,13 +281,13 @@ export function PortalWorkspaceShell({
             <img
               src={safeLogo}
               alt={brandName}
-              className="w-10 h-10 rounded-full object-cover border border-amber-400/50 bg-white shrink-0"
+              className={`w-10 h-10 ${isAdminWorkspace ? 'rounded-xl border-cyan-200/50 shadow-[0_0_18px_rgba(56,189,248,0.28)]' : 'rounded-full border-amber-400/50'} object-cover border bg-white shrink-0`}
             />
             <div className="min-w-0">
               <p className="text-sm font-extrabold tracking-tight font-display leading-none truncate">
                 {brandName}
               </p>
-              <span className="inline-block mt-1 px-2 py-0.5 rounded bg-orange-500/20 text-amber-400 text-[10px] font-bold uppercase">
+              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isAdminWorkspace ? 'bg-blue-400/20 text-cyan-200' : 'bg-orange-500/20 text-amber-400'}`}>
                 {roleBadgeLabel}
               </span>
             </div>
@@ -304,7 +304,7 @@ export function PortalWorkspaceShell({
           <div className="space-y-4">
             {navGroups.map((group) => (
               <div key={group.groupLabel}>
-                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-orange-200/75' : mutedText}`}>
+                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-blue-100/55' : mutedText}`}>
                   {group.groupLabel}
                 </p>
                 <nav aria-label={group.groupLabel} className="space-y-1">
@@ -320,9 +320,9 @@ export function PortalWorkspaceShell({
                         }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
-                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-950/35' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
+                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
                             : isAdminWorkspace
-                              ? 'text-orange-50/95 hover:bg-orange-400/15 hover:text-white'
+                              ? 'text-blue-50/85 hover:bg-white/10 hover:text-white'
                               : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                         }`}
                       >
@@ -360,7 +360,7 @@ export function PortalWorkspaceShell({
           <div
             className={`rounded-2xl p-4 text-center shadow-lg border ${
               isAdminWorkspace
-                ? 'bg-gradient-to-br from-[#3A1D0C] via-[#7C2D12] to-[#C2410C] border-orange-300/25 text-white'
+                ? 'bg-gradient-to-br from-[#132B79] via-[#10215F] to-[#080F3B] border-blue-300/30 text-white'
                 : isDark
                   ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
                   : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
@@ -368,10 +368,10 @@ export function PortalWorkspaceShell({
           >
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
-                isAdminWorkspace ? 'bg-orange-400/20 border-orange-300/30' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
+                isAdminWorkspace ? 'bg-blue-400/20 border-cyan-200/35' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
               }`}
             >
-              <GraduationCap className={`w-5 h-5 ${isAdminWorkspace ? 'text-orange-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
+              <GraduationCap className={`w-5 h-5 ${isAdminWorkspace ? 'text-cyan-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
             </div>
             <p className="text-xs font-extrabold">{roleTitle}</p>
             <p className={`text-[11px] mb-3 truncate ${isDark || isAdminWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
@@ -380,7 +380,7 @@ export function PortalWorkspaceShell({
             <button
               type="button"
               onClick={onVisitWebsite}
-              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-slate-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className={`w-full py-2 px-3 rounded-xl ${isAdminWorkspace ? 'bg-gradient-to-r from-[#27C5FF] to-[#315EFF] text-white shadow-lg shadow-blue-950/30' : 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'} hover:opacity-95 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer`}
             >
               <span>{lang === 'bn' ? 'ওয়েবসাইট দেখুন' : 'Visit Website'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
