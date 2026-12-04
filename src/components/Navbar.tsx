@@ -798,10 +798,10 @@ export function Navbar({
             {lang === 'bn' ? 'প্যানেল ও নেভিগেশন' : 'Portals & Navigation'}
           </p>
           {navItems.map((item) => {
-            const isActive = activeView === item.id;
+            const isActive = !item.scrollTarget && activeView === item.id;
             return (
               <button
-                key={item.id}
+                key={item.scrollTarget || item.id}
                 type="button"
                 onClick={() => handleNavItemClick(item)}
                 style={isActive ? { color: primaryAccent } : undefined}
