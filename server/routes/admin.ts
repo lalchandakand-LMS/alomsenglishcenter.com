@@ -853,16 +853,52 @@ adminRouter.post('/enrollments/grant', requireAdminPin, async (req: Authenticate
 
 adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const body = req.body as { status?: 'active' | 'suspended' | 'completed' };
-    if (!body.status || !['active', 'suspended', 'completed'].includes(body.status)) {
+    const body = req.body as {
+      status?: 'active' | 'suspended' | 'completed';
+      userId?: string;
+      courseId?: string;
+    };
+    if (body.status !== undefined && !['active', 'suspended', 'completed'].includes(body.status)) {
       res.status(400).json({ error: 'Valid enrollment status is required.' });
       return;
     }
-    await getDb().run('UPDATE enrollments SET status = ? WHERE id = ?', [
-      body.status,
-      req.params.enrollmentId,
+    const db = getDb();
+    const current = await db.get<{ id: string; user_id: string; course_id: string }>(
+      'SELECT id, user_id, course_id FROM enrollments WHERE id = ?',
+      [req.params.enrollmentId]
+    );
+    if (!current) {
+      res.status(404).json({ error: 'Enrollment not found.' });
+      return;
+    }
+    const nextUserId = (body.userId ?? current.user_id).trim();
+    const nextCourseId = (body.courseId ?? current.course_id).trim();
+    if (!nextUserId || !nextCourseId) {
+      res.status(400).json({ error: 'Student and course are required.' });
+      return;
+    }
+    const [student, course, duplicate] = await Promise.all([
+      db.get<{ uid: string }>('SELECT uid FROM users WHERE uid = ?', [nextUserId]),
+      db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [nextCourseId]),
+      db.get<{ id: string }>(
+        'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND id <> ?',
+        [nextUserId, nextCourseId, req.params.enrollmentId]
+      ),
     ]);
-    res.json({ id: req.params.enrollmentId, status: body.status });
+    if (!student || !course) {
+      res.status(400).json({ error: 'Selected student or course does not exist.' });
+      return;
+    }
+    if (duplicate) {
+      res.status(409).json({ error: 'This student is already enrolled in the selected course.' });
+      return;
+    }
+    await db.run(
+      'UPDATE enrollments SET user_id = ?, course_id = ?, status = ? WHERE id = ?',
+      [nextUserId, nextCourseId, body.status ?? 'active', req.params.enrollmentId]
+    );
+    const saved = await db.get<Record<string, unknown>>('SELECT * FROM enrollments WHERE id = ?', [req.params.enrollmentId]);
+    res.json({ enrollment: saved ? mapEnrollmentRow(saved) : null });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update enrollment.' });
   }
