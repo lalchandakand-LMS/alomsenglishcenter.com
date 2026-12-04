@@ -536,6 +536,10 @@ export interface ThemeColorsSettings {
   animationsEnabled?: boolean;
   colorfulBorderEnabled?: boolean;
   heroLightSweepEnabled?: boolean;
+  /** Slow, eye-like glow pulse for the homepage hero headline and supporting copy. */
+  heroTextBlinkEnabled?: boolean;
+  heroTextBlinkDurationSeconds?: number;
+  heroTextGlowIntensity?: number;
   /** Global card hover lift, scoped to homepage content cards. */
   cardHoverLiftEnabled?: boolean;
   /** Global animated border highlight for homepage cards and sections. */
