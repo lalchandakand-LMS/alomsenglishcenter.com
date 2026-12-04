@@ -518,6 +518,8 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const q = searchQuery.trim().toLowerCase();
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
   const [courseForm, setCourseForm] = useState({
@@ -1668,15 +1670,68 @@ function AdminOperationsPanels({
               key={u.uid}
               className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
             >
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {u.displayName} ({u.email})
                 </p>
                 <p className={`text-[11px] font-mono ${mutedText}`}>
                   UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
                 </p>
+                {editingUserId === u.uid && (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={userEditForm.displayName}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, displayName: event.target.value })}
+                      aria-label="User display name"
+                      placeholder="Full name"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <input
+                      value={userEditForm.phone}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, phone: event.target.value })}
+                      aria-label="User phone"
+                      placeholder="Phone number"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiClient.updateUserRole(u.uid, userEditForm);
+                            setEditingUserId(null);
+                            onNotify(`Updated profile for ${u.email}.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update user profile.');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                      >
+                        Save Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingUserId(null)}
+                        className="px-3 py-1.5 rounded-lg bg-white/10 font-bold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingUserId(u.uid);
+                    setUserEditForm({ displayName: u.displayName, phone: u.phone || '' });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
+                >
+                  Edit Profile
+                </button>
                 <select
                   aria-label={`Branch for ${u.email}`}
                   value={u.branchId || 'online'}
