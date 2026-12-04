@@ -400,6 +400,11 @@ export const apiClient = {
       }
     ),
 
+  updateAssignment: (id: string, payload: { courseId: string; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
+    request<{ id: string; title: string }>(`/api/assignments/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: JSON.stringify(payload)
+    }),
+
   createAssignment: (payload: {
     courseId: string;
     title: string;
