@@ -25,6 +25,7 @@ import type {
   AppView,
   PaymentGatewayOption,
   SiteSettings,
+  SunriseScene,
   TeacherProfile,
   TestimonialItem,
 } from '../types/lms';
@@ -46,7 +47,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'navigation' | 'seo_security';
+type CmsSubTab = 'homepage' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'navigation' | 'seo_security';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -471,6 +472,7 @@ export function AdminWebsiteCmsTab({
           {(
             [
               { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
+              { id: 'sunrise', label: 'Sunrise Animation Builder', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
@@ -733,6 +735,101 @@ export function AdminWebsiteCmsTab({
       )}
 
       {/* SUBTAB 1: CAROUSEL & SLIDER MANAGER */}
+      {cmsTab === 'sunrise' && (() => {
+        const scenes = draft.sunriseScenes || [];
+        const activeId = draft.activeSunriseSceneId || scenes.find((scene) => scene.active)?.id || '';
+        const selected = scenes.find((scene) => scene.id === activeId) || scenes[0];
+        const updateScene = (id: string, patch: Partial<SunriseScene>) => setDraft((prev) => ({
+          ...prev,
+          sunriseScenes: (prev.sunriseScenes || []).map((scene) => scene.id === id ? { ...scene, ...patch } : scene),
+        }));
+        const addScene = () => {
+          const id = `sunrise-${Date.now()}`;
+          const scene: SunriseScene = {
+            id, name: `Sunrise Scene ${scenes.length + 1}`, active: true,
+            sunSize: 118, sunPositionX: 50, sunRiseDistance: 150,
+            durationSeconds: 7, delaySeconds: 0.4, repeatMode: 'once',
+            glowIntensity: 72, glowColor: '#FDBA4D', skyTopColor: '#071A2B',
+            skyBottomColor: '#8A3B2A', horizonColor: '#111827',
+            horizonHeight: 22, easing: 'ease-out',
+          };
+          setDraft((prev) => ({ ...prev, sunriseScenes: [...(prev.sunriseScenes || []), scene], activeSunriseSceneId: id }));
+        };
+        const duplicateScene = (scene: SunriseScene) => {
+          const id = `sunrise-${Date.now()}`;
+          setDraft((prev) => ({ ...prev, sunriseScenes: [...(prev.sunriseScenes || []), { ...scene, id, name: `${scene.name} Copy` }], activeSunriseSceneId: id }));
+        };
+        const deleteScene = (id: string) => setDraft((prev) => {
+          const next = (prev.sunriseScenes || []).filter((scene) => scene.id !== id);
+          return { ...prev, sunriseScenes: next, activeSunriseSceneId: next[0]?.id || '' };
+        });
+        const field = (label: string, value: number, min: number, max: number, onChange: (value: number) => void, suffix = '') => (
+          <label className={`block text-xs space-y-1 ${mutedText}`}>
+            <span className="flex justify-between gap-2"><span>{label}</span><strong className="text-orange-400">{value}{suffix}</strong></span>
+            <input type="range" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-orange-500" />
+          </label>
+        );
+        return (
+          <div className="space-y-5" data-testid="admin-sunrise-builder">
+            <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><h3 className="text-base font-extrabold">Sunrise Animation Builder</h3><p className={`text-xs mt-1 ${mutedText}`}>Create multiple sunrise designs, customize every scene, preview, duplicate, reorder by selection, and choose which scene appears above the homepage slider.</p></div>
+                <button type="button" onClick={addScene} className="px-4 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-extrabold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add New Sunrise</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {scenes.map((scene) => (
+                  <div key={scene.id} className={`flex items-center gap-1 rounded-xl border p-1.5 ${scene.id === selected?.id ? 'border-orange-400 bg-orange-500/10' : subPanelCls}`}>
+                    <button type="button" onClick={() => setDraft((prev) => ({ ...prev, activeSunriseSceneId: scene.id }))} className="px-2 py-1.5 text-xs font-bold">{scene.name}{scene.id === activeId ? ' · Selected' : ''}</button>
+                    <button type="button" title="Duplicate scene" onClick={() => duplicateScene(scene)} className="px-2 py-1.5 text-xs rounded-lg hover:bg-white/10">Duplicate</button>
+                    <button type="button" title="Delete scene" onClick={() => deleteScene(scene.id)} className="px-2 py-1.5 text-xs rounded-lg text-rose-400 hover:bg-rose-500/10">Delete</button>
+                  </div>
+                ))}
+                {scenes.length === 0 && <p className={`text-xs ${mutedText}`}>No sunrise designs yet. Select Add New Sunrise to create your first design.</p>}
+              </div>
+            </div>
+            {selected && (
+              <>
+                <div className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex-1 min-w-[220px] text-xs font-semibold space-y-1"><span>Scene name</span><input value={selected.name} onChange={(e) => updateScene(selected.id, { name: e.target.value })} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
+                    <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={selected.active} onChange={(e) => updateScene(selected.id, { active: e.target.checked })} className="accent-orange-500" /> Available on homepage</label>
+                    <label className="flex items-center gap-2 text-xs font-semibold"><input type="radio" checked={activeId === selected.id} onChange={() => setDraft((prev) => ({ ...prev, activeSunriseSceneId: selected.id }))} className="accent-orange-500" /> Use this scene</label>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {field('Sun size', selected.sunSize, 24, 300, (v) => updateScene(selected.id, { sunSize: v }), 'px')}
+                    {field('Horizontal position', selected.sunPositionX, 5, 95, (v) => updateScene(selected.id, { sunPositionX: v }), '%')}
+                    {field('Rise distance', selected.sunRiseDistance, 0, 500, (v) => updateScene(selected.id, { sunRiseDistance: v }), 'px')}
+                    {field('Rise duration', selected.durationSeconds, 1, 30, (v) => updateScene(selected.id, { durationSeconds: v }), 's')}
+                    {field('Start delay', selected.delaySeconds, 0, 10, (v) => updateScene(selected.id, { delaySeconds: v }), 's')}
+                    {field('Glow intensity', selected.glowIntensity, 0, 100, (v) => updateScene(selected.id, { glowIntensity: v }), '%')}
+                    {field('Horizon height', selected.horizonHeight, 5, 70, (v) => updateScene(selected.id, { horizonHeight: v }), '%')}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {([
+                      ['Glow color', 'glowColor'], ['Sky top color', 'skyTopColor'],
+                      ['Sky horizon color', 'skyBottomColor'], ['Horizon foreground', 'horizonColor'],
+                    ] as const).map(([label, key]) => (
+                      <label key={key} className="text-xs font-semibold space-y-1"><span>{label}</span><div className={`flex gap-2 items-center rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={selected[key]} onChange={(e) => updateScene(selected.id, { [key]: e.target.value })} className="w-9 h-9 bg-transparent" /><span className="font-mono">{selected[key]}</span></div></label>
+                    ))}
+                    <label className="text-xs font-semibold space-y-1"><span>Animation easing</span><select value={selected.easing} onChange={(e) => updateScene(selected.id, { easing: e.target.value as SunriseScene['easing'] })} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}><option value="ease-out">Smooth ease out</option><option value="ease-in-out">Ease in & out</option><option value="linear">Linear</option></select></label>
+                    <label className="text-xs font-semibold space-y-1"><span>Repeat behavior</span><select value={selected.repeatMode} onChange={(e) => updateScene(selected.id, { repeatMode: e.target.value as SunriseScene['repeatMode'] })} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}><option value="once">Once per page load</option><option value="loop">Repeat continuously</option></select></label>
+                  </div>
+                </div>
+                <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+                  <h4 className="text-sm font-extrabold">Live design preview</h4>
+                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: `linear-gradient(180deg, ${selected.skyTopColor}, ${selected.skyBottomColor})` }}>
+                    <div className="absolute rounded-full" style={{ width: Math.min(220, selected.sunSize), height: Math.min(220, selected.sunSize), left: `${selected.sunPositionX}%`, bottom: `${selected.horizonHeight}%`, transform: 'translate(-50%, 0)', background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${selected.glowIntensity}px ${selected.glowColor}99` }} />
+                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${selected.horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
+                  </div>
+                  <p className={`text-[11px] ${mutedText}`}>The live homepage animation uses these settings. Changes are not public until you publish.</p>
+                  <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
+
       {cmsTab === 'carousel' && (
         <div className="space-y-6" data-testid="admin-carousel-manager">
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
