@@ -304,7 +304,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
             disabled={downloadingZip || busy}
             data-testid="download-source-zip-btn"
             onClick={() => void handleDownloadSourceZip()}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>
@@ -443,7 +443,7 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
               disabled={busy}
               data-testid="generate-signed-manifest-btn"
               onClick={() => void handleGenerateSignedManifest()}
-              className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FileCheck2 className="w-4 h-4" />
               <span>Generate Signed Manifest</span>
