@@ -6,8 +6,8 @@ interface SunriseAnimationProps {
 }
 
 /**
- * Renders the configured sun as a transparent animated horizon inside the
- * existing dark hero. No sky panel or replacement background is introduced.
+ * Renders a slow, restrained sunrise inside the existing dark hero.
+ * The scene is layered behind hero copy and above the starfield background.
  */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   const scenes = settings.sunriseScenes ?? [];
@@ -19,9 +19,11 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   if (!scene) return null;
 
   const sunSize = Math.max(120, Math.min(420, Math.round((scene.sunSize || 118) * 1.55)));
-  const duration = Math.max(1, Math.min(60, scene.durationSeconds || 7));
+  // Keep the movement deliberately slow, even when an older scene uses a short duration.
+  const duration = Math.max(14, Math.min(90, (scene.durationSeconds || 7) * 2.2));
   const delay = Math.max(0, Math.min(30, scene.delaySeconds || 0));
-  const distance = Math.max(180, Math.min(500, scene.sunRiseDistance || 260));
+  // A shorter travel distance prevents the sun from climbing too far above the headline.
+  const distance = Math.max(80, Math.min(170, Math.round((scene.sunRiseDistance || 130) * 0.65)));
   const glow = Math.max(0, Math.min(100, scene.glowIntensity || 0));
   const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const sunX = Math.max(5, Math.min(95, scene.sunPositionX || 50));
@@ -32,8 +34,8 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
     <div
       aria-label="Sunrise animation"
       role="img"
-      className="aec-sunrise-live pointer-events-none absolute inset-x-0 z-20 mx-auto w-full overflow-visible"
-      style={{ top: 'clamp(-180px, -16vw, -120px)', height: 'clamp(280px, 34vw, 380px)' }}
+      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-0 mx-auto w-full overflow-visible"
+      style={{ height: 'clamp(250px, 28vw, 320px)' }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
@@ -42,16 +44,16 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
             transform: translate(-50%, ${distance}px);
             opacity: .02;
           }
-          68% { opacity: 1; }
+          72% { opacity: 1; }
           100% {
-            transform: translate(-50%, 0);
+            transform: translate(-50%, 24px);
             opacity: 1;
           }
         }
         @media (prefers-reduced-motion: reduce) {
           [data-sunrise-motion="${scene.id}"] {
             animation: none !important;
-            transform: translate(-50%, 0) !important;
+            transform: translate(-50%, 24px) !important;
             opacity: 1 !important;
           }
         }
@@ -85,7 +87,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         }}
       />
 
-      {/* The lower half stays below the horizon so the sun visibly rises into view. */}
+      {/* Sun rises gently and remains behind all hero text and category cards. */}
       <div
         aria-hidden="true"
         className="absolute rounded-full"
@@ -94,7 +96,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           width: sunSize,
           height: sunSize,
           left: `${sunX}%`,
-          bottom: '30%',
+          bottom: '15%',
           background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 16%, ${scene.glowColor} 48%, #F05A43 78%, #B9233D 100%)`,
           boxShadow: `0 0 ${Math.round(sunSize * glow / 28)}px ${Math.round(sunSize * glow / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(sunSize * glow / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
           animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s ${repeatCount}`,
