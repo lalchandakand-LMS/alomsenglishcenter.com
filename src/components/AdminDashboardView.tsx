@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  ShoppingBag,
   Tag,
   Trash2,
   UploadCloud,
@@ -87,6 +88,7 @@ interface AdminDashboardViewProps {
 type AdminTab =
   | 'analytics'
   | 'courses'
+  | 'store'
   | 'lessons'
   | 'live-classes'
   | 'exams'
@@ -327,7 +329,8 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => course.category !== 'Book Store').length },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
@@ -537,6 +540,11 @@ function AdminOperationsPanels({
     thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
     published: true,
   });
+  useEffect(() => {
+    if (!courseForm.id) {
+      setCourseForm((current) => ({ ...current, category: tab === 'store' ? 'Book Store' : 'IELTS' }));
+    }
+  }, [tab, courseForm.id]);
 
   // Admin lecture studio (admins can manage every course).
   const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
@@ -646,7 +654,7 @@ function AdminOperationsPanels({
         title: '',
         titleBn: '',
         subtitle: '',
-        category: 'IELTS',
+        category: tab === 'store' ? 'Book Store' : 'IELTS',
         level: 'Intermediate',
         instructorName: 'Alomgir Hossain',
         priceBdt: 1500,
@@ -1163,20 +1171,20 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'courses') {
+  if (tab === 'courses' || tab === 'store') {
     const visibleCourses = courses.filter(
-      (c) => !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
+      (c) => (tab === 'store' ? c.category === 'Book Store' : c.category !== 'Book Store') && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
     );
     return (
       <div className="space-y-6">
         <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold inline-flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-400" />
-            <span>{courseForm.id ? `Edit Course (${courseForm.id})` : 'Create New Course'}</span>
+            <span>{courseForm.id ? `Edit ${tab === 'store' ? 'Book' : 'Course'} (${courseForm.id})` : tab === 'store' ? 'Add a Book / PDF' : 'Create New Course'}</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Course Title (EN) *</label>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Book Title (EN) *' : 'Course Title (EN) *'}</label>
               <input
                 required
                 value={courseForm.title}
@@ -1185,7 +1193,7 @@ function AdminOperationsPanels({
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Course Title (BN)</label>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Book Title (BN)' : 'Course Title (BN)'}</label>
               <input
                 value={courseForm.titleBn}
                 onChange={(e) => setCourseForm({ ...courseForm, titleBn: e.target.value })}
@@ -1197,6 +1205,7 @@ function AdminOperationsPanels({
               <select
                 value={courseForm.category}
                 onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
+                disabled={tab === 'store'}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               >
                 {[...COURSE_CATEGORIES, 'Admission', 'Job Preparation', 'Book Store'].map((c) => (
@@ -1221,7 +1230,7 @@ function AdminOperationsPanels({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block font-semibold mb-1">Subtitle / Summary *</label>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Short Description *' : 'Subtitle / Summary *'}</label>
               <input
                 required
                 value={courseForm.subtitle}
@@ -1240,7 +1249,7 @@ function AdminOperationsPanels({
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Instructor Name *</label>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Author / Publisher *' : 'Instructor Name *'}</label>
               <input
                 required
                 value={courseForm.instructorName}
@@ -1248,14 +1257,24 @@ function AdminOperationsPanels({
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               />
             </div>
+            <div>
+              <label className="block font-semibold mb-1">Original Price (BDT)</label>
+              <input
+                type="number"
+                min={0}
+                value={courseForm.originalPriceBdt}
+                onChange={(e) => setCourseForm({ ...courseForm, originalPriceBdt: Number(e.target.value) })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            </div>
           </div>
 
           <ImagePickerField
-            label="Course Thumbnail"
+            label={tab === 'store' ? 'Book Cover Image' : 'Course Thumbnail'}
             value={courseForm.thumbnailUrl}
             onChange={(url) => setCourseForm({ ...courseForm, thumbnailUrl: url })}
             isDark={isDark}
-            folder="courses"
+            folder={tab === 'store' ? 'book-store' : 'courses'}
           />
 
           <div className="flex items-center justify-between">
@@ -1272,13 +1291,13 @@ function AdminOperationsPanels({
               type="submit"
               className="px-5 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white font-extrabold cursor-pointer"
             >
-              Save Course
+              {tab === 'store' ? 'Save Book' : 'Save Course'}
             </button>
           </div>
         </form>
 
         <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">All Courses ({visibleCourses.length})</h3>
+          <h3 className="text-sm font-extrabold">{tab === 'store' ? 'Book Store Catalogue' : 'All Courses'} ({visibleCourses.length})</h3>
           <div className="space-y-2.5">
             {visibleCourses.map((c) => (
               <div
