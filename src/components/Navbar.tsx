@@ -15,6 +15,7 @@ import type {
   AppView,
   CategoryDefinition,
   CourseCategory,
+  NavigationMenuItem,
   SiteSettings,
   UserProfile,
 } from '../types/lms';
@@ -129,26 +130,48 @@ export function Navbar({
   const unreadCount = countUnreadNotifications(notifications, seenNotificationIds);
   const seenSet = new Set(seenNotificationIds);
 
-  const classLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
-    { id: 'landing-class', labelBn: 'ক্লাস ৫–১২ (Class 5–12)', labelEn: 'Class 5–12 Academic' },
-    { id: 'landing-ssc', labelBn: 'এসএসসি (SSC 27/28/29)', labelEn: 'SSC Batches' },
-    { id: 'landing-hsc', labelBn: 'এইচএসসি (HSC 26/27/28)', labelEn: 'HSC Batches' },
-  ];
+  const hasCustomNavigation = Array.isArray(settings?.navigationMenus);
+  const configuredNavigation = [...(settings?.navigationMenus || [])]
+    .filter((item) => item.active)
+    .sort((a, b) => a.order - b.order);
+  const mapNavigationItems = (group: NavigationMenuItem['group']) =>
+    configuredNavigation
+      .filter((item) => item.group === group)
+      .map((item) => ({ id: item.view, labelBn: item.labelBn, labelEn: item.labelEn }));
 
-  const englishLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
-    { id: 'landing-english', labelBn: 'ইংরেজি (অনলাইন ও অফলাইন)', labelEn: 'English Online/Offline' },
-    { id: 'landing-skills', labelBn: 'স্কিলস ও IELTS', labelEn: 'Skills & IELTS' },
-    { id: 'landing-free', labelBn: 'ফ্রি কোর্সসমূহ', labelEn: 'Free Courses' },
-  ];
+  const classLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> =
+    hasCustomNavigation
+      ? mapNavigationItems('class')
+      : [
+          { id: 'landing-class', labelBn: 'ক্লাস ৫–১২ (Class 5–12)', labelEn: 'Class 5–12 Academic' },
+          { id: 'landing-ssc', labelBn: 'এসএসসি (SSC 27/28/29)', labelEn: 'SSC Batches' },
+          { id: 'landing-hsc', labelBn: 'এইচএসসি (HSC 26/27/28)', labelEn: 'HSC Batches' },
+        ];
+
+  const englishLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> =
+    hasCustomNavigation
+      ? mapNavigationItems('english')
+      : [
+          { id: 'landing-english', labelBn: 'ইংরেজি (অনলাইন ও অফলাইন)', labelEn: 'English Online/Offline' },
+          { id: 'landing-skills', labelBn: 'স্কিলস ও IELTS', labelEn: 'Skills & IELTS' },
+          { id: 'landing-free', labelBn: 'ফ্রি কোর্সসমূহ', labelEn: 'Free Courses' },
+        ];
 
   // Keep the most-used public destinations visible in the desktop header,
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
-  const primaryNavItems: Array<{ id: AppView; label: string }> = [
-    { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
-    { id: 'live-classes', label: t.nav.liveClasses },
-    { id: 'verify-cert', label: t.nav.verifyCert },
-  ];
+  const primaryNavItems: Array<{ id: AppView; label: string }> = hasCustomNavigation
+    ? configuredNavigation
+        .filter((item) => item.group === 'primary')
+        .map((item) => ({
+          id: item.view,
+          label: lang === 'bn' ? item.labelBn : item.labelEn,
+        }))
+    : [
+        { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
+        { id: 'live-classes', label: t.nav.liveClasses },
+        { id: 'verify-cert', label: t.nav.verifyCert },
+      ];
 
   // Only show a portal shortcut to the matching signed-in role.
   // Admins retain their single Admin Console entry; public visitors see no private panels.
