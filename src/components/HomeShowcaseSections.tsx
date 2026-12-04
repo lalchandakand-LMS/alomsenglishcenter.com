@@ -241,7 +241,7 @@ export function HomeShowcaseSections({
         style={sectionOrderStyle('learning-path')}
         hidden={settings.homeSectionVisibility?.['learning-path'] === false}
         data-testid="home-learning-path"
-        className="relative isolate overflow-hidden border-y border-orange-400/15"
+        className={`relative isolate overflow-hidden border-y ${colorfulBorderEnabled ? 'border-orange-400/25' : 'border-transparent'}`}
       >
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_12%_10%,rgba(249,115,22,0.16),transparent_42%),radial-gradient(ellipse_at_90%_90%,rgba(234,88,12,0.12),transparent_38%)]" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
@@ -265,26 +265,34 @@ export function HomeShowcaseSections({
               const from = normalizeHexColor(category.colorFrom, '#F97316');
               const to = normalizeHexColor(category.colorTo, '#9A3412');
               return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
-                  className="group relative min-h-[178px] overflow-hidden rounded-2xl border border-white/10 bg-[#10131d] p-5 text-left shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-orange-300/60 hover:shadow-[0_18px_48px_rgba(234,88,12,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                <SpotlightSurface
+                  className="rounded-2xl"
+                  spotlightColor={spotlightColor}
+                  intensityAlpha={0.2}
+                  enabled={spotlightEnabled}
+                  colorfulBorder={colorfulBorderEnabled}
                 >
-                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-40" style={{ background: `linear-gradient(135deg,${from},${to})` }} />
-                  <div className="relative flex items-start justify-between gap-3">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 text-lg font-black text-white shadow-inner" style={{ background: `linear-gradient(135deg,${from},${to})` }}>
-                      {(lang === 'bn' ? category.nameBn : category.nameEn).trim().slice(0, 1)}
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
+                    className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-[#10131d] p-5 text-left shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-white/10' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_48px_rgba(234,88,12,0.16)]' : ''}`}
+                  >
+                    <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl ${animationsEnabled ? 'transition-opacity group-hover:opacity-40' : ''}`} style={{ background: `linear-gradient(135deg,${from},${to})` }} />
+                    <div className="relative flex items-start justify-between gap-3">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 text-lg font-black text-white shadow-inner" style={{ background: `linear-gradient(135deg,${from},${to})` }}>
+                        {(lang === 'bn' ? category.nameBn : category.nameEn).trim().slice(0, 1)}
+                      </span>
+                      <span className="rounded-full border border-orange-300/20 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold text-orange-200">
+                        {categoryCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'COURSES'}
+                      </span>
+                    </div>
+                    <h3 className="relative mt-5 text-lg font-extrabold text-white">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
+                    <span className={`relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 ${animationsEnabled ? 'transition-all group-hover:gap-3' : ''}`}>
+                      {lang === 'bn' ? 'শেখা শুরু করুন' : 'Start learning'} <ArrowRight className="h-3.5 w-3.5" />
                     </span>
-                    <span className="rounded-full border border-orange-300/20 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold text-orange-200">
-                      {categoryCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'COURSES'}
-                    </span>
-                  </div>
-                  <h3 className="relative mt-5 text-lg font-extrabold text-white">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
-                  <span className="relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 transition-all group-hover:gap-3">
-                    {lang === 'bn' ? 'শেখা শুরু করুন' : 'Start learning'} <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </button>
+                  </button>
+                </SpotlightSurface>
               );
             })}
           </div>
