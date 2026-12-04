@@ -633,7 +633,6 @@ export interface SiteSettings {
   activeSunriseSceneId?: string;
   /** Admin-controlled animated star counts for the homepage hero and section backgrounds. */
   heroStarCount?: number;
-  sectionStarCount?: number;
   carouselSettings: CarouselSettings;
   navigationMenus?: NavigationMenuItem[];
   heroTracks?: HeroTrackPill[];
