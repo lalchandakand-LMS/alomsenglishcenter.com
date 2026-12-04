@@ -1790,8 +1790,9 @@ function AdminOperationsPanels({
               type="submit"
               className="col-span-2 h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
             >
-              Add Branch Manager
+              {bmForm.id ? 'Update Branch Manager' : 'Add Branch Manager'}
             </button>
+            {bmForm.id && <button type="button" onClick={() => setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' })} className="col-span-2 h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
           </form>
 
           <div className="space-y-2">
