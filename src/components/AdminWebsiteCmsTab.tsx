@@ -883,7 +883,7 @@ export function AdminWebsiteCmsTab({
               </p>
             )}
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
               <div>
                 <label className="block font-semibold mb-1">Animation Style</label>
                 <select
@@ -903,6 +903,23 @@ export function AdminWebsiteCmsTab({
                   <option value="fade">Smooth Fade</option>
                   <option value="slide">Horizontal Slide</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Transition Duration (ms)</label>
+                <input
+                  type="number"
+                  min={550}
+                  max={1600}
+                  step={50}
+                  value={carouselCfg.transitionDurationMs ?? 900}
+                  onChange={(e) => setDraft((prev) => ({
+                    ...prev,
+                    carouselSettings: { ...carouselCfg, transitionDurationMs: Number(e.target.value || 900) },
+                  }))}
+                  className={`w-full h-9 px-2.5 rounded-lg border font-mono ${inputCls}`}
+                />
+                <p className={`mt-1 ${mutedText}`}>Longer = softer, slower transition</p>
               </div>
 
               <div>
