@@ -61,7 +61,6 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
   }],
   activeSunriseSceneId: 'sunrise-default',
   heroStarCount: 90,
-  sectionStarCount: 42,
   carouselSettings: {
     autoplay: true,
     intervalMs: 4800,
