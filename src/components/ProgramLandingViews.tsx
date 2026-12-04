@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +20,7 @@ import {
   PlayCircle,
   Plus,
   Radio,
+  Search,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -606,6 +607,9 @@ export function ProgramLandingViews({
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
   const [skillFilter, setSkillFilter] = useState<string>('All');
   const [storeGroupFilter, setStoreGroupFilter] = useState<'All' | StoreBookGroup>('All');
+  const [storeSearchQuery, setStoreSearchQuery] = useState('');
+  const [storeFormatFilter, setStoreFormatFilter] = useState<'All' | 'Printed' | 'PDF'>('All');
+  const [storeSortOrder, setStoreSortOrder] = useState<'featured' | 'price-low' | 'price-high'>('featured');
   const [storeHeroIndex, setStoreHeroIndex] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [expandedTestimonialId, setExpandedTestimonialId] = useState<string | null>(null);
@@ -663,6 +667,21 @@ export function ProgramLandingViews({
       };
     });
   const storefrontBooks = adminStoreBooks.length > 0 ? adminStoreBooks : STORE_SHELF_BOOKS;
+  const visibleStoreBooks = useMemo(() => {
+    const query = storeSearchQuery.trim().toLocaleLowerCase();
+    const filtered = storefrontBooks.filter((book) => {
+      if (storeGroupFilter !== 'All' && book.group !== storeGroupFilter) return false;
+      const isPdf = book.formatEn.toLowerCase().includes('pdf');
+      if (storeFormatFilter === 'PDF' && !isPdf) return false;
+      if (storeFormatFilter === 'Printed' && isPdf) return false;
+      const searchable = [book.titleBn, book.titleEn, book.group, book.formatBn, book.formatEn].join(' ').toLocaleLowerCase();
+      if (query && !searchable.includes(query)) return false;
+      return true;
+    });
+    if (storeSortOrder === 'price-low') return [...filtered].sort((a, b) => a.priceBdt - b.priceBdt);
+    if (storeSortOrder === 'price-high') return [...filtered].sort((a, b) => b.priceBdt - a.priceBdt);
+    return filtered;
+  }, [storefrontBooks, storeGroupFilter, storeSearchQuery, storeFormatFilter, storeSortOrder]);
 
   const landingNavTabs: Array<{ id: ProgramLandingProps['view']; labelBn: string; labelEn: string }> = [
     { id: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12' },
@@ -674,10 +693,8 @@ export function ProgramLandingViews({
     { id: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store' },
   ];
 
-  const matchCourses = (predicate: (c: Course) => boolean) => {
-    const matched = courses.filter((c) => !c.trashed && c.published && predicate(c));
-    return matched.length > 0 ? matched : courses.filter((c) => !c.trashed && c.published).slice(0, 6);
-  };
+  const matchCourses = (predicate: (c: Course) => boolean) =>
+    courses.filter((course) => !course.trashed && course.published && predicate(course));
 
   // Preserve strict HSC group filtering
   const hscCourses = courses.filter((course) => {
