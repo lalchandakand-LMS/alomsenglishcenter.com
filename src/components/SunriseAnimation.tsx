@@ -19,16 +19,17 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   if (!scene) return null;
 
   const sunSize = Math.max(120, Math.min(420, Math.round((scene.sunSize || 118) * 1.55)));
-  // Keep the sunrise visibly slow; older admin presets must not shorten it below one minute.
-  const duration = Math.max(60, Math.min(120, (scene.durationSeconds || 9) * 7));
+  // A very slow rise; the sun settles and remains visible after the animation completes.
+  const duration = Math.max(75, Math.min(120, (scene.durationSeconds || 12) * 7.5));
   const delay = Math.max(0, Math.min(30, scene.delaySeconds || 0));
-  // Limit the rise to a small, gentle movement so the sun stays in the headline area.
-  const distance = Math.max(45, Math.min(90, Math.round((scene.sunRiseDistance || 130) * 0.35)));
+  // Rise a little higher while staying within the hero headline area.
+  const distance = Math.max(110, Math.min(150, Math.round((scene.sunRiseDistance || 130) * 0.9)));
   const glow = Math.max(0, Math.min(100, scene.glowIntensity || 0));
   const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const sunX = Math.max(5, Math.min(95, scene.sunPositionX || 50));
   const horizonHeight = Math.max(8, Math.min(80, scene.horizonHeight || 22));
-  const repeatCount = scene.repeatMode === 'loop' ? 'infinite' : '1';
+  // Never loop back down: once risen, the sun stays in place.
+  const repeatCount = '1';
 
   return (
     <div
@@ -46,14 +47,14 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           }
           72% { opacity: 1; }
           100% {
-            transform: translate(-50%, 0px);
+            transform: translate(-50%, -24px);
             opacity: 1;
           }
         }
         @media (prefers-reduced-motion: reduce) {
           [data-sunrise-motion="${scene.id}"] {
             animation: none !important;
-            transform: translate(-50%, 0px) !important;
+            transform: translate(-50%, -24px) !important;
             opacity: 1 !important;
           }
         }
@@ -100,7 +101,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 16%, ${scene.glowColor} 48%, #F05A43 78%, #B9233D 100%)`,
           boxShadow: `0 0 ${Math.round(sunSize * glow / 28)}px ${Math.round(sunSize * glow / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(sunSize * glow / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
           animation: `${animationName} ${duration}s ease-in-out ${delay}s ${repeatCount}`,
-          animationFillMode: 'both',
+          animationFillMode: 'forwards',
           opacity: 0,
           willChange: 'transform, opacity',
           mixBlendMode: 'screen',
