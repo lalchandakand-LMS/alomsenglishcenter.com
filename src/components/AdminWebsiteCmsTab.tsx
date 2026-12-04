@@ -1956,6 +1956,22 @@ export function AdminWebsiteCmsTab({
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <label className={`inline-flex items-center gap-2 text-xs font-semibold ${mutedText}`}>
+                    <input
+                      type="checkbox"
+                      checked={item.active !== false}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, active: e.target.checked } : x
+                          ),
+                        })
+                      }
+                      className="w-4 h-4 accent-orange-500"
+                    />
+                    <span>Show on homepage and landing pages</span>
+                  </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       value={item.nameEn}
