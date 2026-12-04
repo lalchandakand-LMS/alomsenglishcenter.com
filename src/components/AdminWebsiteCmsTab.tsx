@@ -1322,6 +1322,70 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          <div className={`rounded-xl p-4 border space-y-4 ${subPanelCls}`} data-testid="admin-hero-typography-animation">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">Hero Typography Motion</p>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>Reveal each English character smoothly from below. The completed text stays visible and does not restart in a loop.</p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+                <input
+                  type="checkbox"
+                  checked={draft.heroTypographyAnimation?.enabled !== false}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, heroTypographyAnimation: { enabled: e.target.checked, headlineEnabled: prev.heroTypographyAnimation?.headlineEnabled !== false, subheadlineEnabled: prev.heroTypographyAnimation?.subheadlineEnabled !== false, durationMs: prev.heroTypographyAnimation?.durationMs ?? 620, staggerMs: prev.heroTypographyAnimation?.staggerMs ?? 24, riseDistancePx: prev.heroTypographyAnimation?.riseDistancePx ?? 22 } }))}
+                  className="w-4 h-4 accent-orange-500"
+                />
+                Enable animation
+              </label>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                { key: 'headlineEnabled', label: 'Animate main heading' },
+                { key: 'subheadlineEnabled', label: 'Animate description' },
+              ] as const).map((item) => (
+                <label key={item.key} className="flex items-center justify-between gap-2 rounded-lg border p-3 cursor-pointer">
+                  <span>{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={draft.heroTypographyAnimation?.[item.key] !== false}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroTypographyAnimation: { enabled: prev.heroTypographyAnimation?.enabled !== false, headlineEnabled: item.key === 'headlineEnabled' ? e.target.checked : prev.heroTypographyAnimation?.headlineEnabled !== false, subheadlineEnabled: item.key === 'subheadlineEnabled' ? e.target.checked : prev.heroTypographyAnimation?.subheadlineEnabled !== false, durationMs: prev.heroTypographyAnimation?.durationMs ?? 620, staggerMs: prev.heroTypographyAnimation?.staggerMs ?? 24, riseDistancePx: prev.heroTypographyAnimation?.riseDistancePx ?? 22 } }))}
+                    className="w-4 h-4 accent-orange-500"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {([
+                { key: 'durationMs', label: 'Letter rise duration', min: 120, max: 1800, step: 20, suffix: ' ms', fallback: 620 },
+                { key: 'staggerMs', label: 'Delay between letters', min: 0, max: 120, step: 1, suffix: ' ms', fallback: 24 },
+                { key: 'riseDistancePx', label: 'Rise distance', min: 0, max: 80, step: 1, suffix: ' px', fallback: 22 },
+              ] as const).map((item) => (
+                <label key={item.key} className="block space-y-1">
+                  <span className="flex justify-between gap-2"><span>{item.label}</span><strong className="text-orange-400">{draft.heroTypographyAnimation?.[item.key] ?? item.fallback}{item.suffix}</strong></span>
+                  <input
+                    type="range"
+                    min={item.min}
+                    max={item.max}
+                    step={item.step}
+                    value={draft.heroTypographyAnimation?.[item.key] ?? item.fallback}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, heroTypographyAnimation: { enabled: prev.heroTypographyAnimation?.enabled !== false, headlineEnabled: prev.heroTypographyAnimation?.headlineEnabled !== false, subheadlineEnabled: prev.heroTypographyAnimation?.subheadlineEnabled !== false, durationMs: item.key === 'durationMs' ? Number(e.target.value) : prev.heroTypographyAnimation?.durationMs ?? 620, staggerMs: item.key === 'staggerMs' ? Number(e.target.value) : prev.heroTypographyAnimation?.staggerMs ?? 24, riseDistancePx: item.key === 'riseDistancePx' ? Number(e.target.value) : prev.heroTypographyAnimation?.riseDistancePx ?? 22 } }))}
+                    className="w-full accent-orange-500"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="rounded-xl border border-orange-400/25 bg-black/30 p-4">
+              <p className="text-[10px] uppercase tracking-wider text-orange-300 font-bold mb-2">Preview</p>
+              <p className="text-lg sm:text-xl font-extrabold text-white">{draft.heroHeadline || 'Master English for IELTS, Career & Global Fluency'}</p>
+              <p className="mt-2 text-xs text-slate-300">{draft.heroSubheadline || 'Structured video lessons, live interactive batches, timed exams, and verified certificates built for Bangladeshi learners at Alom’s English Center.'}</p>
+            </div>
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold disabled:opacity-50">
+                <Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Typography Settings'}
+              </button>
+            </div>
+          </div>
+
           <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
             <div className="flex items-center justify-between">
               <span className="font-bold">Floating Quick-Enroll CTA</span>
