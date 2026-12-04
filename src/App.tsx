@@ -89,6 +89,7 @@ export default function App() {
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
 
@@ -191,6 +192,10 @@ export default function App() {
           setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
           await refreshBootstrap();
         }
+      } finally {
+        // Do not run protected-route guards until the saved login token has been
+        // checked and the current user has been restored (or confirmed absent).
+        if (active) setAuthChecked(true);
       }
     };
     void boot();
@@ -407,7 +412,9 @@ export default function App() {
 
 
   useEffect(() => {
-    if (!installerState.checked) return;
+    // Installer readiness and authentication readiness are separate: session
+    // restoration is asynchronous and must finish before protected views redirect.
+    if (!installerState.checked || !authChecked) return;
     const allowedRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
       'my-learning': ['student', 'admin'],
       teacher: ['teacher', 'admin'],
@@ -423,7 +430,7 @@ export default function App() {
         setAuthModalOpen(true);
       }
     }
-  }, [activeView, installerState.checked, user]);
+  }, [activeView, installerState.checked, authChecked, user]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse
