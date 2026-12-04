@@ -618,6 +618,17 @@ export interface SunriseScene {
   easing: 'ease-out' | 'ease-in-out' | 'linear';
 }
 
+export interface StorefrontSettings {
+  heroBadgeBn: string;
+  heroBadgeEn: string;
+  heroTitleBn: string;
+  heroTitleEn: string;
+  heroSubtitleBn: string;
+  heroSubtitleEn: string;
+  heroImageUrl: string;
+  showHeroBooks: boolean;
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -663,6 +674,8 @@ export interface SiteSettings {
   /** Admin-controlled animated star counts for the homepage hero and section backgrounds. */
   heroStarCount?: number;
   carouselSettings: CarouselSettings;
+  /** Admin-managed Book Store hero and featured book visibility. */
+  storefrontSettings?: StorefrontSettings;
   navigationMenus?: NavigationMenuItem[];
   heroTracks?: HeroTrackPill[];
   categories?: CategoryDefinition[];
