@@ -709,6 +709,76 @@ adminRouter.post('/guardian-reports', requireAdminPin, async (req: Authenticated
   }
 });
 
+adminRouter.put('/guardian-reports/:reportId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as {
+      guardianEmail?: string;
+      studentEmail?: string;
+      reportPeriod?: string;
+      summaryNote?: string;
+    };
+    const guardianEmail = (body.guardianEmail || '').trim().toLowerCase();
+    const studentEmail = (body.studentEmail || '').trim().toLowerCase();
+    if (!guardianEmail || !studentEmail) {
+      res.status(400).json({ error: 'A registered guardian email and student email are required.' });
+      return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ id: string }>(
+      'SELECT id FROM guardian_reports WHERE id = ?',
+      [req.params.reportId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Guardian report not found.' });
+      return;
+    }
+    const guardian = await db.get<{ uid: string; email: string }>(
+      "SELECT uid, email FROM users WHERE LOWER(email) = ? AND role = 'guardian' AND active = 1 LIMIT 1",
+      [guardianEmail]
+    );
+    if (!guardian) {
+      res.status(404).json({ error: 'No active registered guardian account was found for that email.' });
+      return;
+    }
+    const student = await db.get<{ uid: string; display_name: string; branch_id: string }>(
+      "SELECT uid, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
+      [studentEmail]
+    );
+    if (!student) {
+      res.status(404).json({ error: 'No active registered student account was found for that email.' });
+      return;
+    }
+    const branch = student.branch_id
+      ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [student.branch_id])
+      : undefined;
+    await db.run(
+      'UPDATE guardian_reports SET guardian_id = ?, guardian_email = ?, student_id = ?, student_name = ?, branch_name = ?, report_period = ?, summary_note = ? WHERE id = ?',
+      [
+        guardian.uid,
+        guardian.email,
+        student.uid,
+        student.display_name,
+        branch?.name_en || 'Unassigned',
+        (body.reportPeriod || 'Live Student Progress').trim(),
+        (body.summaryNote || '').trim(),
+        req.params.reportId,
+      ]
+    );
+    res.json({ id: req.params.reportId });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update guardian report.' });
+  }
+});
+
+adminRouter.delete('/guardian-reports/:reportId', requireAdminPin, async (req, res) => {
+  try {
+    const result = await getDb().run('DELETE FROM guardian_reports WHERE id = ?', [req.params.reportId]);
+    res.json({ deleted: req.params.reportId, changes: result.changes });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete guardian report.' });
+  }
+});
+
 adminRouter.post('/enrollments/grant', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { userIdOrEmail?: string; courseId?: string };
