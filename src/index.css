@@ -401,3 +401,55 @@
 .aec-admin-motion [class~="focus:border-blue-500"]:focus {
   border-color: #f97316 !important;
 }
+
+
+/* Admin workspace finishing pass: brand actions and media surfaces stay consistent. */
+.aec-admin-motion button[class~="bg-indigo-600"],
+.aec-admin-motion button[class~="bg-indigo-700"],
+.aec-admin-motion button[class~="bg-blue-600"],
+.aec-admin-motion button[class~="bg-blue-700"],
+.aec-admin-motion button[class~="bg-sky-600"],
+.aec-admin-motion button[class~="bg-cyan-600"],
+.aec-admin-motion button[class~="bg-purple-600"] {
+  background-color: #ea580c !important;
+  color: #fff !important;
+}
+.aec-admin-motion button[class~="hover:bg-indigo-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-blue-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-sky-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-cyan-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-purple-500"]:hover {
+  background-color: #c2410c !important;
+}
+.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-white"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-slate-50"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="bg-slate-100"] {
+  background-color: #21180f !important;
+}
+.aec-admin-motion [data-testid="admin-media-library"] [class~="border-slate-200"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="border-slate-300"] {
+  border-color: rgba(251, 146, 60, 0.2) !important;
+}
+.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-900"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-800"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-700"] {
+  color: #f5e8dc !important;
+}
+.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-600"],
+.aec-admin-motion [data-testid="admin-media-library"] [class~="text-slate-500"] {
+  color: #c4a995 !important;
+}
+.aec-admin-motion [data-testid="admin-media-library"] input[type="file"] {
+  color: #e7d5c5;
+}
+.aec-admin-motion [data-testid="admin-media-library"] input[type="file"]::file-selector-button {
+  background: rgba(249, 115, 22, 0.16);
+  color: #fdba74;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-motion *,
+  .aec-admin-motion *::before,
+  .aec-admin-motion *::after {
+    scroll-behavior: auto;
+  }
+}
