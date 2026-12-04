@@ -438,7 +438,7 @@ export function PortalWorkspaceShell({
               data-testid="portal-safe-update-btn"
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 updateStatus === 'update-available'
-                  ? 'bg-emerald-600 border-emerald-500 text-white'
+                  ? (isAdminWorkspace ? 'bg-orange-600 border-orange-500 text-white' : 'bg-emerald-600 border-emerald-500 text-white')
                   : isAdminWorkspace
                     ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
                     : isDark
@@ -514,9 +514,13 @@ export function PortalWorkspaceShell({
                 onClick={() => setNotifOpen((p) => !p)}
                 aria-label="Notifications"
                 className={`relative p-2 rounded-xl border cursor-pointer ${
-                  isDark
-                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-slate-700'
+                  isAdminWorkspace
+                    ? isDark
+                      ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
+                      : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                    : isDark
+                      ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                      : 'border-slate-200 bg-slate-100 text-slate-700'
                 }`}
               >
                 <Bell className="w-4 h-4" />
