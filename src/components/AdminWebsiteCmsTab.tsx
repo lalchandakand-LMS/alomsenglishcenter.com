@@ -45,7 +45,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'seo_security';
+type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'seo_security';
 
 const THEME_PRESETS: Array<{
   label: string;
@@ -458,6 +458,7 @@ export function AdminWebsiteCmsTab({
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
               { id: 'catalog_faculty', label: 'Categories, Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
+              { id: 'landing_pages', label: 'Landing Pages', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
             ] as const
           ).map((t) => (
@@ -2274,6 +2275,51 @@ export function AdminWebsiteCmsTab({
       )}
 
       {/* SUBTAB 5: SEO, PIXELS, LOGOS & SECURITY */}
+      {cmsTab === 'landing_pages' && (
+        <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-landing-page-copy">
+          <div>
+            <h3 className="text-base font-extrabold">Landing Page Content</h3>
+            <p className={`text-xs mt-1 ${mutedText}`}>Edit the Bangla and English hero headings and descriptions for Class, SSC, HSC, English, Skills, Free Courses and Store pages. Existing page layouts and course data remain unchanged.</p>
+          </div>
+          {([
+            ['landing-class', 'Class 5–12'],
+            ['landing-ssc', 'SSC'],
+            ['landing-hsc', 'HSC'],
+            ['landing-english', 'English'],
+            ['landing-skills', 'Skills & Career'],
+            ['landing-free', 'Free Courses'],
+            ['landing-store', 'Book Store'],
+          ] as const).map(([key, label]) => {
+            const copy = draft.landingPageCopy?.[key] || {};
+            const updateCopy = (field: 'titleBn' | 'titleEn' | 'descriptionBn' | 'descriptionEn', value: string) => {
+              setDraft((prev) => ({
+                ...prev,
+                landingPageCopy: {
+                  ...(prev.landingPageCopy || {}),
+                  [key]: { ...(prev.landingPageCopy?.[key] || {}), [field]: value },
+                },
+              }));
+            };
+            return (
+              <div key={key} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                <h4 className="text-sm font-extrabold">{label}</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label className="block text-xs font-semibold space-y-1"><span>Heading (Bangla)</span><input value={copy.titleBn || ''} onChange={(e) => updateCopy('titleBn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Heading (English)</span><input value={copy.titleEn || ''} onChange={(e) => updateCopy('titleEn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Description (Bangla)</span><textarea rows={3} value={copy.descriptionBn || ''} onChange={(e) => updateCopy('descriptionBn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Description (English)</span><textarea rows={3} value={copy.descriptionEn || ''} onChange={(e) => updateCopy('descriptionEn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex justify-end">
+            <button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2">
+              <Save className="w-4 h-4" />{saving ? 'Saving...' : 'Save Landing Page Content'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {cmsTab === 'seo_security' && (
         <div className="space-y-6 text-xs">
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
