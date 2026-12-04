@@ -222,9 +222,13 @@ export function PortalWorkspaceShell({
   const subPanelCls = isAdminWorkspace
     ? (isDark ? 'bg-[#302014] border border-orange-300/15 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
     : isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900';
-  const inputCls = isDark
-    ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
-    : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
+  const inputCls = isAdminWorkspace
+    ? (isDark
+      ? 'bg-[#2B1B11] border border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
+      : 'bg-orange-50 border border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500')
+    : isDark
+      ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
+      : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
   const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
   const heroBannerCls = isAdminWorkspace
     ? (isDark ? 'border border-orange-300/25 bg-gradient-to-r from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] text-white' : 'border border-orange-200 bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#F59E0B] text-white shadow-lg')
@@ -469,9 +473,13 @@ export function PortalWorkspaceShell({
               onClick={toggleTheme}
               aria-label="Toggle Dark or Light Mode"
               className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
-                isDark
-                  ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
-                  : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
+                    : 'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
+                  : isDark
+                    ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
+                    : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
               }`}
             >
               {isDark ? (
@@ -487,9 +495,13 @@ export function PortalWorkspaceShell({
               onClick={toggleFullscreen}
               aria-label="Toggle Fullscreen"
               className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${
-                isDark
-                  ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
+                    : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                  : isDark
+                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
+                    : 'border-slate-200 bg-slate-100 text-slate-700'
               }`}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -562,15 +574,19 @@ export function PortalWorkspaceShell({
                             className={`w-full text-left p-2.5 rounded-xl text-[11px] border cursor-pointer ${
                               isSeen
                                 ? `${subPanelCls} opacity-65`
-                                : isDark
-                                  ? 'bg-emerald-500/10 border-emerald-400/35'
-                                  : 'bg-emerald-50 border-emerald-200'
+                                : isAdminWorkspace
+                                  ? isDark
+                                    ? 'bg-orange-500/10 border-orange-400/35'
+                                    : 'bg-orange-50 border-orange-200'
+                                  : isDark
+                                    ? 'bg-emerald-500/10 border-emerald-400/35'
+                                    : 'bg-emerald-50 border-emerald-200'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold truncate">{n.title}</span>
                               {!isSeen && (
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                                <span className={\`w-2 h-2 rounded-full shrink-0 \${isAdminWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}\`} />
                               )}
                             </div>
                             <p className={`mt-0.5 line-clamp-2 ${mutedText}`}>{n.message}</p>
