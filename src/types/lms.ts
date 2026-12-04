@@ -580,7 +580,7 @@ export interface CustomHomepageSection {
   order: number;
 }
 
-export type LandingPageKey = 'landing-class' | 'landing-ssc' | 'landing-hsc' | 'landing-english' | 'landing-skills' | 'landing-free' | 'landing-store';
+export type LandingPageKey = 'landing-class' | 'landing-ssc' | 'landing-hsc' | 'landing-english' | 'landing-skills' | 'landing-free' | 'landing-store' | 'landing-teachers';
 
 export interface LandingPageCopy {
   titleBn?: string;
