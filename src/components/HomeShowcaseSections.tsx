@@ -260,7 +260,7 @@ export function HomeShowcaseSections({
             </p>
           </div>
           <div className="mt-9 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {dynamicCategories.slice(0, 8).map((category, index) => {
+            {dynamicCategories.slice(0, 8).map((category) => {
               const categoryCourses = publishedCourses.filter((course) => course.category === category.slug);
               const from = normalizeHexColor(category.colorFrom, '#F97316');
               const to = normalizeHexColor(category.colorTo, '#9A3412');
