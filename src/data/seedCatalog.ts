@@ -35,6 +35,14 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     'Structured video lessons, live interactive batches, timed exams, and verified certificates built for Bangladeshi learners at Alom’s English Center.',
   heroSubheadlineBn:
     'IELTS, Spoken English ও একাডেমিক ইংরেজির সম্পূর্ণ প্রস্তুতি এক জায়গায় — ভিডিও লেসন, লাইভ ক্লাস, পরীক্ষা ও সার্টিফিকেটসহ।',
+  heroTypographyAnimation: {
+    enabled: true,
+    headlineEnabled: true,
+    subheadlineEnabled: true,
+    durationMs: 620,
+    staggerMs: 24,
+    riseDistancePx: 22,
+  },
   heroExploreCtaBn: 'ফ্রি ক্লাস ও সকল কোর্স দেখুন',
   heroExploreCtaEn: 'Explore All Courses & Free Lessons',
   floatingEnrollBn: 'এখন ভর্তি হোন',
