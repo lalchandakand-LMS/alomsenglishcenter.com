@@ -35,6 +35,7 @@ import {
   reorderCarouselSlides,
 } from '../utils/lmsLogic';
 import { ImagePickerField } from './ImagePickerField';
+import { getSunriseMotionConfig } from '../utils/sunrise';
 import { usePortalTheme } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
@@ -824,16 +825,20 @@ export function AdminWebsiteCmsTab({
                       <label key={key} className="text-xs font-semibold space-y-1"><span>{label}</span><div className={`flex gap-2 items-center rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={selected[key]} onChange={(e) => updateScene(selected.id, { [key]: e.target.value } as Partial<SunriseScene>)} className="w-9 h-9 bg-transparent" /><span className="font-mono">{selected[key]}</span></div></label>
                     ))}
                     <label className="text-xs font-semibold space-y-1"><span>Animation easing</span><select value={selected.easing} onChange={(e) => updateScene(selected.id, { easing: e.target.value as SunriseScene['easing'] })} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}><option value="ease-out">Smooth ease out</option><option value="ease-in-out">Ease in & out</option><option value="linear">Linear</option></select></label>
-                    <label className="text-xs font-semibold space-y-1"><span>Repeat behavior</span><select value={selected.repeatMode} onChange={(e) => updateScene(selected.id, { repeatMode: e.target.value as SunriseScene['repeatMode'] })} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}><option value="once">Once per page load</option><option value="loop">Repeat continuously</option></select></label>
+                    <div className={`rounded-lg border p-3 ${subPanelCls}`}><span className="block text-xs font-semibold">Motion behavior</span><p className={`mt-1 text-[11px] ${mutedText}`}>Rise once, then remain visible. Continuous looping is disabled to match the approved homepage motion.</p></div>
                   </div>
                 </div>
                 <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
                   <h4 className="text-sm font-extrabold">Live design preview</h4>
-                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: `linear-gradient(180deg, ${selected.skyTopColor}, ${selected.skyBottomColor})` }}>
-                    <div className="absolute rounded-full" style={{ width: Math.min(220, selected.sunSize), height: Math.min(220, selected.sunSize), left: `${selected.sunPositionX}%`, bottom: `${selected.horizonHeight}%`, transform: 'translate(-50%, 0)', animation: `aec-sunrise-admin-preview ${selected.durationSeconds}s ${selected.easing} ${selected.delaySeconds}s infinite alternate`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${selected.glowIntensity}px ${selected.glowColor}99` }} />
-                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${selected.horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
+                  <style>{`@keyframes aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} {
+                    0% { transform: translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px); opacity: .02; }
+                    100% { transform: translate(-50%, -24px); opacity: 1; }
+                  }`}</style>
+                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: 'linear-gradient(180deg, #020617, #071426)' }}>
+                    <div className="absolute rounded-full" style={{ width: getSunriseMotionConfig(selected).sunSizePx, height: getSunriseMotionConfig(selected).sunSizePx, left: `${getSunriseMotionConfig(selected).sunPositionX}%`, bottom: '15%', transform: `translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px)`, animation: `aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} ${getSunriseMotionConfig(selected).durationSeconds}s ${getSunriseMotionConfig(selected).easing} ${getSunriseMotionConfig(selected).delaySeconds}s 1 forwards`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${Math.round(getSunriseMotionConfig(selected).sunSizePx * getSunriseMotionConfig(selected).glowIntensity / 28)}px ${selected.glowColor}99` }} />
+                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${getSunriseMotionConfig(selected).horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
                   </div>
-                  <p className={`text-[11px] ${mutedText}`}>The live homepage animation uses these settings. Changes are not public until you publish.</p>
+                  <p className={`text-[11px] ${mutedText}`}>Preview matches the live dark hero: the sun rises once, settles above the horizon and stays visible. Changes are not public until you publish.</p>
                   <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
                 </div>
               </>
