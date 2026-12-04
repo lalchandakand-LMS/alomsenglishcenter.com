@@ -168,28 +168,42 @@ export default function App() {
       try {
         const inst = await apiClient.getInstallerStatus();
         if (!active) return;
-        setInstallerState({
-          checked: true,
-          needsSetup: inst.needsSetup,
-          dbClient: inst.dbClient,
-          brandName: inst.brandName,
-        });
-        if (!inst.needsSetup) {
-          await refreshBootstrap();
-          try {
-            const me = await apiClient.getSessionUser();
-            if (active && me) {
-              setUser(me);
-              await refreshStudentOverview();
-            }
-          } catch {
-            // visitor not logged in
+        if (inst.needsSetup) {
+          setInstallerState({
+            checked: true,
+            needsSetup: true,
+            dbClient: inst.dbClient,
+            brandName: inst.brandName,
+          });
+          return;
+        }
+
+        // Restore the signed-in user before enabling route guards. Otherwise a
+        // refresh on a protected URL (especially ?view=admin) races session
+        // hydration and incorrectly redirects the user to the login screen.
+        await refreshBootstrap();
+        try {
+          const me = await apiClient.getSessionUser();
+          if (!active) return;
+          if (me) {
+            setUser(me);
+            await refreshStudentOverview();
           }
+        } catch {
+          // A visitor has no active session; protected routes may now redirect.
+        }
+        if (active) {
+          setInstallerState({
+            checked: true,
+            needsSetup: false,
+            dbClient: inst.dbClient,
+            brandName: inst.brandName,
+          });
         }
       } catch {
         if (active) {
-          setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
           await refreshBootstrap();
+          setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
         }
       }
     };
