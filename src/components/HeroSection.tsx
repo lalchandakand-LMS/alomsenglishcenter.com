@@ -263,19 +263,18 @@ export function HeroSection({
         data-testid="hero-spotlight-section"
       >
         <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} />
+        <SunriseAnimation settings={settings} />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <h1
             style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
-            className="text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            className="relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
           >
             {headline}
           </h1>
 
-          <p className="mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
+          <p className="relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
             {subheadline}
           </p>
-
-          <SunriseAnimation settings={settings} />
 
           <div className="mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
             {trackCards.map((track) => {
