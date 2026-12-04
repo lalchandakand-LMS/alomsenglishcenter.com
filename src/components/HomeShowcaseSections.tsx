@@ -302,42 +302,45 @@ export function HomeShowcaseSections({
                 : 'Prepare for IELTS, Spoken English and academic English in one place—with video lessons, live classes and quizzes.'}
             </p>
           </div>
-          <div className="mt-9 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {dynamicCategories.slice(0, 8).map((category) => {
-              const categoryCourses = publishedCourses.filter((course) => course.category === category.slug);
-              const from = normalizeHexColor(category.colorFrom, '#F97316');
-              const to = normalizeHexColor(category.colorTo, '#9A3412');
-              return (
-                <SpotlightSurface
-                  className="rounded-2xl"
-                  spotlightColor={spotlightColor}
-                  intensityAlpha={0.2}
-                  enabled={spotlightEnabled}
-                  colorfulBorder={colorfulBorderEnabled}
-                >
-                  <button
-                    key={category.id}
-                    type="button"
-                    onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
-                    className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-slate-200' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]' : ''}`}
-                  >
-                    <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl ${animationsEnabled ? 'transition-opacity group-hover:opacity-40' : ''}`} style={{ background: `linear-gradient(135deg,${from},${to})` }} />
-                    <div className="relative flex items-start justify-between gap-3">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 text-lg font-black text-white shadow-inner" style={{ background: `linear-gradient(135deg,${from},${to})` }}>
-                        {(lang === 'bn' ? category.nameBn : category.nameEn).trim().slice(0, 1)}
-                      </span>
-                      <span className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">
-                        {categoryCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'COURSES'}
-                      </span>
-                    </div>
-                    <h3 className="relative mt-5 text-lg font-extrabold text-slate-900">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
-                    <span className={`relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-700 ${animationsEnabled ? 'transition-all group-hover:gap-3' : ''}`}>
-                      {lang === 'bn' ? 'শেখা শুরু করুন' : 'Start learning'} <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                </SpotlightSurface>
-              );
-            })}
+          <div className="mt-9 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              {
+                icon: 'video',
+                titleBn: 'গোছানো ভিডিও লেসন',
+                titleEn: 'Structured Video Lessons',
+                descBn: 'নিজের সময়মতো ধাপে ধাপে পাঠ শিখুন এবং বারবার অনুশীলন করুন।',
+                descEn: 'Learn step by step at your own pace and revisit lessons whenever you need.',
+              },
+              {
+                icon: 'live',
+                titleBn: 'ইন্টারঅ্যাকটিভ লাইভ ক্লাস',
+                titleEn: 'Interactive Live Classes',
+                descBn: 'শিক্ষকের সঙ্গে সরাসরি ক্লাস, প্রশ্নোত্তর ও নিয়মিত গাইডলাইন।',
+                descEn: 'Join live sessions with teachers, ask questions and get guided feedback.',
+              },
+              {
+                icon: 'exam',
+                titleBn: 'টাইমড পরীক্ষা ও কুইজ',
+                titleEn: 'Timed Exams & Quizzes',
+                descBn: 'সময় ধরে পরীক্ষা দিন, নিজের অগ্রগতি যাচাই করুন এবং প্রস্তুতি মজবুত করুন।',
+                descEn: 'Test your progress with timed practice, quizzes and focused revision.',
+              },
+            ].map((feature) => (
+              <article
+                key={feature.icon}
+                className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]"
+              >
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                  {feature.icon === 'video' ? <PlayCircle className="h-5 w-5" /> : feature.icon === 'live' ? <Users className="h-5 w-5" /> : <ClipboardCheck className="h-5 w-5" />}
+                </span>
+                <h3 className="mt-4 text-lg font-extrabold text-slate-900">
+                  {lang === 'bn' ? feature.titleBn : feature.titleEn}
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {lang === 'bn' ? feature.descBn : feature.descEn}
+                </p>
+              </article>
+            ))}
           </div>
           <div className="mt-8 text-center">
             <button type="button" onClick={onExploreCourses} className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-950/30 transition-colors hover:bg-orange-500">
