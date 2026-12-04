@@ -969,7 +969,7 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-blue-200/20 bg-gradient-to-br from-[#08245A] via-[#0755B8] to-[#1686E8] p-6 sm:p-8 shadow-2xl shadow-blue-950/25">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-orange-200/20 bg-gradient-to-br from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] p-6 sm:p-8 shadow-2xl shadow-orange-950/25">
           <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-sky-200/20 blur-3xl" />
           <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-200/15 blur-3xl" />
           <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
@@ -982,7 +982,7 @@ function AdminOperationsPanels({
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
                 <span className="mt-1 block text-amber-300">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-blue-50/90 sm:text-sm">
+              <p className="mt-3 max-w-xl text-xs leading-6 text-orange-50/90 sm:text-sm">
                 {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -1005,7 +1005,7 @@ function AdminOperationsPanels({
                 className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-200/20 sm:max-h-64 lg:max-h-60"
                 loading="eager"
               />
-              <p className="absolute -bottom-3 right-3 rounded-xl border border-blue-100/30 bg-[#071B38]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-orange-100/30 bg-[#351A0B]/90 px-4 py-2 text-xs font-bold italic text-amber-200 shadow-xl">
                 {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
               </p>
             </div>
@@ -1053,7 +1053,7 @@ function AdminOperationsPanels({
                 <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
                 <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
               </div>
-              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-orange-600 hover:text-orange-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
             </div>
             {recentEnrollments.length === 0 ? (
               <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
@@ -1085,7 +1085,7 @@ function AdminOperationsPanels({
                 <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
                 <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'প্রয়োজনীয় অ্যাডমিন কাজ এক ক্লিকে' : 'Common admin tasks in one click'}</p>
               </div>
-              <Activity className="h-5 w-5 text-blue-500" />
+              <Activity className="h-5 w-5 text-orange-500" />
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {[
