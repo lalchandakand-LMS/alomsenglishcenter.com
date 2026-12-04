@@ -31,8 +31,8 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
     <div
       aria-label="Sunrise animation"
       role="img"
-      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-[20] mx-auto w-full overflow-hidden"
-      style={{ height: 'clamp(170px, 24vw, 270px)' }}
+      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-[50] mx-auto w-full overflow-hidden"
+      style={{ height: 'clamp(300px, 38vw, 380px)' }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
@@ -92,7 +92,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           width: sunSize,
           height: sunSize,
           left: `${sunX}%`,
-          bottom: -sunSize * 0.42,
+          bottom: '42%',
           background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 19%, ${scene.glowColor} 57%, #E94B3C 100%)`,
           boxShadow: `0 0 ${Math.round(sunSize * glow / 45)}px ${Math.round(sunSize * glow / 90)}px ${scene.glowColor}88, 0 0 ${Math.round(sunSize * glow / 18)}px ${scene.glowColor}44`,
           animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s ${repeatCount}`,
