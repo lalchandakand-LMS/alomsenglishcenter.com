@@ -24,6 +24,6 @@ export function getSunriseMotionConfig(scene: SunriseScene): SunriseMotionConfig
     sunPositionX: clamp(scene.sunPositionX, 5, 95, 50),
     glowIntensity: clamp(scene.glowIntensity, 0, 100, 0),
     horizonHeight: clamp(scene.horizonHeight, 5, 70, 22),
-    easing: scene.easing || 'ease-in-out',
+    easing: (['ease-out', 'ease-in-out', 'linear'] as const).includes(scene.easing) ? scene.easing : 'ease-in-out',
   };
 }
