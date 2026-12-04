@@ -703,6 +703,23 @@ export function ProgramLandingViews({
 
   const currentStoreSlide = storeHeroSlides[storeHeroIndex % storeHeroSlides.length];
 
+  const landingPageDefaults: Record<ProgramLandingProps['view'], { titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string }> = {
+    'landing-class': { titleBn: 'ক্লাস ৫–১২ একাডেমিক প্রোগ্রাম', titleEn: 'Class 5–12 Academic Program', descriptionBn: 'প্রতিদিন লাইভ ক্লাস, লেকচার নোট, সাপ্তাহিক পরীক্ষা ও অভিভাবক রিপোর্ট', descriptionEn: 'Daily live classes, practice books, weekly tests, and guardian updates' },
+    'landing-ssc': { titleBn: 'এসএসসি পূর্ণাঙ্গ প্রস্তুতি', titleEn: 'SSC Complete Preparation', descriptionBn: 'SSC বাংলা ও ইংরেজি ভার্সন পূর্ণাঙ্গ লাইভ ব্যাচ ও মডেল টেস্ট', descriptionEn: 'SSC Live Batches, Recorded Revision & Model Tests' },
+    'landing-hsc': { titleBn: 'এইচএসসি পূর্ণাঙ্গ প্রস্তুতি', titleEn: 'HSC Complete Preparation', descriptionBn: 'HSC ইংরেজি ও পূর্ণাঙ্গ বোর্ড প্রস্তুতি — সাইন্স, কমার্স ও মানবিক', descriptionEn: 'Complete HSC English & Board Preparation — Science, Business Studies & Humanities' },
+    'landing-english': { titleBn: 'ইংরেজি (অনলাইন ও অফলাইন ক্যাম্পাস)', titleEn: 'English Center — Online & Offline', descriptionBn: 'স্পোকেন ইংলিশ, IELTS Band 8.0, গ্রামার ও কিডস ফনিক্স', descriptionEn: 'Spoken English, IELTS Band 8.0, Academic Grammar & Kids Phonics' },
+    'landing-skills': { titleBn: 'স্কিলস ও ক্যারিয়ার ডেভেলপমেন্ট', titleEn: 'Skills & Career Readiness', descriptionBn: 'ক্যারিয়ার, IELTS ও জব প্রিপারেশন স্কিল ব্যাচ', descriptionEn: 'Career, IELTS, and Job Preparation skill batches' },
+    'landing-free': { titleBn: 'ফ্রি কোর্স ও স্টাডি রিসোর্স', titleEn: 'Free Courses & Demo Lessons', descriptionBn: '১০০% ফ্রি ডেমো লেসন, লাইভ সেমিনার ও ডায়াগনস্টিক কুইজ', descriptionEn: '100% free demo lessons, live seminars, and diagnostic quizzes' },
+    'landing-store': { titleBn: 'বুক স্টোর', titleEn: 'Book Store', descriptionBn: 'HSC, SSC, Class 6–8 ও IELTS-এর বই, গাইড ও প্রশ্নব্যাংক', descriptionEn: 'Books, guides and question banks for HSC, SSC, Class 6–8 and IELTS' },
+  };
+  const landingCopy = settings.landingPageCopy?.[view];
+  const landingTitle = lang === 'bn'
+    ? (landingCopy?.titleBn || landingPageDefaults[view].titleBn)
+    : (landingCopy?.titleEn || landingPageDefaults[view].titleEn);
+  const landingDescription = lang === 'bn'
+    ? (landingCopy?.descriptionBn || landingPageDefaults[view].descriptionBn)
+    : (landingCopy?.descriptionEn || landingPageDefaults[view].descriptionEn);
+
   const academicFaqs = [
     {
       qBn: 'কোর্সটিতে অনলাইনে লাইভ ক্লাস ও রেকর্ডেড ক্লাস কীভাবে চলবে?',
@@ -1291,8 +1308,8 @@ export function ProgramLandingViews({
                 {lang === 'bn' ? currentStoreSlide.badgeBn : currentStoreSlide.badgeEn}
               </p>
               <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight text-balance">
-                {lang === 'bn' ? currentStoreSlide.titleBn : currentStoreSlide.titleEn}
-              </h1>
+              {landingTitle}
+            </h1>
               <p className="text-xs sm:text-sm text-slate-300">
                 {lang === 'bn' ? currentStoreSlide.subtitleBn : currentStoreSlide.subtitleEn}
               </p>
@@ -1403,29 +1420,7 @@ export function ProgramLandingViews({
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto">
-              {view === 'landing-hsc'
-                ? lang === 'bn'
-                  ? 'HSC ইংরেজি ও পূর্ণাঙ্গ বোর্ড প্রস্তুতি — সাইন্স, কমার্স ও মানবিক'
-                  : 'Complete HSC English & Board Preparation — Science, Business Studies & Humanities'
-                : view === 'landing-ssc'
-                  ? lang === 'bn'
-                    ? 'SSC বাংলা ও ইংরেজি ভার্সন পূর্ণাঙ্গ লাইভ ব্যাচ ও মডেল টেস্ট'
-                    : 'SSC Live Batches, Recorded Revision & Model Tests'
-                  : view === 'landing-class'
-                    ? lang === 'bn'
-                      ? 'প্রতিদিন লাইভ ক্লাস, লেকচার নোট, সাপ্তাহিক পরীক্ষা ও অভিভাবক রিপোর্ট'
-                      : 'Daily live classes, practice books, weekly tests, and guardian updates'
-                    : view === 'landing-english'
-                      ? lang === 'bn'
-                        ? 'স্পোকেন ইংলিশ, IELTS Band 8.0, গ্রামার ও কিডস ফনিক্স'
-                        : 'Spoken English, IELTS Band 8.0, Academic Grammar & Kids Phonics'
-                      : view === 'landing-skills'
-                        ? lang === 'bn'
-                          ? 'ক্যারিয়ার, IELTS ও জব প্রিপারেশন স্কিল ব্যাচ'
-                          : 'Career, IELTS, and Job Preparation skill batches'
-                        : lang === 'bn'
-                          ? '১০০% ফ্রি ডেমো লেসন, লাইভ সেমিনার ও ডায়াগনস্টিক কুইজ'
-                          : '100% free demo lessons, live seminars, and diagnostic quizzes'}
+              {landingDescription}
             </p>
 
             {/* Centered Switcher Bar inside Dark Banner */}
