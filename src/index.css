@@ -671,3 +671,38 @@
     font-size: 10px;
   }
 }
+
+/* Live announcement strip: animated light sweep and gradient. */
+.aec-announcement-bar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(105deg, #9a3412, #ea580c 35%, #c2410c 68%, #9a3412);
+  background-size: 220% 100%;
+  animation: aec-announcement-gradient 12s ease-in-out infinite;
+}
+.aec-announcement-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 -45%;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent);
+  transform: skewX(-18deg);
+  animation: aec-announcement-sheen 5.5s ease-in-out infinite;
+}
+@keyframes aec-announcement-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes aec-announcement-sheen {
+  0%, 18% { left: -45%; opacity: 0; }
+  35% { opacity: .9; }
+  68%, 100% { left: 120%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-announcement-bar, .aec-announcement-bar::before, .aec-sunrise-live {
+    animation: none !important;
+  }
+}
