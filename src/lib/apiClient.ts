@@ -563,6 +563,12 @@ export const apiClient = {
       }>;
     }>('/api/branch/overview'),
 
+  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+    request<{ id: string; sessionDate: string; mode: string; status: string }>(
+      `/api/admin/attendance/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+
   recordAttendance: (payload: {
     studentEmail: string;
     courseTitle: string;
