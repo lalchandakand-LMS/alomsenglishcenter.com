@@ -30,6 +30,8 @@ test('parseInitialAppRoute restores admin workspace after browser refresh', () =
   });
   assert.equal(parseInitialAppRoute('', '/').view, 'home');
   assert.equal(parseInitialAppRoute('?view=live-classes', '/').view, 'live-classes');
+  assert.equal(parseInitialAppRoute('?view=landing-teachers', '/').view, 'landing-teachers');
+  assert.equal(parseInitialAppRoute('', '/teachers').view, 'landing-teachers');
 });
 
 test('calculateDiscountedPrice clamps bounds and computes exact savings', () => {
