@@ -355,17 +355,19 @@ export function PortalWorkspaceShell({
         <div className="mt-6 space-y-3">
           <div
             className={`rounded-2xl p-4 text-center shadow-lg border ${
-              isDark
-                ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
-                : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
+              isAdminWorkspace
+                ? 'bg-gradient-to-br from-[#3A1D0C] via-[#7C2D12] to-[#C2410C] border-orange-300/25 text-white'
+                : isDark
+                  ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
+                  : 'bg-gradient-to-br from-sky-50 via-white to-orange-50 border-slate-200 text-slate-900'
             }`}
           >
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
-                isDark || isAdminWorkspace ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
+                isAdminWorkspace ? 'bg-orange-400/20 border-orange-300/30' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
               }`}
             >
-              <GraduationCap className={`w-5 h-5 ${isDark || isAdminWorkspace ? 'text-sky-300' : 'text-sky-600'}`} />
+              <GraduationCap className={`w-5 h-5 ${isAdminWorkspace ? 'text-orange-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
             </div>
             <p className="text-xs font-extrabold">{roleTitle}</p>
             <p className={`text-[11px] mb-3 truncate ${isDark || isAdminWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
@@ -410,9 +412,13 @@ export function PortalWorkspaceShell({
                 lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
               }
               className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
-                isDark
-                  ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
-                  : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                isAdminWorkspace
+                  ? isDark
+                    ? 'bg-[#2B1B11] border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
+                    : 'bg-orange-50 border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                  : isDark
+                    ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
+                    : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
               }`}
             />
           </div>
@@ -429,9 +435,11 @@ export function PortalWorkspaceShell({
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 updateStatus === 'update-available'
                   ? 'bg-emerald-600 border-emerald-500 text-white'
-                  : isDark
-                    ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
-                    : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
+                  : isAdminWorkspace
+                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
+                    : isDark
+                      ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
+                      : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
               }`}
             >
               <RefreshCw
@@ -524,7 +532,7 @@ export function PortalWorkspaceShell({
                         type="button"
                         data-testid="portal-mark-all-seen"
                         onClick={onMarkAllNotificationsSeen}
-                        className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className={`text-[11px] font-bold ${isAdminWorkspace ? 'text-orange-400' : 'text-emerald-400'} hover:underline inline-flex items-center gap-1 cursor-pointer`}
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
                         <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
