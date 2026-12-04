@@ -787,6 +787,19 @@ export function AdminWebsiteCmsTab({
                 {scenes.length === 0 && <p className={`text-xs ${mutedText}`}>No sunrise designs yet. Select Add New Sunrise to create your first design.</p>}
               </div>
             </div>
+            <div className={`rounded-2xl p-5 space-y-4 ${panelCls}`} data-testid="admin-starfield-controls">
+              <div>
+                <h3 className="text-sm font-extrabold">Live Background Star Controls</h3>
+                <p className={`text-xs mt-1 ${mutedText}`}>Set how many animated stars appear in the dark homepage background. Changes apply after publishing.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                {field('Hero background stars', draft.heroStarCount ?? 90, 0, 300, (value) => setDraft((prev) => ({ ...prev, heroStarCount: value })), ' stars')}
+                {field('Other section background stars', draft.sectionStarCount ?? 42, 0, 300, (value) => setDraft((prev) => ({ ...prev, sectionStarCount: value })), ' stars')}
+              </div>
+              <div className="flex justify-end">
+                <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Star Settings'}</button>
+              </div>
+            </div>
             {selected && (
               <>
                 <div className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
