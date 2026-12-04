@@ -98,6 +98,7 @@ function TeacherCard({ teacher, lang, accent, cdnBaseUrl }: {
 export function TeacherDirectoryLanding({ settings, lang, onBack }: TeacherDirectoryLandingProps) {
   const [query, setQuery] = useState('');
   const accent = normalizeHexColor(settings.themeColors?.primaryAccent, '#F97316');
+  const pageCopy = settings.landingPageCopy?.['landing-teachers'] || {};
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
   const teachers = settings.teachers || SEED_SITE_SETTINGS.teachers || [];
   const activeTeachers = useMemo(() => teachers.filter((teacher) => teacher.active), [teachers]);
@@ -124,12 +125,12 @@ export function TeacherDirectoryLanding({ settings, lang, onBack }: TeacherDirec
               <Award className="h-3.5 w-3.5" /> ALOM’S ENGLISH CENTER
             </span>
             <h1 className="mt-5 text-balance text-3xl font-black leading-tight sm:text-5xl">
-              {lang === 'bn' ? 'আমাদের শিক্ষক মণ্ডলী' : 'Meet Our Expert Faculty'}
+              {lang === 'bn' ? pageCopy.titleBn || 'আমাদের শিক্ষক মণ্ডলী' : pageCopy.titleEn || 'Meet Our Expert Faculty'}
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
               {lang === 'bn'
-                ? 'অভিজ্ঞ শিক্ষক ও মেন্টরদের কাছ থেকে IELTS, Spoken English এবং একাডেমিক ইংরেজি শিখুন।'
-                : 'Learn IELTS, Spoken English and academic English with experienced teachers and dedicated mentors.'}
+                ? pageCopy.descriptionBn || 'অভিজ্ঞ শিক্ষক ও মেন্টরদের কাছ থেকে IELTS, Spoken English এবং একাডেমিক ইংরেজি শিখুন।'
+                : pageCopy.descriptionEn || 'Learn IELTS, Spoken English and academic English with experienced teachers and dedicated mentors.'}
             </p>
             <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/25 px-4 py-2 text-xs text-slate-300">
               <BookOpen className="h-4 w-4" style={{ color: accent }} />
