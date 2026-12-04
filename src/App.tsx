@@ -546,6 +546,14 @@ export default function App() {
           />
         )}
 
+        {activeView === 'landing-teachers' && (
+          <TeacherDirectoryLanding
+            settings={siteSettings}
+            lang={lang}
+            onBack={() => handleNavigateView('home')}
+          />
+        )}
+
         {activeView === 'course-detail' && activeSelectedCourse && (
           <CourseDetailView
             course={activeSelectedCourse}
