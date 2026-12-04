@@ -63,8 +63,9 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
   heroStarCount: 90,
   carouselSettings: {
     autoplay: true,
-    intervalMs: 4800,
-    animationType: 'coverflow',
+    intervalMs: 6000,
+    transitionDurationMs: 900,
+    animationType: 'fade',
     showArrows: true,
     showDots: true,
   },
