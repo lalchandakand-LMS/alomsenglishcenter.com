@@ -424,7 +424,8 @@ function HorizontalBookShelf({
               <article
                 key={bk.id}
                 onClick={() => target && onOpenCourse(target)}
-                className="w-56 sm:w-64 shrink-0 snap-start rounded-xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all overflow-hidden flex flex-col justify-between p-3.5 cursor-pointer group"
+                aria-disabled={!target}
+                className={`w-56 sm:w-64 shrink-0 snap-start rounded-xl bg-white border border-slate-200/90 shadow-sm transition-all overflow-hidden flex flex-col justify-between p-3.5 group ${target ? "cursor-pointer hover:shadow-md hover:border-emerald-300" : "cursor-default opacity-90"}`}
               >
                 <div>
                   <div className="aspect-square bg-[#F4F6F8] rounded-lg overflow-hidden p-3 flex items-center justify-center mb-3">
@@ -455,7 +456,8 @@ function HorizontalBookShelf({
                       e.stopPropagation();
                       if (target) onOpenCourse(target);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    disabled={!target}
+                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span>{lang === 'bn' ? 'অর্ডার' : 'Order'}</span>
                     <ArrowRight className="w-3 h-3" />
@@ -1380,8 +1382,9 @@ export function ProgramLandingViews({
                   <button
                     key={bk.id}
                     type="button"
+                    disabled={!target}
                     onClick={() => target && onOpenCourse(target)}
-                    className={`rounded-xl bg-white/5 border border-white/15 p-2.5 text-left hover:border-emerald-400/60 transition-all cursor-pointer ${
+                    className={`rounded-xl bg-white/5 border border-white/15 p-2.5 text-left hover:border-emerald-400/60 disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer ${
                       isCenter ? 'sm:-translate-y-2 ring-1 ring-emerald-400/40 bg-white/10' : ''
                     }`}
                   >
