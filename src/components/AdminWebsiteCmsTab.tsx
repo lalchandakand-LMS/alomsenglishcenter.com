@@ -773,7 +773,7 @@ export function AdminWebsiteCmsTab({
           <div className="space-y-5" data-testid="admin-sunrise-builder">
             <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h3 className="text-base font-extrabold">Sunrise Animation Builder</h3><p className={`text-xs mt-1 ${mutedText}`}>Create multiple sunrise designs, customize every scene, preview, duplicate, reorder by selection, and choose which scene appears above the homepage slider.</p></div>
+                <div><h3 className="text-base font-extrabold">Sunrise Animation Builder</h3><p className={`text-xs mt-1 ${mutedText}`}>Create multiple sunrise designs, customize every scene, preview, duplicate, delete, and choose which scene appears above the homepage slider.</p></div>
                 <button type="button" onClick={addScene} className="px-4 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-extrabold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add New Sunrise</button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -818,7 +818,7 @@ export function AdminWebsiteCmsTab({
                 <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
                   <h4 className="text-sm font-extrabold">Live design preview</h4>
                   <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: `linear-gradient(180deg, ${selected.skyTopColor}, ${selected.skyBottomColor})` }}>
-                    <div className="absolute rounded-full" style={{ width: Math.min(220, selected.sunSize), height: Math.min(220, selected.sunSize), left: `${selected.sunPositionX}%`, bottom: `${selected.horizonHeight}%`, transform: 'translate(-50%, 0)', background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${selected.glowIntensity}px ${selected.glowColor}99` }} />
+                    <div className="absolute rounded-full" style={{ width: Math.min(220, selected.sunSize), height: Math.min(220, selected.sunSize), left: `${selected.sunPositionX}%`, bottom: `${selected.horizonHeight}%`, transform: 'translate(-50%, 0)', animation: `aec-sunrise-admin-preview ${selected.durationSeconds}s ${selected.easing} ${selected.delaySeconds}s infinite alternate`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${selected.glowIntensity}px ${selected.glowColor}99` }} />
                     <div className="absolute inset-x-0 bottom-0" style={{ height: `${selected.horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
                   </div>
                   <p className={`text-[11px] ${mutedText}`}>The live homepage animation uses these settings. Changes are not public until you publish.</p>
