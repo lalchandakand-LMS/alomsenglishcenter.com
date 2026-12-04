@@ -548,3 +548,12 @@
 .aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-500"] {
   color: #c4a995 !important;
 }
+
+
+/* Public site day/night switch. The choice is persisted by the public navbar. */
+.aec-public-light #top main { background: #f8fafc; color: #172033; }
+.aec-public-light #top main section [class*="bg-[#"], .aec-public-light #top main section [class*="bg-gradient-"] { background-color: #ffffff !important; background-image: none !important; color: #172033 !important; }
+.aec-public-light #top main section [class*="text-white"], .aec-public-light #top main section [class*="text-slate-200"], .aec-public-light #top main section [class*="text-slate-300"] { color: #334155 !important; }
+.aec-public-light #top main section [class*="border-white"] { border-color: #e2e8f0 !important; }
+.aec-public-light #top main section blockquote { color: #172033 !important; }
+.aec-public-light #top main section h1, .aec-public-light #top main section h2, .aec-public-light #top main section h3 { color: #172033; }
