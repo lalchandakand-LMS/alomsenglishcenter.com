@@ -453,3 +453,43 @@
     scroll-behavior: auto;
   }
 }
+
+
+/* AEC Admin action consistency: primary actions and quick-action tiles use brand orange. */
+.aec-admin-motion button[class~="bg-[#1CAB55]"],
+.aec-admin-motion button[class~="bg-emerald-600"],
+.aec-admin-motion button[class~="bg-emerald-500"],
+.aec-admin-motion button[class~="bg-sky-600"],
+.aec-admin-motion button[class~="bg-blue-600"],
+.aec-admin-motion button[class~="bg-indigo-600"] {
+  background-color: #ea580c !important;
+  color: #fff !important;
+}
+.aec-admin-motion button[class~="hover:bg-emerald-600"]:hover,
+.aec-admin-motion button[class~="hover:bg-emerald-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-sky-500"]:hover,
+.aec-admin-motion button[class~="hover:bg-blue-700"]:hover,
+.aec-admin-motion button[class~="hover:bg-blue-500"]:hover {
+  background-color: #c2410c !important;
+}
+.aec-admin-motion button[class~="bg-blue-50"],
+.aec-admin-motion button[class~="bg-emerald-50"],
+.aec-admin-motion button[class~="bg-rose-50"],
+.aec-admin-motion button[class~="bg-violet-50"],
+.aec-admin-motion button[class~="bg-teal-50"] {
+  background-color: rgba(249, 115, 22, 0.10) !important;
+  color: #fdba74 !important;
+  border-color: rgba(249, 115, 22, 0.25) !important;
+}
+.aec-admin-motion button[class~="bg-blue-50"]:hover,
+.aec-admin-motion button[class~="bg-emerald-50"]:hover,
+.aec-admin-motion button[class~="bg-rose-50"]:hover,
+.aec-admin-motion button[class~="bg-violet-50"]:hover,
+.aec-admin-motion button[class~="bg-teal-50"]:hover {
+  background-color: rgba(249, 115, 22, 0.18) !important;
+}
+.aec-admin-motion button[class~="bg-[#1CAB55]"]:disabled,
+.aec-admin-motion button[class~="bg-emerald-600"]:disabled,
+.aec-admin-motion button[class~="bg-sky-600"]:disabled {
+  opacity: 0.55;
+}
