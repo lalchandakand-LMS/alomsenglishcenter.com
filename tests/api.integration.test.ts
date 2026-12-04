@@ -333,6 +333,104 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(submitExam.data.attempt.passed, true);
 });
 
+test('4c. Admin exam editor updates exam details and manages questions safely', async () => {
+  const created = await apiJson<{ id: string; title: string }>('/api/exams', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      courseId: 'ielts-band-8-mastery',
+      title: 'Admin CRUD Test Exam',
+      titleBn: 'অ্যাডমিন পরীক্ষা',
+      description: 'Initial description',
+      durationMinutes: 30,
+      passMarkPercent: 40,
+      questions: [{
+        prompt: 'Initial question for CRUD test?',
+        options: ['First option', 'Second option'],
+        correctIndex: 1,
+        explanation: 'Initial explanation',
+        marks: 2,
+      }],
+    },
+  });
+  assert.equal(created.status, 201);
+  const examId = created.data.id;
+
+  const updated = await apiJson<{ id: string; title: string }>(`/api/exams/${examId}`, {
+    method: 'PUT',
+    token: adminToken,
+    body: {
+      title: 'Updated Admin CRUD Test Exam',
+      titleBn: 'আপডেটেড পরীক্ষা',
+      description: 'Updated description',
+      durationMinutes: 45,
+      passMarkPercent: 55,
+    },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.title, 'Updated Admin CRUD Test Exam');
+
+  const initialPayload = await apiJson<{
+    exam: { title: string; durationMinutes: number; questions: Array<{ id: string; prompt: string; correctIndex: number }> };
+  }>(`/api/exams/${examId}`, { token: adminToken });
+  assert.equal(initialPayload.data.exam.title, 'Updated Admin CRUD Test Exam');
+  assert.equal(initialPayload.data.exam.durationMinutes, 45);
+  const firstQuestionId = initialPayload.data.exam.questions[0].id;
+
+  const questionUpdate = await apiJson<{ id: string }>(`/api/exams/${examId}/questions/${firstQuestionId}`, {
+    method: 'PUT',
+    token: adminToken,
+    body: {
+      prompt: 'Updated question for CRUD test?',
+      options: ['Updated A', 'Updated B', 'Updated C'],
+      correctIndex: 2,
+      explanation: 'Updated answer explanation',
+      marks: 3,
+    },
+  });
+  assert.equal(questionUpdate.status, 200);
+
+  const addedQuestion = await apiJson<{ id: string }>(`/api/exams/${examId}/questions`, {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      prompt: 'Second question for CRUD test?',
+      options: ['Option one', 'Option two'],
+      correctIndex: 0,
+      marks: 1,
+    },
+  });
+  assert.equal(addedQuestion.status, 201);
+
+  const beforeDelete = await apiJson<{ exam: { questions: Array<{ id: string; prompt: string }> } }>(
+    `/api/exams/${examId}`,
+    { token: adminToken }
+  );
+  assert.equal(beforeDelete.data.exam.questions.length, 2);
+  assert.equal(beforeDelete.data.exam.questions[0].prompt, 'Updated question for CRUD test?');
+
+  const deleted = await apiJson<{ deleted: boolean }>(
+    `/api/exams/${examId}/questions/${addedQuestion.data.id}`,
+    { method: 'DELETE', token: adminToken }
+  );
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.data.deleted, true);
+
+  const lastQuestionDelete = await apiJson<{ error: string }>(
+    `/api/exams/${examId}/questions/${firstQuestionId}`,
+    { method: 'DELETE', token: adminToken }
+  );
+  assert.equal(lastQuestionDelete.status, 409);
+  assert.match(lastQuestionDelete.data.error, /at least one question/i);
+
+  const afterDelete = await apiJson<{ exam: { questions: Array<{ id: string }> } }>(
+    `/api/exams/${examId}`,
+    { token: adminToken }
+  );
+  assert.equal(afterDelete.data.exam.questions.length, 1);
+  assert.equal(afterDelete.data.exam.questions[0].id, firstQuestionId);
+});
+
 test('4a. Lesson completion rejects a lesson ID that belongs to another course', async () => {
   const foreignLesson = await db.get<{ id: string; course_id: string }>(
     'SELECT id, course_id FROM lessons WHERE course_id <> ? LIMIT 1',
