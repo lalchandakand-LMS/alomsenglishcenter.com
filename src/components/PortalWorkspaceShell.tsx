@@ -402,7 +402,11 @@ export function PortalWorkspaceShell({
             aria-controls="portal-navigation"
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen(true)}
-            className={`shrink-0 p-2 rounded-xl border lg:hidden ${isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'}`}
+            className={`shrink-0 p-2 rounded-xl border lg:hidden ${
+              isAdminWorkspace
+                ? isDark ? 'border-orange-300/20 bg-[#302014] text-orange-100' : 'border-orange-200 bg-orange-50 text-orange-800'
+                : isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'
+            }`}
           >
             <Menu className="w-4 h-4" />
           </button>
