@@ -322,11 +322,24 @@ export interface StudyResourceItem {
 export interface TeacherProfile {
   id: string;
   name: string;
+  nameBn?: string;
   title: string;
+  titleBn?: string;
   specialty: string;
+  specialtyBn?: string;
   imageUrl: string;
   studentsCount: number;
   rating: number;
+  /** Optional public-directory details maintained from Admin Website CMS. */
+  bioBn?: string;
+  bioEn?: string;
+  qualifications?: string;
+  experienceYears?: string;
+  subjects?: string;
+  subjectsBn?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
   active: boolean;
 }
 
@@ -567,7 +580,7 @@ export interface CustomHomepageSection {
   order: number;
 }
 
-export type LandingPageKey = 'landing-class' | 'landing-ssc' | 'landing-hsc' | 'landing-english' | 'landing-skills' | 'landing-free' | 'landing-store';
+export type LandingPageKey = 'landing-class' | 'landing-ssc' | 'landing-hsc' | 'landing-english' | 'landing-skills' | 'landing-free' | 'landing-store' | 'landing-teachers';
 
 export interface LandingPageCopy {
   titleBn?: string;
@@ -777,7 +790,8 @@ export type AppView =
   | 'landing-english'
   | 'landing-skills'
   | 'landing-free'
-  | 'landing-store';
+  | 'landing-store'
+  | 'landing-teachers';
 
 export interface AppNotification {
   id: string;

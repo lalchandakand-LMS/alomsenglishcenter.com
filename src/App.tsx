@@ -30,6 +30,7 @@ import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
+import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
 import { CourseDetailView } from './components/CourseDetailView';
 import { ClassroomPlayerView } from './components/ClassroomPlayerView';
 import { LiveClassesView } from './components/LiveClassesView';
@@ -287,7 +288,10 @@ export default function App() {
         nextUrl.searchParams.set('view', 'admin');
         nextUrl.searchParams.delete('admin');
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
-      } else if (view === 'home' && nextUrl.searchParams.get('view') === 'admin') {
+      } else if (view === 'landing-teachers') {
+        nextUrl.searchParams.set('view', 'landing-teachers');
+        window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (view === 'home' && ['admin', 'landing-teachers'].includes(nextUrl.searchParams.get('view') || '')) {
         nextUrl.searchParams.delete('view');
         window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
       }
@@ -543,6 +547,14 @@ export default function App() {
             onOpenCourse={openCourseDetail}
             onNavigateView={handleNavigateView}
             lang={lang}
+          />
+        )}
+
+        {activeView === 'landing-teachers' && (
+          <TeacherDirectoryLanding
+            settings={siteSettings}
+            lang={lang}
+            onBack={() => handleNavigateView('home')}
           />
         )}
 

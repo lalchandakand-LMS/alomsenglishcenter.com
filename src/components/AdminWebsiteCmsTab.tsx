@@ -53,6 +53,7 @@ const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
   { id: 'nav-live', group: 'primary', view: 'live-classes', labelBn: 'লাইভ ক্লাস', labelEn: 'Live Classes', active: true, order: 2 },
   { id: 'nav-certificate', group: 'primary', view: 'verify-cert', labelBn: 'সার্টিফিকেট যাচাই', labelEn: 'Certificates', active: true, order: 3 },
+  { id: 'nav-teachers', group: 'primary', view: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers', active: true, order: 4 },
   { id: 'nav-class', group: 'class', view: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12 Academic', active: true, order: 1 },
   { id: 'nav-ssc', group: 'class', view: 'landing-ssc', labelBn: 'এসএসসি ব্যাচ', labelEn: 'SSC Batches', active: true, order: 2 },
   { id: 'nav-hsc', group: 'class', view: 'landing-hsc', labelBn: 'এইচএসসি ব্যাচ', labelEn: 'HSC Batches', active: true, order: 3 },
@@ -1769,8 +1770,11 @@ export function AdminWebsiteCmsTab({
                   const nextTeacher: TeacherProfile = {
                     id: `teacher-${Date.now()}`,
                     name: 'New Instructor',
+                    nameBn: 'নতুন শিক্ষক',
                     title: 'Senior English & IELTS Faculty',
+                    titleBn: 'সিনিয়র ইংরেজি ও IELTS শিক্ষক',
                     specialty: 'IELTS & Spoken',
+                    specialtyBn: 'IELTS ও Spoken English',
                     imageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
                     studentsCount: 250,
                     rating: 4.9,
@@ -1894,6 +1898,35 @@ export function AdminWebsiteCmsTab({
                       placeholder="Designation / Bio"
                       className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
                     />
+                    <textarea
+                      value={t.bioBn || ''}
+                      onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioBn: e.target.value } : x) })}
+                      placeholder="পরিচিতি (বাংলা)"
+                      rows={2}
+                      className={`px-2.5 py-2 rounded border col-span-2 ${inputCls}`}
+                    />
+                    <textarea
+                      value={t.bioEn || ''}
+                      onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioEn: e.target.value } : x) })}
+                      placeholder="Biography (English)"
+                      rows={2}
+                      className={`px-2.5 py-2 rounded border col-span-2 ${inputCls}`}
+                    />
+                    {([
+                      ['nameBn', 'নাম (বাংলা)'], ['titleBn', 'পদবি (বাংলা)'],
+                      ['specialtyBn', 'বিশেষত্ব (বাংলা)'], ['qualifications', 'Qualifications'],
+                      ['experienceYears', 'Experience'], ['subjects', 'Subjects (comma separated)'],
+                      ['subjectsBn', 'বিষয়সমূহ (কমা দিয়ে)'], ['email', 'Public Email'],
+                      ['phone', 'Public Phone'], ['location', 'Location / Branch'],
+                    ] as const).map(([key, placeholder]) => (
+                      <input
+                        key={key}
+                        value={t[key] || ''}
+                        onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, [key]: e.target.value } : x) })}
+                        placeholder={placeholder}
+                        className={`h-8 px-2.5 rounded border ${inputCls}`}
+                      />
+                    ))}
                     <input
                       type="number"
                       value={t.studentsCount}
@@ -2378,7 +2411,7 @@ export function AdminWebsiteCmsTab({
         <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-landing-page-copy">
           <div>
             <h3 className="text-base font-extrabold">Landing Page Content</h3>
-            <p className={`text-xs mt-1 ${mutedText}`}>Edit the Bangla and English hero headings and descriptions for Class, SSC, HSC, English, Skills, Free Courses and Store pages. Existing page layouts and course data remain unchanged.</p>
+            <p className={`text-xs mt-1 ${mutedText}`}>Edit the Bangla and English hero headings and descriptions for Class, SSC, HSC, English, Skills, Free Courses, Store and Teacher Directory pages. Existing page layouts and course data remain unchanged.</p>
           </div>
           {([
             ['landing-class', 'Class 5–12'],
@@ -2388,6 +2421,7 @@ export function AdminWebsiteCmsTab({
             ['landing-skills', 'Skills & Career'],
             ['landing-free', 'Free Courses'],
             ['landing-store', 'Book Store'],
+            ['landing-teachers', 'Teacher Directory'],
           ] as const).map(([key, label]) => {
             const copy = draft.landingPageCopy?.[key] || {};
             const updateCopy = (field: 'titleBn' | 'titleEn' | 'descriptionBn' | 'descriptionEn', value: string) => {
@@ -2526,6 +2560,7 @@ export function AdminWebsiteCmsTab({
                           <option value="landing-skills">Skills &amp; IELTS</option>
                           <option value="landing-free">Free Courses</option>
                           <option value="landing-store">Book Store</option>
+                          <option value="landing-teachers">Teachers &amp; Faculty</option>
                           <option value="live-classes">Live Classes</option>
                           <option value="verify-cert">Verify Certificate</option>
                         </select>

@@ -723,6 +723,8 @@ export function parseInitialAppRoute(
     'landing-free': 'landing-free',
     store: 'landing-store',
     'landing-store': 'landing-store',
+    teachers: 'landing-teachers',
+    'landing-teachers': 'landing-teachers',
     admin: 'admin',
     'live-classes': 'live-classes',
     'my-learning': 'my-learning',

@@ -172,27 +172,24 @@ export function Navbar({
     ? configuredNavigation
         .filter((item) => item.group === 'primary')
         .map((item) => ({
-          id: item.view,
+          id: /teacher|শিক্ষক/i.test(`${item.labelBn} ${item.labelEn}`) ? 'landing-teachers' as AppView : item.view,
           label: lang === 'bn' ? item.labelBn : item.labelEn,
         }))
     : [
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
         { id: 'live-classes', label: t.nav.liveClasses },
         { id: 'verify-cert', label: t.nav.verifyCert },
-        ...((settings?.teachers || []).some((teacher) => teacher.active)
-          ? [{ id: 'home' as AppView, label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers', scrollTarget: 'home-teachers' }]
-          : []),
+        { id: 'landing-teachers', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers' },
       ];
 
-  // Custom CMS navigation must not hide the public teacher-directory destination
-  // shown in the approved homepage reference. Add it when active faculty exist.
-  const hasActiveTeachers = (settings?.teachers || []).some((teacher) => teacher.active);
-  const hasTeacherDestination = primaryNavItems.some((item) => /teacher|শিক্ষক/i.test(item.label));
-  if (hasActiveTeachers && !hasTeacherDestination) {
+  // Keep the public teacher directory reachable even when CMS navigation is customized.
+  const hasTeacherDestination = primaryNavItems.some(
+    (item) => item.id === 'landing-teachers' || /teacher|শিক্ষক/i.test(item.label)
+  );
+  if (!hasTeacherDestination) {
     primaryNavItems.push({
-      id: 'home',
+      id: 'landing-teachers',
       label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers',
-      scrollTarget: 'home-teachers',
     });
   }
 
@@ -216,6 +213,7 @@ export function Navbar({
     ...classLandingItems,
     ...englishLandingItems,
     { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF' },
+    { id: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers' },
   ];
 
   const navItems: Array<{ id: AppView; label: string; scrollTarget?: string }> = [
