@@ -804,7 +804,8 @@ export type AppView =
   | 'landing-skills'
   | 'landing-free'
   | 'landing-store'
-  | 'landing-teachers';
+  | 'landing-teachers'
+  | 'landing-category';
 
 export interface AppNotification {
   id: string;
