@@ -39,7 +39,8 @@ function buildStarField(count: number): StarSpec[] {
   return stars;
 }
 
-const HERO_STARS = buildStarField(36);
+// Denser star field for the dark hero while keeping the animation lightweight.
+const HERO_STARS = buildStarField(90);
 
 export function CosmicStarfieldCanvas({
   variant = 'hero',
@@ -61,7 +62,7 @@ export function CosmicStarfieldCanvas({
 
   if (!enabled) return null;
 
-  const stars = variant === 'hero' ? HERO_STARS : HERO_STARS.slice(0, 18);
+  const stars = variant === 'hero' ? HERO_STARS : HERO_STARS.slice(0, 42);
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-0">
