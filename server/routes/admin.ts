@@ -118,7 +118,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       'SELECT * FROM branch_managers ORDER BY name ASC'
     );
     const guardianReports = await db.all<Record<string, unknown>>(
-      'SELECT * FROM guardian_reports ORDER BY created_at DESC'
+      'SELECT guardian_reports.*, users.email AS student_email FROM guardian_reports LEFT JOIN users ON users.uid = guardian_reports.student_id ORDER BY guardian_reports.created_at DESC'
     );
     const certificates = await db.all<Record<string, unknown>>(
       'SELECT * FROM certificates ORDER BY id DESC'
