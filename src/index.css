@@ -493,3 +493,58 @@
 .aec-admin-motion button[class~="bg-sky-600"]:disabled {
   opacity: 0.55;
 }
+
+
+/* Admin form and data-table surfaces follow the selected workspace theme. */
+.aec-admin-dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+.aec-admin-dark select,
+.aec-admin-dark textarea {
+  background-color: #2b1b11;
+  color: #fff7ed;
+  border-color: rgba(251, 146, 60, 0.24);
+}
+.aec-admin-dark input::placeholder,
+.aec-admin-dark textarea::placeholder {
+  color: rgba(255, 237, 213, 0.48);
+}
+.aec-admin-light input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+.aec-admin-light select,
+.aec-admin-light textarea {
+  background-color: #fffaf5;
+  color: #292018;
+  border-color: #fed7aa;
+}
+.aec-admin-light input::placeholder,
+.aec-admin-light textarea::placeholder {
+  color: #9a8170;
+}
+.aec-admin-motion table thead {
+  background-color: rgba(249, 115, 22, 0.08);
+}
+.aec-admin-motion table thead th {
+  border-color: rgba(249, 115, 22, 0.2);
+}
+.aec-admin-dark table tbody tr:hover {
+  background-color: rgba(249, 115, 22, 0.07);
+}
+.aec-admin-light table tbody tr:hover {
+  background-color: rgba(249, 115, 22, 0.05);
+}
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-white"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-slate-50"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="bg-slate-100"] {
+  background-color: #21180f !important;
+}
+.aec-admin-dark [data-testid="admin-media-library"] [class~="border-slate-200"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="border-slate-300"] {
+  border-color: rgba(251, 146, 60, 0.2) !important;
+}
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-900"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-800"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-700"] {
+  color: #f5e8dc !important;
+}
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-600"],
+.aec-admin-dark [data-testid="admin-media-library"] [class~="text-slate-500"] {
+  color: #c4a995 !important;
+}
