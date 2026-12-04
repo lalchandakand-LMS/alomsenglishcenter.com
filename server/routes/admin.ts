@@ -411,12 +411,12 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res)
       return;
     }
     const db = getDb();
-    const existing = await db.get<{ id: string }>('SELECT id FROM attendance WHERE id = ?', [req.params.attendanceId]);
+    const existing = await db.get<{ id: string }>('SELECT id FROM attendance_records WHERE id = ?', [req.params.attendanceId]);
     if (!existing) {
       res.status(404).json({ error: 'Attendance record not found.' });
       return;
     }
-    await db.run('UPDATE attendance SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+    await db.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
     res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update attendance.' });
@@ -885,8 +885,8 @@ adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: Aut
       return;
     }
     const db = getDb();
-    const current = await db.get<{ id: string; user_id: string; course_id: string }>(
-      'SELECT id, user_id, course_id FROM enrollments WHERE id = ?',
+    const current = await db.get<{ id: string; user_id: string; course_id: string; status: string }>(
+      'SELECT id, user_id, course_id, status FROM enrollments WHERE id = ?',
       [req.params.enrollmentId]
     );
     if (!current) {
@@ -917,7 +917,7 @@ adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: Aut
     }
     await db.run(
       'UPDATE enrollments SET user_id = ?, course_id = ?, status = ? WHERE id = ?',
-      [nextUserId, nextCourseId, body.status ?? 'active', req.params.enrollmentId]
+      [nextUserId, nextCourseId, body.status ?? (current.status as 'active' | 'suspended' | 'completed'), req.params.enrollmentId]
     );
     const saved = await db.get<Record<string, unknown>>('SELECT * FROM enrollments WHERE id = ?', [req.params.enrollmentId]);
     res.json({ enrollment: saved ? mapEnrollmentRow(saved) : null });
