@@ -728,6 +728,16 @@ export const apiClient = {
       }
     ),
 
+  updateEnrollment: (enrollmentId: string, patch: {
+    userId?: string;
+    courseId?: string;
+    status?: 'active' | 'suspended' | 'completed';
+  }) =>
+    request<{ enrollment: Enrollment }>(
+      `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+
   updateEnrollmentStatus: (enrollmentId: string, status: 'active' | 'suspended' | 'completed') =>
     request<{ id: string; status: string }>(
       `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
