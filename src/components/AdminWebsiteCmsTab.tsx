@@ -2314,7 +2314,7 @@ export function AdminWebsiteCmsTab({
         <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-landing-page-copy">
           <div>
             <h3 className="text-base font-extrabold">Landing Page Content</h3>
-            <p className={`text-xs mt-1 ${mutedText}`}>Edit the Bangla and English hero headings and descriptions for Class, SSC, HSC, English, Skills, Free Courses and Store pages. Existing page layouts and course data remain unchanged.</p>
+            <p className={`text-xs mt-1 ${mutedText}`}>Edit the Bangla and English hero headings and descriptions for Class, SSC, HSC, English, Skills, Free Courses, Store and Teacher Directory pages. Existing page layouts and course data remain unchanged.</p>
           </div>
           {([
             ['landing-class', 'Class 5–12'],
@@ -2324,6 +2324,7 @@ export function AdminWebsiteCmsTab({
             ['landing-skills', 'Skills & Career'],
             ['landing-free', 'Free Courses'],
             ['landing-store', 'Book Store'],
+            ['landing-teachers', 'Teacher Directory'],
           ] as const).map(([key, label]) => {
             const copy = draft.landingPageCopy?.[key] || {};
             const updateCopy = (field: 'titleBn' | 'titleEn' | 'descriptionBn' | 'descriptionEn', value: string) => {
