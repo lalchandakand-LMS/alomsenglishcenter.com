@@ -287,7 +287,10 @@ export default function App() {
         nextUrl.searchParams.set('view', 'admin');
         nextUrl.searchParams.delete('admin');
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
-      } else if (view === 'home' && nextUrl.searchParams.get('view') === 'admin') {
+      } else if (view === 'landing-teachers') {
+        nextUrl.searchParams.set('view', 'landing-teachers');
+        window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (view === 'home' && ['admin', 'landing-teachers'].includes(nextUrl.searchParams.get('view') || '')) {
         nextUrl.searchParams.delete('view');
         window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
       }
