@@ -53,6 +53,7 @@ interface HomeShowcaseSectionsProps {
   onExploreCourses: () => void;
   onOpenEnrollCatalog: () => void;
   onNavigateView?: (view: AppView) => void;
+  onNavigateCategory?: (categorySlug: string) => void;
   trialModalOpen?: boolean;
   onOpenTrialModal?: () => void;
   onCloseTrialModal?: () => void;
@@ -85,6 +86,7 @@ export function HomeShowcaseSections({
   onExploreCourses,
   onOpenEnrollCatalog,
   onNavigateView,
+  onNavigateCategory,
   trialModalOpen: controlledTrialOpen,
   onOpenTrialModal,
   onCloseTrialModal,
@@ -309,6 +311,7 @@ export function HomeShowcaseSections({
               const to = normalizeHexColor(category.colorTo, '#9A3412');
               return (
                 <SpotlightSurface
+                  key={category.id}
                   className="rounded-2xl"
                   spotlightColor={spotlightColor}
                   intensityAlpha={0.2}
@@ -316,9 +319,8 @@ export function HomeShowcaseSections({
                   colorfulBorder={colorfulBorderEnabled}
                 >
                   <button
-                    key={category.id}
                     type="button"
-                    onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
+                    onClick={() => onNavigateCategory?.(category.slug) || (onSelectCategory(category.slug), onExploreCourses())}
                     className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-slate-200' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]' : ''}`}
                   >
                     <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl ${animationsEnabled ? 'transition-opacity group-hover:opacity-40' : ''}`} style={{ background: `linear-gradient(135deg,${from},${to})` }} />
@@ -446,7 +448,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 3: COURSE CATALOG WITH LIVE SEARCH & TRACK FILTERS */}
-      <section style={sectionOrderStyle('catalog')} hidden={settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={sectionOrderStyle('catalog')} hidden={settings.homeSectionVisibility?.catalog !== true} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <SpotlightSurface
           spotlightColor={catalogGlow}
           intensityAlpha={0.22}
