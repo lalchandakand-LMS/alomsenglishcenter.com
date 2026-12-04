@@ -1707,6 +1707,43 @@ export function AdminWebsiteCmsTab({
                       placeholder="Name BN"
                       className={`h-8 px-2.5 rounded border ${inputCls}`}
                     />
+                    <input
+                      value={cat.icon || 'BookOpen'}
+                      onChange={(e) => setDraft((prev) => ({
+                        ...prev, categories: (prev.categories || []).map((x) =>
+                          x.id === cat.id ? { ...x, icon: e.target.value } : x),
+                      }))}
+                      placeholder="Icon name (Lucide)"
+                      aria-label={`Icon name for ${cat.nameEn}`}
+                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
+                    />
+                    <label className="flex items-center gap-2 rounded-lg border p-2">
+                      <input type="color" value={cat.colorFrom || '#1CAB55'}
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev, categories: (prev.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, colorFrom: e.target.value } : x),
+                        }))}
+                        aria-label={`Start color for ${cat.nameEn}`}
+                        className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
+                      <span className="text-[11px]">Gradient start</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border p-2">
+                      <input type="color" value={cat.colorTo || '#059669'}
+                        onChange={(e) => setDraft((prev) => ({
+                          ...prev, categories: (prev.categories || []).map((x) =>
+                            x.id === cat.id ? { ...x, colorTo: e.target.value } : x),
+                        }))}
+                        aria-label={`End color for ${cat.nameEn}`}
+                        className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
+                      <span className="text-[11px]">Gradient end</span>
+                    </label>
+                    <div className="col-span-2 flex items-center gap-2 rounded-lg border p-2">
+                      <span className="text-[11px] font-semibold">Preview</span>
+                      <span className="rounded-full px-3 py-1 text-[11px] font-extrabold text-white"
+                        style={{ backgroundImage: `linear-gradient(120deg, ${cat.colorFrom || '#1CAB55'}, ${cat.colorTo || '#059669'})` }}>
+                        {cat.badge || cat.nameEn || 'Category'}
+                      </span>
+                    </div>
                   </div>
                 </div>
                   );
