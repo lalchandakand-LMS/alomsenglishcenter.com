@@ -27,6 +27,7 @@ import {
   parseInitialAppRoute,
 } from './utils/lmsLogic';
 import { Navbar } from './components/Navbar';
+import { MentorDirectoryView } from './components/MentorDirectoryView';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
@@ -507,6 +508,10 @@ export default function App() {
       )}
 
       <main id="top">
+        {activeView === 'mentors' && (
+          <MentorDirectoryView teachers={siteSettings.teachers || SEED_SITE_SETTINGS.teachers || []} lang={lang} onBack={() => handleNavigateView('home')} />
+        )}
+
         {activeView === 'home' && (
           <>
             <HeroSection
