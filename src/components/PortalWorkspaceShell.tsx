@@ -594,7 +594,7 @@ export function PortalWorkspaceShell({
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold truncate">{n.title}</span>
                               {!isSeen && (
-                                <span className={\`w-2 h-2 rounded-full shrink-0 \${isAdminWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}\`} />
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isAdminWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}`} />
                               )}
                             </div>
                             <p className={`mt-0.5 line-clamp-2 ${mutedText}`}>{n.message}</p>
