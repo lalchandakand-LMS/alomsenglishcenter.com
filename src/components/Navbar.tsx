@@ -182,6 +182,14 @@ export function Navbar({
         { id: 'landing-teachers', label: lang === 'bn' ? 'শিক্ষক মণ্ডলী' : 'Our Teachers' },
       ];
 
+  // The public faculty directory is a standalone landing page, not a homepage scroll anchor.
+  if (!primaryNavItems.some((item) => item.id === 'landing-teachers')) {
+    primaryNavItems.push({
+      id: 'landing-teachers',
+      label: lang === 'bn' ? 'শিক্ষক মণ্ডলী' : 'Our Teachers',
+    });
+  }
+
   // Only show a portal shortcut to the matching signed-in role.
   // Admins retain their single Admin Console entry; public visitors see no private panels.
   const portalNavItems: Array<{ id: AppView; label: string }> = !user
