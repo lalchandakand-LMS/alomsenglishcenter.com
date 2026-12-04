@@ -320,7 +320,7 @@ export function HomeShowcaseSections({
                 >
                   <button
                     type="button"
-                    onClick={() => onNavigateCategory?.(category.slug) || (onSelectCategory(category.slug), onExploreCourses())}
+                    onClick={() => { if (onNavigateCategory) onNavigateCategory(category.slug); else { onSelectCategory(category.slug); onExploreCourses(); } }}
                     className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-slate-200' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]' : ''}`}
                   >
                     <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl ${animationsEnabled ? 'transition-opacity group-hover:opacity-40' : ''}`} style={{ background: `linear-gradient(135deg,${from},${to})` }} />
