@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
   Award,
@@ -806,7 +806,7 @@ export function HomeShowcaseSections({
 
       {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => a.order - b.order).map((section) => (
         <section key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
-          <div className="rounded-3xl border border-white/10 p-6 sm:p-9 shadow-xl" style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A" }}>
+          <div className={`aec-custom-home-section rounded-3xl border p-6 sm:p-9 shadow-xl ${section.glowEnabled === false ? "" : "aec-custom-home-section--glow"} ${section.hoverLightEnabled === false ? "" : "aec-custom-home-section--hover"}`} style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A", borderColor: /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399", "--aec-section-border": /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399" } as CSSProperties}>
             <div className="flex flex-col md:flex-row items-center gap-6">
               <div className="flex-1 min-w-0">
                 <h2 className="text-2xl sm:text-3xl font-extrabold">{lang === "bn" ? section.titleBn : section.titleEn}</h2>

@@ -333,3 +333,43 @@
     transform: none;
   }
 }
+
+
+/* Lightweight, admin-configurable effects for custom homepage sections. */
+.aec-custom-home-section {
+  position: relative;
+  isolation: isolate;
+  transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+.aec-custom-home-section--glow::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from 0deg, transparent 0 28%, var(--aec-section-border, #34d399) 42%, transparent 58% 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: .9;
+  pointer-events: none;
+  z-index: -1;
+  animation: aec-custom-border-rotate 8s linear infinite;
+}
+.aec-custom-home-section--hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--aec-section-border, #34d399) 18%, transparent);
+}
+@keyframes aec-custom-border-rotate {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-custom-home-section,
+  .aec-custom-home-section--hover:hover {
+    transition: none;
+    transform: none;
+  }
+  .aec-custom-home-section--glow::before {
+    animation: none;
+  }
+}
