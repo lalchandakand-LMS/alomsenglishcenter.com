@@ -77,7 +77,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           transform: 'translateX(-50%)',
           borderColor: `${scene.horizonColor}CC`,
           background: `radial-gradient(ellipse at 50% 0%, ${scene.glowColor}22 0%, rgba(124, 28, 48, .12) 28%, transparent 68%)`,
-          boxShadow: `0 -12px ${horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
+          boxShadow: `0 -12px ${motion.horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
         }}
       />
 
