@@ -819,8 +819,8 @@ export function AdminWebsiteCmsTab({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {([
-                      ['Glow color', 'glowColor'], ['Sky top color', 'skyTopColor'],
-                      ['Sky horizon color', 'skyBottomColor'], ['Horizon foreground', 'horizonColor'],
+                      ['Glow color', 'glowColor'],
+                      ['Horizon line color', 'horizonColor'],
                     ] as const).map(([label, key]) => (
                       <label key={key} className="text-xs font-semibold space-y-1"><span>{label}</span><div className={`flex gap-2 items-center rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={selected[key]} onChange={(e) => updateScene(selected.id, { [key]: e.target.value } as Partial<SunriseScene>)} className="w-9 h-9 bg-transparent" /><span className="font-mono">{selected[key]}</span></div></label>
                     ))}
