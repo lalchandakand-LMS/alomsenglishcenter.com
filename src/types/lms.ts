@@ -359,6 +359,7 @@ export interface TestimonialItem {
   nameEn: string;
   roleBn: string;
   roleEn: string;
+  imageUrl?: string;
 }
 
 export interface FaqItem {
