@@ -2036,6 +2036,20 @@ export function AdminWebsiteCmsTab({
                       placeholder="Quote BN"
                       className={`p-2 rounded border ${inputCls}`}
                     />
+                    <div className="sm:col-span-2">
+                      <ImagePickerField
+                        label="Student / Guardian Photo"
+                        value={item.imageUrl || ''}
+                        onChange={(url) => setDraft({
+                          ...draft,
+                          testimonials: (draft.testimonials || []).map((x) =>
+                            x.id === item.id ? { ...x, imageUrl: url } : x
+                          ),
+                        })}
+                        isDark={isDark}
+                        folder="testimonials"
+                      />
+                    </div>
                   </div>
                 </div>
                 );
