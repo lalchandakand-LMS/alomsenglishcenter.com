@@ -227,7 +227,7 @@ export function AdminDashboardView({
           <button
             type="button"
             onClick={onSignIn}
-            className="w-full py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+            className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
           >
             Sign In as Administrator
           </button>
@@ -311,7 +311,7 @@ export function AdminDashboardView({
               type="submit"
               disabled={pinBusy}
               data-testid="admin-pin-unlock-btn"
-              className="flex-1 py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
+              className="flex-1 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
             >
               {pinBusy ? 'Verifying PIN...' : 'Unlock Control Center'}
             </button>
