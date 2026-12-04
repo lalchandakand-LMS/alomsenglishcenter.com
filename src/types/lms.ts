@@ -586,6 +586,25 @@ export interface NavigationMenuItem {
   order: number;
 }
 
+export interface SunriseScene {
+  id: string;
+  name: string;
+  active: boolean;
+  sunSize: number;
+  sunPositionX: number;
+  sunRiseDistance: number;
+  durationSeconds: number;
+  delaySeconds: number;
+  repeatMode: 'once' | 'loop';
+  glowIntensity: number;
+  glowColor: string;
+  skyTopColor: string;
+  skyBottomColor: string;
+  horizonColor: string;
+  horizonHeight: number;
+  easing: 'ease-out' | 'ease-in-out' | 'linear';
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -609,6 +628,9 @@ export interface SiteSettings {
   heroExploreCtaBn?: string;
   heroExploreCtaEn?: string;
   heroSliders: HeroSliderItem[];
+  /** Admin-created sunrise scenes shown above the existing homepage hero slider. */
+  sunriseScenes?: SunriseScene[];
+  activeSunriseSceneId?: string;
   carouselSettings: CarouselSettings;
   navigationMenus?: NavigationMenuItem[];
   heroTracks?: HeroTrackPill[];
