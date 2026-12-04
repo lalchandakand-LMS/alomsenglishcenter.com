@@ -256,7 +256,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? 'aec-admin-motion' : ''}`}
+      className={`min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? `aec-admin-motion ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}` : ''}`}
       data-testid={`portal-shell-${role}`}
       onPointerMove={role === 'admin' ? (event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
