@@ -1,7 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
   Award,
+  ChevronLeft,
+  ChevronRight,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -167,6 +169,40 @@ export function HomeShowcaseSections({
     ...(settings.admissionBanner || {}),
   };
   const testimonials = settings.testimonials || SEED_SITE_SETTINGS.testimonials!;
+  const [testimonialIndex, setTestimonialIndex] = useState(0);
+
+  useEffect(() => {
+    if (testimonials.length < 2 || !animationsEnabled) return;
+    const timer = window.setInterval(() => {
+      setTestimonialIndex((current) => (current + 1) % testimonials.length);
+    }, 5600);
+    return () => window.clearInterval(timer);
+  }, [testimonials.length, animationsEnabled]);
+
+  useEffect(() => {
+    if (testimonialIndex >= testimonials.length) setTestimonialIndex(0);
+  }, [testimonialIndex, testimonials.length]);
+
+  // Reveal each homepage section as it enters the viewport. Reduced-motion
+  // preferences and the admin animation switch both remain respected.
+  useEffect(() => {
+    if (!animationsEnabled || typeof IntersectionObserver === 'undefined') return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('#top main section'));
+    sections.forEach((section) => section.classList.add('aec-home-reveal'));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('aec-home-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -35px 0px' });
+    sections.forEach((section) => observer.observe(section));
+    return () => {
+      observer.disconnect();
+      sections.forEach((section) => section.classList.remove('aec-home-reveal', 'aec-home-visible'));
+    };
+  }, [animationsEnabled]);
 
   const dynamicCategories = (settings.categories || SEED_SITE_SETTINGS.categories!)
     .filter((c) => c.active)
@@ -707,31 +743,46 @@ export function HomeShowcaseSections({
         </div>
       </section>
 
-      {/* SECTION 9: STUDENT OUTCOMES */}
+      {/* SECTION 9: PHOTO TESTIMONIAL CAROUSEL */}
       {testimonials.length > 0 && (
-        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 overflow-hidden">
-          <h2 className="text-2xl font-extrabold text-center mb-6">
-            {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {testimonials.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl bg-[#0D1221] border border-white/10 p-5 flex flex-col justify-between"
-              >
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  &ldquo;{lang === 'bn' ? item.quoteBn : item.quoteEn}&rdquo;
-                </p>
-                <div className="mt-4 pt-3 border-t border-white/10">
-                  <p className="text-xs font-bold text-white">
-                    {lang === 'bn' ? item.nameBn : item.nameEn}
-                  </p>
-                  <p className="text-[11px] text-emerald-400">
-                    {lang === 'bn' ? item.roleBn : item.roleEn}
-                  </p>
+        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-8 overflow-hidden">
+          <div className="relative rounded-3xl border border-orange-300/15 bg-gradient-to-br from-[#1b130f] via-[#171b2b] to-[#0a1720] p-6 sm:p-10 shadow-2xl">
+            <div className="text-center mb-7">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-orange-300">{lang === 'bn' ? 'বাস্তব অভিজ্ঞতা' : 'REAL LEARNING STORIES'}</p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-2">
+                {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
+              </h2>
+              <p className="text-sm text-slate-400 mt-2">{lang === 'bn' ? 'আমাদের শিক্ষার্থীদের শেখার যাত্রা ও সাফল্যের গল্প' : 'Stories from learners and families in our community'}</p>
+            </div>
+            {(() => {
+              const item = testimonials[testimonialIndex];
+              if (!item) return null;
+              const image = item.imageUrl && isSafeImageSrc(item.imageUrl) ? resolveCdnImageUrl(item.imageUrl, cdnBaseUrl) : '';
+              return (
+                <div key={item.id} className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-[220px_1fr] gap-6 items-center rounded-2xl border border-white/10 bg-black/25 p-5 sm:p-7 aec-testimonial-slide">
+                  <div className="flex justify-center">
+                    {image ? (
+                      <img src={image} alt={lang === 'bn' ? item.nameBn : item.nameEn} loading="lazy" referrerPolicy="no-referrer" className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl object-cover border-2 border-orange-300/50 shadow-xl" />
+                    ) : (
+                      <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl border border-orange-300/30 bg-gradient-to-br from-orange-500/30 to-amber-300/10 flex items-center justify-center text-4xl font-black text-orange-100">{(lang === 'bn' ? item.nameBn : item.nameEn).trim().slice(0,1)}</div>
+                    )}
+                  </div>
+                  <div>
+                    <div className="text-amber-300 text-2xl tracking-[0.2em]" aria-label="5 out of 5 stars">★★★★★</div>
+                    <blockquote className="mt-3 text-base sm:text-xl leading-relaxed text-white">“{lang === 'bn' ? item.quoteBn : item.quoteEn}”</blockquote>
+                    <p className="mt-5 text-base font-extrabold text-white">{lang === 'bn' ? item.nameBn : item.nameEn}</p>
+                    <p className="text-sm font-semibold text-orange-300 mt-1">{lang === 'bn' ? item.roleBn : item.roleEn}</p>
+                  </div>
                 </div>
+              );
+            })()}
+            {testimonials.length > 1 && (
+              <div className="mt-6 flex items-center justify-center gap-4">
+                <button type="button" aria-label="Previous testimonial" onClick={() => setTestimonialIndex((i) => (i - 1 + testimonials.length) % testimonials.length)} className="w-10 h-10 rounded-full border border-white/20 text-white hover:bg-orange-500/25 transition-colors"><ChevronLeft className="w-5 h-5 mx-auto" /></button>
+                <div className="flex items-center gap-2">{testimonials.map((item, index) => <button key={item.id} type="button" aria-label={`Show testimonial ${index + 1}`} onClick={() => setTestimonialIndex(index)} className={`h-2.5 rounded-full transition-all ${index === testimonialIndex ? 'w-8 bg-orange-400' : 'w-2.5 bg-white/30'}`} />)}</div>
+                <button type="button" aria-label="Next testimonial" onClick={() => setTestimonialIndex((i) => (i + 1) % testimonials.length)} className="w-10 h-10 rounded-full border border-white/20 text-white hover:bg-orange-500/25 transition-colors"><ChevronRight className="w-5 h-5 mx-auto" /></button>
               </div>
-            ))}
+            )}
           </div>
         </section>
       )}
