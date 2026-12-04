@@ -353,6 +353,7 @@ export interface OfflineHighlightCard {
 
 export interface TestimonialItem {
   id: string;
+  imageUrl?: string;
   quoteBn: string;
   quoteEn: string;
   nameBn: string;
