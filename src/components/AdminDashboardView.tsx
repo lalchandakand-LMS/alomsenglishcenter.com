@@ -569,6 +569,12 @@ function AdminOperationsPanels({
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
   const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [examEditor, setExamEditor] = useState<Exam | null>(null);
+  const [examForm, setExamForm] = useState({ title: '', titleBn: '', description: '', durationMinutes: 30, passMarkPercent: 40 });
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [pendingDeleteQuestionId, setPendingDeleteQuestionId] = useState<string | null>(null);
+  const [questionForm, setQuestionForm] = useState({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+
 
   // Enrollment Grant
   const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
@@ -777,6 +783,70 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'exams') {
+    const reloadExamEditor = async (examId: string) => {
+      const result = await apiClient.getExamRunner(examId);
+      setExamEditor(result.exam);
+    };
+    const openExamEditor = async (exam: Exam) => {
+      try {
+        const result = await apiClient.getExamRunner(exam.id);
+        setExamEditor(result.exam);
+        setExamForm({
+          title: result.exam.title,
+          titleBn: result.exam.titleBn || '',
+          description: result.exam.description || '',
+          durationMinutes: result.exam.durationMinutes,
+          passMarkPercent: result.exam.passMarkPercent,
+        });
+        setEditingQuestionId(null);
+        setPendingDeleteQuestionId(null);
+        setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to load exam editor.');
+      }
+    };
+    const saveExamQuestion = async (event: React.FormEvent) => {
+      event.preventDefault();
+      if (!examEditor) return;
+      const options = questionForm.options.map((option) => option.trim()).filter(Boolean);
+      if (options.length < 2 || questionForm.correctIndex >= options.length) {
+        onNotify('Enter at least two options and select a valid correct answer.');
+        return;
+      }
+      try {
+        const payload = {
+          prompt: questionForm.prompt.trim(),
+          options,
+          correctIndex: questionForm.correctIndex,
+          explanation: questionForm.explanation.trim(),
+          marks: questionForm.marks,
+        };
+        if (editingQuestionId) {
+          await apiClient.updateExamQuestion(examEditor.id, editingQuestionId, payload);
+          onNotify('Question updated successfully.');
+        } else {
+          await apiClient.addExamQuestion(examEditor.id, payload);
+          onNotify('Question added successfully.');
+        }
+        await reloadExamEditor(examEditor.id);
+        setEditingQuestionId(null);
+        setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to save question.');
+      }
+    };
+    const confirmDeleteQuestion = async (questionId: string) => {
+      if (!examEditor) return;
+      try {
+        await apiClient.deleteExamQuestion(examEditor.id, questionId);
+        await reloadExamEditor(examEditor.id);
+        setPendingDeleteQuestionId(null);
+        if (editingQuestionId === questionId) setEditingQuestionId(null);
+        onNotify('Question deleted successfully.');
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to delete question.');
+      }
+    };
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <form onSubmit={async (event) => {
@@ -835,18 +905,75 @@ function AdminOperationsPanels({
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-2">
-            <div><h2 className="text-sm font-extrabold">Course Exams ({exams.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Exam status and question totals are loaded from saved course records.</p></div>
+            <div><h2 className="text-sm font-extrabold">Course Exams ({exams.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Edit exam settings and manage its question bank. At least one question is kept in every exam.</p></div>
             <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
           </div>
           <div className="space-y-2">
             {exams.map((exam) => (
               <div key={exam.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
                 <div className="min-w-0"><p className="text-xs font-bold">{exam.title}</p><p className={`text-[11px] ${mutedText}`}>{courses.find((course) => course.id === exam.courseId)?.title || exam.courseId} · {exam.questionCount ?? exam.questions?.length ?? 0} questions · {exam.durationMinutes} min · Pass {exam.passMarkPercent}%</p></div>
-                <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => void openExamEditor(exam)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-600">Edit / Questions</button>
+                  <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+                </div>
               </div>
             ))}
             {exams.length === 0 && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No course exams found. Select a course to create the first exam.</p>}
           </div>
+          {examEditor && (
+            <div className={`mt-5 rounded-2xl border p-4 space-y-4 ${subPanelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div><h3 className="text-sm font-extrabold">Edit Exam · {examEditor.title}</h3><p className={`text-[11px] ${mutedText}`}>{examEditor.questions?.length || 0} saved questions</p></div>
+                <button type="button" onClick={() => setExamEditor(null)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Close exam editor"><XCircle className="w-4 h-4" /></button>
+              </div>
+              <form onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await apiClient.updateExam(examEditor.id, examForm);
+                  await reloadExamEditor(examEditor.id);
+                  onNotify('Exam details updated successfully.');
+                } catch (error) {
+                  onNotify(error instanceof Error ? error.message : 'Unable to update exam details.');
+                }
+              }} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs font-semibold space-y-1"><span>Exam Title</span><input required minLength={3} maxLength={160} value={examForm.title} onChange={(e) => setExamForm({ ...examForm, title: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>বাংলা নাম</span><input value={examForm.titleBn} onChange={(e) => setExamForm({ ...examForm, titleBn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1 sm:col-span-2"><span>Description / Instructions</span><textarea rows={2} value={examForm.description} onChange={(e) => setExamForm({ ...examForm, description: e.target.value })} className={`w-full p-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>Duration (minutes)</span><input type="number" min="1" max="600" value={examForm.durationMinutes} onChange={(e) => setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>Pass mark (%)</span><input type="number" min="0" max="100" value={examForm.passMarkPercent} onChange={(e) => setExamForm({ ...examForm, passMarkPercent: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <div className="sm:col-span-2 flex justify-end"><button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Save Exam Details</button></div>
+              </form>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <form onSubmit={saveExamQuestion} className="space-y-2">
+                  <h4 className="text-xs font-extrabold">{editingQuestionId ? 'Edit Question' : 'Add Question'}</h4>
+                  <textarea required minLength={3} rows={3} value={questionForm.prompt} onChange={(e) => setQuestionForm({ ...questionForm, prompt: e.target.value })} placeholder="Write the question..." className={`w-full p-3 rounded-lg border ${inputCls}`} />
+                  {questionForm.options.map((option, index) => (
+                    <input key={index} value={option} onChange={(e) => setQuestionForm({ ...questionForm, options: questionForm.options.map((value, i) => i === index ? e.target.value : value) })} placeholder={`Option ${String.fromCharCode(65 + index)}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+                  ))}
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-semibold space-y-1"><span>Correct Answer</span><select value={questionForm.correctIndex} onChange={(e) => setQuestionForm({ ...questionForm, correctIndex: Number(e.target.value) })} className={`w-full h-9 px-2 rounded-lg border ${inputCls}`}>{questionForm.options.map((option, index) => <option key={index} value={index}>Option {String.fromCharCode(65 + index)}{option.trim() ? ` · ${option.trim().slice(0, 22)}` : ''}</option>)}</select></label>
+                    <label className="text-xs font-semibold space-y-1"><span>Marks</span><input type="number" min="1" max="100" value={questionForm.marks} onChange={(e) => setQuestionForm({ ...questionForm, marks: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                  </div>
+                  <textarea rows={2} value={questionForm.explanation} onChange={(e) => setQuestionForm({ ...questionForm, explanation: e.target.value })} placeholder="Answer explanation (optional)" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+                  <div className="flex gap-2"><button type="submit" className="flex-1 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">{editingQuestionId ? 'Update Question' : 'Add Question'}</button>{editingQuestionId && <button type="button" onClick={() => { setEditingQuestionId(null); setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 }); }} className="px-3 rounded-lg border text-xs">Cancel</button>}</div>
+                </form>
+                <div className="space-y-2">
+                  <h4 className="text-xs font-extrabold">Question Bank ({examEditor.questions?.length || 0})</h4>
+                  {(examEditor.questions || []).map((question, index) => (
+                    <div key={question.id} className="rounded-xl border p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold">{index + 1}. {question.prompt}</p><span className="text-[10px] font-bold text-emerald-600">Correct: {String.fromCharCode(65 + question.correctIndex)} · {question.marks} mark(s)</span></div>
+                      <div className="grid grid-cols-2 gap-1">{question.options.map((option, optionIndex) => <p key={optionIndex} className={`text-[10px] rounded px-2 py-1 ${optionIndex === question.correctIndex ? 'bg-emerald-500/10 text-emerald-600 font-bold' : mutedText}`}>{String.fromCharCode(65 + optionIndex)}. {option}</p>)}</div>
+                      {question.explanation && <p className={`text-[10px] ${mutedText}`}>Explanation: {question.explanation}</p>}
+                      <div className="flex items-center justify-end gap-2">
+                        <button type="button" onClick={() => { setEditingQuestionId(question.id); setQuestionForm({ prompt: question.prompt, options: [...question.options, '', '', '', ''].slice(0, 4), correctIndex: question.correctIndex, explanation: question.explanation || '', marks: question.marks }); setPendingDeleteQuestionId(null); }} className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 text-[10px] font-bold">Edit</button>
+                        {pendingDeleteQuestionId === question.id ? <><button type="button" onClick={() => void confirmDeleteQuestion(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Confirm Delete</button><button type="button" onClick={() => setPendingDeleteQuestionId(null)} className="px-2.5 py-1 rounded-lg border text-[10px]">Cancel</button></> : <button type="button" onClick={() => setPendingDeleteQuestionId(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 text-[10px] font-bold">Delete</button>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     );
