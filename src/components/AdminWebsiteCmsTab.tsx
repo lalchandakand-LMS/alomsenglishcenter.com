@@ -433,6 +433,7 @@ export function AdminWebsiteCmsTab({
                 { key: 'animationsEnabled', label: 'Cosmic Starfield & Motion' },
                 { key: 'colorfulBorderEnabled', label: 'Colorful Card Borders' },
                 { key: 'heroLightSweepEnabled', label: 'Hero Card Light Sweep' },
+                { key: 'heroTextBlinkEnabled', label: 'Slow Hero Text Blink / Glow' },
                 { key: 'cardHoverLiftEnabled', label: 'Lift Cards on Hover (Homepage)' },
                 { key: 'sectionBorderGlowEnabled', label: 'Animated Border Glow (Homepage)' },
                 { key: 'hoverScaleEnabled', label: 'Subtle Card Scale on Hover' },
@@ -459,6 +460,31 @@ export function AdminWebsiteCmsTab({
                 />
               </label>
             ))}
+          </div>
+
+          <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-hero-text-motion-controls">
+            <div>
+              <h3 className="text-sm font-extrabold">Hero Text Light Pulse Controls</h3>
+              <p className={`text-xs mt-1 ${mutedText}`}>Control the slow eye-like glow rhythm on the main headline and supporting line. The supporting line pulses slightly later for a natural stagger.</p>
+            </div>
+            <label className="block text-xs font-semibold space-y-2">
+              <span className="flex items-center justify-between gap-3"><span>Pulse cycle speed</span><strong>{theme.heroTextBlinkDurationSeconds ?? 9}s</strong></span>
+              <input type="range" min="5" max="18" step="1" value={theme.heroTextBlinkDurationSeconds ?? 9}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, heroTextBlinkDurationSeconds: Number(e.target.value) } }))}
+                className="w-full accent-orange-500" />
+              <span className={`flex justify-between ${mutedText}`}><span>Faster</span><span>Slower</span></span>
+            </label>
+            <label className="block text-xs font-semibold space-y-2">
+              <span className="flex items-center justify-between gap-3"><span>Glow intensity</span><strong>{theme.heroTextGlowIntensity ?? 68}%</strong></span>
+              <input type="range" min="0" max="100" step="5" value={theme.heroTextGlowIntensity ?? 68}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, heroTextGlowIntensity: Number(e.target.value) } }))}
+                className="w-full accent-orange-500" />
+              <span className={`flex justify-between ${mutedText}`}><span>Soft</span><span>Brighter</span></span>
+            </label>
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-semibold">Preview rhythm</span>
+              <span className="font-bold text-orange-400">Double soft pulse · long rest · repeat</span>
+            </div>
           </div>
         </div>
       </div>
