@@ -29,6 +29,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
+import { CategoryLandingView } from './components/CategoryLandingView';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
 import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
 import { CourseDetailView } from './components/CourseDetailView';
@@ -77,6 +78,10 @@ export default function App() {
   });
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('category') || 'all'; }
+    catch { return 'all'; }
+  });
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
   const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>(SEED_LIVE_CLASSES);
@@ -291,12 +296,25 @@ export default function App() {
       } else if (view === 'landing-teachers') {
         nextUrl.searchParams.set('view', 'landing-teachers');
         window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
-      } else if (view === 'home' && ['admin', 'landing-teachers'].includes(nextUrl.searchParams.get('view') || '')) {
+      } else if (view === 'home' && ['admin', 'landing-teachers', 'landing-category'].includes(nextUrl.searchParams.get('view') || '')) {
         nextUrl.searchParams.delete('view');
         window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
       }
     }
     setActiveView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateCategory = (categorySlug: string) => {
+    const safeSlug = categorySlug.trim() || 'all';
+    setLandingCategorySlug(safeSlug);
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('view', 'landing-category');
+      nextUrl.searchParams.set('category', safeSlug);
+      window.history.pushState({ ...window.history.state, aecView: 'landing-category' }, '', nextUrl);
+    }
+    setActiveView('landing-category');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -450,12 +468,7 @@ export default function App() {
     activeView === 'landing-free' ||
     activeView === 'landing-store';
 
-  const scrollToCatalog = () => {
-    setActiveView('home');
-    window.setTimeout(() => {
-      document.getElementById('course-catalog')?.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
-  };
+  const scrollToCatalog = () => handleNavigateCategory('all');
 
   return (
     <div className="min-h-screen bg-black text-slate-900">
@@ -528,12 +541,26 @@ export default function App() {
               onExploreCourses={scrollToCatalog}
               onOpenEnrollCatalog={scrollToCatalog}
               onNavigateView={handleNavigateView}
+              onNavigateCategory={handleNavigateCategory}
               trialModalOpen={trialModalOpen}
               onOpenTrialModal={() => setTrialModalOpen(true)}
               onCloseTrialModal={() => setTrialModalOpen(false)}
               lang={lang}
             />
           </>
+        )}
+
+        {activeView === 'landing-category' && (
+          <CategoryLandingView
+            categorySlug={landingCategorySlug}
+            courses={courses}
+            enrollments={enrollments}
+            settings={siteSettings}
+            onBack={() => handleNavigateView('home')}
+            onOpenCourse={openCourseDetail}
+            onNavigateCategory={handleNavigateCategory}
+            lang={lang}
+          />
         )}
 
         {isProgramLanding && (
