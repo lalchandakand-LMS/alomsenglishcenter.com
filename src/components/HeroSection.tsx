@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
+import { SunriseAnimation } from './SunriseAnimation';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { UI_COPY, type AppLanguage } from '../i18n/translations';
 import {
@@ -262,6 +263,7 @@ export function HeroSection({
         data-testid="hero-spotlight-section"
       >
         <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} />
+        <SunriseAnimation settings={settings} />
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <h1
