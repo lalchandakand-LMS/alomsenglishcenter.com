@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -92,6 +92,7 @@ export function HeroSection({
 }: HeroSectionProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
   const t = UI_COPY[lang].hero;
 
@@ -279,7 +280,7 @@ export function HeroSection({
             };
             const renderLetterRise = (copy: string, active: boolean, className: string) => {
               // Keep Bengali grapheme clusters intact; the letter-by-letter effect is for the supplied English hero copy.
-              if (!active || lang !== 'en' || !animationsEnabled) return <span className={className}>{copy}</span>;
+              if (!active || lang !== 'en' || !animationsEnabled || prefersReducedMotion) return <span className={className}>{copy}</span>;
               return (
                 <span className={className} aria-label={copy}>
                   {Array.from(copy).map((character, index) => (
