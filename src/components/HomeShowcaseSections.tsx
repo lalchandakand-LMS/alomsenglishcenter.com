@@ -115,7 +115,7 @@ export function HomeShowcaseSections({
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
 
   const defaultHomeSectionOrder = [
-    'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
+    'learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
     'stats', 'testimonials', 'notices', 'admission', 'footer',
   ];
   const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)]
@@ -236,7 +236,67 @@ export function HomeShowcaseSections({
 
   return (
     <div style={{ backgroundColor: pageBg }} className="flex flex-col text-white">
-      {/* SECTION 2: OFFLINE BRANCHES & PROGRAMS */}
+      {/* SECTION 2: AEC LEARNING PATH */}
+      <section
+        style={sectionOrderStyle('learning-path')}
+        hidden={settings.homeSectionVisibility?.['learning-path'] === false}
+        data-testid="home-learning-path"
+        className="relative isolate overflow-hidden border-y border-orange-400/15"
+      >
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_12%_10%,rgba(249,115,22,0.16),transparent_42%),radial-gradient(ellipse_at_90%_90%,rgba(234,88,12,0.12),transparent_38%)]" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="max-w-3xl mx-auto text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-4 py-1.5 text-[11px] font-extrabold tracking-[0.16em] text-orange-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
+              {lang === 'bn' ? 'ALOM’S ENGLISH CENTER' : 'LEARN WITH AEC'}
+            </span>
+            <h2 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+              {lang === 'bn' ? 'ইংরেজি শেখা হোক আনন্দে!' : 'Make English Learning Enjoyable!'}
+            </h2>
+            <p className="mt-3 text-sm sm:text-base leading-7 text-slate-300">
+              {lang === 'bn'
+                ? 'IELTS, Spoken English ও একাডেমিক ইংরেজির সম্পূর্ণ প্রস্তুতি এক জায়গায় — ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ।'
+                : 'Prepare for IELTS, Spoken English and academic English in one place—with video lessons, live classes and quizzes.'}
+            </p>
+          </div>
+          <div className="mt-9 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {dynamicCategories.slice(0, 8).map((category, index) => {
+              const categoryCourses = publishedCourses.filter((course) => course.category === category.slug);
+              const from = normalizeHexColor(category.colorFrom, '#F97316');
+              const to = normalizeHexColor(category.colorTo, '#9A3412');
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
+                  className="group relative min-h-[178px] overflow-hidden rounded-2xl border border-white/10 bg-[#10131d] p-5 text-left shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-orange-300/60 hover:shadow-[0_18px_48px_rgba(234,88,12,0.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                >
+                  <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-40" style={{ background: `linear-gradient(135deg,${from},${to})` }} />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 text-lg font-black text-white shadow-inner" style={{ background: `linear-gradient(135deg,${from},${to})` }}>
+                      {(lang === 'bn' ? category.nameBn : category.nameEn).trim().slice(0, 1)}
+                    </span>
+                    <span className="rounded-full border border-orange-300/20 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold text-orange-200">
+                      {categoryCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'COURSES'}
+                    </span>
+                  </div>
+                  <h3 className="relative mt-5 text-lg font-extrabold text-white">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
+                  <span className="relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 transition-all group-hover:gap-3">
+                    {lang === 'bn' ? 'শেখা শুরু করুন' : 'Start learning'} <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-8 text-center">
+            <button type="button" onClick={onExploreCourses} className="inline-flex items-center gap-2 rounded-full bg-orange-600 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-950/30 transition-colors hover:bg-orange-500">
+              {lang === 'bn' ? 'সকল কোর্স দেখুন' : 'Explore all courses'} <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3: OFFLINE BRANCHES & PROGRAMS */}
       <section style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
         <SpotlightSurface
           spotlightColor={centersGlow}
