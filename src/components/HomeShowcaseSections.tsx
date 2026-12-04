@@ -985,8 +985,6 @@ export function HomeShowcaseSections({
 
       {/* SECTION 12: BOOK STORE — dedicated entry to the full storefront. */}
       <section
-        style={sectionOrderStyle('store')}
-        hidden={settings.homeSectionVisibility?.store === false}
         data-testid="home-book-store"
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
       >
