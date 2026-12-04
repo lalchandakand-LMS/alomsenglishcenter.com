@@ -1,4 +1,5 @@
 import type { SiteSettings, SunriseScene } from '../types/lms';
+import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 
 interface SunriseAnimationProps {
   settings: SiteSettings;
@@ -9,7 +10,7 @@ interface SunriseAnimationProps {
  * hero. It deliberately does not create a sky panel or alter the hero background.
  */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
-  const scenes = settings.sunriseScenes || [];
+  const scenes = settings.sunriseScenes ?? SEED_SITE_SETTINGS.sunriseScenes ?? [];
   const scene =
     scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
     scenes.find((item) => item.active);
@@ -27,7 +28,8 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
     <div
       aria-label="Sunrise animation"
       role="img"
-      className="aec-sunrise-live pointer-events-none absolute inset-0 z-0 overflow-hidden"
+      className="aec-sunrise-live pointer-events-none relative z-0 mx-auto w-full overflow-hidden"
+      style={{ height: `${Math.max(150, sunSize + 24)}px` }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
@@ -64,7 +66,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           width: sunSize,
           height: sunSize,
           left: `${sunX}%`,
-          bottom: 'clamp(28px, 8vh, 86px)',
+          bottom: 0,
           background: `radial-gradient(circle at 35% 28%, #FFFCEB 0%, #FFE9A6 20%, ${scene.glowColor} 58%, #F97316 100%)`,
           boxShadow: `0 0 ${Math.round(sunSize * glow / 45)}px ${Math.round(sunSize * glow / 90)}px ${scene.glowColor}88, 0 0 ${Math.round(sunSize * glow / 18)}px ${scene.glowColor}44`,
           animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s infinite both`,
