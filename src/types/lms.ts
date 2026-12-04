@@ -328,6 +328,20 @@ export interface TeacherProfile {
   studentsCount: number;
   rating: number;
   active: boolean;
+  /** Public faculty-directory profile details managed from Admin CMS. */
+  qualification?: string;
+  experience?: string;
+  bioBn?: string;
+  bioEn?: string;
+  phone?: string;
+  email?: string;
+  languages?: string;
+  branch?: string;
+  courses?: string;
+  achievements?: string;
+  facebookUrl?: string;
+  linkedinUrl?: string;
+  order?: number;
 }
 
 export interface OnlineFeatureCard {
@@ -761,7 +775,8 @@ export type AppView =
   | 'landing-english'
   | 'landing-skills'
   | 'landing-free'
-  | 'landing-store';
+  | 'landing-store'
+  | 'landing-teachers';
 
 export interface AppNotification {
   id: string;
