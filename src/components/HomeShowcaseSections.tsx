@@ -284,19 +284,19 @@ export function HomeShowcaseSections({
         style={sectionOrderStyle('learning-path')}
         hidden={settings.homeSectionVisibility?.['learning-path'] === false}
         data-testid="home-learning-path"
-        className={`relative isolate overflow-hidden border-y ${colorfulBorderEnabled ? 'border-orange-400/25' : 'border-transparent'}`}
+        className={`aec-learning-path relative isolate overflow-hidden border-y ${colorfulBorderEnabled ? 'border-orange-200' : 'border-transparent'}`}
       >
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_12%_10%,rgba(249,115,22,0.16),transparent_42%),radial-gradient(ellipse_at_90%_90%,rgba(234,88,12,0.12),transparent_38%)]" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_12%_10%,rgba(249,115,22,0.10),transparent_42%),radial-gradient(ellipse_at_90%_90%,rgba(14,116,144,0.08),transparent_38%)]" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="max-w-3xl mx-auto text-center">
-            <span className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-4 py-1.5 text-[11px] font-extrabold tracking-[0.16em] text-orange-300">
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-4 py-1.5 text-[11px] font-extrabold tracking-[0.16em] text-orange-700">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
               {lang === 'bn' ? 'ALOM’S ENGLISH CENTER' : 'LEARN WITH AEC'}
             </span>
-            <h2 className="mx-auto mt-4 w-full max-w-2xl text-balance break-words text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+            <h2 className="mx-auto mt-4 w-full max-w-2xl text-balance break-words text-3xl font-black leading-tight tracking-tight text-slate-950 sm:text-4xl lg:text-5xl">
               {lang === 'bn' ? 'ইংরেজি শেখা হোক আনন্দে!' : 'Make English Learning Enjoyable!'}
             </h2>
-            <p className="mx-auto mt-3 w-full max-w-xl text-pretty break-words text-sm leading-7 text-slate-300 sm:text-base">
+            <p className="mx-auto mt-3 w-full max-w-xl text-pretty break-words text-sm leading-7 text-slate-600 sm:text-base">
               {lang === 'bn'
                 ? 'IELTS, Spoken English ও একাডেমিক ইংরেজির সম্পূর্ণ প্রস্তুতি এক জায়গায় — ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ।'
                 : 'Prepare for IELTS, Spoken English and academic English in one place—with video lessons, live classes and quizzes.'}
@@ -319,19 +319,19 @@ export function HomeShowcaseSections({
                     key={category.id}
                     type="button"
                     onClick={() => { onSelectCategory(category.slug); onExploreCourses(); }}
-                    className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-[#10131d] p-5 text-left shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-white/10' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_48px_rgba(234,88,12,0.16)]' : ''}`}
+                    className={`group relative min-h-[178px] w-full overflow-hidden rounded-2xl border bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${colorfulBorderEnabled ? 'border-slate-200' : 'border-transparent'} ${animationsEnabled ? 'transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]' : ''}`}
                   >
                     <div className={`absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl ${animationsEnabled ? 'transition-opacity group-hover:opacity-40' : ''}`} style={{ background: `linear-gradient(135deg,${from},${to})` }} />
                     <div className="relative flex items-start justify-between gap-3">
                       <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/15 text-lg font-black text-white shadow-inner" style={{ background: `linear-gradient(135deg,${from},${to})` }}>
                         {(lang === 'bn' ? category.nameBn : category.nameEn).trim().slice(0, 1)}
                       </span>
-                      <span className="rounded-full border border-orange-300/20 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold text-orange-200">
+                      <span className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">
                         {categoryCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'COURSES'}
                       </span>
                     </div>
-                    <h3 className="relative mt-5 text-lg font-extrabold text-white">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
-                    <span className={`relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 ${animationsEnabled ? 'transition-all group-hover:gap-3' : ''}`}>
+                    <h3 className="relative mt-5 text-lg font-extrabold text-slate-900">{lang === 'bn' ? category.nameBn : category.nameEn}</h3>
+                    <span className={`relative mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-orange-700 ${animationsEnabled ? 'transition-all group-hover:gap-3' : ''}`}>
                       {lang === 'bn' ? 'শেখা শুরু করুন' : 'Start learning'} <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </button>
