@@ -286,7 +286,7 @@ export function HeroSection({
               glowIntensity: Math.min(100, Math.max(0, settings.heroTypographyAnimation?.glowIntensity ?? 35)),
             };
             const renderLetterRise = (copy: string, active: boolean, className: string, gradient: string, glow: boolean) => {
-              const textStyle: React.CSSProperties = {
+              const textStyle = {
                 display: 'inline',
                 backgroundImage: gradient,
                 backgroundClip: 'text',
