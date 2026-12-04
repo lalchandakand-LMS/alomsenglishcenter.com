@@ -419,7 +419,7 @@ function HorizontalBookShelf({
           {books.map((bk) => {
             const target = bk.courseId
               ? courses.find((course) => course.id === bk.courseId)
-              : courses.find((course) => course.category === bk.linkedCategory) || courses[0];
+              : courses.find((course) => !course.trashed && course.published && course.category === 'Book Store' && course.category === bk.linkedCategory);
             return (
               <article
                 key={bk.id}
@@ -1374,7 +1374,7 @@ export function ProgramLandingViews({
               {currentStoreSlide.books.map((bk, idx) => {
                 const target = bk.courseId
                   ? courses.find((c) => c.id === bk.courseId)
-                  : courses.find((c) => c.category === bk.linkedCategory) || courses[0];
+                  : courses.find((c) => !c.trashed && c.published && c.category === 'Book Store' && c.category === bk.linkedCategory);
                 const isCenter = idx === 2;
                 return (
                   <button
@@ -1568,6 +1568,22 @@ export function ProgramLandingViews({
         {/* STORE BOOK SHELVES */}
         {view === 'landing-store' && (
           <>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(220px,1fr)_auto_auto] gap-3 items-center">
+              <label className="relative block">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input type="search" value={storeSearchQuery} onChange={(event) => setStoreSearchQuery(event.target.value)} placeholder={lang === 'bn' ? 'বই, গাইড বা বিষয় খুঁজুন...' : 'Search books, guides or subjects...'} aria-label={lang === 'bn' ? 'বই খুঁজুন' : 'Search books'} className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15" />
+              </label>
+              <select value={storeFormatFilter} onChange={(event) => setStoreFormatFilter(event.target.value as typeof storeFormatFilter)} aria-label={lang === 'bn' ? 'বইয়ের ধরন' : 'Book format'} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">
+                <option value="All">{lang === 'bn' ? 'সব ধরন' : 'All formats'}</option>
+                <option value="Printed">{lang === 'bn' ? 'প্রিন্টেড বই' : 'Printed books'}</option>
+                <option value="PDF">{lang === 'bn' ? 'PDF গাইড' : 'PDF guides'}</option>
+              </select>
+              <select value={storeSortOrder} onChange={(event) => setStoreSortOrder(event.target.value as typeof storeSortOrder)} aria-label={lang === 'bn' ? 'দাম অনুযায়ী সাজান' : 'Sort by price'} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700">
+                <option value="featured">{lang === 'bn' ? 'প্রস্তাবিত ক্রম' : 'Featured order'}</option>
+                <option value="price-low">{lang === 'bn' ? 'কম দাম আগে' : 'Price: low to high'}</option>
+                <option value="price-high">{lang === 'bn' ? 'বেশি দাম আগে' : 'Price: high to low'}</option>
+              </select>
+            </div>
             <div className="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-[#F8FAFC] border border-slate-200 w-fit">
               {storeFilterTabs.map((g) => (
                 <button
@@ -1589,7 +1605,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এইচএসসি’র সকল বই' : 'All HSC Books & Bundles'}
                 accentContainerClass="bg-[#EFF6FA] border-sky-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'HSC')}
+                books={visibleStoreBooks.filter((b) => b.group === 'HSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1602,7 +1618,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'এসএসসি’র সকল বই' : 'All SSC Books & Guides'}
                 accentContainerClass="bg-[#FDF3F2] border-rose-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'SSC')}
+                books={visibleStoreBooks.filter((b) => b.group === 'SSC')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1615,7 +1631,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'অষ্টম শ্রেণি’র সকল বই' : 'All Class 8 Books'}
                 accentContainerClass="bg-[#ECF7ED] border-emerald-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 8')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 8')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1628,7 +1644,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? '৭ম শ্রেণি’র সকল বই' : 'All Class 7 Books'}
                 accentContainerClass="bg-[#F5F3FF] border-violet-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 7')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 7')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1641,7 +1657,7 @@ export function ProgramLandingViews({
               <HorizontalBookShelf
                 title={lang === 'bn' ? '৬ষ্ঠ শ্রেণি’র সকল বই' : 'All Class 6 Books'}
                 accentContainerClass="bg-[#FFFBEB] border-amber-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'Class 6')}
+                books={visibleStoreBooks.filter((b) => b.group === 'Class 6')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
@@ -1650,11 +1666,19 @@ export function ProgramLandingViews({
               />
             )}
 
+            {visibleStoreBooks.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center" data-testid="store-empty-results">
+                <BookOpen className="w-9 h-9 text-slate-400 mx-auto mb-3" />
+                <h2 className="text-base font-extrabold text-slate-800">{lang === 'bn' ? 'কোনো বই পাওয়া যায়নি' : 'No books found'}</h2>
+                <p className="mt-1 text-sm text-slate-500">{lang === 'bn' ? 'অন্য শব্দ দিয়ে খুঁজুন অথবা ফিল্টার পরিবর্তন করুন।' : 'Try another search term or change the filters.'}</p>
+                <button type="button" onClick={() => { setStoreSearchQuery(''); setStoreFormatFilter('All'); setStoreGroupFilter('All'); setStoreSortOrder('featured'); }} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button>
+              </div>
+            )}
             {(storeGroupFilter === 'All' || storeGroupFilter === 'English') && (
               <HorizontalBookShelf
                 title={lang === 'bn' ? 'IELTS ও ইংরেজি স্টাডি বুকস' : 'English & IELTS Study Books'}
                 accentContainerClass="bg-[#EEF6F4] border-teal-200/70"
-                books={storefrontBooks.filter((b) => b.group === 'English')}
+                books={visibleStoreBooks.filter((b) => b.group === 'English')}
                 courses={courses}
                 cdnBaseUrl={cdnBaseUrl}
                 lang={lang}
