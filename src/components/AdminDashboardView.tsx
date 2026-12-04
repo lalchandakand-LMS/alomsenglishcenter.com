@@ -573,7 +573,7 @@ function AdminOperationsPanels({
   const [examForm, setExamForm] = useState({ title: '', titleBn: '', description: '', durationMinutes: 30, passMarkPercent: 40 });
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [pendingDeleteQuestionId, setPendingDeleteQuestionId] = useState<string | null>(null);
-  const [questionForm, setQuestionForm] = useState({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+  const [questionForm, setQuestionForm] = useState({ prompt: '', options: ['', '', '', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
 
 
   // Enrollment Grant
@@ -800,7 +800,7 @@ function AdminOperationsPanels({
         });
         setEditingQuestionId(null);
         setPendingDeleteQuestionId(null);
-        setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+        setQuestionForm({ prompt: '', options: ['', '', '', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
       } catch (error) {
         onNotify(error instanceof Error ? error.message : 'Unable to load exam editor.');
       }
@@ -808,8 +808,10 @@ function AdminOperationsPanels({
     const saveExamQuestion = async (event: React.FormEvent) => {
       event.preventDefault();
       if (!examEditor) return;
-      const options = questionForm.options.map((option) => option.trim()).filter(Boolean);
-      if (options.length < 2 || questionForm.correctIndex >= options.length) {
+      const trimmedOptions = questionForm.options.map((option) => option.trim());
+      const lastFilledOption = trimmedOptions.reduce((last, option, index) => option ? index : last, -1);
+      const options = trimmedOptions.slice(0, lastFilledOption + 1);
+      if (options.length < 2 || options.some((option) => !option) || questionForm.correctIndex >= options.length) {
         onNotify('Enter at least two options and select a valid correct answer.');
         return;
       }
@@ -965,7 +967,7 @@ function AdminOperationsPanels({
                       <div className="grid grid-cols-2 gap-1">{question.options.map((option, optionIndex) => <p key={optionIndex} className={`text-[10px] rounded px-2 py-1 ${optionIndex === question.correctIndex ? 'bg-emerald-500/10 text-emerald-600 font-bold' : mutedText}`}>{String.fromCharCode(65 + optionIndex)}. {option}</p>)}</div>
                       {question.explanation && <p className={`text-[10px] ${mutedText}`}>Explanation: {question.explanation}</p>}
                       <div className="flex items-center justify-end gap-2">
-                        <button type="button" onClick={() => { setEditingQuestionId(question.id); setQuestionForm({ prompt: question.prompt, options: [...question.options, '', '', '', ''].slice(0, 4), correctIndex: question.correctIndex, explanation: question.explanation || '', marks: question.marks }); setPendingDeleteQuestionId(null); }} className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 text-[10px] font-bold">Edit</button>
+                        <button type="button" onClick={() => { setEditingQuestionId(question.id); setQuestionForm({ prompt: question.prompt, options: [...question.options, '', '', '', '', '', ''].slice(0, 6), correctIndex: question.correctIndex, explanation: question.explanation || '', marks: question.marks }); setPendingDeleteQuestionId(null); }} className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 text-[10px] font-bold">Edit</button>
                         {pendingDeleteQuestionId === question.id ? <><button type="button" onClick={() => void confirmDeleteQuestion(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Confirm Delete</button><button type="button" onClick={() => setPendingDeleteQuestionId(null)} className="px-2.5 py-1 rounded-lg border text-[10px]">Cancel</button></> : <button type="button" onClick={() => setPendingDeleteQuestionId(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 text-[10px] font-bold">Delete</button>}
                       </div>
                     </div>
