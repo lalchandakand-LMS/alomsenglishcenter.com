@@ -4,10 +4,15 @@ interface SunriseAnimationProps {
   settings: SiteSettings;
 }
 
+/**
+ * Renders the configured sun as a transparent overlay INSIDE the existing dark
+ * hero. It deliberately does not create a sky panel or alter the hero background.
+ */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   const scenes = settings.sunriseScenes || [];
-  const scene = scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active)
-    || scenes.find((item) => item.active);
+  const scene =
+    scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
+    scenes.find((item) => item.active);
   if (!scene) return null;
 
   const sunSize = Math.max(24, Math.min(360, scene.sunSize || 118));
@@ -15,31 +20,42 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   const delay = Math.max(0, Math.min(30, scene.delaySeconds || 0));
   const distance = Math.max(0, Math.min(500, scene.sunRiseDistance || 150));
   const glow = Math.max(0, Math.min(100, scene.glowIntensity || 0));
-  const horizon = Math.max(5, Math.min(80, scene.horizonHeight || 22));
   const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const sunX = Math.max(5, Math.min(95, scene.sunPositionX || 50));
 
   return (
-    <section
+    <div
       aria-label="Sunrise animation"
-      className="aec-sunrise-live relative isolate w-full overflow-hidden"
+      role="img"
+      className="aec-sunrise-live pointer-events-none absolute inset-0 z-0 overflow-hidden"
       data-testid="homepage-sunrise-animation"
-      style={{
-        height: 'clamp(150px, 24vw, 290px)',
-        background: `linear-gradient(180deg, ${scene.skyTopColor} 0%, ${scene.skyBottomColor} 100%)`,
-        backgroundSize: '200% 200%',
-        animation: 'aec-sunrise-sky 18s ease-in-out infinite',
-      }}
     >
       <style>{`
         @keyframes ${animationName} {
-          from { transform: translate(-50%, ${distance}px); opacity: .12; }
-          to { transform: translate(-50%, 0); opacity: 1; }
+          0% { transform: translate(-50%, ${distance}px); opacity: .04; }
+          72% { opacity: 1; }
+          100% { transform: translate(-50%, 0); opacity: 1; }
         }
-        @keyframes aec-sunrise-sky { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
         @media (prefers-reduced-motion: reduce) {
-          [data-sunrise-motion="${scene.id}"] { animation: none !important; transform: translate(-50%, 0) !important; opacity: 1 !important; }
+          [data-sunrise-motion="${scene.id}"] {
+            animation: none !important;
+            transform: translate(-50%, 0) !important;
+            opacity: 1 !important;
+          }
         }
       `}</style>
+
+      {/* Soft atmospheric glow stays transparent so the original dark background shows through. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0"
+        style={{
+          height: '58%',
+          background: `radial-gradient(ellipse at ${sunX}% 100%, ${scene.glowColor}30 0%, ${scene.glowColor}12 24%, transparent 68%)`,
+          opacity: Math.max(0.08, glow / 100),
+        }}
+      />
+
       <div
         aria-hidden="true"
         className="absolute rounded-full"
@@ -47,29 +63,29 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         style={{
           width: sunSize,
           height: sunSize,
-          left: `${Math.max(5, Math.min(95, scene.sunPositionX || 50))}%`,
-          bottom: `calc(${horizon}% - ${Math.round(sunSize * 0.48)}px)`,
-          background: `radial-gradient(circle at 35% 30%, #FFF7D6 0%, ${scene.glowColor} 48%, #F97316 100%)`,
-          boxShadow: `0 0 ${Math.round(sunSize * glow / 55)}px ${Math.round(sunSize * glow / 100)}px ${scene.glowColor}88, 0 0 ${Math.round(sunSize * glow / 25)}px ${scene.glowColor}55`,
+          left: `${sunX}%`,
+          bottom: 'clamp(28px, 8vh, 86px)',
+          background: `radial-gradient(circle at 35% 28%, #FFFCEB 0%, #FFE9A6 20%, ${scene.glowColor} 58%, #F97316 100%)`,
+          boxShadow: `0 0 ${Math.round(sunSize * glow / 45)}px ${Math.round(sunSize * glow / 90)}px ${scene.glowColor}88, 0 0 ${Math.round(sunSize * glow / 18)}px ${scene.glowColor}44`,
           animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s infinite both`,
           opacity: 0,
+          willChange: 'transform, opacity',
         }}
       />
+
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0"
-        style={{
-          height: `${horizon}%`,
-          background: `linear-gradient(180deg, ${scene.horizonColor}00 0%, ${scene.horizonColor} 58%)`,
-        }}
+        className="absolute inset-x-0 bottom-0 h-px"
+        style={{ background: `linear-gradient(90deg, transparent, ${scene.horizonColor}88, transparent)` }}
       />
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-white/20" />
-    </section>
+    </div>
   );
 }
 
 export function getActiveSunriseScene(settings: SiteSettings): SunriseScene | undefined {
   const scenes = settings.sunriseScenes || [];
-  return scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active)
-    || scenes.find((item) => item.active);
+  return (
+    scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
+    scenes.find((item) => item.active)
+  );
 }
