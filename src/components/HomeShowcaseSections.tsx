@@ -292,10 +292,10 @@ export function HomeShowcaseSections({
               <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-pulse" />
               {lang === 'bn' ? 'ALOM’S ENGLISH CENTER' : 'LEARN WITH AEC'}
             </span>
-            <h2 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white">
+            <h2 className="mx-auto mt-4 w-full max-w-2xl text-balance break-words text-3xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
               {lang === 'bn' ? 'ইংরেজি শেখা হোক আনন্দে!' : 'Make English Learning Enjoyable!'}
             </h2>
-            <p className="mt-3 text-sm sm:text-base leading-7 text-slate-300">
+            <p className="mx-auto mt-3 w-full max-w-xl text-pretty break-words text-sm leading-7 text-slate-300 sm:text-base">
               {lang === 'bn'
                 ? 'IELTS, Spoken English ও একাডেমিক ইংরেজির সম্পূর্ণ প্রস্তুতি এক জায়গায় — ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ।'
                 : 'Prepare for IELTS, Spoken English and academic English in one place—with video lessons, live classes and quizzes.'}
