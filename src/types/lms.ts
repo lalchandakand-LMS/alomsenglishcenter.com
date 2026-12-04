@@ -625,6 +625,15 @@ export interface SiteSettings {
   heroHeadlineBn?: string;
   heroSubheadline: string;
   heroSubheadlineBn?: string;
+  /** Admin-controlled letter-by-letter rise animation for homepage hero copy. */
+  heroTypographyAnimation?: {
+    enabled: boolean;
+    headlineEnabled: boolean;
+    subheadlineEnabled: boolean;
+    durationMs: number;
+    staggerMs: number;
+    riseDistancePx: number;
+  };
   heroExploreCtaBn?: string;
   heroExploreCtaEn?: string;
   heroSliders: HeroSliderItem[];
