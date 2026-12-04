@@ -706,3 +706,125 @@
     animation: none !important;
   }
 }
+
+/* AEC public homepage visual polish — consistent spacing, readable contrast and responsive cards. */
+.aec-home-effects {
+  position: relative;
+  overflow: clip;
+  background-image:
+    radial-gradient(ellipse at 8% 4%, rgba(249, 115, 22, .075), transparent 34%),
+    radial-gradient(ellipse at 92% 34%, rgba(14, 165, 233, .045), transparent 30%);
+}
+.aec-home-effects > section {
+  scroll-margin-top: 5rem;
+}
+.aec-home-effects section h2 {
+  text-wrap: balance;
+}
+.aec-home-effects section p {
+  text-wrap: pretty;
+}
+.aec-home-effects [data-testid="home-learning-path"] {
+  padding-block: clamp(1.25rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(249, 115, 22, .12), transparent 58%),
+    linear-gradient(180deg, rgba(15, 23, 42, .72), rgba(3, 7, 18, .96));
+}
+.aec-home-effects [data-testid="home-learning-path"] > div {
+  max-width: 80rem;
+}
+.aec-home-effects [data-testid="home-learning-path"] h2 {
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  line-height: 1.22;
+}
+.aec-home-effects section .rounded-2xl,
+.aec-home-effects section .rounded-3xl {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.aec-home-effects section button:focus-visible,
+.aec-home-effects section a:focus-visible,
+.aec-home-effects section input:focus-visible,
+.aec-home-effects section select:focus-visible {
+  outline: 2px solid #fb923c;
+  outline-offset: 3px;
+}
+.aec-home-effects section img {
+  max-width: 100%;
+}
+.aec-home-effects section [class*="grid-cols-"] {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .aec-home-effects [data-testid="home-learning-path"] {
+    padding-block: 1.5rem;
+  }
+  .aec-home-effects [data-testid="home-learning-path"] > div {
+    padding-inline: 1rem;
+  }
+  .aec-home-effects [data-testid="home-learning-path"] h2 {
+    font-size: clamp(1.65rem, 7vw, 2.15rem);
+  }
+  .aec-home-effects section .rounded-3xl {
+    border-radius: 1.15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-home-effects *,
+  .aec-home-effects *::before,
+  .aec-home-effects *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* Reference-led public course catalogue: clean 10MS-style light surface,
+   readable course tiles and a calm blue-gray canvas below the hero. */
+.aec-home-effects #course-catalog {
+  padding-top: clamp(1.25rem, 3vw, 2.5rem);
+  padding-bottom: clamp(1.5rem, 3vw, 2.75rem);
+}
+.aec-home-effects #course-catalog > div {
+  background: #eef5fb !important;
+  background-image: linear-gradient(145deg, #f8fbff 0%, #edf4fa 100%) !important;
+  border: 1px solid #dce8f2 !important;
+  box-shadow: 0 16px 42px rgba(15, 45, 75, .08) !important;
+  color: #14253a !important;
+}
+.aec-home-effects #course-catalog h2 { color: #10233a !important; }
+.aec-home-effects #course-catalog p { color: #5b6b7e !important; }
+.aec-home-effects #course-catalog input[type="search"] {
+  background: #fff !important;
+  border-color: #d6e1eb !important;
+  color: #172b43 !important;
+}
+.aec-home-effects #course-catalog input[type="search"]::placeholder { color: #8493a4 !important; }
+.aec-home-effects #course-catalog button:not([aria-label]) {
+  border-color: #d5e0ea;
+}
+.aec-home-effects #course-catalog .aec-course-card {
+  background: #fff !important;
+  border: 1px solid #e0e8ef !important;
+  box-shadow: 0 5px 16px rgba(23, 48, 75, .055);
+}
+.aec-home-effects #course-catalog .aec-course-card:hover {
+  border-color: #a8c8df !important;
+  box-shadow: 0 12px 26px rgba(23, 48, 75, .11);
+}
+.aec-home-effects #course-catalog .aec-course-card h3 { color: #152a40 !important; }
+.aec-home-effects #course-catalog .aec-course-card p { color: #718095 !important; }
+.aec-home-effects #course-catalog .aec-course-card [class*="text-emerald-400"] { color: #159447 !important; }
+.aec-home-effects #course-catalog .aec-course-card [class*="bg-[#070B09]"] { background: #edf2f6 !important; }
+.aec-home-effects #course-catalog .aec-course-card button {
+  background: #eaf3f8 !important;
+  color: #31536d !important;
+}
+.aec-home-effects #course-catalog .aec-course-card button:hover {
+  background: #168b50 !important;
+  color: #fff !important;
+}
+@media (max-width: 640px) {
+  .aec-home-effects #course-catalog > div { padding: 1rem !important; border-radius: 1.15rem !important; }
+  .aec-home-effects #course-catalog .aec-course-card { padding: .7rem !important; }
+  .aec-home-effects #course-catalog .aec-course-card > div { gap: .6rem; }
+}

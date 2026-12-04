@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Award,
   Briefcase,
+  BookOpen,
   Building2,
   CheckCircle2,
   FileText,
@@ -116,7 +117,7 @@ export function HomeShowcaseSections({
 
   const defaultHomeSectionOrder = [
     'learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
-    'stats', 'testimonials', 'notices', 'admission', 'footer',
+    'stats', 'testimonials', 'notices', 'admission', 'store', 'footer',
   ];
   const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)]
     .filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
@@ -981,6 +982,40 @@ export function HomeShowcaseSections({
           </div>
         </section>
       ))}
+
+      {/* SECTION 12: BOOK STORE — dedicated entry to the full storefront. */}
+      <section
+        data-testid="home-book-store"
+        className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
+      >
+        <div className="relative overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br from-[#f7fbff] via-[#edf5fc] to-[#e6f2fa] p-6 sm:p-9 shadow-[0_14px_36px_rgba(22,60,90,0.08)]">
+          <div className="pointer-events-none absolute -right-10 -top-12 h-56 w-56 rounded-full bg-orange-200/40 blur-3xl" />
+          <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/80 px-3 py-1 text-[11px] font-extrabold tracking-wide text-sky-800">
+                <BookOpen className="h-3.5 w-3.5" />
+                {lang === 'bn' ? 'AEC BOOK STORE' : 'AEC BOOK STORE'}
+              </span>
+              <h2 className="mt-3 text-2xl font-black leading-tight text-slate-900 sm:text-3xl">
+                {lang === 'bn' ? 'পড়াশোনার প্রয়োজনীয় বই এক জায়গায়' : 'Books and study materials in one place'}
+              </h2>
+              <p className="mt-2 text-sm leading-7 text-slate-600">
+                {lang === 'bn'
+                  ? 'HSC, SSC, স্কুল ও ইংরেজি শেখার জন্য প্রয়োজনীয় বই এবং PDF গাইড দেখুন।'
+                  : 'Explore printed books and PDF guides for HSC, SSC, school and English learning.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateView?.('landing-store')}
+              className="relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#13884b] px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-[#0f7540] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-orange-500"
+            >
+              {lang === 'bn' ? 'বুক স্টোর দেখুন' : 'Explore Book Store'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* SECTION 12: FOOTER */}
       <footer hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
