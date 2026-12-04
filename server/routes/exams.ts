@@ -371,6 +371,47 @@ examsRouter.post(
   }
 );
 
+examsRouter.put(
+  '/exams/:examId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { examId } = req.params;
+      const body = req.body as {
+        title?: string;
+        titleBn?: string;
+        description?: string;
+        durationMinutes?: number;
+        passMarkPercent?: number;
+      };
+      const title = String(body.title || '').trim();
+      const durationMinutes = Number(body.durationMinutes ?? 30);
+      const passMarkPercent = Number(body.passMarkPercent ?? 40);
+      if (title.length < 3 || title.length > 160 || !Number.isFinite(durationMinutes) ||
+          durationMinutes < 1 || durationMinutes > 600 || !Number.isFinite(passMarkPercent) ||
+          passMarkPercent < 0 || passMarkPercent > 100) {
+        res.status(400).json({ error: 'Valid exam title, duration (1–600 minutes), and pass mark (0–100%) are required.' });
+        return;
+      }
+      const db = getDb();
+      const existing = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+      if (!existing) {
+        res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await ensureTeacherOwnsCourse(req, res, existing.course_id))) return;
+      await db.run(
+        'UPDATE exams SET title = ?, title_bn = ?, description = ?, duration_minutes = ?, pass_mark_percent = ? WHERE id = ?',
+        [title, String(body.titleBn || '').trim(), String(body.description || '').trim(),
+          Math.round(durationMinutes), Math.round(passMarkPercent), examId]
+      );
+      res.json({ id: examId, title });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update exam.' });
+    }
+  }
+);
+
 examsRouter.patch(
   '/exams/:examId/toggle',
   requireRole('teacher', 'admin'),
@@ -445,6 +486,101 @@ examsRouter.post(
       res.status(201).json({ id: qId, examId });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add question.' });
+    }
+  }
+);
+
+examsRouter.put(
+  '/exams/:examId/questions/:questionId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { examId, questionId } = req.params;
+      const body = req.body as {
+        prompt?: string;
+        options?: string[];
+        correctIndex?: number;
+        explanation?: string;
+        marks?: number;
+      };
+      const prompt = String(body.prompt || '').trim();
+      const options = Array.isArray(body.options) ? body.options.map((option) => String(option).trim()) : [];
+      const correctIndex = Number(body.correctIndex ?? 0);
+      const marks = Number(body.marks ?? 1);
+      if (prompt.length < 3 || options.length < 2 || options.length > 6 || options.some((option) => !option) ||
+          !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length ||
+          !Number.isFinite(marks) || marks < 1 || marks > 100) {
+        res.status(400).json({ error: 'Provide a question, 2–6 non-empty options, a valid correct answer, and marks from 1–100.' });
+        return;
+      }
+      const db = getDb();
+      const exam = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+      if (!exam) {
+        res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      const question = await db.get<{ id: string }>(
+        'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
+        [questionId, examId]
+      );
+      if (!question) {
+        res.status(404).json({ error: 'Question not found in this exam.' });
+        return;
+      }
+      await db.run(
+        'UPDATE exam_questions SET prompt = ?, options_json = ?, correct_index = ?, explanation = ?, marks = ? WHERE id = ? AND exam_id = ?',
+        [prompt, JSON.stringify(options), correctIndex, String(body.explanation || '').trim(), Math.round(marks), questionId, examId]
+      );
+      res.json({ id: questionId, examId });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update question.' });
+    }
+  }
+);
+
+examsRouter.delete(
+  '/exams/:examId/questions/:questionId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { examId, questionId } = req.params;
+      const db = getDb();
+      const exam = await db.get<{ course_id: string }>('SELECT course_id FROM exams WHERE id = ?', [examId]);
+      if (!exam) {
+        res.status(404).json({ error: 'Exam not found.' });
+        return;
+      }
+      if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      const question = await db.get<{ id: string }>(
+        'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
+        [questionId, examId]
+      );
+      if (!question) {
+        res.status(404).json({ error: 'Question not found in this exam.' });
+        return;
+      }
+      const count = await db.get<{ cnt: number }>(
+        'SELECT COUNT(*) AS cnt FROM exam_questions WHERE exam_id = ?',
+        [examId]
+      );
+      if (Number(count?.cnt ?? 0) <= 1) {
+        res.status(409).json({ error: 'An exam must keep at least one question. Add another question before deleting this one.' });
+        return;
+      }
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM exam_questions WHERE id = ? AND exam_id = ?', [questionId, examId]);
+        const remaining = await tx.all<{ id: string }>(
+          'SELECT id FROM exam_questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC',
+          [examId]
+        );
+        for (let index = 0; index < remaining.length; index += 1) {
+          await tx.run('UPDATE exam_questions SET order_index = ? WHERE id = ?', [index + 1, remaining[index].id]);
+        }
+      });
+      res.json({ id: questionId, examId, deleted: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete question.' });
     }
   }
 );
