@@ -704,6 +704,7 @@ export interface PlatformReleaseRecord {
 
 export type AppView =
   | 'home'
+  | 'mentors'
   | 'course-detail'
   | 'classroom'
   | 'live-classes'
