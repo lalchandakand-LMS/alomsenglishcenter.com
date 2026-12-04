@@ -764,6 +764,16 @@ export function HomeShowcaseSections({
                   </div>
                 ))}
             </div>
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => onNavigateView?.('landing-teachers')}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-400/10 px-5 py-2.5 text-xs font-extrabold text-emerald-300 transition hover:border-emerald-300 hover:bg-emerald-400/20"
+              >
+                {lang === 'bn' ? 'সকল শিক্ষক দেখুন' : 'Meet All Teachers'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </section>
       )}
