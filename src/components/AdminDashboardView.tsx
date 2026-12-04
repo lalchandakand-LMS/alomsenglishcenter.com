@@ -38,6 +38,7 @@ import type {
   AttendanceRecord,
   BranchManagerProfile,
   CampusItem,
+  CategoryDefinition,
   Certificate,
   Coupon,
   Course,
@@ -64,6 +65,7 @@ import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
+import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -88,6 +90,7 @@ interface AdminDashboardViewProps {
 type AdminTab =
   | 'analytics'
   | 'courses'
+  | 'categories'
   | 'store'
   | 'lessons'
   | 'live-classes'
@@ -330,6 +333,7 @@ export function AdminDashboardView({
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
         { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => course.category !== 'Book Store').length },
+        { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
         { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
@@ -423,7 +427,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'media' ? (
+      {activeTab === 'categories' ? (
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+      ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
         <AdminWebsiteCmsTab
@@ -460,6 +466,7 @@ export function AdminDashboardView({
           logs={logs}
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
+          categories={cmsDraft.categories || []}
           guardianReports={guardianReports}
           certificates={certificates}
           onReload={async () => {
@@ -491,13 +498,14 @@ function AdminOperationsPanels({
   logs,
   branchManagers,
   campuses,
+  categories,
   guardianReports,
   certificates,
   onReload,
   onNotify,
   lang,
 }: {
-  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates'>;
+  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   users: UserProfile[];
@@ -513,6 +521,7 @@ function AdminOperationsPanels({
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
+  categories: CategoryDefinition[];
   guardianReports: GuardianReport[];
   certificates: Certificate[];
   onReload: () => Promise<void>;
@@ -1337,11 +1346,20 @@ function AdminOperationsPanels({
                 disabled={tab === 'store'}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               >
-                {[...COURSE_CATEGORIES, 'Admission', 'Job Preparation', 'Book Store'].map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                {[...new Set([
+                  ...COURSE_CATEGORIES,
+                  ...categories.filter((category) => category.active !== false).map((category) => category.slug),
+                  'Admission',
+                  'Job Preparation',
+                  'Book Store',
+                ])].map((categoryValue) => {
+                  const category = categories.find((item) => item.slug === categoryValue);
+                  return (
+                    <option key={categoryValue} value={categoryValue}>
+                      {category ? (lang === 'bn' ? category.nameBn : category.nameEn) : categoryValue}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div>
