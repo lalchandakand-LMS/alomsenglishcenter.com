@@ -1,20 +1,46 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
-  --font-sans: "DM Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-display: "Anek Bangla", "Plus Jakarta Sans", "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  --font-sans: "Noto Sans Bengali", "DM Sans", "Hind Siliguri", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @layer base {
+  html {
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #06070b;
     color: #f8fafc;
+    letter-spacing: -0.012em;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+
+  :lang(bn) {
+    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
+    letter-spacing: 0;
+  }
+
+  :lang(bn) h1,
+  :lang(bn) h2,
+  :lang(bn) h3,
+  :lang(bn) h4,
+  :lang(bn) .font-display {
+    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
+    letter-spacing: -0.01em;
+    line-height: 1.35;
   }
 
   .tabular-nums {
@@ -235,7 +261,6 @@
     animation: none !important;
   }
 }
-
 
 /* Shared Alom's homepage interaction language for the Admin workspace. */
 .aec-admin-motion {
