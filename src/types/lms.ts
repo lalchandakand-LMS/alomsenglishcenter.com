@@ -556,6 +556,15 @@ export interface CustomHomepageSection {
   order: number;
 }
 
+export type LandingPageKey = 'landing-class' | 'landing-ssc' | 'landing-hsc' | 'landing-english' | 'landing-skills' | 'landing-free' | 'landing-store';
+
+export interface LandingPageCopy {
+  titleBn?: string;
+  titleEn?: string;
+  descriptionBn?: string;
+  descriptionEn?: string;
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -619,6 +628,8 @@ export interface SiteSettings {
     adminContactEmail: string;
   };
   homeSectionVisibility?: Partial<Record<'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  /** Admin-editable bilingual hero copy for each program landing page. */
+  landingPageCopy?: Partial<Record<LandingPageKey, LandingPageCopy>>;
   /** Admin-created homepage sections rendered before the footer. */
   customHomepageSections?: CustomHomepageSection[];
   /** Admin-defined display order for the existing homepage sections. */
