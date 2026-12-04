@@ -22,6 +22,8 @@ import type {
   CarouselAnimationType,
   CategoryDefinition,
   HeroSliderItem,
+  NavigationMenuItem,
+  AppView,
   PaymentGatewayOption,
   SiteSettings,
   TeacherProfile,
@@ -45,7 +47,19 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'seo_security';
+type CmsSubTab = 'homepage' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'navigation' | 'seo_security';
+
+const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
+  { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
+  { id: 'nav-live', group: 'primary', view: 'live-classes', labelBn: 'লাইভ ক্লাস', labelEn: 'Live Classes', active: true, order: 2 },
+  { id: 'nav-certificate', group: 'primary', view: 'verify-cert', labelBn: 'সার্টিফিকেট যাচাই', labelEn: 'Certificates', active: true, order: 3 },
+  { id: 'nav-class', group: 'class', view: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12 Academic', active: true, order: 1 },
+  { id: 'nav-ssc', group: 'class', view: 'landing-ssc', labelBn: 'এসএসসি ব্যাচ', labelEn: 'SSC Batches', active: true, order: 2 },
+  { id: 'nav-hsc', group: 'class', view: 'landing-hsc', labelBn: 'এইচএসসি ব্যাচ', labelEn: 'HSC Batches', active: true, order: 3 },
+  { id: 'nav-english', group: 'english', view: 'landing-english', labelBn: 'ইংরেজি অনলাইন ও অফলাইন', labelEn: 'English Online/Offline', active: true, order: 1 },
+  { id: 'nav-skills', group: 'english', view: 'landing-skills', labelBn: 'স্কিলস ও IELTS', labelEn: 'Skills & IELTS', active: true, order: 2 },
+  { id: 'nav-free', group: 'english', view: 'landing-free', labelBn: 'ফ্রি কোর্স', labelEn: 'Free Courses', active: true, order: 3 },
+];
 
 const THEME_PRESETS: Array<{
   label: string;
@@ -460,6 +474,7 @@ export function AdminWebsiteCmsTab({
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
               { id: 'catalog_faculty', label: 'Categories, Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
               { id: 'landing_pages', label: 'Landing Pages', icon: <Globe className="w-3.5 h-3.5" /> },
+              { id: 'navigation', label: 'Navigation Menus', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
             ] as const
           ).map((t) => (
@@ -2350,6 +2365,186 @@ export function AdminWebsiteCmsTab({
             <button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2">
               <Save className="w-4 h-4" />{saving ? 'Saving...' : 'Save Landing Page Content'}
             </button>
+          </div>
+        </div>
+      )}
+
+      {cmsTab === 'navigation' && (
+        <div className="space-y-5" data-testid="admin-navigation-menu-builder">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold">Header Navigation Menu Builder</h3>
+                <p className={`text-xs mt-1 ${mutedText}`}>
+                  Edit Bangla and English labels, choose destinations, reorder links, and show or hide menu items. Portal links remain role-based for security.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDraft((prev) => {
+                  const items = prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU;
+                  return {
+                    ...prev,
+                    navigationMenus: [...items, {
+                      id: `nav-${Date.now()}`,
+                      group: 'primary',
+                      view: 'landing-store',
+                      labelBn: 'নতুন মেনু',
+                      labelEn: 'New Menu',
+                      active: true,
+                      order: items.length + 1,
+                    }],
+                  };
+                })}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" /> Add Menu Item
+              </button>
+            </div>
+            <div className="space-y-3">
+              {[...(draft.navigationMenus ?? DEFAULT_NAVIGATION_MENU)]
+                .sort((a, b) => a.order - b.order)
+                .map((item, index) => (
+                  <div key={item.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold">Menu Item {index + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={item.active}
+                            onChange={(e) => setDraft((prev) => ({
+                              ...prev,
+                              navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU).map((x) =>
+                                x.id === item.id ? { ...x, active: e.target.checked } : x
+                              ),
+                            }))}
+                            className="w-4 h-4 accent-orange-500"
+                          />
+                          Visible
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setDraft((prev) => ({
+                            ...prev,
+                            navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU)
+                              .filter((x) => x.id !== item.id)
+                              .map((x, idx) => ({ ...x, order: idx + 1 })),
+                          }))}
+                          className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"
+                          aria-label={`Delete menu item ${item.labelEn}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                      <label className="text-xs font-semibold space-y-1">
+                        <span>Menu Group</span>
+                        <select
+                          value={item.group}
+                          onChange={(e) => setDraft((prev) => ({
+                            ...prev,
+                            navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU).map((x) =>
+                              x.id === item.id ? { ...x, group: e.target.value as NavigationMenuItem['group'] } : x
+                            ),
+                          }))}
+                          className={`w-full h-9 px-2 rounded-lg border ${inputCls}`}
+                        >
+                          <option value="primary">Top-level Header</option>
+                          <option value="class">Class 5–12 Dropdown</option>
+                          <option value="english">English Dropdown</option>
+                        </select>
+                      </label>
+                      <label className="text-xs font-semibold space-y-1">
+                        <span>Destination Page</span>
+                        <select
+                          value={item.view}
+                          onChange={(e) => setDraft((prev) => ({
+                            ...prev,
+                            navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU).map((x) =>
+                              x.id === item.id ? { ...x, view: e.target.value as AppView } : x
+                            ),
+                          }))}
+                          className={`w-full h-9 px-2 rounded-lg border ${inputCls}`}
+                        >
+                          <option value="home">Home</option>
+                          <option value="landing-class">Class 5–12</option>
+                          <option value="landing-ssc">SSC</option>
+                          <option value="landing-hsc">HSC</option>
+                          <option value="landing-english">English</option>
+                          <option value="landing-skills">Skills &amp; IELTS</option>
+                          <option value="landing-free">Free Courses</option>
+                          <option value="landing-store">Book Store</option>
+                          <option value="live-classes">Live Classes</option>
+                          <option value="verify-cert">Verify Certificate</option>
+                        </select>
+                      </label>
+                      <label className="text-xs font-semibold space-y-1">
+                        <span>Bangla Label</span>
+                        <input
+                          value={item.labelBn}
+                          onChange={(e) => setDraft((prev) => ({
+                            ...prev,
+                            navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU).map((x) =>
+                              x.id === item.id ? { ...x, labelBn: e.target.value } : x
+                            ),
+                          }))}
+                          className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                          placeholder="বাংলা মেনু নাম"
+                        />
+                      </label>
+                      <label className="text-xs font-semibold space-y-1">
+                        <span>English Label</span>
+                        <input
+                          value={item.labelEn}
+                          onChange={(e) => setDraft((prev) => ({
+                            ...prev,
+                            navigationMenus: (prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU).map((x) =>
+                              x.id === item.id ? { ...x, labelEn: e.target.value } : x
+                            ),
+                          }))}
+                          className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                          placeholder="English menu name"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={() => setDraft((prev) => {
+                          const items = [...(prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU)].sort((a, b) => a.order - b.order);
+                          const from = items.findIndex((x) => x.id === item.id);
+                          if (from <= 0) return prev;
+                          [items[from - 1], items[from]] = [items[from], items[from - 1]];
+                          return { ...prev, navigationMenus: items.map((x, idx) => ({ ...x, order: idx + 1 })) };
+                        })}
+                        className="px-2.5 py-1.5 rounded-lg border text-xs disabled:opacity-30"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === (draft.navigationMenus ?? DEFAULT_NAVIGATION_MENU).length - 1}
+                        onClick={() => setDraft((prev) => {
+                          const items = [...(prev.navigationMenus ?? DEFAULT_NAVIGATION_MENU)].sort((a, b) => a.order - b.order);
+                          const from = items.findIndex((x) => x.id === item.id);
+                          if (from < 0 || from >= items.length - 1) return prev;
+                          [items[from + 1], items[from]] = [items[from], items[from + 1]];
+                          return { ...prev, navigationMenus: items.map((x, idx) => ({ ...x, order: idx + 1 })) };
+                        })}
+                        className="px-2.5 py-1.5 rounded-lg border text-xs disabled:opacity-30"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+            <p className={`text-[11px] ${mutedText}`}>
+              Use “Publish All CMS Changes” above to save the menu. Role-specific Student, Teacher, Guardian, Branch and Admin portal shortcuts stay protected and are not editable here.
+            </p>
           </div>
         </div>
       )}
