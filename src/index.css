@@ -706,3 +706,73 @@
     animation: none !important;
   }
 }
+
+/* AEC public homepage visual polish — consistent spacing, readable contrast and responsive cards. */
+.aec-home-effects {
+  position: relative;
+  overflow: clip;
+  background-image:
+    radial-gradient(ellipse at 8% 4%, rgba(249, 115, 22, .075), transparent 34%),
+    radial-gradient(ellipse at 92% 34%, rgba(14, 165, 233, .045), transparent 30%);
+}
+.aec-home-effects > section {
+  scroll-margin-top: 5rem;
+}
+.aec-home-effects section h2 {
+  text-wrap: balance;
+}
+.aec-home-effects section p {
+  text-wrap: pretty;
+}
+.aec-home-effects [data-testid="home-learning-path"] {
+  padding-block: clamp(1.25rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(249, 115, 22, .12), transparent 58%),
+    linear-gradient(180deg, rgba(15, 23, 42, .72), rgba(3, 7, 18, .96));
+}
+.aec-home-effects [data-testid="home-learning-path"] > div {
+  max-width: 80rem;
+}
+.aec-home-effects [data-testid="home-learning-path"] h2 {
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  line-height: 1.22;
+}
+.aec-home-effects section .rounded-2xl,
+.aec-home-effects section .rounded-3xl {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.aec-home-effects section button:focus-visible,
+.aec-home-effects section a:focus-visible,
+.aec-home-effects section input:focus-visible,
+.aec-home-effects section select:focus-visible {
+  outline: 2px solid #fb923c;
+  outline-offset: 3px;
+}
+.aec-home-effects section img {
+  max-width: 100%;
+}
+.aec-home-effects section [class*="grid-cols-"] {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .aec-home-effects [data-testid="home-learning-path"] {
+    padding-block: 1.5rem;
+  }
+  .aec-home-effects [data-testid="home-learning-path"] > div {
+    padding-inline: 1rem;
+  }
+  .aec-home-effects [data-testid="home-learning-path"] h2 {
+    font-size: clamp(1.65rem, 7vw, 2.15rem);
+  }
+  .aec-home-effects section .rounded-3xl {
+    border-radius: 1.15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-home-effects *,
+  .aec-home-effects *::before,
+  .aec-home-effects *::after {
+    scroll-behavior: auto !important;
+  }
+}
