@@ -12,6 +12,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
+import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
 import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
