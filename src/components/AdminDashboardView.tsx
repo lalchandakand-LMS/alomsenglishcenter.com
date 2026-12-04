@@ -1149,7 +1149,7 @@ function AdminOperationsPanels({
 
   if (tab === 'courses' || tab === 'store') {
     const visibleCourses = courses.filter(
-      (c) => (tab !== 'store' || c.category === 'Book Store') && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
+      (c) => (tab === 'store' ? c.category === 'Book Store' : c.category !== 'Book Store') && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
     );
     return (
       <div className="space-y-6">
@@ -1231,6 +1231,16 @@ function AdminOperationsPanels({
                 value={courseForm.instructorName}
                 onChange={(e) => setCourseForm({ ...courseForm, instructorName: e.target.value })}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Original Price (BDT)</label>
+              <input
+                type="number"
+                min={0}
+                value={courseForm.originalPriceBdt}
+                onChange={(e) => setCourseForm({ ...courseForm, originalPriceBdt: Number(e.target.value) })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
             </div>
           </div>
