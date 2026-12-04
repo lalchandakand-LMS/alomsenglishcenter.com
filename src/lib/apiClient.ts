@@ -353,6 +353,18 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  updateExam: (examId: string, payload: {
+    title: string;
+    titleBn?: string;
+    description?: string;
+    durationMinutes: number;
+    passMarkPercent: number;
+  }) =>
+    request<{ id: string; title: string }>(`/api/exams/${encodeURIComponent(examId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
   toggleExamActive: (examId: string) =>
     request<{ id: string; active: boolean }>(
       `/api/exams/${encodeURIComponent(examId)}/toggle`,
@@ -372,6 +384,24 @@ export const apiClient = {
     request<{ id: string; examId: string }>(
       `/api/exams/${encodeURIComponent(examId)}/questions`,
       { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  updateExamQuestion: (examId: string, questionId: string, payload: {
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation?: string;
+    marks?: number;
+  }) =>
+    request<{ id: string; examId: string }>(
+      `/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    ),
+
+  deleteExamQuestion: (examId: string, questionId: string) =>
+    request<{ id: string; examId: string; deleted: boolean }>(
+      `/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`,
+      { method: 'DELETE' }
     ),
 
   getCourseAssignments: (courseId: string) =>
