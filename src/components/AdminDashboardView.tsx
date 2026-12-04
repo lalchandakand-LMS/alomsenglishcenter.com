@@ -327,7 +327,7 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স ও ট্র্যাশ' : 'Courses & Trash', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
