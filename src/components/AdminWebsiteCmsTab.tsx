@@ -1374,6 +1374,39 @@ export function AdminWebsiteCmsTab({
                 </label>
               ))}
             </div>
+            <div className="space-y-3 rounded-xl border border-white/10 p-3">
+              <p className="font-bold">Typography Colors & Glow</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {([
+                  { key: 'headlineColorStart', label: 'Heading start' },
+                  { key: 'headlineColorMiddle', label: 'Heading middle' },
+                  { key: 'headlineColorEnd', label: 'Heading end' },
+                  { key: 'subheadlineColorStart', label: 'Description start' },
+                  { key: 'subheadlineColorEnd', label: 'Description end' },
+                  { key: 'glowColor', label: 'Heading glow' },
+                ] as const).map((item) => (
+                  <label key={item.key} className="flex items-center justify-between gap-3 rounded-lg border p-2.5">
+                    <span className="text-xs font-medium">{item.label}</span>
+                    <input
+                      type="color"
+                      aria-label={item.label}
+                      value={draft.heroTypographyAnimation?.[item.key] ?? ({ headlineColorStart: '#FFFFFF', headlineColorMiddle: '#FBBF24', headlineColorEnd: '#F97316', subheadlineColorStart: '#E0F2FE', subheadlineColorEnd: '#93C5FD', glowColor: '#F59E0B' }[item.key])}
+                      onChange={(e) => setDraft((prev) => ({ ...prev, heroTypographyAnimation: { enabled: prev.heroTypographyAnimation?.enabled !== false, headlineEnabled: prev.heroTypographyAnimation?.headlineEnabled !== false, subheadlineEnabled: prev.heroTypographyAnimation?.subheadlineEnabled !== false, durationMs: prev.heroTypographyAnimation?.durationMs ?? 620, staggerMs: prev.heroTypographyAnimation?.staggerMs ?? 24, riseDistancePx: prev.heroTypographyAnimation?.riseDistancePx ?? 22, headlineColorStart: item.key === 'headlineColorStart' ? e.target.value : prev.heroTypographyAnimation?.headlineColorStart ?? '#FFFFFF', headlineColorMiddle: item.key === 'headlineColorMiddle' ? e.target.value : prev.heroTypographyAnimation?.headlineColorMiddle ?? '#FBBF24', headlineColorEnd: item.key === 'headlineColorEnd' ? e.target.value : prev.heroTypographyAnimation?.headlineColorEnd ?? '#F97316', subheadlineColorStart: item.key === 'subheadlineColorStart' ? e.target.value : prev.heroTypographyAnimation?.subheadlineColorStart ?? '#E0F2FE', subheadlineColorEnd: item.key === 'subheadlineColorEnd' ? e.target.value : prev.heroTypographyAnimation?.subheadlineColorEnd ?? '#93C5FD', glowColor: item.key === 'glowColor' ? e.target.value : prev.heroTypographyAnimation?.glowColor ?? '#F59E0B', glowIntensity: prev.heroTypographyAnimation?.glowIntensity ?? 35 } }))}
+                      className="h-8 w-12 cursor-pointer rounded border-0 bg-transparent"
+                    />
+                  </label>
+                ))}
+              </div>
+              <label className="block space-y-1">
+                <span className="flex justify-between text-xs"><span>Heading glow intensity</span><strong className="text-orange-400">{draft.heroTypographyAnimation?.glowIntensity ?? 35}%</strong></span>
+                <input
+                  type="range" min="0" max="100" step="1"
+                  value={draft.heroTypographyAnimation?.glowIntensity ?? 35}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, heroTypographyAnimation: { enabled: prev.heroTypographyAnimation?.enabled !== false, headlineEnabled: prev.heroTypographyAnimation?.headlineEnabled !== false, subheadlineEnabled: prev.heroTypographyAnimation?.subheadlineEnabled !== false, durationMs: prev.heroTypographyAnimation?.durationMs ?? 620, staggerMs: prev.heroTypographyAnimation?.staggerMs ?? 24, riseDistancePx: prev.heroTypographyAnimation?.riseDistancePx ?? 22, headlineColorStart: prev.heroTypographyAnimation?.headlineColorStart ?? '#FFFFFF', headlineColorMiddle: prev.heroTypographyAnimation?.headlineColorMiddle ?? '#FBBF24', headlineColorEnd: prev.heroTypographyAnimation?.headlineColorEnd ?? '#F97316', subheadlineColorStart: prev.heroTypographyAnimation?.subheadlineColorStart ?? '#E0F2FE', subheadlineColorEnd: prev.heroTypographyAnimation?.subheadlineColorEnd ?? '#93C5FD', glowColor: prev.heroTypographyAnimation?.glowColor ?? '#F59E0B', glowIntensity: Number(e.target.value) } }))}
+                  className="w-full accent-orange-500"
+                />
+              </label>
+            </div>
             <div className="rounded-xl border border-orange-400/25 bg-black/30 p-4">
               <p className="text-[10px] uppercase tracking-wider text-orange-300 font-bold mb-2">Preview</p>
               <p className="text-lg sm:text-xl font-extrabold text-white">{draft.heroHeadline || 'Master English for IELTS, Career & Global Fluency'}</p>
