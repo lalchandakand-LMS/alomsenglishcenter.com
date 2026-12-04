@@ -90,6 +90,9 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     animationsEnabled: true,
     colorfulBorderEnabled: true,
     heroLightSweepEnabled: true,
+    heroTextBlinkEnabled: true,
+    heroTextBlinkDurationSeconds: 9,
+    heroTextGlowIntensity: 68,
   },
   sectionCopy: {
     centerHeadingBn: 'ক্লাসরুমে ইংরেজি শেখার নতুন আনন্দ',
