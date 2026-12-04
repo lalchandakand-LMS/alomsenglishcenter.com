@@ -179,7 +179,9 @@ export function Navbar({
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
         { id: 'live-classes', label: t.nav.liveClasses },
         { id: 'verify-cert', label: t.nav.verifyCert },
-        { id: 'home', label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers', scrollTarget: 'home-teachers' },
+        ...((settings?.teachers || []).some((teacher) => teacher.active)
+          ? [{ id: 'home' as AppView, label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers', scrollTarget: 'home-teachers' }]
+          : []),
       ];
 
   // Only show a portal shortcut to the matching signed-in role.
