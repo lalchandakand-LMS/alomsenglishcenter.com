@@ -331,7 +331,7 @@ export function HomeShowcaseSections({
                 className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-[0_8px_28px_rgba(15,23,42,0.07)] transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:shadow-[0_18px_48px_rgba(234,88,12,0.14)]"
               >
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-                  {feature.icon === 'video' ? <PlayCircle className="h-5 w-5" /> : feature.icon === 'live' ? <Users className="h-5 w-5" /> : <ClipboardCheck className="h-5 w-5" />}
+                  {feature.icon === 'video' ? <PlayCircle className="h-5 w-5" /> : feature.icon === 'live' ? <Radio className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
                 </span>
                 <h3 className="mt-4 text-lg font-extrabold text-slate-900">
                   {lang === 'bn' ? feature.titleBn : feature.titleEn}
