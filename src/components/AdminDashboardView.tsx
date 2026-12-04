@@ -265,10 +265,10 @@ export function AdminDashboardView({
       >
         <form
           onSubmit={handleUnlockPin}
-          className="max-w-md w-full rounded-3xl bg-[#0B1221] border border-white/15 p-8 space-y-5 shadow-2xl"
+          className="max-w-md w-full rounded-3xl bg-[#24160F] border border-orange-300/20 p-8 space-y-5 shadow-2xl"
         >
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-400/30 text-orange-300 flex items-center justify-center mx-auto">
               <KeyRound className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-extrabold">Verify Admin Security PIN</h1>
@@ -289,7 +289,7 @@ export function AdminDashboardView({
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
               placeholder="Enter Security PIN"
-              className="w-full h-11 px-4 rounded-xl bg-[#050816] border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-amber-400"
+              className="w-full h-11 px-4 rounded-xl bg-[#2B1B11] border border-orange-300/20 text-white font-mono text-sm focus:outline-none focus:border-orange-400"
             />
           </div>
 
