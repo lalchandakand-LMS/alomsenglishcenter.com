@@ -905,7 +905,7 @@ export function ProgramLandingViews({
             className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600"
             data-testid={emptyTestId}
           >
-            {emptyText}
+            {emptyText || (lang === 'bn' ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স নেই। Admin Panel থেকে কোর্স প্রকাশ করুন অথবা সার্চ পরিবর্তন করুন।' : 'No published courses match this category or search. Publish a course from the Admin Panel or change your search.')}
           </div>
         )}
 
