@@ -47,7 +47,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'landing_pages' | 'navigation' | 'seo_security';
+type CmsSubTab = 'homepage' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -477,6 +477,7 @@ export function AdminWebsiteCmsTab({
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
               { id: 'catalog_faculty', label: 'Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
+              { id: 'storefront', label: 'Book Store', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'landing_pages', label: 'Landing Pages', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'navigation', label: 'Navigation Menus', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
@@ -2277,6 +2278,50 @@ export function AdminWebsiteCmsTab({
       )}
 
       {/* SUBTAB 5: SEO, PIXELS, LOGOS & SECURITY */}
+      {cmsTab === 'storefront' && (() => {
+        const store = {
+          heroBadgeBn: "আলম'স ইংলিশ সেন্টার বুক স্টোর",
+          heroBadgeEn: "Alom's English Center Book Store",
+          heroTitleBn: 'সেরা শিক্ষার্থীদের প্রয়োজনীয় উপকরণ',
+          heroTitleEn: 'Essential Masterbooks & Study Guides',
+          heroSubtitleBn: 'HSC, SSC, Class 6–8 ও IELTS-এর বই, গাইড ও প্রশ্নব্যাংক এক জায়গায়',
+          heroSubtitleEn: 'Board-standard books, grammar guides and practice packs in one place',
+          heroImageUrl: '',
+          showHeroBooks: true,
+          ...(draft.storefrontSettings || {}),
+        };
+        const updateStore = (patch: Partial<typeof store>) => setDraft((prev) => ({
+          ...prev,
+          storefrontSettings: { ...store, ...patch },
+        }));
+        return (
+          <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-storefront-settings">
+            <div>
+              <h3 className="text-base font-extrabold">Book Store Landing Page Controls</h3>
+              <p className={`text-xs mt-1 ${mutedText}`}>Manage the storefront banner, copy, hero image and featured books. Add, edit, publish or remove actual books from Course Management using the Book Store category.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="space-y-1"><span className="block font-semibold">Badge (Bangla)</span><input value={store.heroBadgeBn} onChange={(e) => updateStore({ heroBadgeBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block font-semibold">Badge (English)</span><input value={store.heroBadgeEn} onChange={(e) => updateStore({ heroBadgeEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block font-semibold">Hero Heading (Bangla)</span><input value={store.heroTitleBn} onChange={(e) => updateStore({ heroTitleBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block font-semibold">Hero Heading (English)</span><input value={store.heroTitleEn} onChange={(e) => updateStore({ heroTitleEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block font-semibold">Description (Bangla)</span><textarea rows={3} value={store.heroSubtitleBn} onChange={(e) => updateStore({ heroSubtitleBn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+              <label className="space-y-1"><span className="block font-semibold">Description (English)</span><textarea rows={3} value={store.heroSubtitleEn} onChange={(e) => updateStore({ heroSubtitleEn: e.target.value })} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+            </div>
+            <ImagePickerField label="Store Hero Banner Image" value={store.heroImageUrl} onChange={(heroImageUrl) => updateStore({ heroImageUrl })} isDark={isDark} folder="store" />
+            <label className={`flex items-center gap-2 rounded-xl border p-3 ${subPanelCls}`}>
+              <input type="checkbox" checked={store.showHeroBooks} onChange={(e) => updateStore({ showHeroBooks: e.target.checked })} className="accent-orange-500 w-4 h-4" />
+              <span>Show featured books in hero banner</span>
+            </label>
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2">
+                <Save className="w-4 h-4" />{saving ? 'Saving...' : 'Save Book Store Settings'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {cmsTab === 'landing_pages' && (
         <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-landing-page-copy">
           <div>
