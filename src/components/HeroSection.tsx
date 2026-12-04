@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
@@ -112,6 +112,14 @@ export function HeroSection({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
+  const heroTextBlinkEnabled = theme.heroTextBlinkEnabled !== false && animationsEnabled;
+  const heroTextBlinkDurationSeconds = Math.min(18, Math.max(5, theme.heroTextBlinkDurationSeconds ?? 9));
+  const heroTextGlowIntensity = Math.min(100, Math.max(0, theme.heroTextGlowIntensity ?? 68));
+  const heroTextMotionStyle = {
+    '--aec-hero-text-glow-color': heroGlowColor,
+    '--aec-hero-text-glow-strength': `${heroTextGlowIntensity}%`,
+    '--aec-hero-text-blink-duration': `${heroTextBlinkDurationSeconds}s`,
+  } as CSSProperties;
   const pageBg = normalizeHexColor(theme.pageBg, '#000000');
   const animationsEnabled = theme.animationsEnabled !== false;
 
@@ -269,13 +277,16 @@ export function HeroSection({
           <SunriseAnimation settings={settings} />
 
           <h1
-            style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
-            className="relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF', ...(heroTextBlinkEnabled ? heroTextMotionStyle : {}) }}
+            className={`relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] ${heroTextBlinkEnabled ? 'aec-hero-text-blink' : ''}`}
           >
             {headline}
           </h1>
 
-          <p className="relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
+          <p
+            style={heroTextBlinkEnabled ? { ...heroTextMotionStyle, animationDelay: '1.35s' } : undefined}
+            className={`relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed ${heroTextBlinkEnabled ? 'aec-hero-text-blink aec-hero-text-blink-secondary' : ''}`}
+          >
             {subheadline}
           </p>
 
