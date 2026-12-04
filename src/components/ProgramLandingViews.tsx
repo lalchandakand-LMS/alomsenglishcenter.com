@@ -743,6 +743,16 @@ export function ProgramLandingViews({
 
   const currentStoreSlide = storeHeroSlides[storeHeroIndex % storeHeroSlides.length];
 
+  useEffect(() => {
+    const carousel = settings.carouselSettings;
+    if (view !== 'landing-store' || !carousel?.autoplay || storeHeroSlides.length < 2) return;
+    const interval = Math.max(2500, Math.min(20000, carousel.intervalMs || 6500));
+    const timer = window.setInterval(() => {
+      setStoreHeroIndex((current) => (current + 1) % storeHeroSlides.length);
+    }, interval);
+    return () => window.clearInterval(timer);
+  }, [view, settings.carouselSettings?.autoplay, settings.carouselSettings?.intervalMs, storeHeroSlides.length]);
+
   const landingPageDefaults: Record<ProgramLandingProps['view'], { titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string }> = {
     'landing-class': { titleBn: 'ক্লাস ৫–১২ একাডেমিক প্রোগ্রাম', titleEn: 'Class 5–12 Academic Program', descriptionBn: 'প্রতিদিন লাইভ ক্লাস, লেকচার নোট, সাপ্তাহিক পরীক্ষা ও অভিভাবক রিপোর্ট', descriptionEn: 'Daily live classes, practice books, weekly tests, and guardian updates' },
     'landing-ssc': { titleBn: 'এসএসসি পূর্ণাঙ্গ প্রস্তুতি', titleEn: 'SSC Complete Preparation', descriptionBn: 'SSC বাংলা ও ইংরেজি ভার্সন পূর্ণাঙ্গ লাইভ ব্যাচ ও মডেল টেস্ট', descriptionEn: 'SSC Live Batches, Recorded Revision & Model Tests' },
@@ -759,6 +769,11 @@ export function ProgramLandingViews({
   const landingDescription = lang === 'bn'
     ? (landingCopy?.descriptionBn || landingPageDefaults[view].descriptionBn)
     : (landingCopy?.descriptionEn || landingPageDefaults[view].descriptionEn);
+  const storeHeroTitle = currentStoreSlide?.id === 'store-slide-1'
+    ? landingTitle
+    : lang === 'bn'
+      ? currentStoreSlide?.titleBn || landingTitle
+      : currentStoreSlide?.titleEn || landingTitle;
 
   const academicFaqs = [
     {
