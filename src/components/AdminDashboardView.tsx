@@ -796,7 +796,7 @@ function AdminOperationsPanels({
           <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <textarea name="description" rows={2} placeholder="Exam instructions / description" className={`w-full p-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-2 gap-2">
-            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" defaultValue={editingLiveClass?.durationMinutes || 60} min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             <label className={`text-[11px] ${mutedText}`}>Pass mark (%)<input name="passMarkPercent" type="number" min="0" max="100" defaultValue="40" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
           <div className="border-t border-slate-500/20 pt-3 space-y-2">
@@ -874,8 +874,8 @@ function AdminOperationsPanels({
             <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="scheduledIso" type="datetime-local" defaultValue={editingLiveClass?.scheduledIso ? new Date(editingLiveClass.scheduledIso).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="durationMinutes" type="number" min="10" max="600" defaultValue="60" aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="seatsTotal" type="number" defaultValue={editingLiveClass?.seatsTotal || 30} min="1" max="10000" defaultValue="30" aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="durationMinutes" type="number" min="10" max="600" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
           <label className="block text-xs font-semibold">Meeting URL</label>
           <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
