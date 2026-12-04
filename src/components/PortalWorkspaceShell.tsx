@@ -211,23 +211,23 @@ export function PortalWorkspaceShell({
     ? (isDark ? 'bg-[#071326] text-slate-100' : 'bg-[#F3F6FC] text-[#15264B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isAdminWorkspace
-    ? 'bg-[#071B49] border-r border-blue-950 text-white'
+    ? 'bg-[#24160F] border-r border-orange-950/70 text-white'
     : isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200';
   const topbarBg = isAdminWorkspace
-    ? (isDark ? 'bg-[#0B1B39]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200')
+    ? (isDark ? 'bg-[#21170F]/95 border-b border-orange-300/10' : 'bg-white/95 border-b border-slate-200')
     : isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200';
   const panelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#0C1D3B] border border-white/10 text-slate-100' : 'bg-white border border-[#E2EAF6] text-[#15264B] shadow-sm')
+    ? (isDark ? 'bg-[#21180F] border border-orange-300/15 text-slate-100' : 'bg-white border border-[#E2EAF6] text-[#15264B] shadow-sm')
     : isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm';
   const subPanelCls = isAdminWorkspace
-    ? (isDark ? 'bg-[#10264B] border border-white/10 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
+    ? (isDark ? 'bg-[#302014] border border-orange-300/15 text-slate-100' : 'bg-[#F7F9FD] border border-[#E7EDF7] text-[#15264B]')
     : isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900';
   const inputCls = isDark
     ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
     : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
   const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
   const heroBannerCls = isAdminWorkspace
-    ? (isDark ? 'border border-blue-300/20 bg-gradient-to-r from-[#08245A] via-[#0B48A0] to-[#0756C8] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#0B2D72] via-[#0755B8] to-[#1686E8] text-white shadow-lg')
+    ? (isDark ? 'border border-orange-300/25 bg-gradient-to-r from-[#3A1D0C] via-[#9A3F0B] to-[#D97706] text-white' : 'border border-orange-200 bg-gradient-to-r from-[#7C2D12] via-[#C2410C] to-[#F59E0B] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
   const heroSubCls = isDark || isAdminWorkspace ? 'text-slate-200' : 'text-slate-600';
 
@@ -300,7 +300,7 @@ export function PortalWorkspaceShell({
           <div className="space-y-4">
             {navGroups.map((group) => (
               <div key={group.groupLabel}>
-                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-blue-200/70' : mutedText}`}>
+                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-orange-200/75' : mutedText}`}>
                   {group.groupLabel}
                 </p>
                 <nav aria-label={group.groupLabel} className="space-y-1">
@@ -316,9 +316,9 @@ export function PortalWorkspaceShell({
                         }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
-                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#1677FF] to-[#268BFF] text-white shadow-lg shadow-blue-950/35' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
+                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-950/35' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
                             : isAdminWorkspace
-                              ? 'text-blue-50/90 hover:bg-white/10 hover:text-white'
+                              ? 'text-orange-50/95 hover:bg-orange-400/15 hover:text-white'
                               : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                         }`}
                       >
