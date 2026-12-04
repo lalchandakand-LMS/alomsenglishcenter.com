@@ -518,6 +518,7 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const q = searchQuery.trim().toLowerCase();
+  const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
@@ -795,7 +796,7 @@ function AdminOperationsPanels({
           <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <textarea name="description" rows={2} placeholder="Exam instructions / description" className={`w-full p-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-2 gap-2">
-            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" defaultValue={editingLiveClass?.durationMinutes || 60} min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             <label className={`text-[11px] ${mutedText}`}>Pass mark (%)<input name="passMarkPercent" type="number" min="0" max="100" defaultValue="40" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
           <div className="border-t border-slate-500/20 pt-3 space-y-2">
@@ -831,13 +832,13 @@ function AdminOperationsPanels({
   if (tab === 'live-classes') {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <form onSubmit={async (event) => {
+        <form key={editingLiveClass?.id || 'new-live-class'} onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
           const scheduledIso = String(data.get('scheduledIso') || '');
           try {
-            await apiClient.createLiveClass({
+            const payload = {
               title: String(data.get('title') || '').trim(),
               instructorName: String(data.get('instructorName') || '').trim(),
               track: String(data.get('track') || '').trim(),
@@ -847,31 +848,39 @@ function AdminOperationsPanels({
               durationMinutes: Number(data.get('durationMinutes') || 60),
               seatsTotal: Number(data.get('seatsTotal') || 30),
               meetingLink: String(data.get('meetingLink') || '').trim(),
-            });
+            };
+            if (editingLiveClass) {
+              await apiClient.updateLiveClass(editingLiveClass.id, payload);
+              onNotify('Live class updated successfully.');
+              setEditingLiveClass(null);
+            } else {
+              await apiClient.createLiveClass(payload);
+              onNotify('Live class created successfully.');
+            }
             form.reset();
-            onNotify('Live class created successfully.');
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to create live class.');
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div>
-            <h2 className="text-sm font-extrabold">Create Live Class</h2>
+            <h2 className="text-sm font-extrabold">{editingLiveClass ? 'Edit Live Class' : 'Create Live Class'}</h2>
             <p className={`text-[11px] mt-1 ${mutedText}`}>Schedule a session and publish its meeting link for enrolled learners.</p>
           </div>
           <label className="block text-xs font-semibold">Class title</label>
-          <input name="title" required maxLength={160} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input name="instructorName" placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="track" placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="branchName" placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="scheduledIso" type="datetime-local" aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="instructorName" defaultValue={editingLiveClass?.instructorName || ''} placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="scheduledIso" type="datetime-local" defaultValue={editingLiveClass?.scheduledIso ? new Date(editingLiveClass.scheduledIso).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="durationMinutes" type="number" min="10" max="600" defaultValue="60" aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue="30" aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="seatsTotal" type="number" defaultValue={editingLiveClass?.seatsTotal || 30} min="1" max="10000" defaultValue="30" aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
           <label className="block text-xs font-semibold">Meeting URL</label>
-          <input name="meetingLink" type="url" required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
-          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">Create Live Class</button>
+          <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">{editingLiveClass ? 'Update Live Class' : 'Create Live Class'}</button>
+          {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-2">
@@ -889,6 +898,7 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
+                <button type="button" onClick={() => setEditingLiveClass(item)} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button type="button" onClick={async () => {
                   try {
                     await apiClient.toggleLiveClass(item.id);
