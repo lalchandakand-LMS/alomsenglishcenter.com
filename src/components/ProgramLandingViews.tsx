@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -622,6 +623,7 @@ export function ProgramLandingViews({
     quote: string;
     img: string;
   } | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const mentorRailRef = useRef<HTMLDivElement | null>(null);
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
@@ -1367,7 +1369,7 @@ export function ProgramLandingViews({
       {/* STORE HERO CAROUSEL BANNER (Screenshot 1 Top Section) */}
       {view === 'landing-store' && currentStoreSlide && (
         <section className="bg-[#06080E] text-white border-b border-slate-800" data-testid="landing-promo-banner">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
+          <motion.div key={currentStoreSlide.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }} className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
             <div className="text-center max-w-2xl mx-auto space-y-2">
               <p className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
                 {lang === 'bn' ? currentStoreSlide.badgeBn : currentStoreSlide.badgeEn}
@@ -1431,7 +1433,7 @@ export function ProgramLandingViews({
                 ))}
               </div>
             )}
-          </div>
+          </motion.div>
         </section>
       )}
 
