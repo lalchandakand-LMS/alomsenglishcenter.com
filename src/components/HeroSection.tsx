@@ -277,7 +277,7 @@ export function HeroSection({
 
           <SunriseAnimation settings={settings} />
 
-          <div className="mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
+          <div className="relative z-30 mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
             {trackCards.map((track) => {
               const title = lang === 'bn' ? track.titleBn : track.titleEn;
               const statusTag = lang === 'bn' ? track.statusTagBn : track.statusTagEn;
