@@ -560,6 +560,8 @@ function AdminOperationsPanels({
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
   // Enrollment Grant
+  const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
+  const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
 
@@ -1537,14 +1539,45 @@ function AdminOperationsPanels({
                 key={enr.id}
                 className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${subPanelCls}`}
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-bold">
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     Progress: {enr.progressPercent}% · Status: {enr.status}
                   </p>
+                  {editingEnrollmentId === enr.id && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {users.filter((item) => item.role === 'student').map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
+                      </select>
+                      <div className="flex gap-2 sm:col-span-3">
+                        <button type="button" onClick={async () => {
+                          try {
+                            await apiClient.updateEnrollment(enr.id, enrollmentEditForm);
+                            setEditingEnrollmentId(null);
+                            onNotify('Enrollment details updated.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
+                          }
+                        }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Save Changes</button>
+                        <button type="button" onClick={() => setEditingEnrollmentId(null)} className="px-3 py-1.5 rounded-lg bg-white/10 font-bold">Cancel</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => {
+                  setEditingEnrollmentId(enr.id);
+                  setEnrollmentEditForm({ userId: enr.userId, courseId: enr.courseId, status: enr.status === 'completed' ? 'completed' : enr.status === 'suspended' ? 'suspended' : 'active' });
+                }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1561,6 +1594,7 @@ function AdminOperationsPanels({
                 >
                   {enr.status === 'suspended' ? 'Reactivate' : 'Suspend'}
                 </button>
+                </div>
               </div>
             );
           })}
