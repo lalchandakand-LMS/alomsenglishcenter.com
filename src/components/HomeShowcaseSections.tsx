@@ -236,7 +236,7 @@ export function HomeShowcaseSections({
 
   return (
     <div
-      style={{ backgroundColor: pageBg }}
+      style={{ backgroundColor: pageBg, ...({ '--aec-hover-glow': spotlightColor } as CSSProperties) }}
       className="aec-home-effects flex flex-col text-white"
       data-aec-card-lift={theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
       data-aec-card-scale={theme.hoverScaleEnabled !== false ? 'true' : 'false'}
@@ -247,18 +247,22 @@ export function HomeShowcaseSections({
         .aec-home-effects section .rounded-3xl {
           transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
         }
-        .aec-home-effects[data-aec-card-lift="true"] section .rounded-2xl:hover,
-        .aec-home-effects[data-aec-card-lift="true"] section .rounded-3xl:hover {
+        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-3xl:hover {
+          transform: translateY(-4px) scale(1.012);
+        }
+        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="false"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="false"] section .rounded-3xl:hover {
           transform: translateY(-4px);
         }
-        .aec-home-effects[data-aec-card-scale="true"] section .rounded-2xl:hover,
-        .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover {
-          transform: translateY(-4px) scale(1.012);
+        .aec-home-effects[data-aec-card-lift="false"][data-aec-card-scale="true"] section .rounded-2xl:hover,
+        .aec-home-effects[data-aec-card-lift="false"][data-aec-card-scale="true"] section .rounded-3xl:hover {
+          transform: scale(1.012);
         }
         .aec-home-effects[data-aec-border-glow="true"] section .rounded-2xl:hover,
         .aec-home-effects[data-aec-border-glow="true"] section .rounded-3xl:hover {
           border-color: var(--aec-hover-glow, rgba(56,189,248,.65));
-          box-shadow: 0 0 0 1px rgba(56,189,248,.14), 0 10px 30px rgba(14,165,233,.12);
+          box-shadow: 0 0 0 1px var(--aec-hover-glow, rgba(56,189,248,.65)), 0 10px 30px color-mix(in srgb, var(--aec-hover-glow, #38BDF8) 20%, transparent);
         }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects section .rounded-2xl,
