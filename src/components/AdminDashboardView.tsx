@@ -518,6 +518,9 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const q = searchQuery.trim().toLowerCase();
+  const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
   const [courseForm, setCourseForm] = useState({
@@ -554,9 +557,14 @@ function AdminOperationsPanels({
   }, [lessonCourseId, onNotify]);
 
   // Payment Filter
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
+  const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
   // Enrollment Grant
+  const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
+  const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
 
@@ -566,16 +574,13 @@ function AdminOperationsPanels({
   const [couponExpires, setCouponExpires] = useState('');
 
   // Branch Manager Form
-  const [bmForm, setBmForm] = useState({
-    name: '',
-    email: '',
-    branchName: 'Uttara Campus',
-    city: 'Dhaka',
-    phone: '',
+  const [bmForm, setBmForm] = useState<{ id?: string; name: string; email: string; branchName: string; city: string; phone: string }>({
+    name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '',
   });
 
   // Guardian Report Form
   const [grForm, setGrForm] = useState({
+    id: '',
     guardianEmail: '',
     studentEmail: '',
     reportPeriod: 'Live Student Progress',
@@ -684,14 +689,14 @@ function AdminOperationsPanels({
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
-          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
           <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
           {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No active student accounts are available.</p>}
         </form>
         <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
-          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{item.sessionDate}</td><td className="py-2 pr-3 capitalize">{item.mode}</td><td className="py-2 capitalize">{item.status}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await apiClient.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
           {attendance.length === 0 && <p className={`text-center py-6 text-xs ${mutedText}`}>No attendance records yet.</p>}
         </section>
       </div>
@@ -702,42 +707,52 @@ function AdminOperationsPanels({
     const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <form onSubmit={async (event) => {
+        <form key={editingAssignment?.id || 'new-assignment'} onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
+          const payload = {
+            courseId: String(data.get('courseId') || ''),
+            title: String(data.get('title') || '').trim(),
+            instructions: String(data.get('instructions') || '').trim(),
+            dueDate: String(data.get('dueDate') || '') || undefined,
+            maxMarks: Number(data.get('maxMarks') || 100),
+          };
           try {
-            await apiClient.createAssignment({
-              courseId: String(data.get('courseId') || ''),
-              title: String(data.get('title') || '').trim(),
-              instructions: String(data.get('instructions') || '').trim(),
-              dueDate: String(data.get('dueDate') || '') || undefined,
-              maxMarks: Number(data.get('maxMarks') || 100),
-            });
-            form.reset();
-            onNotify('Assignment created successfully.');
+            if (editingAssignment) {
+              await apiClient.updateAssignment(editingAssignment.id, payload);
+              setEditingAssignment(null);
+              onNotify('Assignment updated successfully.');
+            } else {
+              await apiClient.createAssignment({
+                ...payload,
+              });
+              form.reset();
+              onNotify('Assignment created successfully.');
+            }
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to create assignment.');
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
-          <div><h2 className="text-sm font-extrabold">Create Assignment</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
           <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="" disabled>Select course</option>
             {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
-          <input name="title" required minLength={3} maxLength={160} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
-          <textarea name="instructions" required minLength={5} rows={4} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <input name="title" required minLength={3} maxLength={160} defaultValue={editingAssignment?.title || ""} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="instructions" required minLength={5} rows={4} defaultValue={editingAssignment?.instructions || ""} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-2 gap-2">
-            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
-            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue="100" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
-          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Assignment</button>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Assignments ({assignments.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>{pendingSubmissions.length} submission(s) awaiting grading.</p></div>
           <div className="space-y-2">
-            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div>)}
+            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div><button type="button" onClick={() => setEditingAssignment(assignment)} className="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">Edit</button></div></div>)}
             {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
           </div>
           <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
@@ -832,13 +847,13 @@ function AdminOperationsPanels({
   if (tab === 'live-classes') {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <form onSubmit={async (event) => {
+        <form key={editingLiveClass?.id || 'new-live-class'} onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
           const scheduledIso = String(data.get('scheduledIso') || '');
           try {
-            await apiClient.createLiveClass({
+            const payload = {
               title: String(data.get('title') || '').trim(),
               instructorName: String(data.get('instructorName') || '').trim(),
               track: String(data.get('track') || '').trim(),
@@ -848,31 +863,39 @@ function AdminOperationsPanels({
               durationMinutes: Number(data.get('durationMinutes') || 60),
               seatsTotal: Number(data.get('seatsTotal') || 30),
               meetingLink: String(data.get('meetingLink') || '').trim(),
-            });
+            };
+            if (editingLiveClass) {
+              await apiClient.updateLiveClass(editingLiveClass.id, payload);
+              onNotify('Live class updated successfully.');
+              setEditingLiveClass(null);
+            } else {
+              await apiClient.createLiveClass(payload);
+              onNotify('Live class created successfully.');
+            }
             form.reset();
-            onNotify('Live class created successfully.');
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to create live class.');
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div>
-            <h2 className="text-sm font-extrabold">Create Live Class</h2>
+            <h2 className="text-sm font-extrabold">{editingLiveClass ? 'Edit Live Class' : 'Create Live Class'}</h2>
             <p className={`text-[11px] mt-1 ${mutedText}`}>Schedule a session and publish its meeting link for enrolled learners.</p>
           </div>
           <label className="block text-xs font-semibold">Class title</label>
-          <input name="title" required maxLength={160} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input name="instructorName" placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="track" placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="branchName" placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="scheduledIso" type="datetime-local" aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="durationMinutes" type="number" min="10" max="600" defaultValue="60" aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue="30" aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="instructorName" defaultValue={editingLiveClass?.instructorName || ''} placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="scheduledIso" type="datetime-local" defaultValue={editingLiveClass?.scheduledIso ? new Date(editingLiveClass.scheduledIso).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="durationMinutes" type="number" min="10" max="600" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
           <label className="block text-xs font-semibold">Meeting URL</label>
-          <input name="meetingLink" type="url" required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
-          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">Create Live Class</button>
+          <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">{editingLiveClass ? 'Update Live Class' : 'Create Live Class'}</button>
+          {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-2">
@@ -890,6 +913,7 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
+                <button type="button" onClick={() => setEditingLiveClass(item)} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button type="button" onClick={async () => {
                   try {
                     await apiClient.toggleLiveClass(item.id);
@@ -1528,14 +1552,45 @@ function AdminOperationsPanels({
                 key={enr.id}
                 className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${subPanelCls}`}
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-bold">
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     Progress: {enr.progressPercent}% · Status: {enr.status}
                   </p>
+                  {editingEnrollmentId === enr.id && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {users.filter((item) => item.role === 'student').map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
+                      </select>
+                      <div className="flex gap-2 sm:col-span-3">
+                        <button type="button" onClick={async () => {
+                          try {
+                            await apiClient.updateEnrollment(enr.id, enrollmentEditForm);
+                            setEditingEnrollmentId(null);
+                            onNotify('Enrollment details updated.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
+                          }
+                        }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Save Changes</button>
+                        <button type="button" onClick={() => setEditingEnrollmentId(null)} className="px-3 py-1.5 rounded-lg bg-white/10 font-bold">Cancel</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => {
+                  setEditingEnrollmentId(enr.id);
+                  setEnrollmentEditForm({ userId: enr.userId, courseId: enr.courseId, status: enr.status === 'completed' ? 'completed' : enr.status === 'suspended' ? 'suspended' : 'active' });
+                }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1552,6 +1607,7 @@ function AdminOperationsPanels({
                 >
                   {enr.status === 'suspended' ? 'Reactivate' : 'Suspend'}
                 </button>
+                </div>
               </div>
             );
           })}
@@ -1629,6 +1685,8 @@ function AdminOperationsPanels({
                   {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'}
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { setCouponCode(cpn.code); setCouponDiscount(cpn.discountPercent); setCouponExpires(cpn.expiresAt || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
               <button
                 type="button"
                 onClick={async () => {
@@ -1644,6 +1702,7 @@ function AdminOperationsPanels({
               >
                 <Trash2 className="w-4 h-4" />
               </button>
+              </div>
             </div>
           ))}
         </div>
@@ -1668,15 +1727,68 @@ function AdminOperationsPanels({
               key={u.uid}
               className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
             >
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="font-bold">
                   {u.displayName} ({u.email})
                 </p>
                 <p className={`text-[11px] font-mono ${mutedText}`}>
                   UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
                 </p>
+                {editingUserId === u.uid && (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={userEditForm.displayName}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, displayName: event.target.value })}
+                      aria-label="User display name"
+                      placeholder="Full name"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <input
+                      value={userEditForm.phone}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, phone: event.target.value })}
+                      aria-label="User phone"
+                      placeholder="Phone number"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiClient.updateUserRole(u.uid, userEditForm);
+                            setEditingUserId(null);
+                            onNotify(`Updated profile for ${u.email}.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update user profile.');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                      >
+                        Save Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingUserId(null)}
+                        className="px-3 py-1.5 rounded-lg bg-white/10 font-bold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingUserId(u.uid);
+                    setUserEditForm({ displayName: u.displayName, phone: u.phone || '' });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
+                >
+                  Edit Profile
+                </button>
                 <select
                   aria-label={`Branch for ${u.email}`}
                   value={u.branchId || 'online'}
@@ -1794,8 +1906,9 @@ function AdminOperationsPanels({
               type="submit"
               className="col-span-2 h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
             >
-              Add Branch Manager
+              {bmForm.id ? 'Update Branch Manager' : 'Add Branch Manager'}
             </button>
+            {bmForm.id && <button type="button" onClick={() => setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' })} className="col-span-2 h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
           </form>
 
           <div className="space-y-2">
@@ -1805,6 +1918,8 @@ function AdminOperationsPanels({
                   <p className="font-bold">{bm.name} · {bm.branchName}</p>
                   <p className={`text-[11px] ${mutedText}`}>{bm.email} · {bm.phone}</p>
                 </div>
+                <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setBmForm({ id: bm.id, name: bm.name, email: bm.email, branchName: bm.branchName, city: bm.city || 'Dhaka', phone: bm.phone || '' })} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1820,6 +1935,7 @@ function AdminOperationsPanels({
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1831,9 +1947,15 @@ function AdminOperationsPanels({
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                await apiClient.addGuardianReport(grForm);
-                onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                if (grForm.id) {
+                  await apiClient.updateGuardianReport(grForm.id, grForm);
+                  onNotify(`Guardian progress report for ${grForm.studentEmail} updated.`);
+                } else {
+                  await apiClient.addGuardianReport(grForm);
+                  onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                }
                 setGrForm({
+                  id: '',
                   guardianEmail: '',
                   studentEmail: '',
                   reportPeriod: 'Live Student Progress',
@@ -1876,7 +1998,7 @@ function AdminOperationsPanels({
               type="submit"
               className="w-full h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
             >
-              Publish Guardian Report ({guardianReports.length} total)
+              {grForm.id ? 'Update Guardian Report' : `Publish Guardian Report (${guardianReports.length} total)`}
             </button>
           </form>
 
@@ -1884,12 +2006,47 @@ function AdminOperationsPanels({
             <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
               {guardianReports.map((gr) => (
                 <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
-                  <p className="font-bold">
-                    {gr.studentName} · Guardian: {gr.guardianEmail}
-                  </p>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold">
+                        {gr.studentName} · Guardian: {gr.guardianEmail}
+                      </p>
+                      <p className={`text-[11px] font-mono ${mutedText}`}>
+                        Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setGrForm({
+                          id: gr.id,
+                          guardianEmail: gr.guardianEmail,
+                          studentEmail: users.find((item) => item.uid === gr.studentId)?.email || '',
+                          reportPeriod: gr.reportPeriod,
+                          summaryNote: gr.summaryNote || '',
+                        })}
+                        className="px-2 py-1 rounded-lg bg-orange-500/15 text-orange-300 font-bold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Delete the guardian report for ${gr.studentName}?`)) return;
+                          try {
+                            await apiClient.deleteGuardianReport(gr.id);
+                            onNotify('Guardian report deleted.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to delete guardian report.');
+                          }
+                        }}
+                        className="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

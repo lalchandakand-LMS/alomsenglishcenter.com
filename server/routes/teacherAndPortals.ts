@@ -574,6 +574,56 @@ portalsRouter.post(
   }
 );
 
+portalsRouter.put(
+  '/teacher/live-classes/:classId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const current = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
+      if (!current) {
+        res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && String(current.instructor_id || '') !== req.user!.uid) {
+        res.status(403).json({ error: 'You can only edit your own live classes.' });
+        return;
+      }
+      const body = req.body as {
+        title?: string; instructorName?: string; track?: string; branchName?: string;
+        scheduledAtLabel?: string; scheduledIso?: string; durationMinutes?: number;
+        seatsTotal?: number; meetingLink?: string;
+      };
+      const title = (body.title ?? String(current.title || '')).trim();
+      const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
+      if (!title || !meetingLink || !/^https?:\/\//i.test(meetingLink)) {
+        res.status(400).json({ error: 'A class title and valid http(s) meeting link are required.' });
+        return;
+      }
+      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
+      await db.run(
+        'UPDATE live_classes SET title = ?, instructor_name = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
+        [
+          title,
+          (body.instructorName ?? String(current.instructor_name || '')).trim(),
+          (body.track ?? String(current.track || '')).trim(),
+          (body.branchName ?? String(current.branch_name || '')).trim(),
+          (body.scheduledAtLabel ?? String(current.scheduled_at_label || '')).trim(),
+          (body.scheduledIso ?? String(current.scheduled_iso || '')).trim(),
+          Math.max(10, Math.min(600, Number(body.durationMinutes ?? current.duration_minutes ?? 60))),
+          seatsTotal,
+          meetingLink,
+          req.params.classId,
+        ]
+      );
+      const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
+      res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update live class.' });
+    }
+  }
+);
+
 portalsRouter.delete(
   '/teacher/lessons/:lessonId',
   requireRole('teacher', 'admin'),

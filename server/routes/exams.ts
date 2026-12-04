@@ -600,6 +600,44 @@ examsRouter.post(
   }
 );
 
+examsRouter.put(
+  '/assignments/:assignmentId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = req.body as { courseId?: string; title?: string; instructions?: string; dueDate?: string; maxMarks?: number };
+      const courseId = String(body.courseId || '').trim();
+      const title = String(body.title || '').trim();
+      const instructions = String(body.instructions || '').trim();
+      const maxMarks = Number(body.maxMarks ?? 100);
+      if (!courseId || title.length < 3 || instructions.length < 5 || !Number.isFinite(maxMarks) || maxMarks < 1 || maxMarks > 1000) {
+        res.status(400).json({ error: 'Valid course, title, instructions and maximum marks are required.' });
+        return;
+      }
+      const db = getDb();
+      const existing = await db.get<{ id: string; course_id: string }>('SELECT id, course_id FROM assignments WHERE id = ?', [req.params.assignmentId]);
+      if (!existing) {
+        res.status(404).json({ error: 'Assignment not found.' });
+        return;
+      }
+      if (!(await ensureTeacherOwnsCourse(req, res, existing.course_id))) return;
+      if (!(await ensureTeacherOwnsCourse(req, res, courseId))) return;
+      const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+      if (!course) {
+        res.status(404).json({ error: 'Course not found.' });
+        return;
+      }
+      await db.run(
+        'UPDATE assignments SET course_id = ?, title = ?, instructions = ?, due_date = ?, max_marks = ? WHERE id = ?',
+        [courseId, title, instructions, String(body.dueDate || '').trim(), Math.round(maxMarks), req.params.assignmentId]
+      );
+      res.json({ id: req.params.assignmentId, title });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update assignment.' });
+    }
+  }
+);
+
 examsRouter.patch(
   '/submissions/:submissionId/grade',
   requireRole('teacher', 'admin'),

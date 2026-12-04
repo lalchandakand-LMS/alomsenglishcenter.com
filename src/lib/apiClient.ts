@@ -400,6 +400,11 @@ export const apiClient = {
       }
     ),
 
+  updateAssignment: (id: string, payload: { courseId: string; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
+    request<{ id: string; title: string }>(`/api/assignments/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: JSON.stringify(payload)
+    }),
+
   createAssignment: (payload: {
     courseId: string;
     title: string;
@@ -501,6 +506,22 @@ export const apiClient = {
       { method: 'PATCH', body: JSON.stringify({ lessonIds }) }
     ),
 
+  updateLiveClass: (id: string, payload: {
+    title: string;
+    instructorName?: string;
+    track?: string;
+    branchName?: string;
+    scheduledAtLabel?: string;
+    scheduledIso?: string;
+    durationMinutes?: number;
+    seatsTotal?: number;
+    meetingLink: string;
+  }) =>
+    request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
   createLiveClass: (payload: {
     title: string;
     instructorName?: string;
@@ -546,6 +567,12 @@ export const apiClient = {
         createdAt: string;
       }>;
     }>('/api/branch/overview'),
+
+  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+    request<{ id: string; sessionDate: string; mode: string; status: string }>(
+      `/api/admin/attendance/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
 
   recordAttendance: (payload: {
     studentEmail: string;
@@ -633,7 +660,7 @@ export const apiClient = {
       }
     ),
 
-  updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string }) =>
+  updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
@@ -687,6 +714,22 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  updateGuardianReport: (id: string, payload: {
+    guardianEmail: string;
+    studentEmail: string;
+    reportPeriod?: string;
+    summaryNote?: string;
+  }) =>
+    request<{ id: string }>(`/api/admin/guardian-reports/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteGuardianReport: (id: string) =>
+    request<{ deleted: string }>(`/api/admin/guardian-reports/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
   grantEnrollment: (userIdOrEmail: string, courseId: string) =>
     request<{ id: string; userId: string; courseId: string; status: string }>(
       '/api/admin/enrollments/grant',
@@ -694,6 +737,16 @@ export const apiClient = {
         method: 'POST',
         body: JSON.stringify({ userIdOrEmail, courseId }),
       }
+    ),
+
+  updateEnrollment: (enrollmentId: string, patch: {
+    userId?: string;
+    courseId?: string;
+    status?: 'active' | 'suspended' | 'completed';
+  }) =>
+    request<{ enrollment: Enrollment }>(
+      `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
     ),
 
   updateEnrollmentStatus: (enrollmentId: string, status: 'active' | 'suspended' | 'completed') =>
