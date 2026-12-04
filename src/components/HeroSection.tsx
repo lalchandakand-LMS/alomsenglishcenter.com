@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -137,9 +137,10 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  // Show one promotional banner at a time; replace the multi-card coverflow with a single fade slide.
+  // A single premium banner uses a cross-fade/soft-slide transition instead of abrupt frame replacement.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'coverflow' ? 'fade' : configuredAnimationMode;
+  const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
 
   const announcementText =
     lang === 'bn'
@@ -430,6 +431,7 @@ export function HeroSection({
                   colorfulBorder={colorfulBorderEnabled}
                   className="w-full max-w-3xl shrink-0 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
                 >
+                  <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={currentSlide.id}
                     initial={
@@ -440,7 +442,7 @@ export function HeroSection({
                           : { opacity: 0.85, scale: 0.98 }
                     }
                     animate={{ opacity: 1, x: 0, scale: 1 }}
-                    transition={{ duration: 0.35 }}
+                    transition={{ duration: slideTransitionDuration, ease: [0.22, 1, 0.36, 1] }}
                     className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
                   >
                     {/* Desktop Image */}
@@ -498,6 +500,7 @@ export function HeroSection({
                       </div>
                     </div>
                   </motion.div>
+                  </AnimatePresence>
                 </SpotlightSurface>
 
                 {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
