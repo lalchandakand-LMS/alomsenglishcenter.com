@@ -621,6 +621,7 @@ export function AdminWebsiteCmsTab({
           </div>
         )}
 
+      {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
@@ -648,8 +649,6 @@ export function AdminWebsiteCmsTab({
         <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2"><Save className="w-4 h-4" />{saving ? "Saving..." : "Save Custom Sections"}</button></div>
       </div>
       )}
-
-      {cmsTab === 'homepage' && (
 
       {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
