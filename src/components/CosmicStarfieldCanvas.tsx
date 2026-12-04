@@ -40,14 +40,16 @@ function buildStarField(count: number): StarSpec[] {
 }
 
 // Denser star field for the dark hero while keeping the animation lightweight.
-const HERO_STARS = buildStarField(90);
+const HERO_STARS = buildStarField(300);
 
 export function CosmicStarfieldCanvas({
   variant = 'hero',
   enabled = true,
+  starCount,
 }: {
   variant?: 'hero' | 'section';
   enabled?: boolean;
+  starCount?: number;
 }) {
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -62,7 +64,10 @@ export function CosmicStarfieldCanvas({
 
   if (!enabled) return null;
 
-  const stars = variant === 'hero' ? HERO_STARS : HERO_STARS.slice(0, 42);
+  const defaultCount = variant === 'hero' ? 90 : 42;
+  const requestedCount = Number.isFinite(starCount) ? Number(starCount) : defaultCount;
+  const count = Math.max(0, Math.min(HERO_STARS.length, Math.round(requestedCount)));
+  const stars = HERO_STARS.slice(0, count);
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-0">
