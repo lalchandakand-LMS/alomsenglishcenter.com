@@ -29,6 +29,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
+import { TeacherDirectoryLandingView } from './components/TeacherDirectoryLandingView';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
 import { CourseDetailView } from './components/CourseDetailView';
 import { ClassroomPlayerView } from './components/ClassroomPlayerView';
@@ -530,6 +531,14 @@ export default function App() {
               lang={lang}
             />
           </>
+        )}
+
+        {activeView === 'landing-teachers' && (
+          <TeacherDirectoryLandingView
+            settings={siteSettings}
+            lang={lang}
+            onBack={() => handleNavigateView('home')}
+          />
         )}
 
         {isProgramLanding && (
