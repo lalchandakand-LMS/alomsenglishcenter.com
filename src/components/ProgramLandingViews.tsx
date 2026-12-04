@@ -608,6 +608,7 @@ export function ProgramLandingViews({
   const [hscGroup, setHscGroup] = useState<'All' | 'Science' | 'Business Studies' | 'Humanities'>('All');
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
   const [skillFilter, setSkillFilter] = useState<string>('All');
+  const [categoryCourseSearchQuery, setCategoryCourseSearchQuery] = useState('');
   const [storeGroupFilter, setStoreGroupFilter] = useState<'All' | StoreBookGroup>('All');
   const [storeSearchQuery, setStoreSearchQuery] = useState('');
   const [storeFormatFilter, setStoreFormatFilter] = useState<'All' | 'Printed' | 'PDF'>('All');
@@ -695,13 +696,20 @@ export function ProgramLandingViews({
     { id: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store' },
   ];
 
+  const matchesCategorySearch = (course: Course) => {
+    const query = categoryCourseSearchQuery.trim().toLocaleLowerCase();
+    if (!query) return true;
+    return [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.category, course.instructorName]
+      .filter(Boolean).join(' ').toLocaleLowerCase().includes(query);
+  };
   const matchCourses = (predicate: (c: Course) => boolean) =>
-    courses.filter((course) => !course.trashed && course.published && predicate(course));
+    courses.filter((course) => !course.trashed && course.published && predicate(course) && matchesCategorySearch(course));
 
   // Preserve strict HSC group filtering
   const hscCourses = courses.filter((course) => {
     if (course.trashed || !course.published) return false;
     if (!['Academic (SSC/HSC)', 'Grammar & Writing', 'Admission'].includes(course.category)) return false;
+    if (!matchesCategorySearch(course)) return false;
     if (hscGroup === 'All') return true;
     const searchable = `${course.title} ${course.titleBn || ''} ${course.subtitle} ${course.subtitleBn || ''}`.toLowerCase();
     const groupTerms: Record<Exclude<typeof hscGroup, 'All'>, string[]> = {
@@ -1568,6 +1576,12 @@ export function ProgramLandingViews({
 
       {/* MAIN LIGHT CONTENT CONTAINER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10">
+        {view !== 'landing-store' && (
+          <label className="relative block max-w-xl" data-testid="category-course-search">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input type="search" value={categoryCourseSearchQuery} onChange={(event) => setCategoryCourseSearchQuery(event.target.value)} placeholder={lang === 'bn' ? 'এই বিভাগের কোর্স খুঁজুন...' : 'Search courses in this category...'} aria-label={lang === 'bn' ? 'বিভাগের কোর্স খুঁজুন' : 'Search category courses'} className="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15" />
+          </label>
+        )}
         {/* STORE BOOK SHELVES */}
         {view === 'landing-store' && (
           <>
