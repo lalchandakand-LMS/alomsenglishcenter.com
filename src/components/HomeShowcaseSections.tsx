@@ -238,14 +238,19 @@ export function HomeShowcaseSections({
     <div
       style={{ backgroundColor: pageBg, ...({ '--aec-hover-glow': spotlightColor } as CSSProperties) }}
       className="aec-home-effects flex flex-col text-white"
-      data-aec-card-lift={theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
-      data-aec-card-scale={theme.hoverScaleEnabled !== false ? 'true' : 'false'}
+      data-aec-motion={animationsEnabled ? 'true' : 'false'}
+      data-aec-card-lift={animationsEnabled && theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
+      data-aec-card-scale={animationsEnabled && theme.hoverScaleEnabled !== false ? 'true' : 'false'}
       data-aec-border-glow={theme.sectionBorderGlowEnabled !== false && colorfulBorderEnabled ? 'true' : 'false'}
     >
       <style>{`
-        .aec-home-effects section .rounded-2xl,
-        .aec-home-effects section .rounded-3xl {
+        .aec-home-effects[data-aec-motion="true"] section .rounded-2xl,
+        .aec-home-effects[data-aec-motion="true"] section .rounded-3xl {
           transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+        }
+        .aec-home-effects[data-aec-motion="false"] section .rounded-2xl,
+        .aec-home-effects[data-aec-motion="false"] section .rounded-3xl {
+          transition: none;
         }
         .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-2xl:hover,
         .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-3xl:hover {
