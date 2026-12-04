@@ -179,22 +179,8 @@ export function Navbar({
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
         { id: 'live-classes', label: t.nav.liveClasses },
         { id: 'verify-cert', label: t.nav.verifyCert },
-        ...((settings?.teachers || []).some((teacher) => teacher.active)
-          ? [{ id: 'home' as AppView, label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers', scrollTarget: 'home-teachers' }]
-          : []),
+        { id: 'landing-teachers', label: lang === 'bn' ? 'শিক্ষক মণ্ডলী' : 'Our Teachers' },
       ];
-
-  // Custom CMS navigation must not hide the public teacher-directory destination
-  // shown in the approved homepage reference. Add it when active faculty exist.
-  const hasActiveTeachers = (settings?.teachers || []).some((teacher) => teacher.active);
-  const hasTeacherDestination = primaryNavItems.some((item) => /teacher|শিক্ষক/i.test(item.label));
-  if (hasActiveTeachers && !hasTeacherDestination) {
-    primaryNavItems.push({
-      id: 'home',
-      label: lang === 'bn' ? 'শিক্ষকমণ্ডলী' : 'Our Teachers',
-      scrollTarget: 'home-teachers',
-    });
-  }
 
   // Only show a portal shortcut to the matching signed-in role.
   // Admins retain their single Admin Console entry; public visitors see no private panels.
@@ -216,6 +202,7 @@ export function Navbar({
     ...classLandingItems,
     ...englishLandingItems,
     { id: 'landing-store', labelBn: 'বুক স্টোর ও PDF', labelEn: 'Book Store & PDF' },
+    { id: 'landing-teachers', labelBn: 'শিক্ষক মণ্ডলী', labelEn: 'Our Teachers' },
   ];
 
   const navItems: Array<{ id: AppView; label: string; scrollTarget?: string }> = [
