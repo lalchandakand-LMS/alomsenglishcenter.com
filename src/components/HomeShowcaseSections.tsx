@@ -652,6 +652,7 @@ export function HomeShowcaseSections({
               <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
                 {lang === 'bn' ? copy.teachersSubBn : copy.teachersSubEn}
               </p>
+              <button type="button" onClick={() => onNavigateView('mentors')} className="mt-4 inline-flex items-center gap-2 rounded-full border border-orange-400/40 px-4 py-2 text-xs font-bold text-orange-300 hover:bg-orange-500/10 transition-colors">{lang === 'bn' ? 'সব মেন্টরের প্রোফাইল দেখুন' : 'View all mentor profiles'} <ArrowRight className="w-3.5 h-3.5" /></button>
             </div>
             <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {(settings.teachers || SEED_SITE_SETTINGS.teachers || [])
