@@ -31,8 +31,8 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
     <div
       aria-label="Sunrise animation"
       role="img"
-      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-[50] mx-auto w-full overflow-hidden"
-      style={{ height: 'clamp(300px, 38vw, 380px)' }}
+      className="aec-sunrise-live pointer-events-none relative z-0 mx-auto mt-4 w-full overflow-hidden"
+      style={{ height: 'clamp(180px, 20vw, 220px)' }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
