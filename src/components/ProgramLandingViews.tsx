@@ -44,6 +44,14 @@ import {
   resolveCdnImageUrl,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
+import courseAdmissionJobPrep from '../assets/images/course_admission_job_prep_1796016685757.jpg';
+import courseGrammarWriting from '../assets/images/course_grammar_writing_1795966049746.jpg';
+import courseIeltsMastery from '../assets/images/course_ielts_mastery_1795966048880.jpg';
+import courseKidsEnglish from '../assets/images/course_kids_english_1795966049784.jpg';
+import courseSpokenEnglish from '../assets/images/course_spoken_english_1795966048554.jpg';
+import heroAlomsEnglish from '../assets/images/hero_aloms_english_1795966049002.jpg';
+import smartEnglishClassroom from '../assets/images/smart_english_classroom_1795970288741.jpg';
+import studyNotesMocktest from '../assets/images/study_notes_mocktest_1795970288489.jpg';
 
 interface ProgramLandingProps {
   view:
@@ -65,6 +73,21 @@ interface ProgramLandingProps {
 }
 
 type StoreBookGroup = 'HSC' | 'SSC' | 'Class 8' | 'Class 7' | 'Class 6' | 'English';
+
+const STORE_IMAGE_ASSETS: Record<string, string> = {
+  '/src/assets/images/course_admission_job_prep_1796016685757.jpg': courseAdmissionJobPrep,
+  '/src/assets/images/course_grammar_writing_1795966049746.jpg': courseGrammarWriting,
+  '/src/assets/images/course_ielts_mastery_1795966048880.jpg': courseIeltsMastery,
+  '/src/assets/images/course_kids_english_1795966049784.jpg': courseKidsEnglish,
+  '/src/assets/images/course_spoken_english_1795966048554.jpg': courseSpokenEnglish,
+  '/src/assets/images/hero_aloms_english_1795966049002.jpg': heroAlomsEnglish,
+  '/src/assets/images/smart_english_classroom_1795970288741.jpg': smartEnglishClassroom,
+  '/src/assets/images/study_notes_mocktest_1795970288489.jpg': studyNotesMocktest,
+};
+
+function resolveStoreImage(src: string): string {
+  return STORE_IMAGE_ASSETS[src] || src;
+}
 
 interface BookShelfItem {
   id: string;
@@ -405,7 +428,7 @@ function HorizontalBookShelf({
                 <div>
                   <div className="aspect-square bg-[#F4F6F8] rounded-lg overflow-hidden p-3 flex items-center justify-center mb-3">
                     <SafeBookThumb
-                      src={resolveCdnImageUrl(bk.img, cdnBaseUrl)}
+                      src={resolveCdnImageUrl(resolveStoreImage(bk.img), cdnBaseUrl)}
                       alt={lang === 'bn' ? bk.titleBn : bk.titleEn}
                       className="w-full h-full object-cover rounded-md group-hover:scale-105 transition-transform duration-300"
                     />
@@ -473,7 +496,7 @@ function LightBatchCard({
   const [imgFailed, setImgFailed] = useState(false);
   const title = lang === 'bn' && course.titleBn ? course.titleBn : course.title;
   const thumb = resolveCdnImageUrl(
-    course.thumbnailUrl || '/src/assets/images/course_grammar_writing_1795966049746.jpg',
+    resolveStoreImage(course.thumbnailUrl || '/src/assets/images/course_grammar_writing_1795966049746.jpg'),
     cdnBaseUrl
   );
   const lessonCount = course.lessonCount || course.syllabusSummary?.length || 0;
@@ -635,7 +658,7 @@ export function ProgramLandingViews({
         priceTextEn: formatLocalizedBdt(course.priceBdt, 'en'),
         deliveryNoteBn: isPdf ? 'ইনস্ট্যান্ট PDF' : 'প্রিন্টেড বুক',
         deliveryNoteEn: isPdf ? 'Instant PDF' : 'Printed Book',
-        img: course.thumbnailUrl || '/src/assets/images/study_notes_mocktest_1795970288489.jpg',
+        img: resolveStoreImage(course.thumbnailUrl || '/src/assets/images/study_notes_mocktest_1795970288489.jpg'),
         linkedCategory: 'Book Store',
       };
     });
