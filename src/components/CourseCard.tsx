@@ -70,7 +70,7 @@ export function CourseCard({
         intensityAlpha={0.26}
         enabled={spotlightEnabled}
         colorfulBorder={colorfulBorderEnabled}
-        className="group bg-[#0B120E]/95 border border-white/10 hover:border-emerald-500/60 rounded-2xl p-3 transition-colors"
+        className="aec-course-card group bg-white border border-slate-200 hover:border-emerald-500/50 rounded-2xl p-3 transition-colors"
       >
         <div className="flex items-center gap-3.5">
           <div className="w-28 sm:w-32 aspect-[16/10] shrink-0 rounded-xl bg-[#070B09] overflow-hidden relative">
