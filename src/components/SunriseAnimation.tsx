@@ -6,14 +6,15 @@ interface SunriseAnimationProps {
 }
 
 /**
- * Renders the configured sun as a transparent overlay INSIDE the existing dark
- * hero. It deliberately does not create a sky panel or alter the hero background.
+ * Renders the configured sun as a transparent animated horizon inside the
+ * existing dark hero. No sky panel or replacement background is introduced.
  */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   const scenes = settings.sunriseScenes ?? SEED_SITE_SETTINGS.sunriseScenes ?? [];
   const scene =
     scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
     scenes.find((item) => item.active);
+
   if (!scene) return null;
 
   const sunSize = Math.max(24, Math.min(360, scene.sunSize || 118));
@@ -23,20 +24,28 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
   const glow = Math.max(0, Math.min(100, scene.glowIntensity || 0));
   const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const sunX = Math.max(5, Math.min(95, scene.sunPositionX || 50));
+  const horizonHeight = Math.max(8, Math.min(80, scene.horizonHeight || 22));
+  const repeatCount = scene.repeatMode === 'loop' ? 'infinite' : '1';
 
   return (
     <div
       aria-label="Sunrise animation"
       role="img"
-      className="aec-sunrise-live pointer-events-none relative z-0 mx-auto w-full overflow-hidden"
-      style={{ height: `${Math.max(150, sunSize + 24)}px` }}
+      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-[1] mx-auto w-full overflow-hidden"
+      style={{ height: 'clamp(170px, 24vw, 270px)' }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
         @keyframes ${animationName} {
-          0% { transform: translate(-50%, ${distance}px); opacity: .04; }
-          72% { opacity: 1; }
-          100% { transform: translate(-50%, 0); opacity: 1; }
+          0% {
+            transform: translate(-50%, ${distance}px);
+            opacity: .02;
+          }
+          68% { opacity: 1; }
+          100% {
+            transform: translate(-50%, 0);
+            opacity: 1;
+          }
         }
         @media (prefers-reduced-motion: reduce) {
           [data-sunrise-motion="${scene.id}"] {
@@ -47,17 +56,34 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
         }
       `}</style>
 
-      {/* Soft atmospheric glow stays transparent so the original dark background shows through. */}
+      {/* Warm atmospheric bloom blends into the existing starfield. */}
       <div
         aria-hidden="true"
         className="absolute inset-x-0 bottom-0"
         style={{
-          height: '58%',
-          background: `radial-gradient(ellipse at ${sunX}% 100%, ${scene.glowColor}30 0%, ${scene.glowColor}12 24%, transparent 68%)`,
+          height: '82%',
+          background: `radial-gradient(ellipse at ${sunX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
           opacity: Math.max(0.08, glow / 100),
+          filter: 'blur(8px)',
         }}
       />
 
+      {/* Curved planetary horizon: a glowing arc, not a separate sky image. */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 rounded-[50%] border-t"
+        style={{
+          width: 'min(122vw, 1500px)',
+          height: 300,
+          bottom: -210,
+          transform: 'translateX(-50%)',
+          borderColor: `${scene.horizonColor}CC`,
+          background: `radial-gradient(ellipse at 50% 0%, ${scene.glowColor}22 0%, rgba(124, 28, 48, .12) 28%, transparent 68%)`,
+          boxShadow: `0 -12px ${horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
+        }}
+      />
+
+      {/* The lower half stays below the horizon so the sun visibly rises into view. */}
       <div
         aria-hidden="true"
         className="absolute rounded-full"
@@ -66,10 +92,11 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           width: sunSize,
           height: sunSize,
           left: `${sunX}%`,
-          bottom: 0,
-          background: `radial-gradient(circle at 35% 28%, #FFFCEB 0%, #FFE9A6 20%, ${scene.glowColor} 58%, #F97316 100%)`,
+          bottom: -sunSize * 0.42,
+          background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 19%, ${scene.glowColor} 57%, #E94B3C 100%)`,
           boxShadow: `0 0 ${Math.round(sunSize * glow / 45)}px ${Math.round(sunSize * glow / 90)}px ${scene.glowColor}88, 0 0 ${Math.round(sunSize * glow / 18)}px ${scene.glowColor}44`,
-          animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s infinite both`,
+          animation: `${animationName} ${duration}s ${scene.easing || 'ease-out'} ${delay}s ${repeatCount}`,
+          animationFillMode: 'both',
           opacity: 0,
           willChange: 'transform, opacity',
         }}
@@ -77,8 +104,11 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
 
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-px"
-        style={{ background: `linear-gradient(90deg, transparent, ${scene.horizonColor}88, transparent)` }}
+        className="absolute inset-x-0 bottom-[35px] h-px"
+        style={{
+          background: `linear-gradient(90deg, transparent 4%, ${scene.horizonColor}44 24%, ${scene.glowColor}CC 50%, ${scene.horizonColor}44 76%, transparent 96%)`,
+          boxShadow: `0 0 16px ${scene.glowColor}66`,
+        }}
       />
     </div>
   );
