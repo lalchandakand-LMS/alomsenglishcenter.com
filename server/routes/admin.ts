@@ -202,7 +202,10 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       })),
       guardianReports: guardianReports.map((g) => ({
         id: String(g.id),
+        guardianId: String(g.guardian_id || ''),
         guardianEmail: String(g.guardian_email),
+        studentId: String(g.student_id || ''),
+        studentEmail: String(g.student_email || ''),
         studentName: String(g.student_name),
         branchName: String(g.branch_name || ''),
         reportPeriod: String(g.report_period),
