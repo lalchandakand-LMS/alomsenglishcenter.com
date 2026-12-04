@@ -1,6 +1,8 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Award,
   Briefcase,
   Building2,
@@ -88,6 +90,7 @@ export function HomeShowcaseSections({
   lang,
 }: HomeShowcaseSectionsProps) {
   const [resourceTab, setResourceTab] = useState<StudyResourceTab>('IELTS Mock Tests');
+  const [activeTestimonial, setActiveTestimonial] = useState(0);
   const [internalTrialOpen, setInternalTrialOpen] = useState(false);
   const trialModalOpen =
     controlledTrialOpen !== undefined ? controlledTrialOpen : internalTrialOpen;
@@ -167,6 +170,17 @@ export function HomeShowcaseSections({
     ...(settings.admissionBanner || {}),
   };
   const testimonials = settings.testimonials || SEED_SITE_SETTINGS.testimonials!;
+  const visibleTestimonials = testimonials;
+  useEffect(() => {
+    if (visibleTestimonials.length < 2 || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const timer = window.setInterval(() => {
+      setActiveTestimonial((current) => (current + 1) % visibleTestimonials.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [visibleTestimonials.length]);
+  useEffect(() => {
+    if (activeTestimonial >= visibleTestimonials.length) setActiveTestimonial(0);
+  }, [activeTestimonial, visibleTestimonials.length]);
 
   const dynamicCategories = (settings.categories || SEED_SITE_SETTINGS.categories!)
     .filter((c) => c.active)
@@ -707,31 +721,69 @@ export function HomeShowcaseSections({
         </div>
       </section>
 
-      {/* SECTION 9: STUDENT OUTCOMES */}
-      {testimonials.length > 0 && (
-        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 overflow-hidden">
-          <h2 className="text-2xl font-extrabold text-center mb-6">
-            {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {testimonials.slice(0, 4).map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl bg-[#0D1221] border border-white/10 p-5 flex flex-col justify-between"
-              >
-                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                  &ldquo;{lang === 'bn' ? item.quoteBn : item.quoteEn}&rdquo;
+      {/* SECTION 9: STUDENT & GUARDIAN TESTIMONIAL CAROUSEL */}
+      {visibleTestimonials.length > 0 && (
+        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 overflow-hidden">
+          <div className="relative rounded-[2rem] border border-orange-300/20 bg-gradient-to-br from-[#21130D] via-[#101827] to-[#10131E] p-6 sm:p-10 shadow-2xl overflow-hidden">
+            <div className="absolute -top-24 -right-16 w-64 h-64 rounded-full bg-orange-500/15 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-7">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-400/10 px-3 py-1 text-[11px] font-bold tracking-wide text-orange-200">
+                  <Award className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'সাফল্যের গল্প' : 'SUCCESS STORIES'}
+                </span>
+                <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold text-white">
+                  {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
+                </h2>
+                <p className="mt-2 text-xs sm:text-sm text-slate-300">
+                  {lang === 'bn' ? 'আমাদের শিক্ষার্থী ও অভিভাবকদের অভিজ্ঞতা শুনুন' : 'Hear directly from our learners and their families'}
                 </p>
-                <div className="mt-4 pt-3 border-t border-white/10">
-                  <p className="text-xs font-bold text-white">
-                    {lang === 'bn' ? item.nameBn : item.nameEn}
-                  </p>
-                  <p className="text-[11px] text-emerald-400">
-                    {lang === 'bn' ? item.roleBn : item.roleEn}
-                  </p>
-                </div>
               </div>
-            ))}
+              {visibleTestimonials.length > 1 && (
+                <div className="flex items-center gap-2 self-end">
+                  <button type="button" aria-label="Previous testimonial" onClick={() => setActiveTestimonial((activeTestimonial - 1 + visibleTestimonials.length) % visibleTestimonials.length)} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button type="button" aria-label="Next testimonial" onClick={() => setActiveTestimonial((activeTestimonial + 1) % visibleTestimonials.length)} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
+            </div>
+            {visibleTestimonials[activeTestimonial] && (() => {
+              const item = visibleTestimonials[activeTestimonial];
+              return (
+                <div key={item.id} className="relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
+                    {item.imageUrl && isSafeImageSrc(item.imageUrl) ? (
+                      <img src={resolveCdnImageUrl(item.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? item.nameBn : item.nameEn} loading="lazy" referrerPolicy="no-referrer" className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-orange-300/50 shadow-lg shrink-0" />
+                    ) : (
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-300 text-white text-3xl font-black flex items-center justify-center border-2 border-orange-200/40 shrink-0">
+                        {(lang === 'bn' ? item.nameBn : item.nameEn).trim().charAt(0) || 'A'}
+                      </div>
+                    )}
+                    <div className="min-w-0 text-center sm:text-left">
+                      <div className="text-4xl leading-none font-serif text-orange-300">“</div>
+                      <p className="mt-1 text-base sm:text-lg leading-relaxed text-white">
+                        {lang === 'bn' ? item.quoteBn : item.quoteEn}
+                      </p>
+                      <div className="mt-5 pt-4 border-t border-white/10">
+                        <p className="text-base font-extrabold text-white">{lang === 'bn' ? item.nameBn : item.nameEn}</p>
+                        <p className="mt-1 text-xs font-semibold text-orange-300">{lang === 'bn' ? item.roleBn : item.roleEn}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            {visibleTestimonials.length > 1 && (
+              <div className="relative z-10 mt-6 flex justify-center items-center gap-2" aria-label="Choose testimonial">
+                {visibleTestimonials.map((item, index) => (
+                  <button key={item.id} type="button" aria-label={`Show testimonial ${index + 1}`} aria-current={index === activeTestimonial ? 'true' : undefined} onClick={() => setActiveTestimonial(index)} className={`h-2.5 rounded-full transition-all ${index === activeTestimonial ? 'w-8 bg-orange-400' : 'w-2.5 bg-white/30 hover:bg-white/60'}`} />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
