@@ -401,6 +401,27 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
   }
 });
 
+adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
+    const sessionDate = String(body.sessionDate || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+      res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
+      return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ id: string }>('SELECT id FROM attendance WHERE id = ?', [req.params.attendanceId]);
+    if (!existing) {
+      res.status(404).json({ error: 'Attendance record not found.' });
+      return;
+    }
+    await db.run('UPDATE attendance SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+    res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update attendance.' });
+  }
+});
+
 adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const { paymentId } = req.params;
