@@ -3,7 +3,7 @@ import { Copy, Image as ImageIcon, RefreshCw, Trash2, UploadCloud } from 'lucide
 import { apiClient } from '../lib/apiClient';
 import type { MediaAssetItem } from '../types/lms';
 
-const folders = ['carousel', 'banners', 'courses', 'teachers', 'blog', 'general'];
+const folders = ['carousel', 'banners', 'courses', 'books', 'teachers', 'testimonials', 'live-classes', 'certificates', 'landing-pages', 'blog', 'site-branding', 'general'];
 
 export function AdminMediaLibraryTab() {
   const inputRef = useRef<HTMLInputElement | null>(null);

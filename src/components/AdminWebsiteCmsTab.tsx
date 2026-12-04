@@ -20,7 +20,6 @@ import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   CampusItem,
   CarouselAnimationType,
-  CategoryDefinition,
   HeroSliderItem,
   NavigationMenuItem,
   AppView,
@@ -475,7 +474,7 @@ export function AdminWebsiteCmsTab({
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
-              { id: 'catalog_faculty', label: 'Categories, Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
+              { id: 'catalog_faculty', label: 'Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
               { id: 'landing_pages', label: 'Landing Pages', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'navigation', label: 'Navigation Menus', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
@@ -1555,165 +1554,6 @@ export function AdminWebsiteCmsTab({
       {/* SUBTAB 4: CATEGORIES, FACULTY & FAQ */}
       {cmsTab === 'catalog_faculty' && (
         <div className="space-y-6 text-xs">
-          {/* Course Categories CRUD */}
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Course Categories</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextCat: CategoryDefinition = {
-                    id: `cat-${Date.now()}`,
-                    slug: 'New Category',
-                    nameBn: 'নতুন ক্যাটাগরি',
-                    nameEn: 'New Category',
-                    badge: 'NEW',
-                    icon: 'BookOpen',
-                    colorFrom: '#1CAB55',
-                    colorTo: '#059669',
-                    active: true,
-                    order: (draft.categories || []).length + 1,
-                  };
-                  setDraft({ ...draft, categories: [...(draft.categories || []), nextCat] });
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Category</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {[...(draft.categories || [])]
-                .sort((a, b) => (a.order || 0) - (b.order || 0))
-                .map((cat) => {
-                  const isDropTarget = dragOverKey === `categories:${cat.id}` && dragState?.id !== cat.id;
-                  return (
-                <div
-                  key={cat.id}
-                  onDragOver={(e) => {
-                    if (dragState?.list !== 'categories') return;
-                    e.preventDefault();
-                    if (dragOverKey !== `categories:${cat.id}`) {
-                      setDragOverKey(`categories:${cat.id}`);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    if (dragState?.list !== 'categories') return;
-                    e.preventDefault();
-                    handleDropReorder('categories', cat.id);
-                  }}
-                  className={`rounded-xl border p-3.5 space-y-2 transition-all ${subPanelCls} ${
-                    isDropTarget ? 'ring-2 ring-emerald-400' : ''
-                  }`}
-                >
-                  <div
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = 'move';
-                      setDragState({ list: 'categories', id: cat.id });
-                    }}
-                    onDragEnd={() => {
-                      setDragState(null);
-                      setDragOverKey(null);
-                    }}
-                    title="Drag to reorder category"
-                    className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
-                  >
-                    <span className="font-bold inline-flex items-center gap-1.5">
-                      <GripVertical className={`w-3.5 h-3.5 ${mutedText}`} />
-                      <span>{cat.nameEn || cat.slug}</span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <label className="inline-flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={cat.active !== false}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              categories: (draft.categories || []).map((x) =>
-                                x.id === cat.id ? { ...x, active: e.target.checked } : x
-                              ),
-                            })
-                          }
-                          className="accent-orange-500"
-                        />
-                        <span>Active</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraft({
-                            ...draft,
-                            categories: (draft.categories || []).filter((x) => x.id !== cat.id),
-                          })
-                        }
-                        className="text-rose-400 hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      value={cat.slug}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          categories: (draft.categories || []).map((x) =>
-                            x.id === cat.id ? { ...x, slug: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Category Slug"
-                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
-                    />
-                    <input
-                      value={cat.badge}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          categories: (draft.categories || []).map((x) =>
-                            x.id === cat.id ? { ...x, badge: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Badge (e.g. IELTS)"
-                      className={`h-8 px-2.5 rounded border ${inputCls}`}
-                    />
-                    <input
-                      value={cat.nameEn}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          categories: (draft.categories || []).map((x) =>
-                            x.id === cat.id ? { ...x, nameEn: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Name EN"
-                      className={`h-8 px-2.5 rounded border ${inputCls}`}
-                    />
-                    <input
-                      value={cat.nameBn}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          categories: (draft.categories || []).map((x) =>
-                            x.id === cat.id ? { ...x, nameBn: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Name BN"
-                      className={`h-8 px-2.5 rounded border ${inputCls}`}
-                    />
-                  </div>
-                </div>
-                  );
-                })}
-            </div>
-          </div>
-
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3>
