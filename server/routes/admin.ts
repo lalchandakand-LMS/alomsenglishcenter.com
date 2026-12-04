@@ -423,6 +423,35 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res)
   }
 });
 
+adminRouter.patch('/payments/:paymentId/note', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const note = String((req.body as { note?: string }).note || '').trim();
+    if (note.length > 1000) {
+      res.status(400).json({ error: 'Payment note must be 1000 characters or fewer.' });
+      return;
+    }
+    const db = getDb();
+    const payment = await db.get<{ id: string; tx_id: string }>(
+      'SELECT id, tx_id FROM payment_transactions WHERE id = ?',
+      [req.params.paymentId]
+    );
+    if (!payment) {
+      res.status(404).json({ error: 'Payment transaction not found.' });
+      return;
+    }
+    await db.run('UPDATE payment_transactions SET verification_note = ? WHERE id = ?', [note, payment.id]);
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+        'payment_note_updated', `Updated admin note for payment ${payment.tx_id}`, now]
+    );
+    res.json({ id: payment.id, note });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update payment note.' });
+  }
+});
+
 adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const { paymentId } = req.params;
@@ -983,6 +1012,36 @@ adminRouter.delete('/branch-managers/:id', requireAdminPin, async (req, res) => 
     res.json({ deleted: req.params.id });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete branch manager.' });
+  }
+});
+
+adminRouter.put('/certificates/:certId', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as { studentName?: string; courseTitle?: string; issuedAtLabel?: string };
+    const studentName = String(body.studentName || '').trim();
+    const courseTitle = String(body.courseTitle || '').trim();
+    const issuedAtLabel = String(body.issuedAtLabel || '').trim();
+    if (!studentName || studentName.length > 191 || !courseTitle || courseTitle.length > 255 ||
+        !issuedAtLabel || issuedAtLabel.length > 120) {
+      res.status(400).json({ error: 'Student name, course title and issue date are required and must fit their field limits.' });
+      return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ id: string }>(
+      'SELECT id FROM certificates WHERE cert_id = ?',
+      [req.params.certId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    await db.run(
+      'UPDATE certificates SET student_name = ?, course_title = ?, issued_at_label = ? WHERE cert_id = ?',
+      [studentName, courseTitle, issuedAtLabel, req.params.certId]
+    );
+    res.json({ certId: req.params.certId, studentName, courseTitle, issuedAtLabel });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update certificate.' });
   }
 });
 
