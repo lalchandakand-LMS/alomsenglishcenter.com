@@ -566,12 +566,8 @@ function AdminOperationsPanels({
   const [couponExpires, setCouponExpires] = useState('');
 
   // Branch Manager Form
-  const [bmForm, setBmForm] = useState({
-    name: '',
-    email: '',
-    branchName: 'Uttara Campus',
-    city: 'Dhaka',
-    phone: '',
+  const [bmForm, setBmForm] = useState<{ id?: string; name: string; email: string; branchName: string; city: string; phone: string }>({
+    name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '',
   });
 
   // Guardian Report Form
@@ -1805,6 +1801,8 @@ function AdminOperationsPanels({
                   <p className="font-bold">{bm.name} · {bm.branchName}</p>
                   <p className={`text-[11px] ${mutedText}`}>{bm.email} · {bm.phone}</p>
                 </div>
+                <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setBmForm({ id: bm.id, name: bm.name, email: bm.email, branchName: bm.branchName, city: bm.city || 'Dhaka', phone: bm.phone || '' })} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button
                   type="button"
                   onClick={async () => {
@@ -1820,6 +1818,7 @@ function AdminOperationsPanels({
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                </div>
               </div>
             ))}
           </div>
