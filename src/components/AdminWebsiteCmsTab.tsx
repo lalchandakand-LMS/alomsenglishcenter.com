@@ -513,6 +513,7 @@ export function AdminWebsiteCmsTab({
             <p className={`text-xs ${mutedText}`}>Turn homepage sections on or off without deleting their content. Hidden sections can be enabled again at any time.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
+                ['learning-path', 'Learning Path / Course Categories'],
                 ['branches', 'Offline Branches & Programs'],
                 ['catalog', 'Course Catalog'],
                 ['online', 'Online Learning Benefits'],
@@ -565,7 +566,7 @@ export function AdminWebsiteCmsTab({
             </div>
             {(() => {
               const sectionItems = [
-                ['branches', 'Offline Branches & Programs'], ['catalog', 'Course Catalog'],
+                ['learning-path', 'Learning Path / Course Categories'], ['branches', 'Offline Branches & Programs'], ['catalog', 'Course Catalog'],
                 ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
