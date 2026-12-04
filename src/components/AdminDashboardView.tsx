@@ -557,6 +557,7 @@ function AdminOperationsPanels({
   }, [lessonCourseId, onNotify]);
 
   // Payment Filter
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
   const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
@@ -688,7 +689,7 @@ function AdminOperationsPanels({
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
-          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
           <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
@@ -706,42 +707,52 @@ function AdminOperationsPanels({
     const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <form onSubmit={async (event) => {
+        <form key={editingAssignment?.id || 'new-assignment'} onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
+          const payload = {
+            courseId: String(data.get('courseId') || ''),
+            title: String(data.get('title') || '').trim(),
+            instructions: String(data.get('instructions') || '').trim(),
+            dueDate: String(data.get('dueDate') || '') || undefined,
+            maxMarks: Number(data.get('maxMarks') || 100),
+          };
           try {
-            await apiClient.createAssignment({
-              courseId: String(data.get('courseId') || ''),
-              title: String(data.get('title') || '').trim(),
-              instructions: String(data.get('instructions') || '').trim(),
-              dueDate: String(data.get('dueDate') || '') || undefined,
-              maxMarks: Number(data.get('maxMarks') || 100),
-            });
-            form.reset();
-            onNotify('Assignment created successfully.');
+            if (editingAssignment) {
+              await apiClient.updateAssignment(editingAssignment.id, payload);
+              setEditingAssignment(null);
+              onNotify('Assignment updated successfully.');
+            } else {
+              await apiClient.createAssignment({
+                ...payload,
+              });
+              form.reset();
+              onNotify('Assignment created successfully.');
+            }
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to create assignment.');
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
-          <div><h2 className="text-sm font-extrabold">Create Assignment</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
           <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="" disabled>Select course</option>
             {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
-          <input name="title" required minLength={3} maxLength={160} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
-          <textarea name="instructions" required minLength={5} rows={4} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <input name="title" required minLength={3} maxLength={160} defaultValue={editingAssignment?.title || ""} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="instructions" required minLength={5} rows={4} defaultValue={editingAssignment?.instructions || ""} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-2 gap-2">
-            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
-            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue="100" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
-          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Assignment</button>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Assignments ({assignments.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>{pendingSubmissions.length} submission(s) awaiting grading.</p></div>
           <div className="space-y-2">
-            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div>)}
+            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div><button type="button" onClick={() => setEditingAssignment(assignment)} className="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">Edit</button></div></div>)}
             {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
           </div>
           <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
