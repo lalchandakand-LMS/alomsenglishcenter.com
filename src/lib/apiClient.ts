@@ -501,6 +501,22 @@ export const apiClient = {
       { method: 'PATCH', body: JSON.stringify({ lessonIds }) }
     ),
 
+  updateLiveClass: (id: string, payload: {
+    title: string;
+    instructorName?: string;
+    track?: string;
+    branchName?: string;
+    scheduledAtLabel?: string;
+    scheduledIso?: string;
+    durationMinutes?: number;
+    seatsTotal?: number;
+    meetingLink: string;
+  }) =>
+    request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
   createLiveClass: (payload: {
     title: string;
     instructorName?: string;
