@@ -264,7 +264,7 @@ export function HeroSection({
         className="relative pt-7 pb-14 sm:pt-10 sm:pb-16 overflow-hidden"
         data-testid="hero-spotlight-section"
       >
-        <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} />
+        <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <SunriseAnimation settings={settings} />
 
