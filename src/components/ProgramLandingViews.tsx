@@ -625,7 +625,7 @@ export function ProgramLandingViews({
   const enrolledMap = new Map(enrollments.map((e) => [e.courseId, e]));
   const activeTeachers = (settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active);
   const activeTestimonials = (settings.testimonials || SEED_SITE_SETTINGS.testimonials || []).filter(
-    (t) => t.quoteBn || t.quoteEn
+    (t) => t.active !== false && (t.quoteBn || t.quoteEn)
   );
 
   // Published Book Store courses are the editable catalogue source.
