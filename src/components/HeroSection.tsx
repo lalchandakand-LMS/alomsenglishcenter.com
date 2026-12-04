@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -92,6 +92,7 @@ export function HeroSection({
 }: HeroSectionProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
   const t = UI_COPY[lang].hero;
 
@@ -268,16 +269,73 @@ export function HeroSection({
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <SunriseAnimation settings={settings} />
 
-          <h1
-            style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
-            className="relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
-          >
-            {headline}
-          </h1>
-
-          <p className="relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
-            {subheadline}
-          </p>
+          {(() => {
+            const typography = {
+              enabled: settings.heroTypographyAnimation?.enabled !== false,
+              headlineEnabled: settings.heroTypographyAnimation?.headlineEnabled !== false,
+              subheadlineEnabled: settings.heroTypographyAnimation?.subheadlineEnabled !== false,
+              durationMs: Math.min(1800, Math.max(120, settings.heroTypographyAnimation?.durationMs ?? 620)),
+              staggerMs: Math.min(120, Math.max(0, settings.heroTypographyAnimation?.staggerMs ?? 24)),
+              riseDistancePx: Math.min(80, Math.max(0, settings.heroTypographyAnimation?.riseDistancePx ?? 22)),
+              headlineColorStart: settings.heroTypographyAnimation?.headlineColorStart ?? '#FFFFFF',
+              headlineColorMiddle: settings.heroTypographyAnimation?.headlineColorMiddle ?? '#FBBF24',
+              headlineColorEnd: settings.heroTypographyAnimation?.headlineColorEnd ?? '#F97316',
+              subheadlineColorStart: settings.heroTypographyAnimation?.subheadlineColorStart ?? '#E0F2FE',
+              subheadlineColorEnd: settings.heroTypographyAnimation?.subheadlineColorEnd ?? '#93C5FD',
+              glowColor: settings.heroTypographyAnimation?.glowColor ?? '#F59E0B',
+              glowIntensity: Math.min(100, Math.max(0, settings.heroTypographyAnimation?.glowIntensity ?? 35)),
+            };
+            const renderLetterRise = (copy: string, active: boolean, className: string, gradient: string, glow: boolean) => {
+              const textStyle = {
+                display: 'inline',
+                backgroundImage: gradient,
+                backgroundClip: 'text',
+                WebkitBackgroundClip: 'text',
+                color: 'transparent',
+                WebkitTextFillColor: 'transparent',
+                textShadow: glow && typography.glowIntensity > 0
+                  ? `0 0 ${Math.round(typography.glowIntensity / 5)}px ${typography.glowColor}`
+                  : 'none',
+              };
+              if (!active || lang !== 'en' || !animationsEnabled || prefersReducedMotion) {
+                return <span className={className} style={textStyle}>{copy}</span>;
+              }
+              return (
+                <span className={className} style={textStyle}>
+                  <span className="sr-only">{copy}</span>
+                  {Array.from(copy).map((character, index) => (
+                    <motion.span
+                      key={`${index}-${character}`}
+                      aria-hidden="true"
+                      initial={{ opacity: 0, y: typography.riseDistancePx }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: typography.durationMs / 1000,
+                        delay: index * typography.staggerMs / 1000,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      style={{ display: 'inline-block', whiteSpace: character === ' ' ? 'pre' : undefined }}
+                    >
+                      {character}
+                    </motion.span>
+                  ))}
+                </span>
+              );
+            };
+            return (
+              <>
+                <h1
+                  style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
+                  className="relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+                >
+                  {renderLetterRise(headline, typography.enabled && typography.headlineEnabled, '', `linear-gradient(100deg, ${typography.headlineColorStart} 0%, ${typography.headlineColorMiddle} 52%, ${typography.headlineColorEnd} 100%)`, true)}
+                </h1>
+                <p className="relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
+                  {renderLetterRise(subheadline, typography.enabled && typography.subheadlineEnabled, '', `linear-gradient(100deg, ${typography.subheadlineColorStart} 0%, ${typography.subheadlineColorEnd} 100%)`, false)}
+                </p>
+              </>
+            );
+          })()}
 
           <div className="relative z-30 mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
             {trackCards.map((track) => {
