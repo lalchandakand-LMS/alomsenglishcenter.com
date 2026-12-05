@@ -48,6 +48,11 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/uploads', express.static(ENV.uploadDir, { maxAge: '7d' }));
 
   app.get('/api/health', async (_req, res) => {
+    // Health responses must never be served from an intermediary cache during
+    // production deployment validation.
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     try {
       const verRow = await db.get<Record<string, unknown>>(
         "SELECT setting_json FROM site_settings WHERE setting_key = 'platform_version'"

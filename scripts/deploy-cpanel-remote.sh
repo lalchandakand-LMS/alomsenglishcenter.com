@@ -91,6 +91,10 @@ RELEASE_VERSION="$(node -p 'require(process.argv[1]).version' "$RELEASE_DIR/pack
   echo "Release ZIP is missing the prebuilt client or server output; refusing promotion" >&2
   exit 1
 }
+grep -q 'courseCatalogReady' "$RELEASE_DIR/dist-server/server/index.js" || {
+  echo "Release server bundle does not expose the required course-catalog readiness health field; refusing promotion" >&2
+  exit 1
+}
 for dependency in express mysql2 dotenv; do
   [ -f "$RELEASE_DIR/node_modules/$dependency/package.json" ] || {
     echo "Release ZIP is missing required runtime dependency: $dependency" >&2
@@ -123,32 +127,56 @@ try {
 NODE
 )
 
-tar -czf "$BACKUP_DIR/$APP_NAME-$STAMP.tar.gz" --exclude="${APP_NAME}/node_modules" -C "$PARENT_DIR" "$APP_NAME"
-APP_MOVED=0
+APP_ARCHIVE="$BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
+tar -czf "$APP_ARCHIVE" --exclude="${APP_NAME}/node_modules" -C "$PARENT_DIR" "$APP_NAME"
+
+# Keep Passenger's configured Application Root directory inode/path stable.
+# Replacing the directory itself can leave cPanel Passenger serving a worker
+# attached to the old directory even after a restart.txt is touched.
+ROLLBACK_NODE_MODULES="$PARENT_DIR/.${APP_NAME}.node_modules.rollback-$STAMP"
+NODE_MODULES_MOVED=0
+APP_PROMOTED=0
 rollback() {
-  echo "Deployment failed; restoring previous application..." >&2
-  if [ "$APP_MOVED" -eq 1 ]; then
-    rm -rf "$APP_PATH"
-    if [ -d "$ROLLBACK_PATH" ]; then mv "$ROLLBACK_PATH" "$APP_PATH"; fi
+  echo "Deployment failed; restoring previous application in the existing Passenger root..." >&2
+  set +e
+  if [ "$APP_PROMOTED" -eq 1 ] && [ -d "$APP_PATH" ] && [ -s "$APP_ARCHIVE" ]; then
+    find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    tar -xzf "$APP_ARCHIVE" --strip-components=1 -C "$APP_PATH"
+  fi
+  if [ "$NODE_MODULES_MOVED" -eq 1 ] && { [ -e "$ROLLBACK_NODE_MODULES" ] || [ -L "$ROLLBACK_NODE_MODULES" ]; }; then
+    rm -rf "$APP_PATH/node_modules"
+    mv "$ROLLBACK_NODE_MODULES" "$APP_PATH/node_modules"
   fi
   if [ -d "$APP_PATH" ]; then
     mkdir -p "$APP_PATH/tmp"
     touch "$APP_PATH/tmp/restart.txt"
+    if command -v passenger-config >/dev/null 2>&1; then
+      passenger-config restart-app "$APP_PATH" || true
+    fi
   fi
+  set -e
 }
 trap 'rollback' ERR
-mv "$APP_PATH" "$ROLLBACK_PATH"
-APP_MOVED=1
-mv "$RELEASE_DIR" "$APP_PATH"
+
+if [ -e "$APP_PATH/node_modules" ] || [ -L "$APP_PATH/node_modules" ]; then
+  mv "$APP_PATH/node_modules" "$ROLLBACK_NODE_MODULES"
+  NODE_MODULES_MOVED=1
+fi
+APP_PROMOTED=1
+find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+cp -a "$RELEASE_DIR/." "$APP_PATH/"
 cd "$APP_PATH"
 mkdir -p tmp
 touch tmp/restart.txt
+if command -v passenger-config >/dev/null 2>&1; then
+  passenger-config restart-app "$APP_PATH"
+fi
 
 HEALTH_OK=0
-HEALTH_URL_CHECK="${HEALTH_URL%/}/api/health"
+HEALTH_URL_CHECK="${HEALTH_URL%/}/api/health?aec_deploy_check=$STAMP"
 HEALTH_FILE="$PARENT_DIR/.aec-health-$STAMP.json"
 for attempt in $(seq 1 18); do
-  HTTP_STATUS="$(curl --connect-timeout 5 --max-time 15 -sS -o "$HEALTH_FILE" -w '%{http_code}' "$HEALTH_URL_CHECK" || true)"
+  HTTP_STATUS="$(curl --connect-timeout 5 --max-time 15 -sS -H 'Cache-Control: no-cache, no-store' -H 'Pragma: no-cache' -o "$HEALTH_FILE" -w '%{http_code}' "$HEALTH_URL_CHECK" || true)"
   if [ "$HTTP_STATUS" = "200" ]; then
     if node -e '
       const fs = require("node:fs");
@@ -208,6 +236,9 @@ while IFS= read -r archive; do
 done < "$ARCHIVE_LIST"
 rm -f "$ARCHIVE_LIST"
 # Keep the previous application available for manual rollback until post-deploy smoke tests are approved.
-echo "Previous application retained for rollback at: $ROLLBACK_PATH"
-echo "Deployment successful. Application backup: $BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
+echo "Previous application files retained for rollback at: $APP_ARCHIVE"
+if [ "$NODE_MODULES_MOVED" -eq 1 ]; then
+  echo "Previous runtime dependencies retained for rollback at: $ROLLBACK_NODE_MODULES"
+fi
+echo "Deployment successful. Application backup: $APP_ARCHIVE"
 echo "Verified database backup retained at: $DB_BACKUP_PATH"
