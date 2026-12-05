@@ -86,11 +86,15 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
       <style>{`
         .aec-category-landing-dark { background:#05070b !important; color:#f8fafc !important; }
         .aec-category-landing-dark [class~="bg-white"],
+        .aec-category-landing-dark [class~="bg-white/95"],
+        .aec-category-landing-dark [class~="bg-white/90"],
         .aec-category-landing-dark [class~="bg-slate-50"],
         .aec-category-landing-dark [class~="bg-slate-100"],
+        .aec-category-landing-dark [class~="bg-slate-200"],
         .aec-category-landing-dark [class*="from-white"],
         .aec-category-landing-dark [class*="bg-[#E8F5FB]"],
-        .aec-category-landing-dark [class*="bg-[#EAF5FB]"] {
+        .aec-category-landing-dark [class*="bg-[#EAF5FB]"],
+        .aec-category-landing-dark [class*="bg-[#FFFBEB]"] {
           background-color:rgba(12,10,14,.92) !important;
           border-color:rgba(255,255,255,.15) !important;
           color:#f8fafc !important;
