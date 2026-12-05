@@ -751,7 +751,7 @@ export function parseInitialAppRoute(
     '/programs/hsc': 'landing-hsc', '/programs/english': 'landing-english',
     '/programs/skills': 'landing-skills', '/free-lessons': 'landing-free', '/store': 'landing-store',
   };
-  const cleanProgramView = cleanProgramRoutes[pathname.replace(/\\/+$/, '') || '/'];
+  const cleanProgramView = cleanProgramRoutes[pathname.replace(/\/+$/, '') || '/'];
   if (cleanProgramView) return { view: cleanProgramView, courseId: null, isSecretAdmin: false };
 
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
