@@ -920,16 +920,15 @@ export function HomeShowcaseSections({
                 </div>
               )}
             </div>
-            <AnimatePresence mode="wait" initial={false} custom={testimonialDirection}>
+            <AnimatePresence mode="wait" initial={false}>
               {visibleTestimonials[activeTestimonial] && (() => {
                 const item = visibleTestimonials[activeTestimonial];
                 return (
                   <motion.div
                     key={item.id}
-                    custom={testimonialDirection}
-                    initial={(direction: number) => ({ opacity: 0, x: direction * 72 })}
+                    initial={{ opacity: 0, x: testimonialDirection * 72 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={(direction: number) => ({ opacity: 0, x: direction * -72 })}
+                    exit={{ opacity: 0, x: testimonialDirection * -72 }}
                     transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
                     className="aec-glass-card relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl"
                   >
