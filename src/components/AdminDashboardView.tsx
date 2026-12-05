@@ -1094,7 +1094,8 @@ function AdminOperationsPanels({
       <div className="space-y-5">
         <form onSubmit={async (event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
+          const form = event.currentTarget;
+          const data = new FormData(form);
           try {
             await apiClient.createCourseBatch({
               courseId: String(data.get('courseId') || ''),
@@ -1102,7 +1103,7 @@ function AdminOperationsPanels({
               startsAt: String(data.get('startsAt') || ''),
               endsAt: String(data.get('endsAt') || ''),
             });
-            event.currentTarget.reset();
+            form.reset();
             onNotify('Course batch created. Assign enrolled students from the Enrollments panel.');
             await onReload();
           } catch (error) {
