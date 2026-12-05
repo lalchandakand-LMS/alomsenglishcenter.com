@@ -1,7 +1,13 @@
 import {
   ArrowRight,
+  Baby,
+  BookOpen,
+  BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
+  Mic,
+  PenLine,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -126,6 +132,17 @@ export function HeroSection({
       ? settings.floatingEnrollBn?.trim() || 'এখন ভর্তি হোন'
       : settings.floatingEnrollEn?.trim() || 'Enroll Now';
   const showBobbingEnroll = settings.floatingEnrollActive !== false;
+
+  // Keep the reference learning-path row to exactly six cards.
+  const savedHeroTracks = settings.heroTracks?.length ? settings.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+  const heroTrackCards = [
+    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#ffb25a', colorTo: '#fe2601', highlighted: true, icon: GraduationCap },
+    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#60A5FA', colorTo: '#1D4ED8', highlighted: true, icon: Mic },
+    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#FB923C', colorTo: '#EA580C', highlighted: true, icon: BookOpen },
+    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', colorFrom: '#38BDF8', colorTo: '#0284C7', icon: PenLine },
+    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', colorFrom: '#4ADE80', colorTo: '#16A34A', icon: Baby },
+    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', colorFrom: '#A855F7', colorTo: '#7E22CE', icon: BriefcaseBusiness },
+  ].map((item) => ({ ...savedHeroTracks.find((saved) => saved.id === item.id), ...item }));
 
 
 
@@ -267,7 +284,41 @@ export function HeroSection({
             );
           })()}
 
-          {/* Category cards are shown once in the catalog below the slider. */}
+          {/* Six requested learning paths sit directly above the promotional slider. */}
+          <div data-testid="hero-category-cards" className="relative z-20 mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 text-left">
+            {heroTrackCards.map((track) => {
+              const TrackIcon = track.icon;
+              const isFeatured = Boolean(track.highlighted);
+              return (
+                <motion.button
+                  key={track.id}
+                  type="button"
+                  onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.05, y: -4 }}
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  className={`aec-hero-track-card ${isFeatured ? 'aec-hero-track-card--featured' : ''}`}
+                  style={{
+                    background: isFeatured
+                      ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, #ffbd01, #fe2601) border-box'
+                      : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.05)) border-box',
+                  }}
+                >
+                  <span className="relative z-10 mb-3 flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${track.colorFrom}, ${track.colorTo})` }}>
+                    <TrackIcon className="h-5 w-5" />
+                  </span>
+                  <span className="relative z-10 block text-[9px] font-black uppercase tracking-[0.16em] text-white/55">{track.badge}</span>
+                  <span className="relative z-10 mt-1 block min-h-[2.6rem] text-sm sm:text-[13px] xl:text-sm font-extrabold leading-snug text-white">
+                    {lang === 'bn' ? track.titleBn : track.titleEn}
+                  </span>
+                  {isFeatured && (
+                    <span className="aec-badge-gentle-bounce relative z-10 mt-3 inline-flex max-w-full rounded-full border border-orange-300/30 bg-gradient-to-r from-amber-400/20 to-red-500/20 px-2 py-1 text-[9px] font-extrabold leading-tight text-amber-100">
+                      {lang === 'bn' ? track.statusTagBn : track.statusTagEn}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             {showBobbingEnroll && (
               <BobbingEnrollButton
@@ -285,10 +336,10 @@ export function HeroSection({
               whileTap={animationsEnabled ? { scale: 0.97 } : undefined}
               onClick={onExploreCourses}
               style={{
-                backgroundColor: primaryAccent,
-                borderColor: `${primaryAccent}88`,
+                backgroundImage: 'linear-gradient(100deg, #149353 0%, #1CAB55 100%)',
+                borderColor: '#1CAB55',
               }}
-              className="px-6 py-3 hover:opacity-95 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-opacity cursor-pointer shadow-lg"
+              className="px-6 py-3 hover:brightness-110 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-all cursor-pointer shadow-[0_8px_28px_rgba(20,147,83,.28)]"
             >
               <span>{exploreCta}</span>
               <ArrowRight className="w-4 h-4" />
@@ -314,7 +365,7 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden xl:flex w-28 2xl:w-36 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
                   >
                     {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
                   </motion.button>
@@ -410,7 +461,7 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden xl:flex w-28 2xl:w-36 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
                   >
                     {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
                   </motion.button>
