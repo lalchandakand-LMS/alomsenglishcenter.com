@@ -397,7 +397,7 @@ export function HeroSection({
                       {(lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn) && (
                         <span
                           style={{ backgroundColor: currentSlide.badgeBgColor || `${primaryAccent}35` }}
-                          className="self-start px-3 py-1 rounded-full text-[11px] font-bold text-emerald-200 border border-emerald-400/40 backdrop-blur-sm"
+                          className="self-auto px-3 py-1 rounded-full text-[11px] font-bold text-emerald-200 border border-emerald-400/40 backdrop-blur-sm"
                         >
                           {lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn}
                         </span>
