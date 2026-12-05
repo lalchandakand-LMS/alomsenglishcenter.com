@@ -250,6 +250,77 @@ export function HomeShowcaseSections({
     >
       <style>{`
         /* AEC existing homepage visual refresh: preserve section order and live CMS data. */
+        /* Shared Glass Surface language for every existing homepage module. */
+        .aec-home-effects .aec-glass-panel {
+          -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+          backdrop-filter: blur(14.5px) saturate(135%);
+        }
+        .aec-home-effects .aec-gradient-heading {
+          background: linear-gradient(90deg,#ef7c7c 0%,#f6bebf 50.5%,#ecd79f 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+        }
+        .aec-home-effects section > div.rounded-3xl,
+        .aec-home-effects section > div.rounded-\\[2rem\\],
+        .aec-home-effects section > div.rounded-\\[48px\\] {
+          border: 1px solid rgba(255,255,255,.12);
+          background-color: rgba(12,10,14,.62);
+          background-image: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 52%,rgba(0,0,0,.18));
+          -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+          backdrop-filter: blur(14.5px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 24px rgba(255,255,255,.08), 0 18px 52px rgba(0,0,0,.32);
+        }
+        .aec-home-effects section .rounded-2xl:not(.aec-program-card):not(.aec-glass-card) {
+          border-color: rgba(255,255,255,.14);
+          background-image: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 54%,rgba(0,0,0,.12));
+          -webkit-backdrop-filter: blur(14.5px) saturate(130%);
+          backdrop-filter: blur(14.5px) saturate(130%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 18px rgba(255,255,255,.045), 0 10px 28px rgba(0,0,0,.25);
+        }
+        .aec-home-effects .aec-glass-card,
+        .aec-home-effects .aec-program-card {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+          backdrop-filter: blur(14.5px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 24px rgba(255,255,255,.10), 0 12px 30px rgba(0,0,0,.28);
+        }
+        .aec-home-effects .aec-glass-sweep::after {
+          content: "";
+          position: absolute;
+          z-index: 0;
+          top: -35%;
+          bottom: -35%;
+          left: -55%;
+          width: 38%;
+          pointer-events: none;
+          background: linear-gradient(90deg,transparent,rgba(255,255,255,.24),transparent);
+          transform: rotate(23.47deg);
+          animation: aec-glass-card-sweep 2.6s linear infinite;
+        }
+        .aec-home-effects .aec-program-card--featured {
+          border: 2px solid transparent;
+          background: linear-gradient(#110606,#110606) padding-box, linear-gradient(180deg,#ffbd01 0%,#fe2601 100%) border-box;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 20px rgba(255,255,255,.08), 0 3px 0 #fe2601, 0 14px 32px rgba(0,0,0,.3);
+        }
+        .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
+          background-color: rgba(17,6,6,.72);
+          border-color: rgba(255,255,255,.20);
+        }
+        .aec-home-effects .aec-glass-card:hover,
+        .aec-home-effects .aec-program-card:hover {
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 24px rgba(255,255,255,.13), 0 18px 38px rgba(0,0,0,.4);
+        }
+        @keyframes aec-glass-card-sweep {
+          0% { transform: translateX(0) rotate(23.47deg); opacity: 0; }
+          12% { opacity: .8; }
+          62% { opacity: .45; }
+          100% { transform: translateX(520%) rotate(23.47deg); opacity: 0; }
+        }
+
         .aec-home-effects { background: #000000 !important; min-height: 100%; position: relative; isolation: isolate; }
         .aec-home-effects > section, .aec-home-effects > footer { position: relative; z-index: 1; }
         .aec-home-effects section h2 {
@@ -311,100 +382,86 @@ export function HomeShowcaseSections({
         }
       `}</style>
       <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
-      {/* SECTION 3: OFFLINE BRANCHES & PROGRAMS */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
+      {/* SECTION 3: OFFLINE CENTRES & PROGRAMMES — existing CMS branches and programme data */}
+      <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="w-full max-w-[1160px] mx-auto px-5 sm:px-6 py-8 sm:py-10">
         <SpotlightSurface
           spotlightColor={centersGlow}
           intensityAlpha={0.22}
           enabled={spotlightEnabled}
           colorfulBorder={colorfulBorderEnabled}
           style={{
-            backgroundColor: centersBg,
-            backgroundImage: `radial-gradient(circle at 88% 82%, ${centersGlow}80, transparent 52%), radial-gradient(circle at 10% 10%, rgba(255,255,255,0.03), transparent 40%)`,
+            backgroundImage: 'radial-gradient(ellipse 80% 55% at 50% 100%, rgba(178,24,24,0.36), rgba(14,7,7,0.96) 72%), #080404',
+            border: '1px solid rgba(255,255,255,0.10)',
+            boxShadow: 'inset 0 0 24px rgba(255,255,255,0.20), 0 24px 70px rgba(0,0,0,0.38)',
           }}
-          className="relative rounded-[48px] border border-rose-400/20 bg-[rgba(25,5,10,0.68)] p-6 sm:p-10 overflow-hidden shadow-2xl backdrop-blur-2xl"
+          className="aec-glass-panel relative overflow-hidden rounded-[34px] sm:rounded-[48px] p-5 py-10 sm:px-10 sm:py-14"
         >
           <CornerSparkles color="emerald" />
-          <div className="relative z-10 text-center max-w-3xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {lang === 'bn' ? copy.centerHeadingBn : copy.centerHeadingEn}
+          <div className="relative z-10 mx-auto max-w-3xl text-center">
+            <h2 className="aec-gradient-heading text-2xl sm:text-[42px] font-bold leading-[1.18] tracking-tight">
+              {lang === 'bn' ? copy.centerHeadingBn : (copy.centerHeadingEn || 'The new joy of learning English in the classroom')}
             </h2>
-            <p className="mt-2 text-xs sm:text-sm text-slate-300">
+            <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
               {lang === 'bn' ? copy.centerSubBn : copy.centerSubEn}
             </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              {campuses.map((camp) => (
+          </div>
+
+          <div className="relative z-10 mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {campuses.slice(0, 5).map((camp, idx) => {
+              const branchName = lang === 'bn' ? camp.nameBn : camp.nameEn;
+              const branchAddress = lang === 'bn' ? camp.addressBn : camp.addressEn;
+              const selected = trialForm.branch === camp.nameEn;
+              return (
                 <button
                   key={camp.id}
                   type="button"
-                  onClick={() => {
-                    setTrialForm((prev) => ({
-                      ...prev,
-                      branch: lang === 'bn' ? camp.nameBn : camp.nameEn,
-                    }));
-                    openTrial();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/10 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  onClick={() => setTrialForm((prev) => ({ ...prev, branch: camp.nameEn }))}
+                  aria-pressed={selected}
+                  className={`aec-glass-card aec-glass-sweep min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
                 >
-                  <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                  <span>{lang === 'bn' ? camp.nameBn : camp.nameEn}</span>
+                  <span className="relative z-10 flex items-center gap-2 text-sm sm:text-base font-bold text-white">
+                    <MapPin className={`h-4 w-4 shrink-0 ${selected ? 'text-[#1CAB55]' : 'text-rose-300'}`} />
+                    <span className="truncate">{branchName}</span>
+                  </span>
+                  <span className="relative z-10 mt-2 block line-clamp-3 text-xs leading-relaxed text-slate-300">{branchAddress}</span>
+                  {selected && <span className="relative z-10 mt-2 inline-flex rounded-full border border-[#1CAB55]/50 bg-[#1CAB55]/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">{lang === 'bn' ? 'নির্বাচিত' : 'SELECTED'}</span>}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="relative z-10 mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-            {offlinePrograms.map((prog, idx) => (
-              <SpotlightSurface
+          <div className="relative z-10 mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            {offlinePrograms.filter((prog) => prog.active !== false).slice(0, 6).map((prog, idx) => (
+              <button
                 key={prog.id}
-                spotlightColor={primaryAccent}
-                intensityAlpha={0.22}
-                enabled={spotlightEnabled}
-                colorfulBorder={colorfulBorderEnabled}
-                className="rounded-2xl bg-[#110C0E]/90 border border-white/10 p-5 flex items-center justify-between gap-4 hover:border-rose-400/40 transition-colors"
+                type="button"
+                onClick={() => {
+                  setTrialForm((prev) => ({ ...prev, track: prog.category }));
+                  openTrial();
+                }}
+                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted || idx < 2 ? 'aec-program-card--featured' : 'border border-white/20'}`}
               >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-white/10 flex items-center justify-center shrink-0">
-                    {idx % 3 === 0 ? (
-                      <Building2 className="w-6 h-6 text-emerald-400" />
-                    ) : idx % 3 === 1 ? (
-                      <GraduationCap className="w-6 h-6 text-amber-400" />
-                    ) : (
-                      <Briefcase className="w-6 h-6 text-rose-400" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                      {prog.category}
-                    </span>
-                    <h3 className="text-sm font-bold text-white leading-snug mt-0.5">
-                      {lang === 'bn' ? prog.titleBn : prog.titleEn}
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {lang === 'bn' ? prog.audienceBn : prog.audienceEn}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={openTrial}
-                  aria-label={lang === 'bn' ? prog.titleBn : prog.titleEn}
-                  className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-[#1CAB55] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </SpotlightSurface>
+                <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3 text-center" style={{ background: ['linear-gradient(135deg,#EF4444,#B91C1C)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#DC2626,#991B1B)','linear-gradient(135deg,#EA580C,#9A3412)','linear-gradient(135deg,#991B1B,#450A0A)','linear-gradient(135deg,#1E293B,#0F172A)'][idx % 6] }}>
+                  {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity" />}
+                  <span className="absolute inset-0 bg-black/10" />
+                  <span className="relative z-10 rounded-full border border-white/20 bg-black/45 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">{prog.category}</span>
+                  <span className="relative z-10 mt-2 text-xs leading-tight text-white/90">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+                </span>
+                <span className="mt-2 line-clamp-1 text-sm font-bold text-white">{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
+                <span className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+              </button>
             ))}
           </div>
 
-          <div className="relative z-10 mt-7 flex justify-center">
-            <BobbingEnrollButton
-              label={lang === 'bn' ? copy.centerCtaBn : copy.centerCtaEn}
+          <div className="relative z-10 mt-8 flex justify-center">
+            <button
+              type="button"
               onClick={openTrial}
-              accentColor={primaryAccent}
-              animated={animationsEnabled}
-              testId="book-free-trial-btn"
-            />
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#149353] px-8 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-950/30 transition-all duration-300 hover:scale-[1.03] hover:bg-[#1CAB55] hover:shadow-[0_12px_32px_rgba(28,171,85,0.32)]"
+            >
+              {lang === 'bn' ? copy.centerCtaBn : (copy.centerCtaEn || 'Join free classes at offline centers')}
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </SpotlightSurface>
       </motion.section>
