@@ -287,50 +287,49 @@ export function HeroSection({
           })()}
 
           {/* Six requested learning paths sit directly above the promotional slider. */}
-          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-8 grid w-full max-w-[1160px] grid-cols-2 gap-4 text-left sm:grid-cols-3 lg:grid-cols-6">
+          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-8 grid w-full max-w-[1160px] grid-cols-2 gap-x-4 gap-y-5 text-center sm:grid-cols-3 lg:grid-cols-6">
             {heroTrackCards.map((track, index) => {
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
-                <motion.button
-                  key={track.id}
-                  type="button"
-                  onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                  whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
-                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-                  initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
-                  className={`aec-hero-track-card ${isFeatured ? 'aec-hero-track-card--featured' : ''}`}
-                  style={{
-                    animationDelay: `${(index + 1) * 70}ms`,
-                    background: isFeatured
-                      ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
-                      : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
-                  }}
-                >
-                  <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
-                    <span className="aec-hero-track-tile-shine" />
-                    <span className="relative z-10 flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-white">{track.badge}</span>
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-white">
-                        <TrackIcon className="h-[14px] w-[14px]" />
+                <div key={track.id} className="relative flex min-w-0 flex-col items-center pt-5 text-center">
+                  <span className="aec-badge-gentle-bounce absolute left-1/2 top-0 z-30 inline-flex max-w-[calc(100%-8px)] -translate-x-1/2 items-center justify-center gap-1 rounded-full border border-[rgba(255,107,52,.45)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-2.5 py-1 text-center text-[10px] font-extrabold leading-tight text-amber-50 shadow-[0_4px_14px_rgba(0,0,0,.35)] sm:text-[11px]">
+                    <Award className="h-3 w-3 shrink-0 text-amber-300" />
+                    <span>{lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}</span>
+                  </span>
+                  <motion.button
+                    type="button"
+                    onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
+                    whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
+                    className={`aec-hero-track-card w-full ${isFeatured ? 'aec-hero-track-card--featured' : ''}`}
+                    style={{
+                      animationDelay: `${(index + 1) * 70}ms`,
+                      background: isFeatured
+                        ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
+                        : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
+                    }}
+                  >
+                    <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
+                      <span className="aec-hero-track-tile-shine" />
+                      <span className="relative z-10 flex w-full items-center justify-center gap-2 text-center">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-white">{track.badge}</span>
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-white">
+                          <TrackIcon className="h-[14px] w-[14px]" />
+                        </span>
+                      </span>
+                      <span className="relative z-10 block text-center text-[24px] font-black leading-none tracking-tight text-white drop-shadow-sm">
+                        {track.code}
                       </span>
                     </span>
-                    <span className="relative z-10 mt-auto block text-[24px] font-black leading-none tracking-tight text-white drop-shadow-sm">
-                      {track.code}
+                    <span className="mt-2 block min-h-[20px] w-full text-center text-[14px] font-semibold leading-tight text-white">
+                      {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
-                  </span>
-                  <span className="mt-2 block min-h-[20px] text-[14px] font-semibold leading-tight text-white">
-                    {lang === 'bn' ? track.titleBn : track.titleEn}
-                  </span>
-                  {isFeatured && (
-                    <span className="aec-badge-gentle-bounce mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[rgba(255,107,52,.35)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-3.5 py-1.5 text-[11px] font-extrabold leading-tight text-amber-50">
-                      <Award className="h-3 w-3 shrink-0 text-amber-300" />
-                      <span>{lang === 'bn' ? track.statusTagBn : track.statusTagEn}</span>
-                    </span>
-                  )}
-                </motion.button>
+                  </motion.button>
+                </div>
               );
             })}
           </div>
