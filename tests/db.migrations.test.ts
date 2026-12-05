@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDatabaseAdapter, runMigrations, type DatabaseAdapter } from '../server/db/adapter.js';
+import { seedDatabase } from '../server/db/seed.js';
 
 test('schema migrations are recorded once and do not replay legacy data updates', async () => {
   const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
@@ -52,6 +53,51 @@ test('schema migrations are recorded once and do not replay legacy data updates'
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
     assert.deepEqual(second, first);
+  } finally {
+    await db.close();
+  }
+});
+
+test('fresh sample seeding installs verified channel lessons once and preserves later Admin edits', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await seedDatabase({ db, includeSampleCatalog: true });
+
+    const course = await db.get<{ title: string; lesson_count: number; thumbnail_url: string }>(
+      'SELECT title, lesson_count, thumbnail_url FROM courses WHERE id = ?',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(course?.title, 'SSC & HSC English Board Preparation');
+    assert.equal(Number(course?.lesson_count), 13);
+    assert.match(course?.thumbnail_url || '', /i\.ytimg\.com\/vi\//);
+
+    const lessons = await db.all<{
+      video_url: string;
+      is_free_preview: number;
+      is_published: number;
+    }>(
+      'SELECT video_url, is_free_preview, is_published FROM lessons WHERE course_id = ? AND is_published = 1',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(lessons.length, 13);
+    assert.ok(lessons.every((lesson) => lesson.video_url.includes('youtube.com/watch?v=')));
+    assert.ok(lessons.every((lesson) => Number(lesson.is_free_preview) === 0));
+
+    const hiddenCourse = await db.get<{ published: number }>(
+      'SELECT published FROM courses WHERE id = ?',
+      ['corporate-business-english']
+    );
+    assert.equal(Number(hiddenCourse?.published), 0);
+
+    await db.run("UPDATE courses SET title = 'Admin custom course title' WHERE id = ?", [
+      'hsc-ssc-english-a-plus',
+    ]);
+    await seedDatabase({ db, includeSampleCatalog: true });
+    const afterReseed = await db.get<{ title: string }>(
+      'SELECT title FROM courses WHERE id = ?',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(afterReseed?.title, 'Admin custom course title');
   } finally {
     await db.close();
   }
