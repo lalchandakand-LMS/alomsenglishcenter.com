@@ -1,6 +1,10 @@
 name: Retain cPanel deployment backups
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/retain-cpanel-backups.yml'
 permissions:
   contents: read
 concurrency:
