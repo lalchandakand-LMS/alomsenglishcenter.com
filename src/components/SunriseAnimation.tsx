@@ -29,7 +29,7 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
       aria-label="Sunrise animation"
       role="img"
       className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-0 mx-auto w-full overflow-visible"
-      style={{ height: 'clamp(250px, 28vw, 320px)' }}
+      style={{ height: 'clamp(280px, 32vw, 360px)' }}
       data-testid="homepage-sunrise-animation"
     >
       <style>{`
@@ -40,14 +40,14 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           }
           72% { opacity: 1; }
           100% {
-            transform: translate(-50%, -24px);
+            transform: translate(-50%, -34px);
             opacity: 1;
           }
         }
         @media (prefers-reduced-motion: reduce) {
           [data-sunrise-motion="${scene.id}"] {
             animation: none !important;
-            transform: translate(-50%, -24px) !important;
+            transform: translate(-50%, -34px) !important;
             opacity: 1 !important;
           }
         }
