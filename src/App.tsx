@@ -526,6 +526,7 @@ export default function App() {
               onEnrollNow={() => setTrialModalOpen(true)}
               onOpenClassBatchModal={() => setClassBatchModalOpen(true)}
               onNavigateLink={handleSlideLinkNavigation}
+              onNavigateCategory={handleNavigateCategory}
               lang={lang}
             />
             <HomeShowcaseSections
