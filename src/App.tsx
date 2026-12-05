@@ -517,7 +517,6 @@ export default function App() {
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
     canonical.href = SEO_SITE_URL + canonicalPath;
-    const legacyRoute = window.location.searchParams;
     if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
       window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
     }
