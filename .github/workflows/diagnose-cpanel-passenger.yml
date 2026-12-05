@@ -45,24 +45,18 @@ jobs:
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
           [[ "$HEALTH_URL" == "https://alomsenglishcenter.com" || "$HEALTH_URL" == "https://alomsenglishcenter.com/" ]] || { echo "Unexpected health URL; refusing remote diagnostic."; exit 1; }
-          HOST_INPUT="$SSH_HOST"
-          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${SSH_HOST#ssh://}"
           HOST_INPUT="${HOST_INPUT#https://}"
           HOST_INPUT="${HOST_INPUT#http://}"
           HOST_INPUT="${HOST_INPUT%%/*}"
           if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
           if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
-            EMBEDDED_PORT="${BASH_REMATCH[2]}"
-            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
-              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
-              exit 1
-            fi
-            SSH_PORT="$EMBEDDED_PORT"
+            [[ "$SSH_PORT" == "${BASH_REMATCH[2]}" ]] || { echo "SSH port mismatch"; exit 1; }
             HOST_INPUT="${BASH_REMATCH[1]}"
           fi
-          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "CPANEL_SSH_HOST must resolve to a hostname or IPv4 address (without path or unsupported characters)."; exit 1; }
-          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "CPANEL_SSH_USER must contain only a cPanel username."; exit 1; }
-          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "CPANEL_SSH_PORT must be a valid TCP port."; exit 1; }
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ]
           [[ "$APP_PATH" == /home/* && "$APP_PATH" != */public_html* ]]
           ssh -i "$HOME/.ssh/cpanel_diagnostics" -p "$SSH_PORT" \\
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes \\
