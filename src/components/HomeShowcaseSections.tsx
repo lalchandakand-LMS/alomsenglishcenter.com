@@ -262,9 +262,7 @@ export function HomeShowcaseSections({
           color: transparent;
           -webkit-text-fill-color: transparent;
         }
-        .aec-home-effects section > div.rounded-3xl,
-        .aec-home-effects section > div.rounded-\\[2rem\\],
-        .aec-home-effects section > div.rounded-\\[48px\\] {
+        .aec-home-effects section > div[class*="rounded-"] {
           border: 1px solid rgba(255,255,255,.12);
           background-color: rgba(12,10,14,.62);
           background-image: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 52%,rgba(0,0,0,.18));
@@ -324,22 +322,17 @@ export function HomeShowcaseSections({
         .aec-home-effects { background: #000000 !important; min-height: 100%; position: relative; isolation: isolate; }
         .aec-home-effects > section, .aec-home-effects > footer { position: relative; z-index: 1; }
         .aec-home-effects section h2 {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
+          display: block;
           max-width: 100%;
-          padding: .34em .82em;
-          border: 1px solid rgba(255,255,255,.16);
-          border-radius: 999px;
-          background-color: rgba(255,255,255,.035);
-          -webkit-backdrop-filter: blur(16px) saturate(145%);
-          backdrop-filter: blur(16px) saturate(145%);
-          box-shadow: inset 0 1px 1px rgba(255,255,255,.16), inset 0 -10px 24px rgba(255,255,255,.025), 0 8px 28px rgba(0,0,0,.28);
-          background-image: linear-gradient(100deg,#fda4af 0%,#fb923c 22%,#facc15 43%,#5eead4 66%,#93c5fd 84%,#c4b5fd 100%);
+          padding: 0;
+          border: 0;
+          border-radius: 0;
+          background: linear-gradient(90deg,#ef7c7c 0%,#f6bebf 50.5%,#ecd79f 100%);
           background-clip: text;
           -webkit-background-clip: text;
           color: transparent;
           -webkit-text-fill-color: transparent;
+          box-shadow: none;
           text-shadow: 0 0 24px rgba(251,146,60,.12);
         }
         .aec-home-effects section .rounded-3xl {
