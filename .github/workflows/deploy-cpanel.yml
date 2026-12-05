@@ -149,7 +149,7 @@ jobs:
       - name: Store encrypted production database backup
         uses: actions/upload-artifact@v4
         with:
-          name: aec-production-db-backup-${{ inputs.ci_run_id }}
+          name: aec-production-db-backup-${{ steps.validate_ci.outputs.ci_run_id }}
           path: release/database-backup/production.sql.gz.gpg
           if-no-files-found: error
           retention-days: 30
@@ -160,7 +160,7 @@ jobs:
           SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
           APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
           HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
-          RUN_ID: ${{ inputs.ci_run_id }}
+          RUN_ID: ${{ steps.validate_ci.outputs.ci_run_id }}
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
