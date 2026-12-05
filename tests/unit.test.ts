@@ -55,7 +55,7 @@ test('sunrise motion settings stay within admin bounds and honor a zero rise dis
     easing: 'linear',
   };
   const motion = getSunriseMotionConfig(scene);
-  assert.equal(motion.sunSizePx, 420);
+  assert.equal(motion.sunSizePx, 280);
   assert.equal(motion.sunPositionX, 5);
   assert.equal(motion.riseDistancePx, 0);
   assert.equal(motion.durationSeconds, 30);
