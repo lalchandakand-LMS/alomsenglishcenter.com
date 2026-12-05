@@ -48,6 +48,20 @@ jobs:
             ls -ld "$APP_PATH" "$APP_PATH/node_modules" "$APP_PATH/dist-server" "$APP_PATH/storage" 2>&1 || true
             if [ -f "$APP_PATH/package.json" ]; then node -p '"packageVersion="+require(process.argv[1]).version' "$APP_PATH/package.json" 2>&1 || true; fi
           fi
+          echo "=== cPanel disk quota and deployment storage ==="
+          PARENT_DIR="$(dirname "$APP_PATH")"
+          APP_NAME="$(basename "$APP_PATH")"
+          df -h "$HOME" "$PARENT_DIR" 2>&1 || true
+          for target in "$APP_PATH" "$HOME/nodevenv/$APP_NAME" "$PARENT_DIR/.aec-deploy-backups"; do
+            if [ -e "$target" ]; then du -sh "$target" 2>&1 || true; fi
+          done
+          for pattern in "$PARENT_DIR/.\${APP_NAME}.rollback-"* "$PARENT_DIR/.aec-stage."*; do
+            if [ -e "$pattern" ]; then du -sh "$pattern" 2>&1 || true; fi
+          done
+          if [ -d "$PARENT_DIR/.aec-deploy-backups" ]; then
+            echo "--- private backup file sizes (names and bytes only) ---"
+            find "$PARENT_DIR/.aec-deploy-backups" -maxdepth 1 -type f -printf '%f %s bytes\n' 2>/dev/null | sort || true
+          fi
           echo "=== Node processes ==="
           ps -u "$USER" -o pid,etime,args 2>/dev/null | grep -E 'Passenger|app\.js|dist-server' | grep -v grep || true
           echo "=== Recent application/server error logs (secrets redacted) ==="
