@@ -79,7 +79,9 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
   carouselSettings: {
     autoplay: true,
     intervalMs: 4800,
-    animationType: 'coverflow',
+    animationType: 'fade',
+    referenceLayoutVersion: 2,
+    transitionDurationMs: 900,
     showArrows: true,
     showDots: true,
   },

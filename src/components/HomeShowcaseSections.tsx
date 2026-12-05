@@ -409,7 +409,9 @@ export function HomeShowcaseSections({
                   <button
                     key={cat.slug}
                     type="button"
-                    onClick={() => onSelectCategory(cat.slug)}
+                    onClick={() => onNavigateCategory
+                      ? onNavigateCategory(cat.slug === 'All' ? 'all' : String(cat.slug))
+                      : onSelectCategory(cat.slug)}
                     style={
                       active
                         ? { backgroundColor: primaryAccent, borderColor: primaryAccent }

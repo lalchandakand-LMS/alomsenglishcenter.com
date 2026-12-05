@@ -254,8 +254,10 @@ export interface CarouselSettings {
   autoplay: boolean;
   intervalMs: number;
   animationType: CarouselAnimationType;
-  /** Explicit Admin choice; legacy settings use the reference Coverflow default. */
+  /** Explicit Admin choice; legacy Coverflow values are normalized to Fade. */
   referenceLayoutVersion?: number;
+  /** Admin-controlled cross-fade / slide transition duration in milliseconds. */
+  transitionDurationMs?: number;
   showArrows: boolean;
   showDots: boolean;
 }

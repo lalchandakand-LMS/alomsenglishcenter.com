@@ -734,7 +734,7 @@ test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG uplo
 test('6. Carousel manager persists desktop + mobile slides and animation config to bootstrap', async () => {
   const carouselRes = await apiJson<{
     heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
-    carouselSettings: { animationType: string; intervalMs: number };
+    carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number };
   }>('/api/admin/carousel', {
     method: 'PUT',
     token: adminToken,
@@ -744,6 +744,8 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
         autoplay: true,
         intervalMs: 6000,
         animationType: 'fade',
+        referenceLayoutVersion: 2,
+        transitionDurationMs: 1200,
         showArrows: true,
         showDots: true,
       },
@@ -769,16 +771,20 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
   assert.equal(carouselRes.status, 200);
   assert.equal(carouselRes.data.carouselSettings.animationType, 'fade');
   assert.equal(carouselRes.data.carouselSettings.intervalMs, 6000);
+  assert.equal(carouselRes.data.carouselSettings.transitionDurationMs, 1200);
+  assert.equal(carouselRes.data.carouselSettings.referenceLayoutVersion, 2);
   assert.equal(carouselRes.data.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 
   const bootRes = await apiJson<{
     settings: {
-      carouselSettings: { animationType: string; intervalMs: number };
+      carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number };
       heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
     };
   }>('/api/bootstrap');
   assert.equal(bootRes.status, 200);
   assert.equal(bootRes.data.settings.carouselSettings.animationType, 'fade');
+  assert.equal(bootRes.data.settings.carouselSettings.transitionDurationMs, 1200);
+  assert.equal(bootRes.data.settings.carouselSettings.referenceLayoutVersion, 2);
   assert.equal(bootRes.data.settings.heroSliders[0].id, 'slide-custom-1');
   assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 });
