@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Award,
   Baby,
   BookOpen,
   BriefcaseBusiness,
@@ -136,12 +137,12 @@ export function HeroSection({
   // Keep the reference learning-path row to exactly six cards.
   const savedHeroTracks = settings.heroTracks?.length ? settings.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
   const heroTrackCards = [
-    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#ffb25a', colorTo: '#fe2601', highlighted: true, icon: GraduationCap },
-    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#60A5FA', colorTo: '#1D4ED8', highlighted: true, icon: Mic },
-    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#FB923C', colorTo: '#EA580C', highlighted: true, icon: BookOpen },
-    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', colorFrom: '#38BDF8', colorTo: '#0284C7', icon: PenLine },
-    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', colorFrom: '#4ADE80', colorTo: '#16A34A', icon: Baby },
-    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', colorFrom: '#A855F7', colorTo: '#7E22CE', icon: BriefcaseBusiness },
+    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', code: 'IELTS 8.0', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#38BDF8', colorTo: '#4F46E5', highlighted: true, icon: GraduationCap },
+    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPOKEN 26', code: 'SPOKEN 26', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#38BDF8', colorTo: '#2563EB', highlighted: true, icon: Mic },
+    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'HSC/SSC 27', code: 'HSC/SSC 27', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#60A5FA', colorTo: '#3B82F6', highlighted: true, icon: BookOpen },
+    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'GRAMMAR PRO', code: 'GRAMMAR', colorFrom: '#FB923C', colorTo: '#EA580C', icon: PenLine },
+    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS 1-5', code: 'KIDS 1-5', colorFrom: '#22C55E', colorTo: '#15803D', icon: Baby },
+    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB/BCS 26', code: 'JOB/BCS 26', colorFrom: '#10B981', colorTo: '#047857', icon: BriefcaseBusiness },
   ].map((item) => ({ ...savedHeroTracks.find((saved) => saved.id === item.id), ...item }));
 
 
@@ -213,6 +214,7 @@ export function HeroSection({
         data-testid="hero-spotlight-section"
       >
         <CosmicStarfieldCanvas variant="hero" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
+        <div className="aec-hero-eclipse-arc" aria-hidden="true" />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center">
           <SunriseAnimation settings={settings} />
 
@@ -285,8 +287,8 @@ export function HeroSection({
           })()}
 
           {/* Six requested learning paths sit directly above the promotional slider. */}
-          <div data-testid="hero-category-cards" className="relative z-20 mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 text-left">
-            {heroTrackCards.map((track) => {
+          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-8 grid w-full max-w-[1160px] grid-cols-2 gap-4 text-left sm:grid-cols-3 lg:grid-cols-6">
+            {heroTrackCards.map((track, index) => {
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
@@ -294,25 +296,38 @@ export function HeroSection({
                   key={track.id}
                   type="button"
                   onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                  whileHover={prefersReducedMotion ? undefined : { scale: 1.05, y: -4 }}
+                  whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
                   whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
                   className={`aec-hero-track-card ${isFeatured ? 'aec-hero-track-card--featured' : ''}`}
                   style={{
+                    animationDelay: `${(index + 1) * 70}ms`,
                     background: isFeatured
-                      ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, #ffbd01, #fe2601) border-box'
-                      : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.05)) border-box',
+                      ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
+                      : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
                   }}
                 >
-                  <span className="relative z-10 mb-3 flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${track.colorFrom}, ${track.colorTo})` }}>
-                    <TrackIcon className="h-5 w-5" />
+                  <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
+                    <span className="aec-hero-track-tile-shine" />
+                    <span className="relative z-10 flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-white">{track.badge}</span>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-white">
+                        <TrackIcon className="h-[14px] w-[14px]" />
+                      </span>
+                    </span>
+                    <span className="relative z-10 mt-auto block text-[24px] font-black leading-none tracking-tight text-white drop-shadow-sm">
+                      {track.code}
+                    </span>
                   </span>
-                  <span className="relative z-10 block text-[9px] font-black uppercase tracking-[0.16em] text-white/55">{track.badge}</span>
-                  <span className="relative z-10 mt-1 block min-h-[2.6rem] text-sm sm:text-[13px] xl:text-sm font-extrabold leading-snug text-white">
+                  <span className="mt-2 block min-h-[20px] text-[14px] font-semibold leading-tight text-white">
                     {lang === 'bn' ? track.titleBn : track.titleEn}
                   </span>
                   {isFeatured && (
-                    <span className="aec-badge-gentle-bounce relative z-10 mt-3 inline-flex max-w-full rounded-full border border-orange-300/30 bg-gradient-to-r from-amber-400/20 to-red-500/20 px-2 py-1 text-[9px] font-extrabold leading-tight text-amber-100">
-                      {lang === 'bn' ? track.statusTagBn : track.statusTagEn}
+                    <span className="aec-badge-gentle-bounce mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[rgba(255,107,52,.35)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-3.5 py-1.5 text-[11px] font-extrabold leading-tight text-amber-50">
+                      <Award className="h-3 w-3 shrink-0 text-amber-300" />
+                      <span>{lang === 'bn' ? track.statusTagBn : track.statusTagEn}</span>
                     </span>
                   )}
                 </motion.button>
