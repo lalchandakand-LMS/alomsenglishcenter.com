@@ -30,7 +30,7 @@ import { apiClient } from '../lib/apiClient';
 import { AnimatedCounter } from './AnimatedCounter';
 import { CourseCard } from './CourseCard';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
-import { CornerSparkles } from './CosmicStarfieldCanvas';
+import { CornerSparkles, CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
 import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
@@ -242,7 +242,7 @@ export function HomeShowcaseSections({
   return (
     <div
       style={{ backgroundColor: pageBg, ...({ '--aec-hover-glow': spotlightColor } as CSSProperties) }}
-      className="aec-home-effects flex flex-col text-white"
+      className="aec-home-effects relative isolate flex flex-col text-white"
       data-aec-motion={animationsEnabled ? 'true' : 'false'}
       data-aec-card-lift={animationsEnabled && theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
       data-aec-card-scale={animationsEnabled && theme.hoverScaleEnabled !== false ? 'true' : 'false'}
@@ -250,7 +250,8 @@ export function HomeShowcaseSections({
     >
       <style>{`
         /* AEC existing homepage visual refresh: preserve section order and live CMS data. */
-        .aec-home-effects { background: #000000 !important; min-height: 100%; }
+        .aec-home-effects { background: #000000 !important; min-height: 100%; position: relative; isolation: isolate; }
+        .aec-home-effects > section, .aec-home-effects > footer { position: relative; z-index: 1; }
         .aec-home-effects section h2 {
           display: inline-flex;
           align-items: center;
@@ -278,9 +279,6 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects section .rounded-2xl {
           border-radius: 22px;
-        }
-        .aec-home-effects section [class*="bg-[#"] {
-          background-color: rgba(8,10,16,.78);
         }
         .aec-home-effects footer { background: #000000 !important; }
         .aec-home-effects[data-aec-motion="true"] section .rounded-2xl,
@@ -312,6 +310,7 @@ export function HomeShowcaseSections({
           .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover { transform: none; }
         }
       `}</style>
+      <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE BRANCHES & PROGRAMS */}
       <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
         <SpotlightSurface
