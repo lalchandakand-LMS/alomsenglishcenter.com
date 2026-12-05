@@ -1,5 +1,4 @@
 import type { SiteSettings, SunriseScene } from '../types/lms';
-import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { getSunriseMotionConfig, selectActiveSunriseScene } from '../utils/sunrise';
 
 interface SunriseAnimationProps {
