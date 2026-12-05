@@ -258,7 +258,30 @@ export function CourseDetailView({
   };
 
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen pb-16">
+    <div className="aec-course-detail-dark min-h-screen pb-16">
+      <style>{`
+        .aec-course-detail-dark { background:#05070b !important; color:#f8fafc !important; }
+        .aec-course-detail-dark [class~="bg-white"],
+        .aec-course-detail-dark [class~="bg-slate-50"],
+        .aec-course-detail-dark [class~="bg-slate-100"],
+        .aec-course-detail-dark [class~="bg-slate-200"],
+        .aec-course-detail-dark [class~="bg-white/95"],
+        .aec-course-detail-dark [class~="bg-white/90"] {
+          background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025) 58%,rgba(0,0,0,.22)),rgba(12,10,14,.82) !important;
+          border-color:rgba(255,255,255,.16) !important;
+          color:#f8fafc !important;
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.24);
+        }
+        .aec-course-detail-dark button.bg-white { background:#1CAB55 !important; color:#fff !important; }
+        .aec-course-detail-dark [class~="text-slate-900"],
+        .aec-course-detail-dark [class~="text-slate-800"],
+        .aec-course-detail-dark [class~="text-slate-700"] { color:#f1f5f9 !important; }
+        .aec-course-detail-dark [class~="text-slate-600"],
+        .aec-course-detail-dark [class~="text-slate-500"] { color:#aab6c7 !important; }
+        .aec-course-detail-dark [class*="border-slate-"] { border-color:rgba(255,255,255,.14) !important; }
+        .aec-course-detail-dark input,.aec-course-detail-dark select,.aec-course-detail-dark textarea { background:#0c1424 !important; color:#f8fafc !important; border-color:rgba(255,255,255,.18) !important; }
+        .aec-course-detail-dark input::placeholder,.aec-course-detail-dark textarea::placeholder { color:#94a3b8 !important; }
+      `}</style>
       <div className="bg-[#0B1221] text-white py-10 border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <button
