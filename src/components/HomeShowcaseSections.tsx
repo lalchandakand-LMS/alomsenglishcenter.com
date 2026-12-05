@@ -575,7 +575,7 @@ export function HomeShowcaseSections({
         <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
           <div
             style={{
-              backgroundImage: `linear-gradient(135deg, ${onlineBg}, #070B12 75%)`,
+              backgroundImage: 'radial-gradient(ellipse at top center, rgba(14, 82, 130, 0.24) 0%, rgba(7, 25, 54, 0.96) 48%, #070B12 100%)',
             }}
             className="p-6 sm:p-10 text-center"
           >
