@@ -35,6 +35,7 @@ interface HeroSectionProps {
   onEnrollNow: () => void;
   onOpenClassBatchModal?: () => void;
   onNavigateLink?: (linkUrl: string) => void;
+  onNavigateCategory?: (categorySlug: string) => void;
   lang: AppLanguage;
 }
 
@@ -88,6 +89,7 @@ export function HeroSection({
   onEnrollNow,
   onOpenClassBatchModal,
   onNavigateLink,
+  onNavigateCategory,
   lang,
 }: HeroSectionProps) {
   const [bannerDismissed, setBannerDismissed] = useState(false);
@@ -372,8 +374,12 @@ export function HeroSection({
                           onOpenClassBatchModal();
                           return;
                         }
-                        onSelectCategory(track.category);
-                        onExploreCourses();
+                        if (onNavigateCategory) {
+                          onNavigateCategory(track.category);
+                        } else {
+                          onSelectCategory(track.category);
+                          onExploreCourses();
+                        }
                       }}
                       className={`${
                         animationsEnabled && heroLightSweepEnabled ? 'aec-light-sweep' : ''
