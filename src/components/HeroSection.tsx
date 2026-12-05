@@ -92,6 +92,11 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
+  const slideContentPosition = currentSlide?.contentPosition || 'bottom-left';
+  const slideTextAlignment = slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'right' : 'left';
+  const slideOverlayOpacity = Math.min(0.9, Math.max(0.15, (currentSlide?.overlayOpacity ?? 58) / 100));
+  const slideTitleSize = currentSlide?.titleScale === 'large' ? 'text-xl sm:text-3xl lg:text-[34px]' : currentSlide?.titleScale === 'small' ? 'text-base sm:text-xl lg:text-[22px]' : 'text-lg sm:text-2xl lg:text-[26px]';
+  const slideImagePosition = currentSlide?.imagePosition === 'top' ? 'center top' : currentSlide?.imagePosition === 'bottom' ? 'center bottom' : 'center center';
   const previousSlide = activeSliders.length > 1 ? activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length] : undefined;
   const nextSlide = activeSliders.length > 1 ? activeSliders[(slideIdx + 1) % activeSliders.length] : undefined;
   const sliderImageFit = carouselCfg.imageFit === 'cover' ? 'cover' : 'contain';
@@ -369,6 +374,7 @@ export function HeroSection({
                             ? 'hidden md:block'
                             : 'block'
                         } w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        style={{ objectPosition: slideImagePosition }}
                       />
                     )}
                     {/* Mobile-Optimized Image when provided */}
@@ -378,34 +384,36 @@ export function HeroSection({
                         alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
                         referrerPolicy="no-referrer"
                         className={`md:hidden w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        style={{ objectPosition: slideImagePosition }}
                       />
                     )}
 
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/20"
+                      className="absolute inset-0"
+                      style={{ background: `linear-gradient(to top, rgba(0,0,0,${slideOverlayOpacity}) 0%, rgba(0,0,0,${slideOverlayOpacity * 0.62}) 58%, rgba(0,0,0,0.08) 100%)` }}
                     />
-                    <div className="absolute inset-0 p-5 sm:p-8 flex flex-col justify-end text-left">
+                    <div className="absolute inset-0 p-5 sm:p-8 flex flex-col" style={{ justifyContent: slideContentPosition === 'center' ? 'center' : 'flex-end', alignItems: slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'flex-end' : 'flex-start', textAlign: slideTextAlignment }}>
                       {(lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn) && (
                         <span
-                          style={{ backgroundColor: `${primaryAccent}35` }}
+                          style={{ backgroundColor: currentSlide.badgeBgColor || `${primaryAccent}35` }}
                           className="self-start px-3 py-1 rounded-full text-[11px] font-bold text-emerald-200 border border-emerald-400/40 backdrop-blur-sm"
                         >
                           {lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn}
                         </span>
                       )}
-                      <h2 className="mt-2.5 text-lg sm:text-2xl lg:text-[26px] font-extrabold text-white leading-snug max-w-2xl">
+                      <h2 className={`mt-2.5 ${slideTitleSize} font-extrabold leading-snug max-w-2xl`} style={{ color: currentSlide.titleColor || '#FFFFFF' }}>
                         {lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
                       </h2>
-                      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-                        <p className="text-xs sm:text-sm text-slate-200 line-clamp-2 max-w-xl">
+                      <div className="mt-2 flex flex-wrap items-end gap-3" style={{ justifyContent: slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'flex-end' : 'space-between' }}>
+                        <p className="text-xs sm:text-sm line-clamp-2 max-w-xl" style={{ color: currentSlide.subtitleColor || '#E2E8F0' }}>
                           {lang === 'bn' ? currentSlide.subtitleBn : currentSlide.subtitleEn}
                         </p>
                         <button
                           type="button"
                           onClick={() => handleSlideCta(currentSlide)}
-                          style={{ backgroundColor: primaryAccent }}
-                          className="px-4 py-2 rounded-xl text-white text-xs font-extrabold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer shadow-lg shrink-0"
+                          style={{ backgroundColor: currentSlide.ctaBgColor || primaryAccent, color: currentSlide.ctaTextColor || '#FFFFFF' }}
+                          className="px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 hover:opacity-95 cursor-pointer shadow-lg shrink-0"
                         >
                           <span>{lang === 'bn' ? currentSlide.ctaBn : currentSlide.ctaEn}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
