@@ -341,7 +341,7 @@ export function HeroSection({
           })()}
 
           <div className="relative z-30 mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
-            {trackCards.map((track) => {
+            {trackCards.map((track, index) => {
               const title = lang === 'bn' ? track.titleBn : track.titleEn;
               const statusTag = lang === 'bn' ? track.statusTagBn : track.statusTagEn;
               const tileFrom = normalizeHexColor(track.colorFrom, '#38BDF8');
@@ -350,9 +350,11 @@ export function HeroSection({
               return (
                 <motion.div
                   key={track.id}
-                  initial={false}
-                  whileHover={animationsEnabled ? { y: -4, scale: 1.02 } : undefined}
-                  transition={{ duration: 0.14 }}
+                  initial={animationsEnabled && !prefersReducedMotion ? { opacity: 0, y: 18, scale: 0.94 } : false}
+                  animate={animationsEnabled && !prefersReducedMotion ? { opacity: 1, y: 0, scale: 1 } : undefined}
+                  whileHover={animationsEnabled && !prefersReducedMotion ? { y: -6, scale: 1.035 } : undefined}
+                  whileTap={animationsEnabled && !prefersReducedMotion ? { scale: 0.97 } : undefined}
+                  transition={{ type: 'spring', stiffness: 260, damping: 20, delay: Math.min(index * 0.045, 0.36) }}
                   className="flex flex-col items-center"
                 >
                   <SpotlightSurface
