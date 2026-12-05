@@ -73,7 +73,7 @@ export function CourseCard({
         intensityAlpha={0.3}
         enabled={spotlightEnabled}
         colorfulBorder={colorfulBorderEnabled}
-        className="aec-course-card group relative flex h-full flex-col overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(145deg,rgba(19,34,45,.92),rgba(8,10,18,.94))] p-0 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_50px_rgba(0,0,0,.42)] backdrop-blur-2xl transition-all duration-500 hover:border-amber-300/55 hover:shadow-[0_0_0_1px_rgba(251,191,36,.2),0_22px_60px_rgba(251,100,50,.12)]"
+        className="aec-course-card aec-glass-card group relative flex h-full flex-col overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(145deg,rgba(19,34,45,.92),rgba(8,10,18,.94))] p-0 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_50px_rgba(0,0,0,.42)] backdrop-blur-2xl transition-all duration-500 hover:border-amber-300/55 hover:shadow-[0_0_0_1px_rgba(251,191,36,.2),0_22px_60px_rgba(251,100,50,.12)]"
       >
         <div className="aec-course-art relative aspect-[16/9] overflow-hidden rounded-t-[34px] bg-[#101827]">
           {showImage ? (
