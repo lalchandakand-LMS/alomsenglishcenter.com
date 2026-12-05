@@ -136,6 +136,54 @@ tar -czf "$APP_ARCHIVE" --exclude="${APP_NAME}/node_modules" -C "$PARENT_DIR" "$
 ROLLBACK_NODE_MODULES="$PARENT_DIR/.${APP_NAME}.node_modules.rollback-$STAMP"
 NODE_MODULES_MOVED=0
 APP_PROMOTED=0
+
+# cPanel Passenger can retain Node workers whose cwd points to a rollback
+# directory that has since been removed. restart.txt alone did not evict those
+# workers on this host. Terminate only this cPanel user's Passenger Node workers
+# attached to this exact app root or this app's deleted rollback directories.
+restart_passenger_workers() {
+  local uid_now proc pid owner comm exe cwd attempt remaining
+  local pids=()
+  uid_now="$(id -u)"
+  for proc in /proc/[0-9]*; do
+    [ -r "$proc/comm" ] || continue
+    pid="${proc##*/}"
+    owner="$(stat -c %u "$proc" 2>/dev/null || true)"
+    [ "$owner" = "$uid_now" ] || continue
+    comm="$(cat "$proc/comm" 2>/dev/null || true)"
+    case "$comm" in lsnode:*) ;; *) continue ;; esac
+    exe="$(readlink "$proc/exe" 2>/dev/null || true)"
+    [ "$(basename "$exe")" = node ] || continue
+    cwd="$(readlink "$proc/cwd" 2>/dev/null || true)"
+    case "$cwd" in
+      "$APP_PATH"|"$PARENT_DIR/.$APP_NAME.rollback-"*' (deleted)')
+        echo "Restarting Passenger worker pid=$pid for this app."
+        pids+=("$pid")
+        ;;
+    esac
+  done
+  for pid in "${pids[@]}"; do
+    kill -TERM "$pid" 2>/dev/null || true
+  done
+  for attempt in $(seq 1 10); do
+    remaining=0
+    for pid in "${pids[@]}"; do
+      if kill -0 "$pid" 2>/dev/null; then remaining=1; fi
+    done
+    [ "$remaining" -eq 0 ] && break
+    sleep 1
+  done
+  for pid in "${pids[@]}"; do
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "Passenger worker $pid did not exit; refusing to continue." >&2
+      return 1
+    fi
+  done
+  mkdir -p "$APP_PATH/tmp"
+  touch "$APP_PATH/tmp/restart.txt"
+  echo "Passenger restart marker refreshed; terminated ${#pids[@]} app worker(s)."
+}
+
 rollback() {
   echo "Deployment failed; restoring previous application in the existing Passenger root..." >&2
   set +e
@@ -149,10 +197,10 @@ rollback() {
   fi
   if [ -d "$APP_PATH" ]; then
     mkdir -p "$APP_PATH/tmp"
-    touch "$APP_PATH/tmp/restart.txt"
     if command -v passenger-config >/dev/null 2>&1; then
       passenger-config restart-app "$APP_PATH" || true
     fi
+    restart_passenger_workers || true
   fi
   set -e
 }
@@ -167,10 +215,10 @@ find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
 cp -a "$RELEASE_DIR/." "$APP_PATH/"
 cd "$APP_PATH"
 mkdir -p tmp
-touch tmp/restart.txt
 if command -v passenger-config >/dev/null 2>&1; then
   passenger-config restart-app "$APP_PATH"
 fi
+restart_passenger_workers
 
 HEALTH_OK=0
 HEALTH_URL_CHECK="${HEALTH_URL%/}/api/health?aec_deploy_check=$STAMP"
