@@ -119,8 +119,28 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
       app.use(vite.middlewares);
     } else if (fs.existsSync(distDir)) {
+      // Always revalidate the app shell and PWA update scripts. Hashed build
+      // assets remain versioned by Vite; these stable URLs must not be pinned
+      // by browser or intermediary caches between deployments.
+      app.use((req, res, next) => {
+        if (
+          req.path === '/' ||
+          req.path === '/index.html' ||
+          req.path === '/registerSW.js' ||
+          req.path === '/sw.js' ||
+          req.path === '/manifest.webmanifest'
+        ) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+        next();
+      });
       app.use(express.static(distDir, { index: false }));
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
