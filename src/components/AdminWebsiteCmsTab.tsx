@@ -533,11 +533,11 @@ export function AdminWebsiteCmsTab({
                 ['admission', 'Admission Banner & PWA Install'],
                 ['footer', 'Website Footer'],
               ] as const).map(([key, label]) => {
-                const visibilityOverridesActive = draft.homeSectionVisibilityVersion === 2;
+                const visibilityEdited = draft.homeSectionVisibilityEdited?.includes(key) === true;
                 const visible = key === 'learning-path'
-                  ? visibilityOverridesActive && draft.homeSectionVisibility?.[key] === true
-                  : key === 'catalog' && !visibilityOverridesActive
-                    ? true
+                  ? visibilityEdited && draft.homeSectionVisibility?.[key] === true
+                  : key === 'catalog'
+                    ? !visibilityEdited || draft.homeSectionVisibility?.[key] !== false
                     : draft.homeSectionVisibility?.[key] !== false;
                 return (
                   <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${subPanelCls}`}>
@@ -550,7 +550,7 @@ export function AdminWebsiteCmsTab({
                         onChange={(e) => setDraft((prev) => ({
                           ...prev,
                           homeSectionVisibility: { ...(prev.homeSectionVisibility || {}), [key]: e.target.checked },
-                          homeSectionVisibilityVersion: 2,
+                          homeSectionVisibilityEdited: Array.from(new Set([...(prev.homeSectionVisibilityEdited || []), key])),
                         }))}
                         className="w-4 h-4 accent-orange-500"
                       />
