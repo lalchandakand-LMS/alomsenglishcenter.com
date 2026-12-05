@@ -193,8 +193,8 @@ export function ClassroomPlayerView({
   }, [examTimerRunning, examSecondsLeft]);
 
   const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
-  const hasActiveEnrollment = Boolean(enrollment && enrollment.status !== 'suspended');
-  const canAccessLesson = hasActiveEnrollment || isAdmin || Boolean(activeLesson?.isFreePreview);
+  const hasActiveEnrollment = enrollment?.status === 'active';
+  const canAccessLesson = hasActiveEnrollment || isAdmin;
 
   const videoEmbed = extractEmbedVideoUrl(activeLesson?.videoUrl);
   const completedSet = new Set(localCompleted);
@@ -867,7 +867,7 @@ export function ClassroomPlayerView({
                 {lessons.map((lesson) => {
                   const isSelected = lesson.id === activeLesson?.id;
                   const isDone = completedSet.has(lesson.id);
-                  const locked = !hasActiveEnrollment && !isAdmin && !lesson.isFreePreview;
+                  const locked = !hasActiveEnrollment && !isAdmin;
                   return (
                     <button
                       key={lesson.id}
@@ -903,7 +903,6 @@ export function ClassroomPlayerView({
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
                           {lesson.type} · {lesson.durationLabel || '10m'}
-                          {lesson.isFreePreview && !hasActiveEnrollment ? ' · Free Preview' : ''}
                         </p>
                       </div>
                     </button>
