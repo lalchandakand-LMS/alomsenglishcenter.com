@@ -60,8 +60,21 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           // ignore
         }
       }
+      const catalogRow = await db.get<{ setting_json: string }>(
+        "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+      );
+      let courseCatalogReady = false;
+      if (catalogRow?.setting_json) {
+        try {
+          const catalogMeta = JSON.parse(String(catalogRow.setting_json)) as { catalogRevision?: string };
+          courseCatalogReady = catalogMeta.catalogRevision === 'real-channel-catalog-v1';
+        } catch {
+          courseCatalogReady = false;
+        }
+      }
       res.json({
         ok: true,
+        courseCatalogReady,
         platform: "Alom's English Center LMS",
         // Preserve the persisted version for UI compatibility while exposing the
         // actual running package version for deployment health checks.
