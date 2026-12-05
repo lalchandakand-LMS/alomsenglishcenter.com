@@ -489,6 +489,7 @@ export const apiClient = {
     courseId: string,
     payload: {
       title: string;
+      batchId?: string | null;
       moduleTitle?: string;
       durationMinutes?: number;
       videoUrl?: string;
@@ -509,6 +510,7 @@ export const apiClient = {
     lessonId: string,
     payload: {
       title?: string;
+      batchId?: string | null;
       moduleTitle?: string;
       durationMinutes?: number;
       videoUrl?: string;
