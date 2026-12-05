@@ -123,6 +123,95 @@
   }
 }
 
+
+@property --aec-hero-card-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes aec-hero-card-sweep {
+  from { transform: translate3d(-240px, 0, 0) rotate(23.47deg); }
+  to { transform: translate3d(440px, 0, 0) rotate(23.47deg); }
+}
+@keyframes aec-hero-card-border-rotate {
+  to { --aec-hero-card-angle: 360deg; }
+}
+@keyframes aec-badge-gentle-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.aec-hero-track-card {
+  --aec-hero-card-angle: 0deg;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 166px;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 32px;
+  padding: 14px;
+  text-align: left;
+  color: #fff;
+  backdrop-filter: blur(14.5px);
+  -webkit-backdrop-filter: blur(14.5px);
+  box-shadow: inset 0 0 24px rgba(255,255,255,.12), 0 12px 30px rgba(0,0,0,.28);
+  transition: transform .3s ease, box-shadow .3s ease, filter .3s ease;
+  cursor: pointer;
+}
+.aec-hero-track-card::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -55%;
+  left: 0;
+  width: 46%;
+  height: 210%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.34), transparent);
+  transform: translate3d(-240px, 0, 0) rotate(23.47deg);
+  animation: aec-hero-card-sweep 2.6s linear 0s infinite;
+}
+.aec-hero-track-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--aec-hero-card-angle), rgba(255,255,255,.08), rgba(255,255,255,.7), rgba(255,255,255,.12), rgba(255,255,255,.08));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.aec-hero-track-card:hover::before {
+  opacity: 1;
+  animation: aec-hero-card-border-rotate 3s linear infinite;
+}
+.aec-hero-track-card:hover {
+  box-shadow: inset 0 0 24px rgba(255,255,255,.16), 0 18px 38px rgba(0,0,0,.42), 0 0 24px rgba(255,178,90,.14);
+  filter: brightness(1.08);
+}
+.aec-hero-track-card--featured {
+  box-shadow: inset 0 0 24px rgba(255,255,255,.12), 0 3px 0 #fe2601, 0 12px 30px rgba(0,0,0,.3);
+}
+.aec-badge-gentle-bounce {
+  animation: aec-badge-gentle-bounce 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card,
+  .aec-hero-track-card::before,
+  .aec-hero-track-card::after,
+  .aec-badge-gentle-bounce {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 .aec-starfield {
   background-color: #06070b;
 }
