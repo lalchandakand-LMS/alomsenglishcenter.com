@@ -64,10 +64,10 @@ jobs:
           set -u
           DOMAIN_HTACCESS="$HOME/public_html/.htaccess"
           echo "=== Configured and resolved application root ==="
-          printf 'Configured APP_PATH=%s\\n' "$APP_PATH"
+          printf 'Configured APP_PATH=%s\n' "$APP_PATH"
           if [ -e "$APP_PATH" ]; then
             APP_REAL="$(realpath "$APP_PATH")"
-            printf 'Resolved APP_PATH=%s\\n' "$APP_REAL"
+            printf 'Resolved APP_PATH=%s\n' "$APP_REAL"
             stat -c 'App directory inode=%i modified=%y' "$APP_PATH"
             for f in app.js package.json .env dist-server/server/index.js tmp/restart.txt; do
               if [ -e "$APP_PATH/$f" ]; then
@@ -99,11 +99,11 @@ jobs:
           else
             echo "$DOMAIN_HTACCESS | absent"
           fi
-          printf 'PassengerAppRoot=%s\\nPassengerBaseURI=%s\\nPassengerStartupFile=%s\\nPassengerNodejs=%s\\n' "${APP_ROOT_DIRECTIVE:-NOT_FOUND}" "${BASE_URI_DIRECTIVE:-NOT_FOUND}" "${STARTUP_DIRECTIVE:-NOT_FOUND}" "${NODE_BIN:-NOT_FOUND}"
+          printf 'PassengerAppRoot=%s\nPassengerBaseURI=%s\nPassengerStartupFile=%s\nPassengerNodejs=%s\n' "${APP_ROOT_DIRECTIVE:-NOT_FOUND}" "${BASE_URI_DIRECTIVE:-NOT_FOUND}" "${STARTUP_DIRECTIVE:-NOT_FOUND}" "${NODE_BIN:-NOT_FOUND}"
           if [ -n "$APP_ROOT_DIRECTIVE" ]; then
             if [ -d "$APP_ROOT_DIRECTIVE" ]; then
               PASSENGER_ROOT_REAL="$(realpath "$APP_ROOT_DIRECTIVE")"
-              printf 'Resolved PassengerAppRoot=%s\\n' "$PASSENGER_ROOT_REAL"
+              printf 'Resolved PassengerAppRoot=%s\n' "$PASSENGER_ROOT_REAL"
               if [ -n "$APP_REAL" ] && [ "$PASSENGER_ROOT_REAL" = "$APP_REAL" ]; then echo "APP_ROOT_MATCH=YES"; else echo "APP_ROOT_MATCH=NO"; fi
             else
               echo "PassengerAppRoot directory does not exist"
@@ -116,7 +116,7 @@ jobs:
           echo "=== Passenger-configured Node executable ==="
           if [ -n "$NODE_BIN" ]; then
             if [ -x "$NODE_BIN" ]; then
-              printf 'Node executable realpath=%s\\n' "$(realpath "$NODE_BIN")"
+              printf 'Node executable realpath=%s\n' "$(realpath "$NODE_BIN")"
               stat -c 'Node binary bytes=%s modified=%y' "$NODE_BIN"
               "$NODE_BIN" --version 2>&1 || true
               "$NODE_BIN" -p '"node executable="+process.execPath+"; ABI="+process.versions.modules' 2>&1 || true
@@ -143,7 +143,7 @@ jobs:
                 pid="${proc##*/}"
                 exe="$(readlink "$proc/exe" 2>/dev/null || true)"
                 cwd="$(readlink "$proc/cwd" 2>/dev/null || true)"
-                printf 'pid=%s comm=%s exe=%s cwd=%s\\n' "$pid" "$comm" "${exe:-unavailable}" "${cwd:-unavailable}"
+                printf 'pid=%s comm=%s exe=%s cwd=%s\n' "$pid" "$comm" "${exe:-unavailable}" "${cwd:-unavailable}"
                 ;;
             esac
           done
@@ -153,7 +153,7 @@ jobs:
           command -v passenger-status 2>/dev/null || echo "passenger-status not on interactive PATH"
 
           echo "=== Live public health response (cache-busted) ==="
-          curl --connect-timeout 5 --max-time 15 -sS -i \\
-            -H 'Cache-Control: no-cache, no-store' \\
+          curl --connect-timeout 5 --max-time 15 -sS -i \
+            -H 'Cache-Control: no-cache, no-store' \
             "${HEALTH_URL%/}/api/health?aec_readonly_diagnostic=$(date +%s)" | head -50 || true
           REMOTE
