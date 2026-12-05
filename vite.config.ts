@@ -70,6 +70,11 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // New releases take control immediately and remove obsolete precache
+          // entries instead of leaving older app shells in long-lived tabs.
+          clientsClaim: true,
+          skipWaiting: true,
+          cleanupOutdatedCaches: true,
           navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         },
