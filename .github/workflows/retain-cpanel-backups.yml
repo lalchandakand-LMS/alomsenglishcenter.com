@@ -21,8 +21,8 @@ jobs:
           set -euo pipefail
           test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS"
           install -d -m 700 "$HOME/.ssh"
-          printf '%s\\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
-          printf '%s\\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/cpanel_deploy" "$HOME/.ssh/known_hosts"
       - name: Verify and prune only old application archives
         env:
@@ -68,7 +68,7 @@ jobs:
           echo "Before cleanup:"
           du -sh "$BACKUP_DIR"
           df -h "$HOME" || true
-          mapfile -t ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\\n' | sort -r)
+          mapfile -t ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\n' | sort -r)
           kept=0
           removed=0
           for name in "${ARCHIVES[@]}"; do
