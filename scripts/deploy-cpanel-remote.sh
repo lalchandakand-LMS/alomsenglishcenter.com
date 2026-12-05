@@ -185,6 +185,25 @@ for attempt in $(seq 1 18); do
 done
 [ "$HEALTH_OK" -eq 1 ] || { echo "Production health check failed after 18 attempts: $HEALTH_URL_CHECK" >&2; false; }
 trap - ERR
+# Keep the ten newest verified application archives. Database backups and
+# rollback directories are deliberately retained untouched by this policy.
+mapfile -t APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%f\\n' | sort -r)
+KEPT_APP_ARCHIVES=0
+for archive in "${APP_ARCHIVES[@]}"; do
+  archive_path="$BACKUP_DIR/$archive"
+  case "$archive_path" in "$BACKUP_DIR"/"$APP_NAME"-*.tar.gz) ;; *) echo "Unexpected backup path; skipping retention cleanup." >&2; break;; esac
+  if gzip -t "$archive_path" 2>/dev/null; then
+    if [ "$KEPT_APP_ARCHIVES" -lt 10 ]; then
+      KEPT_APP_ARCHIVES=$((KEPT_APP_ARCHIVES + 1))
+    else
+      rm -- "$archive_path"
+      echo "Pruned older application backup: $archive"
+    fi
+  else
+    rm -- "$archive_path"
+    echo "Removed incomplete application backup: $archive"
+  fi
+done
 # Keep the previous application available for manual rollback until post-deploy smoke tests are approved.
 echo "Previous application retained for rollback at: $ROLLBACK_PATH"
 echo "Deployment successful. Application backup: $BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
