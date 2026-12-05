@@ -17,7 +17,7 @@ export function getSunriseMotionConfig(scene: SunriseScene): SunriseMotionConfig
     Math.max(min, Math.min(max, Number.isFinite(value) ? value : fallback));
 
   return {
-    sunSizePx: clamp(Math.round(clamp(scene.sunSize, 24, 300, 118) * 1.55), 120, 420, 183),
+    sunSizePx: clamp(Math.round(clamp(scene.sunSize, 24, 300, 118) * 1.55), 120, 280, 183),
     riseDistancePx: clamp(Math.round(scene.sunRiseDistance), 0, 500, 130),
     durationSeconds: clamp(scene.durationSeconds, 1, 30, 12),
     delaySeconds: clamp(scene.delaySeconds, 0, 10, 0),
