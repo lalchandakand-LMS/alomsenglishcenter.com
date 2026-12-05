@@ -66,7 +66,8 @@ export function HeroSection({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
-  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
+  // Public homepage must stay dark even when an old saved theme contains a light page color.
+  const pageBg = '#000000';
   const animationsEnabled = theme.animationsEnabled !== false;
 
   const activeSliders: HeroSliderItem[] = (
