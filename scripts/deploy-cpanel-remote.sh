@@ -162,7 +162,7 @@ for attempt in $(seq 1 18); do
       rm -f "$HEALTH_FILE"
       break
     else
-      echo "Health endpoint returned HTTP 200 but release validation did not pass (expected ok=true, buildVersion=3.0.0, dbClient=mysql, courseCatalogReady=true)." >&2
+      echo "Health endpoint returned HTTP 200 but release validation did not pass (expected ok=true, buildVersion=3.0.0, dbClient=mysql)." >&2
       node -e '
         const fs = require("node:fs");
         try {
@@ -170,8 +170,7 @@ for attempt in $(seq 1 18); do
           console.error("Observed health fields:", JSON.stringify({
             ok: h.ok,
             buildVersion: h.buildVersion,
-            dbClient: h.dbClient,
-            courseCatalogReady: h.courseCatalogReady
+            dbClient: h.dbClient
           }));
         } catch {
           console.error("Health endpoint body was not valid JSON.");

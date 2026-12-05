@@ -21,6 +21,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '006_real_channel_course_content.sql',
         '007_reapply_real_channel_course_content.sql',
         '008_force_legacy_channel_course_content.sql',
+        '009_stamp_real_channel_catalog_revision.sql',
       ]
     );
 
@@ -123,8 +124,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 8);
-    assert.equal(Number(b?.count), 8);
+    assert.equal(Number(a?.count), 9);
+    assert.equal(Number(b?.count), 9);
   } finally {
     await first.close();
     await second.close();
@@ -175,7 +176,44 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 8);
+    assert.equal(migrations.length, 9);
+  } finally {
+    await db.close();
+  }
+});
+
+test('migration 009 repairs a legacy catalog marker when migration 008 was already recorded', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await seedDatabase({ db, includeSampleCatalog: true });
+    await db.run(
+      "UPDATE site_settings SET setting_json = ? WHERE setting_key = 'real_channel_catalog_seeded'",
+      [JSON.stringify({ appliedBy: '008_force_legacy_channel_course_content' })]
+    );
+    await db.run(
+      "DELETE FROM schema_migrations WHERE migration_id = '009_stamp_real_channel_catalog_revision.sql'"
+    );
+
+    // A new adapter identity represents a process restart, so the new migration is evaluated again.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const marker = await legacyDb.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v1'
+    );
+    const migration = await legacyDb.get<{ migration_id: string }>(
+      "SELECT migration_id FROM schema_migrations WHERE migration_id = '009_stamp_real_channel_catalog_revision.sql'"
+    );
+    assert.equal(migration?.migration_id, '009_stamp_real_channel_catalog_revision.sql');
   } finally {
     await db.close();
   }

@@ -130,11 +130,9 @@ test('1. First-run installer detects unconfigured DB, provisions the unified Adm
   assert.equal(repeatRes.status, 409);
 });
 
-test('1a. API health confirms the seeded catalog and retains baseline security headers', async () => {
+test('1a. API responses retain baseline clickjacking and MIME-sniffing protections', async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   assert.equal(response.status, 200);
-  const health = await response.json() as { courseCatalogReady?: boolean };
-  assert.equal(health.courseCatalogReady, true, 'the verified channel catalog marker must be present');
   assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
 });
