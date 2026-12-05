@@ -746,6 +746,13 @@ export function parseInitialAppRoute(
   if (/^\/teachers\/?$/i.test(pathname)) {
     return { view: 'landing-teachers', courseId: null, isSecretAdmin: false };
   }
+  const cleanProgramRoutes: Record<string, AppView> = {
+    '/programs/class-5-8': 'landing-class', '/programs/ssc': 'landing-ssc',
+    '/programs/hsc': 'landing-hsc', '/programs/english': 'landing-english',
+    '/programs/skills': 'landing-skills', '/free-lessons': 'landing-free', '/store': 'landing-store',
+  };
+  const cleanProgramView = cleanProgramRoutes[pathname.replace(/\\/+$/, '') || '/'];
+  if (cleanProgramView) return { view: cleanProgramView, courseId: null, isSecretAdmin: false };
 
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const viewParam = params.get('view');
