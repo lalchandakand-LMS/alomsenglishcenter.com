@@ -188,7 +188,7 @@ trap - ERR
 # Keep the ten newest verified application archives. Database backups and
 # rollback directories are deliberately retained untouched by this policy.
 ARCHIVE_LIST="$(mktemp "$BACKUP_DIR/.aec-retention-list.XXXXXX")"
-find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%f\\n' | sort -r > "$ARCHIVE_LIST"
+find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%f\n' | sort -r > "$ARCHIVE_LIST"
 KEPT_APP_ARCHIVES=0
 while IFS= read -r archive; do
   [ -n "$archive" ] || continue
