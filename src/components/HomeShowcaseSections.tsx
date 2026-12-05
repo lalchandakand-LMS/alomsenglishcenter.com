@@ -479,6 +479,20 @@ export function HomeShowcaseSections({
                 colorfulBorder={colorfulBorderEnabled}
                 className="rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
               >
+                <div
+                  aria-hidden="true"
+                  className={`relative mb-1 flex h-28 items-center justify-center overflow-hidden rounded-xl border border-white/10 ${idx % 3 === 0 ? 'bg-gradient-to-br from-sky-500/20 via-blue-950 to-[#0b111d]' : idx % 3 === 1 ? 'bg-gradient-to-br from-violet-500/20 via-indigo-950 to-[#0b111d]' : 'bg-gradient-to-br from-emerald-500/20 via-teal-950 to-[#0b111d]'}`}
+                >
+                  <span className="absolute -right-5 -top-10 h-36 w-36 rounded-full border border-white/10" />
+                  <span className="absolute -bottom-14 -left-5 h-32 w-32 rounded-full border border-white/10" />
+                  <span className="absolute inset-x-8 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+                  <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-[0_12px_36px_rgba(0,0,0,0.32)] backdrop-blur-md">
+                    {idx % 3 === 0 ? <Radio className="h-8 w-8" /> : idx % 3 === 1 ? <PlayCircle className="h-8 w-8" /> : <Award className="h-8 w-8" />}
+                  </span>
+                  <span className="absolute bottom-3 right-3 rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/80 backdrop-blur">
+                    {feat.metricBadge}
+                  </span>
+                </div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <span className="inline-block px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">
