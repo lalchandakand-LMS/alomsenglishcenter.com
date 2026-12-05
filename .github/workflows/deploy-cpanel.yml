@@ -1,4 +1,5 @@
 name: Deploy LMS to cPanel
+# Deliberate workflow-file pushes may initiate a release; exact-SHA CI, backup, rollback and live health gates remain mandatory.
 on:
   workflow_dispatch:
     inputs:
