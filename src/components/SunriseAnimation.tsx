@@ -1,6 +1,5 @@
 import type { SiteSettings, SunriseScene } from '../types/lms';
-import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
-import { getSunriseMotionConfig } from '../utils/sunrise';
+import { getSunriseMotionConfig, selectActiveSunriseScene } from '../utils/sunrise';
 
 interface SunriseAnimationProps {
   settings: SiteSettings;
@@ -11,11 +10,7 @@ interface SunriseAnimationProps {
  * The scene is layered behind hero copy and above the starfield background.
  */
 export function SunriseAnimation({ settings }: SunriseAnimationProps) {
-  const scenes = settings.sunriseScenes ?? [];
-  const scene =
-    scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
-    scenes.find((item) => item.active) ||
-    SEED_SITE_SETTINGS.sunriseScenes?.find((item) => item.active);
+  const scene = selectActiveSunriseScene(settings.sunriseScenes, settings.activeSunriseSceneId);
 
   if (!scene) return null;
 
@@ -114,11 +109,5 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
 }
 
 export function getActiveSunriseScene(settings: SiteSettings): SunriseScene | undefined {
-  const scenes = settings.sunriseScenes?.length
-    ? settings.sunriseScenes
-    : SEED_SITE_SETTINGS.sunriseScenes ?? [];
-  return (
-    scenes.find((item) => item.id === settings.activeSunriseSceneId && item.active) ||
-    scenes.find((item) => item.active)
-  );
+  return selectActiveSunriseScene(settings.sunriseScenes, settings.activeSunriseSceneId);
 }

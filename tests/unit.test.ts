@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadOrCreateLocalSecret } from '../server/config/env.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getSunriseMotionConfig } from '../src/utils/sunrise.js';
+import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/sunrise.js';
 import {
   calculateCourseProgress,
   calculateDiscountedPrice,
@@ -33,6 +33,36 @@ test('parseInitialAppRoute restores admin workspace after browser refresh', () =
   assert.equal(parseInitialAppRoute('?view=live-classes', '/').view, 'live-classes');
   assert.equal(parseInitialAppRoute('?view=landing-teachers', '/').view, 'landing-teachers');
   assert.equal(parseInitialAppRoute('', '/teachers').view, 'landing-teachers');
+});
+
+test('Admin can disable all homepage sunrise scenes without the seed scene reappearing', () => {
+  const activeScene: SunriseScene = {
+    id: 'custom-sunrise',
+    name: 'Custom sunrise',
+    active: true,
+    sunSize: 118,
+    sunPositionX: 50,
+    sunRiseDistance: 150,
+    durationSeconds: 7,
+    delaySeconds: 0,
+    repeatMode: 'once',
+    glowIntensity: 72,
+    glowColor: '#FDBA4D',
+    skyTopColor: '#071A2B',
+    skyBottomColor: '#8A3B2A',
+    horizonColor: '#111827',
+    horizonHeight: 22,
+    easing: 'ease-out',
+  };
+
+  assert.equal(selectActiveSunriseScene(undefined)?.id, 'sunrise-default');
+  assert.equal(selectActiveSunriseScene([]), undefined);
+  assert.equal(selectActiveSunriseScene([{ ...activeScene, active: false }]), undefined);
+  assert.equal(selectActiveSunriseScene([activeScene], activeScene.id), activeScene);
+  assert.equal(
+    selectActiveSunriseScene([{ ...activeScene, id: 'inactive', active: false }, activeScene], 'inactive'),
+    activeScene
+  );
 });
 
 test('sunrise motion settings stay within admin bounds and honor a zero rise distance', () => {

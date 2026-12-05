@@ -1,4 +1,5 @@
 import type { SunriseScene } from '../types/lms';
+import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 
 export interface SunriseMotionConfig {
   sunSizePx: number;
@@ -26,4 +27,20 @@ export function getSunriseMotionConfig(scene: SunriseScene): SunriseMotionConfig
     horizonHeight: clamp(scene.horizonHeight, 5, 70, 22),
     easing: (['ease-out', 'ease-in-out', 'linear'] as const).includes(scene.easing) ? scene.easing : 'ease-in-out',
   };
+}
+
+
+/**
+ * Resolve the homepage sunrise scene. An omitted setting uses the bundled default,
+ * while an explicitly empty or fully disabled list means the Admin turned it off.
+ */
+export function selectActiveSunriseScene(
+  scenes?: SunriseScene[],
+  activeSceneId?: string
+): SunriseScene | undefined {
+  const availableScenes = scenes ?? SEED_SITE_SETTINGS.sunriseScenes ?? [];
+  return (
+    availableScenes.find((scene) => scene.id === activeSceneId && scene.active) ||
+    availableScenes.find((scene) => scene.active)
+  );
 }
