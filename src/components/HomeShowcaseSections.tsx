@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -96,6 +96,7 @@ export function HomeShowcaseSections({
   const prefersReducedMotion = useReducedMotion();
   const [resourceTab, setResourceTab] = useState<StudyResourceTab>('IELTS Mock Tests');
   const [activeTestimonial, setActiveTestimonial] = useState(0);
+  const [testimonialDirection, setTestimonialDirection] = useState(1);
   const [internalTrialOpen, setInternalTrialOpen] = useState(false);
   const trialModalOpen =
     controlledTrialOpen !== undefined ? controlledTrialOpen : internalTrialOpen;
@@ -189,6 +190,7 @@ export function HomeShowcaseSections({
   useEffect(() => {
     if (visibleTestimonials.length < 2 || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const timer = window.setInterval(() => {
+      setTestimonialDirection(1);
       setActiveTestimonial((current) => (current + 1) % visibleTestimonials.length);
     }, 5500);
     return () => window.clearInterval(timer);
@@ -270,6 +272,20 @@ export function HomeShowcaseSections({
           backdrop-filter: blur(8px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 24px rgba(255,255,255,.08), 0 18px 52px rgba(0,0,0,.32);
         }
+        /* Keep every homepage content surface dark, including legacy light utility classes. */
+        .aec-home-effects section [class~="bg-white"]:not(button),
+        .aec-home-effects section [class~="bg-slate-50"],
+        .aec-home-effects section [class~="bg-gray-50"],
+        .aec-home-effects section [class~="bg-slate-100"] {
+          background-color: rgba(12,10,14,.94) !important;
+          border-color: rgba(255,255,255,.14) !important;
+          color: #f8fafc !important;
+        }
+        .aec-home-effects section [class~="text-slate-900"],
+        .aec-home-effects section [class~="text-gray-900"],
+        .aec-home-effects section [class~="text-slate-800"] { color: #f1f5f9 !important; }
+        .aec-home-effects section [class~="text-slate-600"],
+        .aec-home-effects section [class~="text-slate-500"] { color: #aab6c7 !important; }
         .aec-home-effects .aec-glass-card {
           position: relative;
           isolation: isolate;
@@ -895,45 +911,55 @@ export function HomeShowcaseSections({
               </div>
               {visibleTestimonials.length > 1 && (
                 <div className="flex items-center gap-2 self-end">
-                  <button type="button" aria-label="Previous testimonial" onClick={() => setActiveTestimonial((activeTestimonial - 1 + visibleTestimonials.length) % visibleTestimonials.length)} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
+                  <button type="button" aria-label="Previous testimonial" onClick={() => { setTestimonialDirection(-1); setActiveTestimonial((activeTestimonial - 1 + visibleTestimonials.length) % visibleTestimonials.length); }} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <button type="button" aria-label="Next testimonial" onClick={() => setActiveTestimonial((activeTestimonial + 1) % visibleTestimonials.length)} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
+                  <button type="button" aria-label="Next testimonial" onClick={() => { setTestimonialDirection(1); setActiveTestimonial((activeTestimonial + 1) % visibleTestimonials.length); }} className="w-10 h-10 rounded-full border border-white/15 bg-white/5 hover:bg-orange-500 text-white flex items-center justify-center transition-colors">
                     <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
               )}
             </div>
-            {visibleTestimonials[activeTestimonial] && (() => {
-              const item = visibleTestimonials[activeTestimonial];
-              return (
-                <div key={item.id} className="aec-glass-card relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl">
-                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
-                    {item.imageUrl && isSafeImageSrc(item.imageUrl) ? (
-                      <img src={resolveCdnImageUrl(item.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? item.nameBn : item.nameEn} loading="lazy" referrerPolicy="no-referrer" className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-orange-300/50 shadow-lg shrink-0" />
-                    ) : (
-                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-300 text-white text-3xl font-black flex items-center justify-center border-2 border-orange-200/40 shrink-0">
-                        {(lang === 'bn' ? item.nameBn : item.nameEn).trim().charAt(0) || 'A'}
-                      </div>
-                    )}
-                    <div className="min-w-0 text-center sm:text-left">
-                      <div className="text-4xl leading-none font-serif text-orange-300">“</div>
-                      <p className="mt-1 text-base sm:text-lg leading-relaxed text-white">
-                        {lang === 'bn' ? item.quoteBn : item.quoteEn}
-                      </p>
-                      <div className="mt-5 pt-4 border-t border-white/10">
-                        <p className="text-base font-extrabold text-white">{lang === 'bn' ? item.nameBn : item.nameEn}</p>
-                        <p className="mt-1 text-xs font-semibold text-orange-300">{lang === 'bn' ? item.roleBn : item.roleEn}</p>
+            <AnimatePresence mode="wait" initial={false} custom={testimonialDirection}>
+              {visibleTestimonials[activeTestimonial] && (() => {
+                const item = visibleTestimonials[activeTestimonial];
+                return (
+                  <motion.div
+                    key={item.id}
+                    custom={testimonialDirection}
+                    initial={(direction: number) => ({ opacity: 0, x: direction * 72 })}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={(direction: number) => ({ opacity: 0, x: direction * -72 })}
+                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                    className="aec-glass-card relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl"
+                  >
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
+                      {item.imageUrl && isSafeImageSrc(item.imageUrl) ? (
+                        <img src={resolveCdnImageUrl(item.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? item.nameBn : item.nameEn} loading="lazy" referrerPolicy="no-referrer" className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-orange-300/50 shadow-lg shrink-0" />
+                      ) : (
+                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-300 text-white text-3xl font-black flex items-center justify-center border-2 border-orange-200/40 shrink-0">
+                          {(lang === 'bn' ? item.nameBn : item.nameEn).trim().charAt(0) || 'A'}
+                        </div>
+                      )}
+                      <div className="min-w-0 text-center sm:text-left">
+                        <div className="text-4xl leading-none font-serif text-orange-300">“</div>
+                        <p className="mt-1 text-base sm:text-lg leading-relaxed text-white">
+                          {lang === 'bn' ? item.quoteBn : item.quoteEn}
+                        </p>
+                        <div className="mt-5 pt-4 border-t border-white/10">
+                          <p className="text-base font-extrabold text-white">{lang === 'bn' ? item.nameBn : item.nameEn}</p>
+                          <p className="mt-1 text-xs font-semibold text-orange-300">{lang === 'bn' ? item.roleBn : item.roleEn}</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })()}
+                  </motion.div>
+                );
+              })()}
+            </AnimatePresence>
             {visibleTestimonials.length > 1 && (
               <div className="relative z-10 mt-6 flex justify-center items-center gap-2" aria-label="Choose testimonial">
                 {visibleTestimonials.map((item, index) => (
-                  <button key={item.id} type="button" aria-label={`Show testimonial ${index + 1}`} aria-current={index === activeTestimonial ? 'true' : undefined} onClick={() => setActiveTestimonial(index)} className={`h-2.5 rounded-full transition-all ${index === activeTestimonial ? 'w-8 bg-orange-400' : 'w-2.5 bg-white/30 hover:bg-white/60'}`} />
+                  <button key={item.id} type="button" aria-label={`Show testimonial ${index + 1}`} aria-current={index === activeTestimonial ? 'true' : undefined} onClick={() => { setTestimonialDirection(index > activeTestimonial ? 1 : -1); setActiveTestimonial(index); }} className={`h-2.5 rounded-full transition-all ${index === activeTestimonial ? 'w-8 bg-orange-400' : 'w-2.5 bg-white/30 hover:bg-white/60'}`} />
                 ))}
               </div>
             )}
