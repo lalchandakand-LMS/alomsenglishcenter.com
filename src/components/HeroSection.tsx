@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Mic,
   PenLine,
-  X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -47,7 +46,6 @@ export function HeroSection({
   onNavigateCategory,
   lang,
 }: HeroSectionProps) {
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
   const prefersReducedMotion = useReducedMotion();
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
@@ -63,8 +61,6 @@ export function HeroSection({
   };
 
   const primaryAccent = normalizeHexColor(theme.primaryAccent, '#EA580C');
-  const bannerFrom = normalizeHexColor(theme.bannerFrom, '#7C2D12');
-  const bannerVia = normalizeHexColor(theme.bannerVia, '#C2410C');
   const heroGlowColor = normalizeHexColor(theme.heroGlowColor, '#F59E0B');
   const spotlightColor = normalizeHexColor(theme.spotlightColor, heroGlowColor);
   const spotlightEnabled = theme.spotlightEnabled !== false;
@@ -102,16 +98,6 @@ export function HeroSection({
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
   const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
-
-  const announcementText =
-    lang === 'bn'
-      ? settings.announcementTextBn?.trim() || t.defaultAnnouncement
-      : settings.announcementText?.trim() || t.defaultAnnouncement;
-
-  const announcementCta =
-    lang === 'bn'
-      ? settings.announcementCtaBn?.trim() || t.defaultAnnouncementCta
-      : settings.announcementCta?.trim() || t.defaultAnnouncementCta;
 
   const headline =
     lang === 'bn'
@@ -168,42 +154,6 @@ export function HeroSection({
 
   return (
     <section style={{ backgroundColor: pageBg }} className="relative overflow-hidden text-white">
-      {settings.announcementActive && announcementText && !bannerDismissed && (
-        <div
-          style={{
-            backgroundImage: `linear-gradient(to right, ${bannerFrom}, ${bannerVia}, ${bannerFrom})`,
-          }}
-          className="border-b border-white/15 relative z-20"
-        >
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-9">
-            <p className="text-[11px] sm:text-sm font-bold text-white text-center leading-snug">
-              {announcementText}
-            </p>
-            {announcementCta && (
-              <button
-                type="button"
-                onClick={onExploreCourses}
-                style={{ backgroundColor: primaryAccent }}
-                className={`${animationsEnabled ? 'aec-light-sweep' : ''} px-3 py-0.5 sm:px-3.5 sm:py-1 hover:opacity-90 text-white text-[11px] sm:text-xs font-extrabold rounded-md transition-opacity whitespace-nowrap shrink-0 cursor-pointer shadow-sm`}
-              >
-                {announcementCta}
-              </button>
-            )}
-            <span className="hidden md:inline text-xs font-mono font-bold text-slate-950 bg-amber-400 px-2.5 py-1 rounded">
-              {t.codeLabel} {settings.featuredCouponCode || 'ALOM20'}
-            </span>
-          </div>
-          <button
-            type="button"
-            aria-label="Close banner"
-            onClick={() => setBannerDismissed(true)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-emerald-100 hover:text-white cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       <SpotlightSurface
         spotlightColor={spotlightColor}
         intensityAlpha={0.2}
