@@ -955,7 +955,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 12: FOOTER */}
-      <footer hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
+      <motion.footer {...revealMotion} hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
         className="mt-10 border-t border-white/10 text-slate-300 py-12"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
@@ -1049,7 +1049,7 @@ export function HomeShowcaseSections({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
           {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
-      </footer>
+      </motion.footer>
 
       {/* FREE TRIAL BOOKING MODAL */}
       {trialModalOpen && (
