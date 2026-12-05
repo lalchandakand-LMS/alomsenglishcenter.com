@@ -50,6 +50,7 @@ export type SyllabusItem = LessonSummary;
 
 export interface Lesson extends LessonSummary {
   courseId: string;
+  batchId?: string | null;
   videoUrl?: string;
   notesMarkdown?: string;
   attachmentUrl?: string;
@@ -85,10 +86,21 @@ export interface Course {
   createdAt?: string;
 }
 
+export interface CourseBatch {
+  id: string;
+  courseId: string;
+  name: string;
+  startsAt?: string;
+  endsAt?: string;
+  active: boolean;
+  createdAt?: string;
+}
+
 export interface Enrollment {
   id: string;
   userId: string;
   courseId: string;
+  batchId?: string | null;
   enrolledAt: string;
   completedLessonIds: string[];
   quizScores: Record<string, number>;
