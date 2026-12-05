@@ -283,8 +283,8 @@ export function HomeShowcaseSections({
       `}</style>
       {/* SECTION 2: AEC LEARNING PATH */}
       <section
-        style={sectionOrderStyle('learning-path')}
-        hidden={settings.homeSectionVisibility?.['learning-path'] !== true}
+        style={{ ...sectionOrderStyle('learning-path'), display: settings.homeSectionVisibilityEdited?.includes('learning-path') && settings.homeSectionVisibility?.['learning-path'] === true ? 'block' : 'none' }}
+        hidden={!settings.homeSectionVisibilityEdited?.includes('learning-path') || settings.homeSectionVisibility?.['learning-path'] !== true}
         data-testid="home-learning-path"
         className={`aec-learning-path relative isolate overflow-hidden border-y ${colorfulBorderEnabled ? 'border-orange-200' : 'border-transparent'}`}
       >
@@ -448,7 +448,7 @@ export function HomeShowcaseSections({
       </section>
 
       {/* SECTION 3: COURSE CATALOG WITH LIVE SEARCH & TRACK FILTERS */}
-      <section style={sectionOrderStyle('catalog')} hidden={settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <section style={{ ...sectionOrderStyle('catalog'), display: settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false ? 'none' : 'block' }} hidden={settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <SpotlightSurface
           spotlightColor={catalogGlow}
           intensityAlpha={0.22}
