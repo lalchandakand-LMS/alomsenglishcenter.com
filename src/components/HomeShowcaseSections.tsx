@@ -270,12 +270,16 @@ export function HomeShowcaseSections({
           backdrop-filter: blur(14.5px) saturate(135%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 24px rgba(255,255,255,.08), 0 18px 52px rgba(0,0,0,.32);
         }
-        .aec-home-effects section .rounded-2xl:not(.aec-program-card):not(.aec-glass-card) {
-          border-color: rgba(255,255,255,.14);
-          background-image: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 54%,rgba(0,0,0,.12));
-          -webkit-backdrop-filter: blur(14.5px) saturate(130%);
-          backdrop-filter: blur(14.5px) saturate(130%);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 18px rgba(255,255,255,.045), 0 10px 28px rgba(0,0,0,.25);
+        .aec-home-effects .aec-glass-card {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          border-color: rgba(255,255,255,.16);
+          background-color: rgba(12,10,14,.62);
+          background-image: linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 54%,rgba(0,0,0,.16));
+          -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+          backdrop-filter: blur(14.5px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 20px rgba(255,255,255,.065), 0 12px 30px rgba(0,0,0,.28);
         }
         .aec-home-effects .aec-glass-card,
         .aec-home-effects .aec-program-card {
@@ -321,6 +325,29 @@ export function HomeShowcaseSections({
 
         .aec-home-effects { background: #000000 !important; min-height: 100%; position: relative; isolation: isolate; }
         .aec-home-effects > section, .aec-home-effects > footer { position: relative; z-index: 1; }
+        .aec-home-effects [data-aec-home-section="catalog"] h2 { background-image: linear-gradient(90deg,#5affa4,#9bddff,#ffd452); }
+        .aec-home-effects [data-aec-home-section="online"] h2 { background-image: linear-gradient(90deg,#ffffff,#30a5ff); }
+        .aec-home-effects [data-aec-home-section="offline"] h2 { background-image: linear-gradient(90deg,#ffffff,#ff3030); }
+        .aec-home-effects [data-aec-home-section="resources"] h2 { background-image: linear-gradient(90deg,#2effe6,#3f8afb); }
+        .aec-home-effects [data-aec-home-section="teachers"] h2 { background-image: linear-gradient(90deg,#c4b5fd,#60a5fa,#ffffff); }
+        .aec-home-effects [data-aec-home-section="stats"] h2 { background-image: linear-gradient(90deg,#ff9f2e,#fbc63f,#ffffff); }
+        .aec-home-effects [data-aec-home-section="testimonials"] h2 { background-image: linear-gradient(90deg,#2effe6,#3f8afb,#ffffff); }
+        .aec-home-effects [data-aec-home-section="notices"] h2 { background-image: linear-gradient(90deg,#fbbf24,#fb923c,#ffffff); }
+        .aec-home-effects [data-aec-home-section="admission"] h2 { background-image: linear-gradient(90deg,#ffab2e,#fb3f3f,#ffffff); }
+        .aec-home-effects [data-aec-home-section="store"] h2 { background-image: linear-gradient(90deg,#ffab2e,#fb3f3f,#ffffff); }
+        .aec-home-effects footer > div:first-child {
+          border: 1px solid rgba(255,255,255,.12);
+          border-radius: 28px;
+          padding: 2rem;
+          background: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 55%,rgba(0,0,0,.2)),rgba(12,10,14,.68);
+          -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+          backdrop-filter: blur(14.5px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 24px rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.34);
+        }
+        .aec-home-effects[data-aec-motion="false"] .aec-glass-sweep::after { animation: none; opacity: 0; }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-glass-sweep::after { animation: none; opacity: 0; }
+        }
         .aec-home-effects section h2 {
           display: block;
           max-width: 100%;
@@ -376,7 +403,7 @@ export function HomeShowcaseSections({
       `}</style>
       <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE CENTRES & PROGRAMMES — existing CMS branches and programme data */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="w-full max-w-[1160px] mx-auto px-5 sm:px-6 py-8 sm:py-10">
+      <motion.section {...revealMotion} data-aec-home-section="branches" style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="w-full max-w-[1160px] mx-auto px-5 sm:px-6 py-8 sm:py-10">
         <SpotlightSurface
           spotlightColor={centersGlow}
           intensityAlpha={0.22}
@@ -460,7 +487,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 3: COURSE CATALOG WITH LIVE SEARCH & TRACK FILTERS */}
-      <motion.section {...revealMotion} style={{ ...sectionOrderStyle('catalog'), display: settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false ? 'none' : 'block' }} hidden={settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={{ ...sectionOrderStyle('catalog'), display: settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false ? 'none' : 'block' }} hidden={settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false} id="course-catalog" data-aec-home-section="catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <SpotlightSurface
           spotlightColor={catalogGlow}
           intensityAlpha={0.22}
@@ -528,7 +555,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 4: ONLINE LEARNING BENEFITS */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} data-aec-home-section="online" style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -555,7 +582,7 @@ export function HomeShowcaseSections({
                 intensityAlpha={0.2}
                 enabled={spotlightEnabled}
                 colorfulBorder={colorfulBorderEnabled}
-                className="rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
+                className="aec-glass-card rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
               >
                 <div
                   aria-hidden="true"
@@ -608,7 +635,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 5: OFFLINE CAMPUS LEARNING EXPERIENCE */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('offline')} hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} data-aec-home-section="offline" style={sectionOrderStyle('offline')} hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#0A0708] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -635,7 +662,7 @@ export function HomeShowcaseSections({
                 intensityAlpha={0.22}
                 enabled={spotlightEnabled}
                 colorfulBorder={colorfulBorderEnabled}
-                className="rounded-2xl bg-[#130C0E] border border-white/10 overflow-hidden flex flex-col justify-between"
+                className="aec-glass-card rounded-2xl bg-[#130C0E] border border-white/10 overflow-hidden flex flex-col justify-between"
               >
                 {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="aspect-[16/9] bg-black overflow-hidden">
@@ -662,7 +689,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 6: STUDY RESOURCE HUB & FREE PDFs */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} data-aec-home-section="resources" style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#080B14] p-6 sm:p-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
@@ -700,7 +727,7 @@ export function HomeShowcaseSections({
             {visibleResources.map((res) => (
               <div
                 key={res.id}
-                className="rounded-2xl bg-[#0E1322] border border-white/10 p-5 flex items-start justify-between gap-3"
+                className="aec-glass-card rounded-2xl bg-[#0E1322] border border-white/10 p-5 flex items-start justify-between gap-3"
               >
                 <div className="min-w-0 flex gap-3.5">
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0">
@@ -737,7 +764,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
       {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
-        <motion.section {...revealMotion} id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
+        <motion.section {...revealMotion} data-aec-home-section="teachers" id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
           <div className="rounded-3xl border border-white/10 bg-[#0A0D18] p-6 sm:p-10">
             <div className="text-center max-w-2xl mx-auto">
               <h2 className="text-2xl sm:text-3xl font-extrabold">
@@ -753,7 +780,7 @@ export function HomeShowcaseSections({
                 .map((teacher) => (
                   <div
                     key={teacher.id}
-                    className="rounded-2xl bg-[#101628] border border-white/10 p-5 text-center space-y-2.5"
+                    className="aec-glass-card rounded-2xl bg-[#101628] border border-white/10 p-5 text-center space-y-2.5"
                   >
                     <img
                       src={resolveCdnImageUrl(teacher.imageUrl, cdnBaseUrl)}
@@ -782,7 +809,7 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 8: IMPACT ANIMATED COUNTERS */}
-      <motion.section {...revealMotion} style={sectionOrderStyle('stats')} hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} data-aec-home-section="stats" style={sectionOrderStyle('stats')} hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-gradient-to-r from-[#081226] via-[#0A1830] to-[#081226] p-6 sm:p-10">
           <div className="text-center max-w-2xl mx-auto mb-8">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
@@ -796,7 +823,7 @@ export function HomeShowcaseSections({
             </p>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-center">
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5">
+            <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
               <p className="text-3xl font-extrabold font-mono text-emerald-400">
                 <AnimatedCounter
                   value={stats.activeLearners}
@@ -809,7 +836,7 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? 'অ্যাক্টিভ শিক্ষার্থী' : 'Active Learners'}
               </p>
             </div>
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5">
+            <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
               <p className="text-3xl font-extrabold font-mono text-amber-400">
                 {toLocalizedDigits(stats.ratingScore.toFixed(1), lang)} / {toLocalizedDigits(5, lang)}
               </p>
@@ -817,7 +844,7 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? 'গড় শিক্ষার্থী রেটিং' : 'Average Rating'}
               </p>
             </div>
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5">
+            <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
               <p className="text-3xl font-extrabold font-mono text-sky-400">
                 <AnimatedCounter
                   value={stats.successRatePercent}
@@ -830,7 +857,7 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? 'সাফল্য ও বোর্ড A+ হার' : 'Success & Mastery Rate'}
               </p>
             </div>
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5">
+            <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
               <p className="text-3xl font-extrabold font-mono text-rose-400">
                 <AnimatedCounter
                   value={stats.campusBranches}
@@ -849,7 +876,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 9: STUDENT & GUARDIAN TESTIMONIAL CAROUSEL */}
       {visibleTestimonials.length > 0 && (
-        <motion.section {...revealMotion} style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 overflow-hidden">
+        <motion.section {...revealMotion} data-aec-home-section="testimonials" style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 overflow-hidden">
           <div className="relative rounded-[2rem] border border-orange-300/20 bg-gradient-to-br from-[#21130D] via-[#101827] to-[#10131E] p-6 sm:p-10 shadow-2xl overflow-hidden">
             <div className="absolute -top-24 -right-16 w-64 h-64 rounded-full bg-orange-500/15 blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
@@ -880,7 +907,7 @@ export function HomeShowcaseSections({
             {visibleTestimonials[activeTestimonial] && (() => {
               const item = visibleTestimonials[activeTestimonial];
               return (
-                <div key={item.id} className="relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl">
+                <div key={item.id} className="aec-glass-card relative z-10 mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-sm p-6 sm:p-9 shadow-xl">
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
                     {item.imageUrl && isSafeImageSrc(item.imageUrl) ? (
                       <img src={resolveCdnImageUrl(item.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? item.nameBn : item.nameEn} loading="lazy" referrerPolicy="no-referrer" className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-orange-300/50 shadow-lg shrink-0" />
@@ -916,7 +943,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 10: NOTICE BOARD */}
       {(settings.notices || SEED_SITE_SETTINGS.notices || []).filter((n) => n.active).length > 0 && (
-        <motion.section {...revealMotion} style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <motion.section {...revealMotion} data-aec-home-section="notices" style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#080B13] p-6 sm:p-8">
             <h2 className="text-xl font-extrabold mb-4">
               {lang === 'bn' ? 'ক্যাম্পাস নোটিশ ও ব্যাচ আপডেট' : 'Campus Notice Board'}
@@ -928,7 +955,7 @@ export function HomeShowcaseSections({
                 .map((notice, idx) => (
                   <div
                     key={notice.id}
-                    className={`rounded-2xl border bg-gradient-to-br p-4 text-xs ${getNoticeGradient(idx)}`}
+                    className={`aec-glass-card rounded-2xl border bg-gradient-to-br p-4 text-xs ${getNoticeGradient(idx)}`}
                   >
                     <p className="text-[10px] font-mono text-amber-300">
                       {notice.branchName || 'All Campuses'} · {notice.dateLabel}
@@ -948,7 +975,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
       {admissionBanner.headlineEn && (
-        <motion.section {...revealMotion} style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <motion.section {...revealMotion} data-aec-home-section="admission" style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl bg-gradient-to-r from-[#0B2D1F] via-[#0B1730] to-[#261115] border border-emerald-400/20 p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="max-w-xl">
               <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold text-emerald-300 mb-3">
@@ -999,6 +1026,7 @@ export function HomeShowcaseSections({
       {/* SECTION 12: BOOK STORE — dedicated entry to the full storefront. */}
       <motion.section {...revealMotion}
         data-testid="home-book-store"
+        data-aec-home-section="store"
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
       >
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#090D17] p-6 sm:p-9 shadow-[0_22px_70px_rgba(0,0,0,0.38)]">
