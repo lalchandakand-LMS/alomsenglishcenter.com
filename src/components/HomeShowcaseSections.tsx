@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -92,6 +93,7 @@ export function HomeShowcaseSections({
   onCloseTrialModal,
   lang,
 }: HomeShowcaseSectionsProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [resourceTab, setResourceTab] = useState<StudyResourceTab>('IELTS Mock Tests');
   const [activeTestimonial, setActiveTestimonial] = useState(0);
   const [internalTrialOpen, setInternalTrialOpen] = useState(false);
@@ -150,6 +152,14 @@ export function HomeShowcaseSections({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const animationsEnabled = theme.animationsEnabled !== false;
+  const revealMotion = animationsEnabled && !prefersReducedMotion
+    ? {
+        initial: { opacity: 0, y: 26 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.12 },
+        transition: { duration: 0.62, ease: [0.22, 1, 0.36, 1] as const },
+      }
+    : {};
 
   const copy = {
     ...SEED_SITE_SETTINGS.sectionCopy!,
@@ -274,7 +284,7 @@ export function HomeShowcaseSections({
         }
       `}</style>
       {/* SECTION 3: OFFLINE BRANCHES & PROGRAMS */}
-      <section style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
+      <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
         <SpotlightSurface
           spotlightColor={centersGlow}
           intensityAlpha={0.22}
@@ -369,10 +379,10 @@ export function HomeShowcaseSections({
             />
           </div>
         </SpotlightSurface>
-      </section>
+      </motion.section>
 
       {/* SECTION 3: COURSE CATALOG WITH LIVE SEARCH & TRACK FILTERS */}
-      <section style={{ ...sectionOrderStyle('catalog'), display: settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false ? 'none' : 'block' }} hidden={settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={{ ...sectionOrderStyle('catalog'), display: settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false ? 'none' : 'block' }} hidden={settings.homeSectionVisibilityEdited?.includes('catalog') && settings.homeSectionVisibility?.catalog === false} id="course-catalog" className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <SpotlightSurface
           spotlightColor={catalogGlow}
           intensityAlpha={0.22}
@@ -437,10 +447,10 @@ export function HomeShowcaseSections({
             </p>
           )}
         </SpotlightSurface>
-      </section>
+      </motion.section>
 
       {/* SECTION 4: ONLINE LEARNING BENEFITS */}
-      <section style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -503,10 +513,10 @@ export function HomeShowcaseSections({
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* SECTION 5: OFFLINE CAMPUS LEARNING EXPERIENCE */}
-      <section style={sectionOrderStyle('offline')} hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={sectionOrderStyle('offline')} hidden={settings.homeSectionVisibility?.offline === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#0A0708] overflow-hidden shadow-2xl">
           <div
             style={{
@@ -557,10 +567,10 @@ export function HomeShowcaseSections({
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* SECTION 6: STUDY RESOURCE HUB & FREE PDFs */}
-      <section style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-[#080B14] p-6 sm:p-10">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
@@ -631,11 +641,11 @@ export function HomeShowcaseSections({
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
       {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
-        <section id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
+        <motion.section {...revealMotion} id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
           <div className="rounded-3xl border border-white/10 bg-[#0A0D18] p-6 sm:p-10">
             <div className="text-center max-w-2xl mx-auto">
               <h2 className="text-2xl sm:text-3xl font-extrabold">
@@ -676,11 +686,11 @@ export function HomeShowcaseSections({
               </button>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* SECTION 8: IMPACT ANIMATED COUNTERS */}
-      <section style={sectionOrderStyle('stats')} hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <motion.section {...revealMotion} style={sectionOrderStyle('stats')} hidden={settings.homeSectionVisibility?.stats === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="rounded-3xl border border-white/10 bg-gradient-to-r from-[#081226] via-[#0A1830] to-[#081226] p-6 sm:p-10">
           <div className="text-center max-w-2xl mx-auto mb-8">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
@@ -743,11 +753,11 @@ export function HomeShowcaseSections({
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* SECTION 9: STUDENT & GUARDIAN TESTIMONIAL CAROUSEL */}
       {visibleTestimonials.length > 0 && (
-        <section style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 overflow-hidden">
+        <motion.section {...revealMotion} style={sectionOrderStyle('testimonials')} hidden={settings.homeSectionVisibility?.testimonials === false} className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 overflow-hidden">
           <div className="relative rounded-[2rem] border border-orange-300/20 bg-gradient-to-br from-[#21130D] via-[#101827] to-[#10131E] p-6 sm:p-10 shadow-2xl overflow-hidden">
             <div className="absolute -top-24 -right-16 w-64 h-64 rounded-full bg-orange-500/15 blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
@@ -809,12 +819,12 @@ export function HomeShowcaseSections({
               </div>
             )}
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* SECTION 10: NOTICE BOARD */}
       {(settings.notices || SEED_SITE_SETTINGS.notices || []).filter((n) => n.active).length > 0 && (
-        <section style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <motion.section {...revealMotion} style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#080B13] p-6 sm:p-8">
             <h2 className="text-xl font-extrabold mb-4">
               {lang === 'bn' ? 'ক্যাম্পাস নোটিশ ও ব্যাচ আপডেট' : 'Campus Notice Board'}
@@ -841,12 +851,12 @@ export function HomeShowcaseSections({
                 ))}
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
       {admissionBanner.headlineEn && (
-        <section style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <motion.section {...revealMotion} style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl bg-gradient-to-r from-[#0B2D1F] via-[#0B1730] to-[#261115] border border-emerald-400/20 p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="max-w-xl">
               <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold text-emerald-300 mb-3">
@@ -877,11 +887,11 @@ export function HomeShowcaseSections({
               />
             )}
           </div>
-        </section>
+        </motion.section>
       )}
 
       {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => a.order - b.order).map((section) => (
-        <section key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+        <motion.section {...revealMotion} key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
           <div className={`aec-custom-home-section rounded-3xl border p-6 sm:p-9 shadow-xl ${section.glowEnabled === false ? "" : "aec-custom-home-section--glow"} ${section.hoverLightEnabled === false ? "" : "aec-custom-home-section--hover"}`} style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A", borderColor: /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399", "--aec-section-border": /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399" } as CSSProperties}>
             <div className="flex flex-col md:flex-row items-center gap-6">
               <div className="flex-1 min-w-0">
@@ -891,26 +901,28 @@ export function HomeShowcaseSections({
               {section.imageUrl && isSafeImageSrc(section.imageUrl) && <img src={resolveCdnImageUrl(section.imageUrl, cdnBaseUrl)} alt={lang === "bn" ? section.titleBn : section.titleEn} loading="lazy" referrerPolicy="no-referrer" className="w-full md:w-72 aspect-[16/10] rounded-2xl object-cover border border-white/10" />}
             </div>
           </div>
-        </section>
+        </motion.section>
       ))}
 
       {/* SECTION 12: BOOK STORE — dedicated entry to the full storefront. */}
-      <section
+      <motion.section {...revealMotion}
         data-testid="home-book-store"
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
       >
-        <div className="relative overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br from-[#f7fbff] via-[#edf5fc] to-[#e6f2fa] p-6 sm:p-9 shadow-[0_14px_36px_rgba(22,60,90,0.08)]">
-          <div className="pointer-events-none absolute -right-10 -top-12 h-56 w-56 rounded-full bg-orange-200/40 blur-3xl" />
+        <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#090D17] p-6 sm:p-9 shadow-[0_22px_70px_rgba(0,0,0,0.38)]">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-sky-500/10 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:34px_34px]" />
           <div className="relative grid items-center gap-6 md:grid-cols-[1fr_auto]">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/80 px-3 py-1 text-[11px] font-extrabold tracking-wide text-sky-800">
+              <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1 text-[11px] font-extrabold tracking-wide text-orange-200">
                 <BookOpen className="h-3.5 w-3.5" />
                 {lang === 'bn' ? 'AEC BOOK STORE' : 'AEC BOOK STORE'}
               </span>
-              <h2 className="mt-3 text-2xl font-black leading-tight text-slate-900 sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-black leading-tight text-white sm:text-3xl">
                 {lang === 'bn' ? 'পড়াশোনার প্রয়োজনীয় বই এক জায়গায়' : 'Books and study materials in one place'}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-slate-600">
+              <p className="mt-2 text-sm leading-7 text-slate-300">
                 {lang === 'bn'
                   ? 'HSC, SSC, স্কুল ও ইংরেজি শেখার জন্য প্রয়োজনীয় বই এবং PDF গাইড দেখুন।'
                   : 'Explore printed books and PDF guides for HSC, SSC, school and English learning.'}
@@ -919,14 +931,14 @@ export function HomeShowcaseSections({
             <button
               type="button"
               onClick={() => onNavigateView?.('landing-store')}
-              className="relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#13884b] px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-[#0f7540] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-orange-500"
+              className="relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-400 px-6 py-3 text-sm font-extrabold text-[#170b04] shadow-lg shadow-orange-950/30 transition hover:-translate-y-1 hover:shadow-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-orange-300"
             >
               {lang === 'bn' ? 'বুক স্টোর দেখুন' : 'Explore Book Store'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* SECTION 12: FOOTER */}
       <footer hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
