@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 
 test('SEO category paths resolve to the category landing view', () => {
