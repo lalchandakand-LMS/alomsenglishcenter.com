@@ -82,6 +82,8 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     animationType: 'fade',
     referenceLayoutVersion: 2,
     transitionDurationMs: 900,
+    imageFit: 'contain',
+    sidePreviewsEnabled: true,
     showArrows: true,
     showDots: true,
   },
