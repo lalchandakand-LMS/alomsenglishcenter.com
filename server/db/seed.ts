@@ -144,7 +144,7 @@ export async function seedDatabase(options?: {
         `INSERT INTO site_settings (setting_key, setting_json, updated_at)
          SELECT 'real_channel_catalog_seeded', ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded')`,
-        [JSON.stringify({ appliedAt: now, sourceChannels: ['@AlomsEnglishCenter', '@AlomsEnglishCenterbd'] }), now]
+        [JSON.stringify({ catalogRevision: 'real-channel-catalog-v1', appliedAt: now, sourceChannels: ['@AlomsEnglishCenter', '@AlomsEnglishCenterbd'] }), now]
       );
     }
 
