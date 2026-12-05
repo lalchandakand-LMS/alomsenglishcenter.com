@@ -138,9 +138,12 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  // Show one promotional banner at a time; replace the multi-card coverflow with a single fade slide.
-  const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
-  const animationMode = configuredAnimationMode;
+  // Legacy saved Fade settings predate the supplied reference. Use its Coverflow layout
+  // until an Admin explicitly chooses an animation style in the CMS.
+  const configuredAnimationMode: string = carouselCfg.animationType || 'coverflow';
+  const animationMode = carouselCfg.referenceLayoutVersion === 2
+    ? configuredAnimationMode
+    : 'coverflow';
 
   const announcementText =
     lang === 'bn'
@@ -460,8 +463,13 @@ export function HeroSection({
                   const prevSlide =
                     activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length];
                   return (
-                    <button
+                    <motion.button
+                      key={prevSlide.id}
                       type="button"
+                      initial={prefersReducedMotion ? false : { opacity: 0, x: 28, scale: 0.86 }}
+                      animate={{ opacity: 0.5, x: 0, scale: 0.9 }}
+                      whileHover={prefersReducedMotion ? undefined : { opacity: 0.78, scale: 0.94 }}
+                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                       onClick={() =>
                         setSlideIdx(
                           (prev) => (prev - 1 + activeSliders.length) % activeSliders.length
@@ -479,7 +487,7 @@ export function HeroSection({
                         />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/25" />
-                    </button>
+                    </motion.button>
                   );
                 })()}
 
@@ -563,8 +571,13 @@ export function HeroSection({
                 {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
                   const nextSlide = activeSliders[(slideIdx + 1) % activeSliders.length];
                   return (
-                    <button
+                    <motion.button
+                      key={nextSlide.id}
                       type="button"
+                      initial={prefersReducedMotion ? false : { opacity: 0, x: -28, scale: 0.86 }}
+                      animate={{ opacity: 0.5, x: 0, scale: 0.9 }}
+                      whileHover={prefersReducedMotion ? undefined : { opacity: 0.78, scale: 0.94 }}
+                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                       onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
                       aria-label="Next promotional slide"
                       className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
@@ -578,7 +591,7 @@ export function HeroSection({
                         />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-black/25" />
-                    </button>
+                    </motion.button>
                   );
                 })()}
               </div>
