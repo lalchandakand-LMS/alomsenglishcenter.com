@@ -984,3 +984,64 @@
   .aec-home-effects #course-catalog .aec-course-card { padding: .7rem !important; }
   .aec-home-effects #course-catalog .aec-course-card > div { gap: .6rem; }
 }
+
+
+/* Public-facing pages use a consistent dark canvas. This catches legacy light
+   utility classes and inline light surfaces that are outside component scopes. */
+#top.aec-public-dark {
+  min-height: 100vh;
+  background: #05070b !important;
+  color: #f8fafc;
+}
+#top.aec-public-dark [class~="bg-white"],
+#top.aec-public-dark [class~="bg-white/95"],
+#top.aec-public-dark [class~="bg-white/90"],
+#top.aec-public-dark [class~="bg-white/80"],
+#top.aec-public-dark [class~="bg-slate-50"],
+#top.aec-public-dark [class~="bg-slate-100"],
+#top.aec-public-dark [class~="bg-slate-200"],
+#top.aec-public-dark [class~="bg-gray-50"],
+#top.aec-public-dark [class~="bg-gray-100"],
+#top.aec-public-dark [class*="from-white"],
+#top.aec-public-dark [class*="to-white"],
+#top.aec-public-dark [class*="bg-[#F8FAFC]"],
+#top.aec-public-dark [class*="bg-[#EFF6FA]"],
+#top.aec-public-dark [class*="bg-[#EEF2F6]"],
+#top.aec-public-dark [class*="bg-[#E8F5FB]"],
+#top.aec-public-dark [class*="bg-[#EAF5FB]"],
+#top.aec-public-dark [class*="bg-[#F5F3FF]"],
+#top.aec-public-dark [class*="bg-[#FFFBEB]"] {
+  background-color: #101722 !important;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025) 58%, rgba(0,0,0,.22)) !important;
+  border-color: rgba(255,255,255,.16) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 28px rgba(0,0,0,.24);
+}
+#top.aec-public-dark [class~="text-slate-900"],
+#top.aec-public-dark [class~="text-slate-800"],
+#top.aec-public-dark [class~="text-slate-700"],
+#top.aec-public-dark [class~="text-gray-900"],
+#top.aec-public-dark [class~="text-gray-800"] {
+  color: #f1f5f9 !important;
+}
+#top.aec-public-dark [class~="text-slate-600"],
+#top.aec-public-dark [class~="text-slate-500"],
+#top.aec-public-dark [class~="text-gray-600"],
+#top.aec-public-dark [class~="text-gray-500"] {
+  color: #aab6c7 !important;
+}
+#top.aec-public-dark [class*="border-slate-"],
+#top.aec-public-dark [class*="border-gray-"] {
+  border-color: rgba(255,255,255,.14) !important;
+}
+#top.aec-public-dark input,
+#top.aec-public-dark select,
+#top.aec-public-dark textarea {
+  background-color: #0c1424 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255,255,255,.18) !important;
+}
+#top.aec-public-dark input::placeholder,
+#top.aec-public-dark textarea::placeholder {
+  color: #94a3b8 !important;
+}
