@@ -68,14 +68,34 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH"
-          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" bash -s'" < scripts/backup-cpanel-database.sh)"
+          # Accept a plain hostname, ssh:// URL, optional user@ prefix, or host:port.
+          HOST_INPUT="$SSH_HOST"
+          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            EMBEDDED_PORT="${BASH_REMATCH[2]}"
+            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
+              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
+              exit 1
+            fi
+            SSH_PORT="$EMBEDDED_PORT"
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "CPANEL_SSH_HOST must resolve to a hostname or IPv4 address (without path or unsupported characters)."; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "CPANEL_SSH_USER must contain only a cPanel username."; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "CPANEL_SSH_PORT must be a valid TCP port."; exit 1; }
+          NORMALIZED_SSH_HOST="$HOST_INPUT"
+          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" bash -s'" < scripts/backup-cpanel-database.sh)"
           DB_BACKUP_PATH="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
           DB_BACKUP_SHA256="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
           [[ "$DB_BACKUP_PATH" == /home/*/.aec-deploy-backups/*.sql.gz ]]
           [[ "$DB_BACKUP_PATH" != *public_html* ]]
           [[ "$DB_BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]]
           mkdir -p release/database-backup
-          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST:$DB_BACKUP_PATH" release/database-backup/production.sql.gz
+          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST:$DB_BACKUP_PATH" release/database-backup/production.sql.gz
           gzip -t release/database-backup/production.sql.gz
           LOCAL_SHA256="$(sha256sum release/database-backup/production.sql.gz | awk '{print $1}')"
           test "$LOCAL_SHA256" = "$DB_BACKUP_SHA256"
@@ -113,8 +133,28 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
+          # Accept a plain hostname, ssh:// URL, optional user@ prefix, or host:port.
+          HOST_INPUT="$SSH_HOST"
+          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            EMBEDDED_PORT="${BASH_REMATCH[2]}"
+            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
+              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
+              exit 1
+            fi
+            SSH_PORT="$EMBEDDED_PORT"
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "CPANEL_SSH_HOST must resolve to a hostname or IPv4 address (without path or unsupported characters)."; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "CPANEL_SSH_USER must contain only a cPanel username."; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "CPANEL_SSH_PORT must be a valid TCP port."; exit 1; }
+          NORMALIZED_SSH_HOST="$HOST_INPUT"
           test -n "$DB_BACKUP_PATH" && test -n "$DB_BACKUP_SHA256"
           if [[ "$APP_PATH" != /home/* || "$APP_PATH" == */public_html* ]]; then echo "CPANEL_APP_PATH must be outside public_html"; exit 1; fi
           REMOTE_ZIP="/tmp/aec-lms-release-$RUN_ID.zip"
           scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$SSH_HOST:$REMOTE_ZIP"
-          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" ZIP_PATH=\"$REMOTE_ZIP\" HEALTH_URL=\"$HEALTH_URL\" DB_BACKUP_PATH=\"$DB_BACKUP_PATH\" DB_BACKUP_SHA256=\"$DB_BACKUP_SHA256\" bash -s'" < scripts/deploy-cpanel-remote.sh
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" ZIP_PATH=\"$REMOTE_ZIP\" HEALTH_URL=\"$HEALTH_URL\" DB_BACKUP_PATH=\"$DB_BACKUP_PATH\" DB_BACKUP_SHA256=\"$DB_BACKUP_SHA256\" bash -s'" < scripts/deploy-cpanel-remote.sh
