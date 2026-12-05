@@ -863,7 +863,7 @@ export function AdminWebsiteCmsTab({
                   Carousel Animation &amp; Responsive Slider Manager
                 </h3>
                 <p className={`text-xs mt-0.5 ${mutedText}`}>
-                  Upload dedicated Desktop and Mobile images, configure links, reorder slides, and control transition speed.
+                  Advanced banner controls: prevent image cropping, preview adjacent slides, upload separate Desktop/Mobile artwork, and fine-tune motion.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -895,7 +895,18 @@ export function AdminWebsiteCmsTab({
               </p>
             )}
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+              <div>
+                <label className="block font-semibold mb-1">Banner Image Display</label>
+                <select value={carouselCfg.imageFit || 'contain'} onChange={(e) => setDraft((prev) => ({ ...prev, carouselSettings: { ...carouselCfg, imageFit: e.target.value as 'contain' | 'cover' } }))} className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                  <option value="contain">Fit to frame — show full image (No Crop)</option>
+                  <option value="cover">Fill frame — may crop edges</option>
+                </select>
+              </div>
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-9">
+                <span className="font-semibold">Side Preview Cards (Desktop)</span>
+                <input type="checkbox" checked={carouselCfg.sidePreviewsEnabled !== false} onChange={(e) => setDraft((prev) => ({ ...prev, carouselSettings: { ...carouselCfg, sidePreviewsEnabled: e.target.checked } }))} className="w-4 h-4 accent-orange-500" />
+              </label>
               <div>
                 <label className="block font-semibold mb-1">Animation Style</label>
                 <select
