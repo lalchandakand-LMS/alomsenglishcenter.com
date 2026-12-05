@@ -196,6 +196,9 @@ export function AdminWebsiteCmsTab({
   const carouselCfg = {
     ...SEED_SITE_SETTINGS.carouselSettings,
     ...(draft.carouselSettings || {}),
+    animationType: draft.carouselSettings?.referenceLayoutVersion === 2
+      ? draft.carouselSettings.animationType
+      : 'coverflow',
   };
   const theme = {
     ...SEED_SITE_SETTINGS.themeColors!,
@@ -907,6 +910,7 @@ export function AdminWebsiteCmsTab({
                       carouselSettings: {
                         ...carouselCfg,
                         animationType: e.target.value as CarouselAnimationType,
+                        referenceLayoutVersion: 2,
                       },
                     }))
                   }
