@@ -460,7 +460,7 @@ function HorizontalBookShelf({
                     disabled={!target}
                     className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>{lang === 'bn' ? 'অর্ডার' : 'Order'}</span>
+                    <span>{target ? (lang === 'bn' ? 'অর্ডার' : 'Order') : (lang === 'bn' ? 'প্রকাশের অপেক্ষায়' : 'Awaiting publication')}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
