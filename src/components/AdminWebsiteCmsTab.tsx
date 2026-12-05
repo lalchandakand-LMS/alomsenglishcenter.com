@@ -196,9 +196,9 @@ export function AdminWebsiteCmsTab({
   const carouselCfg = {
     ...SEED_SITE_SETTINGS.carouselSettings,
     ...(draft.carouselSettings || {}),
-    animationType: draft.carouselSettings?.referenceLayoutVersion === 2
-      ? draft.carouselSettings.animationType
-      : 'coverflow',
+    animationType: draft.carouselSettings?.animationType === 'slide' ? 'slide' as const : 'fade' as const,
+    referenceLayoutVersion: 2,
+    transitionDurationMs: Math.min(1600, Math.max(550, draft.carouselSettings?.transitionDurationMs ?? 900)),
   };
   const theme = {
     ...SEED_SITE_SETTINGS.themeColors!,
@@ -895,7 +895,7 @@ export function AdminWebsiteCmsTab({
               </p>
             )}
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
               <div>
                 <label className="block font-semibold mb-1">Animation Style</label>
                 <select
@@ -912,10 +912,17 @@ export function AdminWebsiteCmsTab({
                   }
                   className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}
                 >
-                  <option value="coverflow">3D Coverflow</option>
-                  <option value="fade">Smooth Fade</option>
-                  <option value="slide">Horizontal Slide</option>
+                  <option value="fade">Smooth Cross-fade (one banner)</option>
+                  <option value="slide">Smooth Horizontal Slide (one banner)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Transition Duration (ms)</label>
+                <input type="number" min={550} max={1600} step={50} value={carouselCfg.transitionDurationMs}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, carouselSettings: { ...carouselCfg, transitionDurationMs: Number(e.target.value || 900), referenceLayoutVersion: 2 } }))}
+                  className={`w-full h-9 px-2.5 rounded-lg border font-mono ${inputCls}`} />
+                <p className={`mt-1 ${mutedText}`}>550–1600 ms · one banner at a time</p>
               </div>
 
               <div>

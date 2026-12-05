@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -138,12 +138,10 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  // Legacy saved Fade settings predate the supplied reference. Use its Coverflow layout
-  // until an Admin explicitly chooses an animation style in the CMS.
-  const configuredAnimationMode: string = carouselCfg.animationType || 'coverflow';
-  const animationMode = carouselCfg.referenceLayoutVersion === 2
-    ? configuredAnimationMode
-    : 'coverflow';
+  // Keep exactly one promotional banner visible; legacy Coverflow settings safely fall back to Fade.
+  const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
+  const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
+  const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
 
   const announcementText =
     lang === 'bn'
@@ -459,37 +457,6 @@ export function HeroSection({
               className="relative mt-11"
             >
               <div className="relative flex items-center justify-center gap-4 lg:gap-6">
-                {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
-                  const prevSlide =
-                    activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length];
-                  return (
-                    <motion.button
-                      key={prevSlide.id}
-                      type="button"
-                      initial={prefersReducedMotion ? false : { opacity: 0, x: 28, scale: 0.86 }}
-                      animate={{ opacity: 0.5, x: 0, scale: 0.9 }}
-                      whileHover={prefersReducedMotion ? undefined : { opacity: 0.78, scale: 0.94 }}
-                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                      onClick={() =>
-                        setSlideIdx(
-                          (prev) => (prev - 1 + activeSliders.length) % activeSliders.length
-                        )
-                      }
-                      aria-label="Previous promotional slide"
-                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
-                    >
-                      {isSafeImageSrc(prevSlide.imageUrl) && (
-                        <img
-                          src={resolveCdnImageUrl(prevSlide.imageUrl, cdnBaseUrl)}
-                          alt={lang === 'bn' ? prevSlide.titleBn : prevSlide.titleEn}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/25" />
-                    </motion.button>
-                  );
-                })()}
 
                 <SpotlightSurface
                   spotlightColor={primaryAccent}
@@ -498,6 +465,7 @@ export function HeroSection({
                   colorfulBorder={colorfulBorderEnabled}
                   className="w-full max-w-3xl shrink-0 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
                 >
+                  <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={currentSlide.id}
                     initial={
@@ -508,7 +476,8 @@ export function HeroSection({
                           : { opacity: 0.85, scale: 0.98 }
                     }
                     animate={{ opacity: 1, x: 0, scale: 1 }}
-                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                    exit={animationMode === 'slide' ? { opacity: 0, x: -24 } : { opacity: 0 }}
+                    transition={{ duration: slideTransitionDuration, ease: [0.22, 1, 0.36, 1] }}
                     className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
                   >
                     {/* Desktop Image */}
@@ -566,34 +535,8 @@ export function HeroSection({
                       </div>
                     </div>
                   </motion.div>
+                  </AnimatePresence>
                 </SpotlightSurface>
-
-                {animationMode === 'coverflow' && activeSliders.length > 1 && (() => {
-                  const nextSlide = activeSliders[(slideIdx + 1) % activeSliders.length];
-                  return (
-                    <motion.button
-                      key={nextSlide.id}
-                      type="button"
-                      initial={prefersReducedMotion ? false : { opacity: 0, x: -28, scale: 0.86 }}
-                      animate={{ opacity: 0.5, x: 0, scale: 0.9 }}
-                      whileHover={prefersReducedMotion ? undefined : { opacity: 0.78, scale: 0.94 }}
-                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                      onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
-                      aria-label="Next promotional slide"
-                      className="hidden md:block w-52 lg:w-64 xl:w-72 shrink-0 aspect-[16/10] rounded-2xl overflow-hidden border border-white/10 relative opacity-50 hover:opacity-75 scale-90 transition-opacity cursor-pointer"
-                    >
-                      {isSafeImageSrc(nextSlide.imageUrl) && (
-                        <img
-                          src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)}
-                          alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-l from-black/75 via-black/45 to-black/25" />
-                    </motion.button>
-                  );
-                })()}
               </div>
 
               {activeSliders.length > 1 && (carouselCfg.showArrows || carouselCfg.showDots) && (

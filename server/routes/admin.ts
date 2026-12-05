@@ -345,9 +345,9 @@ adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, 
       ? {
           autoplay: body.carouselSettings.autoplay !== false,
           intervalMs: Math.min(15000, Math.max(2000, Number(body.carouselSettings.intervalMs || 4500))),
-          animationType: (['coverflow', 'fade', 'slide'].includes(body.carouselSettings.animationType)
-            ? body.carouselSettings.animationType
-            : 'coverflow') as SiteSettings['carouselSettings']['animationType'],
+          animationType: (body.carouselSettings.animationType === 'slide' ? 'slide' : 'fade') as SiteSettings['carouselSettings']['animationType'],
+          referenceLayoutVersion: 2,
+          transitionDurationMs: Math.min(1600, Math.max(550, Number(body.carouselSettings.transitionDurationMs || 900))),
           showArrows: body.carouselSettings.showArrows !== false,
           showDots: body.carouselSettings.showDots !== false,
         }
