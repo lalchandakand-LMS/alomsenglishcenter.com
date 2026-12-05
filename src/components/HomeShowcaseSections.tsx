@@ -191,14 +191,6 @@ export function HomeShowcaseSections({
     .filter((c) => c.active)
     .sort((a, b) => a.order - b.order);
 
-  const categoryFilterList: Array<{ slug: CourseCategory | string; label: string }> = [
-    { slug: 'All', label: lang === 'bn' ? 'সকল কোর্স' : 'All Courses' },
-    ...dynamicCategories.map((c) => ({
-      slug: c.slug,
-      label: lang === 'bn' ? c.nameBn : c.nameEn,
-    })),
-  ];
-
   const publishedCourses = courses.filter((c) => c.published && !c.trashed);
   const filteredCourses = publishedCourses.filter((course) => {
     const matchesCategory = selectedCategory === 'All' || course.category === selectedCategory;
@@ -401,34 +393,7 @@ export function HomeShowcaseSections({
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-              {categoryFilterList.map((cat) => {
-                const active = selectedCategory === cat.slug;
-                return (
-                  <button
-                    key={cat.slug}
-                    type="button"
-                    onClick={() => onNavigateCategory
-                      ? onNavigateCategory(cat.slug === 'All' ? 'all' : String(cat.slug))
-                      : onSelectCategory(cat.slug)}
-                    style={
-                      active
-                        ? { backgroundColor: primaryAccent, borderColor: primaryAccent }
-                        : undefined
-                    }
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'text-white'
-                        : 'bg-white/[0.04] border-white/15 text-slate-300 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
-
+          <div className="mt-6 flex justify-end">
             <div className="relative w-full lg:w-72">
               <input
                 type="search"
