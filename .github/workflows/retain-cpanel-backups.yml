@@ -69,7 +69,7 @@ jobs:
           du -sh "$BACKUP_DIR"
           df -h "$HOME" || true
           ARCHIVE_LIST="$(mktemp "$BACKUP_DIR/.aec-retention-list.XXXXXX")"
-          find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\\n' | sort -r > "$ARCHIVE_LIST"
+          find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\n' | sort -r > "$ARCHIVE_LIST"
           kept=0
           removed=0
           while IFS= read -r name; do
