@@ -251,6 +251,11 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     const applied = await db.all<{ migration_id: string }>('SELECT migration_id FROM schema_migrations');
     const appliedSet = new Set(applied.map((row) => row.migration_id));
     const files = fs.readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort();
+    const deferredMigrations = new Set([
+      '006_real_channel_course_content.sql',
+      '007_reapply_real_channel_course_content.sql',
+      '008_force_legacy_channel_course_content.sql',
+    ]);
 
     // Existing pre-ledger installations are baselined only when the complete known
     // schema is present. Incomplete legacy databases fail closed rather than replaying
@@ -263,6 +268,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       }
       const now = new Date().toISOString();
       for (const file of files) {
+        if (deferredMigrations.has(file)) continue;
         await db.run(
           db.client === 'mysql'
             ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
@@ -276,7 +282,6 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     // The real-channel content migration depends on additive lesson columns that are
     // repaired below for fresh and legacy schemas. Defer it until that compatibility
     // pass has completed; all earlier schema migrations still run in filename order.
-    const deferredMigrations = new Set(['006_real_channel_course_content.sql', '007_reapply_real_channel_course_content.sql']);
     for (const file of files) {
       if (appliedSet.has(file) || deferredMigrations.has(file)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
