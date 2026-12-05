@@ -27,8 +27,8 @@ jobs:
           set -euo pipefail
           test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$SSH_PORT"
           mkdir -p "$HOME/.ssh"
-          printf '%s\\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_diagnostics"
-          printf '%s\\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_diagnostics"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/cpanel_diagnostics" "$HOME/.ssh/known_hosts"
       - name: Inspect app root, Passenger mapping and live health (read-only)
         env:
@@ -58,7 +58,7 @@ jobs:
             "$SSH_USER@$HOST_INPUT" "APP_PATH='$APP_PATH' HEALTH_URL='$HEALTH_URL' bash -s" <<'REMOTE'
           set -u
           echo "=== cPanel application path ==="
-          printf 'Configured APP_PATH=%s\\n' "$APP_PATH"
+          printf 'Configured APP_PATH=%s\n' "$APP_PATH"
           if [ -e "$APP_PATH" ]; then
             printf 'Resolved APP_PATH='; realpath "$APP_PATH"
             stat -c 'Directory inode=%i modified=%y' "$APP_PATH"
