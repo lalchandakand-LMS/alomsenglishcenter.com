@@ -524,7 +524,6 @@ export default function App() {
               onSelectCategory={(cat) => setSelectedCategory(cat)}
               onExploreCourses={scrollToCatalog}
               onEnrollNow={() => setTrialModalOpen(true)}
-              onOpenClassBatchModal={() => setClassBatchModalOpen(true)}
               onNavigateLink={handleSlideLinkNavigation}
               onNavigateCategory={handleNavigateCategory}
               lang={lang}
