@@ -114,9 +114,9 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   app.get('/robots.txt', (_req, res) => {
     const rules = [
-      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /teacher',
+      'User-agent: *', 'Allow: /', 'Disallow: /admin',
       'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
-      'Disallow: /classroom', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
+      'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
     ];
     res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(rules.join('\n') + '\n');
   });
