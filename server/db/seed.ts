@@ -109,6 +109,17 @@ export async function seedDatabase(options?: {
         await db.run('UPDATE lessons SET is_published = 0 WHERE course_id = ?', [course.courseId]);
         for (const lesson of course.lessons) {
           const videoUrl = `https://www.youtube.com/watch?v=${lesson.videoId}`;
+          const lessonParams = [
+            lesson.title, lesson.moduleTitle, lesson.orderIndex, lesson.durationMinutes,
+            videoUrl, lesson.id,
+          ];
+          await db.run(
+            `UPDATE lessons
+             SET title = ?, module_title = ?, order_index = ?, duration_minutes = ?, video_url = ?,
+                 lecture_notes = '', is_free_preview = 0, quiz_json = '[]', is_published = 1, batch_id = NULL
+             WHERE id = ?`,
+            lessonParams
+          );
           await db.run(
             `INSERT INTO lessons (
                id, course_id, title, module_title, order_index, duration_minutes, video_url,
