@@ -218,3 +218,46 @@ test('migration 009 repairs a legacy catalog marker when migration 008 was alrea
     await db.close();
   }
 });
+
+
+test('production migration repair restores a missing verified course after catalog migrations were recorded', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const targetCourseId = 'varsity-admission-english-ka-kha';
+    await db.run('DELETE FROM lessons WHERE course_id = ?', [targetCourseId]);
+    await db.run('DELETE FROM courses WHERE id = ?', [targetCourseId]);
+    await db.run("DELETE FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'");
+
+    // Simulate a production restart where migrations 006–009 are already in the ledger.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const course = await legacyDb.get<{ title: string }>(
+      'SELECT title FROM courses WHERE id = ?',
+      [targetCourseId]
+    );
+    assert.equal(course?.title, 'University Admission English: DU MCQ & Vocabulary');
+
+    const lessons = await legacyDb.get<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM lessons WHERE course_id = ?',
+      [targetCourseId]
+    );
+    assert.equal(Number(lessons?.total), 3);
+
+    const marker = await legacyDb.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v1'
+    );
+  } finally {
+    await db.close();
+  }
+});

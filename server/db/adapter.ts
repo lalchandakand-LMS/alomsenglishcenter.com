@@ -3,6 +3,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import mysql from 'mysql2/promise';
 import { ENV } from '../config/env.js';
+import { SEED_COURSES } from '../../src/data/seedCatalog.js';
+import { REAL_CHANNEL_COURSE_CATALOG } from '../../src/data/realChannelCatalog.js';
 
 const require = createRequire(import.meta.url);
 
@@ -367,6 +369,56 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
 
+    // Restore only missing verified channel-course rows before content migrations run.
+    // Existing course records and Admin edits are never overwritten by this compatibility repair.
+    const catalogNow = new Date().toISOString();
+    for (const catalogCourse of REAL_CHANNEL_COURSE_CATALOG) {
+      const seedCourse = SEED_COURSES.find((course) => course.id === catalogCourse.courseId);
+      if (!seedCourse) {
+        throw new Error(`Verified course catalog entry has no seed metadata: ${catalogCourse.courseId}`);
+      }
+      const firstVideoId = catalogCourse.lessons[0]?.videoId || '';
+      await db.run(
+        `INSERT INTO courses (
+           id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name,
+           instructor_id, branch_id, price_bdt, original_price_bdt, duration_label,
+           thumbnail_url, rating, enrolled_count, lesson_count, published, trashed,
+           syllabus_json, created_at, updated_at
+         )
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '[]', ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM courses WHERE id = ?)`,
+        [
+          catalogCourse.courseId, catalogCourse.title, catalogCourse.titleBn,
+          catalogCourse.subtitle, catalogCourse.subtitleBn, catalogCourse.category,
+          catalogCourse.level, catalogCourse.instructorName, 'demo-teacher-1001', '', seedCourse.priceBdt,
+          seedCourse.originalPriceBdt || 0, catalogCourse.durationLabel,
+          firstVideoId ? `https://i.ytimg.com/vi/${firstVideoId}/hqdefault.jpg` : '',
+          seedCourse.rating || 4.8, seedCourse.enrolledCount || 0, catalogCourse.lessons.length,
+          catalogCourse.published ? 1 : 0, catalogNow, catalogNow, catalogCourse.courseId,
+        ]
+      );
+    }
+
+    // Ensure missing verified lesson rows exist even when an older installation has
+    // already recorded migrations 006–008. Existing lesson rows are preserved.
+    for (const catalogCourse of REAL_CHANNEL_COURSE_CATALOG) {
+      for (const lesson of catalogCourse.lessons) {
+        await db.run(
+          `INSERT INTO lessons (
+             id, course_id, title, module_title, order_index, duration_minutes,
+             video_url, lecture_notes, is_free_preview, quiz_json, is_published, batch_id
+           )
+           SELECT ?, ?, ?, ?, ?, ?, ?, '', 0, '[]', 1, NULL
+           WHERE NOT EXISTS (SELECT 1 FROM lessons WHERE id = ?)`,
+          [
+            lesson.id, catalogCourse.courseId, lesson.title, lesson.moduleTitle,
+            lesson.orderIndex, lesson.durationMinutes,
+            `https://www.youtube.com/watch?v=${lesson.videoId}`, lesson.id,
+          ]
+        );
+      }
+    }
+
     // Apply channel catalog data migrations only after is_published, thumbnail_url and batch_id
     // are guaranteed to exist on both new and upgraded databases.
     for (const file of files) {
@@ -380,6 +432,40 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
         [file, new Date().toISOString()]
       );
       appliedSet.add(file);
+    }
+
+    // The deployment health check relies on this marker. Stamp it only after all six
+    // verified courses and every expected lesson row are present.
+    const courseIds = REAL_CHANNEL_COURSE_CATALOG.map((course) => course.courseId);
+    const lessonIds = REAL_CHANNEL_COURSE_CATALOG.flatMap((course) => course.lessons.map((lesson) => lesson.id));
+    const courseRows = await db.get<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM courses WHERE id IN (${courseIds.map(() => '?').join(', ')})`,
+      courseIds
+    );
+    const lessonRows = await db.get<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM lessons WHERE id IN (${lessonIds.map(() => '?').join(', ')})`,
+      lessonIds
+    );
+    const expectedLessonCount = lessonIds.length;
+    if (Number(courseRows?.total || 0) === courseIds.length &&
+        Number(lessonRows?.total || 0) === expectedLessonCount) {
+      const marker = JSON.stringify({
+        catalogRevision: 'real-channel-catalog-v1',
+        appliedBy: 'production-catalog-readiness-repair',
+        verifiedAt: catalogNow,
+        sourceChannels: ['@AlomsEnglishCenter', '@AlomsEnglishCenterbd'],
+      });
+      await db.run(
+        `INSERT INTO site_settings (setting_key, setting_json, updated_at)
+         SELECT 'real_channel_catalog_seeded', ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded')`,
+        [marker, catalogNow]
+      );
+      await db.run(
+        `UPDATE site_settings SET setting_json = ?, updated_at = ?
+         WHERE setting_key = 'real_channel_catalog_seeded'`,
+        [marker, catalogNow]
+      );
     }
   })().catch((error) => {
     migrationRuns.delete(db);
