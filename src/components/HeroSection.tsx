@@ -329,7 +329,7 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-28 2xl:w-36 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden xl:flex w-20 2xl:w-24 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
                   >
                     {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
                   </motion.button>
@@ -425,7 +425,7 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-28 2xl:w-36 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden xl:flex w-20 2xl:w-24 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
                   >
                     {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
                   </motion.button>
