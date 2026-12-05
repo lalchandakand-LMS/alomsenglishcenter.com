@@ -1,20 +1,12 @@
 import {
   ArrowRight,
-  Award,
-  BookOpen,
-  Briefcase,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
-  Headphones,
-  Mic,
-  PenTool,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
+import type { CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { SunriseAnimation } from './SunriseAnimation';
@@ -38,48 +30,6 @@ interface HeroSectionProps {
   lang: AppLanguage;
 }
 
-function getIconByKey(iconKey?: CategoryDefinition['icon'], category?: string) {
-  if (iconKey) {
-    switch (iconKey) {
-      case 'graduation':
-        return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
-      case 'mic':
-        return <Mic className="w-7 h-7 text-white drop-shadow" />;
-      case 'pen':
-        return <PenTool className="w-7 h-7 text-white drop-shadow" />;
-      case 'book':
-        return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
-      case 'sparkles':
-        return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
-      case 'briefcase':
-        return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
-      case 'award':
-        return <Award className="w-7 h-7 text-white drop-shadow" />;
-      case 'headphones':
-      default:
-        return <Headphones className="w-7 h-7 text-white drop-shadow" />;
-    }
-  }
-
-  switch (category) {
-    case 'IELTS':
-      return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
-    case 'Spoken English':
-      return <Mic className="w-7 h-7 text-white drop-shadow" />;
-    case 'Grammar & Writing':
-      return <PenTool className="w-7 h-7 text-white drop-shadow" />;
-    case 'Academic (SSC/HSC)':
-      return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
-    case 'Kids English':
-      return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
-    case 'Admission':
-      return <Award className="w-7 h-7 text-white drop-shadow" />;
-    case 'Job Preparation':
-      return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
-    default:
-      return <Headphones className="w-7 h-7 text-white drop-shadow" />;
-  }
-}
 
 export function HeroSection({
   settings,
@@ -177,33 +127,7 @@ export function HeroSection({
       : settings.floatingEnrollEn?.trim() || 'Enroll Now';
   const showBobbingEnroll = settings.floatingEnrollActive !== false;
 
-  const dynamicCategories = (settings.categories || [])
-    .filter((c) => c.active)
-    .sort((a, b) => a.order - b.order);
-  const tracks =
-    settings.heroTracks && settings.heroTracks.length > 0
-      ? settings.heroTracks
-      : SEED_SITE_SETTINGS.heroTracks!;
 
-  const trackCards =
-    dynamicCategories.length > 0
-      ? dynamicCategories.map((cat) => {
-          const matchTrack = tracks.find((tr) => tr.category === cat.slug);
-          return {
-            id: cat.id,
-            category: cat.slug,
-            titleBn: cat.nameBn,
-            titleEn: cat.nameEn,
-            badge: cat.badge,
-            icon: cat.icon,
-            statusTagBn: matchTrack?.statusTagBn || '',
-            statusTagEn: matchTrack?.statusTagEn || '',
-            highlighted: Boolean(matchTrack?.highlighted),
-            colorFrom: cat.colorFrom,
-            colorTo: cat.colorTo,
-          };
-        })
-      : tracks.map((tr) => ({ ...tr, icon: undefined }));
 
   const handleSlideCta = (slide: HeroSliderItem) => {
     if (slide.linkUrl && isSafeNavigationUrl(slide.linkUrl)) {
