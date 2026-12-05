@@ -716,6 +716,8 @@ export interface SiteSettings {
     adminContactEmail: string;
   };
   homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  /** Versioned admin overrides; legacy visibility values fall back to reference defaults. */
+  homeSectionVisibilityVersion?: number;
   /** Admin-editable bilingual hero copy for each program landing page. */
   landingPageCopy?: Partial<Record<LandingPageKey, LandingPageCopy>>;
   /** Admin-created homepage sections rendered before the footer. */
