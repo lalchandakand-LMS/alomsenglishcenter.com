@@ -1,0 +1,102 @@
+name: Diagnose cPanel Passenger Mapping
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lms-passenger-diagnostics
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    name: Read-only cPanel Passenger diagnostics
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Checkout diagnostics
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Configure verified cPanel SSH access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$SSH_PORT"
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_diagnostics"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/cpanel_diagnostics" "$HOME/.ssh/known_hosts"
+      - name: Inspect app root, Passenger mapping and live health (read-only)
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+          HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
+          HOST_INPUT="${SSH_HOST#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            [[ "$SSH_PORT" == "${BASH_REMATCH[2]}" ]] || { echo "SSH port mismatch"; exit 1; }
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ]
+          [[ "$APP_PATH" == /home/* && "$APP_PATH" != */public_html* ]]
+          ssh -i "$HOME/.ssh/cpanel_diagnostics" -p "$SSH_PORT" \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$HOST_INPUT" "APP_PATH='$APP_PATH' HEALTH_URL='$HEALTH_URL' bash -s" <<'REMOTE'
+          set -u
+          echo "=== cPanel application path ==="
+          printf 'Configured APP_PATH=%s\n' "$APP_PATH"
+          if [ -e "$APP_PATH" ]; then
+            printf 'Resolved APP_PATH='; realpath "$APP_PATH"
+            stat -c 'Directory inode=%i modified=%y' "$APP_PATH"
+            for f in app.js package.json .env dist-server/server/index.js tmp/restart.txt; do
+              if [ -e "$APP_PATH/$f" ]; then
+                stat -c "$f | bytes=%s | modified=%y" "$APP_PATH/$f"
+                if [ "$f" = app.js ] || [ "$f" = dist-server/server/index.js ]; then sha256sum "$APP_PATH/$f"; fi
+              else
+                echo "$f | MISSING"
+              fi
+            done
+            if [ -f "$APP_PATH/package.json" ]; then
+              node -e "const p=require(process.argv[1]); console.log('package name='+p.name+' version='+p.version+' start='+((p.scripts||{}).start||'not-set'))" "$APP_PATH/package.json" 2>&1 || true
+            fi
+          else
+            echo "Configured APP_PATH does not exist"
+          fi
+          echo "=== Passenger directives in domain document root ==="
+          for f in "$HOME/public_html/.htaccess" "$APP_PATH/.htaccess"; do
+            if [ -f "$f" ]; then
+              echo "--- $f"
+              grep -E '^[[:space:]]*Passenger(AppRoot|BaseURI|Nodejs|StartupFile|Enabled|Python|FriendlyErrorPages)' "$f" || echo "No Passenger directives found"
+            else
+              echo "$f | absent"
+            fi
+          done
+          echo "=== Node environment and Passenger tools ==="
+          node --version 2>&1 || true
+          command -v passenger-config 2>/dev/null || true
+          passenger-config --version 2>&1 || true
+          command -v passenger-status 2>/dev/null || true
+          if command -v passenger-status >/dev/null 2>&1; then
+            passenger-status 2>&1 | grep -Ei 'Passenger|App root|Application|PID|process|session|request' | head -80 || true
+          fi
+          echo "=== Node / Passenger process names (no command arguments) ==="
+          ps -u "$USER" -o pid=,etime=,comm= 2>/dev/null | grep -Ei 'node|passenger' | head -60 || true
+          echo "=== Live public health response ==="
+          curl --connect-timeout 5 --max-time 15 -sS -i \
+            -H 'Cache-Control: no-cache, no-store' \
+            "${HEALTH_URL%/}/api/health?aec_readonly_diagnostic=$(date +%s)" | head -50 || true
+          REMOTE
