@@ -51,18 +51,23 @@ export function SeoPixelManager({ settings }: { settings: SiteSettings }) {
     // Update Schema.org JSON-LD metadata safely via textContent
     const schemaEl = document.getElementById('aec-schema-org');
     if (schemaEl) {
-      schemaEl.textContent = JSON.stringify({
+      const organizationSchema: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'EducationalOrganization',
         name: brandName,
         description: seo?.metaDescription || "IELTS, Spoken English, Grammar and Academic English LMS in Bangladesh",
-        telephone: seo?.schemaOrgPhone || settings.hotline || '+8801700000000',
-        address: {
+      };
+      const verifiedPhone = (seo?.schemaOrgPhone || settings.hotline || '').trim();
+      const verifiedAddress = (seo?.schemaOrgAddress || '').trim();
+      if (verifiedPhone) organizationSchema.telephone = verifiedPhone;
+      if (verifiedAddress) {
+        organizationSchema.address = {
           '@type': 'PostalAddress',
-          streetAddress: seo?.schemaOrgAddress || 'Sector 3, Uttara, Dhaka',
+          streetAddress: verifiedAddress,
           addressCountry: 'BD',
-        },
-      });
+        };
+      }
+      schemaEl.textContent = JSON.stringify(organizationSchema);
     }
 
     const validated = validateAnalyticsStack(seo);
