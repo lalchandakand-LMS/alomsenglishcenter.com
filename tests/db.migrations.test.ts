@@ -91,6 +91,14 @@ test('fresh sample seeding installs verified channel lessons once and preserves 
     );
     assert.equal(Number(hiddenCourse?.published), 0);
 
+    const catalogMarker = await db.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(catalogMarker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v1'
+    );
+
     await db.run("UPDATE courses SET title = 'Admin custom course title' WHERE id = ?", [
       'hsc-ssc-english-a-plus',
     ]);
