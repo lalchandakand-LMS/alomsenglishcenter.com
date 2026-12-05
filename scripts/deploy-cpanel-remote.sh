@@ -187,9 +187,11 @@ done
 trap - ERR
 # Keep the ten newest verified application archives. Database backups and
 # rollback directories are deliberately retained untouched by this policy.
-mapfile -t APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%f\\n' | sort -r)
+ARCHIVE_LIST="$(mktemp "$BACKUP_DIR/.aec-retention-list.XXXXXX")"
+find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%f\n' | sort -r > "$ARCHIVE_LIST"
 KEPT_APP_ARCHIVES=0
-for archive in "${APP_ARCHIVES[@]}"; do
+while IFS= read -r archive; do
+  [ -n "$archive" ] || continue
   archive_path="$BACKUP_DIR/$archive"
   case "$archive_path" in "$BACKUP_DIR"/"$APP_NAME"-*.tar.gz) ;; *) echo "Unexpected backup path; skipping retention cleanup." >&2; break;; esac
   if gzip -t "$archive_path" 2>/dev/null; then
@@ -203,7 +205,8 @@ for archive in "${APP_ARCHIVES[@]}"; do
     rm -- "$archive_path"
     echo "Removed incomplete application backup: $archive"
   fi
-done
+done < "$ARCHIVE_LIST"
+rm -f "$ARCHIVE_LIST"
 # Keep the previous application available for manual rollback until post-deploy smoke tests are approved.
 echo "Previous application retained for rollback at: $ROLLBACK_PATH"
 echo "Deployment successful. Application backup: $BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
