@@ -139,20 +139,39 @@ APP_PROMOTED=0
 rollback() {
   echo "Deployment failed; restoring previous application in the existing Passenger root..." >&2
   set +e
-  if [ "$APP_PROMOTED" -eq 1 ] && [ -d "$APP_PATH" ] && [ -s "$APP_ARCHIVE" ]; then
-    find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
-    tar -xzf "$APP_ARCHIVE" --strip-components=1 -C "$APP_PATH"
+  ROLLBACK_OK=1
+  if [ "$APP_PROMOTED" -eq 1 ]; then
+    if [ -d "$APP_PATH" ] && [ -s "$APP_ARCHIVE" ]; then
+      find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || ROLLBACK_OK=0
+      tar -xzf "$APP_ARCHIVE" --strip-components=1 -C "$APP_PATH" || ROLLBACK_OK=0
+    else
+      ROLLBACK_OK=0
+    fi
   fi
-  if [ "$NODE_MODULES_MOVED" -eq 1 ] && { [ -e "$ROLLBACK_NODE_MODULES" ] || [ -L "$ROLLBACK_NODE_MODULES" ]; }; then
-    rm -rf "$APP_PATH/node_modules"
-    mv "$ROLLBACK_NODE_MODULES" "$APP_PATH/node_modules"
+  if [ "$NODE_MODULES_MOVED" -eq 1 ]; then
+    if [ -e "$ROLLBACK_NODE_MODULES" ] || [ -L "$ROLLBACK_NODE_MODULES" ]; then
+      rm -rf "$APP_PATH/node_modules"
+      mv "$ROLLBACK_NODE_MODULES" "$APP_PATH/node_modules" || ROLLBACK_OK=0
+    else
+      ROLLBACK_OK=0
+    fi
   fi
   if [ -d "$APP_PATH" ]; then
     mkdir -p "$APP_PATH/tmp"
     touch "$APP_PATH/tmp/restart.txt"
     if command -v passenger-config >/dev/null 2>&1; then
-      passenger-config restart-app "$APP_PATH" || true
+      passenger-config restart-app "$APP_PATH" || ROLLBACK_OK=0
     fi
+  else
+    ROLLBACK_OK=0
+  fi
+  if [ "$ROLLBACK_OK" -eq 1 ] &&
+     [ -f "$APP_PATH/app.js" ] &&
+     [ -f "$APP_PATH/dist-server/server/index.js" ] &&
+     [ -d "$APP_PATH/node_modules" ]; then
+    echo "Rollback verification passed: previous application files and runtime dependencies are restored." >&2
+  else
+    echo "CRITICAL: rollback could not be fully verified. Inspect the retained application archive and cPanel Passenger status before retrying." >&2
   fi
   set -e
 }
