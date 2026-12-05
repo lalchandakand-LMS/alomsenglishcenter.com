@@ -67,7 +67,7 @@ export const REAL_CHANNEL_COURSE_CATALOG: RealChannelCourseSeed[] = [
     category: 'Grammar & Writing',
     level: 'Intermediate',
     instructorName: 'Alom Sir',
-    durationLabel: '6h 00m',
+    durationLabel: '5h 28m',
     published: true,
     lessons: [
       { id: 'real-grammar-clause', title: 'Clause Identification · Super Tips & Tricks', moduleTitle: 'Module 1: Sentence & Clause', orderIndex: 1, durationMinutes: 48, durationLabel: '47:48', videoId: 'IO0kT4MSpBY' },
