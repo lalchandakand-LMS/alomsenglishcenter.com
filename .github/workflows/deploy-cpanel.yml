@@ -12,6 +12,7 @@ on:
     paths:
       - '.github/workflows/deploy-cpanel.yml'
       - 'src/components/HomeShowcaseSections.tsx'
+      - 'src/components/ProgramLandingViews.tsx'
       - 'src/components/CourseCard.tsx'
       - 'src/components/AdminWebsiteCmsTab.tsx'
       - 'src/types/lms.ts'
