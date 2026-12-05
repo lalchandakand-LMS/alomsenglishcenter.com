@@ -363,6 +363,7 @@ portalsRouter.post(
       const { courseId } = req.params;
       const body = req.body as {
         title?: string;
+        batchId?: string | null;
         moduleTitle?: string;
         durationMinutes?: number;
         videoUrl?: string;
@@ -391,6 +392,11 @@ portalsRouter.post(
         res.status(403).json({ error: 'Teachers can only add lessons to assigned courses.' });
         return;
       }
+      const batchId = body.batchId || null;
+      if (batchId) {
+        const batch = await db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1', [batchId, courseId]);
+        if (!batch) { res.status(400).json({ error: 'Selected batch is not active or does not belong to this course.' }); return; }
+      }
       const countRow = await db.get<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM lessons WHERE course_id = ?', [courseId]);
       const orderIndex = Number(countRow?.cnt ?? 0) + 1;
       const lessonId = `les-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
@@ -411,7 +417,7 @@ portalsRouter.post(
         : [];
 
       await db.run(
-        'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, attachment_url, thumbnail_url, is_free_preview, is_published, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, attachment_url, thumbnail_url, is_free_preview, is_published, quiz_json, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           lessonId,
           courseId,
@@ -426,6 +432,7 @@ portalsRouter.post(
           body.isFreePreview ? 1 : 0,
           body.published === false ? 0 : 1,
           JSON.stringify(cleanQuiz),
+          batchId,
         ]
       );
       await db.run('UPDATE courses SET lesson_count = ? WHERE id = ?', [orderIndex, courseId]);
@@ -476,6 +483,11 @@ portalsRouter.patch(
         }>;
       };
       const title = body.title !== undefined ? body.title.trim() : String(row.title);
+      const batchId = body.batchId === undefined ? (row.batch_id ? String(row.batch_id) : null) : (body.batchId || null);
+      if (batchId) {
+        const batch = await db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1', [batchId, String(row.course_id)]);
+        if (!batch) { res.status(400).json({ error: 'Selected batch is not active or does not belong to this course.' }); return; }
+      }
       if (title.length < 2) {
         res.status(400).json({ error: 'Lesson title must be at least 2 characters.' });
         return;
@@ -498,7 +510,7 @@ portalsRouter.patch(
         : String(row.quiz_json || '[]');
 
       await db.run(
-        'UPDATE lessons SET title = ?, module_title = ?, duration_minutes = ?, video_url = ?, lecture_notes = ?, attachment_url = ?, thumbnail_url = ?, is_free_preview = ?, is_published = ?, quiz_json = ? WHERE id = ?',
+        'UPDATE lessons SET title = ?, module_title = ?, duration_minutes = ?, video_url = ?, lecture_notes = ?, attachment_url = ?, thumbnail_url = ?, is_free_preview = ?, is_published = ?, quiz_json = ?, batch_id = ? WHERE id = ?',
         [
           title,
           (body.moduleTitle ?? String(row.module_title || 'Module 1')).trim(),
@@ -510,6 +522,7 @@ portalsRouter.patch(
           body.isFreePreview === undefined ? Number(row.is_free_preview ?? 0) : body.isFreePreview ? 1 : 0,
           body.published === undefined ? Number(row.is_published ?? 1) : body.published ? 1 : 0,
           quizJson,
+          batchId,
           req.params.lessonId,
         ]
       );
