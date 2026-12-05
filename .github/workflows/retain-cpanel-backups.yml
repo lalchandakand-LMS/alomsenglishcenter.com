@@ -68,12 +68,14 @@ jobs:
           echo "Before cleanup:"
           du -sh "$BACKUP_DIR"
           df -h "$HOME" || true
-          mapfile -t ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\n' | sort -r)
+          ARCHIVE_LIST="$(mktemp "$BACKUP_DIR/.aec-retention-list.XXXXXX")"
+          find "$BACKUP_DIR" -maxdepth 1 -type f -name 'lms-app-*.tar.gz' -printf '%f\\n' | sort -r > "$ARCHIVE_LIST"
           kept=0
           removed=0
-          for name in "${ARCHIVES[@]}"; do
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
             file="$BACKUP_DIR/$name"
-            case "$file" in "$BACKUP_DIR"/lms-app-*.tar.gz) ;; *) echo "Unexpected path; aborting."; exit 1;; esac
+            case "$file" in "$BACKUP_DIR"/lms-app-*.tar.gz) ;; *) echo "Unexpected path; aborting."; rm -f "$ARCHIVE_LIST"; exit 1;; esac
             if gzip -t "$file" 2>/dev/null; then
               if [ "$kept" -lt 10 ]; then
                 kept=$((kept + 1))
@@ -88,7 +90,8 @@ jobs:
               removed=$((removed + 1))
               echo "REMOVE incomplete/corrupt app archive $name"
             fi
-          done
+          done < "$ARCHIVE_LIST"
+          rm -f "$ARCHIVE_LIST"
           echo "Retained verified app archives: $kept"
           echo "Removed old or incomplete app archives: $removed"
           echo "Database backup files and rollback directories were not touched."
