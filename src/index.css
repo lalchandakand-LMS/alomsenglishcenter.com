@@ -141,8 +141,6 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14%); }
 }
-  to { opacity: 1; transform: scale(1); }
-}
 .aec-hero-track-card {
   --aec-hero-card-angle: 0deg;
   position: relative;
