@@ -142,7 +142,7 @@ export function HeroSection({
   const currentSlide = activeSliders[slideIdx];
   // Show one promotional banner at a time; replace the multi-card coverflow with a single fade slide.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
-  const animationMode = configuredAnimationMode === 'coverflow' ? 'fade' : configuredAnimationMode;
+  const animationMode = configuredAnimationMode;
 
   const announcementText =
     lang === 'bn'
@@ -214,9 +214,11 @@ export function HeroSection({
         return;
       }
     }
-    if (slide.targetCategory) {
-      onSelectCategory(slide.targetCategory);
+    if (slide.targetCategory && onNavigateCategory) {
+      onNavigateCategory(slide.targetCategory);
+      return;
     }
+    if (slide.targetCategory) onSelectCategory(slide.targetCategory);
     onExploreCourses();
   };
 
@@ -370,10 +372,6 @@ export function HeroSection({
                     <button
                       type="button"
                       onClick={() => {
-                        if (track.category === 'Academic (SSC/HSC)' && onOpenClassBatchModal) {
-                          onOpenClassBatchModal();
-                          return;
-                        }
                         if (onNavigateCategory) {
                           onNavigateCategory(track.category);
                         } else {
@@ -504,7 +502,7 @@ export function HeroSection({
                           : { opacity: 0.85, scale: 0.98 }
                     }
                     animate={{ opacity: 1, x: 0, scale: 1 }}
-                    transition={{ duration: 0.35 }}
+                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                     className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
                   >
                     {/* Desktop Image */}
