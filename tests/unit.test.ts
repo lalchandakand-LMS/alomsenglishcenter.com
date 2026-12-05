@@ -5,6 +5,7 @@ import { loadOrCreateLocalSecret } from '../server/config/env.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/sunrise.js';
+import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
@@ -420,4 +421,29 @@ test('production secrets must be explicitly configured and development secrets p
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
+});
+
+
+test('organization structured data omits unverified contact details until Admin supplies them', () => {
+  const emptyContact = buildOrganizationSchema({
+    brandName: "Alom's English Center",
+    description: 'English learning platform',
+    phone: ' ',
+    address: '',
+  });
+  assert.equal('telephone' in emptyContact, false);
+  assert.equal('address' in emptyContact, false);
+
+  const configuredContact = buildOrganizationSchema({
+    brandName: "Alom's English Center",
+    description: 'English learning platform',
+    phone: '+8801XXXXXXXXX',
+    address: 'Owner-confirmed office address',
+  });
+  assert.equal(configuredContact.telephone, '+8801XXXXXXXXX');
+  assert.deepEqual(configuredContact.address, {
+    '@type': 'PostalAddress',
+    streetAddress: 'Owner-confirmed office address',
+    addressCountry: 'BD',
+  });
 });
