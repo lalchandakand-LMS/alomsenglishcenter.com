@@ -40,14 +40,14 @@ export function SunriseAnimation({ settings }: SunriseAnimationProps) {
           }
           72% { opacity: 1; }
           100% {
-            transform: translate(-50%, -24px);
+            transform: translate(-50%, -42px);
             opacity: 1;
           }
         }
         @media (prefers-reduced-motion: reduce) {
           [data-sunrise-motion="${scene.id}"] {
             animation: none !important;
-            transform: translate(-50%, -24px) !important;
+            transform: translate(-50%, -42px) !important;
             opacity: 1 !important;
           }
         }
