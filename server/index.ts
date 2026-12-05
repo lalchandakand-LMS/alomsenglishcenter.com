@@ -113,9 +113,12 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
     .replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   app.get('/robots.txt', (_req, res) => {
-    res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
-      'User-agent: *\\nAllow: /\\nDisallow: /admin\\nDisallow: /teacher\\nDisallow: /guardian\\nDisallow: /branch-manager\\nDisallow: /my-learning\\nDisallow: /classroom\\nDisallow: /api/\\nSitemap: ' + publicSiteUrl + '/sitemap.xml\\n'
-    );
+    const rules = [
+      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /teacher',
+      'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
+      'Disallow: /classroom', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
+    ];
+    res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(rules.join('\n') + '\n');
   });
 
   app.get('/sitemap.xml', async (_req, res) => {
