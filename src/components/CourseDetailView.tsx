@@ -3,9 +3,7 @@ import {
   ArrowLeft,
   Building2,
   Calendar,
-  Check,
   CheckCircle2,
-  Copy,
   CreditCard,
   FileText,
   HelpCircle,
@@ -30,7 +28,6 @@ import type {
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { apiClient, type CheckoutQuote } from '../lib/apiClient';
 import {
-  buildCourseSharePath,
   resolveCdnImageUrl,
   summarizeCourseContentBreakdown,
 } from '../utils/lmsLogic';
@@ -93,7 +90,6 @@ export function CourseDetailView({
   const [applyingPromo, setApplyingPromo] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [imgError, setImgError] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [contentFilter, setContentFilter] = useState<'all' | 'video' | 'quiz' | 'reading'>('all');
 
   const enabledGateways: PaymentGatewayOption[] = (
@@ -120,7 +116,7 @@ export function CourseDetailView({
   const t = UI_COPY[lang].detail;
   const localized = getLocalizedCourseFields(course, lang);
   const cdnBaseUrl = siteSettings?.seoMeta?.cdnBaseUrl;
-  const sharePath = buildCourseSharePath(course.id);
+  const hasActiveEnrollment = enrollment?.status === 'active';
 
   const matchingLiveClasses = liveClasses.filter(
     (lc) =>
@@ -143,18 +139,6 @@ export function CourseDetailView({
   const payableBdt = serverQuote ? serverQuote.payableBdt : course.priceBdt;
   const savingsBdt = serverQuote ? serverQuote.savingsBdt : 0;
   const appliedCouponCode = serverQuote?.couponCode || '';
-
-  const handleCopyCourseLink = async () => {
-    const fullUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}${sharePath}` : sharePath;
-    try {
-      await navigator.clipboard?.writeText(fullUrl);
-    } catch {
-      // ignore clipboard errors
-    }
-    setLinkCopied(true);
-    window.setTimeout(() => setLinkCopied(false), 2500);
-  };
 
   const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -314,31 +298,6 @@ export function CourseDetailView({
                 </div>
               </div>
 
-              <div className="mt-5 inline-flex flex-wrap items-center gap-2 rounded-xl bg-white/[0.06] border border-white/15 px-3 py-2 text-xs">
-                <span className="text-slate-400">
-                  {lang === 'bn' ? 'কোর্স লিংক:' : 'Course Link:'}
-                </span>
-                <code className="font-mono text-emerald-300 select-all" data-testid="course-share-path">
-                  {sharePath}
-                </code>
-                <button
-                  type="button"
-                  data-testid="copy-course-link-btn"
-                  onClick={handleCopyCourseLink}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
-                >
-                  {linkCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>
-                    {linkCopied
-                      ? lang === 'bn'
-                        ? 'কপি হয়েছে'
-                        : 'Copied!'
-                      : lang === 'bn'
-                        ? 'লিংক কপি'
-                        : 'Copy Link'}
-                  </span>
-                </button>
-              </div>
             </div>
 
             <div className="lg:col-span-4 bg-white text-slate-900 rounded-xl border border-slate-200 overflow-hidden">
@@ -443,13 +402,6 @@ export function CourseDetailView({
                           : t.signInToEnroll}
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenClassroom(course)}
-                      className="mt-2.5 w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                    >
-                      {t.tryPreview}
-                    </button>
                   </div>
                 )}
               </div>
@@ -573,7 +525,7 @@ export function CourseDetailView({
                     </div>
                     <div className="divide-y divide-slate-100">
                       {items.map((item) => {
-                        const canOpen = Boolean(enrollment) || item.isFreePreview;
+                        const canOpen = hasActiveEnrollment;
                         return (
                           <div
                             key={item.id}
@@ -587,7 +539,6 @@ export function CourseDetailView({
                                 </p>
                                 <p className="text-xs text-slate-500 font-mono tabular-nums">
                                   {item.type.toUpperCase()} · {item.durationLabel}
-                                  {item.isFreePreview && !enrollment ? ` · ${t.freePreview}` : ''}
                                 </p>
                               </div>
                             </div>
