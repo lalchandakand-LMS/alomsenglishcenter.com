@@ -42,6 +42,7 @@ import type {
   Certificate,
   Coupon,
   Course,
+  CourseBatch,
   CourseLevel,
   Enrollment,
   Exam,
@@ -93,6 +94,7 @@ type AdminTab =
   | 'categories'
   | 'store'
   | 'lessons'
+  | 'batches'
   | 'live-classes'
   | 'exams'
   | 'assignments'
@@ -143,6 +145,7 @@ export function AdminDashboardView({
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
@@ -182,6 +185,7 @@ export function AdminDashboardView({
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
+      setBatches(ov.batches || []);
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
@@ -336,6 +340,7 @@ export function AdminDashboardView({
         { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
         { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
@@ -463,6 +468,7 @@ export function AdminDashboardView({
           coupons={coupons}
           payments={payments}
           enrollments={enrollments}
+          batches={batches}
           logs={logs}
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
@@ -495,6 +501,7 @@ function AdminOperationsPanels({
   coupons,
   payments,
   enrollments,
+  batches,
   logs,
   branchManagers,
   campuses,
@@ -518,6 +525,7 @@ function AdminOperationsPanels({
   coupons: Coupon[];
   payments: PaymentTransaction[];
   enrollments: Enrollment[];
+  batches: CourseBatch[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
