@@ -1339,7 +1339,49 @@ export function ProgramLandingViews({
   ];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900" data-testid={`landing-page-${view}`}>
+    <div className={view === 'landing-english' ? 'aec-english-learning-dark min-h-screen bg-[#05070B] text-slate-100' : 'min-h-screen bg-white text-slate-900'} data-testid={`landing-page-${view}`}>
+      {view === 'landing-english' && (
+        <style>{`
+          .aec-english-learning-dark { background: #05070b !important; color: #f8fafc !important; }
+          .aec-english-learning-dark > .bg-\\[\\#F8FAFC\\],
+          .aec-english-learning-dark .bg-\\[\\#F8FAFC\\],
+          .aec-english-learning-dark .bg-\\[\\#EFF6FA\\],
+          .aec-english-learning-dark .bg-\\[\\#EEF2F6\\],
+          .aec-english-learning-dark .bg-\\[\\#E8F5FB\\],
+          .aec-english-learning-dark .bg-\\[\\#EAF5FB\\],
+          .aec-english-learning-dark .bg-\\[\\#F5F3FF\\],
+          .aec-english-learning-dark .bg-slate-50,
+          .aec-english-learning-dark .bg-slate-100,
+          .aec-english-learning-dark .bg-white {
+            background: linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025) 58%,rgba(0,0,0,.22)),rgba(12,10,14,.72) !important;
+            border-color: rgba(255,255,255,.16) !important;
+            color: #f8fafc !important;
+            -webkit-backdrop-filter: blur(14.5px) saturate(135%);
+            backdrop-filter: blur(14.5px) saturate(135%);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 18px rgba(255,255,255,.045), 0 10px 28px rgba(0,0,0,.24);
+          }
+          .aec-english-learning-dark button.bg-white {
+            background: #1CAB55 !important;
+            border-color: rgba(134,239,172,.45) !important;
+            color: #fff !important;
+          }
+          .aec-english-learning-dark [class~="text-slate-900"],
+          .aec-english-learning-dark [class~="text-slate-800"],
+          .aec-english-learning-dark [class~="text-slate-700"] { color: #f1f5f9 !important; }
+          .aec-english-learning-dark [class~="text-slate-600"],
+          .aec-english-learning-dark [class~="text-slate-500"] { color: #aab6c7 !important; }
+          .aec-english-learning-dark [class~="border-slate-200"],
+          .aec-english-learning-dark [class~="border-slate-300"],
+          .aec-english-learning-dark [class~="border-indigo-100"],
+          .aec-english-learning-dark [class~="border-indigo-200"] { border-color: rgba(255,255,255,.14) !important; }
+          .aec-english-learning-dark footer { background: #08090d !important; border-color: rgba(255,255,255,.12) !important; color: #aab6c7 !important; }
+          .aec-english-learning-dark footer p { color: inherit !important; }
+          .aec-english-learning-dark input,
+          .aec-english-learning-dark select { background: rgba(255,255,255,.06) !important; border-color: rgba(255,255,255,.18) !important; color: #f8fafc !important; }
+          .aec-english-learning-dark input::placeholder { color: #94a3b8 !important; }
+          .aec-english-learning-dark option { background: #111827; color: #f8fafc; }
+        `}</style>
+      )}
       {/* Sub-navigation Strip */}
       <div className="bg-[#F8FAFC] border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
