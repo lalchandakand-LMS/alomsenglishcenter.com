@@ -73,9 +73,9 @@ export function CourseCard({
         intensityAlpha={0.3}
         enabled={spotlightEnabled}
         colorfulBorder={colorfulBorderEnabled}
-        className="aec-course-card group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0B111D] p-0 shadow-[0_16px_46px_rgba(0,0,0,0.28)] transition-colors hover:border-orange-300/40"
+        className="aec-course-card group relative flex h-full flex-col overflow-hidden rounded-[34px] border border-white/15 bg-[linear-gradient(145deg,rgba(19,34,45,.92),rgba(8,10,18,.94))] p-0 shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_50px_rgba(0,0,0,.42)] backdrop-blur-2xl transition-all duration-500 hover:border-amber-300/55 hover:shadow-[0_0_0_1px_rgba(251,191,36,.2),0_22px_60px_rgba(251,100,50,.12)]"
       >
-        <div className="aec-course-art relative aspect-[16/9] overflow-hidden bg-[#101827]">
+        <div className="aec-course-art relative aspect-[16/9] overflow-hidden rounded-t-[34px] bg-[#101827]">
           {showImage ? (
             <img
               src={resolvedThumb}
@@ -126,7 +126,7 @@ export function CourseCard({
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="relative flex flex-1 flex-col p-4 sm:p-5 before:pointer-events-none before:absolute before:inset-x-6 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/35 before:to-transparent">
           <div className="min-h-[4.5rem]">
             <h3 className="line-clamp-2 text-base font-extrabold leading-snug text-white transition-colors group-hover:text-orange-200 sm:text-lg">
               {localized.title}
