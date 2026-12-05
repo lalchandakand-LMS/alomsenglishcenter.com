@@ -376,11 +376,11 @@ export function extractYouTubeVideoId(rawUrl?: string): string | null {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-    const host = parsed.hostname.replace(/^www\\./, '').toLowerCase();
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
     let id = '';
 
     if (host === 'youtu.be') {
-      id = parsed.pathname.replace(/^\\//, '').split('/')[0] || '';
+      id = parsed.pathname.replace(/^\//, '').split('/')[0] || '';
     } else if (
       host === 'youtube.com' ||
       host === 'm.youtube.com' ||
@@ -410,7 +410,7 @@ export function extractEmbedVideoUrl(rawUrl?: string): VideoEmbedInfo {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return { kind: 'none', src: '' };
     }
-    const host = parsed.hostname.replace(/^www\\./, '').toLowerCase();
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
 
     if (
       host === 'youtube.com' ||
@@ -435,12 +435,12 @@ export function extractEmbedVideoUrl(rawUrl?: string): VideoEmbedInfo {
       };
     }
     if (host === 'vimeo.com') {
-      const id = parsed.pathname.replace(/^\\//, '').split('/')[0];
-      if (id && /^\\d+$/.test(id)) {
+      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
+      if (id && /^\d+$/.test(id)) {
         return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` };
       }
     }
-    if (/\\.(mp4|webm|ogg)(\\?.*)?$/i.test(parsed.pathname)) {
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(parsed.pathname)) {
       return { kind: 'video', src: parsed.toString() };
     }
     return { kind: 'iframe', src: parsed.toString() };
