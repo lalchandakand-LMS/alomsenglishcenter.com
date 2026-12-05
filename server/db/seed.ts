@@ -148,6 +148,12 @@ export async function seedDatabase(options?: {
       );
     }
 
+    // Keep demo-only tracks unpublished even if startup migrations have already
+    // stamped the verified catalog marker before the sample seeder runs.
+    await db.run(
+      "UPDATE courses SET published = 0 WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')"
+    );
+
     // 4. Live Classes
     for (const lc of SEED_LIVE_CLASSES) {
       await db.run(
