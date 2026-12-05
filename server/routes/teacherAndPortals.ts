@@ -466,6 +466,7 @@ portalsRouter.patch(
       }
       const body = req.body as {
         title?: string;
+        batchId?: string | null;
         moduleTitle?: string;
         durationMinutes?: number;
         videoUrl?: string;
