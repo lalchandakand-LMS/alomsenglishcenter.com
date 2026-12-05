@@ -737,6 +737,15 @@ export function parseInitialAppRoute(
   if (coursePathMatch) {
     return { view: 'course-detail', courseId: coursePathMatch[1], isSecretAdmin: false };
   }
+  if (/^\/courses\/?$/.test(pathname)) {
+    return { view: 'landing-category', courseId: null, isSecretAdmin: false };
+  }
+  if (/^\/courses\/[a-z0-9-]+\/?$/i.test(pathname)) {
+    return { view: 'landing-category', courseId: null, isSecretAdmin: false };
+  }
+  if (/^\/teachers\/?$/i.test(pathname)) {
+    return { view: 'landing-teachers', courseId: null, isSecretAdmin: false };
+  }
 
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const viewParam = params.get('view');
