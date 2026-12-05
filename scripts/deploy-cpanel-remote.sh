@@ -155,7 +155,7 @@ for attempt in $(seq 1 18); do
       let h;
       try { h = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); }
       catch { process.exit(2); }
-      if (h.ok === true && h.buildVersion === "3.0.0" && h.dbClient === "mysql") process.exit(0);
+      if (h.ok === true && h.buildVersion === "3.0.0" && h.dbClient === "mysql" && h.courseCatalogReady === true) process.exit(0);
       process.exit(1);
     ' "$HEALTH_FILE"; then
       HEALTH_OK=1
