@@ -276,7 +276,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     // The real-channel content migration depends on additive lesson columns that are
     // repaired below for fresh and legacy schemas. Defer it until that compatibility
     // pass has completed; all earlier schema migrations still run in filename order.
-    const deferredMigrations = new Set(['006_real_channel_course_content.sql']);
+    const deferredMigrations = new Set(['006_real_channel_course_content.sql', '007_reapply_real_channel_course_content.sql']);
     for (const file of files) {
       if (appliedSet.has(file) || deferredMigrations.has(file)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
@@ -361,7 +361,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
 
-    // Apply data migration 006 only after is_published, thumbnail_url and batch_id
+    // Apply channel catalog data migrations only after is_published, thumbnail_url and batch_id
     // are guaranteed to exist on both new and upgraded databases.
     for (const file of files) {
       if (!deferredMigrations.has(file) || appliedSet.has(file)) continue;
