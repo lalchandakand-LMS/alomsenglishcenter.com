@@ -1,10 +1,6 @@
 name: Diagnose cPanel Passenger Mapping
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/diagnose-cpanel-passenger.yml'
 permissions:
   contents: read
   actions: read
