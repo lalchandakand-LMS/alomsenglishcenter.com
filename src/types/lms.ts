@@ -258,6 +258,10 @@ export interface CarouselSettings {
   referenceLayoutVersion?: number;
   /** Admin-controlled cross-fade / slide transition duration in milliseconds. */
   transitionDurationMs?: number;
+  /** Keep the complete uploaded banner visible instead of cropping its edges. */
+  imageFit?: 'contain' | 'cover';
+  /** Show clickable previous/next slide previews on wide desktop layouts. */
+  sidePreviewsEnabled?: boolean;
   showArrows: boolean;
   showDots: boolean;
 }
