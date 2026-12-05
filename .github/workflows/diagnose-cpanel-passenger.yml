@@ -56,6 +56,8 @@ jobs:
           [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]]
           [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ]
           [[ "$APP_PATH" == /home/* && "$APP_PATH" != */public_html* ]]
+          printf "Normalized SSH host: %s (port %s)\\n" "$HOST_INPUT" "$SSH_PORT"
+          ssh -G -p "$SSH_PORT" "$SSH_USER@$HOST_INPUT" 2>&1 | grep -E "^(hostname|user|port) " || true
           ssh -i "$HOME/.ssh/cpanel_diagnostics" -p "$SSH_PORT" \\
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes \\
             "$SSH_USER@$HOST_INPUT" "APP_PATH='$APP_PATH' HEALTH_URL='$HEALTH_URL' bash -s" <<'REMOTE'
