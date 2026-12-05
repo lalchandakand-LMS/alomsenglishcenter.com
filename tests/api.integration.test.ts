@@ -735,8 +735,8 @@ test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG uplo
 
 test('6. Carousel manager persists desktop + mobile slides and animation config to bootstrap', async () => {
   const carouselRes = await apiJson<{
-    heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
-    carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number };
+    heroSliders: Array<{ id: string; mobileImageUrl?: string; overlayOpacity?: number; contentPosition?: string; imagePosition?: string; titleScale?: string; titleColor?: string }>;
+    carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number; imageFit?: string; sidePreviewsEnabled?: boolean };
   }>('/api/admin/carousel', {
     method: 'PUT',
     token: adminToken,
@@ -750,6 +750,8 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
         transitionDurationMs: 1200,
         showArrows: true,
         showDots: true,
+        imageFit: 'cover',
+        sidePreviewsEnabled: false,
       },
       heroSliders: [
         {
@@ -766,6 +768,11 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
           linkUrl: '/ielts',
           active: true,
           order: 1,
+          overlayOpacity: 72,
+          contentPosition: 'center',
+          imagePosition: 'top',
+          titleScale: 'large',
+          titleColor: '#FBBF24',
         },
       ],
     },
@@ -775,19 +782,31 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
   assert.equal(carouselRes.data.carouselSettings.intervalMs, 6000);
   assert.equal(carouselRes.data.carouselSettings.transitionDurationMs, 1200);
   assert.equal(carouselRes.data.carouselSettings.referenceLayoutVersion, 2);
+  assert.equal(carouselRes.data.carouselSettings.imageFit, 'cover');
+  assert.equal(carouselRes.data.carouselSettings.sidePreviewsEnabled, false);
   assert.equal(carouselRes.data.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
+  assert.equal(carouselRes.data.heroSliders[0].overlayOpacity, 72);
+  assert.equal(carouselRes.data.heroSliders[0].contentPosition, 'center');
+  assert.equal(carouselRes.data.heroSliders[0].imagePosition, 'top');
+  assert.equal(carouselRes.data.heroSliders[0].titleScale, 'large');
+  assert.equal(carouselRes.data.heroSliders[0].titleColor, '#FBBF24');
 
   const bootRes = await apiJson<{
     settings: {
-      carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number };
-      heroSliders: Array<{ id: string; mobileImageUrl?: string }>;
+      carouselSettings: { animationType: string; intervalMs: number; transitionDurationMs: number; referenceLayoutVersion: number; imageFit?: string; sidePreviewsEnabled?: boolean };
+      heroSliders: Array<{ id: string; mobileImageUrl?: string; overlayOpacity?: number; contentPosition?: string; imagePosition?: string; titleScale?: string; titleColor?: string }>;
     };
   }>('/api/bootstrap');
   assert.equal(bootRes.status, 200);
   assert.equal(bootRes.data.settings.carouselSettings.animationType, 'fade');
   assert.equal(bootRes.data.settings.carouselSettings.transitionDurationMs, 1200);
   assert.equal(bootRes.data.settings.carouselSettings.referenceLayoutVersion, 2);
+  assert.equal(bootRes.data.settings.carouselSettings.imageFit, 'cover');
+  assert.equal(bootRes.data.settings.carouselSettings.sidePreviewsEnabled, false);
   assert.equal(bootRes.data.settings.heroSliders[0].id, 'slide-custom-1');
+  assert.equal(bootRes.data.settings.heroSliders[0].overlayOpacity, 72);
+  assert.equal(bootRes.data.settings.heroSliders[0].contentPosition, 'center');
+  assert.equal(bootRes.data.settings.heroSliders[0].imagePosition, 'top');
   assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 });
 
