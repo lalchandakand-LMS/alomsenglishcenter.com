@@ -533,7 +533,9 @@ export function AdminWebsiteCmsTab({
                 ['admission', 'Admission Banner & PWA Install'],
                 ['footer', 'Website Footer'],
               ] as const).map(([key, label]) => {
-                const visible = draft.homeSectionVisibility?.[key] !== false;
+                const visible = key === 'learning-path'
+                  ? draft.homeSectionVisibility?.[key] === true
+                  : draft.homeSectionVisibility?.[key] !== false;
                 return (
                   <label key={key} className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${subPanelCls}`}>
                     <span className="font-semibold">{label}</span>
