@@ -1203,3 +1203,42 @@
     transition: none !important;
   }
 }
+
+
+/* Catch legacy solid-white and pale custom Tailwind surfaces missed by exact
+   utility selectors. Keep controls and intentional translucent white accents intact. */
+#top.aec-public-dark .aec-home-effects :is(
+  [class~="bg-white"],
+  [class~="bg-white/95"],
+  [class~="bg-white/90"],
+  [class~="bg-white/80"],
+  [class~="bg-slate-50"],
+  [class~="bg-slate-100"],
+  [class~="bg-gray-50"],
+  [class~="bg-gray-100"],
+  [class*="bg-[#fff]"],
+  [class*="bg-[#FFF]"],
+  [class*="bg-[#ffffff]"],
+  [class*="bg-[#FFFFFF]"],
+  [class*="bg-[white]"]
+):not(button):not(a):not(input):not(option) {
+  background-color: rgba(17, 29, 47, .24) !important;
+  background-image: linear-gradient(135deg, rgba(255,255,255,.15), rgba(255,255,255,.035) 54%, rgba(7,14,27,.12)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+  border-color: rgba(226,240,255,.23) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 14px 36px rgba(0,0,0,.20) !important;
+}
+#top.aec-public-dark .aec-home-effects [style*="background-color: rgb(255, 255, 255)"],
+#top.aec-public-dark .aec-home-effects [style*="background-color:#fff"],
+#top.aec-public-dark .aec-home-effects [style*="background-color: #fff"],
+#top.aec-public-dark .aec-home-effects [style*="background: rgb(255, 255, 255)"],
+#top.aec-public-dark .aec-home-effects [style*="background: #fff"],
+#top.aec-public-dark .aec-home-effects [style*="background:#fff"] {
+  background-color: rgba(17, 29, 47, .24) !important;
+  background-image: linear-gradient(135deg, rgba(255,255,255,.15), rgba(255,255,255,.035) 54%, rgba(7,14,27,.12)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+  border-color: rgba(226,240,255,.23) !important;
+}
