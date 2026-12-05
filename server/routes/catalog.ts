@@ -216,12 +216,14 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
     const isPrivileged = Boolean(isAdmin || isAssignedTeacher);
 
     let isEnrolled = false;
+    let enrolledBatchId: string | null = null;
     if (req.user && !isPrivileged) {
-      const enr = await db.get<{ status: string }>(
-        "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed')",
+      const enr = await db.get<{ status: string; batch_id: string | null }>(
+        "SELECT status, batch_id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed')",
         [req.user.uid, courseId]
       );
       isEnrolled = Boolean(enr);
+      enrolledBatchId = enr?.batch_id ? String(enr.batch_id) : null;
     }
 
     const rows = await db.all<Record<string, unknown>>(
@@ -233,7 +235,10 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
 
     const lessons: Lesson[] = rows.map((r) => {
       const freePreview = Number(r.is_free_preview ?? 0) === 1;
-      const canAccess = isPrivileged || isEnrolled || freePreview;
+      const lessonBatchId = r.batch_id ? String(r.batch_id) : null;
+      const canAccess = isPrivileged ||
+        (isEnrolled && (!lessonBatchId || lessonBatchId === enrolledBatchId)) ||
+        (freePreview && !lessonBatchId);
       let quizQuestions: Lesson['quizQuestions'] = [];
       if (canAccess && r.quiz_json) {
         try {
@@ -247,6 +252,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       return {
         id: String(r.id),
         courseId: String(r.course_id),
+        batchId: lessonBatchId,
         title: String(r.title),
         moduleTitle: String(r.module_title || 'Module 1'),
         orderIndex: Number(r.order_index ?? 1),
