@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Bell,
   Building2,
+  Copy,
   Eye,
   EyeOff,
   Globe,
@@ -252,6 +253,18 @@ export function AdminWebsiteCmsTab({
       ...prev,
       heroSliders: [...(prev.heroSliders || []), newSlide],
     }));
+  };
+
+  const duplicateSlide = (id: string) => {
+    setDraft((prev) => {
+      const ordered = [...(prev.heroSliders || [])].sort((a, b) => a.order - b.order);
+      const sourceIndex = ordered.findIndex((slide) => slide.id === id);
+      if (sourceIndex < 0) return prev;
+      const source = ordered[sourceIndex];
+      const copy: HeroSliderItem = { ...source, id: `slide-copy-${Date.now()}`, active: true, order: source.order + 1 };
+      const next = [...ordered.slice(0, sourceIndex + 1), copy, ...ordered.slice(sourceIndex + 1)].map((slide, index) => ({ ...slide, order: index + 1 }));
+      return { ...prev, heroSliders: next };
+    });
   };
 
   const removeSlide = (id: string) => {
@@ -885,10 +898,10 @@ export function AdminWebsiteCmsTab({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-extrabold">
-                  Carousel Animation &amp; Responsive Slider Manager
+                  Advanced Slider Builder &amp; Responsive Carousel
                 </h3>
                 <p className={`text-xs mt-0.5 ${mutedText}`}>
-                  Advanced banner controls: prevent image cropping, preview adjacent slides, upload separate Desktop/Mobile artwork, and fine-tune motion.
+                  Build each banner visually: upload desktop/mobile artwork, arrange slides, tune transitions, adjust image focus, overlay, text placement, colors, and preview the result before saving.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1102,6 +1115,15 @@ export function AdminWebsiteCmsTab({
                     </button>
                     <button
                       type="button"
+                      onClick={() => duplicateSlide(slide.id)}
+                      aria-label="Duplicate slide"
+                      title="Duplicate slide"
+                      className="p-1.5 rounded-lg border border-white/10 hover:bg-white/10 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => updateSlide(slide.id, { active: !slide.active })}
                       className="px-2.5 py-1.5 rounded-lg border border-white/10 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
@@ -1225,6 +1247,31 @@ export function AdminWebsiteCmsTab({
                         </option>
                       ))}
                     </select>
+                  </div>
+                </div>
+
+                <div className={`rounded-xl border border-white/10 p-4 space-y-3 ${subPanelCls}`}>
+                  <div><h4 className="font-extrabold text-sm">Slide Design Studio</h4><p className={mutedText}>Customize this slide independently and preview the result before saving.</p></div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div><label className="block font-semibold mb-1">Dark Overlay · {slide.overlayOpacity ?? 58}%</label><input type="range" min={15} max={90} value={slide.overlayOpacity ?? 58} onChange={(e) => updateSlide(slide.id, { overlayOpacity: Number(e.target.value) })} className="w-full accent-orange-500" /></div>
+                    <div><label className="block font-semibold mb-1">Text Placement</label><select value={slide.contentPosition || "bottom-left"} onChange={(e) => updateSlide(slide.id, { contentPosition: e.target.value as HeroSliderItem["contentPosition"] })} className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}><option value="bottom-left">Bottom Left</option><option value="center">Center</option><option value="bottom-right">Bottom Right</option></select></div>
+                    <div><label className="block font-semibold mb-1">Image Focus</label><select value={slide.imagePosition || "center"} onChange={(e) => updateSlide(slide.id, { imagePosition: e.target.value as HeroSliderItem["imagePosition"] })} className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></div>
+                    <div><label className="block font-semibold mb-1">Heading Size</label><select value={slide.titleScale || "medium"} onChange={(e) => updateSlide(slide.id, { titleScale: e.target.value as HeroSliderItem["titleScale"] })} className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"><span>Heading Color</span><input aria-label="Heading color" type="color" value={slide.titleColor || "#FFFFFF"} onChange={(e) => updateSlide(slide.id, { titleColor: e.target.value })} className="w-9 h-7 rounded cursor-pointer bg-transparent" /></label>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"><span>Description Color</span><input aria-label="Description color" type="color" value={slide.subtitleColor || "#E2E8F0"} onChange={(e) => updateSlide(slide.id, { subtitleColor: e.target.value })} className="w-9 h-7 rounded cursor-pointer bg-transparent" /></label>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"><span>Badge Background</span><input aria-label="Badge background color" type="color" value={slide.badgeBgColor || "#EA580C"} onChange={(e) => updateSlide(slide.id, { badgeBgColor: e.target.value })} className="w-9 h-7 rounded cursor-pointer bg-transparent" /></label>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"><span>Button Background</span><input aria-label="Button background color" type="color" value={slide.ctaBgColor || "#EA580C"} onChange={(e) => updateSlide(slide.id, { ctaBgColor: e.target.value })} className="w-9 h-7 rounded cursor-pointer bg-transparent" /></label>
+                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2"><span>Button Text Color</span><input aria-label="Button text color" type="color" value={slide.ctaTextColor || "#FFFFFF"} onChange={(e) => updateSlide(slide.id, { ctaTextColor: e.target.value })} className="w-9 h-7 rounded cursor-pointer bg-transparent" /></label>
+                  </div>
+                  <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950 aspect-video">
+                    {slide.imageUrl ? <img src={slide.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: slide.imagePosition === "top" ? "center top" : slide.imagePosition === "bottom" ? "center bottom" : "center center" }} /> : <div className="absolute inset-0 flex items-center justify-center text-slate-500">Choose a banner image to preview</div>}
+                    <div className="absolute inset-0" style={{ background: `linear-gradient(to top, rgba(0,0,0,${(slide.overlayOpacity ?? 58) / 100}) 0%, rgba(0,0,0,${(slide.overlayOpacity ?? 58) / 180}) 58%, rgba(0,0,0,0.08) 100%)` }} />
+                    <div className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6" style={{ alignItems: slide.contentPosition === "center" ? "center" : slide.contentPosition === "bottom-right" ? "flex-end" : "flex-start", textAlign: slide.contentPosition === "center" ? "center" : slide.contentPosition === "bottom-right" ? "right" : "left" }}>
+                      <span className="rounded-full px-2.5 py-1 text-[9px] font-bold text-white" style={{ backgroundColor: slide.badgeBgColor || "#EA580C" }}>{slide.badgeEn || slide.badgeBn || "SLIDE BADGE"}</span>
+                      <strong className="mt-2 max-w-[90%] font-extrabold leading-tight" style={{ color: slide.titleColor || "#FFFFFF", fontSize: slide.titleScale === "large" ? "clamp(18px, 3vw, 30px)" : slide.titleScale === "small" ? "clamp(13px, 2vw, 19px)" : "clamp(16px, 2.5vw, 25px)" }}>{slide.titleEn || slide.titleBn || "Banner heading preview"}</strong>
+                      <span className="mt-1 max-w-[90%] text-xs" style={{ color: slide.subtitleColor || "#E2E8F0" }}>{slide.subtitleEn || slide.subtitleBn || "Banner description preview"}</span>
+                      <span className="mt-3 rounded-lg px-3 py-2 text-[10px] font-extrabold" style={{ backgroundColor: slide.ctaBgColor || "#EA580C", color: slide.ctaTextColor || "#FFFFFF" }}>{slide.ctaEn || slide.ctaBn || "Explore Now"}</span>
+                    </div>
                   </div>
                 </div>
               </div>
