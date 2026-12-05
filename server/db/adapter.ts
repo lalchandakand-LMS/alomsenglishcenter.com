@@ -273,8 +273,12 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       }
     }
 
+    // The real-channel content migration depends on additive lesson columns that are
+    // repaired below for fresh and legacy schemas. Defer it until that compatibility
+    // pass has completed; all earlier schema migrations still run in filename order.
+    const deferredMigrations = new Set(['006_real_channel_course_content.sql']);
     for (const file of files) {
-      if (appliedSet.has(file)) continue;
+      if (appliedSet.has(file) || deferredMigrations.has(file)) continue;
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       await db.exec(sql);
       await db.run(
@@ -355,6 +359,21 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!liveColumns.some((column) => column.name === 'instructor_id')) await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
       const userColumns = await db.all<{ name: string }>('PRAGMA table_info(users)');
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
+    }
+
+    // Apply data migration 006 only after is_published, thumbnail_url and batch_id
+    // are guaranteed to exist on both new and upgraded databases.
+    for (const file of files) {
+      if (!deferredMigrations.has(file) || appliedSet.has(file)) continue;
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      await db.exec(sql);
+      await db.run(
+        db.client === 'mysql'
+          ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
+          : 'INSERT OR IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)',
+        [file, new Date().toISOString()]
+      );
+      appliedSet.add(file);
     }
   })().catch((error) => {
     migrationRuns.delete(db);
