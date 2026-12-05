@@ -516,7 +516,7 @@ export default function App() {
         />
       )}
 
-      <main id="top">
+      <main id="top" className={!isPortalWorkspace ? 'aec-public-dark' : undefined}>
         {activeView === 'home' && (
           <>
             <HeroSection
