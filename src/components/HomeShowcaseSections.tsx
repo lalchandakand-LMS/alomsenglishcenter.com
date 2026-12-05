@@ -571,8 +571,8 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 4: ONLINE LEARNING BENEFITS */}
-      <motion.section {...revealMotion} data-aec-home-section="online" style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
+      <motion.section {...revealMotion} data-aec-home-section="online" style={{ ...sectionOrderStyle('online'), backgroundColor: '#070B12', backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(14,82,130,0.16), transparent 68%)' }} hidden={settings.homeSectionVisibility?.online === false} className="!bg-[#070B12] max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <div className="rounded-3xl border border-white/10 !bg-[#070B12] overflow-hidden shadow-2xl" style={{ backgroundColor: '#070B12', backgroundImage: 'linear-gradient(145deg, rgba(8,24,42,0.98), rgba(7,11,18,0.98))' }}>
           <div
             style={{
               backgroundImage: 'radial-gradient(ellipse at top center, rgba(14, 82, 130, 0.24) 0%, rgba(7, 25, 54, 0.96) 48%, #070B12 100%)',
