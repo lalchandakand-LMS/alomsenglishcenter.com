@@ -110,7 +110,7 @@ jobs:
           HTTP_STATUS="$(curl --connect-timeout 5 --max-time 20 -sS -o /tmp/aec-worker-health.json -w '%{http_code}' -H 'Cache-Control: no-cache, no-store' "$HEALTH_CHECK" || true)"
           echo "Health HTTP status after restart: ${HTTP_STATUS:-no-response}"
           if [ -f /tmp/aec-worker-health.json ]; then
-            node -e 'const fs=require("fs"); try { const h=JSON.parse(fs.readFileSync("/tmp/aec-worker-health.json","utf8")); console.log("Health fields:",JSON.stringify({ok:h.ok,buildVersion:h.buildVersion,dbClient:h.dbClient,courseCatalogReady:h.courseCatalogReady})); } catch { console.log("Health body was not JSON."); }'
+            "$NODE_BIN" -e 'const fs=require("fs"); try { const h=JSON.parse(fs.readFileSync("/tmp/aec-worker-health.json","utf8")); console.log("Health fields:",JSON.stringify({ok:h.ok,buildVersion:h.buildVersion,dbClient:h.dbClient,courseCatalogReady:h.courseCatalogReady})); } catch { console.log("Health body was not JSON."); }'
             rm -f /tmp/aec-worker-health.json
           fi
           NEW_WORKER=0
