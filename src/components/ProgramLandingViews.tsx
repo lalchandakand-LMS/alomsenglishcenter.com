@@ -1339,9 +1339,8 @@ export function ProgramLandingViews({
   ];
 
   return (
-    <div className={view === 'landing-english' ? 'aec-english-learning-dark min-h-screen bg-[#05070B] text-slate-100' : 'min-h-screen bg-white text-slate-900'} data-testid={`landing-page-${view}`}>
-      {view === 'landing-english' && (
-        <style>{`
+    <div className="aec-english-learning-dark min-h-screen bg-[#05070B] text-slate-100" data-testid={`landing-page-${view}`}>
+      <style>{`
           .aec-english-learning-dark { background: #05070b !important; color: #f8fafc !important; }
           .aec-english-learning-dark > .bg-\\[\\#F8FAFC\\],
           .aec-english-learning-dark .bg-\\[\\#F8FAFC\\],
