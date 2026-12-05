@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
-          [[ "$HEALTH_URL" =~ ^https://alomsenglishcenter\\.com/?$ ]] || { echo "Unexpected health URL; refusing remote diagnostic."; exit 1; }
+          [[ "$HEALTH_URL" == "https://alomsenglishcenter.com" || "$HEALTH_URL" == "https://alomsenglishcenter.com/" ]] || { echo "Unexpected health URL; refusing remote diagnostic."; exit 1; }
           HOST_INPUT="${SSH_HOST#ssh://}"
           HOST_INPUT="${HOST_INPUT#https://}"
           HOST_INPUT="${HOST_INPUT#http://}"
