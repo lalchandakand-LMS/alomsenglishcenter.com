@@ -42,6 +42,7 @@ import type {
   Certificate,
   Coupon,
   Course,
+  CourseBatch,
   CourseLevel,
   Enrollment,
   Exam,
@@ -93,6 +94,7 @@ type AdminTab =
   | 'categories'
   | 'store'
   | 'lessons'
+  | 'batches'
   | 'live-classes'
   | 'exams'
   | 'assignments'
@@ -143,6 +145,7 @@ export function AdminDashboardView({
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
@@ -182,6 +185,7 @@ export function AdminDashboardView({
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
+      setBatches(ov.batches || []);
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
@@ -336,6 +340,7 @@ export function AdminDashboardView({
         { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
         { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
@@ -463,6 +468,7 @@ export function AdminDashboardView({
           coupons={coupons}
           payments={payments}
           enrollments={enrollments}
+          batches={batches}
           logs={logs}
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
@@ -495,6 +501,7 @@ function AdminOperationsPanels({
   coupons,
   payments,
   enrollments,
+  batches,
   logs,
   branchManagers,
   campuses,
@@ -518,6 +525,7 @@ function AdminOperationsPanels({
   coupons: Coupon[];
   payments: PaymentTransaction[];
   enrollments: Enrollment[];
+  batches: CourseBatch[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
@@ -560,7 +568,7 @@ function AdminOperationsPanels({
   const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [lessonDraft, setLessonDraft] = useState({
-    title: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '',
+    title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '',
     notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true,
   });
   useEffect(() => {
@@ -587,7 +595,7 @@ function AdminOperationsPanels({
 
   // Enrollment Grant
   const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
-  const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
+  const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', batchId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
 
@@ -615,7 +623,7 @@ function AdminOperationsPanels({
 
   const resetLessonDraft = () => {
     setEditingLessonId(null);
-    setLessonDraft({ title: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '', notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true });
+    setLessonDraft({ title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '', notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true });
   };
   const refreshCourseLessons = async () => {
     if (!lessonCourseId) return;
@@ -1080,6 +1088,53 @@ function AdminOperationsPanels({
     );
   }
 
+  if (tab === 'batches') {
+    const activeCourses = courses.filter((course) => !course.trashed);
+    return (
+      <div className="space-y-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          try {
+            await apiClient.createCourseBatch({
+              courseId: String(data.get('courseId') || ''),
+              name: String(data.get('name') || '').trim(),
+              startsAt: String(data.get('startsAt') || ''),
+              endsAt: String(data.get('endsAt') || ''),
+            });
+            form.reset();
+            onNotify('Course batch created. Assign enrolled students from the Enrollments panel.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create course batch.');
+          }
+        }} className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Create Course Batch</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Create separate Morning, Evening, Weekend or custom batches under a course.</p></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
+            <select name="courseId" required defaultValue="" className={`h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{activeCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+            <input name="name" required minLength={2} maxLength={120} placeholder="e.g. Morning Batch" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="startsAt" type="date" aria-label="Batch start date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="endsAt" type="date" aria-label="Batch end date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+          </div>
+          <button type="submit" disabled={activeCourses.length === 0} className="h-10 px-5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold disabled:opacity-50">Create Batch</button>
+        </form>
+        <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Course Batches ({batches.length})</h2><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-sky-500">Refresh</button></div>
+          {batches.length === 0 ? <p className={`text-xs ${mutedText}`}>No batches yet. Create the first batch above.</p> : batches.map((batch) => {
+            const course = courses.find((item) => item.id === batch.courseId);
+            const enrolledCount = enrollments.filter((item) => item.batchId === batch.id && ['active','completed'].includes(item.status || 'active')).length;
+            return <div key={batch.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+              <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
+              <button type="button" onClick={async () => { try { await apiClient.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
+            </div>;
+          })}
+        </section>
+        <p className={`text-[11px] ${mutedText}`}>To assign a student, open Enrollments → Edit, select the course and its batch, then Save Changes. Batch-only lectures are visible only to students assigned to that batch.</p>
+      </div>
+    );
+  }
+
   if (tab === 'lessons') {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -1088,6 +1143,11 @@ function AdminOperationsPanels({
           <label className="block text-xs font-semibold">Course</label>
           <select value={lessonCourseId} onChange={(event) => { setLessonCourseId(event.target.value); resetLessonDraft(); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <label className="block text-xs font-semibold">Batch access</label>
+          <select value={lessonDraft.batchId} onChange={(event) => setLessonDraft({ ...lessonDraft, batchId: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="">All enrolled students in this course</option>
+            {batches.filter((batch) => batch.courseId === lessonCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
           </select>
           <input required minLength={2} placeholder="Lecture title" value={lessonDraft.title} onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-3 gap-2">
@@ -1109,8 +1169,8 @@ function AdminOperationsPanels({
           <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">Course Curriculum ({courseLessons.length})</h2><button type="button" onClick={() => void refreshCourseLessons()} className="text-xs font-bold text-sky-400">Refresh</button></div>
           {courseLessons.length === 0 ? <p className={`text-xs ${mutedText}`}>No lectures yet. Create a module and add its first lecture.</p> : courseLessons.map((lesson, index) => (
             <div key={lesson.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
-              <div className="min-w-0"><p className="text-xs font-bold">{lesson.moduleTitle} · {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.isFreePreview ? 'Free preview' : 'Enrolled only'}</p></div>
-              <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
+              <div className="min-w-0"><p className="text-xs font-bold">{lesson.moduleTitle} · {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
+              <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
             </div>
           ))}
         </section>
@@ -1723,7 +1783,7 @@ function AdminOperationsPanels({
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Progress: {enr.progressPercent}% · Status: {enr.status}
+                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1732,6 +1792,10 @@ function AdminOperationsPanels({
                       </select>
                       <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.batchId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, batchId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        <option value="">No batch assigned</option>
+                        {batches.filter((batch) => batch.courseId === enrollmentEditForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
                       </select>
                       <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
@@ -1755,7 +1819,7 @@ function AdminOperationsPanels({
                 <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => {
                   setEditingEnrollmentId(enr.id);
-                  setEnrollmentEditForm({ userId: enr.userId, courseId: enr.courseId, status: enr.status === 'completed' ? 'completed' : enr.status === 'suspended' ? 'suspended' : 'active' });
+                  setEnrollmentEditForm({ userId: enr.userId, courseId: enr.courseId, batchId: enr.batchId || '', status: enr.status === 'completed' ? 'completed' : enr.status === 'suspended' ? 'suspended' : 'active' });
                 }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button
                   type="button"

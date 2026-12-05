@@ -286,6 +286,40 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       appliedSet.add(file);
     }
 
+    // Course batch compatibility for legacy databases baselined by the migration ledger.
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS course_batches (
+        id VARCHAR(96) PRIMARY KEY,
+        course_id VARCHAR(96) NOT NULL,
+        name VARCHAR(191) NOT NULL,
+        starts_at VARCHAR(64) DEFAULT '',
+        ends_at VARCHAR(64) DEFAULT '',
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at VARCHAR(64) NOT NULL,
+        INDEX idx_course_batches_course (course_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS course_batches (
+        id TEXT PRIMARY KEY,
+        course_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        starts_at TEXT DEFAULT '',
+        ends_at TEXT DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      )`);
+    }
+    if (!(await hasColumn(db, 'enrollments', 'batch_id'))) {
+      await db.exec(db.client === 'mysql'
+        ? 'ALTER TABLE enrollments ADD COLUMN batch_id VARCHAR(96) DEFAULT NULL'
+        : 'ALTER TABLE enrollments ADD COLUMN batch_id TEXT DEFAULT NULL');
+    }
+    if (!(await hasColumn(db, 'lessons', 'batch_id'))) {
+      await db.exec(db.client === 'mysql'
+        ? 'ALTER TABLE lessons ADD COLUMN batch_id VARCHAR(96) DEFAULT NULL'
+        : 'ALTER TABLE lessons ADD COLUMN batch_id TEXT DEFAULT NULL');
+    }
+
     // Additive compatibility columns for databases created before the migration ledger.
     // These checks are idempotent and never replace existing course/lesson content.
     if (db.client === 'mysql') {

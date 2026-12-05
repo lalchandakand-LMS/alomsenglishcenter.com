@@ -25,6 +25,7 @@ export function mapEnrollmentRow(row: Record<string, unknown>): Enrollment {
     id: String(row.id),
     userId: String(row.user_id),
     courseId: String(row.course_id),
+    batchId: row.batch_id ? String(row.batch_id) : null,
     enrolledAt: String(row.enrolled_at),
     completedLessonIds,
     quizScores,
@@ -246,18 +247,29 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
     }
 
     // The submitted lesson must belong to the course being tracked.
-    const lessonRow = await db.get<{ id: string }>(
-      'SELECT id FROM lessons WHERE id = ? AND course_id = ?',
+    const lessonRow = await db.get<{ id: string; batch_id: string | null }>(
+      'SELECT id, batch_id FROM lessons WHERE id = ? AND course_id = ?',
       [lessonId, courseId]
     );
     if (!lessonRow) {
       res.status(404).json({ error: 'Lesson not found in this course.' });
       return;
     }
+    if (lessonRow.batch_id) {
+      if (String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
+        res.status(403).json({ error: 'This lecture is restricted to another batch.' });
+        return;
+      }
+      const batch = await db.get<{ active: number }>('SELECT active FROM course_batches WHERE id = ?', [String(lessonRow.batch_id)]);
+      if (Number(batch?.active ?? 0) !== 1) {
+        res.status(403).json({ error: 'This batch is currently paused.' });
+        return;
+      }
+    }
 
     const courseLessons = await db.all<{ id: string }>(
-      'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1',
-      [courseId]
+      'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1 AND (batch_id IS NULL OR batch_id = ?)',
+      [courseId, typeof enrRow.batch_id === 'string' ? enrRow.batch_id : null]
     );
     const validLessonIds = new Set(courseLessons.map((lesson) => String(lesson.id)));
     const totalLessons = validLessonIds.size;
@@ -358,12 +370,23 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
     }
 
     const lessonRow = await db.get<Record<string, unknown>>(
-      'SELECT quiz_json FROM lessons WHERE id = ? AND course_id = ?',
+      'SELECT quiz_json, batch_id FROM lessons WHERE id = ? AND course_id = ?',
       [body.lessonId, body.courseId]
     );
     if (!lessonRow) {
       res.status(404).json({ error: 'Lesson quiz not found.' });
       return;
+    }
+    if (lessonRow.batch_id) {
+      if (String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
+        res.status(403).json({ error: 'This quiz is restricted to another batch.' });
+        return;
+      }
+      const batch = await db.get<{ active: number }>('SELECT active FROM course_batches WHERE id = ?', [String(lessonRow.batch_id)]);
+      if (Number(batch?.active ?? 0) !== 1) {
+        res.status(403).json({ error: 'This batch is currently paused.' });
+        return;
+      }
     }
 
     const questions: QuizQuestion[] = JSON.parse(String(lessonRow.quiz_json || '[]'));
@@ -388,8 +411,8 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
 
     if (result.passed) {
       const courseLessons = await db.all<{ id: string }>(
-        'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1',
-        [body.courseId]
+        'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1 AND (batch_id IS NULL OR batch_id = ?)',
+        [body.courseId, typeof enrRow.batch_id === 'string' ? enrRow.batch_id : null]
       );
       const validIds = new Set(courseLessons.map((l) => String(l.id)));
       completed = [...new Set(completed.filter((id) => validIds.has(id)))];

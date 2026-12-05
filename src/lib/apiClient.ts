@@ -7,6 +7,7 @@ import type { AttendanceRecord,
   Certificate,
   Coupon,
   Course,
+  CourseBatch,
   Enrollment,
   Exam,
   ExamAttempt,
@@ -488,6 +489,7 @@ export const apiClient = {
     courseId: string,
     payload: {
       title: string;
+      batchId?: string | null;
       moduleTitle?: string;
       durationMinutes?: number;
       videoUrl?: string;
@@ -508,6 +510,7 @@ export const apiClient = {
     lessonId: string,
     payload: {
       title?: string;
+      batchId?: string | null;
       moduleTitle?: string;
       durationMinutes?: number;
       videoUrl?: string;
@@ -664,6 +667,7 @@ export const apiClient = {
       coupons: Coupon[];
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
+      batches: CourseBatch[];
       attendance: AttendanceRecord[];
       logs: ActivityLog[];
       branchManagers: BranchManagerProfile[];
@@ -769,10 +773,23 @@ export const apiClient = {
       }
     ),
 
+  createCourseBatch: (payload: { courseId: string; name: string; startsAt?: string; endsAt?: string }) =>
+    request<{ batch: CourseBatch }>('/api/admin/batches', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.batch),
+
+  updateCourseBatch: (batchId: string, patch: { name?: string; active?: boolean; startsAt?: string; endsAt?: string }) =>
+    request<{ id: string; name: string; active: boolean }>(`/api/admin/batches/${encodeURIComponent(batchId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
   updateEnrollment: (enrollmentId: string, patch: {
     userId?: string;
     courseId?: string;
     status?: 'active' | 'suspended' | 'completed';
+    batchId?: string | null;
   }) =>
     request<{ enrollment: Enrollment }>(
       `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
