@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/sunrise.js';
 import {
   calculateCourseProgress,
+  extractEmbedVideoUrl,
+  extractYouTubeVideoId,
   calculateDiscountedPrice,
   computeAdminAnalytics,
   computePaymentSummary,
@@ -144,6 +146,24 @@ test('calculateCourseProgress deduplicates completed lesson IDs', () => {
   assert.equal(calculateCourseProgress(['l1', 'l1', 'l2'], 4), 50);
   assert.equal(calculateCourseProgress(['l1', 'l2', 'l3'], 3), 100);
   assert.equal(calculateCourseProgress(['l1'], 0), 0);
+});
+
+test('YouTube lesson URLs use validated IDs and privacy-enhanced embeds', () => {
+  assert.equal(
+    extractYouTubeVideoId('https://www.youtube.com/watch?v=IO0kT4MSpBY&t=6s'),
+    'IO0kT4MSpBY'
+  );
+  assert.equal(extractYouTubeVideoId('https://youtu.be/IO0kT4MSpBY'), 'IO0kT4MSpBY');
+  assert.equal(extractYouTubeVideoId('https://www.youtube.com/shorts/IO0kT4MSpBY'), 'IO0kT4MSpBY');
+  assert.equal(extractYouTubeVideoId('https://youtube.com/watch?v=bad-id'), null);
+  assert.equal(extractYouTubeVideoId('javascript:alert(1)'), null);
+
+  const embed = extractEmbedVideoUrl('https://www.youtube.com/watch?v=IO0kT4MSpBY');
+  assert.equal(embed.kind, 'iframe');
+  assert.match(embed.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/IO0kT4MSpBY/);
+  assert.match(embed.src, /[?&]rel=0/);
+  assert.match(embed.src, /iv_load_policy=3/);
+  assert.equal(extractEmbedVideoUrl('javascript:alert(1)').kind, 'none');
 });
 
 test('validateCourseDraft enforces slug, lengths, and BDT range', () => {

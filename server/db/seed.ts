@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { ENV } from '../config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './adapter.js';
 import { hashSecret } from '../middleware/auth.js';
+import { REAL_CHANNEL_COURSE_CATALOG } from '../../src/data/realChannelCatalog.js';
 import {
   SEED_ACTIVITY_LOGS,
   SEED_ASSIGNMENTS,
@@ -81,6 +82,70 @@ export async function seedDatabase(options?: {
           ]
         );
       }
+    }
+
+    // Replace placeholder sample courses with lessons verified on the official AEC YouTube channels.
+    // The marker keeps repeated seed runs from overwriting later Admin edits.
+    const channelCatalogSeeded = await db.get<{ setting_key: string }>(
+      "SELECT setting_key FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    if (!channelCatalogSeeded) {
+      for (const course of REAL_CHANNEL_COURSE_CATALOG) {
+        const firstVideoId = course.lessons[0]?.videoId || '';
+        await db.run(
+          `UPDATE courses
+           SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?,
+               instructor_name = ?, duration_label = ?, lesson_count = ?, published = ?,
+               syllabus_json = '[]', thumbnail_url = ?, updated_at = ?
+           WHERE id = ?`,
+          [
+            course.title, course.titleBn, course.subtitle, course.subtitleBn, course.category,
+            course.level, course.instructorName, course.durationLabel, course.lessons.length,
+            course.published ? 1 : 0,
+            firstVideoId ? `https://i.ytimg.com/vi/${firstVideoId}/hqdefault.jpg` : '',
+            now, course.courseId,
+          ]
+        );
+        await db.run('UPDATE lessons SET is_published = 0 WHERE course_id = ?', [course.courseId]);
+        for (const lesson of course.lessons) {
+          const videoUrl = `https://www.youtube.com/watch?v=${lesson.videoId}`;
+          const lessonParams = [
+            lesson.title, lesson.moduleTitle, lesson.orderIndex, lesson.durationMinutes,
+            videoUrl, lesson.id,
+          ];
+          await db.run(
+            `UPDATE lessons
+             SET title = ?, module_title = ?, order_index = ?, duration_minutes = ?, video_url = ?,
+                 lecture_notes = '', is_free_preview = 0, quiz_json = '[]', is_published = 1, batch_id = NULL
+             WHERE id = ?`,
+            lessonParams
+          );
+          await db.run(
+            `INSERT INTO lessons (
+               id, course_id, title, module_title, order_index, duration_minutes, video_url,
+               lecture_notes, is_free_preview, quiz_json, is_published, batch_id
+             )
+             SELECT ?, ?, ?, ?, ?, ?, ?, '', 0, '[]', 1, NULL
+             WHERE NOT EXISTS (SELECT 1 FROM lessons WHERE id = ?)`,
+            [
+              lesson.id, course.courseId, lesson.title, lesson.moduleTitle, lesson.orderIndex,
+              lesson.durationMinutes, videoUrl, lesson.id,
+            ]
+          );
+        }
+      }
+
+      // These demo-only tracks have no verified matching lessons in the supplied channels yet.
+      await db.run(
+        "UPDATE courses SET published = 0, syllabus_json = '[]', updated_at = ? WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')",
+        [now]
+      );
+      await db.run(
+        `INSERT INTO site_settings (setting_key, setting_json, updated_at)
+         SELECT 'real_channel_catalog_seeded', ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded')`,
+        [JSON.stringify({ appliedAt: now, sourceChannels: ['@AlomsEnglishCenter', '@AlomsEnglishCenterbd'] }), now]
+      );
     }
 
     // 4. Live Classes

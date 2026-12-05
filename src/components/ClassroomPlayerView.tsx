@@ -18,9 +18,11 @@ import { apiClient } from '../lib/apiClient';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
+  extractYouTubeVideoId,
   type QuizGradeResult,
 } from '../utils/lmsLogic';
 import type { AppLanguage } from '../i18n/translations';
+import { YouTubeLessonPlayer } from './YouTubeLessonPlayer';
 
 function renderInlineBold(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -197,6 +199,7 @@ export function ClassroomPlayerView({
   const canAccessLesson = hasActiveEnrollment || isAdmin || Boolean(activeLesson?.isFreePreview);
 
   const videoEmbed = extractEmbedVideoUrl(activeLesson?.videoUrl);
+  const youtubeVideoId = extractYouTubeVideoId(activeLesson?.videoUrl);
   const completedSet = new Set(localCompleted);
   const progressPercent = calculateCourseProgress(localCompleted, lessons.length);
 
@@ -630,12 +633,18 @@ export function ClassroomPlayerView({
                     {activeLesson.type === 'video' && (
                       <div className="bg-[#0B1221] text-white p-4 sm:p-6">
                         <div className="aspect-video w-full bg-slate-900 rounded-lg border border-slate-800 overflow-hidden flex flex-col items-center justify-center text-center">
-                          {videoEmbed.kind === 'iframe' ? (
+                          {videoEmbed.kind === 'iframe' && youtubeVideoId ? (
+                            <YouTubeLessonPlayer
+                              key={youtubeVideoId}
+                              videoId={youtubeVideoId}
+                              title={activeLesson.title}
+                            />
+                          ) : videoEmbed.kind === 'iframe' ? (
                             <iframe
                               src={videoEmbed.src}
                               title={activeLesson.title}
                               className="w-full h-full"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
                               allowFullScreen
                             />
                           ) : videoEmbed.kind === 'video' ? (
