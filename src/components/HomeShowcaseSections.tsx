@@ -138,7 +138,7 @@ export function HomeShowcaseSections({
     ...(settings.themeColors || {}),
   };
   const primaryAccent = normalizeHexColor(theme.primaryAccent, '#1CAB55');
-  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
+  const pageBg = '#000000';
   const centersBg = normalizeHexColor(theme.centersBg, '#070B12');
   const centersGlow = normalizeHexColor(theme.centersGlow, '#10B981');
   const catalogBg = normalizeHexColor(theme.catalogBg, '#060E09');
