@@ -269,7 +269,7 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
 
     const courseLessons = await db.all<{ id: string }>(
       'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1 AND (batch_id IS NULL OR batch_id = ?)',
-      [courseId, enrRow.batch_id || null]
+      [courseId, typeof enrRow.batch_id === 'string' ? enrRow.batch_id : null]
     );
     const validLessonIds = new Set(courseLessons.map((lesson) => String(lesson.id)));
     const totalLessons = validLessonIds.size;
@@ -412,7 +412,7 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
     if (result.passed) {
       const courseLessons = await db.all<{ id: string }>(
         'SELECT id FROM lessons WHERE course_id = ? AND is_published = 1 AND (batch_id IS NULL OR batch_id = ?)',
-        [body.courseId, enrRow.batch_id || null]
+        [body.courseId, typeof enrRow.batch_id === 'string' ? enrRow.batch_id : null]
       );
       const validIds = new Set(courseLessons.map((l) => String(l.id)));
       completed = [...new Set(completed.filter((id) => validIds.has(id)))];
