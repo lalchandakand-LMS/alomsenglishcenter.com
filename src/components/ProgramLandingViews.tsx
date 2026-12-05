@@ -1380,7 +1380,6 @@ export function ProgramLandingViews({
           .aec-english-learning-dark input::placeholder { color: #94a3b8 !important; }
           .aec-english-learning-dark option { background: #111827; color: #f8fafc; }
         `}</style>
-      )}
       {/* Sub-navigation Strip */}
       <div className="bg-[#F8FAFC] border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
