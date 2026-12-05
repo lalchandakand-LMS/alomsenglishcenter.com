@@ -33,7 +33,6 @@ interface HeroSectionProps {
   onSelectCategory: (category: CourseCategory | string) => void;
   onExploreCourses: () => void;
   onEnrollNow: () => void;
-  onOpenClassBatchModal?: () => void;
   onNavigateLink?: (linkUrl: string) => void;
   onNavigateCategory?: (categorySlug: string) => void;
   lang: AppLanguage;
@@ -87,7 +86,6 @@ export function HeroSection({
   onSelectCategory,
   onExploreCourses,
   onEnrollNow,
-  onOpenClassBatchModal,
   onNavigateLink,
   onNavigateCategory,
   lang,
