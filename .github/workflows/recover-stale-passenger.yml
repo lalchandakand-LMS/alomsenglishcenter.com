@@ -1,10 +1,6 @@
 name: Recover stale cPanel Passenger workers
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/recover-stale-passenger.yml'
 permissions:
   contents: read
 concurrency:
