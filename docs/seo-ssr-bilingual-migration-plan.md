@@ -118,3 +118,29 @@ This is a mandatory acceptance requirement for every public page migrated to SSR
 7. No fixed phone, address, branch, staff identity, result or testimonial is published unless the owner has entered and approved it in Admin.
 
 A route is not considered migrated merely because it renders under Next.js. It is complete only when its content and presentation controls, persistence, permissions, SEO and regression tests meet this definition.
+
+
+## Initial source audit: existing controls versus remaining implementation
+
+The repository already has a substantial Website CMS in the unified Admin workspace. Preserve and extend it rather than creating a second CMS.
+
+### Existing controls found in source
+
+- Persistent site settings are stored in the `site_settings` row (`setting_key = 'main'`) and saved through the Admin-protected `PUT /api/admin/settings` route; carousel slides also have a dedicated Admin-protected save route.
+- The Admin Website CMS already exposes brand name, hotline, support email, hero/announcement copy, slider images and transitions, sunrise scene parameters, star count, Bengali font and typography motion, theme colors, hover/spotlight effects, homepage section visibility/order, custom sections, campus/notice content, teachers/FAQ/testimonials, storefront settings, landing-page heading/description, navigation menus, and global SEO/analytics/security fields.
+- Admin writes are protected by the existing unified `admin` role and Admin PIN gate. Keep the separate Teacher, Student, Guardian and Branch portals intact.
+- Existing media library and image picker must remain the source of uploaded public-site assets.
+
+### Gaps that must be closed during migration
+
+- Current public pages are a Vite React SPA driven by `activeView`; this is not SSR and does not yet satisfy the locale-prefixed URL contract.
+- Current SEO manager changes document metadata after client hydration. It is not sufficient for crawler-visible SSR metadata.
+- SEO fields are currently global; each public route and locale needs independently editable title, description, canonical/index policy and social preview fields, with safe fallback to global values.
+- A number of navigation labels, form labels, validation messages and UI-copy dictionary entries remain source-controlled. The migration must identify public-facing copy and move the appropriate content into the Admin-managed bilingual content model; security-critical system messages and role labels remain application-owned.
+- The current `index.html` contains static shell metadata. SSR route metadata must be generated from the same persisted Admin settings, not rely on client-side rewriting.
+- The Organization JSON-LD runtime previously fell back to hard-coded phone/address values. This foundation branch now leaves the seeded public contact values blank and omits phone/address properties until Admin supplies them; unit tests cover both blank and configured cases.
+- Existing seed catalog contains demonstration material. Never interpret seeded learner totals, testimonials, teacher qualifications, campus availability or outcomes as verified production facts. Publish such material only after owner review in Admin.
+
+### Migration rule
+
+For each public route, first map its existing components and settings, then implement the SSR page and its Admin controls together. Do not claim "all Admin controlled" until a persistence test proves that changing a value in Admin changes the rendered route after a fresh request and refresh.
