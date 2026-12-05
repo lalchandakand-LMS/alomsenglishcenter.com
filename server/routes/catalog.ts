@@ -105,8 +105,16 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     );
 
     const lessonRows = await db.all<Record<string, unknown>>(
-      'SELECT id, course_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
+      'SELECT id, course_id, batch_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
     );
+    let studentBatchByCourse = new Map<string, string | null>();
+    if (req.user?.role === 'student') {
+      const enrollmentRows = await db.all<{ course_id: string; batch_id: string | null }>(
+        "SELECT course_id, batch_id FROM enrollments WHERE user_id = ? AND status IN ('active', 'completed')",
+        [req.user.uid]
+      );
+      studentBatchByCourse = new Map(enrollmentRows.map((row) => [String(row.course_id), row.batch_id ? String(row.batch_id) : null]));
+    }
 
     const branchManagerRows = await db.all<Record<string, unknown>>(
       'SELECT id, name, branch_name, city, active FROM branch_managers ORDER BY name ASC'
@@ -129,6 +137,11 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     const lessonSummariesByCourse: Record<string, LessonSummary[]> = {};
     for (const lr of lessonRows) {
       const cid = String(lr.course_id);
+      if (req.user?.role === 'student') {
+        const assignedBatchId = studentBatchByCourse.get(cid);
+        const lessonBatchId = lr.batch_id ? String(lr.batch_id) : null;
+        if (lessonBatchId && lessonBatchId !== assignedBatchId) continue;
+      }
       if (!lessonSummariesByCourse[cid]) lessonSummariesByCourse[cid] = [];
       let hasQuiz = false;
       try {
