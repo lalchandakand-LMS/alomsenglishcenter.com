@@ -90,8 +90,11 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get('category') || 'all'; }
-    catch { return 'all'; }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pathMatch = /^\/courses\/([a-z0-9-]+)\/?$/i.exec(window.location.pathname);
+      return pathMatch?.[1] || params.get('category') || 'all';
+    } catch { return 'all'; }
   });
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
   const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
@@ -514,6 +517,10 @@ export default function App() {
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
     canonical.href = SEO_SITE_URL + canonicalPath;
+    const legacyRoute = window.location.searchParams;
+    if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
+      window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
+    }
   }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
