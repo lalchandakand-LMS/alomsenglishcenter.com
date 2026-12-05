@@ -92,10 +92,10 @@ jobs:
           BASE_URI_DIRECTIVE=""
           if [ -f "$DOMAIN_HTACCESS" ]; then
             grep -E '^[[:space:]]*Passenger(AppRoot|BaseURI|Nodejs|StartupFile|Enabled)' "$DOMAIN_HTACCESS" || echo "No Passenger directives found"
-            APP_ROOT_DIRECTIVE="$(awk 'tolower($1)=="passengerapproot" {gsub(/["'\''"]/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
-            NODE_BIN="$(awk 'tolower($1)=="passengernodejs" {gsub(/["'\''"]/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
-            STARTUP_DIRECTIVE="$(awk 'tolower($1)=="passengerstartupfile" {gsub(/["'\''"]/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
-            BASE_URI_DIRECTIVE="$(awk 'tolower($1)=="passengerbaseuri" {gsub(/["'\''"]/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
+            APP_ROOT_DIRECTIVE="$(awk 'tolower($1)=="passengerapproot" {gsub(/"/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
+            NODE_BIN="$(awk 'tolower($1)=="passengernodejs" {gsub(/"/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
+            STARTUP_DIRECTIVE="$(awk 'tolower($1)=="passengerstartupfile" {gsub(/"/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
+            BASE_URI_DIRECTIVE="$(awk 'tolower($1)=="passengerbaseuri" {gsub(/"/, "", $2); print $2; exit}' "$DOMAIN_HTACCESS")"
           else
             echo "$DOMAIN_HTACCESS | absent"
           fi
