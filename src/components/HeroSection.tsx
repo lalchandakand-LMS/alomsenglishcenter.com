@@ -138,7 +138,10 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  // Keep exactly one promotional banner visible; legacy Coverflow settings safely fall back to Fade.
+  const previousSlide = activeSliders.length > 1 ? activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length] : undefined;
+  const nextSlide = activeSliders.length > 1 ? activeSliders[(slideIdx + 1) % activeSliders.length] : undefined;
+  const sliderImageFit = carouselCfg.imageFit === 'cover' ? 'cover' : 'contain';
+  // Keep the main banner uncropped by default; side previews remain optional and desktop-only.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
   const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
@@ -456,16 +459,32 @@ export function HeroSection({
             <div
               data-testid="hero-promo-slider"
               data-animation={animationMode}
+              data-image-fit={sliderImageFit}
               className="relative mt-11"
             >
-              <div className="relative flex items-center justify-center gap-4 lg:gap-6">
+              <div className="relative flex items-center justify-center gap-3 xl:gap-5">
+                {carouselCfg.sidePreviewsEnabled !== false && previousSlide && (
+                  <motion.button
+                    key={`previous-${previousSlide.id}`}
+                    type="button"
+                    aria-label="Show previous promotional slide"
+                    onClick={() => setSlideIdx((prev) => (prev - 1 + activeSliders.length) % activeSliders.length)}
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: 18 }}
+                    animate={{ opacity: 0.72, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                  >
+                    {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                  </motion.button>
+                )}
 
                 <SpotlightSurface
                   spotlightColor={primaryAccent}
                   intensityAlpha={0.24}
                   enabled={spotlightEnabled}
                   colorfulBorder={colorfulBorderEnabled}
-                  className="w-full max-w-3xl shrink-0 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
+                  className="w-full max-w-3xl min-w-0 flex-1 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -480,7 +499,7 @@ export function HeroSection({
                     animate={{ opacity: 1, x: 0, scale: 1 }}
                     exit={animationMode === 'slide' ? { opacity: 0, x: -24 } : { opacity: 0 }}
                     transition={{ duration: slideTransitionDuration, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
+                    className="relative aspect-[16/9] w-full overflow-hidden bg-[#060E15]"
                   >
                     {/* Desktop Image */}
                     {isSafeImageSrc(currentSlide.imageUrl) && (
@@ -492,7 +511,7 @@ export function HeroSection({
                           currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
                             ? 'hidden md:block'
                             : 'block'
-                        } w-full h-full object-cover`}
+                        } w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                       />
                     )}
                     {/* Mobile-Optimized Image when provided */}
@@ -501,7 +520,7 @@ export function HeroSection({
                         src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
                         alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
                         referrerPolicy="no-referrer"
-                        className="md:hidden w-full h-full object-cover"
+                        className={`md:hidden w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                       />
                     )}
 
@@ -539,6 +558,22 @@ export function HeroSection({
                   </motion.div>
                   </AnimatePresence>
                 </SpotlightSurface>
+
+                {carouselCfg.sidePreviewsEnabled !== false && nextSlide && (
+                  <motion.button
+                    key={`next-${nextSlide.id}`}
+                    type="button"
+                    aria-label="Show next promotional slide"
+                    onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: -18 }}
+                    animate={{ opacity: 0.72, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                  >
+                    {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                  </motion.button>
+                )}
               </div>
 
               {activeSliders.length > 1 && (carouselCfg.showArrows || carouselCfg.showDots) && (
