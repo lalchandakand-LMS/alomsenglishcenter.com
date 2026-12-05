@@ -242,6 +242,8 @@ export interface CarouselSettings {
   autoplay: boolean;
   intervalMs: number;
   animationType: CarouselAnimationType;
+  /** Explicit Admin choice; legacy settings use the reference Coverflow default. */
+  referenceLayoutVersion?: number;
   showArrows: boolean;
   showDots: boolean;
 }
