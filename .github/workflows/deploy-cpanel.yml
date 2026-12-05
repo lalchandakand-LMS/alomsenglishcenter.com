@@ -6,6 +6,10 @@ on:
         description: "Successful LMS CI run ID from the main branch"
         required: true
         type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-cpanel.yml'
 permissions:
   actions: read
   contents: read
@@ -30,7 +34,26 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "CI run ID must be numeric."; exit 1; fi
+          if [ -z "$RUN_ID" ]; then
+            echo "Waiting for successful LMS CI on exact commit $EXPECTED_SHA..."
+            for attempt in $(seq 1 36); do
+              gh run list --repo "$GITHUB_REPOSITORY" --workflow "LMS CI" --branch main --commit "$EXPECTED_SHA" --json databaseId,conclusion,status,headSha --limit 5 > runs.json
+              MATCH="$(node -e "const a=require('./runs.json'); const r=a.find(x=>x.headSha===process.env.EXPECTED_SHA); if(r) console.log([r.databaseId,r.status,r.conclusion||''].join('|'))" )"
+              if [ -n "$MATCH" ]; then
+                IFS='|' read -r FOUND_ID FOUND_STATUS FOUND_CONCLUSION <<< "$MATCH"
+                if [ "$FOUND_STATUS" = "completed" ]; then
+                  if [ "$FOUND_CONCLUSION" != "success" ]; then
+                    echo "LMS CI for this exact commit completed with conclusion: $FOUND_CONCLUSION"
+                    exit 1
+                  fi
+                  RUN_ID="$FOUND_ID"
+                  break
+                fi
+              fi
+              sleep 10
+            done
+          fi
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "No successful LMS CI run was found for the exact commit."; exit 1; fi
           gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > run.json
           node -e "const r=require('./run.json'); const expected=process.env.EXPECTED_SHA; if(r.conclusion!=='success'||r.headBranch!=='main'||r.workflowName!=='LMS CI'||r.headSha!==expected) { console.error('CI artifact must come from the exact commit being deployed.'); console.error({conclusion:r.conclusion,headBranch:r.headBranch,workflowName:r.workflowName,ciHeadSha:r.headSha,deployHeadSha:expected}); process.exit(1) } console.log('Verified exact CI artifact commit:', r.headSha)"
       - name: Download exact tested cPanel artifact
