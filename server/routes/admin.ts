@@ -109,6 +109,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const enrollments = await db.all<Record<string, unknown>>(
       'SELECT * FROM enrollments ORDER BY enrolled_at DESC LIMIT 300'
     );
+    const batches = await db.all<Record<string, unknown>>(
+      'SELECT * FROM course_batches ORDER BY created_at DESC'
+    );
     const attendance = await db.all<Record<string, unknown>>(
       'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
     );
@@ -157,10 +160,20 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         createdAt: String(t.created_at),
         verifiedAt: String(t.verified_at || ''),
       })),
+      batches: batches.map((batch) => ({
+        id: String(batch.id),
+        courseId: String(batch.course_id),
+        name: String(batch.name),
+        startsAt: String(batch.starts_at || ''),
+        endsAt: String(batch.ends_at || ''),
+        active: Number(batch.active ?? 1) === 1,
+        createdAt: String(batch.created_at || ''),
+      })),
       enrollments: enrollments.map((e) => ({
         id: String(e.id),
         userId: String(e.user_id),
         courseId: String(e.course_id),
+        batchId: e.batch_id ? String(e.batch_id) : null,
         enrolledAt: String(e.enrolled_at),
         completedLessonIds: JSON.parse(String(e.completed_lesson_ids_json || '[]')),
         quizScores: JSON.parse(String(e.quiz_scores_json || '{}')),
@@ -838,6 +851,49 @@ adminRouter.delete('/guardian-reports/:reportId', requireAdminPin, async (req, r
   }
 });
 
+adminRouter.post('/batches', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { courseId?: string; name?: string; startsAt?: string; endsAt?: string };
+    const courseId = String(body.courseId || '').trim();
+    const name = String(body.name || '').trim();
+    if (!courseId || name.length < 2) {
+      res.status(400).json({ error: 'A course and batch name are required.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+    if (!course) { res.status(404).json({ error: 'Course not found.' }); return; }
+    const id = `batch-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const createdAt = new Date().toISOString();
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [id, courseId, name, String(body.startsAt || ''), String(body.endsAt || ''), createdAt]
+    );
+    res.status(201).json({ batch: { id, courseId, name, startsAt: body.startsAt || '', endsAt: body.endsAt || '', active: true, createdAt } });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create course batch.' });
+  }
+});
+
+adminRouter.patch('/batches/:batchId', requireAdminPin, async (req, res) => {
+  try {
+    const body = req.body as { name?: string; active?: boolean; startsAt?: string; endsAt?: string };
+    const db = getDb();
+    const current = await db.get<Record<string, unknown>>('SELECT * FROM course_batches WHERE id = ?', [req.params.batchId]);
+    if (!current) { res.status(404).json({ error: 'Batch not found.' }); return; }
+    const name = body.name === undefined ? String(current.name) : body.name.trim();
+    if (name.length < 2) { res.status(400).json({ error: 'Batch name must contain at least 2 characters.' }); return; }
+    await db.run(
+      'UPDATE course_batches SET name = ?, active = ?, starts_at = ?, ends_at = ? WHERE id = ?',
+      [name, body.active === undefined ? Number(current.active ?? 1) : body.active ? 1 : 0,
+       body.startsAt ?? String(current.starts_at || ''), body.endsAt ?? String(current.ends_at || ''), req.params.batchId]
+    );
+    res.json({ id: req.params.batchId, name, active: body.active ?? Number(current.active ?? 1) === 1 });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update batch.' });
+  }
+});
+
 adminRouter.post('/enrollments/grant', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { userIdOrEmail?: string; courseId?: string };
@@ -908,6 +964,7 @@ adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: Aut
       status?: 'active' | 'suspended' | 'completed';
       userId?: string;
       courseId?: string;
+      batchId?: string | null;
     };
     if (body.status !== undefined && !['active', 'suspended', 'completed'].includes(body.status)) {
       res.status(400).json({ error: 'Valid enrollment status is required.' });
@@ -944,9 +1001,18 @@ adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: Aut
       res.status(409).json({ error: 'This student is already enrolled in the selected course.' });
       return;
     }
+    let nextBatchId: string | null = body.batchId === undefined ? null : (body.batchId || null);
+    if (body.batchId === undefined) {
+      const existingBatch = await db.get<{ batch_id: string | null }>('SELECT batch_id FROM enrollments WHERE id = ?', [req.params.enrollmentId]);
+      nextBatchId = existingBatch?.batch_id || null;
+    }
+    if (nextBatchId) {
+      const batch = await db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1', [nextBatchId, nextCourseId]);
+      if (!batch) { res.status(400).json({ error: 'Selected batch is not active or does not belong to this course.' }); return; }
+    }
     await db.run(
-      'UPDATE enrollments SET user_id = ?, course_id = ?, status = ? WHERE id = ?',
-      [nextUserId, nextCourseId, body.status ?? (current.status as 'active' | 'suspended' | 'completed'), req.params.enrollmentId]
+      'UPDATE enrollments SET user_id = ?, course_id = ?, status = ?, batch_id = ? WHERE id = ?',
+      [nextUserId, nextCourseId, body.status ?? (current.status as 'active' | 'suspended' | 'completed'), nextBatchId, req.params.enrollmentId]
     );
     const saved = await db.get<Record<string, unknown>>('SELECT * FROM enrollments WHERE id = ?', [req.params.enrollmentId]);
     res.json({ enrollment: saved ? mapEnrollmentRow(saved) : null });
