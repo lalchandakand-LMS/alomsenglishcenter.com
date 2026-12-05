@@ -108,12 +108,15 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       'SELECT id, course_id, batch_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
     );
     let studentBatchByCourse = new Map<string, string | null>();
+    let activeBatchIds = new Set<string>();
     if (req.user?.role === 'student') {
       const enrollmentRows = await db.all<{ course_id: string; batch_id: string | null }>(
         "SELECT course_id, batch_id FROM enrollments WHERE user_id = ? AND status IN ('active', 'completed')",
         [req.user.uid]
       );
       studentBatchByCourse = new Map(enrollmentRows.map((row) => [String(row.course_id), row.batch_id ? String(row.batch_id) : null]));
+      const activeBatchRows = await db.all<{ id: string }>('SELECT id FROM course_batches WHERE active = 1');
+      activeBatchIds = new Set(activeBatchRows.map((row) => String(row.id)));
     }
 
     const branchManagerRows = await db.all<Record<string, unknown>>(
@@ -140,7 +143,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       if (req.user?.role === 'student') {
         const assignedBatchId = studentBatchByCourse.get(cid);
         const lessonBatchId = lr.batch_id ? String(lr.batch_id) : null;
-        if (lessonBatchId && lessonBatchId !== assignedBatchId) continue;
+        if (lessonBatchId && (lessonBatchId !== assignedBatchId || !activeBatchIds.has(lessonBatchId))) continue;
       }
       if (!lessonSummariesByCourse[cid]) lessonSummariesByCourse[cid] = [];
       let hasQuiz = false;
@@ -230,6 +233,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
 
     let isEnrolled = false;
     let enrolledBatchId: string | null = null;
+    let enrolledBatchActive = false;
     if (req.user && !isPrivileged) {
       const enr = await db.get<{ status: string; batch_id: string | null }>(
         "SELECT status, batch_id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed')",
@@ -237,6 +241,10 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       );
       isEnrolled = Boolean(enr);
       enrolledBatchId = enr?.batch_id ? String(enr.batch_id) : null;
+      if (enrolledBatchId) {
+        const batch = await db.get<{ active: number }>('SELECT active FROM course_batches WHERE id = ? AND course_id = ?', [enrolledBatchId, courseId]);
+        enrolledBatchActive = Number(batch?.active ?? 0) === 1;
+      }
     }
 
     const rows = await db.all<Record<string, unknown>>(
@@ -250,7 +258,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       const freePreview = Number(r.is_free_preview ?? 0) === 1;
       const lessonBatchId = r.batch_id ? String(r.batch_id) : null;
       const canAccess = isPrivileged ||
-        (isEnrolled && (!lessonBatchId || lessonBatchId === enrolledBatchId)) ||
+        (isEnrolled && (!lessonBatchId || (lessonBatchId === enrolledBatchId && enrolledBatchActive))) ||
         (freePreview && !lessonBatchId);
       let quizQuestions: Lesson['quizQuestions'] = [];
       if (canAccess && r.quiz_json) {
