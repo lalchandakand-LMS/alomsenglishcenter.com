@@ -368,6 +368,36 @@ export interface VideoEmbedInfo {
   src: string;
 }
 
+export function extractYouTubeVideoId(rawUrl?: string): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /^javascript:/i.test(trimmed) || /^data:/i.test(trimmed)) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.replace(/^www\\./, '').toLowerCase();
+    let id = '';
+
+    if (host === 'youtu.be') {
+      id = parsed.pathname.replace(/^\\//, '').split('/')[0] || '';
+    } else if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      if (parsed.pathname.startsWith('/embed/')) id = parsed.pathname.split('/')[2] || '';
+      else if (parsed.pathname.startsWith('/shorts/')) id = parsed.pathname.split('/')[2] || '';
+      else if (parsed.pathname.startsWith('/live/')) id = parsed.pathname.split('/')[2] || '';
+      else id = parsed.searchParams.get('v') || '';
+    }
+
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function extractEmbedVideoUrl(rawUrl?: string): VideoEmbedInfo {
   if (!rawUrl) return { kind: 'none', src: '' };
   const trimmed = rawUrl.trim();
@@ -380,32 +410,37 @@ export function extractEmbedVideoUrl(rawUrl?: string): VideoEmbedInfo {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       return { kind: 'none', src: '' };
     }
-    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    const host = parsed.hostname.replace(/^www\\./, '').toLowerCase();
 
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
-      if (parsed.pathname.startsWith('/embed/')) {
-        return { kind: 'iframe', src: parsed.toString() };
-      }
-      if (parsed.pathname.startsWith('/shorts/')) {
-        const id = parsed.pathname.split('/')[2];
-        if (id) return { kind: 'iframe', src: `https://www.youtube.com/embed/${encodeURIComponent(id)}` };
-      }
-      const v = parsed.searchParams.get('v');
-      if (v) {
-        return { kind: 'iframe', src: `https://www.youtube.com/embed/${encodeURIComponent(v)}` };
-      }
-    }
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
-      if (id) return { kind: 'iframe', src: `https://www.youtube.com/embed/${encodeURIComponent(id)}` };
+    if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'youtu.be' ||
+      host === 'youtube-nocookie.com'
+    ) {
+      const videoId = extractYouTubeVideoId(trimmed);
+      if (!videoId) return { kind: 'none', src: '' };
+      // rel=0 limits related videos to the same channel. The player API lets the
+      // classroom cover YouTube's end screen with the LMS completion panel.
+      const params = new URLSearchParams({
+        rel: '0',
+        iv_load_policy: '3',
+        playsinline: '1',
+        controls: '1',
+        enablejsapi: '1',
+      });
+      return {
+        kind: 'iframe',
+        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`,
+      };
     }
     if (host === 'vimeo.com') {
-      const id = parsed.pathname.replace(/^\//, '').split('/')[0];
-      if (id && /^\d+$/.test(id)) {
+      const id = parsed.pathname.replace(/^\\//, '').split('/')[0];
+      if (id && /^\\d+$/.test(id)) {
         return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` };
       }
     }
-    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(parsed.pathname)) {
+    if (/\\.(mp4|webm|ogg)(\\?.*)?$/i.test(parsed.pathname)) {
       return { kind: 'video', src: parsed.toString() };
     }
     return { kind: 'iframe', src: parsed.toString() };
