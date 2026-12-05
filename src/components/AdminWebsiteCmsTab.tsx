@@ -89,7 +89,7 @@ const THEME_PRESETS: Array<{
       bannerFrom: '#1E1B4B',
       bannerVia: '#312E81',
       heroGlowColor: '#8B5CF6',
-      pageBg: '#030712',
+      pageBg: '#000000',
       centersGlow: '#6366F1',
       catalogGlow: '#4F46E5',
       onlineAccent: '#60A5FA',
@@ -104,7 +104,7 @@ const THEME_PRESETS: Array<{
       bannerFrom: '#450A0A',
       bannerVia: '#991B1B',
       heroGlowColor: '#F59E0B',
-      pageBg: '#050509',
+      pageBg: '#000000',
       centersGlow: '#EF4444',
       catalogGlow: '#F97316',
       onlineAccent: '#FBBF24',
@@ -301,7 +301,6 @@ export function AdminWebsiteCmsTab({
       { key: 'bannerFrom', label: 'Top Banner Start' },
       { key: 'bannerVia', label: 'Top Banner Mid' },
       { key: 'heroGlowColor', label: 'Hero Starlight Glow' },
-      { key: 'pageBg', label: 'Main Canvas Background' },
       { key: 'centersBg', label: 'Campuses Card Background' },
       { key: 'centersGlow', label: 'Campuses Spotlight Glow' },
       { key: 'catalogBg', label: 'Course Catalog Surface' },
@@ -429,6 +428,32 @@ export function AdminWebsiteCmsTab({
                 </div>
               );
             })}
+          </div>
+
+          <div className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`} data-testid="admin-homepage-star-count">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold">Homepage Starfield Density</p>
+                <p className={`text-[11px] mt-1 ${mutedText}`}>Set the animated star count for the hero and the black sections below the slider.</p>
+              </div>
+              <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                {draft.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={300}
+              step={5}
+              value={Math.max(0, Math.min(300, draft.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90))}
+              onChange={(e) => setDraft((prev) => ({ ...prev, heroStarCount: Number(e.target.value) }))}
+              aria-label="Homepage starfield count"
+              className="w-full accent-orange-500 cursor-pointer"
+            />
+            <div className="flex justify-between text-[10px] text-slate-500">
+              <span>Off (0)</span>
+              <span>Dense (300)</span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/10 text-xs">
@@ -863,7 +888,7 @@ export function AdminWebsiteCmsTab({
                   Carousel Animation &amp; Responsive Slider Manager
                 </h3>
                 <p className={`text-xs mt-0.5 ${mutedText}`}>
-                  Upload dedicated Desktop and Mobile images, configure links, reorder slides, and control transition speed.
+                  Advanced banner controls: prevent image cropping, preview adjacent slides, upload separate Desktop/Mobile artwork, and fine-tune motion.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -895,7 +920,18 @@ export function AdminWebsiteCmsTab({
               </p>
             )}
 
-            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl border text-xs ${subPanelCls}`}>
+              <div>
+                <label className="block font-semibold mb-1">Banner Image Display</label>
+                <select value={carouselCfg.imageFit || 'contain'} onChange={(e) => setDraft((prev) => ({ ...prev, carouselSettings: { ...carouselCfg, imageFit: e.target.value as 'contain' | 'cover' } }))} className={`w-full h-9 px-2.5 rounded-lg border ${inputCls}`}>
+                  <option value="contain">Fit to frame — show full image (No Crop)</option>
+                  <option value="cover">Fill frame — may crop edges</option>
+                </select>
+              </div>
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-white/10 cursor-pointer self-end h-9">
+                <span className="font-semibold">Side Preview Cards (Desktop)</span>
+                <input type="checkbox" checked={carouselCfg.sidePreviewsEnabled !== false} onChange={(e) => setDraft((prev) => ({ ...prev, carouselSettings: { ...carouselCfg, sidePreviewsEnabled: e.target.checked } }))} className="w-4 h-4 accent-orange-500" />
+              </label>
               <div>
                 <label className="block font-semibold mb-1">Animation Style</label>
                 <select
@@ -2845,7 +2881,7 @@ export function AdminWebsiteCmsTab({
                 <input
                   value={seo.schemaOrgPhone}
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPhone: e.target.value } })}
-                  placeholder="+8801711-000000"
+                  placeholder="Enter the verified organization phone"
                   className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
                 />
               </div>
@@ -2854,7 +2890,7 @@ export function AdminWebsiteCmsTab({
                 <input
                   value={seo.schemaOrgAddress}
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddress: e.target.value } })}
-                  placeholder="House 14, Road 11, Sector 6, Uttara, Dhaka"
+                  placeholder="Enter the verified head office address"
                   className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
               </div>

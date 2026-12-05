@@ -57,7 +57,7 @@ export const UI_COPY = {
     centers: {
       heading: 'ইংলিশ সেন্টারে স্বাগতম — অনলাইন ও ক্যাম্পাস ব্যাচ',
       subheading:
-        'উত্তরা, পান্থপথ ও মিরপুর-১০ স্মার্ট ক্যাম্পাসে সরাসরি ক্লাস অথবা সারাদেশ থেকে লাইভ অনলাইন ব্যাচে অংশ নিন।',
+        'অনলাইন ব্যাচে ঘরে বসে শিখুন। সরাসরি ক্লাস ও ক্যাম্পাসের তথ্য জানতে আমাদের সঙ্গে যোগাযোগ করুন।',
       cta: 'ফ্রি ট্রায়াল ক্লাস বুক করুন',
     },
     catalog: {
@@ -210,7 +210,7 @@ export const UI_COPY = {
     centers: {
       heading: 'Welcome to English Center — Online & Campus Batches',
       subheading:
-        'Join face-to-face smart classes at Uttara, Panthapath & Mirpur-10 or attend live interactive streams nationwide.',
+        'Learn from anywhere through online batches. Contact us for verified details about in-person classes and campus availability.',
       cta: 'Book Free Trial Class',
     },
     catalog: {

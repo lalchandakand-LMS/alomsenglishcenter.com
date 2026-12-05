@@ -30,7 +30,7 @@ import { apiClient } from '../lib/apiClient';
 import { AnimatedCounter } from './AnimatedCounter';
 import { CourseCard } from './CourseCard';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
-import { CornerSparkles } from './CosmicStarfieldCanvas';
+import { CornerSparkles, CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
 import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
@@ -138,7 +138,7 @@ export function HomeShowcaseSections({
     ...(settings.themeColors || {}),
   };
   const primaryAccent = normalizeHexColor(theme.primaryAccent, '#1CAB55');
-  const pageBg = normalizeHexColor(theme.pageBg, '#000000');
+  const pageBg = '#000000';
   const centersBg = normalizeHexColor(theme.centersBg, '#070B12');
   const centersGlow = normalizeHexColor(theme.centersGlow, '#10B981');
   const catalogBg = normalizeHexColor(theme.catalogBg, '#060E09');
@@ -242,37 +242,64 @@ export function HomeShowcaseSections({
   return (
     <div
       style={{ backgroundColor: pageBg, ...({ '--aec-hover-glow': spotlightColor } as CSSProperties) }}
-      className="aec-home-effects flex flex-col text-white"
+      className="aec-home-effects relative isolate flex flex-col text-white"
       data-aec-motion={animationsEnabled ? 'true' : 'false'}
       data-aec-card-lift={animationsEnabled && theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
       data-aec-card-scale={animationsEnabled && theme.hoverScaleEnabled !== false ? 'true' : 'false'}
       data-aec-border-glow={theme.sectionBorderGlowEnabled !== false && colorfulBorderEnabled ? 'true' : 'false'}
     >
       <style>{`
+        /* AEC existing homepage visual refresh: preserve section order and live CMS data. */
+        .aec-home-effects { background: #000000 !important; min-height: 100%; position: relative; isolation: isolate; }
+        .aec-home-effects > section, .aec-home-effects > footer { position: relative; z-index: 1; }
+        .aec-home-effects section h2 {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          max-width: 100%;
+          padding: .34em .82em;
+          border: 1px solid rgba(255,255,255,.16);
+          border-radius: 999px;
+          background-color: rgba(255,255,255,.035);
+          -webkit-backdrop-filter: blur(16px) saturate(145%);
+          backdrop-filter: blur(16px) saturate(145%);
+          box-shadow: inset 0 1px 1px rgba(255,255,255,.16), inset 0 -10px 24px rgba(255,255,255,.025), 0 8px 28px rgba(0,0,0,.28);
+          background-image: linear-gradient(100deg,#fda4af 0%,#fb923c 22%,#facc15 43%,#5eead4 66%,#93c5fd 84%,#c4b5fd 100%);
+          background-clip: text;
+          -webkit-background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+          text-shadow: 0 0 24px rgba(251,146,60,.12);
+        }
+        .aec-home-effects section .rounded-3xl {
+          border-radius: 30px;
+          -webkit-backdrop-filter: blur(18px) saturate(135%);
+          backdrop-filter: blur(18px) saturate(135%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 60px rgba(0,0,0,.34);
+        }
+        .aec-home-effects section .rounded-2xl {
+          border-radius: 22px;
+        }
+        .aec-home-effects footer { background: #000000 !important; }
         .aec-home-effects[data-aec-motion="true"] section .rounded-2xl,
         .aec-home-effects[data-aec-motion="true"] section .rounded-3xl {
-          transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+          transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease, filter 260ms ease;
         }
         .aec-home-effects[data-aec-motion="false"] section .rounded-2xl,
-        .aec-home-effects[data-aec-motion="false"] section .rounded-3xl {
-          transition: none;
-        }
+        .aec-home-effects[data-aec-motion="false"] section .rounded-3xl { transition: none; }
         .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-2xl:hover,
         .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="true"] section .rounded-3xl:hover {
-          transform: translateY(-4px) scale(1.012);
+          transform: translateY(-5px) scale(1.012);
         }
         .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="false"] section .rounded-2xl:hover,
-        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="false"] section .rounded-3xl:hover {
-          transform: translateY(-4px);
-        }
+        .aec-home-effects[data-aec-card-lift="true"][data-aec-card-scale="false"] section .rounded-3xl:hover { transform: translateY(-5px); }
         .aec-home-effects[data-aec-card-lift="false"][data-aec-card-scale="true"] section .rounded-2xl:hover,
-        .aec-home-effects[data-aec-card-lift="false"][data-aec-card-scale="true"] section .rounded-3xl:hover {
-          transform: scale(1.012);
-        }
+        .aec-home-effects[data-aec-card-lift="false"][data-aec-card-scale="true"] section .rounded-3xl:hover { transform: scale(1.012); }
         .aec-home-effects[data-aec-border-glow="true"] section .rounded-2xl:hover,
         .aec-home-effects[data-aec-border-glow="true"] section .rounded-3xl:hover {
           border-color: var(--aec-hover-glow, rgba(56,189,248,.65));
-          box-shadow: 0 0 0 1px var(--aec-hover-glow, rgba(56,189,248,.65)), 0 10px 30px color-mix(in srgb, var(--aec-hover-glow, #38BDF8) 20%, transparent);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px var(--aec-hover-glow, rgba(56,189,248,.65)), 0 12px 36px color-mix(in srgb, var(--aec-hover-glow, #38BDF8) 22%, transparent);
+          filter: saturate(1.12);
         }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects section .rounded-2xl,
@@ -283,6 +310,7 @@ export function HomeShowcaseSections({
           .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover { transform: none; }
         }
       `}</style>
+      <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE BRANCHES & PROGRAMS */}
       <motion.section {...revealMotion} style={sectionOrderStyle('branches')} hidden={settings.homeSectionVisibility?.branches === false} className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-6">
         <SpotlightSurface
@@ -294,7 +322,7 @@ export function HomeShowcaseSections({
             backgroundColor: centersBg,
             backgroundImage: `radial-gradient(circle at 88% 82%, ${centersGlow}80, transparent 52%), radial-gradient(circle at 10% 10%, rgba(255,255,255,0.03), transparent 40%)`,
           }}
-          className="relative rounded-3xl border border-white/10 p-6 sm:p-10 overflow-hidden shadow-2xl"
+          className="relative rounded-[48px] border border-rose-400/20 bg-[rgba(25,5,10,0.68)] p-6 sm:p-10 overflow-hidden shadow-2xl backdrop-blur-2xl"
         >
           <CornerSparkles color="emerald" />
           <div className="relative z-10 text-center max-w-3xl mx-auto">
@@ -392,7 +420,7 @@ export function HomeShowcaseSections({
             backgroundColor: catalogBg,
             backgroundImage: `radial-gradient(circle at 12% 15%, ${catalogGlow}45, transparent 48%), radial-gradient(circle at 90% 90%, rgba(16,185,129,0.12), transparent 50%)`,
           }}
-          className="relative rounded-3xl border border-white/10 p-6 sm:p-10 shadow-2xl overflow-hidden"
+          className="relative rounded-[48px] border border-emerald-300/20 bg-[rgba(4,24,22,0.62)] p-6 sm:p-10 shadow-2xl overflow-hidden backdrop-blur-2xl"
         >
           <div className="text-center max-w-3xl mx-auto">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">

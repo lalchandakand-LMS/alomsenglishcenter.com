@@ -1,20 +1,12 @@
 import {
   ArrowRight,
-  Award,
-  BookOpen,
-  Briefcase,
   ChevronLeft,
   ChevronRight,
-  GraduationCap,
-  Headphones,
-  Mic,
-  PenTool,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import type { CategoryDefinition, CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
+import type { CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { SunriseAnimation } from './SunriseAnimation';
@@ -38,48 +30,6 @@ interface HeroSectionProps {
   lang: AppLanguage;
 }
 
-function getIconByKey(iconKey?: CategoryDefinition['icon'], category?: string) {
-  if (iconKey) {
-    switch (iconKey) {
-      case 'graduation':
-        return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
-      case 'mic':
-        return <Mic className="w-7 h-7 text-white drop-shadow" />;
-      case 'pen':
-        return <PenTool className="w-7 h-7 text-white drop-shadow" />;
-      case 'book':
-        return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
-      case 'sparkles':
-        return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
-      case 'briefcase':
-        return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
-      case 'award':
-        return <Award className="w-7 h-7 text-white drop-shadow" />;
-      case 'headphones':
-      default:
-        return <Headphones className="w-7 h-7 text-white drop-shadow" />;
-    }
-  }
-
-  switch (category) {
-    case 'IELTS':
-      return <GraduationCap className="w-7 h-7 text-white drop-shadow" />;
-    case 'Spoken English':
-      return <Mic className="w-7 h-7 text-white drop-shadow" />;
-    case 'Grammar & Writing':
-      return <PenTool className="w-7 h-7 text-white drop-shadow" />;
-    case 'Academic (SSC/HSC)':
-      return <BookOpen className="w-7 h-7 text-white drop-shadow" />;
-    case 'Kids English':
-      return <Sparkles className="w-7 h-7 text-white drop-shadow" />;
-    case 'Admission':
-      return <Award className="w-7 h-7 text-white drop-shadow" />;
-    case 'Job Preparation':
-      return <Briefcase className="w-7 h-7 text-white drop-shadow" />;
-    default:
-      return <Headphones className="w-7 h-7 text-white drop-shadow" />;
-  }
-}
 
 export function HeroSection({
   settings,
@@ -138,7 +88,10 @@ export function HeroSection({
   }, [activeSliders.length, slideIdx]);
 
   const currentSlide = activeSliders[slideIdx];
-  // Keep exactly one promotional banner visible; legacy Coverflow settings safely fall back to Fade.
+  const previousSlide = activeSliders.length > 1 ? activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length] : undefined;
+  const nextSlide = activeSliders.length > 1 ? activeSliders[(slideIdx + 1) % activeSliders.length] : undefined;
+  const sliderImageFit = carouselCfg.imageFit === 'cover' ? 'cover' : 'contain';
+  // Keep the main banner uncropped by default; side previews remain optional and desktop-only.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
   const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
@@ -174,33 +127,7 @@ export function HeroSection({
       : settings.floatingEnrollEn?.trim() || 'Enroll Now';
   const showBobbingEnroll = settings.floatingEnrollActive !== false;
 
-  const dynamicCategories = (settings.categories || [])
-    .filter((c) => c.active)
-    .sort((a, b) => a.order - b.order);
-  const tracks =
-    settings.heroTracks && settings.heroTracks.length > 0
-      ? settings.heroTracks
-      : SEED_SITE_SETTINGS.heroTracks!;
 
-  const trackCards =
-    dynamicCategories.length > 0
-      ? dynamicCategories.map((cat) => {
-          const matchTrack = tracks.find((tr) => tr.category === cat.slug);
-          return {
-            id: cat.id,
-            category: cat.slug,
-            titleBn: cat.nameBn,
-            titleEn: cat.nameEn,
-            badge: cat.badge,
-            icon: cat.icon,
-            statusTagBn: matchTrack?.statusTagBn || '',
-            statusTagEn: matchTrack?.statusTagEn || '',
-            highlighted: Boolean(matchTrack?.highlighted),
-            colorFrom: cat.colorFrom,
-            colorTo: cat.colorTo,
-          };
-        })
-      : tracks.map((tr) => ({ ...tr, icon: undefined }));
 
   const handleSlideCta = (slide: HeroSliderItem) => {
     if (slide.linkUrl && isSafeNavigationUrl(slide.linkUrl)) {
@@ -340,90 +267,7 @@ export function HeroSection({
             );
           })()}
 
-          <div className="relative z-30 mt-9 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-3.5 max-w-6xl mx-auto items-start">
-            {trackCards.map((track, index) => {
-              const title = lang === 'bn' ? track.titleBn : track.titleEn;
-              const statusTag = lang === 'bn' ? track.statusTagBn : track.statusTagEn;
-              const tileFrom = normalizeHexColor(track.colorFrom, '#38BDF8');
-              const tileTo = normalizeHexColor(track.colorTo, '#2563EB');
-
-              return (
-                <motion.div
-                  key={track.id}
-                  initial={animationsEnabled && !prefersReducedMotion ? { opacity: 0, y: 18, scale: 0.94 } : false}
-                  animate={animationsEnabled && !prefersReducedMotion ? { opacity: 1, y: 0, scale: 1 } : undefined}
-                  whileHover={animationsEnabled && !prefersReducedMotion ? { y: -6, scale: 1.035 } : undefined}
-                  whileTap={animationsEnabled && !prefersReducedMotion ? { scale: 0.97 } : undefined}
-                  transition={{ type: 'spring', stiffness: 260, damping: 20, delay: Math.min(index * 0.045, 0.36) }}
-                  className="flex flex-col items-center"
-                >
-                  <SpotlightSurface
-                    spotlightColor={tileFrom}
-                    intensityAlpha={0.28}
-                    enabled={spotlightEnabled}
-                    colorfulBorder={colorfulBorderEnabled}
-                    className={`w-full rounded-2xl ${
-                      track.highlighted
-                        ? `p-[1.5px] bg-gradient-to-b from-amber-400 via-orange-500 to-rose-600 ${
-                            animationsEnabled ? 'aec-featured-card-glow' : ''
-                          }`
-                        : 'p-[1px] bg-white/15 hover:bg-white/30'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onNavigateCategory) {
-                          onNavigateCategory(track.category);
-                        } else {
-                          onSelectCategory(track.category);
-                          onExploreCourses();
-                        }
-                      }}
-                      className={`${
-                        animationsEnabled && heroLightSweepEnabled ? 'aec-light-sweep' : ''
-                      } relative w-full rounded-[15px] px-2.5 py-3.5 bg-[#0C0B0F]/95 hover:bg-[#141219] flex flex-col items-center justify-center gap-2.5 cursor-pointer transition-colors text-center overflow-hidden`}
-                    >
-                      <div
-                        style={{
-                          backgroundImage: `linear-gradient(to bottom right, ${tileFrom}, ${tileTo})`,
-                        }}
-                        className="relative w-16 h-14 rounded-2xl flex flex-col items-center justify-center p-1.5 shadow-lg overflow-hidden shrink-0"
-                      >
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.34),transparent_62%)]"
-                        />
-                        <div className="relative flex flex-col items-center">
-                          {getIconByKey(track.icon, track.category)}
-                        </div>
-                      </div>
-                      <div className="w-full min-w-0">
-                        <p className="text-xs font-extrabold text-white truncate">{title}</p>
-                      </div>
-                    </button>
-                  </SpotlightSurface>
-
-                  {statusTag && (
-                    <div className="flex flex-col items-center">
-                      <span
-                        aria-hidden="true"
-                        className="w-px h-2 bg-gradient-to-b from-rose-500 to-red-700"
-                      />
-                      <div
-                        className={`${animationsEnabled ? 'aec-bob-float' : ''} ${
-                          animationsEnabled && heroLightSweepEnabled ? 'aec-light-sweep' : ''
-                        } px-2.5 py-1 rounded-full bg-gradient-to-b from-rose-600 to-red-900 border border-rose-400/50 text-[10px] font-bold text-white leading-tight shadow-md whitespace-nowrap`}
-                      >
-                        {statusTag}
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              );
-            })}
-          </div>
-
+          {/* Category cards are shown once in the catalog below the slider. */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             {showBobbingEnroll && (
               <BobbingEnrollButton
@@ -456,16 +300,32 @@ export function HeroSection({
             <div
               data-testid="hero-promo-slider"
               data-animation={animationMode}
+              data-image-fit={sliderImageFit}
               className="relative mt-11"
             >
-              <div className="relative flex items-center justify-center gap-4 lg:gap-6">
+              <div className="relative flex items-center justify-center gap-3 xl:gap-5">
+                {carouselCfg.sidePreviewsEnabled !== false && previousSlide && (
+                  <motion.button
+                    key={`previous-${previousSlide.id}`}
+                    type="button"
+                    aria-label="Show previous promotional slide"
+                    onClick={() => setSlideIdx((prev) => (prev - 1 + activeSliders.length) % activeSliders.length)}
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: 18 }}
+                    animate={{ opacity: 0.72, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                  >
+                    {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                  </motion.button>
+                )}
 
                 <SpotlightSurface
                   spotlightColor={primaryAccent}
                   intensityAlpha={0.24}
                   enabled={spotlightEnabled}
                   colorfulBorder={colorfulBorderEnabled}
-                  className="w-full max-w-3xl shrink-0 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
+                  className="w-full max-w-3xl min-w-0 flex-1 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -480,7 +340,7 @@ export function HeroSection({
                     animate={{ opacity: 1, x: 0, scale: 1 }}
                     exit={animationMode === 'slide' ? { opacity: 0, x: -24 } : { opacity: 0 }}
                     transition={{ duration: slideTransitionDuration, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative aspect-[16/9] sm:aspect-[16/8.6] w-full overflow-hidden bg-[#060E15]"
+                    className="relative aspect-[16/9] w-full overflow-hidden bg-[#060E15]"
                   >
                     {/* Desktop Image */}
                     {isSafeImageSrc(currentSlide.imageUrl) && (
@@ -492,7 +352,7 @@ export function HeroSection({
                           currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
                             ? 'hidden md:block'
                             : 'block'
-                        } w-full h-full object-cover`}
+                        } w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                       />
                     )}
                     {/* Mobile-Optimized Image when provided */}
@@ -501,7 +361,7 @@ export function HeroSection({
                         src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
                         alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
                         referrerPolicy="no-referrer"
-                        className="md:hidden w-full h-full object-cover"
+                        className={`md:hidden w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                       />
                     )}
 
@@ -539,6 +399,22 @@ export function HeroSection({
                   </motion.div>
                   </AnimatePresence>
                 </SpotlightSurface>
+
+                {carouselCfg.sidePreviewsEnabled !== false && nextSlide && (
+                  <motion.button
+                    key={`next-${nextSlide.id}`}
+                    type="button"
+                    aria-label="Show next promotional slide"
+                    onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
+                    initial={prefersReducedMotion ? false : { opacity: 0, x: -18 }}
+                    animate={{ opacity: 0.72, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="hidden xl:flex w-44 2xl:w-52 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                  >
+                    {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                  </motion.button>
+                )}
               </div>
 
               {activeSliders.length > 1 && (carouselCfg.showArrows || carouselCfg.showDots) && (
