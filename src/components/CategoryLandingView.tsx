@@ -82,7 +82,33 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
   }));
 
   return (
-    <main className="min-h-screen bg-[#F7F9FC] text-slate-900" data-testid="category-landing-page">
+    <main className="aec-category-landing-dark min-h-screen bg-[#05070B] text-slate-100" data-testid="category-landing-page">
+      <style>{`
+        .aec-category-landing-dark { background:#05070b !important; color:#f8fafc !important; }
+        .aec-category-landing-dark [class~="bg-white"],
+        .aec-category-landing-dark [class~="bg-slate-50"],
+        .aec-category-landing-dark [class~="bg-slate-100"],
+        .aec-category-landing-dark [class*="from-white"],
+        .aec-category-landing-dark [class*="bg-[#E8F5FB]"],
+        .aec-category-landing-dark [class*="bg-[#EAF5FB]"] {
+          background-color:rgba(12,10,14,.92) !important;
+          border-color:rgba(255,255,255,.15) !important;
+          color:#f8fafc !important;
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 12px 30px rgba(0,0,0,.25);
+        }
+        .aec-category-landing-dark [class~="text-slate-900"],
+        .aec-category-landing-dark [class~="text-slate-800"],
+        .aec-category-landing-dark [class~="text-slate-700"] { color:#f1f5f9 !important; }
+        .aec-category-landing-dark [class~="text-slate-600"],
+        .aec-category-landing-dark [class~="text-slate-500"] { color:#aab6c7 !important; }
+        .aec-category-landing-dark [class~="border-slate-100"],
+        .aec-category-landing-dark [class~="border-slate-200"],
+        .aec-category-landing-dark [class~="border-slate-300"] { border-color:rgba(255,255,255,.14) !important; }
+        .aec-category-landing-dark input,
+        .aec-category-landing-dark select { background:rgba(255,255,255,.06) !important; border-color:rgba(255,255,255,.18) !important; color:#f8fafc !important; }
+        .aec-category-landing-dark input::placeholder { color:#94a3b8 !important; }
+        .aec-category-landing-dark footer { background:#08090d !important; border-color:rgba(255,255,255,.12) !important; }
+      `}</style>
       {promo && <div className="bg-gradient-to-r from-[#68121B] via-[#9A1C2B] to-[#123B35] text-white"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"><div className="min-w-0"><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-200">{lang === 'bn' ? promo.badgeBn : promo.badgeEn}</p><p className="truncate text-sm font-extrabold sm:text-base">{lang === 'bn' ? promo.titleBn : promo.titleEn}</p></div>{promo.linkUrl && /^\/(?!\/)|^https:\/\//i.test(promo.linkUrl) && <a href={promo.linkUrl} className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500">{lang === 'bn' ? promo.ctaBn : promo.ctaEn}</a>}</div></div>}
 
       <section className="relative overflow-hidden bg-gradient-to-br from-[#061323] via-[#091D31] to-[#020A13] px-4 py-9 text-white sm:py-12">
