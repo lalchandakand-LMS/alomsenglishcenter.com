@@ -2845,7 +2845,7 @@ export function AdminWebsiteCmsTab({
                 <input
                   value={seo.schemaOrgPhone}
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPhone: e.target.value } })}
-                  placeholder="+8801711-000000"
+                  placeholder="Enter the verified organization phone"
                   className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
                 />
               </div>
@@ -2854,7 +2854,7 @@ export function AdminWebsiteCmsTab({
                 <input
                   value={seo.schemaOrgAddress}
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddress: e.target.value } })}
-                  placeholder="House 14, Road 11, Sector 6, Uttara, Dhaka"
+                  placeholder="Enter the verified head office address"
                   className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
               </div>
