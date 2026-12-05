@@ -102,4 +102,7 @@ jobs:
           echo "After cleanup:"
           du -sh "$BACKUP_DIR"
           df -h "$HOME" || true
+          echo "cPanel account quota (if available):"
+          quota -s 2>&1 || true
+          if command -v uapi >/dev/null 2>&1; then uapi --user="$USER" Quota get_quota_info 2>&1 || true; else echo "UAPI command unavailable"; fi
           REMOTE
