@@ -242,11 +242,7 @@ export function HeroSection({
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
-                <div key={track.id} className="relative flex min-w-0 flex-col items-center pt-5 text-center">
-                  <span className="aec-badge-gentle-bounce absolute left-1/2 top-0 z-30 inline-flex max-w-[calc(100%-8px)] -translate-x-1/2 items-center justify-center gap-1 rounded-full border border-[rgba(255,107,52,.45)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-2.5 py-1 text-center text-[10px] font-extrabold leading-tight text-amber-50 shadow-[0_4px_14px_rgba(0,0,0,.35)] sm:text-[11px]">
-                    <Award className="h-3 w-3 shrink-0 text-amber-300" />
-                    <span>{lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}</span>
-                  </span>
+                <div key={track.id} className="relative flex min-w-0 flex-col items-center text-center">
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
@@ -279,6 +275,10 @@ export function HeroSection({
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
                   </motion.button>
+                  <span className="aec-badge-gentle-bounce mt-2 inline-flex max-w-full items-center justify-center gap-1 rounded-full border border-[rgba(255,107,52,.45)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-2.5 py-1 text-center text-[10px] font-extrabold leading-tight text-amber-50 shadow-[0_4px_14px_rgba(0,0,0,.35)] sm:text-[11px]">
+                    <Award className="h-3 w-3 shrink-0 text-amber-300" />
+                    <span>{lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}</span>
+                  </span>
                 </div>
               );
             })}
