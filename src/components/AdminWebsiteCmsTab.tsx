@@ -430,6 +430,32 @@ export function AdminWebsiteCmsTab({
             })}
           </div>
 
+          <div className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`} data-testid="admin-homepage-star-count">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold">Homepage Starfield Density</p>
+                <p className={`text-[11px] mt-1 ${mutedText}`}>Set the animated star count for the hero and the black sections below the slider.</p>
+              </div>
+              <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+                {draft.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={300}
+              step={5}
+              value={Math.max(0, Math.min(300, draft.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90))}
+              onChange={(e) => setDraft((prev) => ({ ...prev, heroStarCount: Number(e.target.value) }))}
+              aria-label="Homepage starfield count"
+              className="w-full accent-orange-500 cursor-pointer"
+            />
+            <div className="flex justify-between text-[10px] text-slate-500">
+              <span>Off (0)</span>
+              <span>Dense (300)</span>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/10 text-xs">
             {(
               [
