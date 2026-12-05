@@ -104,6 +104,25 @@ if [ -d "$APP_PATH/storage" ]; then
   cp -a "$APP_PATH/storage" "$RELEASE_DIR/storage"
 fi
 
+# Apply database migrations explicitly from the verified staged release before
+# switching the live app. If a migration fails, the old application remains in
+# place and the verified database backup is available for recovery.
+echo "Applying production database migrations before release promotion..."
+(
+  cd "$RELEASE_DIR"
+  node --input-type=module <<'NODE'
+import { getDb, runMigrations } from './dist-server/server/db/adapter.js';
+
+const db = getDb();
+try {
+  await runMigrations(db);
+  console.log('Production database migrations completed.');
+} finally {
+  await db.close();
+}
+NODE
+)
+
 tar -czf "$BACKUP_DIR/$APP_NAME-$STAMP.tar.gz" --exclude="${APP_NAME}/node_modules" -C "$PARENT_DIR" "$APP_NAME"
 APP_MOVED=0
 rollback() {
@@ -136,7 +155,7 @@ for attempt in $(seq 1 18); do
       let h;
       try { h = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); }
       catch { process.exit(2); }
-      if (h.ok === true && h.buildVersion === "3.0.0" && h.dbClient === "mysql") process.exit(0);
+      if (h.ok === true && h.buildVersion === "3.0.0" && h.dbClient === "mysql" && h.courseCatalogReady === true) process.exit(0);
       process.exit(1);
     ' "$HEALTH_FILE"; then
       HEALTH_OK=1
