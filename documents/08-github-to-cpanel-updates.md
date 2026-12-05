@@ -29,7 +29,7 @@ Never put private keys, database passwords, `.env`, or signing secrets in the re
 4. Enter the run ID of the successful **LMS CI** run whose head branch is `main`.
 5. Approve the `production` environment deployment when GitHub requests approval.
 
-The workflow downloads that exact tested ZIP, verifies its archive, connects over pinned SSH host keys, and deploys it. The remote script refuses paths inside `public_html`, requires the existing production `.env`, preserves `.env` and `storage/` (including uploads/backups), creates a timestamped pre-deploy archive, installs locked dependencies, rebuilds, restarts Passenger, checks `/api/health`, and restores the previous application directory if build or health verification fails.
+The workflow downloads that exact tested ZIP, verifies its archive, connects over pinned SSH host keys, creates and checksum-verifies a production database backup, encrypts the backup with AES-256, and stores only the encrypted backup as a private GitHub Actions artifact. It then deploys the release. The remote script refuses paths inside `public_html`, requires the existing production `.env`, preserves `.env` and `storage/` (including uploads/backups), creates a timestamped pre-deploy archive, installs locked dependencies, rebuilds, restarts Passenger, checks `/api/health`, and restores the previous application directory if build or health verification fails.
 
 Database migrations run at application startup. New migrations must be additive and backward-compatible. Do not delete/rename production columns or data in an ordinary deploy. Take and verify a separate off-server database backup before destructive schema changes.
 
