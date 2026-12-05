@@ -1117,3 +1117,89 @@
   background: #168b50 !important;
   color: #fff !important;
 }
+
+
+/* Real frosted-glass treatment: lower surface opacity so the animated canvas
+   is visibly refracted through each panel instead of being covered by opaque black. */
+#top.aec-public-dark .aec-home-effects [data-aec-home-section],
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] > div[class*="rounded-"],
+#top.aec-public-dark .aec-home-effects section > div[class*="rounded-"],
+#top.aec-public-dark .aec-home-effects .aec-glass-card,
+#top.aec-public-dark .aec-home-effects .aec-program-card,
+#top.aec-public-dark .aec-home-effects .aec-glass-panel,
+#top.aec-public-dark .aec-home-effects footer > div:first-child {
+  background-color: rgba(18, 27, 43, .22) !important;
+  background-image:
+    linear-gradient(135deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.055) 38%, rgba(7,14,27,.12) 100%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(175%) contrast(108%) !important;
+  backdrop-filter: blur(24px) saturate(175%) contrast(108%) !important;
+  border: 1px solid rgba(226, 240, 255, .24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.24),
+    inset 1px 0 0 rgba(255,255,255,.08),
+    0 18px 48px rgba(0,0,0,.24),
+    0 2px 10px rgba(4,12,24,.12) !important;
+}
+#top.aec-public-dark .aec-home-effects [data-aec-home-section]::before,
+#top.aec-public-dark .aec-home-effects .aec-glass-card::before,
+#top.aec-public-dark .aec-home-effects .aec-program-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255,255,255,.13), transparent 28%, transparent 72%, rgba(255,255,255,.035));
+  opacity: .72;
+}
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] > div[class*="rounded-"]:hover,
+#top.aec-public-dark .aec-home-effects .aec-glass-card:hover,
+#top.aec-public-dark .aec-home-effects .aec-program-card:hover {
+  background-color: rgba(22, 37, 57, .30) !important;
+  border-color: rgba(226,240,255,.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    0 22px 56px rgba(0,0,0,.30),
+    0 0 28px rgba(125,211,252,.08) !important;
+  transform: translateY(-2px);
+}
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50),
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] [class~="bg-white"],
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] [class~="bg-slate-50"],
+#top.aec-public-dark .aec-home-effects [data-aec-home-section] [class~="bg-slate-100"] {
+  background-color: rgba(19, 31, 49, .24) !important;
+  background-image: linear-gradient(140deg, rgba(255,255,255,.12), rgba(255,255,255,.025)) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  border-color: rgba(226,240,255,.20) !important;
+}
+#top.aec-public-dark .aec-home-effects #course-catalog > div,
+#top.aec-public-dark .aec-home-effects #course-catalog .aec-course-card {
+  background-color: rgba(18,27,43,.24) !important;
+  background-image: linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.025)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+  border-color: rgba(226,240,255,.24) !important;
+}
+@supports not ((backdrop-filter: blur(1px))) {
+  #top.aec-public-dark .aec-home-effects [data-aec-home-section] > div[class*="rounded-"],
+  #top.aec-public-dark .aec-home-effects .aec-glass-card,
+  #top.aec-public-dark .aec-home-effects .aec-program-card {
+    background-color: rgba(13,22,37,.82) !important;
+  }
+}
+@media (max-width: 640px) {
+  #top.aec-public-dark .aec-home-effects [data-aec-home-section] > div[class*="rounded-"],
+  #top.aec-public-dark .aec-home-effects .aec-glass-card,
+  #top.aec-public-dark .aec-home-effects .aec-program-card {
+    -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+    backdrop-filter: blur(18px) saturate(160%) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #top.aec-public-dark .aec-home-effects [data-aec-home-section] > div[class*="rounded-"],
+  #top.aec-public-dark .aec-home-effects .aec-glass-card,
+  #top.aec-public-dark .aec-home-effects .aec-program-card {
+    transform: none !important;
+    transition: none !important;
+  }
+}
