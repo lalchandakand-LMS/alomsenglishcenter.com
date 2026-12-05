@@ -255,9 +255,16 @@ learningRouter.post('/learning/complete-lesson', requireAuth, async (req: Authen
       res.status(404).json({ error: 'Lesson not found in this course.' });
       return;
     }
-    if (lessonRow.batch_id && String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
-      res.status(403).json({ error: 'This lecture is restricted to another batch.' });
-      return;
+    if (lessonRow.batch_id) {
+      if (String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
+        res.status(403).json({ error: 'This lecture is restricted to another batch.' });
+        return;
+      }
+      const batch = await db.get<{ active: number }>('SELECT active FROM course_batches WHERE id = ?', [String(lessonRow.batch_id)]);
+      if (Number(batch?.active ?? 0) !== 1) {
+        res.status(403).json({ error: 'This batch is currently paused.' });
+        return;
+      }
     }
 
     const courseLessons = await db.all<{ id: string }>(
@@ -370,9 +377,16 @@ learningRouter.post('/learning/quiz-score', requireAuth, async (req: Authenticat
       res.status(404).json({ error: 'Lesson quiz not found.' });
       return;
     }
-    if (lessonRow.batch_id && String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
-      res.status(403).json({ error: 'This quiz is restricted to another batch.' });
-      return;
+    if (lessonRow.batch_id) {
+      if (String(lessonRow.batch_id) !== String(enrRow.batch_id || '')) {
+        res.status(403).json({ error: 'This quiz is restricted to another batch.' });
+        return;
+      }
+      const batch = await db.get<{ active: number }>('SELECT active FROM course_batches WHERE id = ?', [String(lessonRow.batch_id)]);
+      if (Number(batch?.active ?? 0) !== 1) {
+        res.status(403).json({ error: 'This batch is currently paused.' });
+        return;
+      }
     }
 
     const questions: QuizQuestion[] = JSON.parse(String(lessonRow.quiz_json || '[]'));
