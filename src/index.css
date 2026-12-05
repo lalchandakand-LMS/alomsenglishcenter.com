@@ -1151,8 +1151,8 @@
   backdrop-filter: blur(26px) saturate(160%);
   box-shadow: 0 10px 34px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.09);
 }
-.aec-portal-glass main [class*="rounded-2xl"],
-.aec-portal-glass main [class*="rounded-3xl"] {
+.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input),
+.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input) {
   background-color: var(--aec-glass-fill) !important;
   background-image: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.025) 54%, rgba(2,8,20,.18)) !important;
   border-color: var(--aec-glass-border) !important;
@@ -1160,8 +1160,8 @@
   backdrop-filter: blur(20px) saturate(145%);
   box-shadow: inset 0 1px 0 var(--aec-glass-highlight), 0 12px 32px rgba(0,0,0,.18);
 }
-.aec-portal-glass main [class*="rounded-2xl"]:hover,
-.aec-portal-glass main [class*="rounded-3xl"]:hover {
+.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input):hover,
+.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input):hover {
   border-color: rgba(103,232,249,.34) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 16px 38px rgba(0,0,0,.24), 0 0 22px rgba(34,211,238,.055);
 }
@@ -1231,6 +1231,6 @@
   .aec-portal-glass main { padding: 1rem; }
 }
 @media (prefers-reduced-motion: reduce), (pointer: coarse) {
-  .aec-portal-glass main [class*="rounded-2xl"],
-  .aec-portal-glass main [class*="rounded-3xl"] { transition: none !important; }
+  .aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input),
+  .aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input) { transition: none !important; }
 }
