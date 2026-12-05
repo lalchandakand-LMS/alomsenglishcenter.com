@@ -91,6 +91,10 @@ RELEASE_VERSION="$(node -p 'require(process.argv[1]).version' "$RELEASE_DIR/pack
   echo "Release ZIP is missing the prebuilt client or server output; refusing promotion" >&2
   exit 1
 }
+grep -q 'courseCatalogReady' "$RELEASE_DIR/dist-server/server/index.js" || {
+  echo "Release server bundle does not expose the required course-catalog readiness health field; refusing promotion" >&2
+  exit 1
+}
 for dependency in express mysql2 dotenv; do
   [ -f "$RELEASE_DIR/node_modules/$dependency/package.json" ] || {
     echo "Release ZIP is missing required runtime dependency: $dependency" >&2
