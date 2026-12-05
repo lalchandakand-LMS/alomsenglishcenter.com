@@ -112,6 +112,36 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   const toSeoSlug = (value: string) => value.normalize('NFKD').toLowerCase()
     .replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+  app.get('/', (req, res, next) => {
+    const view = typeof req.query.view === 'string' ? req.query.view : '';
+    const category = typeof req.query.category === 'string' ? req.query.category : '';
+    const course = typeof req.query.course === 'string' ? req.query.course : '';
+    if (course && /^[a-zA-Z0-9_-]{2,128}$/.test(course)) {
+      res.redirect(301, '/course/' + encodeURIComponent(course));
+      return;
+    }
+    if (view === 'landing-category' || view === 'category') {
+      res.redirect(301, category && category.toLowerCase() !== 'all' ? '/courses/' + toSeoSlug(category) : '/courses');
+      return;
+    }
+    const legacyPublicRoutes: Record<string, string> = {
+      'landing-teachers': '/teachers', teachers: '/teachers',
+      'landing-class': '/programs/class-5-8', class: '/programs/class-5-8',
+      'landing-ssc': '/programs/ssc', ssc: '/programs/ssc',
+      'landing-hsc': '/programs/hsc', hsc: '/programs/hsc',
+      'landing-english': '/programs/english', english: '/programs/english',
+      'landing-skills': '/programs/skills', skills: '/programs/skills',
+      'landing-free': '/free-lessons', free: '/free-lessons',
+      'landing-store': '/store', store: '/store',
+    };
+    const destination = legacyPublicRoutes[view];
+    if (destination) {
+      res.redirect(301, destination);
+      return;
+    }
+    next();
+  });
+
   app.get('/robots.txt', (_req, res) => {
     const rules = [
       'User-agent: *', 'Allow: /', 'Disallow: /admin',
