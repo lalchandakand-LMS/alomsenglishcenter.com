@@ -34,6 +34,8 @@ const DEFAULT_FAQS = [
   { qBn: 'কোর্সে ভর্তি হওয়ার নিয়ম কী?', qEn: 'How can I enroll in a course?', aBn: 'পছন্দের কোর্সের বিস্তারিত খুলে ভর্তি প্রক্রিয়া অনুসরণ করুন। প্রয়োজনে হটলাইনে যোগাযোগ করুন।', aEn: 'Open your preferred course and follow the enrollment steps. Call our hotline for assistance.' },
 ];
 
+function categorySeoSlug(value: string): string { return value.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
 function safeImage(src: string | undefined, cdnBaseUrl?: string): string {
   if (!src || !isSafeImageSrc(src)) return '';
   return resolveCdnImageUrl(src, cdnBaseUrl);
@@ -43,7 +45,7 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
   const [query, setQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<(typeof LEVELS)[number]>('All');
   const categories = (settings.categories || SEED_SITE_SETTINGS.categories || []).filter((item) => item.active).sort((a, b) => a.order - b.order);
-  const activeCategory = categories.find((item) => item.slug === categorySlug);
+  const activeCategory = categories.find((item) => item.slug === categorySlug || categorySeoSlug(item.slug) === categorySlug);
   const allCourses = categorySlug === 'all';
   const title = allCourses ? (lang === 'bn' ? 'সকল কোর্স ও ব্যাচ' : 'All Courses & Batches') : ((lang === 'bn' ? activeCategory?.nameBn : activeCategory?.nameEn) || categorySlug);
   const isIelts = categorySlug.toLowerCase() === 'ielts' || title.toLowerCase().includes('ielts');
@@ -53,7 +55,7 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
   const enrollmentMap = useMemo(() => new Map(enrollments.map((item) => [item.courseId, item])), [enrollments]);
   const visibleCourses = courses.filter((course) => {
     if (!course.published || course.trashed) return false;
-    if (!allCourses && course.category !== categorySlug) return false;
+    if (!allCourses && course.category !== (activeCategory?.slug || categorySlug)) return false;
     if (selectedLevel !== 'All' && course.level !== selectedLevel) return false;
     const searchable = [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.instructorName].filter(Boolean).join(' ').toLocaleLowerCase();
     return searchable.includes(query.trim().toLocaleLowerCase());
