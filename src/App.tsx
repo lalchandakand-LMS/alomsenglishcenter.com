@@ -517,6 +517,36 @@ export default function App() {
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
     canonical.href = SEO_SITE_URL + canonicalPath;
+    let pageSchema = document.getElementById('aec-page-schema') as HTMLScriptElement | null;
+    if (!pageSchema) {
+      pageSchema = document.createElement('script');
+      pageSchema.id = 'aec-page-schema';
+      pageSchema.type = 'application/ld+json';
+      document.head.appendChild(pageSchema);
+    }
+    const structuredData = course ? {
+      '@context': 'https://schema.org',
+      '@type': 'Course',
+      name: course.title,
+      description: course.subtitle || course.title,
+      provider: { '@type': 'EducationalOrganization', name: brand, url: SEO_SITE_URL },
+      url: SEO_SITE_URL + canonicalPath,
+      offers: { '@type': 'Offer', price: Math.max(0, course.priceBdt || 0), priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
+    } : {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SEO_SITE_URL + '/' },
+        ...(activeView === 'landing-category' ? [
+          { '@type': 'ListItem', position: 2, name: 'Courses', item: SEO_SITE_URL + '/courses' },
+          { '@type': 'ListItem', position: 3, name: category?.nameEn || 'Courses', item: SEO_SITE_URL + canonicalPath },
+        ] : [
+          { '@type': 'ListItem', position: 2, name: title, item: SEO_SITE_URL + canonicalPath },
+        ]),
+      ],
+    };
+    pageSchema.textContent = JSON.stringify(structuredData);
+
     if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
       window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
     }
