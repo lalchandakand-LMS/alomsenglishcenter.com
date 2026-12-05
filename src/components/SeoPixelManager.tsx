@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { SiteSettings } from '../types/lms';
 import { validateAnalyticsStack } from '../utils/lmsLogic';
+import { buildOrganizationSchema } from '../utils/organizationSchema';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   if (!content) return;
@@ -51,22 +52,12 @@ export function SeoPixelManager({ settings }: { settings: SiteSettings }) {
     // Update Schema.org JSON-LD metadata safely via textContent
     const schemaEl = document.getElementById('aec-schema-org');
     if (schemaEl) {
-      const organizationSchema: Record<string, unknown> = {
-        '@context': 'https://schema.org',
-        '@type': 'EducationalOrganization',
-        name: brandName,
+      const organizationSchema = buildOrganizationSchema({
+        brandName,
         description: seo?.metaDescription || "IELTS, Spoken English, Grammar and Academic English LMS in Bangladesh",
-      };
-      const verifiedPhone = (seo?.schemaOrgPhone || settings.hotline || '').trim();
-      const verifiedAddress = (seo?.schemaOrgAddress || '').trim();
-      if (verifiedPhone) organizationSchema.telephone = verifiedPhone;
-      if (verifiedAddress) {
-        organizationSchema.address = {
-          '@type': 'PostalAddress',
-          streetAddress: verifiedAddress,
-          addressCountry: 'BD',
-        };
-      }
+        phone: seo?.schemaOrgPhone || settings.hotline,
+        address: seo?.schemaOrgAddress,
+      });
       schemaEl.textContent = JSON.stringify(organizationSchema);
     }
 
