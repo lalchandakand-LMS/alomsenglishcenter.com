@@ -27,6 +27,8 @@ const DEFAULT_FEATURES = [
   { titleBn: 'স্টাডি রিসোর্স', titleEn: 'Study Resources', descBn: 'নোট, worksheet ও practice materials পান।', descEn: 'Access notes, worksheets and practice materials.', Icon: BookOpen },
   { titleBn: 'সার্টিফিকেট', titleEn: 'Course Certificate', descBn: 'কোর্সের শর্ত পূরণ করে সার্টিফিকেট অর্জন করুন।', descEn: 'Earn a certificate after meeting course requirements.', Icon: Award },
 ];
+function categorySeoSlug(value: string): string { return value.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
 const DEFAULT_FAQS = [
   { qBn: 'IELTS কোর্সে ভর্তি হতে কি আগে থেকে ইংরেজি জানা প্রয়োজন?', qEn: 'Do I need prior English knowledge to join IELTS preparation?', aBn: 'আপনার বর্তমান দক্ষতা অনুযায়ী উপযুক্ত লেভেলের কোর্স বেছে নিতে পারবেন। প্রয়োজনে ভর্তি হওয়ার আগে আমাদের সঙ্গে কথা বলুন।', aEn: 'Choose a course level that matches your current ability. Contact our team if you need help selecting a batch.' },
   { qBn: 'অনলাইন ও অফলাইন—দুই ধরনের ক্লাস কি আছে?', qEn: 'Are both online and offline classes available?', aBn: 'চলমান ব্যাচ ও শাখাভিত্তিক ক্লাসের তথ্য জানতে যোগাযোগ করুন।', aEn: 'Contact our team for current batch and branch availability.' },
@@ -43,7 +45,7 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
   const [query, setQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<(typeof LEVELS)[number]>('All');
   const categories = (settings.categories || SEED_SITE_SETTINGS.categories || []).filter((item) => item.active).sort((a, b) => a.order - b.order);
-  const activeCategory = categories.find((item) => item.slug === categorySlug);
+  const activeCategory = categories.find((item) => item.slug === categorySlug || categorySeoSlug(item.slug) === categorySlug);
   const allCourses = categorySlug === 'all';
   const title = allCourses ? (lang === 'bn' ? 'সকল কোর্স ও ব্যাচ' : 'All Courses & Batches') : ((lang === 'bn' ? activeCategory?.nameBn : activeCategory?.nameEn) || categorySlug);
   const isIelts = categorySlug.toLowerCase() === 'ielts' || title.toLowerCase().includes('ielts');
@@ -53,7 +55,7 @@ export function CategoryLandingView({ categorySlug, courses, enrollments, settin
   const enrollmentMap = useMemo(() => new Map(enrollments.map((item) => [item.courseId, item])), [enrollments]);
   const visibleCourses = courses.filter((course) => {
     if (!course.published || course.trashed) return false;
-    if (!allCourses && course.category !== categorySlug) return false;
+    if (!allCourses && course.category !== (activeCategory?.slug || categorySlug)) return false;
     if (selectedLevel !== 'All' && course.level !== selectedLevel) return false;
     const searchable = [course.title, course.titleBn, course.subtitle, course.subtitleBn, course.instructorName].filter(Boolean).join(' ').toLocaleLowerCase();
     return searchable.includes(query.trim().toLocaleLowerCase());
