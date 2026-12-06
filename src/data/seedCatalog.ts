@@ -29,6 +29,11 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     { id: 'social-tiktok', platform: 'tiktok', label: 'TikTok', url: '', active: false },
     { id: 'social-whatsapp', platform: 'whatsapp', label: 'WhatsApp', url: '', active: false },
     { id: 'social-linkedin', platform: 'linkedin', label: 'LinkedIn', url: '', active: false },
+    { id: 'social-telegram', platform: 'telegram', label: 'Telegram', url: '', active: false },
+    { id: 'social-x', platform: 'x', label: 'X', url: '', active: false },
+    { id: 'social-threads', platform: 'threads', label: 'Threads', url: '', active: false },
+    { id: 'social-pinterest', platform: 'pinterest', label: 'Pinterest', url: '', active: false },
+    { id: 'social-vimeo', platform: 'vimeo', label: 'Vimeo', url: '', active: false },
   ],
   announcementText:
     'IELTS, Spoken, Admission & Job Prep Winter Batch Open — Use code ALOM20 for 20% instant discount',
