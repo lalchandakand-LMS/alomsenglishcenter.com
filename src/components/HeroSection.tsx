@@ -393,6 +393,13 @@ export function HeroSection({
                       className="absolute inset-0"
                       style={{ background: `linear-gradient(to top, rgba(0,0,0,${slideOverlayOpacity}) 0%, rgba(0,0,0,${slideOverlayOpacity * 0.62}) 58%, rgba(0,0,0,0.08) 100%)` }}
                     />
+                    {currentSlide.elements && currentSlide.elements.length > 0 ? (
+                      currentSlide.elements.filter((layer) => layer.visible).map((layer) => (
+                        <div key={layer.id} style={{ position: 'absolute', left: `${Math.min(100,Math.max(0,layer.x))}%`, top: `${Math.min(100,Math.max(0,layer.y))}%`, width: `${Math.min(100,Math.max(1,layer.width))}%`, height: `${Math.min(100,Math.max(1,layer.height))}%`, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', color: layer.color || '#FFFFFF', backgroundColor: layer.backgroundColor || 'transparent', fontSize: `clamp(8px, ${Math.min(96,Math.max(8,layer.fontSize)) / 10}vw, ${Math.min(96,Math.max(8,layer.fontSize))}px)`, fontWeight: layer.type === 'heading' ? 800 : 600, textAlign: 'center', borderRadius: layer.type === 'button' ? 10 : layer.type === 'shape' ? 999 : 0, zIndex: 5 }}>
+                          {layer.type === 'image' && layer.imageUrl && isSafeImageSrc(layer.imageUrl) ? <img src={resolveCdnImageUrl(layer.imageUrl, cdnBaseUrl)} alt="" className="h-full w-full object-contain" /> : layer.type === 'button' ? <a href={isSafeNavigationUrl(layer.linkUrl || '') ? layer.linkUrl : undefined} className="flex h-full w-full items-center justify-center px-2">{lang === 'bn' ? layer.textBn : layer.textEn}</a> : layer.type === 'shape' ? null : (lang === 'bn' ? layer.textBn : layer.textEn)}
+                        </div>
+                      ))
+                    ) : (
                     <div className="absolute inset-0 p-5 sm:p-8 flex flex-col" style={{ justifyContent: slideContentPosition === 'center' ? 'center' : 'flex-end', alignItems: slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'flex-end' : 'flex-start', textAlign: slideTextAlignment }}>
                       {(lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn) && (
                         <span
@@ -420,6 +427,7 @@ export function HeroSection({
                         </button>
                       </div>
                     </div>
+                    )}
                   </motion.div>
                   </AnimatePresence>
                 </SpotlightSurface>
