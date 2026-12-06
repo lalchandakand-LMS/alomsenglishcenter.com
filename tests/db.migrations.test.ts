@@ -23,6 +23,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '008_force_legacy_channel_course_content.sql',
         '009_stamp_real_channel_catalog_revision.sql',
         '010_publish_verified_job_english_course.sql',
+        '011_course_details_and_seo.sql',
       ]
     );
 
@@ -141,8 +142,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 10);
-    assert.equal(Number(b?.count), 10);
+    assert.equal(Number(a?.count), 11);
+    assert.equal(Number(b?.count), 11);
   } finally {
     await first.close();
     await second.close();
@@ -165,6 +166,12 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
+    await db.exec('ALTER TABLE courses DROP COLUMN description');
+    await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN requirements_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN target_audience_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_title');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_description');
 
     // Use a fresh adapter identity to simulate a process restart; the migration
     // runner intentionally memoizes each adapter's first execution.
@@ -193,7 +200,12 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 10);
+    assert.equal(migrations.length, 11);
+    const courseColumns = await legacyDb.all<{ name: string }>('PRAGMA table_info(courses)');
+    const repairedCourseColumns = new Set(courseColumns.map((column) => column.name));
+    for (const column of ['description', 'learning_outcomes_json', 'requirements_json', 'target_audience_json', 'seo_title', 'seo_description']) {
+      assert.ok(repairedCourseColumns.has(column), `missing repaired course column: ${column}`);
+    }
   } finally {
     await db.close();
   }
