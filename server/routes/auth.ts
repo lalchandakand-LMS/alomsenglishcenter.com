@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
   checkRateLimit,
+  checkPersistentRateLimit,
   clearSessionCookie,
   hashSecret,
   mapDbUserToProfile,
@@ -40,8 +41,8 @@ authRouter.post('/register', async (req, res) => {
   }
 
   // Throttle both network source and normalized email before any account write or mail send.
-  const ipLimit = checkRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
-  const emailLimit = checkRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
+  const ipLimit = await checkPersistentRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
   if (!ipLimit.allowed || !emailLimit.allowed) {
     const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
     res.status(429).json({ error: `Too many registration attempts. Please wait ${wait}s and try again.` });
@@ -103,8 +104,8 @@ authRouter.post('/verify-email', async (req, res) => {
     if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
       res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
     }
-    const ipLimit = checkRateLimit(`verify-email-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
-    const emailLimit = checkRateLimit(`verify-email:${email}`, 10, 15 * 60 * 1000);
+    const ipLimit = await checkPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
+    const emailLimit = await checkPersistentRateLimit(`verify-email:${email}`, 10, 15 * 60 * 1000);
     if (!ipLimit.allowed || !emailLimit.allowed) {
       const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
       res.status(429).json({ error: `Too many verification attempts. Please wait ${wait}s.` }); return;
@@ -153,8 +154,8 @@ authRouter.post('/resend-verification', async (req, res) => {
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
-  const ipLimit = checkRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
-  const emailLimit = checkRateLimit(`resend-email:${email}`, 3, 15 * 60 * 1000);
+  const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`resend-email:${email}`, 3, 15 * 60 * 1000);
   if (!ipLimit.allowed || !emailLimit.allowed) {
     const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
     res.status(429).json({ error: `Please wait ${wait}s before requesting another code.` }); return;
