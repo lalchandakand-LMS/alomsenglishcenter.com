@@ -49,6 +49,7 @@ import type {
   GuardianReport,
   LiveClass,
   Lesson,
+  QuizQuestion,
   PaymentGatewayOption,
   PaymentTransaction,
   SiteSettings,
@@ -578,6 +579,9 @@ function AdminOperationsPanels({
   const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
   const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [lessonQuizQuestions, setLessonQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [lessonQuizDraft, setLessonQuizDraft] = useState({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+  const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
   const [lessonDraft, setLessonDraft] = useState({
     title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '',
     notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true,
@@ -635,6 +639,8 @@ function AdminOperationsPanels({
   const resetLessonDraft = () => {
     setEditingLessonId(null);
     setLessonDraft({ title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '', notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true });
+    setLessonQuizQuestions([]);
+    setLessonQuizDraft({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
   };
   const refreshCourseLessons = async () => {
     if (!lessonCourseId) return;
@@ -645,8 +651,9 @@ function AdminOperationsPanels({
     event.preventDefault();
     if (!lessonCourseId) return;
     try {
-      if (editingLessonId) await apiClient.updateTeacherLesson(editingLessonId, lessonDraft);
-      else await apiClient.addTeacherLesson(lessonCourseId, lessonDraft);
+      const payload = { ...lessonDraft, quizQuestions: lessonQuizQuestions };
+      if (editingLessonId) await apiClient.updateTeacherLesson(editingLessonId, payload);
+      else await apiClient.addTeacherLesson(lessonCourseId, payload);
       resetLessonDraft();
       await refreshCourseLessons();
       onNotify('Lecture saved successfully.');
@@ -664,16 +671,44 @@ function AdminOperationsPanels({
       onNotify(error instanceof Error ? error.message : 'Unable to delete lecture.');
     }
   };
-  const moveAdminLesson = async (index: number, direction: -1 | 1) => {
-    const next = [...courseLessons];
-    const target = index + direction;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
+  const persistLessonOrder = async (next: Lesson[]) => {
     try {
       await apiClient.reorderTeacherLessons(lessonCourseId, next.map((lesson) => lesson.id));
       setCourseLessons(next);
     } catch (error) {
       onNotify(error instanceof Error ? error.message : 'Unable to reorder lectures.');
+      await refreshCourseLessons();
+    }
+  };
+  const moveAdminLesson = async (index: number, direction: -1 | 1) => {
+    const next = [...courseLessons];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    await persistLessonOrder(next);
+  };
+  const dropAdminLesson = async (targetId: string) => {
+    if (!draggedLessonId || draggedLessonId === targetId) return;
+    const next = [...courseLessons];
+    const from = next.findIndex((lesson) => lesson.id === draggedLessonId);
+    const to = next.findIndex((lesson) => lesson.id === targetId);
+    if (from < 0 || to < 0) return;
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setDraggedLessonId(null);
+    await persistLessonOrder(next);
+  };
+  const renameAdminModule = async (moduleTitle: string) => {
+    const nextTitle = window.prompt('Rename module / chapter', moduleTitle)?.trim();
+    if (!nextTitle || nextTitle === moduleTitle) return;
+    try {
+      await Promise.all(courseLessons.filter((lesson) => (lesson.moduleTitle || 'Module 1') === moduleTitle).map((lesson) =>
+        apiClient.updateTeacherLesson(lesson.id, { moduleTitle: nextTitle })
+      ));
+      await refreshCourseLessons();
+      onNotify('Module renamed successfully.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to rename module.');
     }
   };
 
@@ -1168,6 +1203,14 @@ function AdminOperationsPanels({
           <input type="url" placeholder="YouTube Unlisted / Vimeo / MP4 URL" value={lessonDraft.videoUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, videoUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
           <textarea rows={4} placeholder="Lecture notes (Markdown)" value={lessonDraft.notesMarkdown} onChange={(event) => setLessonDraft({ ...lessonDraft, notesMarkdown: event.target.value })} className={`w-full p-3 rounded-lg border ${inputCls}`} />
           <input type="url" placeholder="PDF / Notes attachment URL" value={lessonDraft.attachmentUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, attachmentUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
+          <div className={`rounded-xl border p-3 space-y-3 ${subPanelCls}`}>
+            <div className="flex items-center justify-between"><h3 className="text-xs font-extrabold">Lesson Quiz ({lessonQuizQuestions.length})</h3><span className={`text-[10px] ${mutedText}`}>Optional · saved with this lecture</span></div>
+            {lessonQuizQuestions.map((question, index) => <div key={question.id} className="rounded-lg border border-slate-500/20 p-2 space-y-1"><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold">{index + 1}. {question.question}</p><button type="button" onClick={() => setLessonQuizQuestions((items) => items.filter((item) => item.id !== question.id))} className="text-rose-400 text-[10px]">Remove</button></div><p className={`text-[10px] ${mutedText}`}>{question.options.map((option, optionIndex) => `${optionIndex === question.correctIndex ? '✓ ' : ''}${option}`).join(' · ')}</p></div>)}
+            <input value={lessonQuizDraft.question} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, question: event.target.value })} placeholder="Quiz question" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{lessonQuizDraft.options.map((option, index) => <input key={index} value={option} onChange={(event) => setLessonQuizDraft((draft) => ({ ...draft, options: draft.options.map((value, optionIndex) => optionIndex === index ? event.target.value : value) }))} placeholder={`Option ${index + 1}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />)}</div>
+            <div className="grid grid-cols-2 gap-2"><label className={`text-[10px] ${mutedText}`}>Correct answer<select value={lessonQuizDraft.correctIndex} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, correctIndex: Number(event.target.value) })} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}>{lessonQuizDraft.options.map((option, index) => <option key={index} value={index}>Option {index + 1}</option>)}</select></label><input value={lessonQuizDraft.explanation} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, explanation: event.target.value })} placeholder="Explanation (optional)" className={`self-end w-full h-9 px-3 rounded-lg border ${inputCls}`} /></div>
+            <button type="button" disabled={!lessonQuizDraft.question.trim() || lessonQuizDraft.options.filter((option) => option.trim()).length < 2} onClick={() => { const options = lessonQuizDraft.options.map((option) => option.trim()).filter(Boolean); setLessonQuizQuestions((items) => [...items, { id: `lesson-quiz-${Date.now()}-${items.length}`, question: lessonQuizDraft.question.trim(), options, correctIndex: Math.min(lessonQuizDraft.correctIndex, options.length - 1), explanation: lessonQuizDraft.explanation.trim() }]); setLessonQuizDraft({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }); }} className="px-3 py-2 rounded-lg bg-sky-500/15 text-sky-300 text-[11px] font-bold disabled:opacity-40">Add quiz question</button>
+          </div>
           <ImagePickerField label="Lecture Thumbnail" value={lessonDraft.thumbnailUrl} onChange={(url) => setLessonDraft({ ...lessonDraft, thumbnailUrl: url })} isDark={isDark} folder="lectures" />
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.isFreePreview} onChange={(event) => setLessonDraft({ ...lessonDraft, isFreePreview: event.target.checked })} /> Free Preview</label>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.published} onChange={(event) => setLessonDraft({ ...lessonDraft, published: event.target.checked })} /> Publish to students (unchecked = Draft)</label>
@@ -1178,12 +1221,17 @@ function AdminOperationsPanels({
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">Course Curriculum ({courseLessons.length})</h2><button type="button" onClick={() => void refreshCourseLessons()} className="text-xs font-bold text-sky-400">Refresh</button></div>
-          {courseLessons.length === 0 ? <p className={`text-xs ${mutedText}`}>No lectures yet. Create a module and add its first lecture.</p> : courseLessons.map((lesson, index) => (
-            <div key={lesson.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
-              <div className="min-w-0"><p className="text-xs font-bold">{lesson.moduleTitle} · {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
-              <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
-            </div>
-          ))}
+          {courseLessons.length === 0 ? <p className={`text-xs ${mutedText}`}>No lectures yet. Create a module and add its first lecture.</p> : courseLessons.map((lesson, index) => {
+            const moduleTitle = lesson.moduleTitle || 'Module 1';
+            const showModule = index === 0 || moduleTitle !== (courseLessons[index - 1].moduleTitle || 'Module 1');
+            return <div key={lesson.id}>
+              {showModule && <div className="mt-3 mb-2 flex items-center justify-between rounded-lg bg-sky-500/10 px-3 py-2"><div><p className="text-xs font-extrabold">{moduleTitle}</p><p className={`text-[10px] ${mutedText}`}>{courseLessons.filter((item) => (item.moduleTitle || 'Module 1') === moduleTitle).length} lecture(s)</p></div><button type="button" onClick={() => void renameAdminModule(moduleTitle)} className="text-[10px] font-bold text-sky-400">Rename module</button></div>}
+              <div draggable onDragStart={() => setDraggedLessonId(lesson.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => void dropAdminLesson(lesson.id)} onDragEnd={() => setDraggedLessonId(null)} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls} ${draggedLessonId === lesson.id ? 'opacity-40' : ''}`}>
+                <div className="min-w-0"><p className="text-xs font-bold">☷ {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.quizQuestions?.length || 0} quiz question(s) · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
+                <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); setLessonQuizQuestions(lesson.quizQuestions || []); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
+              </div>
+            </div>;
+          })}
         </section>
       </div>
     );
