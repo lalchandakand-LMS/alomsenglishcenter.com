@@ -1419,7 +1419,7 @@ export function ProgramLandingViews({
 
       {/* STORE HERO CAROUSEL BANNER (Screenshot 1 Top Section) */}
       {view === 'landing-store' && currentStoreSlide && (
-        <section className="bg-[#06080E] text-white border-b border-slate-800 relative overflow-hidden" data-testid="landing-promo-banner">
+        <section className="mx-4 mt-5 rounded-3xl bg-[#06080E] text-white border border-white/15 relative overflow-hidden shadow-[0_18px_55px_rgba(0,0,0,.28)]" data-testid="landing-promo-banner">
           {currentStoreSlide.imageUrl && <img src={resolveCdnImageUrl(currentStoreSlide.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover opacity-20" />}
           <motion.div key={currentStoreSlide.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }} className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
             <div className="text-center max-w-2xl mx-auto space-y-2 relative z-10">
@@ -1491,7 +1491,7 @@ export function ProgramLandingViews({
 
       {/* CATEGORY COMPACT DARK TOP HEADER (Screenshot 2 Top Section) */}
       {view !== 'landing-store' && (
-        <section className="bg-gradient-to-b from-[#070B14] to-[#0E1629] text-white py-8 sm:py-10 px-4">
+        <section className="mx-4 mt-5 rounded-3xl border border-white/15 bg-gradient-to-b from-[#070B14] to-[#0E1629] text-white py-8 sm:py-10 px-4 shadow-[0_18px_55px_rgba(0,0,0,.25)] overflow-hidden">
           <div className="max-w-5xl mx-auto text-center space-y-4">
             {activePromoSlides[0] && view === 'landing-hsc' && (
               <div
@@ -1629,7 +1629,7 @@ export function ProgramLandingViews({
       )}
 
       {/* MAIN GLASS CONTENT CONTAINER */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10">
+      <div className="aec-landing-content max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8 sm:space-y-10">
         {view !== 'landing-store' && (
           <label className="relative block max-w-xl" data-testid="category-course-search">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
