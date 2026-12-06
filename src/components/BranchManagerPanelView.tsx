@@ -390,6 +390,7 @@ export function BranchManagerPanelView({
       userAvatarUrl={user.avatarUrl}
       brandName={siteSettings?.brandName}
       logoUrl={siteSettings?.seoMeta?.logoUrl}
+      glassSettings={siteSettings?.themeColors}
       lang={lang}
       navGroups={navGroups}
       activeTab={activeTab}

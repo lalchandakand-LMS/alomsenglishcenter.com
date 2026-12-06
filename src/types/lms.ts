@@ -575,6 +575,16 @@ export interface ThemeColorsSettings {
   sectionBorderGlowEnabled?: boolean;
   /** Subtle scale-up on homepage card hover. */
   hoverScaleEnabled?: boolean;
+  /** Shared portal glass surface opacity, clamped by the renderer to 0.18–0.82. */
+  portalGlassOpacity?: number;
+  /** Shared portal glass blur strength in pixels, clamped to 8–36. */
+  portalGlassBlurPx?: number;
+  /** Shared portal glass highlight intensity, clamped to 0–1. */
+  portalGlassGlowIntensity?: number;
+  /** Shared portal hover motion intensity, clamped to 0–1. */
+  portalGlassMotionIntensity?: number;
+  /** Enables pointer-follow lighting on devices with a fine pointer. */
+  portalGlassMouseFollowEnabled?: boolean;
 }
 
 export interface MediaAssetItem {
