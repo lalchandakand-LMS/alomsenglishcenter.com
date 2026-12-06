@@ -332,10 +332,10 @@ export function HeroSection({
                     aria-label="Show previous promotional slide"
                     onClick={() => setSlideIdx((prev) => (prev - 1 + activeSliders.length) % activeSliders.length)}
                     initial={prefersReducedMotion ? false : { opacity: 0, x: 18 }}
-                    animate={{ opacity: 0.72, x: 0 }}
-                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    animate={{ opacity: 0.34, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 0.82, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden 2xl:flex w-[196px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/15 bg-[#07111A] shadow-[0_18px_48px_rgba(0,0,0,.45)] cursor-pointer"
+                    className="hidden 2xl:flex w-[176px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.035] shadow-[0_18px_48px_rgba(0,0,0,.28)] cursor-pointer"
                   >
                     {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-cover" />}
                   </motion.button>
@@ -431,10 +431,10 @@ export function HeroSection({
                     aria-label="Show next promotional slide"
                     onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
                     initial={prefersReducedMotion ? false : { opacity: 0, x: -18 }}
-                    animate={{ opacity: 0.72, x: 0 }}
-                    whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
+                    animate={{ opacity: 0.34, x: 0 }}
+                    whileHover={prefersReducedMotion ? undefined : { opacity: 0.82, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden 2xl:flex w-[196px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/15 bg-[#07111A] shadow-[0_18px_48px_rgba(0,0,0,.45)] cursor-pointer"
+                    className="hidden 2xl:flex w-[176px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.035] shadow-[0_18px_48px_rgba(0,0,0,.28)] cursor-pointer"
                   >
                     {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-cover" />}
                   </motion.button>
