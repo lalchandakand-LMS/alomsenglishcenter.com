@@ -706,6 +706,18 @@ export const apiClient = {
       body: JSON.stringify(patch),
     }).then((r) => r.user),
 
+  submitTeacherVerification: (documentUrl: string) =>
+    request<{ status: string; documentUrl: string }>('/api/teacher/verification', {
+      method: 'POST',
+      body: JSON.stringify({ documentUrl }),
+    }),
+
+  reviewTeacherVerification: (uid: string, status: 'approved' | 'rejected', note?: string) =>
+    request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/verification`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, note }),
+    }).then((r) => r.user),
+
   verifyPayment: (paymentId: string, status: 'verified' | 'rejected', note?: string) =>
     request<{ id: string; status: string; verifiedAt: string }>(
       `/api/admin/payments/${encodeURIComponent(paymentId)}/verify`,
