@@ -24,6 +24,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '009_stamp_real_channel_catalog_revision.sql',
         '010_publish_verified_job_english_course.sql',
         '011_email_verification_codes.sql',
+        '012_auth_rate_limits.sql',
       ]
     );
 
@@ -142,8 +143,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 11);
-    assert.equal(Number(b?.count), 11);
+    assert.equal(Number(a?.count), 12);
+    assert.equal(Number(b?.count), 12);
   } finally {
     await first.close();
     await second.close();
