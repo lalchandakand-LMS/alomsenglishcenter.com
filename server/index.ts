@@ -55,16 +55,16 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
     '<script type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
   ].join('');
   const patterns = [
-    /<meta\\s+name=["']description["'][^>]*>/gi,
-    /<meta\\s+name=["']robots["'][^>]*>/gi,
-    /<link\\s+rel=["']canonical["'][^>]*>/gi,
-    /<meta\\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
-    /<meta\\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
-    /<script\\s+type=["']application\\/ld\\+json["'][^>]*>[\\s\\S]*?<\\/script>/gi,
+    /<meta\s+name=["']description["'][^>]*>/gi,
+    /<meta\s+name=["']robots["'][^>]*>/gi,
+    /<link\s+rel=["']canonical["'][^>]*>/gi,
+    /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+    /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+    /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,
   ];
   for (const pattern of patterns) html = html.replace(pattern, '');
-  if (/<title>[\\s\\S]*?<\\/title>/i.test(html)) {
-    html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + escapeHtml(title) + '</title>');
+  if (/<title>[\s\S]*?<\/title>/i.test(html)) {
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
   } else {
     html = html.replace('</head>', '<title>' + escapeHtml(title) + '</title></head>');
   }
@@ -309,7 +309,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               }
             }
             const imageValue = pageSeo?.ogImageUrl || settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
-            const imageUrl = /^https?:\\/\\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
+            const imageUrl = /^https?:\/\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
             const schema = {
               '@context': 'https://schema.org',
               '@type': 'CollectionPage',
@@ -329,7 +329,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           } else {
             const settings = await getSiteSettings(db);
             const brand = settings.brandName || "Alom's English Center";
-            const requestedPath = req.path.replace(/\\/+$/, '') || '/';
+            const requestedPath = req.path.replace(/\/+$/, '') || '/';
             const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
             const toPublicImageUrl = (value: string) => {
               try {
@@ -340,8 +340,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               }
             };
             const imageUrl = toPublicImageUrl(imageCandidate);
-            const categoryMatch = requestedPath.match(/^\\/courses\\/([a-z0-9-]+)$/i);
-            const courseMatch = requestedPath.match(/^\\/course\\/([a-zA-Z0-9_-]{2,128})$/);
+            const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
+            const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
             if (categoryMatch) {
               const category = (settings.categories || []).find((item) =>
                 item.active && toSeoSlug(item.slug) === categoryMatch[1].toLowerCase()
