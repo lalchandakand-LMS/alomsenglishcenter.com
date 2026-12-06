@@ -186,14 +186,14 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
 
     // Exclude the library's own index while checking actual content references.
     const { mediaLibrary: _mediaLibrary, ...contentSettings } = settings;
-    const settingsReference = JSON.stringify(contentSettings).includes(asset.url);
+    const settingsReference = JSON.stringify(contentSettings).includes(safeName);
     const courseReference = await db.get<{ id: string }>(
-      'SELECT id FROM courses WHERE thumbnail_url = ? LIMIT 1',
-      [asset.url]
+      'SELECT id FROM courses WHERE thumbnail_url LIKE ? LIMIT 1',
+      [`%${safeName}%`]
     );
     const lessonReference = await db.get<{ id: string }>(
-      'SELECT id FROM lessons WHERE thumbnail_url = ? OR attachment_url = ? OR video_url = ? LIMIT 1',
-      [asset.url, asset.url, asset.url]
+      'SELECT id FROM lessons WHERE thumbnail_url LIKE ? OR attachment_url LIKE ? OR video_url LIKE ? LIMIT 1',
+      [`%${safeName}%`, `%${safeName}%`, `%${safeName}%`]
     );
     if (settingsReference || courseReference || lessonReference) {
       res.status(409).json({ error: 'This image is still used by website content. Replace its usage before deleting it.' });
