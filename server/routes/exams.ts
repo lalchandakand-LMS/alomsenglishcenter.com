@@ -763,7 +763,7 @@ examsRouter.put(
         return;
       }
       const db = getDb();
-      const existing = await db.get<{ id: string; course_id: string }>('SELECT id, course_id FROM assignments WHERE id = ?', [req.params.assignmentId]);
+      const existing = await db.get<{ id: string; course_id: string; lesson_id: string | null }>('SELECT id, course_id, lesson_id FROM assignments WHERE id = ?', [req.params.assignmentId]);
       if (!existing) {
         res.status(404).json({ error: 'Assignment not found.' });
         return;
@@ -775,7 +775,9 @@ examsRouter.put(
         res.status(404).json({ error: 'Course not found.' });
         return;
       }
-      const lessonId = String(body.lessonId || '').trim() || null;
+      const lessonId = body.lessonId === undefined
+        ? (existing.course_id === courseId ? existing.lesson_id : null)
+        : (String(body.lessonId || '').trim() || null);
       if (lessonId) {
         const lesson = await db.get<{ id: string }>('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, courseId]);
         if (!lesson) {
