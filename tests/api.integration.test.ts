@@ -1280,7 +1280,7 @@ test('10. Admin admission review links approved applications to existing unique 
   );
   assert.equal(linked?.id, approved.data.enrollmentId);
   assert.equal(linked?.status, 'active');
-  assert.equal(linked?.payment_method, 'admission');
+  assert.equal(linked?.payment_method, 'offline', 'reusing an existing enrollment must preserve its original payment metadata');
 
   const duplicateApproval = await apiJson(
     `/api/admin/admission-applications/${created.data.id}`,
