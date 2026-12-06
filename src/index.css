@@ -1248,16 +1248,6 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-#top.aec-public-dark .aec-home-effects > section > div:first-child {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
 #top.aec-public-dark .aec-home-effects > footer > div:first-child {
   background: transparent !important;
   background-color: transparent !important;
