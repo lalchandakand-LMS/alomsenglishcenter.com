@@ -7,6 +7,14 @@ test('schema migrations are recorded once and do not replay legacy data updates'
   const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
   try {
     await runMigrations(db);
+    const otpTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_verification_codes'"
+    );
+    const rateLimitTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'"
+    );
+    assert.equal(otpTable?.name, 'email_verification_codes');
+    assert.equal(rateLimitTable?.name, 'auth_rate_limits');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
