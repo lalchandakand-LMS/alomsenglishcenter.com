@@ -159,7 +159,7 @@ authRouter.post('/verify-email', async (req, res) => {
 
 authRouter.post('/resend-verification', async (req, res) => {
   const email = String((req.body as { email?: string }).email || '').trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
   const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
