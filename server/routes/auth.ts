@@ -56,9 +56,7 @@ authRouter.post('/register', async (req, res) => {
     );
     if (existing) {
       res.status(409).json({
-        error: Number(existing.email_verified ?? 1) === 1
-          ? 'An account with this email already exists.'
-          : 'An account is already waiting for email verification. Please use Resend Code.',
+        error: 'An account with this email already exists or is awaiting verification. Please sign in or request a verification code.',
       });
       return;
     }
@@ -193,7 +191,7 @@ authRouter.post('/resend-verification', async (req, res) => {
       res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
       return;
     }
-    res.json({ sent: true, message: 'A new verification code has been sent.' });
+    res.json({ sent: true, message: 'If the account needs verification, a new code has been sent.' });
   } catch {
     res.status(500).json({ error: 'Unable to resend verification code. Please try again.' });
   }
