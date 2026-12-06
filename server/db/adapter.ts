@@ -370,6 +370,40 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
 
+    // Additive course-detail compatibility for older cPanel databases that are
+    // baselined against the migration ledger. Existing course rows are untouched.
+    if (db.client === 'mysql') {
+      const courseColumns = await db.all<{ COLUMN_NAME: string }>(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses'"
+      );
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.COLUMN_NAME));
+      const additions: Array<[string, string]> = [
+        ['description', 'LONGTEXT NULL'],
+        ['learning_outcomes_json', 'LONGTEXT NULL'],
+        ['requirements_json', 'LONGTEXT NULL'],
+        ['target_audience_json', 'LONGTEXT NULL'],
+        ['seo_title', "VARCHAR(255) NOT NULL DEFAULT ''"],
+        ['seo_description', "VARCHAR(320) NOT NULL DEFAULT ''"],
+      ];
+      for (const [column, definition] of additions) {
+        if (!existingCourseColumns.has(column)) await db.exec(`ALTER TABLE courses ADD COLUMN ${column} ${definition}`);
+      }
+    } else {
+      const courseColumns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.name));
+      const additions: Array<[string, string]> = [
+        ['description', "TEXT DEFAULT ''"],
+        ['learning_outcomes_json', "TEXT DEFAULT '[]'"],
+        ['requirements_json', "TEXT DEFAULT '[]'"],
+        ['target_audience_json', "TEXT DEFAULT '[]'"],
+        ['seo_title', "TEXT DEFAULT ''"],
+        ['seo_description', "TEXT DEFAULT ''"],
+      ];
+      for (const [column, definition] of additions) {
+        if (!existingCourseColumns.has(column)) await db.exec(`ALTER TABLE courses ADD COLUMN ${column} ${definition}`);
+      }
+    }
+
     // Restore only missing verified channel-course rows before content migrations run.
     // Existing course records and Admin edits are never overwritten by this compatibility repair.
     const catalogNow = new Date().toISOString();
