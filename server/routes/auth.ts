@@ -2,13 +2,12 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
-  checkRateLimit,
   checkPersistentRateLimit,
+  resetPersistentRateLimit,
   clearSessionCookie,
   hashSecret,
   mapDbUserToProfile,
   requireAuth,
-  resetRateLimit,
   setSessionCookie,
   signSessionToken,
   verifySecret,
@@ -221,7 +220,7 @@ authRouter.post('/login', async (req, res) => {
     }
 
     const rateKey = `login:${req.ip || 'local'}:${email}`;
-    const limit = checkRateLimit(rateKey, 10, 15 * 60 * 1000);
+    const limit = await checkPersistentRateLimit(rateKey, 10, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
         error: `Too many login attempts. Please wait ${limit.retryAfterSeconds}s and try again.`,
@@ -253,7 +252,7 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    resetRateLimit(rateKey);
+    await resetPersistentRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
     const token = signSessionToken(user.uid, user.role);
     setSessionCookie(res, token, req);
