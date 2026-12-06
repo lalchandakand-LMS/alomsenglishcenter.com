@@ -6,16 +6,18 @@ import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
 import { createLmsApp } from '../server/index.js';
+import { setVerificationMailerForTests } from '../server/services/emailVerification.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
 let db: DatabaseAdapter;
 let server: http.Server;
 let baseUrl = '';
+let latestVerificationCode = '';
 
 const uploadedFilenames: string[] = [];
 
-async function apiJson<T = Record<string, unknown>>(
+async function apiJsonRaw<T = Record<string, unknown>>(
   pathname: string,
   options?: {
     method?: string;
@@ -45,7 +47,25 @@ async function apiJson<T = Record<string, unknown>>(
   return { status: res.status, data };
 }
 
+async function apiJson<T = Record<string, unknown>>(
+  pathname: string,
+  options?: { method?: string; body?: unknown; token?: string; pinToken?: string }
+): Promise<{ status: number; data: T }> {
+  const result = await apiJsonRaw<Record<string, unknown>>(pathname, options);
+  if (pathname === '/api/auth/register' && result.status === 201 && result.data.verificationRequired === true) {
+    const email = String(result.data.email || '');
+    const verified = await apiJsonRaw<T>('/api/auth/verify-email', {
+      method: 'POST',
+      body: { email, code: latestVerificationCode },
+    });
+    assert.equal(verified.status, 200, 'test helper must verify the mock-delivered OTP');
+    return verified;
+  }
+  return result as { status: number; data: T };
+}
+
 before(async () => {
+  setVerificationMailerForTests(async (_email, code) => { latestVerificationCode = code; });
   db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
   setDbForTesting(db);
   const app = await createLmsApp({ db, serveFrontend: false });
@@ -68,6 +88,7 @@ after(async () => {
     await db.close();
   }
   setDbForTesting(null);
+  setVerificationMailerForTests(null);
   if (fs.existsSync(TEMP_DB)) {
     fs.unlinkSync(TEMP_DB);
   }
