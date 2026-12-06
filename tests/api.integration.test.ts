@@ -715,7 +715,7 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
       [uid, uid, email, 'test-hash', uid, '', 'guardian', '', now]
     );
     await db.run(
-      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, '', ?, ?)',
+      `INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, '', ?, ?)`,
       [`report-${uid}`, uid, email, studentUid, 'Isolation Test Student', '', 'Test period', 'admin@test', now]
     );
   }
