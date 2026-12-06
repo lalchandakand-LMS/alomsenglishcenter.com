@@ -20,14 +20,14 @@ import { hashVerificationCode, sendVerificationCode } from '../services/emailVer
 export const authRouter = Router();
 
 authRouter.post('/register', async (req, res) => {
-  const body = req.body as {
-    email?: string; password?: string; displayName?: string; phone?: string; branchId?: string;
+  const body = (req.body || {}) as {
+    email?: unknown; password?: unknown; displayName?: unknown; phone?: unknown; branchId?: unknown;
   };
-  const email = (body.email || '').trim().toLowerCase();
-  const password = body.password || '';
-  const displayName = (body.displayName || '').trim();
-  const phone = (body.phone || '').trim();
-  const rawBranch = (body.branchId || '').trim();
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  const rawBranch = typeof body.branchId === 'string' ? body.branchId.trim() : '';
   const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
 
   if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -96,9 +96,9 @@ authRouter.post('/register', async (req, res) => {
 
 authRouter.post('/verify-email', async (req, res) => {
   try {
-    const body = req.body as { email?: string; code?: string };
-    const email = (body.email || '').trim().toLowerCase();
-    const code = (body.code || '').trim();
+    const body = (req.body || {}) as { email?: unknown; code?: unknown };
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
     if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
       res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
     }
