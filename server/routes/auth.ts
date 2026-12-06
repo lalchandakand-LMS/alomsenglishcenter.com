@@ -143,6 +143,17 @@ authRouter.post('/verify-email', async (req, res) => {
     await db.transaction(async (tx) => {
       await tx.run('UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0', [String(userRow.uid)]);
       await tx.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [String(userRow.uid)]);
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          email,
+          'student',
+          'student_register',
+          `New student registered: ${String(userRow.display_name || '')} (${email})`,
+          new Date().toISOString(),
+        ]
+      );
     });
     resetRateLimit(`verify-email:${email}`);
     resetRateLimit(`verify-email-ip:${req.ip || 'local'}`);
