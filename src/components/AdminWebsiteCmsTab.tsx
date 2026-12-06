@@ -22,6 +22,7 @@ import type {
   CampusItem,
   CarouselAnimationType,
   HeroSliderItem,
+  LandingPageSeo,
   NavigationMenuItem,
   AppView,
   SiteSettings,
@@ -2489,7 +2490,7 @@ export function AdminWebsiteCmsTab({
                         ...prev,
                         landingPageSeo: {
                           ...(prev.landingPageSeo || {}),
-                          [key]: { ...(prev.landingPageSeo?.[key] || {}), [field]: value },
+                          [key]: { ...(prev.landingPageSeo?.[key] || {}), [field]: value as LandingPageSeo[typeof field] },
                         },
                       }));
                     };
