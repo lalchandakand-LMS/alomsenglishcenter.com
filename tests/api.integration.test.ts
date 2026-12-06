@@ -15,6 +15,7 @@ let db: DatabaseAdapter;
 let server: http.Server;
 let baseUrl = '';
 let latestVerificationCode = '';
+let failVerificationDelivery = false;
 
 const uploadedFilenames: string[] = [];
 
@@ -66,7 +67,7 @@ async function apiJson<T = Record<string, unknown>>(
 }
 
 before(async () => {
-  setVerificationMailerForTests(async (_email, code) => { latestVerificationCode = code; });
+  setVerificationMailerForTests(async (_email, code) => { if (failVerificationDelivery) throw new Error('simulated mail provider failure'); latestVerificationCode = code; });
   db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
   setDbForTesting(db);
   const app = await createLmsApp({ db, serveFrontend: false });
@@ -274,6 +275,40 @@ test('2c. Registration throttles repeated attempts for the same email before acc
   const limited = await apiJsonRaw('/api/auth/register', {
     method: 'POST', body: { displayName: 'OTP Throttle', email, password: 'SecureOtpPass!2026' },
   });
+  assert.equal(limited.status, 429);
+});
+
+test('2e. Email provider failure removes the pending account and stored OTP', async () => {
+  const email = 'otp.mail-failure@example.com';
+  failVerificationDelivery = true;
+  let result: { status: number; data: { error?: string } };
+  try {
+    result = await apiJsonRaw('/api/auth/register', {
+      method: 'POST',
+      body: { displayName: 'Mail Failure', email, password: 'SecureOtpPass!2026' },
+    });
+  } finally {
+    failVerificationDelivery = false;
+  }
+  assert.equal(result!.status, 503);
+  const user = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', [email]);
+  assert.equal(user, undefined);
+  const code = await db.get<{ id: string }>('SELECT id FROM email_verification_codes WHERE email = ?', [email]);
+  assert.equal(code, undefined);
+});
+
+test('2f. Resend endpoint enforces its per-email limit', async () => {
+  const email = 'otp.resend-limit@example.com';
+  const registered = await apiJsonRaw('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Resend Limit', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  for (let i = 0; i < 3; i += 1) {
+    const resent = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
+    assert.equal(resent.status, 200);
+  }
+  const limited = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
   assert.equal(limited.status, 429);
 });
 
