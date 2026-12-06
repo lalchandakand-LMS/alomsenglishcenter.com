@@ -55,10 +55,3 @@ jobs:
           for required in app.js package.json dist/index.html dist-server/server/index.js node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
             unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
           done
-      - name: Upload cPanel release package
-        uses: actions/upload-artifact@v4
-        with:
-          name: aloms-english-center-lms-cpanel
-          path: release/aloms-english-center-lms.zip
-          if-no-files-found: error
-          retention-days: 14
