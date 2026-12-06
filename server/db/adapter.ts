@@ -404,6 +404,21 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       }
     }
 
+    // Optional lesson links for assignments are repaired on legacy installs as well.
+    if (db.client === 'mysql') {
+      const assignmentColumns = await db.all<{ COLUMN_NAME: string }>(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'assignments'"
+      );
+      if (!assignmentColumns.some((column) => column.COLUMN_NAME === 'lesson_id')) {
+        await db.exec('ALTER TABLE assignments ADD COLUMN lesson_id VARCHAR(96) DEFAULT NULL');
+      }
+    } else {
+      const assignmentColumns = await db.all<{ name: string }>('PRAGMA table_info(assignments)');
+      if (!assignmentColumns.some((column) => column.name === 'lesson_id')) {
+        await db.exec('ALTER TABLE assignments ADD COLUMN lesson_id TEXT DEFAULT NULL');
+      }
+    }
+
     // Restore only missing verified channel-course rows before content migrations run.
     // Existing course records and Admin edits are never overwritten by this compatibility repair.
     const catalogNow = new Date().toISOString();
