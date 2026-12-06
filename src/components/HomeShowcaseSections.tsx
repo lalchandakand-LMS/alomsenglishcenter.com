@@ -328,6 +328,17 @@ export function HomeShowcaseSections({
           background-color: rgba(17,6,6,.72);
           border-color: rgba(255,255,255,.20);
         }
+        .aec-home-effects[data-aec-motion="true"] .aec-magic-bento-card {
+          transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
+        }
+        .aec-home-effects[data-aec-motion="true"][data-aec-card-lift="true"] section .aec-magic-bento-card:hover {
+          transform: translateY(-4px);
+        }
+        .aec-home-effects[data-aec-motion="false"] .aec-magic-bento-card,
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-magic-bento-card { transition: none; }
+          .aec-home-effects .aec-magic-bento-card:hover { transform: none !important; }
+        }
         .aec-home-effects .aec-glass-card:hover,
         .aec-home-effects .aec-program-card:hover {
           box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 24px rgba(255,255,255,.13), 0 18px 38px rgba(0,0,0,.4);
@@ -594,11 +605,13 @@ export function HomeShowcaseSections({
             {onlineFeatures.map((feat, idx) => (
               <SpotlightSurface
                 key={feat.id}
-                spotlightColor={onlineAccent}
+                spotlightColor="#DD2675"
+                spotlightRadius={300}
+                borderGlowAlpha="E6"
                 intensityAlpha={0.2}
                 enabled={spotlightEnabled}
                 colorfulBorder={colorfulBorderEnabled}
-                className="aec-glass-card rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
+                className="aec-glass-card aec-magic-bento-card rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
               >
                 <div
                   aria-hidden="true"
@@ -674,11 +687,13 @@ export function HomeShowcaseSections({
             {offlineHighlights.map((item) => (
               <SpotlightSurface
                 key={item.id}
-                spotlightColor={offlineAccent}
+                spotlightColor="#DD2675"
+                spotlightRadius={300}
+                borderGlowAlpha="E6"
                 intensityAlpha={0.22}
                 enabled={spotlightEnabled}
                 colorfulBorder={colorfulBorderEnabled}
-                className="aec-glass-card rounded-2xl bg-[#130C0E] border border-white/10 overflow-hidden flex flex-col justify-between"
+                className="aec-glass-card aec-magic-bento-card rounded-2xl bg-[#130C0E] border border-white/10 overflow-hidden flex flex-col justify-between"
               >
                 {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="aspect-[16/9] bg-black overflow-hidden">
