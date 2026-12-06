@@ -208,7 +208,6 @@ export function PortalWorkspaceShell({
   const safeLogo = logoUrl && isSafeImageSrc(logoUrl) ? logoUrl : '/aec-logo.png';
   const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
 
-  const isAdminWorkspace = role === 'admin';
   const isSharedGlassWorkspace = true;
   const isSharedGlassWorkspace = true;
   const shellBg = isSharedGlassWorkspace
