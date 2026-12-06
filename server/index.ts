@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import { ENV, PLATFORM_VERSION } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
-import { attachUser } from './middleware/auth.js';
+import { attachUser, parseCookies, SESSION_COOKIE_NAME } from './middleware/auth.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
@@ -93,6 +93,41 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   // Attach authenticated user from signed HTTP-only cookie or Bearer header
   app.use(attachUser);
+
+  // Reject cross-origin browser mutations while preserving Bearer-token clients.
+  app.use('/api', (req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
+      next();
+      return;
+    }
+
+    const cookieSession = Boolean(parseCookies(req.headers.cookie)[SESSION_COOKIE_NAME]);
+    const originHeader = req.get('origin');
+    if (!originHeader) {
+      if (cookieSession && req.get('sec-fetch-site')?.toLowerCase() === 'cross-site') {
+        res.status(403).json({ error: 'Cross-origin request rejected.' });
+        return;
+      }
+      next();
+      return;
+    }
+
+    try {
+      if (originHeader === 'null') throw new Error('Opaque origin');
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0]?.trim();
+      const requestProtocol = forwardedProto || req.protocol;
+      const expectedOrigin = new URL(requestProtocol + '://' + req.get('host')).origin;
+      if (new URL(originHeader).origin !== expectedOrigin) {
+        res.status(403).json({ error: 'Cross-origin request rejected.' });
+        return;
+      }
+    } catch {
+      res.status(403).json({ error: 'Invalid request origin.' });
+      return;
+    }
+
+    next();
+  });
 
   // Uploaded media directory
   app.use('/uploads', express.static(ENV.uploadDir, { maxAge: '7d' }));
