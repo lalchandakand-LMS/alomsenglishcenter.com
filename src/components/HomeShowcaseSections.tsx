@@ -27,7 +27,6 @@ import {
   MapPin,
   PlayCircle,
   Radio,
-  X,
 } from 'lucide-react';
 import type {
   AppView,
