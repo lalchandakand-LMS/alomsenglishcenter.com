@@ -431,7 +431,7 @@ export const apiClient = {
       }
     ),
 
-  updateAssignment: (id: string, payload: { courseId: string; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
+  updateAssignment: (id: string, payload: { courseId: string; lessonId?: string | null; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
     request<{ id: string; title: string }>(`/api/assignments/${encodeURIComponent(id)}`, {
       method: 'PUT', body: JSON.stringify(payload)
     }),
@@ -442,6 +442,7 @@ export const apiClient = {
     instructions: string;
     dueDate?: string;
     maxMarks?: number;
+    lessonId?: string | null;
   }) =>
     request<{ id: string; title: string }>('/api/assignments', {
       method: 'POST',
