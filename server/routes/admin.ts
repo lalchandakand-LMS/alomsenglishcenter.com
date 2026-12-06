@@ -109,6 +109,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const enrollments = await db.all<Record<string, unknown>>(
       'SELECT * FROM enrollments ORDER BY enrolled_at DESC LIMIT 300'
     );
+    const admissionApplications = await db.all<Record<string, unknown>>(
+      'SELECT * FROM admission_applications ORDER BY created_at DESC LIMIT 500'
+    );
     const batches = await db.all<Record<string, unknown>>(
       'SELECT * FROM course_batches ORDER BY created_at DESC'
     );
@@ -168,6 +171,17 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         endsAt: String(batch.ends_at || ''),
         active: Number(batch.active ?? 1) === 1,
         createdAt: String(batch.created_at || ''),
+      })),
+      admissionApplications: admissionApplications.map((a) => ({
+        id: String(a.id), applicantName: String(a.applicant_name), phone: String(a.phone),
+        email: String(a.email || ''), schoolName: String(a.school_name || ''), className: String(a.class_name || ''),
+        rollNumber: String(a.roll_number || ''), photoUrl: String(a.photo_url || ''),
+        guardianName: String(a.guardian_name || ''), guardianPhone: String(a.guardian_phone || ''),
+        guardianRelation: String(a.guardian_relation || ''), address: String(a.address || ''),
+        quota: String(a.quota || ''), branchId: String(a.branch_id || ''), courseId: String(a.course_id || ''),
+        status: String(a.status), reviewNote: String(a.review_note || ''), reviewedBy: String(a.reviewed_by || ''),
+        reviewedAt: String(a.reviewed_at || ''), linkedUserId: String(a.linked_user_id || ''),
+        enrollmentId: String(a.enrollment_id || ''), createdAt: String(a.created_at), updatedAt: String(a.updated_at),
       })),
       enrollments: enrollments.map((e) => ({
         id: String(e.id),
@@ -1022,6 +1036,120 @@ adminRouter.patch('/enrollments/:enrollmentId', requireAdminPin, async (req: Aut
     res.json({ enrollment: saved ? mapEnrollmentRow(saved) : null });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update enrollment.' });
+  }
+});
+
+
+adminRouter.post('/admission-applications', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as Record<string, unknown>;
+    const applicantName = String(body.applicantName || '').trim();
+    const phone = String(body.phone || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const courseId = String(body.courseId || '').trim();
+    if (applicantName.length < 2 || phone.length < 7 || applicantName.length > 191 || phone.length > 64) {
+      res.status(400).json({ error: 'A valid applicant name and phone number are required.' });
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'A valid email address is required.' });
+      return;
+    }
+    if (courseId && !(await getDb().get('SELECT id FROM courses WHERE id = ?', [courseId]))) {
+      res.status(400).json({ error: 'Selected course does not exist.' });
+      return;
+    }
+    const fields = ['schoolName','className','rollNumber','photoUrl','guardianName','guardianPhone','guardianRelation','address','quota','branchId'] as const;
+    const values = fields.map((key) => String(body[key] || '').trim());
+    if (values.some((value) => value.length > 2000)) {
+      res.status(400).json({ error: 'An application field is too long.' });
+      return;
+    }
+    const db = getDb();
+    const id = `adm-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const now = new Date().toISOString();
+    await db.run(
+      `INSERT INTO admission_applications (
+        id, applicant_name, phone, email, school_name, class_name, roll_number, photo_url,
+        guardian_name, guardian_phone, guardian_relation, address, quota, branch_id, course_id,
+        status, review_note, reviewed_by, reviewed_at, linked_user_id, enrollment_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', '', '', '', '', ?, ?)`,
+      [id, applicantName, phone, email, values[0], values[1], values[2], values[3], values[4], values[5],
+       values[6], values[7], values[8], values[9], courseId, now, now]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+       'admission_application_created', `Created admission application for ${applicantName}`, now]
+    );
+    res.status(201).json({ id, status: 'pending' });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create admission application.' });
+  }
+});
+
+adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { status?: 'pending' | 'approved' | 'rejected'; reviewNote?: string; userId?: string };
+    if (!body.status || !['pending', 'approved', 'rejected'].includes(body.status)) {
+      res.status(400).json({ error: 'A valid application status is required.' });
+      return;
+    }
+    const db = getDb();
+    const application = await db.get<Record<string, unknown>>(
+      'SELECT * FROM admission_applications WHERE id = ?', [req.params.applicationId]
+    );
+    if (!application) { res.status(404).json({ error: 'Admission application not found.' }); return; }
+    const reviewNote = String(body.reviewNote || '').trim();
+    if (reviewNote.length > 2000) { res.status(400).json({ error: 'Review note is too long.' }); return; }
+    const now = new Date().toISOString();
+    let linkedUserId = '';
+    let enrollmentId = '';
+    await db.transaction(async (tx) => {
+      if (body.status === 'approved') {
+        const lookup = String(body.userId || application.linked_user_id || application.email || '').trim();
+        if (!lookup || !String(application.course_id || '').trim()) {
+          throw new Error('Approval requires a linked student account and a selected course.');
+        }
+        const student = await tx.get<{ uid: string; role: string }>(
+          'SELECT uid, role FROM users WHERE uid = ? OR LOWER(email) = ? OR phone = ?',
+          [lookup, lookup.toLowerCase(), lookup]
+        );
+        if (!student || student.role !== 'student') throw new Error('No matching student account was found. Link an existing Student account before approval.');
+        linkedUserId = student.uid;
+        const courseId = String(application.course_id);
+        const existing = await tx.get<{ id: string }>(
+          'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ?', [student.uid, courseId]
+        );
+        if (existing) {
+          enrollmentId = existing.id;
+          await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+        } else {
+          enrollmentId = `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+          await tx.run(
+            `INSERT INTO enrollments (id, user_id, course_id, enrolled_at, completed_lesson_ids_json, quiz_scores_json, progress_percent, payment_method, transaction_id, amount_paid_bdt, coupon_code, status)
+             VALUES (?, ?, ?, ?, '[]', '{}', 0, 'admission', ?, 0, '', 'active')`,
+            [enrollmentId, student.uid, courseId, now, `ADM-${String(application.id)}`]
+          );
+          await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [courseId]);
+        }
+      }
+      await tx.run(
+        `UPDATE admission_applications SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?,
+         linked_user_id = ?, enrollment_id = ?, updated_at = ? WHERE id = ?`,
+        [body.status, reviewNote, req.user!.email, now, linkedUserId || String(application.linked_user_id || ''),
+         enrollmentId || String(application.enrollment_id || ''), now, req.params.applicationId]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+         `admission_application_${body.status}`, `Admission application ${String(application.id)} marked ${body.status}`, now]
+      );
+    });
+    res.json({ id: req.params.applicationId, status: body.status, linkedUserId, enrollmentId, reviewedAt: now });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to review admission application.';
+    res.status(message.includes('requires') || message.includes('No matching') ? 400 : 500).json({ error: message });
   }
 });
 
