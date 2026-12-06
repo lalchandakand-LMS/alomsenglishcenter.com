@@ -2,12 +2,12 @@ import crypto from 'node:crypto';
 import { Router, type NextFunction, type Response } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
-  checkRateLimit,
   issueAdminPinGrant,
   mapDbUserToProfile,
   requireRole,
-  resetRateLimit,
   verifyAdminPinGrant,
+  checkPersistentRateLimit,
+  resetPersistentRateLimit,
   verifySecret,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
@@ -57,7 +57,7 @@ adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
     }
 
     const rateKey = `admin-pin:${req.ip || 'local'}:${user.uid}`;
-    const limit = checkRateLimit(rateKey, 5, 15 * 60 * 1000);
+    const limit = await checkPersistentRateLimit(rateKey, 5, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
         error: `Too many invalid PIN attempts. Locked for ${limit.retryAfterSeconds}s.`,
@@ -82,7 +82,7 @@ adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
       return;
     }
 
-    resetRateLimit(rateKey);
+    await resetPersistentRateLimit(rateKey);
     const pinToken = issueAdminPinGrant(user.uid);
     res.json({ verified: true, pinToken });
   } catch (err) {
