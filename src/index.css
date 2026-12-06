@@ -1257,3 +1257,128 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+
+/* Admin reference dashboard: preserve the supplied blue-sidebar layout while
+   making every workspace surface genuinely translucent in both color modes. */
+.aec-portal-glass.aec-admin-motion {
+  --aec-glass-fill: rgba(13, 29, 67, var(--aec-glass-opacity, .48));
+  --aec-glass-border: rgba(160, 205, 255, .20);
+  --aec-glass-highlight: rgba(255, 255, 255, .13);
+}
+.aec-portal-glass.aec-admin-dark > aside {
+  background-color: rgba(5, 18, 52, .62) !important;
+  background-image: linear-gradient(155deg, rgba(43, 126, 255, .18), rgba(255,255,255,.045) 48%, rgba(2,9,30,.54)) !important;
+}
+.aec-portal-glass.aec-admin-dark > div > header {
+  background-color: rgba(8, 24, 58, .56) !important;
+  background-image: linear-gradient(110deg, rgba(255,255,255,.13), rgba(255,255,255,.035) 62%, rgba(8,18,44,.24)) !important;
+}
+.aec-portal-glass.aec-admin-motion main [data-testid="admin-analytics-dashboard"] > section:first-child {
+  background-color: #0b3b9d !important;
+  background-image: linear-gradient(108deg, #071b58 0%, #103e9e 54%, #087ed5 100%) !important;
+  color: #fff !important;
+}
+.aec-portal-glass.aec-admin-motion main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(1) {
+  background-color: #0866e8 !important;
+  background-image: linear-gradient(135deg, #1677ff, #0866e8 58%, #0645a8) !important;
+}
+.aec-portal-glass.aec-admin-motion main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(2) {
+  background-color: #159b61 !important;
+  background-image: linear-gradient(135deg, #22b573, #159b61 58%, #087447) !important;
+}
+.aec-portal-glass.aec-admin-motion main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(3) {
+  background-color: #7135d2 !important;
+  background-image: linear-gradient(135deg, #8b45e9, #7135d2 58%, #4d1e9b) !important;
+}
+.aec-portal-glass.aec-admin-motion main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(4) {
+  background-color: #f47b16 !important;
+  background-image: linear-gradient(135deg, #ff9a1f, #f47b16 58%, #c94e08) !important;
+}
+
+/* Day mode must switch foregrounds as well as backgrounds. The sidebar remains
+   the reference's deep-blue navigation rail with readable white navigation. */
+.aec-portal-glass.aec-admin-light {
+  --aec-glass-fill: rgba(255, 255, 255, .58);
+  --aec-glass-border: rgba(62, 91, 145, .20);
+  --aec-glass-highlight: rgba(255, 255, 255, .82);
+  background-color: #dce8f7 !important;
+  background-image:
+    radial-gradient(700px circle at var(--aec-pointer-x) var(--aec-pointer-y), rgba(14,165,233,.13), transparent 68%),
+    radial-gradient(900px circle at 8% 92%, rgba(249,115,22,.055), transparent 58%),
+    linear-gradient(135deg, #e4eefb, #f4f7ff 58%, #fff8ef) !important;
+  color: #17243b !important;
+}
+.aec-portal-glass.aec-admin-light > aside {
+  background-color: rgba(5, 22, 67, .78) !important;
+  background-image: linear-gradient(160deg, rgba(36, 112, 235, .32), rgba(255,255,255,.055) 48%, rgba(3,12,42,.72)) !important;
+  border-color: rgba(128, 177, 255, .28) !important;
+  color: #f8fbff !important;
+  -webkit-backdrop-filter: blur(28px) saturate(155%);
+  backdrop-filter: blur(28px) saturate(155%);
+}
+.aec-portal-glass.aec-admin-light > div > header,
+.aec-portal-glass.aec-admin-light > div > footer {
+  background-color: rgba(246, 250, 255, .62) !important;
+  background-image: linear-gradient(110deg, rgba(255,255,255,.82), rgba(255,255,255,.38) 62%, rgba(219,232,250,.36)) !important;
+  border-color: rgba(66,100,145,.18) !important;
+  color: #17243b !important;
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+}
+.aec-portal-glass.aec-admin-light main {
+  color: #17243b;
+}
+.aec-portal-glass.aec-admin-light main [class*="text-slate-100"],
+.aec-portal-glass.aec-admin-light main [class*="text-slate-200"],
+.aec-portal-glass.aec-admin-light main [class*="text-slate-300"],
+.aec-portal-glass.aec-admin-light main [class*="text-blue-100"] {
+  color: #263957 !important;
+}
+.aec-portal-glass.aec-admin-light main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+.aec-portal-glass.aec-admin-light main select,
+.aec-portal-glass.aec-admin-light main textarea {
+  background-color: rgba(255,255,255,.78) !important;
+  border-color: rgba(82,112,164,.28) !important;
+  color: #17243b !important;
+}
+.aec-portal-glass.aec-admin-light main input::placeholder,
+.aec-portal-glass.aec-admin-light main textarea::placeholder {
+  color: #71819a !important;
+}
+.aec-portal-glass.aec-admin-light main [class*="rounded-2xl"]:not(button):not(a):not(input),
+.aec-portal-glass.aec-admin-light main [class*="rounded-3xl"]:not(button):not(a):not(input) {
+  background-color: var(--aec-glass-fill) !important;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.86), rgba(255,255,255,.52) 58%, rgba(224,236,252,.44)) !important;
+  border-color: var(--aec-glass-border) !important;
+  box-shadow: inset 0 1px 0 var(--aec-glass-highlight), 0 12px 32px rgba(43,67,112,.10) !important;
+  -webkit-backdrop-filter: blur(var(--aec-glass-blur, 20px)) saturate(145%);
+  backdrop-filter: blur(var(--aec-glass-blur, 20px)) saturate(145%);
+}
+.aec-portal-glass.aec-admin-light main [data-testid="admin-analytics-dashboard"] > section:first-child {
+  background-color: #0b3b9d !important;
+  background-image: linear-gradient(108deg, #071b58 0%, #103e9e 54%, #087ed5 100%) !important;
+  color: #fff !important;
+}
+.aec-portal-glass.aec-admin-light main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(1) {
+  background-color: #0866e8 !important;
+  background-image: linear-gradient(135deg, #1677ff, #0866e8 58%, #0645a8) !important;
+}
+.aec-portal-glass.aec-admin-light main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(2) {
+  background-color: #159b61 !important;
+  background-image: linear-gradient(135deg, #22b573, #159b61 58%, #087447) !important;
+}
+.aec-portal-glass.aec-admin-light main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(3) {
+  background-color: #7135d2 !important;
+  background-image: linear-gradient(135deg, #8b45e9, #7135d2 58%, #4d1e9b) !important;
+}
+.aec-portal-glass.aec-admin-light main [data-testid="admin-analytics-dashboard"] > section[aria-label="Institute statistics"] > div:nth-child(4) {
+  background-color: #f47b16 !important;
+  background-image: linear-gradient(135deg, #ff9a1f, #f47b16 58%, #c94e08) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-portal-glass.aec-admin-motion main [class*="rounded-2xl"],
+  .aec-portal-glass.aec-admin-motion main [class*="rounded-3xl"] {
+    transition: none !important;
+  }
+}
