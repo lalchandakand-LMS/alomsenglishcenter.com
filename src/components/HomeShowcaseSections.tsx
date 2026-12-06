@@ -397,8 +397,7 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects section .rounded-2xl {
           border-radius: 22px;
-        }
-        .aec-home-effects footer { background: #000000 !important; }
+        }        .aec-home-effects footer { background: #000000 !important; }
         .aec-home-effects[data-aec-motion="true"] section .rounded-2xl,
         .aec-home-effects[data-aec-motion="true"] section .rounded-3xl {
           transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease, filter 260ms ease;
@@ -797,7 +796,6 @@ export function HomeShowcaseSections({
           </div>
         </div>
       </motion.section>
-
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
       {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
         <motion.section {...revealMotion} data-aec-home-section="teachers" id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
@@ -1072,6 +1070,8 @@ export function HomeShowcaseSections({
       <motion.section {...revealMotion}
         data-testid="home-book-store"
         data-aec-home-section="store"
+        style={sectionOrderStyle('store')}
+        hidden={settings.homeSectionVisibility?.store === false}
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
       >
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#090D17] p-6 sm:p-9 shadow-[0_22px_70px_rgba(0,0,0,0.38)]">
@@ -1197,8 +1197,7 @@ export function HomeShowcaseSections({
             </div>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
-          {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">          {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
       </motion.footer>
 
