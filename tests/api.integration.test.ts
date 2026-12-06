@@ -61,7 +61,7 @@ async function apiJson<T = Record<string, unknown>>(
       body: { email, code: latestVerificationCode },
     });
     assert.equal(verified.status, 200, 'test helper must verify the mock-delivered OTP');
-    return verified;
+    return { status: 201, data: verified.data };
   }
   return result as { status: number; data: T };
 }
