@@ -87,6 +87,7 @@ function TeacherTabContent({
   const [notice, setNotice] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [verificationUrl, setVerificationUrl] = useState(user.teacherDocumentUrl || '');
+  const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
   const q = searchQuery.trim().toLowerCase();
 
@@ -481,7 +482,7 @@ function TeacherTabContent({
             </div>
           </div>
           <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}>
-            <p className="font-bold">Current status: <span className="uppercase">{(user.teacherVerificationStatus || 'not_submitted').replace('_', ' ')}</span></p>
+            <p className="font-bold">Current status: <span className="uppercase">{verificationStatus.replace('_', ' ')}</span></p>
             {user.teacherVerificationNote && <p className={`mt-1 ${mutedText}`}>Admin note: {user.teacherVerificationNote}</p>}
             {user.teacherVerifiedAt && <p className={`mt-1 ${mutedText}`}>Reviewed {new Date(user.teacherVerifiedAt).toLocaleString()}</p>}
           </div>
@@ -490,6 +491,7 @@ function TeacherTabContent({
             setNotice(null); setErrMsg(null); setVerificationBusy(true);
             try {
               await apiClient.submitTeacherVerification(verificationUrl.trim());
+              setVerificationStatus('pending');
               setNotice('Verification document link submitted. Your status is now pending review.');
               await onReload();
             } catch (err) { setErrMsg(err instanceof Error ? err.message : 'Unable to submit verification.'); }
