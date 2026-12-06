@@ -65,6 +65,6 @@ test('SEO metadata injection escapes schema script terminators and HTML attribut
     schema: { '@context': 'https://schema.org', name: '</script><script>alert(1)</script>' },
   });
   assert.ok(html.includes('Course &lt;script&gt;alert(1)&lt;/script&gt;'));
-  assert.match(html, /\\\\u003c\\/script>/);
+  assert.ok(html.includes('\\\\u003c/script>'));
   assert.ok(!html.includes('<script>alert(1)</script>'));
 });
