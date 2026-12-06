@@ -270,7 +270,7 @@ export function PortalWorkspaceShell({
         const bounds = event.currentTarget.getBoundingClientRect();
         event.currentTarget.style.setProperty('--aec-pointer-x', `${event.clientX - bounds.left}px`);
         event.currentTarget.style.setProperty('--aec-pointer-y', `${event.clientY - bounds.top}px`);
-      } : undefined}
+      }}
     >
       {mobileNavOpen && (
         <button
