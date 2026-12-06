@@ -6,6 +6,7 @@ import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
 import { createLmsApp } from '../server/index.js';
+import { signSessionToken } from '../server/middleware/auth.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -698,6 +699,64 @@ test('4d. Guardian reports link registered accounts and calculate live attendanc
     [studentUid]
   );
   assert.equal(report.examAverage, Math.round(Number(expectedExamAverage?.average ?? 0)));
+});
+
+
+test('4e. Guardian and branch-manager portals enforce row-level account and branch isolation', async () => {
+  const now = new Date().toISOString();
+
+  // Two independent guardian identities and reports for different students.
+  for (const [uid, email] of [
+    ['guardian-isolation-a', 'guardian-a@isolation.test'],
+    ['guardian-isolation-b', 'guardian-b@isolation.test'],
+  ]) {
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [uid, uid, email, 'test-hash', uid, '', 'guardian', '', now]
+    );
+    await db.run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, '', ?, ?)',
+      [`report-${uid}`, uid, email, studentUid, 'Isolation Test Student', '', 'Test period', 'admin@test', now]
+    );
+  }
+
+  const guardianAToken = signSessionToken('guardian-isolation-a', 'guardian');
+  const guardianAOverview = await apiJson<{ reports: Array<{ id: string; guardianId: string }> }>(
+    '/api/guardian/overview',
+    { token: guardianAToken }
+  );
+  assert.equal(guardianAOverview.status, 200);
+  assert.deepEqual(guardianAOverview.data.reports.map((report) => report.id), ['report-guardian-isolation-a']);
+  assert.ok(guardianAOverview.data.reports.every((report) => report.guardianId === 'guardian-isolation-a'));
+
+  // Two branch managers must only receive attendance records for their own branch.
+  for (const [id, name] of [['isolation-branch-a', 'Isolation Branch A'], ['isolation-branch-b', 'Isolation Branch B']]) {
+    await db.run(
+      'INSERT OR IGNORE INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+      [id, name, name, '', '', 'Dhaka', '']
+    );
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [id, id, `${id}@isolation.test`, 'test-hash', name, '', 'branch_manager', id, now]
+    );
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [`attendance-${id}`, studentUid, 'Isolation Test Student', 'nabila.student@example.com', id, name, '', 'Isolation Test Course', now.slice(0, 10), 'offline', 'present', 'test', now]
+    );
+  }
+
+  const branchAToken = signSessionToken('isolation-branch-a', 'branch_manager');
+  const branchBToken = signSessionToken('isolation-branch-b', 'branch_manager');
+  const [branchA, branchB] = await Promise.all([
+    apiJson<{ attendance: Array<{ id: string; branchName: string }> }>('/api/branch/overview', { token: branchAToken }),
+    apiJson<{ attendance: Array<{ id: string; branchName: string }> }>('/api/branch/overview', { token: branchBToken }),
+  ]);
+  assert.equal(branchA.status, 200);
+  assert.equal(branchB.status, 200);
+  assert.ok(branchA.data.attendance.some((record) => record.id === 'attendance-isolation-branch-a'));
+  assert.ok(branchA.data.attendance.every((record) => record.branchName !== 'Isolation Branch B'));
+  assert.ok(branchB.data.attendance.some((record) => record.id === 'attendance-isolation-branch-b'));
+  assert.ok(branchB.data.attendance.every((record) => record.branchName !== 'Isolation Branch A'));
 });
 
 test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG upload', async () => {
