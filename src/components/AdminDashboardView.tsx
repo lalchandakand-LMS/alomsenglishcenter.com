@@ -1569,6 +1569,8 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
+                      const action = c.trashed ? 'permanently delete' : 'move to trash';
+                      if (!window.confirm(`Are you sure you want to ${action} the course "${c.title}"?${c.trashed ? ' This cannot be undone.' : ''}`)) return;
                       try {
                         await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
                         onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
@@ -1740,6 +1742,7 @@ function AdminOperationsPanels({
                   <button
                     type="button"
                     onClick={async () => {
+                      if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
                       try {
                         await apiClient.verifyPayment(p.id, 'rejected');
                         onNotify(`Payment ${p.txId} marked rejected.`);
@@ -1961,6 +1964,7 @@ function AdminOperationsPanels({
               <button
                 type="button"
                 onClick={async () => {
+                  if (!window.confirm(`Delete coupon "${cpn.code}"? Students will no longer be able to use it.`)) return;
                   try {
                     await apiClient.deleteCoupon(cpn.id);
                     onNotify(`Deleted coupon ${cpn.code}.`);
@@ -2085,8 +2089,10 @@ function AdminOperationsPanels({
                   aria-label={`Role for ${u.email}`}
                   value={u.role}
                   onChange={async (e) => {
+                    const nextRole = e.target.value as UserRole;
+                    if (!window.confirm(`Change ${u.email}'s role from ${u.role} to ${nextRole}?${nextRole === 'admin' ? ' This grants full Admin access.' : ''}`)) return;
                     try {
-                      await apiClient.updateUserRole(u.uid, { role: e.target.value as UserRole });
+                      await apiClient.updateUserRole(u.uid, { role: nextRole });
                       onNotify(`Updated ${u.email} role to ${e.target.value}.`);
                       await onReload();
                     } catch (err) {
@@ -2106,6 +2112,8 @@ function AdminOperationsPanels({
                 <button
                   type="button"
                   onClick={async () => {
+                    const action = u.active ? 'suspend' : 'reactivate';
+                    if (!window.confirm(`Are you sure you want to ${action} ${u.email}?`)) return;
                     try {
                       await apiClient.updateUserRole(u.uid, { active: !u.active });
                       onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
@@ -2194,6 +2202,7 @@ function AdminOperationsPanels({
                 <button
                   type="button"
                   onClick={async () => {
+                    if (!window.confirm(`Remove branch manager "${bm.name}" from this directory?`)) return;
                     try {
                       await apiClient.deleteBranchManager(bm.id);
                       onNotify(`Removed branch manager ${bm.name}.`);
