@@ -41,13 +41,20 @@ interface SessionPayload {
   uid: string;
   role: UserRole;
   exp: number;
+  sessionVersion?: number;
 }
 
-export function signSessionToken(uid: string, role: UserRole, ttlSeconds = 60 * 60 * 24 * 7): string {
+export function signSessionToken(
+  uid: string,
+  role: UserRole,
+  ttlSeconds = 60 * 60 * 24 * 7,
+  sessionVersion = 0
+): string {
   const payload: SessionPayload = {
     uid,
     role,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    sessionVersion,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -164,7 +171,7 @@ export async function attachUser(
       'SELECT * FROM users WHERE uid = ? AND active = 1',
       [payload.uid]
     );
-    if (row) {
+    if (row && Number(payload.sessionVersion ?? 0) === Number(row.session_version ?? 0)) {
       if (String(row.role) === 'super_admin') {
         await getDb().run("UPDATE users SET role = 'admin' WHERE uid = ?", [payload.uid]);
         row.role = 'admin';
