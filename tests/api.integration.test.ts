@@ -301,7 +301,9 @@ test('2b1. Concurrent verification requests can consume a correct OTP only once'
     apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', { method: 'POST', body: { email, code } }),
     apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', { method: 'POST', body: { email, code } }),
   ]);
-  assert.deepEqual(results.map((result) => result.status).sort((a, b) => a - b), [200, 400]);
+  assert.equal(results.filter((result) => result.status === 200).length, 1);
+  assert.equal(results.filter((result) => result.status === 400 || result.status === 409).length, 1,
+    'the losing request must be rejected whether it observes a consumed code or an already-verified account');
   assert.equal(results.filter((result) => result.data.verified === true).length, 1);
 
   const user = await db.get<{ email_verified: number }>('SELECT email_verified FROM users WHERE email = ?', [email]);
