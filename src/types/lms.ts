@@ -246,6 +246,16 @@ export interface HeroSliderItem {
   imageUrl: string;
   mobileImageUrl?: string;
   targetCategory: string;
+  /** Per-slide visual controls configured in the Admin Slider Builder. */
+  overlayOpacity?: number;
+  contentPosition?: "bottom-left" | "center" | "bottom-right";
+  imagePosition?: "top" | "center" | "bottom";
+  titleScale?: "small" | "medium" | "large";
+  titleColor?: string;
+  subtitleColor?: string;
+  badgeBgColor?: string;
+  ctaBgColor?: string;
+  ctaTextColor?: string;
   active: boolean;
   order: number;
 }

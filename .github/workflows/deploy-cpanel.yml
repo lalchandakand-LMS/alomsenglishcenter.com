@@ -19,6 +19,13 @@ on:
       - 'src/components/AdminWebsiteCmsTab.tsx'
       - 'src/types/lms.ts'
       - 'src/data/seedCatalog.ts'
+      - 'server/routes/admin.ts'
+      - 'src/components/AdminWebsiteCmsTab.tsx'
+      - 'src/components/CategoryLandingView.tsx'
+      - 'src/components/HeroSection.tsx'
+      - 'src/components/HomeShowcaseSections.tsx'
+      - 'src/components/ProgramLandingViews.tsx'
+      - 'src/types/lms.ts'
 permissions:
   actions: read
   contents: read

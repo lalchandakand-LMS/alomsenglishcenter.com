@@ -1349,6 +1349,12 @@ export function ProgramLandingViews({
           .aec-english-learning-dark .bg-\\[\\#E8F5FB\\],
           .aec-english-learning-dark .bg-\\[\\#EAF5FB\\],
           .aec-english-learning-dark .bg-\\[\\#F5F3FF\\],
+          .aec-english-learning-dark .bg-\\[\\#FDF3F2\\],
+          .aec-english-learning-dark .bg-\\[\\#ECF7ED\\],
+          .aec-english-learning-dark .bg-\\[\\#FFFBEB\\],
+          .aec-english-learning-dark .bg-\\[\\#EEF6F4\\],
+          .aec-english-learning-dark .bg-\\[\\#F2F1FE\\],
+          .aec-english-learning-dark .bg-\\[\\#F4F6F8\\],
           .aec-english-learning-dark .bg-slate-50,
           .aec-english-learning-dark .bg-slate-100,
           .aec-english-learning-dark .bg-white {
@@ -1622,7 +1628,7 @@ export function ProgramLandingViews({
         </section>
       )}
 
-      {/* MAIN LIGHT CONTENT CONTAINER */}
+      {/* MAIN GLASS CONTENT CONTAINER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-10">
         {view !== 'landing-store' && (
           <label className="relative block max-w-xl" data-testid="category-course-search">

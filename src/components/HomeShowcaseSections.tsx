@@ -582,13 +582,18 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 4: ONLINE LEARNING BENEFITS */}
-      <motion.section {...revealMotion} data-aec-home-section="online" style={sectionOrderStyle('online')} hidden={settings.homeSectionVisibility?.online === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="rounded-3xl border border-white/10 bg-[#070B12] overflow-hidden shadow-2xl">
+      <motion.section {...revealMotion} data-aec-home-section="online" style={{ ...sectionOrderStyle('online'), backgroundColor: 'transparent', backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(56,189,248,0.12), transparent 72%)' }} hidden={settings.homeSectionVisibility?.online === false} className="!bg-transparent max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <div className="relative isolate overflow-hidden rounded-3xl border border-white/20 shadow-[0_24px_70px_rgba(0,0,0,0.42)]" style={{ backgroundColor: 'rgba(8, 25, 43, 0.48)', backgroundImage: 'linear-gradient(135deg, rgba(255,255,255,0.13), rgba(56,189,248,0.055) 42%, rgba(5,12,24,0.38))', WebkitBackdropFilter: 'blur(22px) saturate(165%)', backdropFilter: 'blur(22px) saturate(165%)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), inset 0 0 34px rgba(255,255,255,0.055), 0 24px 70px rgba(0,0,0,0.42)' }}>
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-sky-400/15 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-cyan-300/10 blur-3xl" />
           <div
             style={{
-              backgroundImage: 'radial-gradient(ellipse at top center, rgba(14, 82, 130, 0.24) 0%, rgba(7, 25, 54, 0.96) 48%, #070B12 100%)',
+              backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.09), rgba(8,25,43,0.12))',
+              borderBottom: '1px solid rgba(255,255,255,0.14)',
+              WebkitBackdropFilter: 'blur(16px) saturate(150%)',
+              backdropFilter: 'blur(16px) saturate(150%)',
             }}
-            className="p-6 sm:p-10 text-center"
+            className="relative p-6 sm:p-10 text-center"
           >
             <h2
               style={{ color: onlineAccent }}
