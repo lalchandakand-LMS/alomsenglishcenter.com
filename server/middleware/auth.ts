@@ -244,6 +244,7 @@ export async function checkPersistentRateLimit(
 ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
   const now = Date.now();
   const db = getDb();
+  const storageKey = crypto.createHmac('sha256', ENV.sessionSecret).update(key).digest('hex');
   try {
     const sql = db.client === 'mysql'
       ? `INSERT INTO auth_rate_limits (rate_key, attempts, window_started_at, expires_at)
@@ -258,12 +259,12 @@ export async function checkPersistentRateLimit(
            attempts = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN 1 ELSE auth_rate_limits.attempts + 1 END,
            expires_at = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN excluded.expires_at ELSE auth_rate_limits.expires_at END,
            window_started_at = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN excluded.window_started_at ELSE auth_rate_limits.window_started_at END`;
-    await db.run(sql, [key, now, now + windowMs, windowMs, now, windowMs, now, windowMs, now]);
+    await db.run(sql, [storageKey, now, now + windowMs, windowMs, now, windowMs, now, windowMs, now]);
     const row = await db.get<{ attempts: number; expires_at: number }>(
-      'SELECT attempts, expires_at FROM auth_rate_limits WHERE rate_key = ?', [key]
+      'SELECT attempts, expires_at FROM auth_rate_limits WHERE rate_key = ?', [storageKey]
     );
     // Opportunistic TTL cleanup prevents unbounded growth from one-off email/IP keys.
-    await db.run('DELETE FROM auth_rate_limits WHERE expires_at <= ? AND rate_key <> ?', [now, key]);
+    await db.run('DELETE FROM auth_rate_limits WHERE expires_at <= ? AND rate_key <> ?', [now, storageKey]);
     const attempts = Number(row?.attempts || 0);
     const retryAfterSeconds = Math.max(1, Math.ceil((Number(row?.expires_at || now + windowMs) - now) / 1000));
     return { allowed: attempts <= maxAttempts, retryAfterSeconds: attempts <= maxAttempts ? 0 : retryAfterSeconds };
