@@ -126,6 +126,48 @@ mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) 
   }
 });
 
+mediaRouter.patch('/:filename', requireRole('admin'), async (req, res) => {
+  try {
+    const safeName = path.basename(req.params.filename || '');
+    if (!safeName || safeName.includes('..')) {
+      res.status(400).json({ error: 'Invalid filename.' });
+      return;
+    }
+
+    const body = req.body as { name?: string; folder?: string };
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+    const folder = typeof body.folder === 'string'
+      ? body.folder.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
+      : '';
+    if (!name || !folder) {
+      res.status(400).json({ error: 'A media name and valid folder are required.' });
+      return;
+    }
+
+    const db = getDb();
+    const settings = await getSiteSettings(db);
+    const assets = settings.mediaLibrary || [];
+    const index = assets.findIndex((asset) => asset.url.endsWith(`/${safeName}`));
+    if (index < 0) {
+      res.status(404).json({ error: 'Media asset was not found in the library.' });
+      return;
+    }
+
+    const updatedAsset = { ...assets[index], name, folder };
+    const updated: SiteSettings = {
+      ...settings,
+      mediaLibrary: assets.map((asset, assetIndex) => assetIndex === index ? updatedAsset : asset),
+    };
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [JSON.stringify(updated), new Date().toISOString()]
+    );
+    res.json({ asset: updatedAsset });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update media details.' });
+  }
+});
+
 mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename || '');
@@ -134,12 +176,34 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
       return;
     }
     const targetPath = path.join(ENV.uploadDir, safeName);
+    const db = getDb();
+    const settings = await getSiteSettings(db);
+    const asset = (settings.mediaLibrary || []).find((item) => item.url.endsWith(`/${safeName}`));
+    if (!asset) {
+      res.status(404).json({ error: 'Media asset was not found in the library.' });
+      return;
+    }
+
+    // Exclude the library's own index while checking actual content references.
+    const { mediaLibrary: _mediaLibrary, ...contentSettings } = settings;
+    const settingsReference = JSON.stringify(contentSettings).includes(asset.url);
+    const courseReference = await db.get<{ id: string }>(
+      'SELECT id FROM courses WHERE thumbnail_url = ? LIMIT 1',
+      [asset.url]
+    );
+    const lessonReference = await db.get<{ id: string }>(
+      'SELECT id FROM lessons WHERE thumbnail_url = ? OR attachment_url = ? OR video_url = ? LIMIT 1',
+      [asset.url, asset.url, asset.url]
+    );
+    if (settingsReference || courseReference || lessonReference) {
+      res.status(409).json({ error: 'This image is still used by website content. Replace its usage before deleting it.' });
+      return;
+    }
+
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
 
-    const db = getDb();
-    const settings = await getSiteSettings(db);
     const updated: SiteSettings = {
       ...settings,
       mediaLibrary: (settings.mediaLibrary || []).filter(
