@@ -175,14 +175,25 @@ export const apiClient = {
     displayName: string;
     phone?: string;
     branchId?: string;
-  }) => {
-    const res = await request<{ token: string; user: UserProfile }>('/api/auth/register', {
+  }) => request<{ verificationRequired: true; email: string; message: string }>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+
+  verifyEmail: async (email: string, code: string) => {
+    const res = await request<{ verified: boolean; token: string; user: UserProfile }>('/api/auth/verify-email', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ email, code }),
     });
     setStoredToken(res.token);
     return res.user;
   },
+
+  resendVerificationCode: (email: string) =>
+    request<{ sent: boolean; message: string }>('/api/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
 
   login: async (email: string, password: string) => {
     const res = await request<{ token: string; user: UserProfile }>('/api/auth/login', {
