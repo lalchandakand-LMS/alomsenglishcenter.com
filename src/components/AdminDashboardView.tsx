@@ -728,6 +728,19 @@ function AdminOperationsPanels({
       onNotify(error instanceof Error ? error.message : 'Unable to rename module.');
     }
   };
+  const moveAdminModuleLessons = async (moduleTitle: string) => {
+    const targetTitle = window.prompt('Move these lectures into which module? (Use an existing or new module name)', 'General')?.trim();
+    if (!targetTitle || targetTitle === moduleTitle) return;
+    try {
+      await Promise.all(courseLessons.filter((lesson) => (lesson.moduleTitle || 'Module 1') === moduleTitle).map((lesson) =>
+        apiClient.updateTeacherLesson(lesson.id, { moduleTitle: targetTitle })
+      ));
+      await refreshCourseLessons();
+      onNotify(`Moved lectures from “${moduleTitle}” into “${targetTitle}”. No lessons were deleted.`);
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to move module lectures.');
+    }
+  };
 
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1253,7 +1266,7 @@ function AdminOperationsPanels({
             const moduleTitle = lesson.moduleTitle || 'Module 1';
             const showModule = index === 0 || moduleTitle !== (courseLessons[index - 1].moduleTitle || 'Module 1');
             return <div key={lesson.id}>
-              {showModule && <div className="mt-3 mb-2 flex items-center justify-between rounded-lg bg-sky-500/10 px-3 py-2"><div><p className="text-xs font-extrabold">{moduleTitle}</p><p className={`text-[10px] ${mutedText}`}>{courseLessons.filter((item) => (item.moduleTitle || 'Module 1') === moduleTitle).length} lecture(s)</p></div><button type="button" onClick={() => void renameAdminModule(moduleTitle)} className="text-[10px] font-bold text-sky-400">Rename module</button></div>}
+              {showModule && <div className="mt-3 mb-2 flex items-center justify-between rounded-lg bg-sky-500/10 px-3 py-2"><div><p className="text-xs font-extrabold">{moduleTitle}</p><p className={`text-[10px] ${mutedText}`}>{courseLessons.filter((item) => (item.moduleTitle || 'Module 1') === moduleTitle).length} lecture(s)</p></div><div className="flex items-center gap-3"><button type="button" onClick={() => void renameAdminModule(moduleTitle)} className="text-[10px] font-bold text-sky-400">Rename</button><button type="button" onClick={() => void moveAdminModuleLessons(moduleTitle)} className="text-[10px] font-bold text-amber-400">Move / remove group</button></div></div>}
               <div draggable onDragStart={() => setDraggedLessonId(lesson.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => void dropAdminLesson(lesson.id)} onDragEnd={() => setDraggedLessonId(null)} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls} ${draggedLessonId === lesson.id ? 'opacity-40' : ''}`}>
                 <div className="min-w-0"><p className="text-xs font-bold">☷ {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.quizQuestions?.length || 0} quiz question(s) · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
                 <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); setLessonQuizQuestions(lesson.quizQuestions || []); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
