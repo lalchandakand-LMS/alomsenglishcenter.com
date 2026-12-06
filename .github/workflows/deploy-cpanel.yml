@@ -12,11 +12,17 @@ on:
     paths:
       - '.github/workflows/deploy-cpanel.yml'
       - 'src/components/HomeShowcaseSections.tsx'
+      - 'src/components/SpotlightSurface.tsx'
+      - 'src/index.css'
       - 'src/components/ProgramLandingViews.tsx'
       - 'src/components/CourseCard.tsx'
       - 'src/components/AdminWebsiteCmsTab.tsx'
       - 'src/types/lms.ts'
       - 'src/data/seedCatalog.ts'
+      - 'server/index.ts'
+      - 'src/App.tsx'
+      - 'src/components/CategoryLandingView.tsx'
+      - 'src/utils/lmsLogic.ts'
 permissions:
   actions: read
   contents: read
@@ -30,10 +36,10 @@ jobs:
     environment: production
     timeout-minutes: 45
     steps:
-      - name: Checkout deployment script
+      - name: Checkout exact commit being deployed
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - name: Validate successful main-branch CI run
         id: validate_ci
         env:
@@ -65,19 +71,24 @@ jobs:
           gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > run.json
           node -e "const r=require('./run.json'); const expected=process.env.EXPECTED_SHA; if(r.conclusion!=='success'||r.headBranch!=='main'||r.workflowName!=='LMS CI'||r.headSha!==expected) { console.error('CI artifact must come from the exact commit being deployed.'); console.error({conclusion:r.conclusion,headBranch:r.headBranch,workflowName:r.workflowName,ciHeadSha:r.headSha,deployHeadSha:expected}); process.exit(1) } console.log('Verified exact CI artifact commit:', r.headSha)"
           echo "ci_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-      - name: Download exact tested cPanel artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ steps.validate_ci.outputs.ci_run_id }}
+      - name: Build release from the exact CI-verified commit
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies and build production release
         run: |
           set -euo pipefail
-          mkdir -p release
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name aloms-english-center-lms-cpanel --dir release
-          unzip -t release/aloms-english-center-lms.zip
-          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'app.js'
-          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'package.json'
-          unzip -Z1 release/aloms-english-center-lms.zip | grep -qx 'server/migrations/mysql/002_attendance_dedup_keys.sql'
-          unzip -p release/aloms-english-center-lms.zip package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).version!=='3.0.0')process.exit(1)})"
+          npm ci
+          npm run build
+          npm prune --omit=dev --no-audit --no-fund
+          npm run package:zip
+          ZIP=release/aloms-english-center-lms.zip
+          unzip -t "$ZIP"
+          for required in app.js package.json package-lock.json server/index.ts dist/index.html dist-server/server/index.js server/migrations/mysql/002_attendance_dedup_keys.sql node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
+            unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
+          done
+          unzip -p "$ZIP" package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).version!=='3.0.0')process.exit(1)})"
       - name: Configure verified cPanel SSH access
         env:
           SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
@@ -126,34 +137,9 @@ jobs:
           [[ "$DB_BACKUP_PATH" == /home/*/.aec-deploy-backups/*.sql.gz ]]
           [[ "$DB_BACKUP_PATH" != *public_html* ]]
           [[ "$DB_BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          mkdir -p release/database-backup
-          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST:$DB_BACKUP_PATH" release/database-backup/production.sql.gz
-          gzip -t release/database-backup/production.sql.gz
-          LOCAL_SHA256="$(sha256sum release/database-backup/production.sql.gz | awk '{print $1}')"
-          test "$LOCAL_SHA256" = "$DB_BACKUP_SHA256"
           echo "DB_BACKUP_PATH=$DB_BACKUP_PATH" >> "$GITHUB_ENV"
           echo "DB_BACKUP_SHA256=$DB_BACKUP_SHA256" >> "$GITHUB_ENV"
-          echo "Production database backup copied and checksum verified."
-      - name: Encrypt database backup for private artifact storage
-        env:
-          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.CPANEL_BACKUP_ENCRYPTION_PASSPHRASE }}
-        run: |
-          set -euo pipefail
-          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "Missing CPANEL_BACKUP_ENCRYPTION_PASSPHRASE secret; refusing deployment."; exit 1; }
-          test "${#BACKUP_ENCRYPTION_PASSPHRASE}" -ge 32 || { echo "Backup encryption passphrase must be at least 32 characters."; exit 1; }
-          PASSFILE="$RUNNER_TEMP/aec-backup-passphrase"
-          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" > "$PASSFILE"
-          chmod 600 "$PASSFILE"
-          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" --symmetric --cipher-algo AES256 --output release/database-backup/production.sql.gz.gpg release/database-backup/production.sql.gz
-          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSFILE" --decrypt release/database-backup/production.sql.gz.gpg | gzip -t
-          rm -f "$PASSFILE" release/database-backup/production.sql.gz
-      - name: Store encrypted production database backup
-        uses: actions/upload-artifact@v4
-        with:
-          name: aec-production-db-backup-${{ steps.validate_ci.outputs.ci_run_id }}
-          path: release/database-backup/production.sql.gz.gpg
-          if-no-files-found: error
-          retention-days: 30
+          echo "Production database backup retained outside public_html; gzip and SHA-256 verified on cPanel."
       - name: Upload release and deploy with verified backup and rollback
         env:
           SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
