@@ -7,6 +7,7 @@ import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
 import { createLmsApp } from '../server/index.js';
+import { checkPersistentRateLimit, resetPersistentRateLimit } from '../server/middleware/auth.js';
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
@@ -336,6 +337,21 @@ test('2f. Resend endpoint enforces its per-email limit', async () => {
   }
   const limited = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
   assert.equal(limited.status, 429);
+});
+
+test('2g. Existing login and Admin PIN limiter storage persists in the database and resets after success', async () => {
+  const rateKey = `auth-regression-test:${Date.now()}`;
+  const storageKey = crypto.createHmac('sha256', ENV.sessionSecret).update(rateKey).digest('hex');
+  assert.deepEqual(await checkPersistentRateLimit(rateKey, 2, 60_000), { allowed: true, retryAfterSeconds: 0 });
+  assert.deepEqual(await checkPersistentRateLimit(rateKey, 2, 60_000), { allowed: true, retryAfterSeconds: 0 });
+  const limited = await checkPersistentRateLimit(rateKey, 2, 60_000);
+  assert.equal(limited.allowed, false);
+  const stored = await db.get<{ attempts: number }>('SELECT attempts FROM auth_rate_limits WHERE rate_key = ?', [storageKey]);
+  assert.equal(Number(stored?.attempts), 3);
+  await resetPersistentRateLimit(rateKey);
+  const cleared = await db.get<{ rate_key: string }>('SELECT rate_key FROM auth_rate_limits WHERE rate_key = ?', [storageKey]);
+  assert.equal(cleared, undefined);
+  assert.deepEqual(await checkPersistentRateLimit(rateKey, 2, 60_000), { allowed: true, retryAfterSeconds: 0 });
 });
 
 test('2d. OTP digest is keyed rather than a plain SHA-256 of the six-digit code', () => {
