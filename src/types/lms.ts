@@ -755,7 +755,7 @@ export interface SiteSettings {
     requirePinAndOtp: boolean;
     adminContactEmail: string;
   };
-  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'footer', boolean>>;
+  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'footer', boolean>>;
   /** Keys explicitly changed in the Admin homepage visibility panel. */
   homeSectionVisibilityEdited?: string[];
   /** Admin-editable bilingual hero copy for each program landing page. */

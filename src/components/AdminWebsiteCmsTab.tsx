@@ -599,6 +599,7 @@ export function AdminWebsiteCmsTab({
                 ['testimonials', 'Student Testimonials'],
                 ['notices', 'Notice Board'],
                 ['admission', 'Admission Banner & PWA Install'],
+                ['store', 'Book Store Landing CTA'],
                 ['footer', 'Website Footer'],
               ] as const).map(([key, label]) => {
                 const visible = key === 'catalog'
@@ -649,7 +650,7 @@ export function AdminWebsiteCmsTab({
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
                 ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
-                ['footer', 'Website Footer'],
+                ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
               ] as const;
               const currentOrder: string[] = [];
               (draft.homeSectionOrder || sectionItems.map(([key]) => key)).forEach((key) => {

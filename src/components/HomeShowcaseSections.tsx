@@ -1072,6 +1072,8 @@ export function HomeShowcaseSections({
       <motion.section {...revealMotion}
         data-testid="home-book-store"
         data-aec-home-section="store"
+        style={sectionOrderStyle('store')}
+        hidden={settings.homeSectionVisibility?.store === false}
         className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 sm:py-10"
       >
         <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[#090D17] p-6 sm:p-9 shadow-[0_22px_70px_rgba(0,0,0,0.38)]">
