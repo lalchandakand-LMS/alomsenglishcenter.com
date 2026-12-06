@@ -9,6 +9,31 @@ import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const portalsRouter = Router();
 
+portalsRouter.post('/teacher/verification', requireRole('teacher'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const documentUrl = String((req.body as { documentUrl?: string }).documentUrl || '').trim();
+    let parsed: URL;
+    try { parsed = new URL(documentUrl); } catch { res.status(400).json({ error: 'Provide a valid HTTPS document link.' }); return; }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || documentUrl.length > 2048) {
+      res.status(400).json({ error: 'Use a valid HTTPS link without embedded credentials.' });
+      return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    await db.run(
+      "UPDATE users SET teacher_verification_status = 'pending', teacher_document_url = ?, teacher_verification_note = '', teacher_verified_by = '', teacher_verified_at = '' WHERE uid = ? AND role = 'teacher'",
+      [documentUrl, req.user!.uid]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'teacher', 'teacher_verification_submitted', 'Submitted teacher verification document link', now]
+    );
+    res.json({ status: 'pending', documentUrl });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit teacher verification.' });
+  }
+});
+
 // ==================== STUDENT OVERVIEW ====================
 portalsRouter.get('/student/overview', requireRole('student', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
