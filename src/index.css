@@ -1235,3 +1235,35 @@
   .aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input),
   .aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input) { transition: none !important; }
 }
+
+
+/* One continuous homepage canvas: section wrappers stay transparent;
+   translucent glass is reserved for the actual cards and controls. */
+#top.aec-public-dark .aec-home-effects > section {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#top.aec-public-dark .aec-home-effects > section > div:first-child {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#top.aec-public-dark .aec-home-effects > footer > div:first-child {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
