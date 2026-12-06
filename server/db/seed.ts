@@ -137,7 +137,7 @@ export async function seedDatabase(options?: {
 
       // These demo-only tracks have no verified matching lessons in the supplied channels yet.
       await db.run(
-        "UPDATE courses SET published = 0, syllabus_json = '[]', updated_at = ? WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')",
+        "UPDATE courses SET published = 0, syllabus_json = '[]', updated_at = ? WHERE id IN ('corporate-business-english')",
         [now]
       );
       await db.run(
@@ -151,7 +151,7 @@ export async function seedDatabase(options?: {
     // Keep demo-only tracks unpublished even if startup migrations have already
     // stamped the verified catalog marker before the sample seeder runs.
     await db.run(
-      "UPDATE courses SET published = 0 WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')"
+      "UPDATE courses SET published = 0 WHERE id IN ('corporate-business-english')"
     );
 
     // 4. Live Classes
