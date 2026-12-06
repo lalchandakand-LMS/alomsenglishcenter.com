@@ -75,7 +75,19 @@ export function AuthModal({
         setNotice(bn ? 'আপনার ইমেইলে ৬ সংখ্যার OTP পাঠানো হয়েছে।' : 'A 6-digit verification code has been sent to your email.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      const message = err instanceof Error ? err.message : 'Authentication failed.';
+      if (mode === 'login' && message.toLowerCase().includes('verify your email')) {
+        setVerificationPending(true);
+        setVerificationCode('');
+        try {
+          const result = await apiClient.resendVerificationCode(email.trim());
+          setNotice(result.message);
+        } catch (resendError) {
+          setError(resendError instanceof Error ? resendError.message : message);
+        }
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
