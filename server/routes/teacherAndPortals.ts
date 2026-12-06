@@ -164,7 +164,7 @@ portalsRouter.get(
         isAdmin ? [1, teacherId] : [0, teacherId]
       );
       const assignments = await db.all<Record<string, unknown>>(
-        `SELECT a.*, c.title AS course_title FROM assignments a INNER JOIN courses c ON a.course_id = c.id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY a.created_at DESC`,
+        `SELECT a.*, c.title AS course_title, l.title AS lesson_title FROM assignments a INNER JOIN courses c ON a.course_id = c.id LEFT JOIN lessons l ON l.id = a.lesson_id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY a.created_at DESC`,
         isAdmin ? [1, teacherId] : [0, teacherId]
       );
       const attendanceRows = req.user!.role === 'admin'
@@ -208,6 +208,8 @@ portalsRouter.get(
           id: String(a.id),
           courseId: String(a.course_id),
           courseTitle: String(a.course_title || ''),
+          lessonId: a.lesson_id ? String(a.lesson_id) : null,
+          lessonTitle: a.lesson_title ? String(a.lesson_title) : '',
           title: String(a.title),
           instructions: String(a.instructions),
           dueDate: String(a.due_date || ''),
