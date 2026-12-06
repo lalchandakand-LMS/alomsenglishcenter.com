@@ -558,7 +558,7 @@ export function CourseDetailView({
                     </div>
                     <div className="divide-y divide-slate-100">
                       {items.map((item) => {
-                        const canOpen = Boolean(enrollment) || item.isFreePreview;
+                        const canOpen = enrollment?.status === 'active' || item.isFreePreview;
                         return (
                           <div
                             key={item.id}

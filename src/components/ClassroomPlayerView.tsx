@@ -195,7 +195,7 @@ export function ClassroomPlayerView({
   }, [examTimerRunning, examSecondsLeft]);
 
   const activeLesson = lessons.find((l) => l.id === activeLessonId) || lessons[0];
-  const hasActiveEnrollment = Boolean(enrollment && enrollment.status !== 'suspended');
+  const hasActiveEnrollment = enrollment?.status === 'active';
   const canAccessLesson = hasActiveEnrollment || isAdmin || Boolean(activeLesson?.isFreePreview);
 
   const videoEmbed = extractEmbedVideoUrl(activeLesson?.videoUrl);
