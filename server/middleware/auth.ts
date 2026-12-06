@@ -132,6 +132,11 @@ export function mapDbUserToProfile(row: Record<string, unknown>): UserProfile {
     branchId: row.branch_id ? String(row.branch_id) : '',
     active: Number(row.active ?? 1) === 1,
     createdAt: String(row.created_at),
+    teacherVerificationStatus: (String(row.teacher_verification_status || 'not_submitted') as UserProfile['teacherVerificationStatus']),
+    teacherDocumentUrl: row.teacher_document_url ? String(row.teacher_document_url) : '',
+    teacherVerificationNote: row.teacher_verification_note ? String(row.teacher_verification_note) : '',
+    teacherVerifiedBy: row.teacher_verified_by ? String(row.teacher_verified_by) : '',
+    teacherVerifiedAt: row.teacher_verified_at ? String(row.teacher_verified_at) : '',
   };
 }
 
