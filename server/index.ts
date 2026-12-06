@@ -295,11 +295,11 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             // Replace shell-level metadata rather than appending conflicting duplicates.
             // Duplicate canonical/robots tags can make crawlers ignore page-specific SEO settings.
             const managedMetaPatterns = [
-              /<meta\\s+name=["']description["'][^>]*>/gi,
-              /<meta\\s+name=["']robots["'][^>]*>/gi,
-              /<link\\s+rel=["']canonical["'][^>]*>/gi,
-              /<meta\\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
-              /<meta\\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+              /<meta\s+name=["']description["'][^>]*>/gi,
+              /<meta\s+name=["']robots["'][^>]*>/gi,
+              /<link\s+rel=["']canonical["'][^>]*>/gi,
+              /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+              /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
             ];
             for (const pattern of managedMetaPatterns) html = html.replace(pattern, '');
             html = html.replace('</head>', metadata + '</head>');
