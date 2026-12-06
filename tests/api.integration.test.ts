@@ -179,6 +179,11 @@ test('2. Student self-registration enforces student role and rejects privileged 
   });
   assert.equal(regRes.status, 201);
   assert.equal(regRes.data.user.role, 'student');
+  const duplicateVerify = await apiJsonRaw('/api/auth/verify-email', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', code: latestVerificationCode },
+  });
+  assert.equal(duplicateVerify.status, 409, 'already-verified accounts cannot reuse an OTP');
   studentToken = regRes.data.token;
   studentUid = regRes.data.user.uid;
 
