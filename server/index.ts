@@ -355,8 +355,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 const categoryLabel = category.nameBn && category.nameBn !== category.nameEn ? category.nameBn + ' (' + category.nameEn + ')' : category.nameEn;
                 const title = categoryLabel + ' Courses | ' + brand;
                 const description = categoryCourses.length
-                  ? 'Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.'
-                  : 'Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.';
+                  ? ('Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.').slice(0, 160)
+                  : ('Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.').slice(0, 160);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const schema = {
                   '@context': 'https://schema.org',
@@ -379,6 +379,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 };
                 html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
               } else {
+                res.status(404);
                 html = injectSeoMetadata(html, {
                   title: 'Course Category Not Found | ' + brand,
                   description: 'The requested course category is unavailable.',
@@ -403,7 +404,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 const subtitleEn = String(course.subtitle || '').trim();
                 const subtitle = [subtitleBn, subtitleEn && subtitleEn !== subtitleBn ? subtitleEn : ''].filter(Boolean).join(' ');
                 const title = courseTitle + ' | ' + brand;
-                const description = (subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 300);
+                const description = (subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 160);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const courseImage = toPublicImageUrl(String(course.thumbnail_url || imageCandidate));
                 const categoryName = String(course.category || '');
@@ -424,6 +425,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 };
                 html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl: courseImage, schema, openGraphType: 'product' });
               } else {
+                res.status(404);
                 html = injectSeoMetadata(html, {
                   title: 'Course Not Found | ' + brand,
                   description: 'The requested course is unavailable or no longer published.',
