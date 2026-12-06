@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Lock, Mail, Phone, ShieldCheck, User, UserPlus, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
 import type { CampusItem, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
@@ -21,6 +21,7 @@ export function AuthModal({
   campuses = [],
   lang,
 }: AuthModalProps) {
+  const bn = lang === 'bn';
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,11 +29,17 @@ export function AuthModal({
   const [phone, setPhone] = useState('');
   const [branchId, setBranchId] = useState(campuses[0]?.id || 'camp-uttara');
   const [busy, setBusy] = useState(false);
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setMode(initialMode);
     setError(null);
+    setNotice(null);
+    setVerificationPending(false);
+    setVerificationCode('');
   }, [initialMode, open]);
 
   if (!open) return null;
@@ -40,31 +47,32 @@ export function AuthModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setBusy(true);
     try {
-      if (mode === 'login') {
+      if (verificationPending) {
+        const user = await apiClient.verifyEmail(email.trim(), verificationCode.trim());
+        onAuthenticated(user);
+        onClose();
+      } else if (mode === 'login') {
         const user = await apiClient.login(email.trim(), password);
         onAuthenticated(user);
         onClose();
       } else {
-        if (!displayName.trim() || password.length < 6) {
-          setError(
-            lang === 'bn'
-              ? 'সম্পূর্ণ নাম এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।'
-              : 'Please enter your full name and a password of at least 6 characters.'
-          );
-          setBusy(false);
+        if (!displayName.trim() || password.length < 8) {
+          setError(bn ? 'সম্পূর্ণ নাম এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন।' : 'Enter your full name and a password of at least 8 characters.');
           return;
         }
-        const user = await apiClient.registerStudent({
+        await apiClient.registerStudent({
           email: email.trim(),
           password,
           displayName: displayName.trim(),
           phone: phone.trim() || undefined,
           branchId,
         });
-        onAuthenticated(user);
-        onClose();
+        setVerificationPending(true);
+        setVerificationCode('');
+        setNotice(bn ? 'আপনার ইমেইলে ৬ সংখ্যার OTP পাঠানো হয়েছে।' : 'A 6-digit verification code has been sent to your email.');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -73,199 +81,213 @@ export function AuthModal({
     }
   };
 
+  const handleResendCode = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await apiClient.resendVerificationCode(email.trim());
+      setNotice(result.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend code.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inputClass = 'w-full h-12 rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-100';
+  const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#071426] p-0 sm:p-4"
     >
-      <div className="bg-[#0B1221] text-white border border-white/15 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 bg-[#070B16] border-b border-white/10 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
-              {lang === 'bn' ? 'অ্যাকাউন্ট অ্যাক্সেস' : 'Portal Authentication'}
-            </p>
-            <h2 id="auth-modal-heading" className="text-base font-extrabold">
-              {mode === 'login'
-                ? lang === 'bn'
-                  ? 'সাইন-ইন করুন'
-                  : 'Sign In to Alom’s LMS'
-                : lang === 'bn'
-                  ? 'নতুন শিক্ষার্থী রেজিস্ট্রেশন'
-                  : 'Create Student Account'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            aria-label="Close sign in dialog"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <div className="relative my-auto grid min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-2xl sm:min-h-[min(760px,calc(100vh-2rem))] sm:rounded-[2rem] lg:grid-cols-[0.95fr_1.05fr]">
+        <button
+          type="button"
+          aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+          onClick={onClose}
+          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-slate-100"
+        >
+          <X className="h-5 w-5" />
+        </button>
 
-        <div className="p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.06] border border-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-              }}
-              className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                mode === 'login' ? 'bg-[#1CAB55] text-white' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {lang === 'bn' ? 'লগ-ইন' : 'Sign In'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-              }}
-              className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                mode === 'register' ? 'bg-[#1CAB55] text-white' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {lang === 'bn' ? 'নতুন অ্যাকাউন্ট' : 'Register'}
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            {mode === 'register' && (
-              <div>
-                <label className="block font-semibold text-slate-300 mb-1">
-                  {lang === 'bn' ? 'সম্পূর্ণ নাম *' : 'Full Name *'}
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Sadia Rahman"
-                    className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
-                  />
-                </div>
+        <aside className="relative hidden overflow-hidden bg-[#071b31] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
+          <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
+          <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400 text-[#062238] shadow-lg shadow-emerald-950/40">
+                <GraduationCap className="h-7 w-7" />
               </div>
-            )}
-
-            <div>
-              <label className="block font-semibold text-slate-300 mb-1">
-                {lang === 'bn' ? 'ইমেইল ঠিকানা *' : 'Email Address *'}
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
-                />
+              <div>
+                <p className="text-lg font-black tracking-tight">ALOM’S</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-300">English Center</p>
               </div>
             </div>
 
-            {mode === 'register' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-24 max-w-md">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-xs font-bold text-emerald-200">
+                <Sparkles className="h-4 w-4" />
+                {bn ? 'আপনার শেখার নতুন যাত্রা' : 'YOUR LEARNING JOURNEY STARTS HERE'}
+              </span>
+              <h1 className="mt-7 text-4xl font-black leading-[1.18] tracking-tight xl:text-5xl">
+                {bn ? <>ইংরেজি শেখা<br /><span className="text-emerald-300">হোক আনন্দে!</span></> : <>Learn English.<br /><span className="text-emerald-300">Unlock your world.</span></>}
+              </h1>
+              <p className="mt-6 max-w-sm text-base leading-8 text-slate-300">
+                {bn
+                  ? 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।'
+                  : 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
+              <BookOpen className="mb-3 h-5 w-5 text-emerald-300" />
+              <p className="text-sm font-bold">{bn ? 'গোছানো কোর্স' : 'Structured courses'}</p>
+              <p className="mt-1 text-xs text-slate-400">{bn ? 'নিজের গতিতে শিখুন' : 'Learn at your own pace'}</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
+              <ShieldCheck className="mb-3 h-5 w-5 text-emerald-300" />
+              <p className="text-sm font-bold">{bn ? 'নিরাপদ অ্যাকাউন্ট' : 'Secure account'}</p>
+              <p className="mt-1 text-xs text-slate-400">{bn ? 'ইমেইল যাচাইসহ' : 'Email verification'}</p>
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex items-center justify-center px-5 py-16 sm:px-10 lg:px-14">
+          <div className="w-full max-w-md">
+            <div className="mb-8 lg:hidden">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#08243b] text-emerald-300 shadow-lg">
+                <GraduationCap className="h-8 w-8" />
+              </div>
+              <p className="mt-3 text-center text-lg font-black tracking-tight text-slate-900">ALOM’S ENGLISH CENTER</p>
+              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Learn • Practice • Achieve</p>
+            </div>
+
+            <div className="mb-7">
+              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+                {verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
+              </p>
+              <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-slate-900">
+                {verificationPending
+                  ? (bn ? 'ইমেইল যাচাই করুন' : 'Verify your email')
+                  : mode === 'login'
+                    ? (bn ? 'আবার ফিরে আসায় স্বাগতম!' : 'Welcome back!')
+                    : (bn ? 'আপনার অ্যাকাউন্ট তৈরি করুন' : 'Create your account')}
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-slate-500">
+                {verificationPending
+                  ? (bn ? 'আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।' : 'Enter the 6-digit code we sent to your email address.')
+                  : mode === 'login'
+                    ? (bn ? 'আপনার শেখা চালিয়ে যেতে অ্যাকাউন্টে প্রবেশ করুন।' : 'Sign in to continue your learning journey.')
+                    : (bn ? 'কোর্স, লাইভ ক্লাস ও অনুশীলন শুরু করতে রেজিস্ট্রেশন করুন।' : 'Register to access courses, live classes and practice.')}
+              </p>
+            </div>
+
+            {!verificationPending && (
+              <div className="mb-7 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5">
+                <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                  {bn ? 'লগইন' : 'Sign in'}
+                </button>
+                <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                  {bn ? 'রেজিস্ট্রেশন' : 'Create account'}
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {!verificationPending && mode === 'register' && (
                 <div>
-                  <label className="block font-semibold text-slate-300 mb-1">
-                    {lang === 'bn' ? 'মোবাইল নম্বর' : 'Mobile Number'}
-                  </label>
+                  <label className={labelClass}>{bn ? 'আপনার সম্পূর্ণ নাম' : 'Full name'}</label>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="017XXXXXXXX"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white font-mono focus:outline-none focus:border-emerald-400"
-                    />
+                    <User className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input required autoComplete="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={bn ? 'আপনার নাম লিখুন' : 'Enter your full name'} className={inputClass} />
                   </div>
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-300 mb-1">
-                    {lang === 'bn' ? 'পছন্দের ব্রাঞ্চ' : 'Campus Branch'}
-                  </label>
-                  <select
-                    value={branchId}
-                    onChange={(e) => setBranchId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
-                  >
-                    <option value="online">Online Only</option>
-                    {campuses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {lang === 'bn' ? c.nameBn : c.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="block font-semibold text-slate-300 mb-1">
-                {lang === 'bn' ? 'পাসওয়ার্ড *' : 'Password *'}
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#050814] border border-white/15 text-white focus:outline-none focus:border-emerald-400"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <p className="text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2 font-semibold">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full py-3 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {mode === 'login' ? (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>
-                    {busy
-                      ? lang === 'bn'
-                        ? 'যাচাই হচ্ছে...'
-                        : 'Signing In...'
-                      : lang === 'bn'
-                        ? 'সাইন-ইন করুন'
-                        : 'Sign In'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  <span>
-                    {busy
-                      ? lang === 'bn'
-                        ? 'তৈরি হচ্ছে...'
-                        : 'Creating Account...'
-                      : lang === 'bn'
-                        ? 'রেজিস্ট্রেশন সম্পন্ন করুন'
-                        : 'Create Student Account'}
-                  </span>
-                </>
               )}
-            </button>
-          </form>
-        </div>
+
+              {!verificationPending && (
+                <div>
+                  <label className={labelClass}>{bn ? 'ইমেইল ঠিকানা' : 'Email address'}</label>
+                  <div className="relative">
+                    <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={inputClass} />
+                  </div>
+                </div>
+              )}
+
+              {!verificationPending && mode === 'register' && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass}>{bn ? 'মোবাইল নম্বর' : 'Mobile number'}</label>
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={inputClass} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>{bn ? 'ব্রাঞ্চ' : 'Preferred branch'}</label>
+                    <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10">
+                      <option value="online">{bn ? 'শুধু অনলাইন' : 'Online only'}</option>
+                      {campuses.map((campus) => <option key={campus.id} value={campus.id}>{bn ? campus.nameBn : campus.nameEn}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {!verificationPending && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className={labelClass + ' mb-0'}>{bn ? 'পাসওয়ার্ড' : 'Password'}</label>
+                    <span className="text-[11px] font-medium text-slate-400">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input type="password" required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} />
+                  </div>
+                </div>
+              )}
+
+              {verificationPending && (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><Mail className="h-4 w-4" />{email}</div>
+                    <p className="mt-1 text-xs leading-5 text-emerald-700">{bn ? 'কোডটি ১০ মিনিটের মধ্যে ব্যবহার করুন।' : 'The code is valid for 10 minutes.'}</p>
+                  </div>
+                  <label className={labelClass}>{bn ? '৬ সংখ্যার OTP কোড' : '6-digit verification code'}</label>
+                  <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center font-mono text-3xl font-black tracking-[0.55em] text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10" />
+                  <button type="button" disabled={busy} onClick={() => void handleResendCode()} className="text-sm font-bold text-emerald-700 hover:text-emerald-900 disabled:opacity-50">{bn ? 'নতুন কোড পাঠান' : 'Resend verification code'}</button>
+                </div>
+              )}
+
+              {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
+              {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
+
+              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#079653] px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-[#067d46] hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
+                {verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+                {busy
+                  ? (bn ? 'অপেক্ষা করুন...' : 'Please wait...')
+                  : verificationPending
+                    ? (bn ? 'ইমেইল যাচাই সম্পন্ন করুন' : 'Verify email & continue')
+                    : mode === 'login'
+                      ? (bn ? 'নিরাপদে লগইন করুন' : 'Sign in securely')
+                      : (bn ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create my account')}
+              </button>
+            </form>
+
+            <div className="mt-7 flex items-center justify-center gap-2 text-xs text-slate-400">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
+            </div>
+            <p className="mt-8 text-center text-xs text-slate-400">© {new Date().getFullYear()} Alom’s English Center · AEC</p>
+          </div>
+        </main>
       </div>
     </div>
   );
