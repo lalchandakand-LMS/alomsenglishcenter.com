@@ -22,6 +22,14 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
   hotline: '',
   supportEmail: '',
   logoUrl: '/aec-logo.png',
+  socialLinks: [
+    { id: 'social-facebook', platform: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/AlomsEnglish', active: true },
+    { id: 'social-youtube', platform: 'youtube', label: 'YouTube', url: '', active: false },
+    { id: 'social-instagram', platform: 'instagram', label: 'Instagram', url: '', active: false },
+    { id: 'social-tiktok', platform: 'tiktok', label: 'TikTok', url: '', active: false },
+    { id: 'social-whatsapp', platform: 'whatsapp', label: 'WhatsApp', url: '', active: false },
+    { id: 'social-linkedin', platform: 'linkedin', label: 'LinkedIn', url: '', active: false },
+  ],
   announcementText:
     'IELTS, Spoken, Admission & Job Prep Winter Batch Open — Use code ALOM20 for 20% instant discount',
   announcementTextBn:
