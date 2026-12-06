@@ -647,6 +647,7 @@ export function MyLearningView(props: MyLearningViewProps) {
       userAvatarUrl={props.user.avatarUrl}
       brandName={props.siteSettings?.brandName}
       logoUrl={props.siteSettings?.seoMeta?.logoUrl}
+      glassSettings={props.siteSettings?.themeColors}
       lang={props.lang}
       navGroups={navGroups}
       activeTab={activeTab}
