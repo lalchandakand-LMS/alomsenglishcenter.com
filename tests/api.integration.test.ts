@@ -217,6 +217,10 @@ test('2a1. Auth endpoints reject non-string email and OTP fields safely', async 
     method: 'POST', body: { email: 12345, code: 123456 },
   });
   assert.equal(invalidVerify.status, 400);
+  const invalidResend = await apiJsonRaw('/api/auth/resend-verification', {
+    method: 'POST', body: { email: 12345 },
+  });
+  assert.equal(invalidResend.status, 400);
 });
 
 test('2b. Email OTP is required, expires, locks after five failures, and resend replaces the old code', async () => {
