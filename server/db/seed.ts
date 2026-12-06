@@ -64,7 +64,7 @@ export async function seedDatabase(options?: {
         [
           c.id, c.title, c.titleBn || '', c.subtitle, c.subtitleBn || '', c.category, c.level,
           c.instructorName, 'demo-teacher-1001', '', c.priceBdt, c.originalPriceBdt || 0, c.durationLabel || '',
-          c.thumbnailUrl || '', c.rating || 4.8, c.enrolledCount || 0, c.lessonCount,
+          c.thumbnailUrl || '', c.rating ?? 4.8, c.enrolledCount || 0, c.lessonCount,
           c.published ? 1 : 0, 0, JSON.stringify(c.syllabusSummary || []), now, now, c.id,
         ]
       );
