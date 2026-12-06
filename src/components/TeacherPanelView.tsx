@@ -1346,7 +1346,7 @@ export function TeacherPanelView({
         { id: 'courses', label: 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: 'Video & Notes', icon: <Video className="w-4 h-4" /> },
         { id: 'attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
-        { id: 'verification', label: 'Verification', icon: <ShieldCheck className="w-4 h-4" />, badge: user.teacherVerificationStatus === 'pending' ? 1 : undefined },
+        ...(user.role === 'teacher' ? [{ id: 'verification', label: 'Verification', icon: <ShieldCheck className="w-4 h-4" />, badge: user.teacherVerificationStatus === 'pending' ? 1 : undefined }] : []),
         { id: 'live', label: 'Live Classes', icon: <Radio className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'exams', label: 'Timed Exams', icon: <HelpCircle className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: 'Assignments', icon: <ClipboardCheck className="w-4 h-4" />, badge: submissions.length },
