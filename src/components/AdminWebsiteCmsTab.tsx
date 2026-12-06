@@ -456,6 +456,34 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-portal-glass-controls">
+            <div>
+              <p className="text-xs font-extrabold">All Portal Glass Controls</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Set the shared glass surface for Admin, Teacher, Student, Guardian and Branch Manager panels. Changes apply after saving.</p>
+            </div>
+            {([
+              { key: 'portalGlassOpacity', label: 'Glass transparency', min: 18, max: 82, step: 1, value: Math.round((theme.portalGlassOpacity ?? 0.48) * 100), suffix: '%' },
+              { key: 'portalGlassBlurPx', label: 'Background blur', min: 8, max: 36, step: 1, value: theme.portalGlassBlurPx ?? 20, suffix: 'px' },
+              { key: 'portalGlassGlowIntensity', label: 'Glass border / light glow', min: 0, max: 100, step: 5, value: Math.round((theme.portalGlassGlowIntensity ?? 0.55) * 100), suffix: '%' },
+              { key: 'portalGlassMotionIntensity', label: 'Hover motion intensity', min: 0, max: 100, step: 5, value: Math.round((theme.portalGlassMotionIntensity ?? 0.65) * 100), suffix: '%' },
+            ] as const).map((control) => (
+              <label key={control.key} className="block space-y-2">
+                <span className="flex items-center justify-between gap-3 font-semibold"><span>{control.label}</span><span className="font-mono text-orange-300">{control.value}{control.suffix}</span></span>
+                <input type="range" min={control.min} max={control.max} step={control.step} value={control.value}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    setDraft((prev) => ({ ...prev, themeColors: { ...theme, [control.key]: control.key === 'portalGlassOpacity' ? value / 100 : control.key === 'portalGlassBlurPx' ? value : value / 100 } }));
+                  }} className="w-full accent-orange-500" />
+              </label>
+            ))}
+            <label className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${panelCls}`}>
+              <span className="font-semibold">Mouse-follow spotlight (desktop)</span>
+              <input type="checkbox" checked={theme.portalGlassMouseFollowEnabled !== false}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, portalGlassMouseFollowEnabled: e.target.checked } }))}
+                className="w-4 h-4 accent-orange-500" />
+            </label>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-white/10 text-xs">
             {(
               [
