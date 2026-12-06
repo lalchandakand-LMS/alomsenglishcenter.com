@@ -23,6 +23,9 @@ async function apiJson<T = Record<string, unknown>>(
     body?: unknown;
     token?: string;
     pinToken?: string;
+    cookie?: string;
+    origin?: string;
+    fetchSite?: string;
   }
 ): Promise<{ status: number; data: T }> {
   const headers: Record<string, string> = {};
@@ -35,6 +38,9 @@ async function apiJson<T = Record<string, unknown>>(
   if (options?.pinToken) {
     headers['x-admin-pin-token'] = options.pinToken;
   }
+  if (options?.cookie) headers.Cookie = options.cookie;
+  if (options?.origin) headers.Origin = options.origin;
+  if (options?.fetchSite) headers['Sec-Fetch-Site'] = options.fetchSite;
 
   const res = await fetch(`${baseUrl}${pathname}`, {
     method: options?.method || 'GET',
@@ -129,6 +135,32 @@ test('1. First-run installer detects unconfigured DB, provisions the unified Adm
     },
   });
   assert.equal(repeatRes.status, 409);
+});
+
+test('1b. API rejects cross-origin cookie mutations and allows same-origin requests', async () => {
+  const cookie = 'aec_lms_session=' + encodeURIComponent(adminToken);
+  const blocked = await apiJson<{ error: string }>('/api/auth/logout', {
+    method: 'POST',
+    cookie,
+    origin: 'https://attacker.example',
+  });
+  assert.equal(blocked.status, 403);
+  assert.match(blocked.data.error, /cross-origin/i);
+
+  const fetchMetadataBlocked = await apiJson<{ error: string }>('/api/auth/logout', {
+    method: 'POST',
+    cookie,
+    fetchSite: 'cross-site',
+  });
+  assert.equal(fetchMetadataBlocked.status, 403);
+
+  const sameOrigin = await apiJson<{ ok: boolean }>('/api/auth/logout', {
+    method: 'POST',
+    cookie,
+    origin: baseUrl,
+  });
+  assert.equal(sameOrigin.status, 200);
+  assert.equal(sameOrigin.data.ok, true);
 });
 
 test('1a. API health confirms the seeded catalog and retains baseline security headers', async () => {
