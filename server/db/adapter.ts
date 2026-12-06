@@ -394,7 +394,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
           catalogCourse.level, catalogCourse.instructorName, 'demo-teacher-1001', '', seedCourse.priceBdt,
           seedCourse.originalPriceBdt || 0, catalogCourse.durationLabel,
           firstVideoId ? `https://i.ytimg.com/vi/${firstVideoId}/hqdefault.jpg` : '',
-          seedCourse.rating || 4.8, seedCourse.enrolledCount || 0, catalogCourse.lessons.length,
+          seedCourse.rating ?? 4.8, seedCourse.enrolledCount || 0, catalogCourse.lessons.length,
           catalogCourse.published ? 1 : 0, catalogNow, catalogNow, catalogCourse.courseId,
         ]
       );
