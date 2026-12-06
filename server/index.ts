@@ -21,6 +21,56 @@ export interface CreateAppOptions {
   serveFrontend?: boolean;
 }
 
+export interface SeoMetadataInput {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  imageUrl: string;
+  robots?: 'index, follow' | 'noindex, nofollow';
+  schema: Record<string, unknown>;
+  openGraphType?: 'website' | 'product';
+}
+
+/** Replace the Vite shell's metadata with one canonical, page-specific SEO set. */
+export function injectSeoMetadata(html: string, input: SeoMetadataInput): string {
+  const escapeHtml = (value: string) => value
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const title = input.title.trim();
+  const description = input.description.trim();
+  const robots = input.robots || 'index, follow';
+  const metadata = [
+    '<meta name="description" content="' + escapeHtml(description) + '">',
+    '<meta name="robots" content="' + escapeHtml(robots) + ', max-image-preview:large">',
+    '<link rel="canonical" href="' + escapeHtml(input.canonicalUrl) + '">',
+    '<meta property="og:type" content="' + (input.openGraphType || 'website') + '">',
+    '<meta property="og:title" content="' + escapeHtml(title) + '">',
+    '<meta property="og:description" content="' + escapeHtml(description) + '">',
+    '<meta property="og:url" content="' + escapeHtml(input.canonicalUrl) + '">',
+    '<meta property="og:image" content="' + escapeHtml(input.imageUrl) + '">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
+    '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
+    '<meta name="twitter:image" content="' + escapeHtml(input.imageUrl) + '">',
+    '<script type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
+  ].join('');
+  const patterns = [
+    /<meta\\s+name=["']description["'][^>]*>/gi,
+    /<meta\\s+name=["']robots["'][^>]*>/gi,
+    /<link\\s+rel=["']canonical["'][^>]*>/gi,
+    /<meta\\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+    /<meta\\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+    /<script\\s+type=["']application\\/ld\\+json["'][^>]*>[\\s\\S]*?<\\/script>/gi,
+  ];
+  for (const pattern of patterns) html = html.replace(pattern, '');
+  if (/<title>[\\s\\S]*?<\\/title>/i.test(html)) {
+    html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + escapeHtml(title) + '</title>');
+  } else {
+    html = html.replace('</head>', '<title>' + escapeHtml(title) + '</title></head>');
+  }
+  return html.replace('</head>', metadata + '</head>');
+}
+
 export async function createLmsApp(options?: CreateAppOptions): Promise<Express> {
   const db = options?.db ?? getDb();
   await runMigrations(db);
@@ -259,8 +309,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               }
             }
             const imageValue = pageSeo?.ogImageUrl || settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
-            const imageUrl = /^https:\/\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
-            const robots = pageSeo?.robots || 'index, follow';
+            const imageUrl = /^https?:\\/\\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
             const schema = {
               '@context': 'https://schema.org',
               '@type': 'CollectionPage',
@@ -276,33 +325,109 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 ],
               },
             };
-            const metadata = [
-              '<meta name="description" content="' + escapeHtml(description) + '">',
-              '<meta name="robots" content="' + escapeHtml(robots) + ', max-image-preview:large">',
-              '<link rel="canonical" href="' + escapeHtml(canonicalUrl) + '">',
-              '<meta property="og:type" content="website">',
-              '<meta property="og:title" content="' + escapeHtml(title) + '">',
-              '<meta property="og:description" content="' + escapeHtml(description) + '">',
-              '<meta property="og:url" content="' + escapeHtml(canonicalUrl) + '">',
-              '<meta property="og:image" content="' + escapeHtml(imageUrl) + '">',
-              '<meta name="twitter:card" content="summary_large_image">',
-              '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
-              '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
-              '<meta name="twitter:image" content="' + escapeHtml(imageUrl) + '">',
-              '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>',
-            ].join('');
-            html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
-            // Replace shell-level metadata rather than appending conflicting duplicates.
-            // Duplicate canonical/robots tags can make crawlers ignore page-specific SEO settings.
-            const managedMetaPatterns = [
-              /<meta\s+name=["']description["'][^>]*>/gi,
-              /<meta\s+name=["']robots["'][^>]*>/gi,
-              /<link\s+rel=["']canonical["'][^>]*>/gi,
-              /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
-              /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
-            ];
-            for (const pattern of managedMetaPatterns) html = html.replace(pattern, '');
-            html = html.replace('</head>', metadata + '</head>');
+            html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, robots: pageSeo?.robots, schema });
+          } else {
+            const settings = await getSiteSettings(db);
+            const brand = settings.brandName || "Alom's English Center";
+            const requestedPath = req.path.replace(/\\/+$/, '') || '/';
+            const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+            const toPublicImageUrl = (value: string) => {
+              try {
+                const resolved = new URL(value, publicSiteUrl);
+                return ['https:', 'http:'].includes(resolved.protocol) ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
+              } catch {
+                return publicSiteUrl + '/pwa-512x512.png';
+              }
+            };
+            const imageUrl = toPublicImageUrl(imageCandidate);
+            const categoryMatch = requestedPath.match(/^\\/courses\\/([a-z0-9-]+)$/i);
+            const courseMatch = requestedPath.match(/^\\/course\\/([a-zA-Z0-9_-]{2,128})$/);
+            if (categoryMatch) {
+              const category = (settings.categories || []).find((item) =>
+                item.active && toSeoSlug(item.slug) === categoryMatch[1].toLowerCase()
+              );
+              if (category) {
+                const categoryCourses = await db.all<{ id: string; title: string; title_bn: string | null }>(
+                  'SELECT id, title, title_bn FROM courses WHERE published = 1 AND trashed = 0 AND category = ? ORDER BY created_at DESC',
+                  [category.slug]
+                );
+                const title = category.nameEn + ' Courses | ' + brand;
+                const description = categoryCourses.length
+                  ? 'Explore ' + category.nameEn + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.'
+                  : 'Explore ' + category.nameEn + ' learning programs and course updates from ' + brand + ' in Bangladesh.';
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'CollectionPage',
+                  name: title,
+                  description,
+                  url: canonicalUrl,
+                  numberOfItems: categoryCourses.length,
+                  mainEntity: {
+                    '@type': 'ItemList',
+                    numberOfItems: categoryCourses.length,
+                    itemListElement: categoryCourses.slice(0, 20).map((item, index) => ({
+                      '@type': 'ListItem',
+                      position: index + 1,
+                      name: item.title_bn || item.title,
+                      url: publicSiteUrl + '/course/' + encodeURIComponent(item.id),
+                    })),
+                  },
+                  isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
+              } else {
+                html = injectSeoMetadata(html, {
+                  title: 'Course Category Not Found | ' + brand,
+                  description: 'The requested course category is unavailable.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Category Not Found' },
+                });
+              }
+            } else if (courseMatch) {
+              const course = await db.get<Record<string, unknown>>(
+                'SELECT * FROM courses WHERE id = ? AND published = 1 AND trashed = 0',
+                [courseMatch[1]]
+              );
+              if (course) {
+                const courseTitle = String(course.title_bn || course.title || 'English Course');
+                const subtitle = String(course.subtitle_bn || course.subtitle || '').trim();
+                const title = courseTitle + ' | ' + brand;
+                const description = (subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 300);
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const courseImage = toPublicImageUrl(String(course.thumbnail_url || imageCandidate));
+                const categoryName = String(course.category || '');
+                const price = Number(course.price_bdt || 0);
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'Course',
+                  name: courseTitle,
+                  description,
+                  url: canonicalUrl,
+                  provider: { '@type': 'Organization', name: brand, sameAs: publicSiteUrl },
+                  educationalLevel: String(course.level || 'All Levels'),
+                  inLanguage: 'bn',
+                  courseMode: 'online',
+                  image: courseImage,
+                  ...(categoryName ? { about: categoryName } : {}),
+                  ...(Number.isFinite(price) && price > 0 ? {
+                    offers: { '@type': 'Offer', priceCurrency: 'BDT', price: price.toFixed(2), availability: 'https://schema.org/InStock', url: canonicalUrl },
+                  } : {}),
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl: courseImage, schema, openGraphType: 'product' });
+              } else {
+                html = injectSeoMetadata(html, {
+                  title: 'Course Not Found | ' + brand,
+                  description: 'The requested course is unavailable or no longer published.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
+                });
+              }
+            }
           }
           res.type('html').send(html);
         } catch {
