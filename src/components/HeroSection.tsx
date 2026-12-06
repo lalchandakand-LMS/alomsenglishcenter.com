@@ -322,7 +322,7 @@ export function HeroSection({
               data-testid="hero-promo-slider"
               data-animation={animationMode}
               data-image-fit={sliderImageFit}
-              className="relative left-1/2 mt-11 w-screen -translate-x-1/2 overflow-hidden bg-[#003746] py-8 sm:py-10"
+              className="relative left-1/2 mt-11 w-screen -translate-x-1/2 overflow-hidden bg-transparent py-8 sm:py-10"
             >
               <div className="relative mx-auto flex w-full max-w-[1510px] items-center justify-center gap-3 px-4 sm:gap-5 sm:px-6">
                 {carouselCfg.sidePreviewsEnabled !== false && previousSlide && (
