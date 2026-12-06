@@ -552,6 +552,7 @@ function AdminOperationsPanels({
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
+  const [assignmentLessonId, setAssignmentLessonId] = useState('');
   const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   useEffect(() => {
@@ -561,8 +562,13 @@ function AdminOperationsPanels({
       .catch(() => setAssignmentLessons([]));
   }, [assignmentCourseId]);
   useEffect(() => {
-    if (editingAssignment?.courseId) setAssignmentCourseId(editingAssignment.courseId);
-  }, [editingAssignment?.courseId]);
+    if (editingAssignment?.courseId) {
+      setAssignmentCourseId(editingAssignment.courseId);
+      setAssignmentLessonId(editingAssignment.lessonId || '');
+    } else {
+      setAssignmentLessonId('');
+    }
+  }, [editingAssignment?.courseId, editingAssignment?.lessonId]);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
@@ -850,11 +856,11 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
-          <select name="courseId" required defaultValue={editingAssignment?.courseId || ''} onChange={(event) => setAssignmentCourseId(event.target.value)} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ''} onChange={(event) => { setAssignmentCourseId(event.target.value); setAssignmentLessonId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="" disabled>Select course</option>
             {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
-          <select name="lessonId" defaultValue={editingAssignment?.lessonId || ''} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+          <select name="lessonId" value={assignmentLessonId} onChange={(event) => setAssignmentLessonId(event.target.value)} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="">Attach to whole course (optional)</option>
             {assignmentLessons.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.moduleTitle || 'Module'} · {lesson.title}</option>)}
           </select>
