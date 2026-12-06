@@ -96,6 +96,32 @@ export interface CourseBatch {
   createdAt?: string;
 }
 
+export interface AdmissionApplication {
+  id: string;
+  applicantName: string;
+  phone: string;
+  email?: string;
+  schoolName?: string;
+  className?: string;
+  rollNumber?: string;
+  photoUrl?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  guardianRelation?: string;
+  address?: string;
+  quota?: string;
+  branchId?: string;
+  courseId?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  linkedUserId?: string;
+  enrollmentId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Enrollment {
   id: string;
   userId: string;
