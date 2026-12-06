@@ -669,7 +669,7 @@ export interface StorefrontSettings {
   showHeroBooks: boolean;
 }
 
-export type SocialPlatform = 'facebook' | 'youtube' | 'instagram' | 'tiktok' | 'whatsapp' | 'linkedin' | 'website';
+export type SocialPlatform = 'facebook' | 'youtube' | 'instagram' | 'tiktok' | 'whatsapp' | 'linkedin' | 'telegram' | 'x' | 'threads' | 'pinterest' | 'vimeo' | 'website';
 
 export interface SocialLinkItem {
   id: string;
