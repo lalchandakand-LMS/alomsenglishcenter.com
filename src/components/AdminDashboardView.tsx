@@ -49,6 +49,7 @@ import type {
   GuardianReport,
   LiveClass,
   Lesson,
+  PaymentGatewayOption,
   PaymentTransaction,
   SiteSettings,
   UserProfile,
@@ -345,7 +346,7 @@ export function AdminDashboardView({
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
         { id: 'attendance', label: lang === 'bn' ? 'শিক্ষার্থী উপস্থিতি' : 'Student Attendance', icon: <CheckCircle2 className="w-4 h-4" />, badge: attendance.length },
-        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Payment Verification', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ম্যানেজমেন্ট' : 'Payment Management', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'finance', label: lang === 'bn' ? 'ফাইন্যান্স রিপোর্ট' : 'Finance Reports', icon: <Wallet className="w-4 h-4" /> },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
@@ -468,6 +469,9 @@ export function AdminDashboardView({
           attendance={attendance}
           coupons={coupons}
           payments={payments}
+          paymentGateways={cmsDraft.paymentGateways || []}
+          onPaymentGatewaysChange={(paymentGateways) => setCmsDraft((prev) => ({ ...prev, paymentGateways }))}
+          onSavePaymentSettings={() => handleSaveSettings(cmsDraft)}
           enrollments={enrollments}
           batches={batches}
           logs={logs}
@@ -501,6 +505,9 @@ function AdminOperationsPanels({
   attendance,
   coupons,
   payments,
+  paymentGateways,
+  onPaymentGatewaysChange,
+  onSavePaymentSettings,
   enrollments,
   batches,
   logs,
@@ -525,6 +532,9 @@ function AdminOperationsPanels({
   attendance: AttendanceRecord[];
   coupons: Coupon[];
   payments: PaymentTransaction[];
+  paymentGateways: PaymentGatewayOption[];
+  onPaymentGatewaysChange: (gateways: PaymentGatewayOption[]) => void;
+  onSavePaymentSettings: () => Promise<void>;
   enrollments: Enrollment[];
   batches: CourseBatch[];
   logs: ActivityLog[];
@@ -1633,9 +1643,38 @@ function AdminOperationsPanels({
       );
     });
     return (
-      <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-extrabold">Payment Verification Ledger ({visible.length})</h3>
+      <div className="space-y-5">
+        <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="payment-gateway-settings">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-base font-extrabold">Payment Gateway Settings</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the payment methods and public payment instructions from one place.</p></div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => onPaymentGatewaysChange([...paymentGateways, { id: `gw-${Date.now()}`, label: 'New Gateway', enabled: true, accountInfo: '', instructionsEn: '', instructionsBn: '' }])} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Add Gateway</button>
+              <button type="button" onClick={() => void onSavePaymentSettings()} className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-bold text-white">Save Payment Settings</button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {paymentGateways.map((gateway) => (
+              <article key={gateway.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={gateway.enabled} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, enabled: event.target.checked } : item))} className="accent-emerald-500" />Enabled</label>
+                  <button type="button" onClick={() => onPaymentGatewaysChange(paymentGateways.filter((item) => item.id !== gateway.id))} className="text-xs font-bold text-rose-400 hover:underline">Remove</button>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  <input aria-label="Gateway key" value={gateway.id} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, id: event.target.value } : item))} placeholder="Gateway key (bkash / nagad / rocket)" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <input aria-label="Gateway name" value={gateway.label} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, label: event.target.value } : item))} placeholder="Gateway display name" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <input aria-label="Merchant account or payment number" value={gateway.accountInfo} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, accountInfo: event.target.value } : item))} placeholder="Merchant account / payment number" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <textarea aria-label="Payment instructions in Bangla" rows={2} value={gateway.instructionsBn} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, instructionsBn: event.target.value } : item))} placeholder="বাংলায় পেমেন্ট নির্দেশনা" className={`rounded-lg border px-3 py-2 text-xs ${inputCls}`} />
+                  <textarea aria-label="Payment instructions in English" rows={2} value={gateway.instructionsEn} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, instructionsEn: event.target.value } : item))} placeholder="Payment instructions in English" className={`rounded-lg border px-3 py-2 text-xs ${inputCls}`} />
+                </div>
+              </article>
+            ))}
+            {paymentGateways.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-xs ${mutedText}`}>No payment methods configured. Add bKash, Nagad, Rocket or another payment method.</p>}
+          </div>
+          <p className={`text-[11px] ${mutedText}`}>API secrets and live merchant credentials must be stored server-side, never in public website settings.</p>
+        </section>
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-extrabold">Payment Verification Ledger ({visible.length})</h3>
           <div className="flex gap-1.5">
             {(['all', 'pending', 'verified', 'rejected'] as const).map((f) => (
               <button
@@ -1718,6 +1757,7 @@ function AdminOperationsPanels({
               </div>
             </div>
           ))}
+        </div>
         </div>
       </div>
     );

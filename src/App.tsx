@@ -16,6 +16,7 @@ import type {
   ExamAttempt,
   Lesson,
   LiveClass,
+  LandingPageKey,
   PaymentTransaction,
   SiteSettings,
   UserProfile,
@@ -486,14 +487,17 @@ export default function App() {
       'landing-skills': 'Admission & Job Preparation', 'landing-free': 'Free English Lessons',
       'landing-store': 'English Books & Study Store', 'landing-teachers': 'Our English Teachers',
     };
-    const title = course ? course.title + ' Course' : activeView === 'landing-category'
+    const pageSeo = siteSettings.landingPageSeo?.[activeView as LandingPageKey];
+    const defaultTitle = course ? course.title + ' Course' : activeView === 'landing-category'
       ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
       : titles[activeView] || brand;
-    const description = course
+    const title = pageSeo?.title?.trim() || defaultTitle;
+    const defaultDescription = course
       ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
       : activeView === 'landing-category'
         ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
         : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
+    const description = pageSeo?.description?.trim() || defaultDescription;
     const canonicalPath = activeView === 'landing-category'
       ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
       : activeView === 'landing-teachers' ? '/teachers'
@@ -510,13 +514,29 @@ export default function App() {
       el.content = content;
     };
     setMeta('description', description);
-    setMeta('robots', publicView ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
     setProperty('og:title', document.title);
     setProperty('og:description', description);
     setProperty('og:type', course ? 'article' : 'website');
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
-    canonical.href = SEO_SITE_URL + canonicalPath;
+    let canonicalHref = SEO_SITE_URL + canonicalPath;
+    if (pageSeo?.canonicalUrl) {
+      try {
+        const candidate = new URL(pageSeo.canonicalUrl);
+        if (candidate.protocol === 'https:') canonicalHref = candidate.href;
+      } catch {
+        // Ignore malformed canonical overrides and retain the route's clean canonical URL.
+      }
+    }
+    canonical.href = canonicalHref;
+    const socialImage = pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    if (socialImage) {
+      setProperty('og:image', socialImage);
+      setMeta('twitter:card', 'summary_large_image');
+      setMeta('twitter:title', document.title);
+      setMeta('twitter:description', description);
+    }
     let pageSchema = document.getElementById('aec-page-schema') as HTMLScriptElement | null;
     if (!pageSchema) {
       pageSchema = document.createElement('script');
@@ -530,11 +550,15 @@ export default function App() {
       name: course.title,
       description: course.subtitle || course.title,
       provider: { '@type': 'EducationalOrganization', name: brand, url: SEO_SITE_URL },
-      url: SEO_SITE_URL + canonicalPath,
+      url: canonicalHref,
       offers: { '@type': 'Offer', price: Math.max(0, course.priceBdt || 0), priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
     } : {
       '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
+      '@type': publicView && activeView !== 'home' ? 'CollectionPage' : 'BreadcrumbList',
+      name: title,
+      description,
+      url: canonicalHref,
+      isPartOf: { '@type': 'WebSite', name: brand, url: SEO_SITE_URL },
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: SEO_SITE_URL + '/' },
         ...(activeView === 'landing-category' ? [
@@ -550,7 +574,7 @@ export default function App() {
     if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
       window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
     }
-  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories]);
+  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse

@@ -555,6 +555,14 @@ export interface SeoMetaSettings {
   schemaOrgAddress: string;
 }
 
+export interface LandingPageSeo {
+  title?: string;
+  description?: string;
+  canonicalUrl?: string;
+  ogImageUrl?: string;
+  robots?: 'index, follow' | 'noindex, nofollow';
+}
+
 export interface ThemeColorsSettings {
   /** Admin-selected global Bengali font preset. */
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
@@ -772,6 +780,8 @@ export interface SiteSettings {
   homeSectionVisibilityEdited?: string[];
   /** Admin-editable bilingual hero copy for each program landing page. */
   landingPageCopy?: Partial<Record<LandingPageKey, LandingPageCopy>>;
+  /** Per-page search metadata for public landing pages. */
+  landingPageSeo?: Partial<Record<LandingPageKey, LandingPageSeo>>;
   /** Admin-created homepage sections rendered before the footer. */
   customHomepageSections?: CustomHomepageSection[];
   /** Admin-defined display order for the existing homepage sections. */

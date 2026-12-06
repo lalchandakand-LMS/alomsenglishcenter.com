@@ -22,9 +22,9 @@ import type {
   CampusItem,
   CarouselAnimationType,
   HeroSliderItem,
+  LandingPageSeo,
   NavigationMenuItem,
   AppView,
-  PaymentGatewayOption,
   SiteSettings,
   SunriseScene,
   TeacherProfile,
@@ -2304,137 +2304,6 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
-          {/* Payment Gateways CRUD */}
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Payment Gateways &amp; Accounts</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextGw: PaymentGatewayOption = {
-                    id: `gw-${Date.now()}`,
-                    label: 'New Gateway',
-                    enabled: true,
-                    accountInfo: '01700-000000',
-                    instructionsEn: 'Send fee and submit transaction ID.',
-                    instructionsBn: 'ফি পাঠিয়ে ট্রানজেকশন আইডি সাবমিট করুন।',
-                  };
-                  setDraft({ ...draft, paymentGateways: [...(draft.paymentGateways || []), nextGw] });
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Gateway</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {(draft.paymentGateways || []).map((gw) => (
-                <div key={gw.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">{gw.label}</span>
-                    <div className="flex items-center gap-2">
-                      <label className="inline-flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={gw.enabled !== false}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              paymentGateways: (draft.paymentGateways || []).map((x) =>
-                                x.id === gw.id ? { ...x, enabled: e.target.checked } : x
-                              ),
-                            })
-                          }
-                          className="accent-orange-500"
-                        />
-                        <span>Enabled</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraft({
-                            ...draft,
-                            paymentGateways: (draft.paymentGateways || []).filter((x) => x.id !== gw.id),
-                          })
-                        }
-                        className="text-rose-400 hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      value={gw.id}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          paymentGateways: (draft.paymentGateways || []).map((x) =>
-                            x.id === gw.id ? { ...x, id: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Gateway Key (e.g. bkash)"
-                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
-                    />
-                    <input
-                      value={gw.label}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          paymentGateways: (draft.paymentGateways || []).map((x) =>
-                            x.id === gw.id ? { ...x, label: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Label"
-                      className={`h-8 px-2.5 rounded border ${inputCls}`}
-                    />
-                    <input
-                      value={gw.accountInfo}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          paymentGateways: (draft.paymentGateways || []).map((x) =>
-                            x.id === gw.id ? { ...x, accountInfo: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Account / Number"
-                      className={`h-8 px-2.5 rounded border col-span-2 font-mono ${inputCls}`}
-                    />
-                    <input
-                      value={gw.instructionsEn}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          paymentGateways: (draft.paymentGateways || []).map((x) =>
-                            x.id === gw.id ? { ...x, instructionsEn: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Instructions EN"
-                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
-                    />
-                    <input
-                      value={gw.instructionsBn}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          paymentGateways: (draft.paymentGateways || []).map((x) =>
-                            x.id === gw.id ? { ...x, instructionsBn: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Instructions BN"
-                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">FAQ Accordion Items</h3>
@@ -2612,6 +2481,30 @@ export function AdminWebsiteCmsTab({
             return (
               <div key={key} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
                 <h4 className="text-sm font-extrabold">{label}</h4>
+                <div className="border-t border-white/10 pt-3 space-y-3">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">Search &amp; Social SEO</p>
+                  {(() => {
+                    const seoPage = draft.landingPageSeo?.[key] || {};
+                    const updateSeo = (field: 'title' | 'description' | 'canonicalUrl' | 'ogImageUrl' | 'robots', value: string) => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        landingPageSeo: {
+                          ...(prev.landingPageSeo || {}),
+                          [key]: { ...(prev.landingPageSeo?.[key] || {}), [field]: value as LandingPageSeo[typeof field] },
+                        },
+                      }));
+                    };
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <label className="block text-xs font-semibold space-y-1"><span>SEO Title</span><input maxLength={70} value={seoPage.title || ''} onChange={(e) => updateSeo('title', e.target.value)} placeholder={label + ' | Alom’s English Center'} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /><span className={mutedText}>Recommended: 50–60 characters.</span></label>
+                        <label className="block text-xs font-semibold space-y-1"><span>Canonical URL (optional)</span><input type="url" value={seoPage.canonicalUrl || ''} onChange={(e) => updateSeo('canonicalUrl', e.target.value)} placeholder="https://alomsenglishcenter.com/programs/..." className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                        <label className="block text-xs font-semibold space-y-1 md:col-span-2"><span>Meta Description</span><textarea rows={2} maxLength={180} value={seoPage.description || ''} onChange={(e) => updateSeo('description', e.target.value)} placeholder="Write a unique, helpful summary for this landing page." className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /><span className={mutedText}>Recommended: 140–160 characters.</span></label>
+                        <label className="block text-xs font-semibold space-y-1"><span>Social Sharing Image URL</span><input type="url" value={seoPage.ogImageUrl || ''} onChange={(e) => updateSeo('ogImageUrl', e.target.value)} placeholder="https://..." className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
+                        <label className="block text-xs font-semibold space-y-1"><span>Search Indexing</span><select value={seoPage.robots || 'index, follow'} onChange={(e) => updateSeo('robots', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`}><option value="index, follow">Index this page</option><option value="noindex, nofollow">Noindex this page</option></select></label>
+                      </div>
+                    );
+                  })()}
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold space-y-1"><span>Heading (Bangla)</span><input value={copy.titleBn || ''} onChange={(e) => updateCopy('titleBn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
                   <label className="block text-xs font-semibold space-y-1"><span>Heading (English)</span><input value={copy.titleEn || ''} onChange={(e) => updateCopy('titleEn', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>

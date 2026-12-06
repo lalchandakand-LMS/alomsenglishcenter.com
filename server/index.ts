@@ -162,6 +162,21 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         '/programs/class-5-8', '/programs/ssc', '/programs/hsc',
         '/programs/english', '/programs/skills',
       ]);
+      const landingRouteByKey: Record<string, string> = {
+        'landing-class': '/programs/class-5-8',
+        'landing-ssc': '/programs/ssc',
+        'landing-hsc': '/programs/hsc',
+        'landing-english': '/programs/english',
+        'landing-skills': '/programs/skills',
+        'landing-free': '/free-lessons',
+        'landing-store': '/store',
+        'landing-teachers': '/teachers',
+      };
+      for (const [key, route] of Object.entries(landingRouteByKey)) {
+        if (settings.landingPageSeo?.[key as keyof NonNullable<typeof settings.landingPageSeo>]?.robots === 'noindex, nofollow') {
+          paths.delete(route);
+        }
+      }
       for (const category of settings.categories || []) {
         if (category.active) paths.add('/courses/' + toSeoSlug(category.slug));
       }
@@ -210,11 +225,89 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         next();
       });
       app.use(express.static(distDir, { index: false }));
-      app.get('*', (_req, res) => {
+      app.get('*', async (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
-        res.sendFile(path.join(distDir, 'index.html'));
+        try {
+          let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          const landingPages: Record<string, { key: string; title: string; description: string }> = {
+            '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
+            '/programs/ssc': { key: 'landing-ssc', title: 'SSC English Preparation', description: 'Prepare for SSC English with structured lessons, practice, mock exams and expert guidance.' },
+            '/programs/hsc': { key: 'landing-hsc', title: 'HSC English Preparation', description: 'Build HSC English skills with guided lessons, grammar practice and exam preparation.' },
+            '/programs/english': { key: 'landing-english', title: 'English Learning Programs', description: 'Explore IELTS, Spoken English, Grammar and Academic English courses at Alom’s English Center.' },
+            '/programs/skills': { key: 'landing-skills', title: 'Admission & Job Preparation', description: 'Improve English and career skills with admission and job preparation courses in Bangladesh.' },
+            '/free-lessons': { key: 'landing-free', title: 'Free English Lessons', description: 'Start learning English with free lessons, previews and practice resources.' },
+            '/store': { key: 'landing-store', title: 'English Books & Study Store', description: 'Browse English books, study guides and learning resources from Alom’s English Center.' },
+            '/teachers': { key: 'landing-teachers', title: 'Our English Teachers', description: 'Meet the teachers and mentors at Alom’s English Center.' },
+          };
+          const page = landingPages[req.path.replace(/\/+$/, '') || '/'];
+          if (page) {
+            const settings = await getSiteSettings(db);
+            const pageSeo = settings.landingPageSeo?.[page.key as keyof NonNullable<typeof settings.landingPageSeo>];
+            const brand = settings.brandName || "Alom's English Center";
+            const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            const title = (pageSeo?.title?.trim() || page.title) + ' | ' + brand;
+            const description = pageSeo?.description?.trim() || page.description;
+            let canonicalUrl = publicSiteUrl + req.path;
+            if (pageSeo?.canonicalUrl) {
+              try {
+                const candidate = new URL(pageSeo.canonicalUrl);
+                if (candidate.protocol === 'https:') canonicalUrl = candidate.href;
+              } catch {
+                // Keep the canonical URL for the requested clean route.
+              }
+            }
+            const imageValue = pageSeo?.ogImageUrl || settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+            const imageUrl = /^https:\/\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
+            const robots = pageSeo?.robots || 'index, follow';
+            const schema = {
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              name: title,
+              description,
+              url: canonicalUrl,
+              isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+              breadcrumb: {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: 'Home', item: publicSiteUrl + '/' },
+                  { '@type': 'ListItem', position: 2, name: page.title, item: canonicalUrl },
+                ],
+              },
+            };
+            const metadata = [
+              '<meta name="description" content="' + escapeHtml(description) + '">',
+              '<meta name="robots" content="' + escapeHtml(robots) + ', max-image-preview:large">',
+              '<link rel="canonical" href="' + escapeHtml(canonicalUrl) + '">',
+              '<meta property="og:type" content="website">',
+              '<meta property="og:title" content="' + escapeHtml(title) + '">',
+              '<meta property="og:description" content="' + escapeHtml(description) + '">',
+              '<meta property="og:url" content="' + escapeHtml(canonicalUrl) + '">',
+              '<meta property="og:image" content="' + escapeHtml(imageUrl) + '">',
+              '<meta name="twitter:card" content="summary_large_image">',
+              '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
+              '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
+              '<meta name="twitter:image" content="' + escapeHtml(imageUrl) + '">',
+              '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>',
+            ].join('');
+            html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
+            // Replace shell-level metadata rather than appending conflicting duplicates.
+            // Duplicate canonical/robots tags can make crawlers ignore page-specific SEO settings.
+            const managedMetaPatterns = [
+              /<meta\s+name=["']description["'][^>]*>/gi,
+              /<meta\s+name=["']robots["'][^>]*>/gi,
+              /<link\s+rel=["']canonical["'][^>]*>/gi,
+              /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+              /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+            ];
+            for (const pattern of managedMetaPatterns) html = html.replace(pattern, '');
+            html = html.replace('</head>', metadata + '</head>');
+          }
+          res.type('html').send(html);
+        } catch {
+          res.sendFile(path.join(distDir, 'index.html'));
+        }
       });
     }
   }
