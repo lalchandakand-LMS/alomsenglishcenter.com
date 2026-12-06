@@ -154,8 +154,8 @@ authRouter.post('/verify-email', async (req, res) => {
         ]
       );
     });
-    resetRateLimit(`verify-email:${email}`);
-    resetRateLimit(`verify-email-ip:${req.ip || 'local'}`);
+    await resetPersistentRateLimit(`verify-email:${email}`);
+    await resetPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`);
     const user = mapDbUserToProfile({ ...userRow, email_verified: 1 });
     const token = signSessionToken(user.uid, user.role);
     setSessionCookie(res, token, req);
