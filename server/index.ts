@@ -334,7 +334,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const toPublicImageUrl = (value: string) => {
               try {
                 const resolved = new URL(value, publicSiteUrl);
-                return ['https:', 'http:'].includes(resolved.protocol) ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
+                return resolved.protocol === 'https:' ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
               } catch {
                 return publicSiteUrl + '/pwa-512x512.png';
               }
@@ -351,10 +351,11 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   'SELECT id, title, title_bn FROM courses WHERE published = 1 AND trashed = 0 AND category = ? ORDER BY created_at DESC',
                   [category.slug]
                 );
-                const title = category.nameEn + ' Courses | ' + brand;
+                const categoryLabel = category.nameBn && category.nameBn !== category.nameEn ? category.nameBn + ' (' + category.nameEn + ')' : category.nameEn;
+                const title = categoryLabel + ' Courses | ' + brand;
                 const description = categoryCourses.length
-                  ? 'Explore ' + category.nameEn + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.'
-                  : 'Explore ' + category.nameEn + ' learning programs and course updates from ' + brand + ' in Bangladesh.';
+                  ? 'Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.'
+                  : 'Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.';
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const schema = {
                   '@context': 'https://schema.org',
@@ -392,8 +393,14 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 [courseMatch[1]]
               );
               if (course) {
-                const courseTitle = String(course.title_bn || course.title || 'English Course');
-                const subtitle = String(course.subtitle_bn || course.subtitle || '').trim();
+                const courseTitleBn = String(course.title_bn || '').trim();
+                const courseTitleEn = String(course.title || '').trim();
+                const courseTitle = courseTitleBn && courseTitleEn && courseTitleBn !== courseTitleEn
+                  ? courseTitleBn + ' (' + courseTitleEn + ')'
+                  : courseTitleBn || courseTitleEn || 'English Course';
+                const subtitleBn = String(course.subtitle_bn || '').trim();
+                const subtitleEn = String(course.subtitle || '').trim();
+                const subtitle = [subtitleBn, subtitleEn && subtitleEn !== subtitleBn ? subtitleEn : ''].filter(Boolean).join(' ');
                 const title = courseTitle + ' | ' + brand;
                 const description = (subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 300);
                 const canonicalUrl = publicSiteUrl + requestedPath;
@@ -408,12 +415,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   url: canonicalUrl,
                   provider: { '@type': 'Organization', name: brand, sameAs: publicSiteUrl },
                   educationalLevel: String(course.level || 'All Levels'),
-                  inLanguage: 'bn',
-                  courseMode: 'online',
                   image: courseImage,
                   ...(categoryName ? { about: categoryName } : {}),
                   ...(Number.isFinite(price) && price > 0 ? {
-                    offers: { '@type': 'Offer', priceCurrency: 'BDT', price: price.toFixed(2), availability: 'https://schema.org/InStock', url: canonicalUrl },
+                    offers: { '@type': 'Offer', priceCurrency: 'BDT', price: price.toFixed(2), url: canonicalUrl },
                   } : {}),
                 };
                 html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl: courseImage, schema, openGraphType: 'product' });
