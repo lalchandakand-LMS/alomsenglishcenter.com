@@ -3,9 +3,17 @@ import { ENV } from '../config/env.js';
 
 type VerificationMailer = (email: string, code: string) => Promise<void>;
 let testMailer: VerificationMailer | null = null;
+let verificationFetch: typeof fetch | null = null;
+let verificationTimeoutMs = 10_000;
 
 export function setVerificationMailerForTests(mailer: VerificationMailer | null): void {
   testMailer = mailer;
+}
+
+/** Test seam for exercising provider timeouts without waiting for the production timeout. */
+export function setVerificationHttpForTests(fetcher: typeof fetch | null, timeoutMs = 10_000): void {
+  verificationFetch = fetcher;
+  verificationTimeoutMs = timeoutMs;
 }
 
 /**
@@ -23,15 +31,16 @@ export async function sendVerificationCode(email: string, code: string): Promise
     await testMailer(email, code);
     return;
   }
-  if (!ENV.resendApiKey || !ENV.emailFrom) {
+  if ((!ENV.resendApiKey || !ENV.emailFrom) && !verificationFetch) {
     throw new Error('Email verification is not configured. Please contact the site administrator.');
   }
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await (verificationFetch ?? fetch)('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${ENV.resendApiKey}`,
+      ...(ENV.resendApiKey ? { Authorization: `Bearer ${ENV.resendApiKey}` } : {}),
       'Content-Type': 'application/json',
     },
+    signal: AbortSignal.timeout(verificationTimeoutMs),
     body: JSON.stringify({
       from: ENV.emailFrom,
       to: [email],
