@@ -3025,7 +3025,7 @@ export function AdminWebsiteCmsTab({
             {(draft.socialLinks || []).length === 0 && <p className={`text-xs ${mutedText}`}>No social profiles added. Use “Add Social Link” to add your official pages.</p>}
             <div className="space-y-3">
               {(draft.socialLinks || []).map((link) => (
-                <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
+                <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
                   <label className="block text-xs font-semibold space-y-1">
                     <span>Platform</span>
                     <select value={link.platform} onChange={(e) => {
@@ -3047,6 +3047,14 @@ export function AdminWebsiteCmsTab({
                   <label className="flex items-center justify-center gap-2 text-xs font-semibold h-10 px-2">
                     <input type="checkbox" checked={link.active} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, active: e.target.checked } : item) }))} className="w-4 h-4 accent-emerald-500" /> Show
                   </label>
+                  <div className="flex items-center gap-1">
+                    <button type="button" aria-label={`Move ${link.label} up`} title="Move up" disabled={index === 0}
+                      onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, socialLinks: items }; })}
+                      className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30" ><ArrowUp className="w-4 h-4 mx-auto" /></button>
+                    <button type="button" aria-label={`Move ${link.label} down`} title="Move down" disabled={index === (draft.socialLinks || []).length - 1}
+                      onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, socialLinks: items }; })}
+                      className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30" ><ArrowDown className="w-4 h-4 mx-auto" /></button>
+                  </div>
                   <button type="button" aria-label={`Remove ${link.label || 'social link'}`} title="Remove link" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).filter((item) => item.id !== link.id) }))} className="h-10 w-10 rounded-lg text-rose-400 hover:bg-rose-500/10 flex items-center justify-center">
                     <Trash2 className="w-4 h-4" />
                   </button>
