@@ -30,7 +30,7 @@ authRouter.post('/register', async (req, res) => {
   const rawBranch = (body.branchId || '').trim();
   const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
 
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Please enter a valid email address.' }); return;
   }
   if (displayName.length < 2 || displayName.length > 100) {
@@ -101,7 +101,7 @@ authRouter.post('/verify-email', async (req, res) => {
     const body = req.body as { email?: string; code?: string };
     const email = (body.email || '').trim().toLowerCase();
     const code = (body.code || '').trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+    if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
       res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
     }
     const ipLimit = await checkPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
@@ -126,11 +126,19 @@ authRouter.post('/verify-email', async (req, res) => {
     if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= 5) {
       res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
     }
+    // Atomically consume one of the five allowed attempts so concurrent guesses
+    // cannot all pass the stale attempts check above.
+    const consumedAttempt = await db.run(
+      'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < 5',
+      [record.id]
+    );
+    if (consumedAttempt.changes !== 1) {
+      res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
+    }
     const submittedHash = Buffer.from(hashVerificationCode(code), 'hex');
     const savedHash = Buffer.from(record.code_hash, 'hex');
     const matches = submittedHash.length === savedHash.length && crypto.timingSafeEqual(submittedHash, savedHash);
     if (!matches) {
-      await db.run('UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ?', [record.id]);
       res.status(400).json({ error: 'Incorrect verification code. Please try again.' }); return;
     }
 
