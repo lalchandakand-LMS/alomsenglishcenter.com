@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -6,7 +7,7 @@ import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
 import { createLmsApp } from '../server/index.js';
-import { setVerificationMailerForTests } from '../server/services/emailVerification.js';
+import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -199,6 +200,87 @@ test('2. Student self-registration enforces student role and rejects privileged 
 
   const updatesDenied = await apiJson('/api/admin/updates/status', { token: studentToken });
   assert.equal(updatesDenied.status, 403);
+});
+
+test('2b. Email OTP is required, expires, locks after five failures, and resend replaces the old code', async () => {
+  const email = 'otp.security@example.com';
+  const registered = await apiJsonRaw<{ verificationRequired: boolean; email: string; token?: string }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'OTP Security', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  assert.equal(registered.data.verificationRequired, true);
+  assert.equal(registered.data.token, undefined, 'pending registration must not receive a session');
+  const pending = await db.get<{ email_verified: number }>('SELECT email_verified FROM users WHERE email = ?', [email]);
+  assert.equal(Number(pending?.email_verified), 0);
+
+  const firstCode = latestVerificationCode;
+  for (let i = 0; i < 5; i += 1) {
+    const wrong = await apiJsonRaw('/api/auth/verify-email', {
+      method: 'POST', body: { email, code: '000000' },
+    });
+    assert.equal(wrong.status, 400);
+  }
+  const locked = await apiJsonRaw('/api/auth/verify-email', {
+    method: 'POST', body: { email, code: firstCode },
+  });
+  assert.equal(locked.status, 400);
+
+  const resent = await apiJsonRaw<{ sent: boolean }>('/api/auth/resend-verification', {
+    method: 'POST', body: { email },
+  });
+  assert.equal(resent.status, 200);
+  assert.equal(resent.data.sent, true);
+  const replacementCode = latestVerificationCode;
+  assert.notEqual(replacementCode, firstCode);
+
+  const oldCode = await apiJsonRaw('/api/auth/verify-email', {
+    method: 'POST', body: { email, code: firstCode },
+  });
+  assert.equal(oldCode.status, 400, 'resending must invalidate the previous code');
+  const verified = await apiJsonRaw<{ verified: boolean; token: string; user: { email: string } }>('/api/auth/verify-email', {
+    method: 'POST', body: { email, code: replacementCode },
+  });
+  assert.equal(verified.status, 200);
+  assert.equal(verified.data.verified, true);
+  assert.equal(verified.data.user.email, email);
+  assert.ok(verified.data.token);
+
+  const expiredEmail = 'otp.expired@example.com';
+  const expiredRegistration = await apiJsonRaw('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'OTP Expired', email: expiredEmail, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(expiredRegistration.status, 201);
+  await db.run('UPDATE email_verification_codes SET expires_at = ? WHERE email = ?', [Date.now() - 1, expiredEmail]);
+  const expired = await apiJsonRaw('/api/auth/verify-email', {
+    method: 'POST', body: { email: expiredEmail, code: latestVerificationCode },
+  });
+  assert.equal(expired.status, 400);
+});
+
+test('2c. Registration throttles repeated attempts for the same email before account creation', async () => {
+  const email = 'otp.throttle@example.com';
+  const first = await apiJsonRaw('/api/auth/register', {
+    method: 'POST', body: { displayName: 'OTP Throttle', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(first.status, 201);
+  for (let i = 0; i < 2; i += 1) {
+    const duplicate = await apiJsonRaw('/api/auth/register', {
+      method: 'POST', body: { displayName: 'OTP Throttle', email, password: 'SecureOtpPass!2026' },
+    });
+    assert.equal(duplicate.status, 409);
+  }
+  const limited = await apiJsonRaw('/api/auth/register', {
+    method: 'POST', body: { displayName: 'OTP Throttle', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(limited.status, 429);
+});
+
+test('2d. OTP digest is keyed rather than a plain SHA-256 of the six-digit code', () => {
+  const code = '123456';
+  assert.notEqual(hashVerificationCode(code), crypto.createHash('sha256').update(code).digest('hex'));
+  assert.equal(hashVerificationCode(code), hashVerificationCode(code));
 });
 
 test('2a. Media uploads reject declared MIME types that do not match the image signature', async () => {
