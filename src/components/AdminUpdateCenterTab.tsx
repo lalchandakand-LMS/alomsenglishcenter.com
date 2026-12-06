@@ -101,6 +101,12 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
   };
 
   const handleRestoreBackup = async (backupId: string) => {
+    const confirmed = window.confirm(
+      lang === 'bn'
+        ? `সতর্কতা: ব্যাকআপ ${backupId} Restore করলে বর্তমান LMS ডেটা এই ব্যাকআপের ডেটা দিয়ে প্রতিস্থাপিত হবে। আগে নিশ্চিত করুন আপনার কাছে বর্তমান ডেটার আলাদা ব্যাকআপ আছে। এগোবেন?`
+        : `Warning: restoring backup ${backupId} replaces current LMS data with the selected snapshot. Confirm you have a separate current backup before continuing. Restore now?`
+    );
+    if (!confirmed) return;
     setBusy(true);
     setStatusBanner(null);
     try {
@@ -193,6 +199,12 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
   const handleApplyUpdate = async () => {
     const parsed = parseManifestJson();
     if (!parsed) return;
+    const confirmed = window.confirm(
+      lang === 'bn'
+        ? 'আপডেট চালালে আগে স্বয়ংক্রিয় ব্যাকআপ তৈরি হবে, তারপর সিস্টেম ফাইল পরিবর্তন হবে। যাচাইকৃত ম্যানিফেস্টটি প্রয়োগ করবেন?'
+        : 'Applying this update creates a pre-update backup, then changes system files. Apply the verified manifest now?'
+    );
+    if (!confirmed) return;
     setBusy(true);
     setStatusBanner(null);
     try {
@@ -227,6 +239,12 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
   };
 
   const handleManualRollback = async (releaseId: string) => {
+    const confirmed = window.confirm(
+      lang === 'bn'
+        ? `রিলিজ ${releaseId} Rollback করলে আগের ব্যাকআপ থেকে সিস্টেম পুনরুদ্ধার হবে এবং বর্তমান পরিবর্তন হারাতে পারেন। নিশ্চিত?`
+        : `Rolling back release ${releaseId} restores its linked snapshot and may discard current changes. Continue?`
+    );
+    if (!confirmed) return;
     setBusy(true);
     setStatusBanner(null);
     try {
