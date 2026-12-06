@@ -234,6 +234,7 @@ test('2b. Admin can edit media metadata and cannot delete an image still referen
   });
   assert.equal(upload.status, 201);
   const filename = path.basename(upload.data.url);
+  uploadedFilenames.push(filename);
   const originalCourse = await db.get<{ id: string; thumbnail_url: string }>(
     'SELECT id, thumbnail_url FROM courses LIMIT 1'
   );
