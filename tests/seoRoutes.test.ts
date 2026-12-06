@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
+import { injectSeoMetadata } from '../server/index.js';
 
 test('SEO category paths resolve to the category landing view', () => {
   assert.equal(parseInitialAppRoute('', '/courses').view, 'landing-category');
@@ -23,4 +24,47 @@ test('existing course URLs and legacy query routes remain supported', () => {
   assert.equal(parseInitialAppRoute('', '/course/ielts-band-8').courseId, 'ielts-band-8');
   assert.equal(parseInitialAppRoute('?view=landing-category&category=IELTS', '/').view, 'landing-category');
   assert.equal(parseInitialAppRoute('?view=landing-teachers', '/').view, 'landing-teachers');
+});
+
+test('SEO metadata injection replaces shell tags instead of creating duplicate canonical and social tags', () => {
+  const shell = '<html><head><title>App</title><meta name="description" content="Shell"><meta name="robots" content="index"><link rel="canonical" href="https://example.com/"><meta property="og:title" content="Shell"><meta name="twitter:card" content="summary"></head><body></body></html>';
+  const html = injectSeoMetadata(shell, {
+    title: 'IELTS & Spoken English',
+    description: 'Learn English safely & confidently.',
+    canonicalUrl: 'https://alomsenglishcenter.com/courses/ielts',
+    imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
+    schema: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'IELTS' },
+  });
+  assert.match(html, /<title>IELTS &amp; Spoken English<\\/title>/);
+  assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
+  assert.equal((html.match(/name="description"/g) || []).length, 1);
+  assert.equal((html.match(/name="robots"/g) || []).length, 1);
+  assert.equal((html.match(/property="og:title"/g) || []).length, 1);
+  assert.equal((html.match(/name="twitter:card"/g) || []).length, 1);
+  assert.match(html, /"@type":"CollectionPage"/);
+});
+
+test('SEO metadata injection supports noindex for unavailable course/category pages', () => {
+  const html = injectSeoMetadata('<html><head><title>App</title></head><body></body></html>', {
+    title: 'Course Not Found',
+    description: 'This course is unavailable.',
+    canonicalUrl: 'https://alomsenglishcenter.com/course/missing-course',
+    imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
+    robots: 'noindex, nofollow',
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage' },
+  });
+  assert.match(html, /name="robots" content="noindex, nofollow, max-image-preview:large"/);
+});
+
+test('SEO metadata injection escapes schema script terminators and HTML attributes', () => {
+  const html = injectSeoMetadata('<html><head></head></html>', {
+    title: 'Course <script>alert(1)</script>',
+    description: 'A "safe" & useful course',
+    canonicalUrl: 'https://alomsenglishcenter.com/course/demo',
+    imageUrl: 'https://alomsenglishcenter.com/image.png',
+    schema: { '@context': 'https://schema.org', name: '</script><script>alert(1)</script>' },
+  });
+  assert.match(html, /Course &lt;script&gt;alert\(1\)&lt;\\/script&gt;/);
+  assert.match(html, /\\\\u003c\\/script>/);
+  assert.doesNotMatch(html, /<script>alert\(1\)<\\/script>/);
 });
