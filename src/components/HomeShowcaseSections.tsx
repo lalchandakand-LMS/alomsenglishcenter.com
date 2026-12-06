@@ -397,7 +397,8 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects section .rounded-2xl {
           border-radius: 22px;
-        }        .aec-home-effects footer { background: #000000 !important; }
+        }
+        .aec-home-effects footer { background: #000000 !important; }
         .aec-home-effects[data-aec-motion="true"] section .rounded-2xl,
         .aec-home-effects[data-aec-motion="true"] section .rounded-3xl {
           transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease, filter 260ms ease;
@@ -796,6 +797,7 @@ export function HomeShowcaseSections({
           </div>
         </div>
       </motion.section>
+
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
       {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
         <motion.section {...revealMotion} data-aec-home-section="teachers" id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
@@ -1197,7 +1199,8 @@ export function HomeShowcaseSections({
             </div>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">          {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
+          {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
       </motion.footer>
 
