@@ -318,8 +318,14 @@ export function CourseDetailView({
                   )}
                 </div>
                 <div className="font-mono tabular-nums text-xs text-slate-300">
-                  {toLocalizedDigits((course.enrolledCount || 0).toLocaleString('en-US'), lang)} {t.enrolled} · {t.rating}{' '}
-                  {toLocalizedDigits(course.rating || 4.9, lang)}/{toLocalizedDigits(5, lang)}
+                  {course.enrolledCount && course.enrolledCount > 0 ? (
+                    <span>{toLocalizedDigits(course.enrolledCount.toLocaleString('en-US'), lang)} {t.enrolled}</span>
+                  ) : (
+                    <span>{lang === 'bn' ? 'নতুন কোর্স' : 'New course'}</span>
+                  )}
+                  {course.rating && course.rating > 0 ? (
+                    <span> · {t.rating} {toLocalizedDigits(course.rating, lang)}/{toLocalizedDigits(5, lang)}</span>
+                  ) : null}
                 </div>
               </div>
 

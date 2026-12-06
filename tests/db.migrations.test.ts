@@ -22,6 +22,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '007_reapply_real_channel_course_content.sql',
         '008_force_legacy_channel_course_content.sql',
         '009_stamp_real_channel_catalog_revision.sql',
+        '010_publish_verified_job_english_course.sql',
       ]
     );
 
@@ -92,12 +93,28 @@ test('fresh sample seeding installs verified channel lessons once and preserves 
     );
     assert.equal(Number(hiddenCourse?.published), 0);
 
+    const jobCourse = await db.get<{ title: string; price_bdt: number; lesson_count: number; published: number }>(
+      'SELECT title, price_bdt, lesson_count, published FROM courses WHERE id = ?',
+      ['bcs-bank-job-english-prep']
+    );
+    assert.equal(jobCourse?.title, 'Competitive English: Grammar & Vocabulary for Admission and Jobs');
+    assert.equal(Number(jobCourse?.price_bdt), 0);
+    assert.equal(Number(jobCourse?.lesson_count), 5);
+    assert.equal(Number(jobCourse?.published), 1);
+
+    const jobLessons = await db.all<{ video_url: string; is_published: number }>(
+      'SELECT video_url, is_published FROM lessons WHERE course_id = ? AND is_published = 1',
+      ['bcs-bank-job-english-prep']
+    );
+    assert.equal(jobLessons.length, 5);
+    assert.ok(jobLessons.every((lesson) => lesson.video_url.includes('youtube.com/watch?v=')));
+
     const catalogMarker = await db.get<{ setting_json: string }>(
       "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
     );
     assert.equal(
       JSON.parse(String(catalogMarker?.setting_json || '{}')).catalogRevision,
-      'real-channel-catalog-v1'
+      'real-channel-catalog-v2'
     );
 
     await db.run("UPDATE courses SET title = 'Admin custom course title' WHERE id = ?", [
@@ -124,8 +141,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 9);
-    assert.equal(Number(b?.count), 9);
+    assert.equal(Number(a?.count), 10);
+    assert.equal(Number(b?.count), 10);
   } finally {
     await first.close();
     await second.close();
@@ -176,7 +193,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 9);
+    assert.equal(migrations.length, 10);
   } finally {
     await db.close();
   }
@@ -208,7 +225,7 @@ test('migration 009 repairs a legacy catalog marker when migration 008 was alrea
     );
     assert.equal(
       JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
-      'real-channel-catalog-v1'
+      'real-channel-catalog-v2'
     );
     const migration = await legacyDb.get<{ migration_id: string }>(
       "SELECT migration_id FROM schema_migrations WHERE migration_id = '009_stamp_real_channel_catalog_revision.sql'"
@@ -255,7 +272,7 @@ test('production migration repair restores a missing verified course after catal
     );
     assert.equal(
       JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
-      'real-channel-catalog-v1'
+      'real-channel-catalog-v2'
     );
   } finally {
     await db.close();

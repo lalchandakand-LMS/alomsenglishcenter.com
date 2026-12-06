@@ -64,7 +64,7 @@ export async function seedDatabase(options?: {
         [
           c.id, c.title, c.titleBn || '', c.subtitle, c.subtitleBn || '', c.category, c.level,
           c.instructorName, 'demo-teacher-1001', '', c.priceBdt, c.originalPriceBdt || 0, c.durationLabel || '',
-          c.thumbnailUrl || '', c.rating || 4.8, c.enrolledCount || 0, c.lessonCount,
+          c.thumbnailUrl || '', c.rating ?? 4.8, c.enrolledCount || 0, c.lessonCount,
           c.published ? 1 : 0, 0, JSON.stringify(c.syllabusSummary || []), now, now, c.id,
         ]
       );
@@ -137,7 +137,7 @@ export async function seedDatabase(options?: {
 
       // These demo-only tracks have no verified matching lessons in the supplied channels yet.
       await db.run(
-        "UPDATE courses SET published = 0, syllabus_json = '[]', updated_at = ? WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')",
+        "UPDATE courses SET published = 0, syllabus_json = '[]', updated_at = ? WHERE id IN ('corporate-business-english')",
         [now]
       );
       await db.run(
@@ -151,7 +151,7 @@ export async function seedDatabase(options?: {
     // Keep demo-only tracks unpublished even if startup migrations have already
     // stamped the verified catalog marker before the sample seeder runs.
     await db.run(
-      "UPDATE courses SET published = 0 WHERE id IN ('corporate-business-english', 'bcs-bank-job-english-prep')"
+      "UPDATE courses SET published = 0 WHERE id IN ('corporate-business-english')"
     );
 
     // 4. Live Classes
