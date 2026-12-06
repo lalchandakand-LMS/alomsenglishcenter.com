@@ -16,6 +16,11 @@ import {
   MessageCircle,
   Music2,
   Youtube,
+  Send,
+  AtSign,
+  Pin,
+  Video,
+  X,
   Globe,
   GraduationCap,
   MapPin,
@@ -76,6 +81,11 @@ function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number
     case 'tiktok': return Music2;
     case 'whatsapp': return MessageCircle;
     case 'linkedin': return Linkedin;
+    case 'telegram': return Send;
+    case 'x': return X;
+    case 'threads': return AtSign;
+    case 'pinterest': return Pin;
+    case 'vimeo': return Video;
     default: return Globe;
   }
 }
