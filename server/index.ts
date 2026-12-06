@@ -241,7 +241,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             '/store': { key: 'landing-store', title: 'English Books & Study Store', description: 'Browse English books, study guides and learning resources from Alom’s English Center.' },
             '/teachers': { key: 'landing-teachers', title: 'Our English Teachers', description: 'Meet the teachers and mentors at Alom’s English Center.' },
           };
-          const page = landingPages[req.path.replace(/\\/+$/, '') || '/'];
+          const page = landingPages[req.path.replace(/\/+$/, '') || '/'];
           if (page) {
             const settings = await getSiteSettings(db);
             const pageSeo = settings.landingPageSeo?.[page.key as keyof NonNullable<typeof settings.landingPageSeo>];
@@ -291,8 +291,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               '<meta name="twitter:image" content="' + escapeHtml(imageUrl) + '">',
               '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>',
             ].join('');
-            html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, '<title>' + escapeHtml(title) + '</title>');
-            html = html.replace(/<meta\\s+name=["']description["'][^>]*>/i, '');
+            html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
+            html = html.replace(/<meta\s+name=["']description["'][^>]*>/i, '');
             html = html.replace('</head>', metadata + '</head>');
           }
           res.type('html').send(html);
