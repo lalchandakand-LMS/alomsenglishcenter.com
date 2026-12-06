@@ -279,3 +279,45 @@ test('production migration repair restores a missing verified course after catal
     await db.close();
   }
 });
+
+
+test('legacy Admin databases receive teacher verification columns through idempotent compatibility repair', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      await db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
+    }
+    await db.exec('DELETE FROM schema_migrations');
+
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const columns = await legacyDb.all<{ name: string }>('PRAGMA table_info(users)');
+    const names = new Set(columns.map((column) => column.name));
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      assert.ok(names.has(column), `legacy users table should contain ${column}`);
+    }
+    const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
+    assert.equal(Number(total?.count), 11);
+  } finally {
+    await db.close();
+  }
+});
