@@ -1758,6 +1758,7 @@ function AdminOperationsPanels({
             </div>
           ))}
         </div>
+        </div>
       </div>
     );
   }
