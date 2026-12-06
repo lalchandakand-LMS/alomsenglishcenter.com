@@ -208,6 +208,17 @@ test('2. Student self-registration enforces student role and rejects privileged 
   assert.equal(updatesDenied.status, 403);
 });
 
+test('2a1. Auth endpoints reject non-string email and OTP fields safely', async () => {
+  const invalidRegister = await apiJsonRaw('/api/auth/register', {
+    method: 'POST', body: { email: 12345, password: 'SecureOtpPass!2026', displayName: 'Invalid Email Type' },
+  });
+  assert.equal(invalidRegister.status, 400);
+  const invalidVerify = await apiJsonRaw('/api/auth/verify-email', {
+    method: 'POST', body: { email: 12345, code: 123456 },
+  });
+  assert.equal(invalidVerify.status, 400);
+});
+
 test('2b. Email OTP is required, expires, locks after five failures, and resend replaces the old code', async () => {
   const email = 'otp.security@example.com';
   const registered = await apiJsonRaw<{ verificationRequired: boolean; email: string; token?: string }>('/api/auth/register', {
@@ -226,9 +237,10 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(Number(pending?.email_verified), 0);
 
   const firstCode = latestVerificationCode;
+  const wrongCode = firstCode === '000000' ? '000001' : '000000';
   for (let i = 0; i < 5; i += 1) {
     const wrong = await apiJsonRaw('/api/auth/verify-email', {
-      method: 'POST', body: { email, code: '000000' },
+      method: 'POST', body: { email, code: wrongCode },
     });
     assert.equal(wrong.status, 400);
   }
