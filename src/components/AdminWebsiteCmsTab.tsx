@@ -271,6 +271,7 @@ export function AdminWebsiteCmsTab({
   };
 
   const removeSlide = (id: string) => {
+    if (!window.confirm('Delete this homepage slide? Remember to save the carousel after making changes.')) return;
     setDraft((prev) => ({
       ...prev,
       heroSliders: (prev.heroSliders || [])
@@ -736,7 +737,7 @@ export function AdminWebsiteCmsTab({
               <button type="button" disabled={index === (draft.customHomepageSections || []).length - 1} aria-label="Move section down" onClick={() => setDraft(prev => { const items = [...(prev.customHomepageSections || [])].sort((a,b) => a.order - b.order); [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, customHomepageSections: items.map((item, order) => ({ ...item, order })) }; })} className="p-2 rounded-lg disabled:opacity-30 hover:bg-slate-500/10"><ArrowDown className="w-4 h-4" /></button>
               <div className="flex items-center gap-3">
               <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={section.active} onChange={e => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).map(item => item.id === section.id ? { ...item, active: e.target.checked } : item) }))} /> Visible</label>
-              <button type="button" aria-label="Delete custom section" onClick={() => setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) }))} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" aria-label="Delete custom section" onClick={() => { if (!window.confirm(`Delete custom section "${section.titleEn || section.titleBn}"?`)) return; setDraft(prev => ({ ...prev, customHomepageSections: (prev.customHomepageSections || []).filter(item => item.id !== section.id) })); }} className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
               </div>
             </div>
             </div>
@@ -838,10 +839,14 @@ export function AdminWebsiteCmsTab({
           const id = `sunrise-${Date.now()}`;
           setDraft((prev) => ({ ...prev, sunriseScenes: [...(prev.sunriseScenes || []), { ...scene, id, name: `${scene.name} Copy` }], activeSunriseSceneId: id }));
         };
-        const deleteScene = (id: string) => setDraft((prev) => {
-          const next = (prev.sunriseScenes || []).filter((scene) => scene.id !== id);
+        const deleteScene = (id: string) => {
+          const scene = (draft.sunriseScenes || []).find((item) => item.id === id);
+          if (!window.confirm(`Delete sunrise scene "${scene?.name || id}"?`)) return;
+          setDraft((prev) => {
+          const next = (prev.sunriseScenes || []).filter((item) => item.id !== id);
           return { ...prev, sunriseScenes: next, activeSunriseSceneId: next[0]?.id || '' };
-        });
+          });
+        };
         const field = (label: string, value: number, min: number, max: number, onChange: (value: number) => void, suffix = '') => (
           <label className={`block text-xs space-y-1 ${mutedText}`}>
             <span className="flex justify-between gap-2"><span>{label}</span><strong className="text-orange-400">{value}{suffix}</strong></span>
@@ -1303,7 +1308,7 @@ export function AdminWebsiteCmsTab({
                               <button type="button" aria-label="Move layer down" disabled={layerIndex === (slide.elements || []).length-1 || layer.locked} onClick={() => { const next=[...(slide.elements || [])]; [next[layerIndex+1],next[layerIndex]]=[next[layerIndex],next[layerIndex+1]]; updateSlide(slide.id,{elements:next}); }} className="text-xs px-2 py-1 rounded border border-white/10 disabled:opacity-30">↓</button>
                               <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,visible:!item.visible}:item)})} className="text-xs px-2 py-1 rounded border border-white/10">{layer.visible ? 'Hide' : 'Show'}</button>
                               <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,locked:!item.locked}:item)})} className="text-xs px-2 py-1 rounded border border-white/10">{layer.locked ? 'Unlock' : 'Lock'}</button>
-                              <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).filter(item=>item.id!==layer.id)})} className="text-xs px-2 py-1 rounded border border-rose-500/30 text-rose-300">Delete</button>
+                              <button type="button" onClick={() => { if (!window.confirm(`Delete this ${layer.type} layer?`)) return; updateSlide(slide.id,{elements:(slide.elements || []).filter(item=>item.id!==layer.id)}); }} className="text-xs px-2 py-1 rounded border border-rose-500/30 text-rose-300">Delete</button>
                             </div>
                             <div className="grid grid-cols-2 gap-2 text-[10px]">
                               <label className="space-y-1 col-span-2">Text (EN)<input disabled={layer.locked} value={layer.textEn || ''} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,textEn:e.target.value}:item)})} className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>
@@ -1757,12 +1762,13 @@ export function AdminWebsiteCmsTab({
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (!window.confirm(`Remove campus branch "${c.nameEn}" from website settings?`)) return;
                           setDraft({
                             ...draft,
                             campuses: (draft.campuses || []).filter((item) => item.id !== c.id),
-                          })
-                        }
+                          });
+                        }}
                         className="text-rose-400 hover:underline cursor-pointer"
                       >
                         Remove
@@ -1867,12 +1873,13 @@ export function AdminWebsiteCmsTab({
                     />
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (!window.confirm(`Delete notice "${n.titleEn || n.titleBn}"?`)) return;
                         setDraft({
                           ...draft,
                           notices: (draft.notices || []).filter((x) => x.id !== n.id),
-                        })
-                      }
+                        });
+                      }}
                       className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2027,12 +2034,13 @@ export function AdminWebsiteCmsTab({
                       </label>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (!window.confirm(`Remove faculty profile "${t.name}"?`)) return;
                           setDraft({
                             ...draft,
                             teachers: (draft.teachers || []).filter((x) => x.id !== t.id),
-                          })
-                        }
+                          });
+                        }}
                         className="text-rose-400 hover:underline cursor-pointer"
                       >
                         Remove
