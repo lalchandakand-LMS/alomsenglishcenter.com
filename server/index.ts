@@ -52,7 +52,7 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
     '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
     '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
     '<meta name="twitter:image" content="' + escapeHtml(input.imageUrl) + '">',
-    '<script type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
+    '<script id="aec-page-seo-schema" type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
   ].join('');
   const patterns = [
     /<meta\s+name=["']description["'][^>]*>/gi,
