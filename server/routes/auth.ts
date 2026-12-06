@@ -225,6 +225,14 @@ authRouter.post('/login', async (req, res) => {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
+    // Legacy accounts were created with email_verified=1; only pending new accounts are blocked.
+    if (Number(row.email_verified ?? 1) !== 1) {
+      res.status(403).json({
+        error: 'Please verify your email address before signing in.',
+        verificationRequired: true,
+      });
+      return;
+    }
 
     resetRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
