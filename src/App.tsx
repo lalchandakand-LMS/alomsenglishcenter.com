@@ -47,6 +47,17 @@ import { StudyCoachWidget } from './components/StudyCoachWidget';
 import { SeoPixelManager } from './components/SeoPixelManager';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
+const SEO_SITE_URL = 'https://alomsenglishcenter.com';
+function seoSlug(value: string): string {
+  return value.normalize('NFKD').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+const SEO_PROGRAM_PATHS: Partial<Record<AppView, string>> = {
+  'landing-class': '/programs/class-5-8', 'landing-ssc': '/programs/ssc',
+  'landing-hsc': '/programs/hsc', 'landing-english': '/programs/english',
+  'landing-skills': '/programs/skills', 'landing-free': '/free-lessons',
+  'landing-store': '/store',
+};
 
 export default function App() {
   const initialRoute = useMemo(
@@ -79,8 +90,11 @@ export default function App() {
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get('category') || 'all'; }
-    catch { return 'all'; }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pathMatch = /^\/courses\/([a-z0-9-]+)\/?$/i.exec(window.location.pathname);
+      return pathMatch?.[1] || params.get('category') || 'all';
+    } catch { return 'all'; }
   });
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
   const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
@@ -294,11 +308,17 @@ export default function App() {
         nextUrl.searchParams.delete('admin');
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
       } else if (view === 'landing-teachers') {
-        nextUrl.searchParams.set('view', 'landing-teachers');
-        window.history.replaceState({ ...window.history.state, aecView: view }, '', nextUrl);
-      } else if (view === 'home' && ['admin', 'landing-teachers', 'landing-category'].includes(nextUrl.searchParams.get('view') || '')) {
-        nextUrl.searchParams.delete('view');
-        window.history.replaceState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
+        nextUrl.search = '';
+        nextUrl.pathname = '/teachers';
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (SEO_PROGRAM_PATHS[view]) {
+        nextUrl.search = '';
+        nextUrl.pathname = SEO_PROGRAM_PATHS[view]!;
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (view === 'home') {
+        nextUrl.search = '';
+        nextUrl.pathname = '/';
+        window.history.pushState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
       }
     }
     setActiveView(view);
@@ -310,8 +330,8 @@ export default function App() {
     setLandingCategorySlug(safeSlug);
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
-      nextUrl.searchParams.set('view', 'landing-category');
-      nextUrl.searchParams.set('category', safeSlug);
+      nextUrl.search = '';
+      nextUrl.pathname = safeSlug === 'all' ? '/courses' : '/courses/' + seoSlug(safeSlug);
       window.history.pushState({ ...window.history.state, aecView: 'landing-category' }, '', nextUrl);
     }
     setActiveView('landing-category');
@@ -453,6 +473,84 @@ export default function App() {
       }
     }
   }, [activeView, installerState.checked, authChecked, user]);
+
+
+  useEffect(() => {
+    const publicView = !['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning', 'classroom', 'live-classes', 'verify-cert'].includes(activeView);
+    const brand = siteSettings.brandName || "Alom's English Center";
+    const category = (siteSettings.categories || []).find((item) => item.slug === landingCategorySlug || seoSlug(item.slug) === landingCategorySlug);
+    const course = activeView === 'course-detail' ? selectedCourse || courses.find((item) => item.id === initialRoute.courseId) : null;
+    const titles: Partial<Record<AppView, string>> = {
+      'landing-class': 'Class 5–8 English Programs', 'landing-ssc': 'SSC English Preparation',
+      'landing-hsc': 'HSC English Preparation', 'landing-english': 'English Learning Programs',
+      'landing-skills': 'Admission & Job Preparation', 'landing-free': 'Free English Lessons',
+      'landing-store': 'English Books & Study Store', 'landing-teachers': 'Our English Teachers',
+    };
+    const title = course ? course.title + ' Course' : activeView === 'landing-category'
+      ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
+      : titles[activeView] || brand;
+    const description = course
+      ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
+      : activeView === 'landing-category'
+        ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
+        : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
+    const canonicalPath = activeView === 'landing-category'
+      ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
+      : activeView === 'landing-teachers' ? '/teachers'
+        : SEO_PROGRAM_PATHS[activeView] || (course ? '/course/' + course.id : '/');
+    document.title = title + ' | ' + brand;
+    const setMeta = (name: string, content: string) => {
+      let el = document.head.querySelector('meta[name="' + name + '"]') as HTMLMetaElement | null;
+      if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el); }
+      el.content = content;
+    };
+    const setProperty = (property: string, content: string) => {
+      let el = document.head.querySelector('meta[property="' + property + '"]') as HTMLMetaElement | null;
+      if (!el) { el = document.createElement('meta'); el.setAttribute('property', property); document.head.appendChild(el); }
+      el.content = content;
+    };
+    setMeta('description', description);
+    setMeta('robots', publicView ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
+    setProperty('og:title', document.title);
+    setProperty('og:description', description);
+    setProperty('og:type', course ? 'article' : 'website');
+    let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
+    canonical.href = SEO_SITE_URL + canonicalPath;
+    let pageSchema = document.getElementById('aec-page-schema') as HTMLScriptElement | null;
+    if (!pageSchema) {
+      pageSchema = document.createElement('script');
+      pageSchema.id = 'aec-page-schema';
+      pageSchema.type = 'application/ld+json';
+      document.head.appendChild(pageSchema);
+    }
+    const structuredData = course ? {
+      '@context': 'https://schema.org',
+      '@type': 'Course',
+      name: course.title,
+      description: course.subtitle || course.title,
+      provider: { '@type': 'EducationalOrganization', name: brand, url: SEO_SITE_URL },
+      url: SEO_SITE_URL + canonicalPath,
+      offers: { '@type': 'Offer', price: Math.max(0, course.priceBdt || 0), priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
+    } : {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SEO_SITE_URL + '/' },
+        ...(activeView === 'landing-category' ? [
+          { '@type': 'ListItem', position: 2, name: 'Courses', item: SEO_SITE_URL + '/courses' },
+          { '@type': 'ListItem', position: 3, name: category?.nameEn || 'Courses', item: SEO_SITE_URL + canonicalPath },
+        ] : [
+          { '@type': 'ListItem', position: 2, name: title, item: SEO_SITE_URL + canonicalPath },
+        ]),
+      ],
+    };
+    pageSchema.textContent = JSON.stringify(structuredData);
+
+    if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
+      window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
+    }
+  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse
