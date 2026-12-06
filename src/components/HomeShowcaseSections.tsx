@@ -254,8 +254,8 @@ export function HomeShowcaseSections({
         /* AEC existing homepage visual refresh: preserve section order and live CMS data. */
         /* Shared Glass Surface language for every existing homepage module. */
         .aec-home-effects .aec-glass-panel {
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
         }
         .aec-home-effects .aec-gradient-heading {
           background: linear-gradient(90deg,#ef7c7c 0%,#f6bebf 50.5%,#ecd79f 100%);
@@ -268,8 +268,8 @@ export function HomeShowcaseSections({
           border: 1px solid rgba(255,255,255,.12);
           background-color: rgba(12,10,14,.90);
           background-image: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 52%,rgba(0,0,0,.18));
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 24px rgba(255,255,255,.08), 0 18px 52px rgba(0,0,0,.32);
         }
         /* Keep every homepage content surface dark, including legacy light utility classes. */
@@ -293,8 +293,8 @@ export function HomeShowcaseSections({
           border-color: rgba(255,255,255,.16);
           background-color: rgba(12,10,14,.90);
           background-image: linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 54%,rgba(0,0,0,.16));
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 20px rgba(255,255,255,.065), 0 12px 30px rgba(0,0,0,.28);
         }
         .aec-home-effects .aec-glass-card,
@@ -302,8 +302,8 @@ export function HomeShowcaseSections({
           position: relative;
           isolation: isolate;
           overflow: hidden;
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 24px rgba(255,255,255,.10), 0 12px 30px rgba(0,0,0,.28);
         }
         .aec-home-effects .aec-glass-sweep::after {
@@ -367,8 +367,8 @@ export function HomeShowcaseSections({
           border-radius: 28px;
           padding: 2rem;
           background: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 55%,rgba(0,0,0,.2)),rgba(12,10,14,.92);
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 24px rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.34);
         }
         .aec-home-effects[data-aec-motion="false"] .aec-glass-sweep::after { animation: none; opacity: 0; }
@@ -391,8 +391,8 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects section .rounded-3xl {
           border-radius: 30px;
-          -webkit-backdrop-filter: blur(8px) saturate(120%);
-          backdrop-filter: blur(8px) saturate(120%);
+          -webkit-backdrop-filter: blur(14.5px) saturate(120%);
+          backdrop-filter: blur(14.5px) saturate(120%);
           box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 60px rgba(0,0,0,.34);
         }
         .aec-home-effects section .rounded-2xl {
