@@ -232,6 +232,47 @@ export function resetRateLimit(key: string): void {
   attemptBuckets.delete(key);
 }
 
+/**
+ * Database-backed limiter used by registration and email OTP endpoints.
+ * Unlike the legacy in-memory login limiter, windows survive process restarts
+ * and are shared by all workers connected to the same MySQL/SQLite database.
+ */
+export async function checkPersistentRateLimit(
+  key: string,
+  maxAttempts: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const now = Date.now();
+  const db = getDb();
+  try {
+    const sql = db.client === 'mysql'
+      ? `INSERT INTO auth_rate_limits (rate_key, attempts, window_started_at, expires_at)
+         VALUES (?, 1, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           attempts = IF(window_started_at + ? <= ?, 1, attempts + 1),
+           expires_at = IF(window_started_at + ? <= ?, VALUES(expires_at), expires_at),
+           window_started_at = IF(window_started_at + ? <= ?, VALUES(window_started_at), window_started_at)`
+      : `INSERT INTO auth_rate_limits (rate_key, attempts, window_started_at, expires_at)
+         VALUES (?, 1, ?, ?)
+         ON CONFLICT(rate_key) DO UPDATE SET
+           attempts = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN 1 ELSE auth_rate_limits.attempts + 1 END,
+           expires_at = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN excluded.expires_at ELSE auth_rate_limits.expires_at END,
+           window_started_at = CASE WHEN auth_rate_limits.window_started_at + ? <= ? THEN excluded.window_started_at ELSE auth_rate_limits.window_started_at END`;
+    await db.run(sql, [key, now, now + windowMs, windowMs, now, windowMs, now, windowMs, now]);
+    const row = await db.get<{ attempts: number; expires_at: number }>(
+      'SELECT attempts, expires_at FROM auth_rate_limits WHERE rate_key = ?', [key]
+    );
+    // Opportunistic TTL cleanup prevents unbounded growth from one-off email/IP keys.
+    await db.run('DELETE FROM auth_rate_limits WHERE expires_at <= ? AND rate_key <> ?', [now, key]);
+    const attempts = Number(row?.attempts || 0);
+    const retryAfterSeconds = Math.max(1, Math.ceil((Number(row?.expires_at || now + windowMs) - now) / 1000));
+    return { allowed: attempts <= maxAttempts, retryAfterSeconds: attempts <= maxAttempts ? 0 : retryAfterSeconds };
+  } catch {
+    // Fail closed if the persistent limiter table is unavailable.
+    return { allowed: false, retryAfterSeconds: 60 };
+  }
+}
+
 // Stateless HMAC-SHA256 Admin PIN verification tokens (valid for 2 hours, bound to user uid, survives server restarts)
 export function issueAdminPinGrant(uid: string): string {
   const payload = Buffer.from(
