@@ -72,7 +72,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       if (catalogRow?.setting_json) {
         try {
           const catalogMeta = JSON.parse(String(catalogRow.setting_json)) as { catalogRevision?: string };
-          courseCatalogReady = catalogMeta.catalogRevision === 'real-channel-catalog-v1';
+          courseCatalogReady = catalogMeta.catalogRevision === 'real-channel-catalog-v2';
         } catch {
           courseCatalogReady = false;
         }
