@@ -395,6 +395,7 @@ export function AdminDashboardView({
       userAvatarUrl={user.avatarUrl}
       brandName={siteSettings.brandName}
       logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl}
+      glassSettings={cmsDraft.themeColors}
       lang={lang}
       navGroups={navGroups}
       activeTab={activeTab}
