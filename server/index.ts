@@ -327,21 +327,22 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             };
             html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, robots: pageSeo?.robots, schema });
           } else {
-            const settings = await getSiteSettings(db);
-            const brand = settings.brandName || "Alom's English Center";
             const requestedPath = req.path.replace(/\/+$/, '') || '/';
-            const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
-            const toPublicImageUrl = (value: string) => {
-              try {
-                const resolved = new URL(value, publicSiteUrl);
-                return resolved.protocol === 'https:' ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
-              } catch {
-                return publicSiteUrl + '/pwa-512x512.png';
-              }
-            };
-            const imageUrl = toPublicImageUrl(imageCandidate);
             const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
             const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
+            if (categoryMatch || courseMatch) {
+              const settings = await getSiteSettings(db);
+              const brand = settings.brandName || "Alom's English Center";
+              const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+              const toPublicImageUrl = (value: string) => {
+                try {
+                  const resolved = new URL(value, publicSiteUrl);
+                  return resolved.protocol === 'https:' ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
+                } catch {
+                  return publicSiteUrl + '/pwa-512x512.png';
+                }
+              };
+              const imageUrl = toPublicImageUrl(imageCandidate);
             if (categoryMatch) {
               const category = (settings.categories || []).find((item) =>
                 item.active && toSeoSlug(item.slug) === categoryMatch[1].toLowerCase()
@@ -432,6 +433,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
                 });
               }
+            }
             }
           }
           res.type('html').send(html);
