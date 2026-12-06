@@ -334,7 +334,7 @@ export function HomeShowcaseSections({
         .aec-home-effects[data-aec-motion="true"][data-aec-card-lift="true"] section .aec-magic-bento-card:hover {
           transform: translateY(-4px);
         }
-        .aec-home-effects[data-aec-motion="false"] .aec-magic-bento-card,
+        .aec-home-effects[data-aec-motion="false"] .aec-magic-bento-card { transition: none; }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-magic-bento-card { transition: none; }
           .aec-home-effects .aec-magic-bento-card:hover { transform: none !important; }
