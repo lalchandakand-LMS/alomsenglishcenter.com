@@ -287,6 +287,31 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(expired.status, 400);
 });
 
+test('2b1. Concurrent verification requests can consume a correct OTP only once', async () => {
+  const email = 'otp.concurrent@example.com';
+  const registered = await apiJsonRaw<{ verificationRequired: boolean }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Concurrent OTP', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  assert.equal(registered.data.verificationRequired, true);
+  const code = latestVerificationCode;
+
+  const results = await Promise.all([
+    apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', { method: 'POST', body: { email, code } }),
+    apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', { method: 'POST', body: { email, code } }),
+  ]);
+  assert.deepEqual(results.map((result) => result.status).sort((a, b) => a - b), [200, 400]);
+  assert.equal(results.filter((result) => result.data.verified === true).length, 1);
+
+  const user = await db.get<{ email_verified: number }>('SELECT email_verified FROM users WHERE email = ?', [email]);
+  assert.equal(Number(user?.email_verified), 1);
+  const remainingCode = await db.get<{ id: string }>(
+    'SELECT id FROM email_verification_codes WHERE email = ?', [email]
+  );
+  assert.equal(remainingCode, undefined, 'successful verification must consume the OTP');
+});
+
 test('2c. Registration throttles repeated attempts for the same email before account creation', async () => {
   const email = 'otp.throttle@example.com';
   const first = await apiJsonRaw('/api/auth/register', {
