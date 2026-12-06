@@ -13,7 +13,12 @@ test('Resend delivery aborts when the provider request exceeds its timeout', asy
       reject(signal.reason);
       return;
     }
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    // AbortSignal.timeout uses an unreferenced timer; keep this test alive until abort.
+    const keepAlive = setTimeout(() => reject(new Error('Test guard timer expired.')), 250);
+    signal.addEventListener('abort', () => {
+      clearTimeout(keepAlive);
+      reject(signal.reason);
+    }, { once: true });
   });
 
   setVerificationHttpForTests(fetcher, 20);
