@@ -461,7 +461,6 @@ export const apiClient = {
   getStudentOverview: () =>
     request<{
       enrollments: Enrollment[];
-      admissionApplications: AdmissionApplication[];
       bookedLiveClassIds: string[];
       certificates: Certificate[];
       transactions: PaymentTransaction[];
@@ -674,6 +673,7 @@ export const apiClient = {
       coupons: Coupon[];
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
+      admissionApplications: AdmissionApplication[];
       batches: CourseBatch[];
       attendance: AttendanceRecord[];
       logs: ActivityLog[];
