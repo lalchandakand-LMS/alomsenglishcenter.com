@@ -221,6 +221,65 @@ test('2a. Media uploads reject declared MIME types that do not match the image s
   uploadedFilenames.push(path.basename(validAvatar.data.url));
 });
 
+test('2b. Admin can edit media metadata and cannot delete an image still referenced by a course', async () => {
+  const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
+  const upload = await apiJson<{ url: string; asset: { name: string; folder: string } }>('/api/media/upload', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      folder: 'general',
+      filename: 'admin-media-audit.png',
+      dataUrl: `data:image/png;base64,${pngData}`,
+    },
+  });
+  assert.equal(upload.status, 201);
+  const filename = path.basename(upload.data.url);
+  const originalCourse = await db.get<{ id: string; thumbnail_url: string }>(
+    'SELECT id, thumbnail_url FROM courses LIMIT 1'
+  );
+  assert.ok(originalCourse, 'The integration seed must include a course');
+
+  try {
+    const studentEdit = await apiJson('/api/media/' + encodeURIComponent(filename), {
+      method: 'PATCH',
+      token: studentToken,
+      body: { name: 'Unauthorized edit', folder: 'courses' },
+    });
+    assert.equal(studentEdit.status, 403);
+
+    const edit = await apiJson<{ asset: { name: string; folder: string; url: string } }>(
+      '/api/media/' + encodeURIComponent(filename),
+      {
+        method: 'PATCH',
+        token: adminToken,
+        body: { name: 'Updated audit image', folder: 'courses' },
+      }
+    );
+    assert.equal(edit.status, 200);
+    assert.equal(edit.data.asset.name, 'Updated audit image');
+    assert.equal(edit.data.asset.folder, 'courses');
+    assert.equal(edit.data.asset.url, upload.data.url, 'Editing metadata must preserve the stored URL');
+
+    await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [upload.data.url, originalCourse.id]);
+    const blockedDelete = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename), {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(blockedDelete.status, 409);
+    assert.match(blockedDelete.data.error, /still used by website content/i);
+    assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'Referenced media file must remain on disk');
+  } finally {
+    await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [originalCourse.thumbnail_url, originalCourse.id]);
+  }
+
+  const deleted = await apiJson('/api/media/' + encodeURIComponent(filename), {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal(fs.existsSync(path.join(ENV.uploadDir, filename)), false);
+});
+
 test('3. Server-authoritative checkout rejects price/discount tampering and calculates ALOM20 accurately', async () => {
   const quoteRes = await apiJson<{
     quote: { originalPriceBdt: number; discountPercent: number; payableBdt: number };
