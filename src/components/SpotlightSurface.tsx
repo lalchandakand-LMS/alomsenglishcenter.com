@@ -9,6 +9,8 @@ interface SpotlightSurfaceProps {
   intensityAlpha?: number;
   enabled?: boolean;
   colorfulBorder?: boolean;
+  spotlightRadius?: number;
+  borderGlowAlpha?: string;
   'data-testid'?: string;
 }
 
@@ -20,6 +22,8 @@ export function SpotlightSurface({
   intensityAlpha = 0.24,
   enabled = true,
   colorfulBorder = true,
+  spotlightRadius = 360,
+  borderGlowAlpha = 'AA',
   'data-testid': testId,
 }: SpotlightSurfaceProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -58,7 +62,7 @@ export function SpotlightSurface({
           aria-hidden="true"
           style={{
             opacity: coords.active ? 1 : 0,
-            background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}${alphaHex}, transparent 70%)`,
+            background: `radial-gradient(${spotlightRadius}px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}${alphaHex}, transparent 70%)`,
           }}
           className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
         />
@@ -68,7 +72,7 @@ export function SpotlightSurface({
         <div
           aria-hidden="true"
           style={{
-            background: `radial-gradient(240px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}AA, transparent 70%)`,
+            background: `radial-gradient(${spotlightRadius}px circle at ${coords.x}px ${coords.y}px, ${spotlightColor}${borderGlowAlpha}, transparent 70%)`,
             WebkitMask:
               'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
             WebkitMaskComposite: 'xor',
