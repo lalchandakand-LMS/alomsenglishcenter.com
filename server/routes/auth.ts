@@ -167,7 +167,8 @@ authRouter.post('/verify-email', async (req, res) => {
 });
 
 authRouter.post('/resend-verification', async (req, res) => {
-  const email = String((req.body as { email?: string }).email || '').trim().toLowerCase();
+  const resendBody = (req.body || {}) as { email?: unknown };
+  const email = typeof resendBody.email === 'string' ? resendBody.email.trim().toLowerCase() : '';
   if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
@@ -210,9 +211,9 @@ authRouter.post('/resend-verification', async (req, res) => {
 
 authRouter.post('/login', async (req, res) => {
   try {
-    const body = req.body as { email?: string; password?: string };
-    const email = (body.email || '').trim().toLowerCase();
-    const password = body.password || '';
+    const body = (req.body || {}) as { email?: unknown; password?: unknown };
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });
