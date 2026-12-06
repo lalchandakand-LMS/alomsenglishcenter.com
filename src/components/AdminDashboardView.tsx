@@ -560,6 +560,12 @@ function AdminOperationsPanels({
     title: '',
     titleBn: '',
     subtitle: '',
+    description: '',
+    learningOutcomes: [] as string[],
+    requirements: [] as string[],
+    targetAudience: [] as string[],
+    seoTitle: '',
+    seoDescription: '',
     category: 'IELTS',
     level: 'Intermediate' as CourseLevel,
     instructorName: 'Zahangir Alom',
@@ -723,6 +729,12 @@ function AdminOperationsPanels({
         title: '',
         titleBn: '',
         subtitle: '',
+        description: '',
+        learningOutcomes: [],
+        requirements: [],
+        targetAudience: [],
+        seoTitle: '',
+        seoDescription: '',
         category: tab === 'store' ? 'Book Store' : 'IELTS',
         level: 'Intermediate',
         instructorName: 'Zahangir Alom',
@@ -1535,6 +1547,28 @@ function AdminOperationsPanels({
             </div>
           </div>
 
+          {tab !== 'store' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <label className="block font-semibold">Full Course Description
+              <textarea rows={5} value={courseForm.description} onChange={(event) => setCourseForm({ ...courseForm, description: event.target.value })} placeholder="Describe the course, teaching approach and included resources..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+            </label>
+            <div className="space-y-3">
+              <label className="block font-semibold">Learning Outcomes (one per line)
+                <textarea rows={3} value={courseForm.learningOutcomes.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, learningOutcomes: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="What students will be able to do..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+              <label className="block font-semibold">Requirements (one per line)
+                <textarea rows={3} value={courseForm.requirements.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, requirements: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="What students need before starting..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+              <label className="block font-semibold">Target Audience (one per line)
+                <textarea rows={3} value={courseForm.targetAudience.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, targetAudience: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="Who should take this course..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+            </div>
+            <label className="block font-semibold">SEO Title
+              <input maxLength={255} value={courseForm.seoTitle} onChange={(event) => setCourseForm({ ...courseForm, seoTitle: event.target.value })} placeholder="Search result title (defaults to course title)" className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+            </label>
+            <label className="block font-semibold">SEO Description (max 320 characters)
+              <textarea maxLength={320} rows={3} value={courseForm.seoDescription} onChange={(event) => setCourseForm({ ...courseForm, seoDescription: event.target.value })} placeholder="Search and social description..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+            </label>
+          </div>}
           <ImagePickerField
             label={tab === 'store' ? 'Book Cover Image' : 'Course Thumbnail'}
             value={courseForm.thumbnailUrl}
@@ -1600,6 +1634,12 @@ function AdminOperationsPanels({
                         title: c.title,
                         titleBn: c.titleBn || '',
                         subtitle: c.subtitle,
+                        description: c.description || '',
+                        learningOutcomes: c.learningOutcomes || [],
+                        requirements: c.requirements || [],
+                        targetAudience: c.targetAudience || [],
+                        seoTitle: c.seoTitle || '',
+                        seoDescription: c.seoDescription || '',
                         category: c.category,
                         level: c.level,
                         instructorName: c.instructorName,
