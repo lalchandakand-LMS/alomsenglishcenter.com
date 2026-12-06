@@ -258,6 +258,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       '007_reapply_real_channel_course_content.sql',
       '008_force_legacy_channel_course_content.sql',
       '009_stamp_real_channel_catalog_revision.sql',
+      '010_publish_verified_job_english_course.sql',
     ]);
 
     // Existing pre-ledger installations are baselined only when the complete known
@@ -434,8 +435,8 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       appliedSet.add(file);
     }
 
-    // The deployment health check relies on this marker. Stamp it only after all six
-    // verified courses and every expected lesson row are present.
+    // The deployment health check relies on this marker. Stamp it only after every
+    // verified catalog course and its expected lesson rows are present.
     const courseIds = REAL_CHANNEL_COURSE_CATALOG.map((course) => course.courseId);
     const lessonIds = REAL_CHANNEL_COURSE_CATALOG.flatMap((course) => course.lessons.map((lesson) => lesson.id));
     const courseRows = await db.get<{ total: number }>(
@@ -450,7 +451,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     if (Number(courseRows?.total || 0) === courseIds.length &&
         Number(lessonRows?.total || 0) === expectedLessonCount) {
       const marker = JSON.stringify({
-        catalogRevision: 'real-channel-catalog-v1',
+        catalogRevision: 'real-channel-catalog-v2',
         appliedBy: 'production-catalog-readiness-repair',
         verifiedAt: catalogNow,
         sourceChannels: ['@AlomsEnglishCenter', '@AlomsEnglishCenterbd'],
