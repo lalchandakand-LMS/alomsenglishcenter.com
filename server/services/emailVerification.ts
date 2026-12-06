@@ -14,7 +14,8 @@ export function setVerificationMailerForTests(mailer: VerificationMailer | null)
  * and 256-bit in production; it is never stored alongside the OTP digest.
  */
 export function hashVerificationCode(code: string): string {
-  return crypto.createHmac('sha256', ENV.sessionSecret).update(code, 'utf8').digest('hex');
+  const otpKey = crypto.createHmac('sha256', ENV.sessionSecret).update('aec-email-verification-otp-v1').digest();
+  return crypto.createHmac('sha256', otpKey).update(code, 'utf8').digest('hex');
 }
 
 export async function sendVerificationCode(email: string, code: string): Promise<void> {
