@@ -31,6 +31,7 @@ import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   ActivityLog,
+  AdmissionApplication,
   AppNotification,
   Assignment,
   AssignmentSubmission,
@@ -146,6 +147,7 @@ export function AdminDashboardView({
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
   const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -186,6 +188,7 @@ export function AdminDashboardView({
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
+      setAdmissionApplications(ov.admissionApplications || []);
       setBatches(ov.batches || []);
       setAttendance(ov.attendance);
       setLogs(ov.logs);
@@ -473,6 +476,7 @@ export function AdminDashboardView({
           onPaymentGatewaysChange={(paymentGateways) => setCmsDraft((prev) => ({ ...prev, paymentGateways }))}
           onSavePaymentSettings={() => handleSaveSettings(cmsDraft)}
           enrollments={enrollments}
+          admissionApplications={admissionApplications}
           batches={batches}
           logs={logs}
           branchManagers={branchManagers}
@@ -509,6 +513,7 @@ function AdminOperationsPanels({
   onPaymentGatewaysChange,
   onSavePaymentSettings,
   enrollments,
+  admissionApplications,
   batches,
   logs,
   branchManagers,
@@ -536,6 +541,7 @@ function AdminOperationsPanels({
   onPaymentGatewaysChange: (gateways: PaymentGatewayOption[]) => void;
   onSavePaymentSettings: () => Promise<void>;
   enrollments: Enrollment[];
+  admissionApplications: AdmissionApplication[];
   batches: CourseBatch[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
@@ -609,6 +615,12 @@ function AdminOperationsPanels({
   const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', batchId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
+  const [admissionDraft, setAdmissionDraft] = useState({
+    applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '',
+    photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '',
+    quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '',
+  });
+
 
   // Coupon Form
   const [couponCode, setCouponCode] = useState('');
@@ -1769,6 +1781,76 @@ function AdminOperationsPanels({
   if (tab === 'enrollments') {
     return (
       <div className="space-y-6 text-xs">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          try {
+            await apiClient.createAdmissionApplication(admissionDraft);
+            setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' });
+            onNotify('Admission application saved as Pending review.');
+            await onReload();
+          } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to save admission application.'); }
+        }} className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">New Admission Application</h3>
+          <p className={mutedText}>Record an application here. Approval links it to an existing Student account and the selected course enrollment.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {([
+              ['applicantName','Student full name'],['phone','Student phone'],['email','Student account email'],
+              ['schoolName','School / Institution'],['className','Class / Grade'],['rollNumber','Roll number'],
+              ['photoUrl','Student photo URL'],['guardianName','Guardian name'],['guardianPhone','Guardian phone'],
+              ['guardianRelation','Guardian relation'],['quota','Quota / Scholarship'],['address','Full address'],
+            ] as Array<[keyof typeof admissionDraft,string]>).map(([key,label]) => (
+              <input key={key} required={key === 'applicantName' || key === 'phone'} type={key === 'email' ? 'email' : 'text'}
+                value={admissionDraft[key]} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, [key]: event.target.value }))}
+                placeholder={label} aria-label={label} className={`h-9 px-3 rounded-lg border ${inputCls}`} />
+            ))}
+            <select value={admissionDraft.courseId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, courseId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Select course for admission</option>
+              {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            </select>
+            <select value={admissionDraft.branchId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, branchId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Online / No branch</option>
+              {campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}
+            </select>
+          </div>
+          <button type="submit" className="h-9 px-4 rounded-lg bg-orange-500 text-white font-bold">Save Application</button>
+        </form>
+        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Admission Applications ({admissionApplications.length})</h3>
+          {admissionApplications.length === 0 && <p className={mutedText}>No admission applications recorded yet.</p>}
+          {admissionApplications.map((application) => (
+            <div key={application.id} className={`rounded-xl border p-3 flex flex-wrap items-start justify-between gap-3 ${subPanelCls}`}>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-bold">{application.applicantName} · {application.phone}</p>
+                <p className={mutedText}>{application.email || 'No email'} · {application.schoolName || 'School not provided'} · Class {application.className || '—'} · Roll {application.rollNumber || '—'}</p>
+                <p className={mutedText}>Guardian: {application.guardianName || '—'} ({application.guardianPhone || '—'}) · Quota: {application.quota || '—'}</p>
+                <p className={mutedText}>Course: {courses.find((course) => course.id === application.courseId)?.title || 'Not selected'} · Status: <strong>{application.status}</strong></p>
+                {application.photoUrl && <a href={application.photoUrl} target="_blank" rel="noreferrer" className="text-sky-400 underline">View student photo</a>}
+                {application.reviewNote && <p className={mutedText}>Review note: {application.reviewNote}</p>}
+              </div>
+              {application.status === 'pending' && <div className="flex gap-2">
+                <button type="button" onClick={async () => {
+                  const userId = window.prompt('Enter existing Student UID or email to link this application. Leave blank to use the applicant email.', application.email || '');
+                  if (userId === null) return;
+                  const reviewNote = window.prompt('Optional approval note:', '') || '';
+                  try {
+                    await apiClient.reviewAdmissionApplication(application.id, { status: 'approved', userId: userId.trim() || application.email || '', reviewNote });
+                    onNotify('Application approved and linked to the existing course enrollment.');
+                    await onReload();
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to approve application.'); }
+                }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
+                <button type="button" onClick={async () => {
+                  if (!window.confirm('Reject this admission application?')) return;
+                  const reviewNote = window.prompt('Reason for rejection:', '') || '';
+                  try {
+                    await apiClient.reviewAdmissionApplication(application.id, { status: 'rejected', reviewNote });
+                    onNotify('Admission application rejected.');
+                    await onReload();
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject application.'); }
+                }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
+              </div>}
+            </div>
+          ))}
+        </div>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
