@@ -40,7 +40,7 @@ authRouter.post('/register', async (req, res) => {
   }
 
   // Throttle both network source and normalized email before any account write or mail send.
-  const ipLimit = checkRateLimit(`register-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
+  const ipLimit = checkRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
   const emailLimit = checkRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
   if (!ipLimit.allowed || !emailLimit.allowed) {
     const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
