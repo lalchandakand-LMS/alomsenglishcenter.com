@@ -27,7 +27,7 @@ test('existing course URLs and legacy query routes remain supported', () => {
 });
 
 test('SEO metadata injection replaces shell tags instead of creating duplicate canonical and social tags', () => {
-  const shell = '<html><head><title>App</title><meta name="description" content="Shell"><meta name="robots" content="index"><link rel="canonical" href="https://example.com/"><meta property="og:title" content="Shell"><meta name="twitter:card" content="summary"></head><body></body></html>';
+  const shell = '<html><head><title>App</title><meta name="description" content="Shell"><meta name="robots" content="index"><link rel="canonical" href="https://example.com/"><meta property="og:title" content="Shell"><meta name="twitter:card" content="summary"><script id="aec-schema-org" type="application/ld+json">{"@type":"EducationalOrganization"}</script></head><body></body></html>';
   const html = injectSeoMetadata(shell, {
     title: 'IELTS & Spoken English',
     description: 'Learn English safely & confidently.',
@@ -42,6 +42,9 @@ test('SEO metadata injection replaces shell tags instead of creating duplicate c
   assert.equal((html.match(/property="og:title"/g) || []).length, 1);
   assert.equal((html.match(/name="twitter:card"/g) || []).length, 1);
   assert.match(html, /"@type":"CollectionPage"/);
+  assert.ok(html.includes('id="aec-schema-org"'));
+  assert.ok(html.includes('"@type":"EducationalOrganization"'));
+  assert.ok(html.includes('id="aec-page-seo-schema"'));
 });
 
 test('SEO metadata injection supports noindex for unavailable course/category pages', () => {
