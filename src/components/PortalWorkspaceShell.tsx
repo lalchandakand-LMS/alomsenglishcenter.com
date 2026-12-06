@@ -209,7 +209,6 @@ export function PortalWorkspaceShell({
   const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
 
   const isSharedGlassWorkspace = true;
-  const isSharedGlassWorkspace = true;
   const shellBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
