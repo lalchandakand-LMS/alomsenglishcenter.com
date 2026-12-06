@@ -274,6 +274,12 @@ export async function checkPersistentRateLimit(
   }
 }
 
+/** Clear a database-backed attempt window after successful authentication. */
+export async function resetPersistentRateLimit(key: string): Promise<void> {
+  const storageKey = crypto.createHmac('sha256', ENV.sessionSecret).update(key).digest('hex');
+  await getDb().run('DELETE FROM auth_rate_limits WHERE rate_key = ?', [storageKey]);
+}
+
 // Stateless HMAC-SHA256 Admin PIN verification tokens (valid for 2 hours, bound to user uid, survives server restarts)
 export function issueAdminPinGrant(uid: string): string {
   const payload = Buffer.from(
