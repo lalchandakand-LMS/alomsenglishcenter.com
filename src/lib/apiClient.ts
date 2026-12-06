@@ -209,18 +209,21 @@ export const apiClient = {
 
   getMe: () => request<{ user: UserProfile }>('/api/auth/me').then((r) => r.user),
 
-  updateProfile: (patch: {
+  updateProfile: async (patch: {
     displayName?: string;
     phone?: string;
     avatarUrl?: string;
     branchId?: string;
     currentPassword?: string;
     newPassword?: string;
-  }) =>
-    request<{ user: UserProfile }>('/api/auth/profile', {
+  }) => {
+    const res = await request<{ user: UserProfile; token?: string }>('/api/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify(patch),
-    }).then((r) => r.user),
+    });
+    if (res.token) setStoredToken(res.token);
+    return res.user;
+  },
 
   // Public Catalog & Courses
   getBootstrap: () => request<BootstrapResponse>('/api/bootstrap'),
