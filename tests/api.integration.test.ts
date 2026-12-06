@@ -212,6 +212,11 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(registered.status, 201);
   assert.equal(registered.data.verificationRequired, true);
   assert.equal(registered.data.token, undefined, 'pending registration must not receive a session');
+  const pendingLogin = await apiJsonRaw<{ verificationRequired?: boolean }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(pendingLogin.status, 403);
+  assert.equal(pendingLogin.data.verificationRequired, true);
   const pending = await db.get<{ email_verified: number }>('SELECT email_verified FROM users WHERE email = ?', [email]);
   assert.equal(Number(pending?.email_verified), 0);
 
