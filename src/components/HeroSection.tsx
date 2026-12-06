@@ -322,9 +322,9 @@ export function HeroSection({
               data-testid="hero-promo-slider"
               data-animation={animationMode}
               data-image-fit={sliderImageFit}
-              className="relative mt-11"
+              className="relative left-1/2 mt-11 w-screen -translate-x-1/2 overflow-hidden bg-[#003746] py-8 sm:py-10"
             >
-              <div className="relative flex items-center justify-center gap-3 xl:gap-5">
+              <div className="relative mx-auto flex w-full max-w-[1510px] items-center justify-center gap-3 px-4 sm:gap-5 sm:px-6">
                 {carouselCfg.sidePreviewsEnabled !== false && previousSlide && (
                   <motion.button
                     key={`previous-${previousSlide.id}`}
@@ -335,9 +335,9 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-20 2xl:w-24 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden 2xl:flex w-[196px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/15 bg-[#07111A] shadow-[0_18px_48px_rgba(0,0,0,.45)] cursor-pointer"
                   >
-                    {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                    {isSafeImageSrc(previousSlide.imageUrl) && <img src={resolveCdnImageUrl(previousSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? previousSlide.titleBn : previousSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-cover" />}
                   </motion.button>
                 )}
 
@@ -346,7 +346,7 @@ export function HeroSection({
                   intensityAlpha={0.24}
                   enabled={spotlightEnabled}
                   colorfulBorder={colorfulBorderEnabled}
-                  className="w-full max-w-3xl min-w-0 flex-1 rounded-2xl sm:rounded-3xl border border-white/20 bg-[#07111A] overflow-hidden shadow-[0_20px_70px_rgba(0,0,0,0.85)] relative"
+                  className="relative w-full max-w-[1056px] min-w-0 flex-1 overflow-hidden rounded-[22px] sm:rounded-[26px] border border-white/20 bg-[#07111A] shadow-[0_24px_72px_rgba(0,0,0,.52)]"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -434,15 +434,15 @@ export function HeroSection({
                     animate={{ opacity: 0.72, x: 0 }}
                     whileHover={prefersReducedMotion ? undefined : { opacity: 1, scale: 1.025 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden xl:flex w-20 2xl:w-24 shrink-0 aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#07111A] shadow-xl cursor-pointer"
+                    className="hidden 2xl:flex w-[196px] shrink-0 aspect-[2/5] items-center justify-center overflow-hidden rounded-[22px] border border-white/15 bg-[#07111A] shadow-[0_18px_48px_rgba(0,0,0,.45)] cursor-pointer"
                   >
-                    {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-contain" />}
+                    {isSafeImageSrc(nextSlide.imageUrl) && <img src={resolveCdnImageUrl(nextSlide.imageUrl, cdnBaseUrl)} alt={lang === 'bn' ? nextSlide.titleBn : nextSlide.titleEn} referrerPolicy="no-referrer" className="w-full h-full object-cover" />}
                   </motion.button>
                 )}
               </div>
 
               {activeSliders.length > 1 && (carouselCfg.showArrows || carouselCfg.showDots) && (
-                <div className="mt-4 max-w-3xl mx-auto flex items-center justify-between px-2">
+                <div className="pointer-events-none absolute bottom-4 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-[1056px] -translate-x-1/2 items-center justify-between px-2 sm:bottom-5 sm:px-6">
                   {carouselCfg.showArrows ? (
                     <button
                       type="button"
@@ -452,7 +452,7 @@ export function HeroSection({
                           (prev) => (prev - 1 + activeSliders.length) % activeSliders.length
                         )
                       }
-                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                      className="pointer-events-auto w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 border border-white/45 text-white shadow-lg backdrop-blur-md inline-flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -461,7 +461,7 @@ export function HeroSection({
                   )}
 
                   {carouselCfg.showDots && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-2 backdrop-blur-md">
                       {activeSliders.map((sl, i) => (
                         <button
                           key={sl.id}
@@ -469,7 +469,7 @@ export function HeroSection({
                           aria-label={`Slide ${i + 1}`}
                           onClick={() => setSlideIdx(i)}
                           className={`h-2 rounded-full cursor-pointer ${
-                            i === slideIdx ? 'w-7 bg-white' : 'w-2 bg-white/35 hover:bg-white/60'
+                            i === slideIdx ? 'w-7 bg-white' : 'w-2 bg-white/45 hover:bg-white/80'
                           }`}
                         />
                       ))}
@@ -481,7 +481,7 @@ export function HeroSection({
                       type="button"
                       aria-label="Next slider"
                       onClick={() => setSlideIdx((prev) => (prev + 1) % activeSliders.length)}
-                      className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white inline-flex items-center justify-center cursor-pointer"
+                      className="pointer-events-auto w-10 h-10 rounded-full bg-white/15 hover:bg-white/30 border border-white/45 text-white shadow-lg backdrop-blur-md inline-flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
