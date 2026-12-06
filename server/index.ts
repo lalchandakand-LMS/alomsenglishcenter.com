@@ -232,7 +232,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         try {
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
-            '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–12 English Programs', description: 'Explore structured English learning programs for classes 5–12 at Alom’s English Center in Bangladesh.' },
+            '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
             '/programs/ssc': { key: 'landing-ssc', title: 'SSC English Preparation', description: 'Prepare for SSC English with structured lessons, practice, mock exams and expert guidance.' },
             '/programs/hsc': { key: 'landing-hsc', title: 'HSC English Preparation', description: 'Build HSC English skills with guided lessons, grammar practice and exam preparation.' },
             '/programs/english': { key: 'landing-english', title: 'English Learning Programs', description: 'Explore IELTS, Spoken English, Grammar and Academic English courses at Alom’s English Center.' },
