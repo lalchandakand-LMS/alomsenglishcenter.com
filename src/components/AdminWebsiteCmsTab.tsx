@@ -49,7 +49,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security';
+type CmsSubTab = 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -543,6 +543,7 @@ export function AdminWebsiteCmsTab({
           {(
             [
               { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
+              { id: 'footer_social', label: 'Footer & Social Links', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'sunrise', label: 'Sunrise Animation Builder', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -3008,6 +3009,63 @@ export function AdminWebsiteCmsTab({
           </div>
         </div>
       )}
+
+      {cmsTab === 'footer_social' && (
+        <div className="space-y-5" data-testid="admin-footer-social-settings">
+          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold">Website Footer & Social Media</h3>
+                <p className={`text-xs mt-1 ${mutedText}`}>Add official profile links, choose which icons appear, and publish them in the public website footer.</p>
+              </div>
+              <button type="button" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { id: `social-${Date.now()}`, platform: 'facebook', label: 'Facebook', url: '', active: true }] }))} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2">
+                <Plus className="w-4 h-4" /> Add Social Link
+              </button>
+            </div>
+            {(draft.socialLinks || []).length === 0 && <p className={`text-xs ${mutedText}`}>No social profiles added. Use “Add Social Link” to add your official pages.</p>}
+            <div className="space-y-3">
+              {(draft.socialLinks || []).map((link) => (
+                <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
+                  <label className="block text-xs font-semibold space-y-1">
+                    <span>Platform</span>
+                    <select value={link.platform} onChange={(e) => {
+                      const platform = e.target.value as NonNullable<SiteSettings['socialLinks']>[number]['platform'];
+                      const label = ({ facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', website: 'Website' } as const)[platform];
+                      setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, platform, label } : item) }));
+                    }} className={`w-full h-10 rounded-lg border px-2 ${inputCls}`}>
+                      <option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="whatsapp">WhatsApp</option><option value="linkedin">LinkedIn</option><option value="website">Website</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs font-semibold space-y-1">
+                    <span>Display Name</span>
+                    <input value={link.label} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, label: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="Facebook" />
+                  </label>
+                  <label className="block text-xs font-semibold space-y-1">
+                    <span>Profile URL</span>
+                    <input type="url" value={link.url} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, url: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="https://..." />
+                  </label>
+                  <label className="flex items-center justify-center gap-2 text-xs font-semibold h-10 px-2">
+                    <input type="checkbox" checked={link.active} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, active: e.target.checked } : item) }))} className="w-4 h-4 accent-emerald-500" /> Show
+                  </label>
+                  <button type="button" aria-label={`Remove ${link.label || 'social link'}`} title="Remove link" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).filter((item) => item.id !== link.id) }))} className="h-10 w-10 rounded-lg text-rose-400 hover:bg-rose-500/10 flex items-center justify-center">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}>
+              <p className="font-bold mb-1">Publishing</p>
+              <p className={mutedText}>Use “Publish All CMS Changes” above to save. Active links with a valid http/https address appear in the footer; hidden or empty links are not shown.</p>
+            </div>
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2">
+                <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer & Social Links'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
