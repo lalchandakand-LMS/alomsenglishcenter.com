@@ -35,7 +35,7 @@ test('SEO metadata injection replaces shell tags instead of creating duplicate c
     imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
     schema: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'IELTS' },
   });
-  assert.match(html, /<title>IELTS &amp; Spoken English<\\/title>/);
+  assert.ok(html.includes('<title>IELTS &amp; Spoken English</title>'));
   assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
   assert.equal((html.match(/name="description"/g) || []).length, 1);
   assert.equal((html.match(/name="robots"/g) || []).length, 1);
@@ -64,7 +64,7 @@ test('SEO metadata injection escapes schema script terminators and HTML attribut
     imageUrl: 'https://alomsenglishcenter.com/image.png',
     schema: { '@context': 'https://schema.org', name: '</script><script>alert(1)</script>' },
   });
-  assert.match(html, /Course &lt;script&gt;alert\(1\)&lt;\\/script&gt;/);
+  assert.ok(html.includes('Course &lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.match(html, /\\\\u003c\\/script>/);
-  assert.doesNotMatch(html, /<script>alert\(1\)<\\/script>/);
+  assert.ok(!html.includes('<script>alert(1)</script>'));
 });
