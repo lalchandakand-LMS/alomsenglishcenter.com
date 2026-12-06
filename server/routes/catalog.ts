@@ -8,6 +8,16 @@ import { calculateServerCheckout } from '../services/pricing.js';
 
 export const catalogRouter = Router();
 
+function parseStringArray(value: unknown): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function mapCourseRow(row: Record<string, unknown>): Course {
   let syllabus: LessonSummary[] = [];
   if (row.syllabus_json) {
@@ -23,6 +33,12 @@ export function mapCourseRow(row: Record<string, unknown>): Course {
     titleBn: row.title_bn ? String(row.title_bn) : '',
     subtitle: String(row.subtitle),
     subtitleBn: row.subtitle_bn ? String(row.subtitle_bn) : '',
+    description: row.description ? String(row.description) : '',
+    learningOutcomes: parseStringArray(row.learning_outcomes_json),
+    requirements: parseStringArray(row.requirements_json),
+    targetAudience: parseStringArray(row.target_audience_json),
+    seoTitle: row.seo_title ? String(row.seo_title) : '',
+    seoDescription: row.seo_description ? String(row.seo_description) : '',
     category: String(row.category),
     level: String(row.level) as Course['level'],
     instructorName: String(row.instructor_name),
