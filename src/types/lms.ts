@@ -669,6 +669,16 @@ export interface StorefrontSettings {
   showHeroBooks: boolean;
 }
 
+export type SocialPlatform = 'facebook' | 'youtube' | 'instagram' | 'tiktok' | 'whatsapp' | 'linkedin' | 'website';
+
+export interface SocialLinkItem {
+  id: string;
+  platform: SocialPlatform;
+  label: string;
+  url: string;
+  active: boolean;
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -676,6 +686,8 @@ export interface SiteSettings {
   hotline: string;
   supportEmail: string;
   logoUrl?: string;
+  /** Admin-managed public social profiles displayed in the website footer. */
+  socialLinks?: SocialLinkItem[];
   floatingEnrollBn?: string;
   floatingEnrollEn?: string;
   floatingEnrollActive?: boolean;
