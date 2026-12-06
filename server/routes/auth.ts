@@ -123,25 +123,41 @@ authRouter.post('/verify-email', async (req, res) => {
     if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= 5) {
       res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
     }
-    // Atomically consume one of the five allowed attempts so concurrent guesses
-    // cannot all pass the stale attempts check above.
-    const consumedAttempt = await db.run(
-      'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < 5',
-      [record.id]
-    );
-    if (consumedAttempt.changes !== 1) {
-      res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
-    }
-    const submittedHash = Buffer.from(hashVerificationCode(code), 'hex');
-    const savedHash = Buffer.from(record.code_hash, 'hex');
-    const matches = submittedHash.length === savedHash.length && crypto.timingSafeEqual(submittedHash, savedHash);
+
+    const submittedHash = hashVerificationCode(code);
+    const matches = crypto.timingSafeEqual(Buffer.from(submittedHash, 'hex'), Buffer.from(record.code_hash, 'hex'));
     if (!matches) {
-      res.status(400).json({ error: 'Incorrect verification code. Please try again.' }); return;
+      // A conditional update makes failed-attempt consumption safe under concurrent guesses.
+      const failedAttempt = await db.run(
+        'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND expires_at > ? AND attempts < 5',
+        [record.id, Date.now()]
+      );
+      res.status(400).json({
+        error: failedAttempt.changes === 1
+          ? 'Incorrect verification code. Please try again.'
+          : 'Verification code expired or locked. Request a new code.',
+      });
+      return;
     }
 
-    await db.transaction(async (tx) => {
-      await tx.run('UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0', [String(userRow.uid)]);
-      await tx.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [String(userRow.uid)]);
+    // Atomically consume the correct code before activating the account. Two
+    // concurrent requests may both read the digest, but only one conditional
+    // DELETE can succeed. SQLite and MySQL both report affected rows here.
+    const consumed = await db.run(
+      'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5',
+      [record.id, String(userRow.uid), submittedHash, Date.now()]
+    );
+    if (consumed.changes !== 1) {
+      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
+      return;
+    }
+
+    const activated = await db.transaction(async (tx) => {
+      const updated = await tx.run(
+        'UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0',
+        [String(userRow.uid)]
+      );
+      if (updated.changes !== 1) return false;
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [
@@ -153,7 +169,12 @@ authRouter.post('/verify-email', async (req, res) => {
           new Date().toISOString(),
         ]
       );
+      return true;
     });
+    if (!activated) {
+      res.status(409).json({ error: 'This email is already verified. Please sign in.' });
+      return;
+    }
     await resetPersistentRateLimit(`verify-email:${email}`);
     await resetPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`);
     const user = mapDbUserToProfile({ ...userRow, email_verified: 1 });
