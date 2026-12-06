@@ -55,5 +55,6 @@ Do not show a control as complete merely because a row can be activated/deactiva
 ## Current change in this branch
 - Added a shared translucent glass workspace layer to the existing portal shell.
 - Applied it to Admin, Teacher, Student, Guardian and Branch Manager workspaces without changing their routes, navigation data or business logic.
-- The visual layer respects mobile layout and reduced-motion settings.
-- This is a foundation only. Admin-editable glass-effect controls and the CRUD/security/operations work above remain follow-up implementation tasks.
+- Added saved Admin controls for portal glass transparency, blur strength, glow intensity, hover-motion intensity and desktop pointer-follow lighting; the same settings are passed into all five role workspaces.
+- The visual layer respects mobile/coarse-pointer behavior and reduced-motion settings.
+- This remains a visual foundation; the CRUD/security/operations work above still requires module-by-module completion and verification.
