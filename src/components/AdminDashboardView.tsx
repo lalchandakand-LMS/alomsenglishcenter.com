@@ -551,7 +551,18 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
+  const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
+  const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!assignmentCourseId) { setAssignmentLessons([]); return; }
+    apiClient.getCourseLessons(assignmentCourseId)
+      .then((result) => setAssignmentLessons(result.lessons))
+      .catch(() => setAssignmentLessons([]));
+  }, [assignmentCourseId]);
+  useEffect(() => {
+    if (editingAssignment?.courseId) setAssignmentCourseId(editingAssignment.courseId);
+  }, [editingAssignment?.courseId]);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
@@ -802,6 +813,7 @@ function AdminOperationsPanels({
           const data = new FormData(form);
           const payload = {
             courseId: String(data.get('courseId') || ''),
+            lessonId: String(data.get('lessonId') || '') || null,
             title: String(data.get('title') || '').trim(),
             instructions: String(data.get('instructions') || '').trim(),
             dueDate: String(data.get('dueDate') || '') || undefined,
@@ -825,9 +837,13 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
-          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ''} onChange={(event) => setAssignmentCourseId(event.target.value)} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="" disabled>Select course</option>
             {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <select name="lessonId" defaultValue={editingAssignment?.lessonId || ''} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="">Attach to whole course (optional)</option>
+            {assignmentLessons.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.moduleTitle || 'Module'} · {lesson.title}</option>)}
           </select>
           <input name="title" required minLength={3} maxLength={160} defaultValue={editingAssignment?.title || ""} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <textarea name="instructions" required minLength={5} rows={4} defaultValue={editingAssignment?.instructions || ""} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
