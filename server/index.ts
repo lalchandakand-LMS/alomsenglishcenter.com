@@ -7,7 +7,7 @@ import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser } from './middleware/auth.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
-import { catalogRouter } from './routes/catalog.js';
+import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { examsRouter } from './routes/exams.js';
 import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
@@ -106,6 +106,79 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   // API 404 handler (never leak HTML on unknown /api routes)
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  const publicSiteUrl = 'https://alomsenglishcenter.com';
+  const toSeoSlug = (value: string) => value.normalize('NFKD').toLowerCase()
+    .replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  app.get('/', (req, res, next) => {
+    const view = typeof req.query.view === 'string' ? req.query.view : '';
+    const category = typeof req.query.category === 'string' ? req.query.category : '';
+    const course = typeof req.query.course === 'string' ? req.query.course : '';
+    if (course && /^[a-zA-Z0-9_-]{2,128}$/.test(course)) {
+      res.redirect(301, '/course/' + encodeURIComponent(course));
+      return;
+    }
+    if (view === 'landing-category' || view === 'category') {
+      res.redirect(301, category && category.toLowerCase() !== 'all' ? '/courses/' + toSeoSlug(category) : '/courses');
+      return;
+    }
+    const legacyPublicRoutes: Record<string, string> = {
+      'landing-teachers': '/teachers', teachers: '/teachers',
+      'landing-class': '/programs/class-5-8', class: '/programs/class-5-8',
+      'landing-ssc': '/programs/ssc', ssc: '/programs/ssc',
+      'landing-hsc': '/programs/hsc', hsc: '/programs/hsc',
+      'landing-english': '/programs/english', english: '/programs/english',
+      'landing-skills': '/programs/skills', skills: '/programs/skills',
+      'landing-free': '/free-lessons', free: '/free-lessons',
+      'landing-store': '/store', store: '/store',
+    };
+    const destination = legacyPublicRoutes[view];
+    if (destination) {
+      res.redirect(301, destination);
+      return;
+    }
+    next();
+  });
+
+  app.get('/robots.txt', (_req, res) => {
+    const rules = [
+      'User-agent: *', 'Allow: /', 'Disallow: /admin',
+      'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
+      'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
+    ];
+    res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(rules.join('\n') + '\n');
+  });
+
+  app.get('/sitemap.xml', async (_req, res) => {
+    try {
+      const courses = await db.all<{ id: string }>(
+        'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY created_at DESC'
+      );
+      const settings = await getSiteSettings(db);
+      const paths = new Set<string>([
+        '/', '/courses', '/teachers', '/store', '/free-lessons',
+        '/programs/class-5-8', '/programs/ssc', '/programs/hsc',
+        '/programs/english', '/programs/skills',
+      ]);
+      for (const category of settings.categories || []) {
+        if (category.active) paths.add('/courses/' + toSeoSlug(category.slug));
+      }
+      for (const course of courses) {
+        if (course.id && /^[a-zA-Z0-9_-]{2,128}$/.test(course.id)) {
+          paths.add('/course/' + encodeURIComponent(course.id));
+        }
+      }
+      const xmlEscape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+      const urls = Array.from(paths).map((route) =>
+        '<url><loc>' + xmlEscape(publicSiteUrl + route) + '</loc></url>'
+      ).join('');
+      res.type('application/xml').set('Cache-Control', 'public, max-age=1800')
+        .send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>');
+    } catch {
+      res.status(500).type('text/plain').send('Unable to generate sitemap.');
+    }
   });
 
   if (options?.serveFrontend !== false) {
