@@ -210,6 +210,7 @@ export function PortalWorkspaceShell({
 
   const isAdminWorkspace = role === 'admin';
   const isSharedGlassWorkspace = true;
+  const isSharedGlassWorkspace = true;
   const shellBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
@@ -236,7 +237,7 @@ export function PortalWorkspaceShell({
   const heroBannerCls = isSharedGlassWorkspace
     ? (isDark ? 'border border-blue-300/25 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
-  const heroSubCls = isDark || isAdminWorkspace ? 'text-slate-200' : 'text-slate-600';
+  const heroSubCls = isDark || isSharedGlassWorkspace ? 'text-slate-200' : 'text-slate-600';
 
   const roleBadgeLabel =
     role === 'student'
@@ -290,13 +291,13 @@ export function PortalWorkspaceShell({
             <img
               src={safeLogo}
               alt={brandName}
-              className={`w-10 h-10 ${isAdminWorkspace ? 'rounded-xl border-cyan-200/50 shadow-[0_0_18px_rgba(56,189,248,0.28)]' : 'rounded-full border-amber-400/50'} object-cover border bg-white shrink-0`}
+              className={`w-10 h-10 ${isSharedGlassWorkspace ? 'rounded-xl border-cyan-200/50 shadow-[0_0_18px_rgba(56,189,248,0.28)]' : 'rounded-full border-amber-400/50'} object-cover border bg-white shrink-0`}
             />
             <div className="min-w-0">
               <p className="text-sm font-extrabold tracking-tight font-display leading-none truncate">
                 {brandName}
               </p>
-              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isAdminWorkspace ? 'bg-blue-400/20 text-cyan-200' : 'bg-orange-500/20 text-amber-400'}`}>
+              <span className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isSharedGlassWorkspace ? 'bg-blue-400/20 text-cyan-200' : 'bg-orange-500/20 text-amber-400'}`}>
                 {roleBadgeLabel}
               </span>
             </div>
@@ -313,7 +314,7 @@ export function PortalWorkspaceShell({
           <div className="space-y-4">
             {navGroups.map((group) => (
               <div key={group.groupLabel}>
-                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isAdminWorkspace ? 'text-blue-100/55' : mutedText}`}>
+                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isSharedGlassWorkspace ? 'text-blue-100/55' : mutedText}`}>
                   {group.groupLabel}
                 </p>
                 <nav aria-label={group.groupLabel} className="space-y-1">
@@ -329,8 +330,8 @@ export function PortalWorkspaceShell({
                         }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
                           active
-                            ? (isAdminWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
-                            : isAdminWorkspace
+                            ? (isSharedGlassWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
+                            : isSharedGlassWorkspace
                               ? 'text-blue-50/85 hover:bg-white/10 hover:text-white'
                               : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                         }`}
@@ -368,7 +369,7 @@ export function PortalWorkspaceShell({
         <div className="mt-6 space-y-3">
           <div
             className={`rounded-2xl p-4 text-center shadow-lg border ${
-              isAdminWorkspace
+              isSharedGlassWorkspace
                 ? 'bg-gradient-to-br from-[#132B79] via-[#10215F] to-[#080F3B] border-blue-300/30 text-white'
                 : isDark
                   ? 'bg-gradient-to-br from-[#0F2557] via-[#0B173D] to-[#080E26] border-sky-400/25 text-white'
@@ -377,19 +378,19 @@ export function PortalWorkspaceShell({
           >
             <div
               className={`w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2 border ${
-                isAdminWorkspace ? 'bg-blue-400/20 border-cyan-200/35' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
+                isSharedGlassWorkspace ? 'bg-blue-400/20 border-cyan-200/35' : isDark ? 'bg-sky-500/20 border-sky-400/30' : 'bg-sky-100 border-sky-200'
               }`}
             >
-              <GraduationCap className={`w-5 h-5 ${isAdminWorkspace ? 'text-cyan-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
+              <GraduationCap className={`w-5 h-5 ${isSharedGlassWorkspace ? 'text-cyan-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
             </div>
             <p className="text-xs font-extrabold">{roleTitle}</p>
-            <p className={`text-[11px] mb-3 truncate ${isDark || isAdminWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
+            <p className={`text-[11px] mb-3 truncate ${isDark || isSharedGlassWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
               {roleSubtitle}
             </p>
             <button
               type="button"
               onClick={onVisitWebsite}
-              className={`w-full py-2 px-3 rounded-xl ${isAdminWorkspace ? 'bg-gradient-to-r from-[#27C5FF] to-[#315EFF] text-white shadow-lg shadow-blue-950/30' : 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'} hover:opacity-95 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer`}
+              className={`w-full py-2 px-3 rounded-xl ${isSharedGlassWorkspace ? 'bg-gradient-to-r from-[#27C5FF] to-[#315EFF] text-white shadow-lg shadow-blue-950/30' : 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'} hover:opacity-95 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer`}
             >
               <span>{lang === 'bn' ? 'ওয়েবসাইট দেখুন' : 'Visit Website'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -412,7 +413,7 @@ export function PortalWorkspaceShell({
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen(true)}
             className={`shrink-0 p-2 rounded-xl border lg:hidden ${
-              isAdminWorkspace
+              isSharedGlassWorkspace
                 ? isDark ? 'border-orange-300/20 bg-[#302014] text-orange-100' : 'border-orange-200 bg-orange-50 text-orange-800'
                 : isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'
             }`}
@@ -429,7 +430,7 @@ export function PortalWorkspaceShell({
                 lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
               }
               className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
-                isAdminWorkspace
+                isSharedGlassWorkspace
                   ? isDark
                     ? 'bg-[#2B1B11] border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
                     : 'bg-orange-50 border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
@@ -451,8 +452,8 @@ export function PortalWorkspaceShell({
               data-testid="portal-safe-update-btn"
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                 updateStatus === 'update-available'
-                  ? (isAdminWorkspace ? 'bg-orange-600 border-orange-500 text-white' : 'bg-emerald-600 border-emerald-500 text-white')
-                  : isAdminWorkspace
+                  ? (isSharedGlassWorkspace ? 'bg-orange-600 border-orange-500 text-white' : 'bg-emerald-600 border-emerald-500 text-white')
+                  : isSharedGlassWorkspace
                     ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
                     : isDark
                       ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
@@ -486,7 +487,7 @@ export function PortalWorkspaceShell({
               onClick={toggleTheme}
               aria-label="Toggle Dark or Light Mode"
               className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
-                isAdminWorkspace
+                isSharedGlassWorkspace
                   ? isDark
                     ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
                     : 'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
@@ -508,7 +509,7 @@ export function PortalWorkspaceShell({
               onClick={toggleFullscreen}
               aria-label="Toggle Fullscreen"
               className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${
-                isAdminWorkspace
+                isSharedGlassWorkspace
                   ? isDark
                     ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
                     : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
@@ -527,7 +528,7 @@ export function PortalWorkspaceShell({
                 onClick={() => setNotifOpen((p) => !p)}
                 aria-label="Notifications"
                 className={`relative p-2 rounded-xl border cursor-pointer ${
-                  isAdminWorkspace
+                  isSharedGlassWorkspace
                     ? isDark
                       ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
                       : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
@@ -561,7 +562,7 @@ export function PortalWorkspaceShell({
                         type="button"
                         data-testid="portal-mark-all-seen"
                         onClick={onMarkAllNotificationsSeen}
-                        className={`text-[11px] font-bold ${isAdminWorkspace ? 'text-orange-400' : 'text-emerald-400'} hover:underline inline-flex items-center gap-1 cursor-pointer`}
+                        className={`text-[11px] font-bold ${isSharedGlassWorkspace ? 'text-orange-400' : 'text-emerald-400'} hover:underline inline-flex items-center gap-1 cursor-pointer`}
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
                         <span>{lang === 'bn' ? 'সব পঠিত' : 'Mark all seen'}</span>
@@ -591,7 +592,7 @@ export function PortalWorkspaceShell({
                             className={`w-full text-left p-2.5 rounded-xl text-[11px] border cursor-pointer ${
                               isSeen
                                 ? `${subPanelCls} opacity-65`
-                                : isAdminWorkspace
+                                : isSharedGlassWorkspace
                                   ? isDark
                                     ? 'bg-orange-500/10 border-orange-400/35'
                                     : 'bg-orange-50 border-orange-200'
@@ -603,7 +604,7 @@ export function PortalWorkspaceShell({
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold truncate">{n.title}</span>
                               {!isSeen && (
-                                <span className={`w-2 h-2 rounded-full shrink-0 ${isAdminWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}`} />
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isSharedGlassWorkspace ? 'bg-orange-400' : 'bg-emerald-400'}`} />
                               )}
                             </div>
                             <p className={`mt-0.5 line-clamp-2 ${mutedText}`}>{n.message}</p>
