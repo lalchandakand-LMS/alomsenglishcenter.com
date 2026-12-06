@@ -3024,7 +3024,7 @@ export function AdminWebsiteCmsTab({
             </div>
             {(draft.socialLinks || []).length === 0 && <p className={`text-xs ${mutedText}`}>No social profiles added. Use “Add Social Link” to add your official pages.</p>}
             <div className="space-y-3">
-              {(draft.socialLinks || []).map((link) => (
+              {(draft.socialLinks || []).map((link, index) => (
                 <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
                   <label className="block text-xs font-semibold space-y-1">
                     <span>Platform</span>
