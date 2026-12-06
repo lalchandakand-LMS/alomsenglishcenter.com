@@ -644,6 +644,12 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  updateMedia: (filename: string, payload: { name: string; folder: string }) =>
+    request<{ asset: MediaAssetItem }>(`/api/media/${encodeURIComponent(filename)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
   deleteMedia: (filename: string) =>
     request<{ deleted: string }>(`/api/media/${encodeURIComponent(filename)}`, {
       method: 'DELETE',
