@@ -22,6 +22,8 @@ import type {
   CampusItem,
   CarouselAnimationType,
   HeroSliderItem,
+  HeroSlideElement,
+  HeroSlideElementType,
   LandingPageSeo,
   NavigationMenuItem,
   AppView,
@@ -1278,6 +1280,52 @@ export function AdminWebsiteCmsTab({
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div className={`rounded-xl border border-orange-400/25 p-4 space-y-4 ${subPanelCls}`} data-testid={`slide-layer-builder-${slide.id}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h4 className="font-extrabold text-sm">Visual Layer Builder</h4><p className={`text-[11px] ${mutedText}`}>Add independently positioned content layers. Existing banner text remains unchanged until you add a layer.</p></div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['heading','text','image','button','shape'] as HeroSlideElementType[]).map((type) => (
+                        <button key={type} type="button" onClick={() => updateSlide(slide.id, { elements: [...(slide.elements || []), { id: `layer-${Date.now()}-${type}`, type, textBn: type === 'heading' ? 'নতুন শিরোনাম' : type === 'button' ? 'এখনই দেখুন' : 'নতুন লেখা', textEn: type === 'heading' ? 'New Heading' : type === 'button' ? 'Explore Now' : 'New text', x: 8, y: 12 + (slide.elements || []).length * 12, width: type === 'shape' ? 18 : 55, height: type === 'image' || type === 'shape' ? 18 : 12, fontSize: type === 'heading' ? 28 : 16, color: '#FFFFFF', backgroundColor: type === 'button' || type === 'shape' ? '#EA580C' : 'transparent', visible: true, locked: false }] })} className="rounded-lg border border-white/15 px-2.5 py-1.5 text-[10px] font-bold hover:bg-white/10">+ {type[0].toUpperCase()+type.slice(1)}</button>
+                      ))}
+                    </div>
+                  </div>
+                  {(slide.elements || []).length === 0 ? <p className={`rounded-lg border border-dashed p-4 text-xs ${mutedText}`}>No custom layers yet. Add Heading, Text, Image, Button or Shape. The existing slide content will continue to display.</p> : (
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+                      <div className="space-y-2">
+                        {(slide.elements || []).map((layer, layerIndex) => (
+                          <div key={layer.id} className="rounded-xl border border-white/10 p-3 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase text-orange-300 flex-1">{layerIndex + 1}. {layer.type}</span>
+                              <button type="button" aria-label="Move layer up" disabled={layerIndex === 0 || layer.locked} onClick={() => { const next=[...(slide.elements || [])]; [next[layerIndex-1],next[layerIndex]]=[next[layerIndex],next[layerIndex-1]]; updateSlide(slide.id,{elements:next}); }} className="text-xs px-2 py-1 rounded border border-white/10 disabled:opacity-30">↑</button>
+                              <button type="button" aria-label="Move layer down" disabled={layerIndex === (slide.elements || []).length-1 || layer.locked} onClick={() => { const next=[...(slide.elements || [])]; [next[layerIndex+1],next[layerIndex]]=[next[layerIndex],next[layerIndex+1]]; updateSlide(slide.id,{elements:next}); }} className="text-xs px-2 py-1 rounded border border-white/10 disabled:opacity-30">↓</button>
+                              <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,visible:!item.visible}:item)})} className="text-xs px-2 py-1 rounded border border-white/10">{layer.visible ? 'Hide' : 'Show'}</button>
+                              <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,locked:!item.locked}:item)})} className="text-xs px-2 py-1 rounded border border-white/10">{layer.locked ? 'Unlock' : 'Lock'}</button>
+                              <button type="button" onClick={() => updateSlide(slide.id,{elements:(slide.elements || []).filter(item=>item.id!==layer.id)})} className="text-xs px-2 py-1 rounded border border-rose-500/30 text-rose-300">Delete</button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              <label className="space-y-1 col-span-2">Text (EN)<input disabled={layer.locked} value={layer.textEn || ''} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,textEn:e.target.value}:item)})} className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>
+                              <label className="space-y-1 col-span-2">Text (বাংলা)<input disabled={layer.locked} value={layer.textBn || ''} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,textBn:e.target.value}:item)})} className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>
+                              {layer.type === 'image' && <label className="space-y-1 col-span-2">Image URL<input disabled={layer.locked} value={layer.imageUrl || ''} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,imageUrl:e.target.value}:item)})} placeholder="https://... or /uploads/..." className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>}
+                              {layer.type === 'button' && <label className="space-y-1 col-span-2">Button link<input disabled={layer.locked} value={layer.linkUrl || ''} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,linkUrl:e.target.value}:item)})} placeholder="/?view=landing-english" className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>}
+                              {(['x','y','width','height','fontSize'] as const).map(key=><label key={key} className="space-y-1">{key.toUpperCase()} {key==='fontSize'?'(px)':'(%)'}<input disabled={layer.locked} type="number" min={key==='fontSize'?8:0} max={key==='fontSize'?96:100} value={layer[key]} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,[key]:Number(e.target.value)}:item)})} className={`w-full h-8 px-2 rounded border ${inputCls}`}/></label>)}
+                              <label className="flex items-center justify-between gap-2">Text color<input disabled={layer.locked} type="color" value={layer.color} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,color:e.target.value}:item)})}/></label>
+                              <label className="flex items-center justify-between gap-2">Fill color<input disabled={layer.locked} type="color" value={layer.backgroundColor==='transparent'?'#000000':layer.backgroundColor} onChange={e=>updateSlide(slide.id,{elements:(slide.elements || []).map(item=>item.id===layer.id?{...item,backgroundColor:e.target.value}:item)})}/></label>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between"><span className="text-xs font-bold">Live canvas preview</span><span className="text-[10px] text-slate-400">16:9 · normalized positions</span></div>
+                        <div className="relative aspect-video overflow-hidden rounded-xl border border-white/15 bg-slate-950">
+                          {slide.imageUrl && <img src={slide.imageUrl} alt="" className="absolute inset-0 w-full h-full object-contain"/>}
+                          {(slide.elements || []).filter(layer=>layer.visible).map(layer=><div key={layer.id} style={{position:'absolute',left:`${layer.x}%`,top:`${layer.y}%`,width:`${layer.width}%`,height:`${layer.height}%`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:`clamp(8px, ${layer.fontSize/10}vw, ${layer.fontSize}px)`,fontWeight:layer.type==='heading'?800:600,color:layer.color,backgroundColor:layer.backgroundColor,borderRadius:layer.type==='button'?10:layer.type==='shape'?999:0,overflow:'hidden',textAlign:'center'}}>{layer.type==='image' && layer.imageUrl ? <img src={layer.imageUrl} alt="" className="w-full h-full object-contain"/> : (lang==='bn'?layer.textBn:layer.textEn)}</div>)}
+                        </div>
+                        <p className={`text-[10px] ${mutedText}`}>Layer positions are saved with the existing slide record. Hide, lock, reorder or delete each layer independently.</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className={`rounded-xl border border-white/10 p-4 space-y-3 ${subPanelCls}`}>
