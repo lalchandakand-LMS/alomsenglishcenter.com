@@ -561,14 +561,6 @@ function AdminOperationsPanels({
       .then((result) => setAssignmentLessons(result.lessons))
       .catch(() => setAssignmentLessons([]));
   }, [assignmentCourseId]);
-  useEffect(() => {
-    if (editingAssignment?.courseId) {
-      setAssignmentCourseId(editingAssignment.courseId);
-      setAssignmentLessonId(editingAssignment.lessonId || '');
-    } else {
-      setAssignmentLessonId('');
-    }
-  }, [editingAssignment?.courseId, editingAssignment?.lessonId]);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
@@ -621,6 +613,14 @@ function AdminOperationsPanels({
 
   // Payment Filter
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  useEffect(() => {
+    if (editingAssignment?.courseId) {
+      setAssignmentCourseId(editingAssignment.courseId);
+      setAssignmentLessonId(editingAssignment.lessonId || '');
+    } else {
+      setAssignmentLessonId('');
+    }
+  }, [editingAssignment?.courseId, editingAssignment?.lessonId]);
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
   const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
