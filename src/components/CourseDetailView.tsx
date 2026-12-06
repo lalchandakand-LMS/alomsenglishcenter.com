@@ -543,6 +543,14 @@ export function CourseDetailView({
               </div>
             </div>
 
+            {(course.description || course.learningOutcomes?.length || course.requirements?.length || course.targetAudience?.length) && <section className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-5">
+              {course.description && <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'কোর্স সম্পর্কে' : 'About this course'}</h2><p className="mt-2 text-sm text-slate-300 leading-7 whitespace-pre-line">{course.description}</p></div>}
+              {course.learningOutcomes?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'আপনি যা শিখবেন' : 'What you will learn'}</h3><ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">{course.learningOutcomes.map((item, index) => <li key={index} className="flex items-start gap-2 text-xs text-slate-300"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />{item}</li>)}</ul></div> : null}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {course.requirements?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'যা জানা প্রয়োজন' : 'Requirements'}</h3><ul className="mt-2 space-y-1.5">{course.requirements.map((item, index) => <li key={index} className="text-xs text-slate-300">• {item}</li>)}</ul></div> : null}
+                {course.targetAudience?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'কারা এই কোর্স করবেন' : 'Who this course is for'}</h3><ul className="mt-2 space-y-1.5">{course.targetAudience.map((item, index) => <li key={index} className="text-xs text-slate-300">• {item}</li>)}</ul></div> : null}
+              </div>
+            </section>}
             <div className="mt-6 space-y-6">
               {Object.entries(groupedModules).length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">
