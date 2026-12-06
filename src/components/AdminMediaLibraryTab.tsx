@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Copy, Image as ImageIcon, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { Check, Copy, Image as ImageIcon, Pencil, RefreshCw, Trash2, UploadCloud, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import type { MediaAssetItem } from '../types/lms';
 import { usePortalTheme } from './PortalWorkspaceShell';
@@ -17,6 +17,9 @@ export function AdminMediaLibraryTab() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editFolder, setEditFolder] = useState('general');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -77,6 +80,32 @@ export function AdminMediaLibraryTab() {
       setMessage('ছবিটি মুছে ফেলা হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ছবিটি মুছতে সমস্যা হয়েছে।');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const beginEdit = (asset: MediaAssetItem) => {
+    setEditingId(asset.id);
+    setEditName(asset.name);
+    setEditFolder(asset.folder);
+    setError('');
+    setMessage('');
+  };
+
+  const saveEdit = async (asset: MediaAssetItem) => {
+    const filename = asset.url.split('/').pop() || '';
+    if (!filename || !editName.trim() || !editFolder) return;
+    setBusyId(asset.id);
+    setError('');
+    setMessage('');
+    try {
+      const result = await apiClient.updateMedia(filename, { name: editName.trim(), folder: editFolder });
+      setAssets((current) => current.map((item) => item.id === asset.id ? result.asset : item));
+      setEditingId(null);
+      setMessage('ছবির নাম ও ফোল্ডার আপডেট হয়েছে। ছবির URL অপরিবর্তিত আছে।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ছবির তথ্য আপডেট করা যায়নি।');
     } finally {
       setBusyId(null);
     }
@@ -144,15 +173,33 @@ export function AdminMediaLibraryTab() {
                 <img src={asset.url} alt={asset.name} loading="lazy" className="h-full w-full object-contain" />
               </div>
               <div className="space-y-2 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0"><p className="truncate text-sm font-bold" title={asset.name}>{asset.name}</p><p className={`text-[11px] ${mutedText}`}>{asset.folder} · {new Date(asset.addedAtIso).toLocaleDateString()}</p></div>
-                  <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${softSurface} ${mutedText}`}>{asset.folder}</span>
-                </div>
-                <p className={`truncate rounded-md px-2 py-1.5 font-mono text-[10px] ${softSurface} ${mutedText}`} title={asset.url}>{asset.url}</p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => void copyUrl(asset.url)} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold hover:opacity-80 ${softBorder} ${mutedText}`}><Copy className="h-3.5 w-3.5" /> Copy URL</button>
-                  <button type="button" onClick={() => void remove(asset)} disabled={busyId === asset.id} aria-label={`Delete ${asset.name}`} className="inline-flex items-center justify-center rounded-lg border border-rose-300/40 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
-                </div>
+                {editingId === asset.id ? (
+                  <div className="space-y-2 rounded-lg border border-blue-400/30 p-2">
+                    <label className={`block text-[11px] font-bold ${mutedText}`}>ছবির নাম</label>
+                    <input value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={80} className={`h-9 w-full rounded-lg border px-2 text-sm ${inputCls}`} />
+                    <label className={`block text-[11px] font-bold ${mutedText}`}>ফোল্ডার</label>
+                    <select value={editFolder} onChange={(event) => setEditFolder(event.target.value)} className={`h-9 w-full rounded-lg border px-2 text-sm ${inputCls}`}>
+                      {folders.map((item) => <option key={item} value={item}>{item}</option>)}
+                    </select>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void saveEdit(asset)} disabled={busyId === asset.id || !editName.trim()} className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Check className="h-3.5 w-3.5" /> Save</button>
+                      <button type="button" onClick={() => setEditingId(null)} className={`inline-flex items-center justify-center gap-1 rounded-lg border px-3 py-2 text-xs font-bold ${softBorder} ${mutedText}`}><X className="h-3.5 w-3.5" /> Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0"><p className="truncate text-sm font-bold" title={asset.name}>{asset.name}</p><p className={`text-[11px] ${mutedText}`}>{asset.folder} · {new Date(asset.addedAtIso).toLocaleDateString()}</p></div>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${softSurface} ${mutedText}`}>{asset.folder}</span>
+                    </div>
+                    <p className={`truncate rounded-md px-2 py-1.5 font-mono text-[10px] ${softSurface} ${mutedText}`} title={asset.url}>{asset.url}</p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void copyUrl(asset.url)} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold hover:opacity-80 ${softBorder} ${mutedText}`}><Copy className="h-3.5 w-3.5" /> Copy URL</button>
+                      <button type="button" onClick={() => beginEdit(asset)} className={`inline-flex items-center justify-center rounded-lg border px-3 py-2 text-xs font-bold ${softBorder} ${mutedText}`} aria-label={`Edit ${asset.name}`}><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => void remove(asset)} disabled={busyId === asset.id} aria-label={`Delete ${asset.name}`} className="inline-flex items-center justify-center rounded-lg border border-rose-300/40 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </>
+                )}
               </div>
             </article>
           ))}
