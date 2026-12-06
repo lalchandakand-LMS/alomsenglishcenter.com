@@ -10,6 +10,13 @@ import {
   Building2,
   CheckCircle2,
   FileText,
+  Facebook,
+  Instagram,
+  Linkedin,
+  MessageCircle,
+  Music2,
+  Youtube,
+  Globe,
   GraduationCap,
   MapPin,
   PlayCircle,
@@ -59,6 +66,18 @@ interface HomeShowcaseSectionsProps {
   onOpenTrialModal?: () => void;
   onCloseTrialModal?: () => void;
   lang: AppLanguage;
+}
+
+function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number]['platform']) {
+  switch (platform) {
+    case 'facebook': return Facebook;
+    case 'instagram': return Instagram;
+    case 'youtube': return Youtube;
+    case 'tiktok': return Music2;
+    case 'whatsapp': return MessageCircle;
+    case 'linkedin': return Linkedin;
+    default: return Globe;
+  }
 }
 
 function getNoticeGradient(idx: number): string {
@@ -1199,6 +1218,19 @@ export function HomeShowcaseSections({
             </div>
           </div>
         </div>
+        {(settings.socialLinks || []).filter((link) => link.active && /^https?:\/\//i.test(link.url.trim())).length > 0 && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 flex flex-wrap items-center justify-center gap-3" data-testid="footer-social-links">
+            {(settings.socialLinks || []).filter((link) => link.active && /^https?:\/\//i.test(link.url.trim())).map((link) => {
+              const Icon = getSocialIcon(link.platform);
+              return (
+                <a key={link.id} href={link.url.trim()} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-slate-200 hover:text-white hover:border-cyan-300/50 hover:bg-cyan-400/10 transition-colors">
+                  <Icon className="w-4 h-4" aria-hidden="true" /><span>{link.label}</span>
+                </a>
+              );
+            })}
+          </div>
+        )}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
           {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
