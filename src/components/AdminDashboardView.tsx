@@ -1656,6 +1656,15 @@ function AdminOperationsPanels({
                   </button>
                   <button
                     type="button"
+                    disabled={!c.published || Boolean(c.trashed)}
+                    onClick={() => window.open(`/course/${encodeURIComponent(c.id)}`, '_blank', 'noopener,noreferrer')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={c.published ? 'Open the student-facing course page' : 'Publish this course to preview its public page'}
+                  >
+                    Student Preview
+                  </button>
+                  <button
+                    type="button"
                     onClick={async () => {
                       try {
                         await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
