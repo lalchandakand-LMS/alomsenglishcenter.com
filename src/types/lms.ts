@@ -201,6 +201,8 @@ export interface Assignment {
   id: string;
   courseId: string;
   courseTitle?: string;
+  lessonId?: string | null;
+  lessonTitle?: string;
   title: string;
   instructions: string;
   dueDate?: string;
