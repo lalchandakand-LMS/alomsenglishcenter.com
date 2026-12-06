@@ -30,7 +30,7 @@ authRouter.post('/register', async (req, res) => {
   const rawBranch = (body.branchId || '').trim();
   const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
 
-  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Please enter a valid email address.' }); return;
   }
   if (displayName.length < 2 || displayName.length > 100) {
@@ -101,7 +101,7 @@ authRouter.post('/verify-email', async (req, res) => {
     const body = req.body as { email?: string; code?: string };
     const email = (body.email || '').trim().toLowerCase();
     const code = (body.code || '').trim();
-    if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code)) {
+    if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
       res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
     }
     const ipLimit = await checkPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
@@ -159,7 +159,7 @@ authRouter.post('/verify-email', async (req, res) => {
 
 authRouter.post('/resend-verification', async (req, res) => {
   const email = String((req.body as { email?: string }).email || '').trim().toLowerCase();
-  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
   const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
