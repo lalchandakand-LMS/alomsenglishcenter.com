@@ -232,6 +232,26 @@ export interface UserProfile {
   createdAt: string;
 }
 
+export type HeroSlideElementType = 'heading' | 'text' | 'image' | 'button' | 'shape';
+
+export interface HeroSlideElement {
+  id: string;
+  type: HeroSlideElementType;
+  textBn?: string;
+  textEn?: string;
+  imageUrl?: string;
+  linkUrl?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  color: string;
+  backgroundColor: string;
+  visible: boolean;
+  locked: boolean;
+}
+
 export interface HeroSliderItem {
   id: string;
   badgeBn: string;
@@ -246,6 +266,8 @@ export interface HeroSliderItem {
   imageUrl: string;
   mobileImageUrl?: string;
   targetCategory: string;
+  /** Optional independently positioned builder layers; absent layers preserve legacy slide rendering. */
+  elements?: HeroSlideElement[];
   /** Per-slide visual controls configured in the Admin Slider Builder. */
   overlayOpacity?: number;
   contentPosition?: "bottom-left" | "center" | "bottom-right";
