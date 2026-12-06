@@ -292,7 +292,16 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>',
             ].join('');
             html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
-            html = html.replace(/<meta\s+name=["']description["'][^>]*>/i, '');
+            // Replace shell-level metadata rather than appending conflicting duplicates.
+            // Duplicate canonical/robots tags can make crawlers ignore page-specific SEO settings.
+            const managedMetaPatterns = [
+              /<meta\\s+name=["']description["'][^>]*>/gi,
+              /<meta\\s+name=["']robots["'][^>]*>/gi,
+              /<link\\s+rel=["']canonical["'][^>]*>/gi,
+              /<meta\\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+              /<meta\\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+            ];
+            for (const pattern of managedMetaPatterns) html = html.replace(pattern, '');
             html = html.replace('</head>', metadata + '</head>');
           }
           res.type('html').send(html);
