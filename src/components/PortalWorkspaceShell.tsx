@@ -17,7 +17,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import type { AppNotification, AppView, UserProfile, UserRole } from '../types/lms';
+import type { AppNotification, AppView, ThemeColorsSettings, UserProfile, UserRole } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import { ImagePickerField } from './ImagePickerField';
 import { countUnreadNotifications, isSafeImageSrc } from '../utils/lmsLogic';
@@ -67,6 +67,7 @@ interface PortalWorkspaceShellProps {
   userAvatarUrl?: string;
   brandName?: string;
   logoUrl?: string;
+  glassSettings?: ThemeColorsSettings;
   lang: AppLanguage;
   navGroups: PortalNavGroup[];
   activeTab: string;
@@ -93,6 +94,7 @@ export function PortalWorkspaceShell({
   userAvatarUrl,
   brandName = "Alom's English Center",
   logoUrl = '/aec-logo.png',
+  glassSettings,
   lang,
   navGroups,
   activeTab,
@@ -258,7 +260,13 @@ export function PortalWorkspaceShell({
     <div
       className={`aec-portal-glass min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? `aec-admin-motion ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}` : ''}`}
       data-testid={`portal-shell-${role}`}
-      onPointerMove={role === 'admin' ? (event) => {
+      style={{
+        '--aec-glass-opacity': String(Math.max(0.18, Math.min(0.82, glassSettings?.portalGlassOpacity ?? 0.48))),
+        '--aec-glass-blur': `${Math.max(8, Math.min(36, glassSettings?.portalGlassBlurPx ?? 20))}px`,
+        '--aec-glass-glow': String(Math.max(0, Math.min(1, glassSettings?.portalGlassGlowIntensity ?? 0.55))),
+        '--aec-glass-motion': String(Math.max(0, Math.min(1, glassSettings?.portalGlassMotionIntensity ?? 0.65))),
+      } as React.CSSProperties}
+      onPointerMove={glassSettings?.portalGlassMouseFollowEnabled === false || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) ? undefined : (event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
         event.currentTarget.style.setProperty('--aec-pointer-x', `${event.clientX - bounds.left}px`);
         event.currentTarget.style.setProperty('--aec-pointer-y', `${event.clientY - bounds.top}px`);
