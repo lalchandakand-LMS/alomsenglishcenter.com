@@ -209,30 +209,31 @@ export function PortalWorkspaceShell({
   const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
 
   const isAdminWorkspace = role === 'admin';
-  const shellBg = isAdminWorkspace
+  const isSharedGlassWorkspace = true;
+  const shellBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
-  const sidebarBg = isAdminWorkspace
+  const sidebarBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15 text-white' : 'bg-gradient-to-b from-[#071B58] via-[#101C68] to-[#080F3A] border-r border-blue-300/20 text-white')
     : (isDark ? 'bg-[#070B18] border-r border-white/10' : 'bg-white border-r border-slate-200');
-  const topbarBg = isAdminWorkspace
+  const topbarBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#0B1A42]/95 border-b border-blue-300/15' : 'bg-gradient-to-r from-[#F7F8FF]/95 via-white/95 to-[#E7EEFF]/95 border-b border-blue-100')
     : (isDark ? 'bg-[#070B18]/95 border-b border-white/10' : 'bg-white/95 border-b border-slate-200');
-  const panelCls = isAdminWorkspace
+  const panelCls = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#0D1D43] border border-blue-300/15 text-slate-100 shadow-xl shadow-blue-950/20' : 'bg-white border border-[#DCE5FF] text-[#17264E] shadow-[0_8px_30px_rgba(48,76,150,0.10)]')
     : (isDark ? 'bg-[#0A1124] border border-white/10 text-slate-100' : 'bg-white border border-slate-200 text-slate-900 shadow-sm');
-  const subPanelCls = isAdminWorkspace
+  const subPanelCls = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#102653] border border-blue-300/15 text-slate-100' : 'bg-[#F5F8FF] border border-[#E1E9FF] text-[#1B2A52]')
     : (isDark ? 'bg-[#0F172E] border border-white/10 text-slate-100' : 'bg-slate-50 border border-slate-200 text-slate-900');
-  const inputCls = isAdminWorkspace
+  const inputCls = isSharedGlassWorkspace
     ? (isDark
       ? 'bg-[#091735] border border-blue-200/20 text-white placeholder:text-blue-100/50 focus:border-cyan-400'
       : 'bg-white border border-[#CFDAF5] text-[#17264E] placeholder:text-slate-400 focus:border-blue-500')
     : isDark
       ? 'bg-[#050816] border border-white/15 text-white placeholder:text-slate-400'
       : 'bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400';
-  const mutedText = isAdminWorkspace ? (isDark ? 'text-blue-100/65' : 'text-[#6B7899]') : (isDark ? 'text-slate-400' : 'text-slate-600');
-  const heroBannerCls = isAdminWorkspace
+  const mutedText = isSharedGlassWorkspace ? (isDark ? 'text-blue-100/65' : 'text-[#6B7899]') : (isDark ? 'text-slate-400' : 'text-slate-600');
+  const heroBannerCls = isSharedGlassWorkspace
     ? (isDark ? 'border border-blue-300/25 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white' : 'border border-blue-200 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] text-white shadow-lg')
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
   const heroSubCls = isDark || isAdminWorkspace ? 'text-slate-200' : 'text-slate-600';
@@ -258,7 +259,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass min-h-screen flex flex-col lg:flex-row ${shellBg} ${role === 'admin' ? `aec-admin-motion ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}` : ''}`}
+      className={`aec-portal-glass aec-admin-motion min-h-screen flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       style={{
         '--aec-glass-opacity': String(Math.max(0.18, Math.min(0.82, glassSettings?.portalGlassOpacity ?? 0.48))),
