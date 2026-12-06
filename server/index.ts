@@ -403,8 +403,11 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 const subtitleBn = String(course.subtitle_bn || '').trim();
                 const subtitleEn = String(course.subtitle || '').trim();
                 const subtitle = [subtitleBn, subtitleEn && subtitleEn !== subtitleBn ? subtitleEn : ''].filter(Boolean).join(' ');
-                const title = courseTitle + ' | ' + brand;
-                const description = (subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 160);
+                const seoTitle = String(course.seo_title || '').trim();
+                const longDescription = String(course.description || '').trim();
+                const seoDescription = String(course.seo_description || '').trim();
+                const title = (seoTitle || courseTitle) + ' | ' + brand;
+                const description = (seoDescription || longDescription || subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 160);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const courseImage = toPublicImageUrl(String(course.thumbnail_url || imageCandidate));
                 const categoryName = String(course.category || '');
