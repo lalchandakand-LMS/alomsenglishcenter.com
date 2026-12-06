@@ -1151,8 +1151,8 @@
   backdrop-filter: blur(26px) saturate(160%);
   box-shadow: 0 10px 34px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.09);
 }
-.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input),
-.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input) {
+.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]),
+.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]) {
   background-color: var(--aec-glass-fill) !important;
   background-image: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.025) 54%, rgba(2,8,20,.18)) !important;
   border-color: var(--aec-glass-border) !important;
@@ -1161,8 +1161,8 @@
   transition: transform calc(180ms * var(--aec-glass-motion, .65)) ease, border-color 180ms ease, box-shadow 180ms ease;
   box-shadow: inset 0 1px 0 var(--aec-glass-highlight), 0 12px 32px rgba(0,0,0,.18);
 }
-.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input):hover,
-.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input):hover {
+.aec-portal-glass main [class*="rounded-2xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]):hover,
+.aec-portal-glass main [class*="rounded-3xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]):hover {
   border-color: rgba(103,232,249, calc(.34 * var(--aec-glass-glow, .55))) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 16px 38px rgba(0,0,0,.24), 0 0 calc(40px * var(--aec-glass-motion, .65)) rgba(34,211,238, calc(.085 * var(--aec-glass-glow, .55)));
 }
@@ -1411,4 +1411,72 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-landing-content section { scroll-behavior: auto; }
+}
+
+
+/* Admin reference theme: retain the navy reference sidebar in both modes,
+   while workspace surfaces and foreground controls follow Day/Night. */
+.aec-portal-glass.aec-admin-light {
+  --aec-glass-fill: rgba(255, 255, 255, .66);
+  --aec-glass-fill-strong: rgba(255, 255, 255, .82);
+  --aec-glass-border: rgba(54, 86, 132, .20);
+  --aec-glass-highlight: rgba(255, 255, 255, .82);
+}
+.aec-portal-glass.aec-admin-light > aside {
+  background-color: rgba(5, 22, 62, .78) !important;
+  background-image: linear-gradient(160deg, rgba(42, 105, 190, .42), rgba(8, 27, 72, .72) 52%, rgba(3, 13, 42, .86)) !important;
+  border-color: rgba(134, 190, 255, .24) !important;
+  color: #f8fbff !important;
+  -webkit-backdrop-filter: blur(28px) saturate(155%);
+  backdrop-filter: blur(28px) saturate(155%);
+}
+.aec-portal-glass.aec-admin-light > div > header,
+.aec-portal-glass.aec-admin-light > div > footer {
+  background-color: rgba(245, 249, 255, .68) !important;
+  background-image: linear-gradient(110deg, rgba(255,255,255,.82), rgba(232,241,255,.46)) !important;
+  border-color: rgba(66, 100, 145, .18) !important;
+  color: #17243b !important;
+}
+.aec-portal-glass.aec-admin-light main {
+  color: #17243b;
+}
+.aec-portal-glass.aec-admin-light main [class~="rounded-2xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]),
+.aec-portal-glass.aec-admin-light main [class~="rounded-3xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]) {
+  background-color: rgba(255, 255, 255, .62) !important;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.78), rgba(242,247,255,.48) 58%, rgba(224,236,252,.28)) !important;
+  border-color: rgba(66, 100, 145, .18) !important;
+  color: #17243b;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 32px rgba(36, 66, 112, .10);
+}
+.aec-portal-glass.aec-admin-light main [class~="text-slate-100"],
+.aec-portal-glass.aec-admin-light main [class~="text-slate-200"],
+.aec-portal-glass.aec-admin-light main [class~="text-slate-300"],
+.aec-portal-glass.aec-admin-light main [class~="text-gray-100"],
+.aec-portal-glass.aec-admin-light main [class~="text-gray-200"],
+.aec-portal-glass.aec-admin-light main [class~="text-gray-300"] {
+  color: #243b5b !important;
+}
+.aec-portal-glass.aec-admin-light main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+.aec-portal-glass.aec-admin-light main select,
+.aec-portal-glass.aec-admin-light main textarea {
+  background-color: rgba(255,255,255,.82) !important;
+  border-color: rgba(66, 100, 145, .26) !important;
+  color: #17243b !important;
+}
+.aec-portal-glass.aec-admin-light main input::placeholder,
+.aec-portal-glass.aec-admin-light main textarea::placeholder {
+  color: #64748b !important;
+}
+.aec-portal-glass.aec-admin-light main button:focus-visible,
+.aec-portal-glass.aec-admin-light main a:focus-visible,
+.aec-portal-glass.aec-admin-light main input:focus-visible,
+.aec-portal-glass.aec-admin-light main select:focus-visible,
+.aec-portal-glass.aec-admin-light main textarea:focus-visible {
+  outline-color: #075ecb;
+}
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .aec-portal-glass.aec-admin-light main [class*="rounded-2xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]),
+  .aec-portal-glass.aec-admin-light main [class*="rounded-3xl"]:not(button):not(a):not(input):not([class*="bg-gradient-to-"]) {
+    transition: none !important;
+  }
 }
