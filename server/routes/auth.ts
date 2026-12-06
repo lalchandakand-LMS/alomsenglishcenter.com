@@ -125,7 +125,11 @@ authRouter.post('/verify-email', async (req, res) => {
     }
 
     const submittedHash = hashVerificationCode(code);
-    const matches = crypto.timingSafeEqual(Buffer.from(submittedHash, 'hex'), Buffer.from(record.code_hash, 'hex'));
+    const submittedDigest = Buffer.from(submittedHash, 'hex');
+    const savedDigest = Buffer.from(record.code_hash, 'hex');
+    const matches = submittedDigest.length === savedDigest.length
+      && submittedDigest.length > 0
+      && crypto.timingSafeEqual(submittedDigest, savedDigest);
     if (!matches) {
       // A conditional update makes failed-attempt consumption safe under concurrent guesses.
       const failedAttempt = await db.run(
