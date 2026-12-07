@@ -2109,6 +2109,32 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(peerJoined.status, 200);
     assert.ok(peerJoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === adminJoin.data.self.userId));
 
+    // Simulate five minutes of verified classroom heartbeats without waiting in real time.
+    const attendanceSessionDate = new Date().toISOString().slice(0, 10);
+    await db.run(
+      'UPDATE live_classroom_members SET joined_at = ?, last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+      [new Date(Date.now() - 6 * 60 * 1000).toISOString(), new Date().toISOString(), actualClassId, studentUid]
+    );
+    const attendancePoll = await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    assert.equal(attendancePoll.status, 200);
+    const autoAttendance = await db.get<{ count: number; status: string; recorded_by: string }>(
+      'SELECT COUNT(*) AS count, MAX(status) AS status, MAX(recorded_by) AS recorded_by FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(autoAttendance?.count || 0), 1, 'Five minutes of live-class presence should create one attendance record');
+    assert.equal(autoAttendance?.status, 'present');
+    assert.equal(autoAttendance?.recorded_by, 'AEC Live Classroom (automatic)');
+    await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    const duplicateAttendance = await db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(duplicateAttendance?.count || 0), 1, 'Repeated heartbeats must not duplicate attendance');
+
     const sent = await apiJson<{ accepted: boolean }>(
       '/api/live-classroom/' + actualClassId + '/signals',
       { method: 'POST', token: studentToken, body: { type: 'chat', payload: { text: 'Hello AEC classroom' } } }
@@ -2254,6 +2280,17 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [wrongBatchClassId]);
       await db.run('DELETE FROM live_classes WHERE id = ?', [wrongBatchClassId]);
     }
+    const autoAttendanceKeys = await db.all<{ record_id: string }>(
+      'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND mode = ?',
+      [studentUid, course.id, 'online']
+    );
+    for (const key of autoAttendanceKeys) {
+      await db.run('DELETE FROM attendance_records WHERE id = ?', [key.record_id]);
+    }
+    await db.run(
+      'DELETE FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND mode = ?',
+      [studentUid, course.id, 'online']
+    );
     await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [actualClassId]);
     await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [actualClassId]);
     await db.run('DELETE FROM live_classes WHERE id = ?', [actualClassId]);
