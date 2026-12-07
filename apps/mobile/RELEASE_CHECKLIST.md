@@ -8,7 +8,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
 - Role routing for Student, Teacher and Admin accounts.
-- Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling and class start/end.
+- Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title editing, activation/deactivation and class start/end.
 - Admin/Teacher web portal can also schedule and run AEC live classrooms.
 - P2P signaling, peer join/leave notifications, class-ended notification, room chat and one-active-class-per-student server enforcement.
 - MySQL and SQLite migrations for live classroom course/batch binding and signaling tables.
