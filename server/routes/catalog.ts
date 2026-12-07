@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import { SEED_SITE_SETTINGS } from '../../src/data/seedCatalog.js';
-import type { Course, Lesson, LessonSummary, LiveClass, SiteSettings } from '../../src/types/lms.js';
+import type { Course, CourseBatch, Lesson, LessonSummary, LiveClass, SiteSettings } from '../../src/types/lms.js';
 import { calculateServerCheckout } from '../services/pricing.js';
 
 export const catalogRouter = Router();
@@ -104,6 +104,20 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       'SELECT * FROM live_classes WHERE active = 1 ORDER BY scheduled_iso ASC'
     );
 
+    // Only expose active batches belonging to currently published public courses.
+    const courseBatchRows = await db.all<Record<string, unknown>>(
+      'SELECT cb.id, cb.course_id, cb.name, cb.starts_at, cb.ends_at, cb.active, cb.created_at FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.active = 1 AND c.published = 1 AND c.trashed = 0 ORDER BY cb.starts_at ASC, cb.created_at ASC'
+    );
+    const courseBatches: CourseBatch[] = courseBatchRows.map((row) => ({
+      id: String(row.id),
+      courseId: String(row.course_id),
+      name: String(row.name),
+      startsAt: row.starts_at ? String(row.starts_at) : '',
+      endsAt: row.ends_at ? String(row.ends_at) : '',
+      active: Number(row.active ?? 1) === 1,
+      createdAt: row.created_at ? String(row.created_at) : '',
+    }));
+
     const lessonRows = await db.all<Record<string, unknown>>(
       'SELECT id, course_id, batch_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
     );
@@ -193,6 +207,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     res.json({
       settings: safeSettings,
       courses,
+      courseBatches,
       liveClasses: liveRows.map(mapLiveClassRow),
       branchManagers: branchManagerRows.map((bm) => ({
         id: String(bm.id),
