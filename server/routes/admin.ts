@@ -704,7 +704,7 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       if (body.category === 'Book Store' && Number(body.stockQuantity ?? 0) > 0) {
         await db.run(
           'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
-          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, slugId, 'opening_stock', Math.floor(Number(body.stockQuantity)), Math.floor(Number(body.stockQuantity)), '', 'Opening stock entered while creating product', 'admin', now]
+          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, slugId, 'opening_stock', Math.floor(Number(body.stockQuantity)), Math.floor(Number(body.stockQuantity)), '', 'Opening stock entered while creating product', req.user!.email, now]
         );
       }
     }
@@ -768,14 +768,25 @@ adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: Au
     const now = new Date().toISOString();
     let nextStock = 0;
     await db.transaction(async (tx) => {
-      const current = course.stock_quantity === null || course.stock_quantity === undefined ? null : Number(course.stock_quantity);
-      if (action === 'set' && current !== null) {
-        throw new Error('Opening stock is already set. Use Stock In or Stock Out to adjust it.');
+      const current = await tx.get<{ stock_quantity: number | null }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+      const beforeValue = current?.stock_quantity === null || current?.stock_quantity === undefined ? null : Number(current.stock_quantity);
+      if (action === 'set') {
+        if (beforeValue !== null) throw new Error('Opening stock is already set. Use Stock In or Stock Out to adjust it.');
+        const changed = await tx.run('UPDATE courses SET stock_quantity = ?, updated_at = ? WHERE id = ? AND stock_quantity IS NULL', [quantity, now, course.id]);
+        if (changed.changes !== 1) throw new Error('Stock changed concurrently. Refresh and try again.');
+        nextStock = quantity;
+      } else if (action === 'stock_in') {
+        const before = beforeValue ?? 0;
+        await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + ?, updated_at = ? WHERE id = ?', [quantity, now, course.id]);
+        const updated = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+        nextStock = Number(updated?.stock_quantity ?? before + quantity);
+      } else {
+        const changed = await tx.run('UPDATE courses SET stock_quantity = stock_quantity - ?, updated_at = ? WHERE id = ? AND stock_quantity >= ?', [quantity, now, course.id, quantity]);
+        if (changed.changes !== 1) throw new Error('Stock Out quantity cannot exceed available stock.');
+        const updated = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+        nextStock = Number(updated?.stock_quantity ?? 0);
       }
-      const before = current ?? 0;
-      nextStock = action === 'set' || action === 'stock_in' ? (action === 'set' ? quantity : before + quantity) : before - quantity;
-      if (nextStock < 0) throw new Error('Stock Out quantity cannot exceed available stock.');
-      await tx.run('UPDATE courses SET stock_quantity = ?, updated_at = ? WHERE id = ?', [nextStock, now, course.id]);
+      const before = action === 'stock_in' ? nextStock - quantity : action === 'stock_out' ? nextStock + quantity : 0;
       await tx.run(
         'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, course.id, action, quantity, before, nextStock, '', String(body.note || '').trim().slice(0, 500), req.user!.email, now]
