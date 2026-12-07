@@ -373,3 +373,14 @@ export async function submitCourseExam(
     body: JSON.stringify({ answers }),
   }, token);
 }
+
+ 
+export type StudentIdCardResponse = {
+  issued: boolean;
+  student: { studentId: string; name: string; email: string; phone: string; branchId: string; photoUrl: string };
+  cards: Array<{ enrollmentId: string; courseId: string; courseName: string; batchId: string; batchName: string; admissionDate: string; status: string }>;
+};
+
+export async function getStudentIdCard(token: string) {
+  return request<StudentIdCardResponse>('/student/id-card', {}, token);
+}
