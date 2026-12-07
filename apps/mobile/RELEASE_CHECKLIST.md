@@ -8,7 +8,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
 - Role routing for Student, Teacher and Admin accounts.
-- Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title editing, activation/deactivation and class start/end.
+- Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title/schedule/duration editing, activation/deactivation and class start/end.
 - Admin/Teacher web portal can also schedule and run AEC live classrooms.
 - P2P signaling, peer join/leave notifications, class-ended notification, room chat and one-active-class-per-student server enforcement.
 - MySQL and SQLite migrations for live classroom course/batch binding and signaling tables.
@@ -29,6 +29,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Verify camera and microphone permission prompts, denial handling, camera toggle, microphone toggle and audio routing.
 - Run a teacher + student test on the same Wi-Fi, then on different networks/mobile data.
 - Verify offer/answer/ICE negotiation, remote video, room chat, peer-left and teacher-ended-class handling.
+- Verify Teacher/Admin can edit a live class title, future schedule and 15–240 minute duration, and that updated values persist after refresh.
 - Verify a student assigned to Batch A cannot join Batch B's live class.
 - Verify a student already in one active live class receives HTTP 409 when trying to join another; after leaving, joining the other class succeeds.
 - Verify a suspended enrollment cannot use its old student ID QR verification URL.
