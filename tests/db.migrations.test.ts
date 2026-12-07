@@ -232,7 +232,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 17);
+    assert.equal(migrations.length, 18);
   } finally {
     await db.close();
   }
@@ -355,7 +355,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 17);
+    assert.equal(Number(total?.count), 18);
   } finally {
     await db.close();
   }
