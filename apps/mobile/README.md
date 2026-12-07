@@ -11,7 +11,11 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Session restoration through `GET /api/auth/me`.
 - Course catalog from `GET /api/bootstrap`.
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
+- Lesson detail with existing video links and lecture notes; YouTube or other video URLs open through the device's supported app/browser.
+- Lesson completion and course progress through `POST /api/learning/complete-lesson`.
+- Lesson quizzes submitted to `POST /api/learning/quiz-score`; answers are graded by the server, and successful completion updates enrollment progress.
 - Logout calls the existing session-revocation endpoint before clearing the local token.
+- Video playback is handed off to the installed video app/browser in this increment; an embedded native player is a separate follow-up.
 - Registration and email verification reuse the existing website backend; no parallel registration or verification service is introduced.
 
 ## Requirements
