@@ -730,6 +730,12 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       titleBn?: string;
       subtitle?: string;
       subtitleBn?: string;
+      description?: string;
+      learningOutcomes?: string[];
+      requirements?: string[];
+      targetAudience?: string[];
+      seoTitle?: string;
+      seoDescription?: string;
       category?: string;
       level?: string;
       instructorName?: string;
@@ -767,12 +773,18 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
 
     if (existing) {
       await db.run(
-        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, description = ?, learning_outcomes_json = ?, requirements_json = ?, target_audience_json = ?, seo_title = ?, seo_description = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
         [
           body.title!.trim(),
           (body.titleBn || '').trim(),
           body.subtitle!.trim(),
           (body.subtitleBn || '').trim(),
+          (body.description || '').trim(),
+          JSON.stringify(Array.isArray(body.learningOutcomes) ? body.learningOutcomes.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          JSON.stringify(Array.isArray(body.requirements) ? body.requirements.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          JSON.stringify(Array.isArray(body.targetAudience) ? body.targetAudience.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          (body.seoTitle || '').trim().slice(0, 255),
+          (body.seoDescription || '').trim().slice(0, 320),
           (body.category || 'IELTS').trim(),
           (body.level || 'Intermediate').trim(),
           (body.instructorName || 'Alomgir Hossain').trim(),
@@ -788,14 +800,20 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       );
     } else {
       await db.run(
-        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, description, learning_outcomes_json, requirements_json, target_audience_json, seo_title, seo_description, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
         [
           slugId,
           body.title!.trim(),
           (body.titleBn || '').trim(),
           body.subtitle!.trim(),
           (body.subtitleBn || '').trim(),
+          (body.description || '').trim(),
+          JSON.stringify(Array.isArray(body.learningOutcomes) ? body.learningOutcomes.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          JSON.stringify(Array.isArray(body.requirements) ? body.requirements.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          JSON.stringify(Array.isArray(body.targetAudience) ? body.targetAudience.map((item) => String(item).trim()).filter(Boolean).slice(0, 30) : []),
+          (body.seoTitle || '').trim().slice(0, 255),
+          (body.seoDescription || '').trim().slice(0, 320),
           (body.category || 'IELTS').trim(),
           (body.level || 'Intermediate').trim(),
           (body.instructorName || 'Alomgir Hossain').trim(),
