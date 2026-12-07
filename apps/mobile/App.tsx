@@ -42,6 +42,8 @@ import {
   API_BASE_URL,
   getCheckoutQuote,
   submitCheckout,
+  getStudentIdCard,
+  StudentIdCardResponse,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -85,6 +87,8 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState('');
+  const [studentIdCard, setStudentIdCard] = useState<StudentIdCardResponse | null>(null);
+  const [idCardLoading, setIdCardLoading] = useState(false);
 
   const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
@@ -118,6 +122,17 @@ export default function App() {
   useEffect(() => {
     void restoreSession();
   }, [restoreSession]);
+
+  useEffect(() => {
+    if (activeTab !== 'profile' || !token) return;
+    let cancelled = false;
+    setIdCardLoading(true);
+    getStudentIdCard(token)
+      .then((result) => { if (!cancelled) setStudentIdCard(result); })
+      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'ID Card লোড করা যায়নি।'); })
+      .finally(() => { if (!cancelled) setIdCardLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeTab, token]);
 
   useEffect(() => {
     if (!activeExam || examAttempt || examSecondsLeft <= 0) return;
@@ -550,6 +565,27 @@ export default function App() {
             <Text style={styles.profileName}>{user.displayName || 'শিক্ষার্থী'}</Text>
             <Text style={styles.profileRole}>AEC Student Account</Text>
           </View>
+          <Text style={styles.sectionTitle}>আমার Student ID Card</Text>
+          {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
+            <View key={card.enrollmentId} style={styles.studentIdCard}>
+              <View style={styles.studentIdHeader}>
+                <View style={styles.studentIdLogo}><Text style={styles.studentIdLogoText}>AEC</Text></View>
+                <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>ALOM'S ENGLISH CENTER</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
+              </View>
+              <View style={styles.studentIdBody}>
+                {studentIdCard.student.photoUrl ? <Image source={{ uri: resolveImageUrl(studentIdCard.student.photoUrl) }} style={styles.studentIdPhoto} resizeMode="cover" /> : <View style={styles.studentIdPhotoFallback}><Text style={styles.studentIdPhotoInitial}>{(studentIdCard.student.name || 'S').charAt(0).toUpperCase()}</Text></View>}
+                <View style={styles.studentIdDetails}>
+                  <Text style={styles.studentIdName}>{studentIdCard.student.name}</Text>
+                  <Text style={styles.studentIdMeta}>Student ID: {studentIdCard.student.studentId}</Text>
+                  <Text style={styles.studentIdMeta}>Course: {card.courseName}</Text>
+                  <Text style={styles.studentIdMeta}>Batch: {card.batchName}</Text>
+                  <Text style={styles.studentIdMeta}>Branch: {studentIdCard.student.branchId || 'AEC'}</Text>
+                  <Text style={styles.studentIdMeta}>Admission: {card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—'}</Text>
+                </View>
+              </View>
+              <View style={styles.studentIdFooter}><Text style={styles.studentIdFooterText}>STATUS: {card.status.toUpperCase()}</Text><Text style={styles.studentIdFooterText}>ALOM'S ENGLISH CENTER</Text></View>
+            </View>
+          )) : <View style={styles.idCardPending}><Text style={styles.idCardPendingTitle}>আপনার ID Card এখনো তৈরি হয়নি</Text><Text style={styles.profileHint}>Admin আপনার ভর্তি অনুমোদন করলে (Active Enrollment) ডিজিটাল Student ID Card এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।</Text></View>}
           <Text style={styles.sectionTitle}>আমার অ্যাকাউন্ট</Text>
           <View style={styles.profileCard}>
             <Text style={styles.profileLabel}>নাম</Text><Text style={styles.profileValue}>{user.displayName || '—'}</Text>
@@ -733,6 +769,24 @@ const styles = StyleSheet.create({
   pageEyebrow: { color: '#ff7900', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginTop: 12 },
   pageTitle: { color: '#102b4e', fontSize: 27, fontWeight: '900', marginTop: 6 },
   pageSubtitle: { color: '#64748b', fontSize: 13, lineHeight: 20, marginTop: 6, marginBottom: 18 },
+  studentIdCard: { backgroundColor: '#102b4e', borderRadius: 18, borderWidth: 2, borderColor: '#ff9a3d', padding: 14, marginTop: 12, marginBottom: 20, overflow: 'hidden' },
+  studentIdHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#45617f', paddingBottom: 12 },
+  studentIdLogo: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center' },
+  studentIdLogoText: { color: '#ffffff', fontWeight: '900', fontSize: 14 },
+  studentIdBrand: { marginLeft: 10, flex: 1 },
+  studentIdBrandTitle: { color: '#ffffff', fontWeight: '900', fontSize: 12 },
+  studentIdBrandSub: { color: '#ffd1a8', fontSize: 8, marginTop: 4, letterSpacing: 1 },
+  studentIdBody: { flexDirection: 'row', paddingVertical: 14 },
+  studentIdPhoto: { width: 76, height: 92, borderRadius: 10, backgroundColor: '#e2e8f0' },
+  studentIdPhotoFallback: { width: 76, height: 92, borderRadius: 10, backgroundColor: '#ffd1a8', alignItems: 'center', justifyContent: 'center' },
+  studentIdPhotoInitial: { color: '#102b4e', fontSize: 30, fontWeight: '900' },
+  studentIdDetails: { flex: 1, paddingLeft: 12, justifyContent: 'center' },
+  studentIdName: { color: '#ffffff', fontWeight: '900', fontSize: 16, marginBottom: 6 },
+  studentIdMeta: { color: '#dbeafe', fontSize: 9, marginTop: 3 },
+  studentIdFooter: { borderTopWidth: 1, borderTopColor: '#45617f', paddingTop: 9, flexDirection: 'row', justifyContent: 'space-between' },
+  studentIdFooterText: { color: '#ffd1a8', fontSize: 8, fontWeight: '900' },
+  idCardPending: { borderRadius: 16, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', padding: 14, marginTop: 12, marginBottom: 20 },
+  idCardPendingTitle: { color: '#9a3412', fontWeight: '900', fontSize: 14 },
   profileHero: { alignItems: 'center', backgroundColor: '#102b4e', borderRadius: 22, padding: 24, marginBottom: 22 },
   profileAvatar: { width: 82, height: 82, borderRadius: 41, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#ffd1a8' },
   profileAvatarText: { color: '#ffffff', fontSize: 34, fontWeight: '900' },
