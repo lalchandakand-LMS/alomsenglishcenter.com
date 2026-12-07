@@ -1,0 +1,113 @@
+import * as SecureStore from 'expo-secure-store';
+
+const TOKEN_KEY = 'aec.student.session-token';
+const DEFAULT_API_URL = 'https://alomsenglishcenter.com';
+
+export const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_BASE_URL || DEFAULT_API_URL
+).replace(/\/+$/, '');
+
+export type ApiUser = {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: string;
+  [key: string]: unknown;
+};
+
+export type Course = {
+  id: string;
+  title: string;
+  description?: string;
+  shortDescription?: string;
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  price?: number;
+  [key: string]: unknown;
+};
+
+export type Lesson = {
+  id: string;
+  title: string;
+  moduleTitle?: string;
+  type?: string;
+  durationMinutes?: number;
+  isFreePreview?: boolean;
+  videoUrl?: string;
+  notesMarkdown?: string;
+  published?: boolean;
+};
+
+type ApiErrorPayload = { error?: string; message?: string };
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string,
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  if (options.body) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const response = await fetch(`${API_BASE_URL}/api${path}`, {
+    ...options,
+    headers,
+    credentials: 'omit',
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as T & ApiErrorPayload;
+  if (!response.ok) {
+    const message = payload.error || payload.message || `Request failed (${response.status}).`;
+    throw new Error(message);
+  }
+  return payload;
+}
+
+export const sessionStore = {
+  get: () => SecureStore.getItemAsync(TOKEN_KEY),
+  save: (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token),
+  clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+};
+
+export async function signIn(email: string, password: string) {
+  const result = await request<{ token: string; user: ApiUser }>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+  });
+  if (!result.token || !result.user) throw new Error('The server returned an incomplete sign-in response.');
+  if (result.user.role !== 'student') {
+    throw new Error('This app is for student accounts. Please use the appropriate web portal for your account.');
+  }
+  await sessionStore.save(result.token);
+  return result.user;
+}
+
+export async function getCurrentUser(token: string) {
+  const result = await request<{ user: ApiUser }>('/auth/me', {}, token);
+  return result.user;
+}
+
+export async function signOut(token: string) {
+  try {
+    await request<{ ok: boolean }>('/auth/logout', { method: 'POST' }, token);
+  } finally {
+    await sessionStore.clear();
+  }
+}
+
+export async function getCatalog(token: string) {
+  return request<{ courses: Course[]; liveClasses: unknown[]; courseBatches: unknown[] }>(
+    '/bootstrap',
+    {},
+    token,
+  );
+}
+
+export async function getCourseLessons(token: string, courseId: string) {
+  return request<{ lessons: Lesson[]; unlocked: boolean }>(
+    `/courses/${encodeURIComponent(courseId)}/lessons`,
+    {},
+    token,
+  );
+}
