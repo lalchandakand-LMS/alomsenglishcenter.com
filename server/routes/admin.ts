@@ -536,6 +536,17 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
           "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
           [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
         );
+        // Return the reserved physical unit exactly once when a Store payment is rejected.
+        if (String(txRow.status) === 'pending') {
+          const reservation = await tx.get<{ id: string }>(
+            "SELECT id FROM inventory_movements WHERE reference_id = ? AND movement_type = 'sale_out'",
+            [paymentId]
+          );
+          if (reservation) {
+            await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ? AND category = ?', [String(txRow.course_id), 'Book Store']);
+            await tx.run("UPDATE inventory_movements SET movement_type = 'sale_return', note = 'Returned after payment rejection' WHERE id = ?", [reservation.id]);
+          }
+        }
       }
 
       await tx.run(
