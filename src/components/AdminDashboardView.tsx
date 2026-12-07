@@ -1588,6 +1588,7 @@ function AdminOperationsPanels({
                         originalPriceBdt: c.originalPriceBdt || c.priceBdt,
                         stockQuantity: c.stockQuantity ?? 0,
                         lowStockThreshold: c.lowStockThreshold ?? 5,
+                        lowStockThreshold: c.lowStockThreshold ?? 5,
                         durationLabel: c.durationLabel || '12 Weeks',
                         thumbnailUrl: c.thumbnailUrl || '',
                         published: c.published,
