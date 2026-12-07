@@ -1482,112 +1482,87 @@
 }
 
 
-/* Site-wide Glowing Border Trace buttons — shared public, Store and portal UI. */
-@property --aec-button-trace-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes aec-button-border-trace {
-  to { --aec-button-trace-angle: 360deg; }
-}
-:is(
-  button:not([data-no-glow]),
-  input[type="button"]:not([data-no-glow]),
-  input[type="submit"]:not([data-no-glow]),
-  input[type="reset"]:not([data-no-glow]),
-  [role="button"]:not([data-no-glow]),
-  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-) {
+/* SVG Glow Trace buttons — shared public, Store and portal UI. */
+.aec-glow-trace {
+  --glow-line-color: #fff;
+  --glow-line-thickness: 2px;
+  --glow-line-length: 20;
+  --glow-blur-color: #fff;
+  --glow-blur-size: 10px;
+  --animation-speed: 1200ms;
+  --container-offset: 24px;
   position: relative;
   isolation: isolate;
 }
-:is(
-  button:not([data-no-glow]),
-  input[type="button"]:not([data-no-glow]),
-  input[type="submit"]:not([data-no-glow]),
-  input[type="reset"]:not([data-no-glow]),
-  [role="button"]:not([data-no-glow]),
-  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-)::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  inset: -1.5px;
-  padding: 1.5px;
-  border-radius: inherit;
+.aec-glow-trace-container {
   pointer-events: none;
-  background: conic-gradient(
-    from var(--aec-button-trace-angle),
-    transparent 0deg 238deg,
-    rgba(34, 211, 238, .18) 258deg,
-    rgba(52, 211, 153, .95) 282deg,
-    rgba(249, 115, 22, 1) 310deg,
-    rgba(255, 255, 255, .92) 328deg,
-    transparent 350deg 360deg
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  opacity: .58;
-  animation: aec-button-border-trace 6.5s linear infinite;
-  transition: opacity 180ms ease, filter 180ms ease;
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--container-offset) / -2);
+  width: calc(100% + var(--container-offset));
+  height: calc(100% + var(--container-offset));
+  overflow: visible;
+  opacity: 0;
 }
-:is(
-  button:not(:disabled):not([data-no-glow]),
-  input[type="button"]:not(:disabled):not([data-no-glow]),
-  input[type="submit"]:not(:disabled):not([data-no-glow]),
-  input[type="reset"]:not(:disabled):not([data-no-glow]),
-  [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
-  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-):hover::after,
-:is(
-  button:not(:disabled):not([data-no-glow]),
-  input[type="button"]:not(:disabled):not([data-no-glow]),
-  input[type="submit"]:not(:disabled):not([data-no-glow]),
-  input[type="reset"]:not(:disabled):not([data-no-glow]),
-  [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
-  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-):focus-visible::after {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(52, 211, 153, .58)) drop-shadow(0 0 8px rgba(249, 115, 22, .38));
-  animation-duration: 2.2s;
+.aec-glow-trace-container rect {
+  fill: transparent;
+  stroke: #000;
+  stroke-linecap: round;
+  stroke-dasharray: var(--glow-line-length) calc(50 - var(--glow-line-length));
+  vector-effect: non-scaling-stroke;
 }
-:is(
-  button:disabled:not([data-no-glow]),
-  input[type="button"]:disabled:not([data-no-glow]),
-  input[type="submit"]:disabled:not([data-no-glow]),
-  input[type="reset"]:disabled:not([data-no-glow]),
-  [role="button"][aria-disabled="true"]:not([data-no-glow])
-)::after {
-  opacity: .2;
-  animation-play-state: paused;
+.aec-glow-trace-container .aec-glow-trace-blur {
+  filter: blur(var(--glow-blur-size));
+  stroke: var(--glow-blur-color);
+  stroke-width: var(--glow-blur-size);
+}
+.aec-glow-trace-container .aec-glow-trace-line {
+  stroke: var(--glow-line-color);
+  stroke-width: var(--glow-line-thickness);
+}
+.aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-blur,
+.aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-line {
+  stroke-dashoffset: -80px;
+  transition:
+    stroke-dashoffset var(--animation-speed) ease-in,
+    stroke-dasharray var(--animation-speed) ease-in;
+}
+.aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-container {
+  animation: aec-glow-trace-visibility var(--animation-speed) ease-in;
+}
+@keyframes aec-glow-trace-visibility {
+  0%, 100% { opacity: 0; }
+  25%, 75% { opacity: 1; }
+}
+.aec-glow-trace:disabled,
+.aec-glow-trace[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.aec-glow-trace:disabled .aec-glow-trace-container,
+.aec-glow-trace[aria-disabled="true"] .aec-glow-trace-container {
+  display: none;
+}
+@media (max-width: 640px) {
+  .aec-glow-trace {
+    --glow-line-thickness: 1.75px;
+    --glow-blur-size: 8px;
+    --container-offset: 18px;
+  }
 }
 @media (pointer: coarse) {
-  :is(
-    button:not([data-no-glow]),
-    input[type="button"]:not([data-no-glow]),
-    input[type="submit"]:not([data-no-glow]),
-    input[type="reset"]:not([data-no-glow]),
-    [role="button"]:not([data-no-glow]),
-    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-  )::after {
-    animation-duration: 9s;
-    opacity: .48;
+  .aec-glow-trace {
+    --container-offset: 16px;
+    --glow-blur-size: 7px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(
-    button:not([data-no-glow]),
-    input[type="button"]:not([data-no-glow]),
-    input[type="submit"]:not([data-no-glow]),
-    input[type="reset"]:not([data-no-glow]),
-    [role="button"]:not([data-no-glow]),
-    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-  )::after {
-    animation: none !important;
-    transition: none !important;
-    opacity: .7;
+  .aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-container {
+    animation: none;
+    opacity: 1;
+  }
+  .aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-blur,
+  .aec-glow-trace:is(:hover, :focus-visible) .aec-glow-trace-line {
+    transition: none;
+    stroke-dashoffset: -80px;
   }
 }
