@@ -390,7 +390,8 @@ export default function App() {
             </View>
             {homeSettings?.heroSliders?.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)) ? (
               <Image source={{ uri: resolveImageUrl((homeSettings.heroSliders.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl))?.mobileImageUrl || homeSettings.heroSliders.find((slide) => slide.active && slide.imageUrl)?.imageUrl) as string) }} style={styles.heroImage} resizeMode="cover" />
-            ) : homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? (
+            ) : null}
+            {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? (
               <View style={styles.teacherFeature}>
                 <Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.teacherImage} resizeMode="cover" />
                 <View style={styles.teacherCopy}><Text style={styles.teacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.teacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View>
