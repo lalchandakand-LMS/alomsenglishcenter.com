@@ -18,6 +18,12 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
   const [classTitle, setClassTitle] = useState('');
+  const [scheduledAtInput, setScheduledAtInput] = useState(() => {
+    const date = new Date(Date.now() + 15 * 60 * 1000);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  });
+  const [durationInput, setDurationInput] = useState('60');
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [editingClassTitle, setEditingClassTitle] = useState('');
   const [loading, setLoading] = useState(true);
@@ -58,6 +64,16 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
       setError('ক্লাসের নাম, কোর্স ও ব্যাচ নির্বাচন করুন।');
       return;
     }
+    const scheduledDate = new Date(scheduledAtInput);
+    const durationMinutes = Number(durationInput);
+    if (!scheduledAtInput || Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+      setError('ক্লাসের শুরুর সময় ভবিষ্যতের একটি বৈধ তারিখ ও সময় দিন।');
+      return;
+    }
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+      setError('ক্লাসের সময় ১৫ থেকে ২৪০ মিনিটের মধ্যে দিন।');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -68,12 +84,17 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
         classMode: 'p2p',
         track: 'AEC Online',
         branchName: 'Online',
-        scheduledAtLabel: 'Immediate session',
-        scheduledIso: new Date().toISOString(),
-        durationMinutes: 60,
+        scheduledAtLabel: scheduledDate.toLocaleString(),
+        scheduledIso: scheduledDate.toISOString(),
+        durationMinutes,
         seatsTotal: 6,
       });
       setClassTitle('');
+      setScheduledAtInput(() => {
+        const next = new Date(Date.now() + 15 * 60 * 1000);
+        const pad = (value: number) => String(value).padStart(2, '0');
+        return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`;
+      });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লাইভ ক্লাস তৈরি করা যায়নি।');
@@ -156,6 +177,11 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
           <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>নতুন AEC লাইভ ক্লাস তৈরি করুন</Text>
           <Text style={{ color: '#9eafc5', fontSize: 11, lineHeight: 17 }}>শিক্ষার্থী নির্দিষ্ট কোর্স ও ব্যাচের ভিত্তিতে যোগ দিতে পারবে। এক শিক্ষার্থী একসাথে একটি লাইভ ক্লাসেই থাকতে পারবে।</Text>
           <TextInput value={classTitle} onChangeText={setClassTitle} placeholder="ক্লাসের নাম লিখুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
+          <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>ক্লাসের তারিখ ও শুরুর সময়</Text>
+          <TextInput value={scheduledAtInput} onChangeText={setScheduledAtInput} placeholder="YYYY-MM-DDTHH:mm" placeholderTextColor="#8792a5" autoCapitalize="none" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
+          <Text style={{ color: '#9eafc5', fontSize: 10 }}>উদাহরণ: 2026-12-08T18:30 (ফোনের স্থানীয় সময়)</Text>
+          <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>ক্লাসের দৈর্ঘ্য (মিনিট)</Text>
+          <TextInput value={durationInput} onChangeText={setDurationInput} keyboardType="number-pad" maxLength={3} placeholder="60" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
           <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
             {(overview?.courses || []).map((course) => <Pressable key={course.id} onPress={() => setSelectedCourseId(course.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedCourseId === course.id ? '#c45a12' : '#1c3550', borderWidth: 1, borderColor: selectedCourseId === course.id ? '#ff9a3d' : '#304861' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{course.title}</Text></Pressable>)}
@@ -191,7 +217,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
                   <Pressable onPress={() => { setEditingClassId(liveClass.id); setEditingClassTitle(liveClass.title); }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
                 </View>
               )}
-              <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
               <Text style={{ color: liveClass.active ? '#86efac' : '#fbbf24', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
               <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
                 <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{liveClass.classMode === 'p2p' ? (liveClass.active ? 'AEC Classroom-এ প্রবেশ করুন' : 'লাইভ ক্লাস শুরু করুন') : 'মিটিংয়ে যোগ দিন ↗'}</Text>
