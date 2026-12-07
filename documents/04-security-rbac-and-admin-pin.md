@@ -33,11 +33,14 @@ Security controls are enforced by the Express backend and route guards. Client-s
 
 Branch assignment is not editable through self-service profile updates. Admin manages role and branch assignment.
 
-## 4. Rate Limiting — Current Limitation
+## 4. Persistent Rate Limiting
 
-- /api/auth/login: 10 attempts per 15-minute window per IP/email key.
-- /api/admin/verify-pin: 5 attempts per 15-minute window per IP/admin key.
-- **Important:** these counters are held in process memory. They reset when the Node process restarts and are not shared across multiple workers or servers. A persistent shared rate-limit store is still required before multi-worker or horizontally scaled production use.
+- `/api/auth/login`: 10 attempts per 15-minute window per IP/email key.
+- `/api/admin/verify-pin`: 5 attempts per 15-minute window per IP/admin key.
+- `/api/auth/register`: 30 attempts per IP and 3 attempts per normalized email per 15-minute window.
+- Email verification: 5 failed code attempts per code; resend is separately throttled.
+- Counters are stored in the existing `auth_rate_limits` database table. Rate keys are HMACed before storage, and the shared database makes the limits survive Node restarts and apply across workers connected to the same database.
+- Successful login and Admin PIN verification clear their corresponding failed-attempt window. The limiter fails closed if its database store is unavailable.
 
 ## 5. Payments & Uploads
 
@@ -48,9 +51,11 @@ Branch assignment is not editable through self-service profile updates. Admin ma
 
 ## 6. Remaining Security Work
 
-- Email/OTP delivery and MFA are not implemented as a complete verified flow.
-- Persistent rate limiting and shared Admin PIN grants are needed before multi-worker deployment.
+- New student registration now requires email OTP verification before a session is issued. Delivery uses the configured Resend provider; production requires a verified sender, `RESEND_API_KEY`, and `EMAIL_FROM`.
+- Email verification is not MFA. A separate second-factor authentication flow is not implemented.
+- Admin PIN grants are signed and stateless, so there is not yet a per-device grant revocation interface.
 - Complete CSRF/Origin protection, session/device revocation, and production acceptance testing remain follow-up work.
+- Before production rollout, test real Resend delivery and the full registration → verification → login journey against the actual cPanel MySQL database.
 
 ## 7. Secret Admin Access
 
