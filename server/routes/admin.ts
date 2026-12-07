@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { ENV } from '../config/env.js';
 import { Router, type NextFunction, type Response } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
@@ -17,6 +18,53 @@ import type { SiteSettings, UserRole } from '../../src/types/lms.js';
 import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const adminRouter = Router();
+
+// Admin-only ID card register for reviewing and printing issued cards.
+adminRouter.get('/student-id-cards', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT e.id AS enrollment_id, e.user_id, e.course_id, e.batch_id, e.enrolled_at, e.status,
+              u.display_name, u.email, u.phone, u.branch_id,
+              COALESCE(NULLIF(u.avatar_url, ''), aa.photo_url, '') AS photo_url,
+              c.title AS course_title, cb.name AS batch_name
+       FROM enrollments e
+       INNER JOIN users u ON u.uid = e.user_id
+       INNER JOIN courses c ON c.id = e.course_id
+       LEFT JOIN course_batches cb ON cb.id = e.batch_id
+       LEFT JOIN admission_applications aa ON aa.enrollment_id = e.id
+       WHERE e.status IN ('active', 'completed')
+       ORDER BY e.enrolled_at DESC LIMIT 500`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      cards: rows.map((row) => {
+        const studentId = String(row.user_id);
+        const enrollmentId = String(row.enrollment_id);
+        const signature = crypto.createHmac('sha256', ENV.sessionSecret)
+          .update(`${studentId}:${enrollmentId}`).digest('hex');
+        return {
+          enrollmentId,
+          studentId,
+          studentName: String(row.display_name || ''),
+          email: String(row.email || ''),
+          phone: String(row.phone || ''),
+          branchId: String(row.branch_id || ''),
+          photoUrl: String(row.photo_url || ''),
+          courseId: String(row.course_id),
+          courseName: String(row.course_title || ''),
+          batchId: String(row.batch_id || ''),
+          batchName: String(row.batch_name || ''),
+          admissionDate: String(row.enrolled_at || ''),
+          status: String(row.status),
+          verifyUrl: `${ENV.appUrl.replace(/\/$/, '')}/api/student/id-card/verify?studentId=${encodeURIComponent(studentId)}&enrollmentId=${encodeURIComponent(enrollmentId)}&sig=${signature}`,
+        };
+      }),
+    });
+  } catch {
+    res.status(500).json({ error: 'Student ID Card register লোড করা যায়নি।' });
+  }
+});
 
 // One Admin role receives the complete administrator workspace and management permissions.
 adminRouter.use(requireRole('admin'));
