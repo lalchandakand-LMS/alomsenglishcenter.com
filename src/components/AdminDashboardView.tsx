@@ -61,6 +61,8 @@ import {
   COURSE_CATEGORIES,
   COURSE_LEVELS,
   sanitizeSlug,
+  isStoreProductCategory,
+  STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { ImagePickerField } from './ImagePickerField';
@@ -337,9 +339,9 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => course.category !== 'Book Store').length },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => !isStoreProductCategory(course.category)).length },
         { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
-        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => isStoreProductCategory(course.category) && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
@@ -1386,7 +1388,7 @@ function AdminOperationsPanels({
 
   if (tab === 'courses' || tab === 'store') {
     const visibleCourses = courses.filter(
-      (c) => (tab === 'store' ? c.category === 'Book Store' : c.category !== 'Book Store') && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
+      (c) => (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)) && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
     );
     return (
       <div className="space-y-6">
@@ -1418,7 +1420,6 @@ function AdminOperationsPanels({
               <select
                 value={courseForm.category}
                 onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
-                disabled={tab === 'store'}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               >
                 {[...new Set([
@@ -1426,7 +1427,7 @@ function AdminOperationsPanels({
                   ...categories.filter((category) => category.active !== false).map((category) => category.slug),
                   'Admission',
                   'Job Preparation',
-                  'Book Store',
+                  ...STORE_PRODUCT_CATEGORIES,
                 ])].map((categoryValue) => {
                   const category = categories.find((item) => item.slug === categoryValue);
                   return (
