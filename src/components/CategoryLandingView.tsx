@@ -70,7 +70,7 @@ export function CategoryLandingView({ categorySlug, courses, courseBatches, enro
   const categoryCourseIds = new Set(categoryCourses.map((course) => course.id));
   const categoryBatches = courseBatches.filter((batch) => batch.active && categoryCourseIds.has(batch.courseId));
   const monthKeyFor = (value?: string) => {
-    const match = value?.match(/^(\\d{4})-(\\d{2})/);
+    const match = value?.match(/^(\d{4})-(\d{2})/);
     return match ? `${match[1]}-${match[2]}` : '';
   };
   const monthLabelFor = (key: string) => {
@@ -92,7 +92,7 @@ export function CategoryLandingView({ categorySlug, courses, courseBatches, enro
     )) return false;
     return true;
   });
-  const displayBatchName = (name: string) => name.replace(/\\bphase\\s*(\\d+)\\b/i, 'Batch $1');
+  const displayBatchName = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1');
   const description = allCourses
     ? (lang === 'bn' ? 'আপনার লক্ষ্য অনুযায়ী কোর্স বেছে নিন এবং শেখা শুরু করুন।' : 'Choose the course that matches your goals and start learning.')
     : isIelts
