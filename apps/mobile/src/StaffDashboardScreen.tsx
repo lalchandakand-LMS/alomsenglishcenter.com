@@ -1,0 +1,172 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ApiUser,
+  AppLiveClass,
+  TeacherPortalOverview,
+  createManagedLiveClass,
+  getTeacherPortalOverview,
+  startAecClassroom,
+} from './api';
+import { LiveClassroomScreen } from './LiveClassroomScreen';
+
+type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void> };
+
+export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
+  const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [classTitle, setClassTitle] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState('');
+  const [activeRoom, setActiveRoom] = useState<AppLiveClass | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await getTeacherPortalOverview(token);
+      setOverview(result);
+      setSelectedCourseId((current) => current || result.courses[0]?.id || '');
+      const firstBatch = result.batches.find((batch) => batch.courseId === (selectedCourseId || result.courses[0]?.id) && batch.active);
+      if (!selectedBatchId && firstBatch) setSelectedBatchId(firstBatch.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Teacher/Admin dashboard could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, [token]);
+
+  const activeBatches = useMemo(
+    () => (overview?.batches || []).filter((batch) => batch.courseId === selectedCourseId && batch.active),
+    [overview?.batches, selectedCourseId]
+  );
+
+  useEffect(() => {
+    if (!activeBatches.some((batch) => batch.id === selectedBatchId)) setSelectedBatchId(activeBatches[0]?.id || '');
+  }, [activeBatches, selectedBatchId]);
+
+  const scheduleClass = async () => {
+    if (!classTitle.trim() || !selectedCourseId || !selectedBatchId) {
+      setError('ক্লাসের নাম, কোর্স ও ব্যাচ নির্বাচন করুন।');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await createManagedLiveClass(token, {
+        title: classTitle.trim(),
+        courseId: selectedCourseId,
+        batchId: selectedBatchId,
+        classMode: 'p2p',
+        track: 'AEC Online',
+        branchName: 'Online',
+        scheduledAtLabel: 'Immediate session',
+        scheduledIso: new Date().toISOString(),
+        durationMinutes: 60,
+        seatsTotal: 6,
+      });
+      setClassTitle('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'লাইভ ক্লাস তৈরি করা যায়নি।');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const enterClass = async (liveClass: AppLiveClass) => {
+    setError('');
+    try {
+      if (liveClass.classMode === 'p2p') {
+        await startAecClassroom(token, liveClass.id);
+        setActiveRoom(liveClass);
+      } else if (liveClass.meetingLink) {
+        await Linking.openURL(liveClass.meetingLink);
+      } else {
+        setError('এই ক্লাসের মিটিং লিংক দেওয়া হয়নি।');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ক্লাস শুরু করা যায়নি।');
+    }
+  };
+
+  const logout = async () => {
+    setSigningOut(true);
+    try { await onSignOut(); } finally { setSigningOut(false); }
+  };
+
+  if (activeRoom) {
+    return <LiveClassroomScreen token={token} liveClass={activeRoom} canEnd onClose={() => { setActiveRoom(null); void load(); }} />;
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#071426' }}>
+      <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: '#10233b', borderBottomWidth: 1, borderBottomColor: '#263d59', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }}>{user.role === 'admin' ? 'AEC ADMIN STUDIO' : 'AEC TEACHER STUDIO'}</Text>
+          <Text style={{ color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 4 }}>{user.displayName || 'Welcome'}</Text>
+          <Text style={{ color: '#b7c5d8', fontSize: 11, marginTop: 3 }}>{user.email}</Text>
+        </View>
+        <Pressable onPress={() => void logout()} disabled={signingOut} style={{ paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: '#7f2e16' }}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{signingOut ? '...' : 'লগআউট'}</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1, borderRadius: 15, padding: 14, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
+            <Text style={{ color: '#9eafc5', fontSize: 11 }}>Courses</Text>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', marginTop: 5 }}>{overview?.courses.length ?? '—'}</Text>
+          </View>
+          <View style={{ flex: 1, borderRadius: 15, padding: 14, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
+            <Text style={{ color: '#9eafc5', fontSize: 11 }}>Live sessions</Text>
+            <Text style={{ color: '#ff9a3d', fontSize: 24, fontWeight: '900', marginTop: 5 }}>{overview?.liveClasses.length ?? '—'}</Text>
+          </View>
+        </View>
+
+        <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#263d59', gap: 11 }}>
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>নতুন AEC লাইভ ক্লাস তৈরি করুন</Text>
+          <Text style={{ color: '#9eafc5', fontSize: 11, lineHeight: 17 }}>শিক্ষার্থী নির্দিষ্ট কোর্স ও ব্যাচের ভিত্তিতে যোগ দিতে পারবে। এক শিক্ষার্থী একসাথে একটি লাইভ ক্লাসেই থাকতে পারবে।</Text>
+          <TextInput value={classTitle} onChangeText={setClassTitle} placeholder="ক্লাসের নাম লিখুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
+          <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {(overview?.courses || []).map((course) => <Pressable key={course.id} onPress={() => setSelectedCourseId(course.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedCourseId === course.id ? '#c45a12' : '#1c3550', borderWidth: 1, borderColor: selectedCourseId === course.id ? '#ff9a3d' : '#304861' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{course.title}</Text></Pressable>)}
+          </View>
+          <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>ব্যাচ নির্বাচন</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {activeBatches.map((batch) => <Pressable key={batch.id} onPress={() => setSelectedBatchId(batch.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedBatchId === batch.id ? '#c45a12' : '#1c3550', borderWidth: 1, borderColor: selectedBatchId === batch.id ? '#ff9a3d' : '#304861' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{batch.name}</Text></Pressable>)}
+            {!activeBatches.length && <Text style={{ color: '#fbbf24', fontSize: 11 }}>এই কোর্সে কোনো Active batch নেই। আগে ব্যাচ তৈরি করুন।</Text>}
+          </View>
+          <Pressable onPress={() => void scheduleClass()} disabled={saving || loading || !activeBatches.length} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: saving || loading || !activeBatches.length ? 0.5 : 1 }}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>AEC Classroom Schedule করুন</Text>}
+          </Pressable>
+        </View>
+
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>লাইভ ক্লাসসমূহ</Text>
+            <Pressable onPress={() => void load()}><Text style={{ color: '#ff9a3d', fontSize: 11, fontWeight: '800' }}>Refresh</Text></Pressable>
+          </View>
+          {loading ? <ActivityIndicator color="#ff7900" /> : (overview?.liveClasses || []).map((liveClass) => (
+            <View key={liveClass.id} style={{ borderRadius: 15, padding: 14, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e', gap: 8 }}>
+              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{liveClass.title}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
+              <Text style={{ color: liveClass.active ? '#86efac' : '#fbbf24', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
+              <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
+                <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{liveClass.classMode === 'p2p' ? (liveClass.active ? 'AEC Classroom-এ প্রবেশ করুন' : 'লাইভ ক্লাস শুরু করুন') : 'মিটিংয়ে যোগ দিন ↗'}</Text>
+              </Pressable>
+            </View>
+          ))}
+          {!loading && !(overview?.liveClasses.length) && <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 20 }}>এখনো কোনো লাইভ ক্লাস তৈরি হয়নি।</Text>}
+        </View>
+        {!!error && <Text accessibilityRole="alert" style={{ color: '#fecaca', backgroundColor: '#7f1d1d55', borderRadius: 11, padding: 12, fontSize: 12 }}>{error}</Text>}
+        <Text style={{ color: '#8293a8', fontSize: 10, lineHeight: 16 }}>cPanel P2P mode: সর্বোচ্চ ৬ জন। বড় ক্লাস এবং NAT-restricted network-এর জন্য ভবিষ্যতে নিজস্ব TURN/SFU server যুক্ত করতে হবে।</Text>
+      </ScrollView>
+    </View>
+  );
+}
