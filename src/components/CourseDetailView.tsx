@@ -32,6 +32,7 @@ import { apiClient, type CheckoutQuote } from '../lib/apiClient';
 import {
   resolveCdnImageUrl,
   summarizeCourseContentBreakdown,
+  isStoreProductCategory,
 } from '../utils/lmsLogic';
 import {
   formatLocalizedBdt,
@@ -152,7 +153,7 @@ export function CourseDetailView({
   const payableBdt = serverQuote ? serverQuote.payableBdt : course.priceBdt;
   const savingsBdt = serverQuote ? serverQuote.savingsBdt : 0;
   const appliedCouponCode = serverQuote?.couponCode || '';
-  const isStoreProduct = course.category === 'Book Store';
+  const isStoreProduct = isStoreProductCategory(course.category);
   const storeOutOfStock = isStoreProduct && (course.stockQuantity === null || course.stockQuantity === undefined || course.stockQuantity < 1);
 
 
