@@ -1061,6 +1061,21 @@ adminRouter.post('/admission-applications', requireAdminPin, async (req: Authent
     }
     const fields = ['schoolName','className','rollNumber','photoUrl','guardianName','guardianPhone','guardianRelation','address','quota','branchId'] as const;
     const values = fields.map((key) => String(body[key] || '').trim());
+    const photoUrl = values[3];
+    if (photoUrl) {
+      let parsedPhotoUrl: URL;
+      try {
+        parsedPhotoUrl = new URL(photoUrl);
+      } catch {
+        res.status(400).json({ error: 'Student photo must be an absolute HTTP or HTTPS URL.' });
+        return;
+      }
+      if (!['http:', 'https:'].includes(parsedPhotoUrl.protocol) || !parsedPhotoUrl.hostname ||
+          parsedPhotoUrl.username || parsedPhotoUrl.password) {
+        res.status(400).json({ error: 'Student photo must be an HTTP or HTTPS URL without embedded credentials.' });
+        return;
+      }
+    }
     if (values.some((value) => value.length > 2000)) {
       res.status(400).json({ error: 'An application field is too long.' });
       return;
