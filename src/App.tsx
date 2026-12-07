@@ -679,7 +679,6 @@ export default function App() {
           <CategoryLandingView
             categorySlug={landingCategorySlug}
             courses={courses}
-            courseBatches={courseBatches}
             enrollments={enrollments}
             settings={siteSettings}
             onBack={() => handleNavigateView('home')}
@@ -693,6 +692,7 @@ export default function App() {
           <ProgramLandingViews
             view={activeView}
             courses={courses}
+            courseBatches={courseBatches}
             enrollments={enrollments}
             settings={siteSettings}
             branchManagers={branchManagers}
