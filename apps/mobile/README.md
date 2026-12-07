@@ -93,3 +93,6 @@ A production build and Play Store submission are intentionally not configured as
 - Room credentials must be short-lived and issued only after server-side authorization.
 - Do not expose TURN credentials, SFU API secrets, or institution server credentials in the mobile app or public CMS settings.
 - The mobile client must not call `POST /api/attendance/online`; the current server handler intentionally rejects learner attendance writes.
+
+
+Staff Studio scheduling: staff can choose a future local start date/time and a class duration between 15 and 240 minutes when creating an AEC P2P classroom.
