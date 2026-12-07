@@ -1332,6 +1332,83 @@ test('9. Profile password guard, branch normalization, live-class booking capaci
 
 
 
+test('10. Admin admission review links approved applications to existing unique course enrollments', async () => {
+  const denied = await apiJson('/api/admin/admission-applications', {
+    method: 'POST', token: studentToken,
+    body: { applicantName: 'Denied Student', phone: '+8801711000000' },
+  });
+  assert.equal(denied.status, 403);
+
+  const created = await apiJson<{ id: string; status: string }>('/api/admin/admission-applications', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: {
+      applicantName: 'Nabila Admission Record',
+      phone: '+8801711223344',
+      email: 'nabila.student@example.com',
+      schoolName: 'Uttara Model School',
+      className: '10',
+      rollNumber: '27',
+      photoUrl: 'https://example.com/student-photo.jpg',
+      guardianName: 'Guardian Rahman',
+      guardianPhone: '+8801711223345',
+      guardianRelation: 'Parent',
+      address: 'Uttara, Dhaka',
+      quota: 'General',
+      branchId: 'camp-uttara',
+      courseId: 'spoken-english-fluency-pro',
+    },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.status, 'pending');
+
+  const approved = await apiJson<{ status: string; linkedUserId: string; enrollmentId: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid, reviewNote: 'Documents reviewed' } }
+  );
+  assert.equal(approved.status, 200);
+  assert.equal(approved.data.status, 'approved');
+  assert.equal(approved.data.linkedUserId, studentUid);
+  assert.ok(approved.data.enrollmentId);
+
+  const linked = await db.get<{ id: string; status: string; payment_method: string }>(
+    'SELECT id, status, payment_method FROM enrollments WHERE user_id = ? AND course_id = ?',
+    [studentUid, 'spoken-english-fluency-pro']
+  );
+  assert.equal(linked?.id, approved.data.enrollmentId);
+  assert.equal(linked?.status, 'active');
+  assert.equal(linked?.payment_method, 'offline', 'reusing an existing enrollment must preserve its original payment metadata');
+
+  const duplicateApproval = await apiJson(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+  );
+  assert.equal(duplicateApproval.status, 200);
+  const count = await db.get<{ total: number }>(
+    'SELECT COUNT(*) AS total FROM enrollments WHERE user_id = ? AND course_id = ?',
+    [studentUid, 'spoken-english-fluency-pro']
+  );
+  assert.equal(Number(count?.total), 1, 'approving the same application must not duplicate the enrollment');
+});
+
+
+test('11. Admission application rejects unsafe student photo URLs', async () => {
+  const invalidPhotoUrls = [
+    'javascript:alert(1)',
+    'data:image/svg+xml,<svg onload=alert(1)>',
+    '/relative/student-photo.jpg',
+    'not-a-url',
+    'https://user:password@example.com/student.jpg',
+  ];
+  for (const [index, photoUrl] of invalidPhotoUrls.entries()) {
+    const response = await apiJson('/api/admin/admission-applications', {
+      method: 'POST', token: adminToken, pinToken: adminPinToken,
+      body: { applicantName: `Unsafe Photo Applicant ${index}`, phone: `+88017112233${String(index).padStart(2, '0')}`, photoUrl },
+    });
+    assert.equal(response.status, 400, `photo URL should be rejected: ${photoUrl}`);
+  }
+});
+
+
 test('Admin analytics summary counts every record beyond dashboard feed limits', async () => {
   const course = await db.get<{ id: string; category: string }>('SELECT id, category FROM courses ORDER BY id LIMIT 1');
   assert.ok(course, 'seed course is required for the analytics fixture');
