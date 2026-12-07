@@ -1,0 +1,46 @@
+# AEC Student — Android-first native app
+
+This Expo React Native workspace is deliberately isolated from the existing web LMS. It reuses the existing Express API and LMS database; it does not create a second student, course, enrollment, or payment store.
+
+## Current foundation
+
+- Student-only sign-in using the existing `POST /api/auth/login` endpoint.
+- Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
+- Session restoration through `GET /api/auth/me`.
+- Course catalog from `GET /api/bootstrap`.
+- Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
+- Logout calls the existing session-revocation endpoint before clearing the local token.
+- Registration and email verification remain on the existing website in this first increment; the app directs new students there.
+
+## Requirements
+
+- Node.js 20.11+
+- Android Studio / Android SDK for a local emulator, or Expo Go for early UI checks.
+- An Expo account and EAS CLI for signed preview/production builds.
+
+## Run
+
+```bash
+cd apps/mobile
+npm install
+npm run typecheck
+npm start
+```
+
+Set `EXPO_PUBLIC_API_BASE_URL` before starting if testing against a non-production API. Default API origin is `https://alomsenglishcenter.com`.
+
+## Build
+
+```bash
+npx eas-cli build --platform android --profile preview
+```
+
+A production build and Play Store submission are intentionally not configured as completed. Before release, verify the production API domain, app icon/splash assets, privacy policy, Android target API, signing credentials, device QA, and Play Console declarations.
+
+## Security notes
+
+- Never commit production API keys, passwords, signing credentials, or service-account files.
+- SecureStore is used for the bearer token.
+- API calls omit browser cookies and send the bearer token explicitly.
+- The API server must remain responsible for role, enrollment, and lesson-preview authorization.
+- The mobile client must not call `POST /api/attendance/online`; the current server handler intentionally rejects learner attendance writes.
