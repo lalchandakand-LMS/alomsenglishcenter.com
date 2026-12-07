@@ -357,6 +357,47 @@ portalsRouter.post(
   }
 );
 
+portalsRouter.patch(
+  '/teacher/courses/:courseId/modules',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const courseId = String(req.params.courseId || '');
+      const body = req.body as { sourceTitle?: string; targetTitle?: string };
+      const sourceTitle = String(body.sourceTitle || '').trim();
+      const targetTitle = String(body.targetTitle || '').trim();
+      if (!sourceTitle || !targetTitle || sourceTitle.length > 120 || targetTitle.length > 120) {
+        res.status(400).json({ error: 'Valid source and destination module names are required.' });
+        return;
+      }
+      if (sourceTitle === targetTitle) {
+        res.status(400).json({ error: 'The destination module must be different from the source module.' });
+        return;
+      }
+      const db = getDb();
+      const updatedCount = await db.transaction(async (tx) => {
+        const course = await tx.get<{ instructor_id: string }>(
+          'SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0', [courseId]
+        );
+        if (!course) throw Object.assign(new Error('Course not found.'), { statusCode: 404 });
+        if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+          throw Object.assign(new Error('Teachers can only manage modules in assigned courses.'), { statusCode: 403 });
+        }
+        const result = await tx.run(
+          "UPDATE lessons SET module_title = ? WHERE course_id = ? AND COALESCE(NULLIF(TRIM(module_title), ''), 'Module 1') = ?",
+          [targetTitle, courseId, sourceTitle]
+        );
+        if (result.changes === 0) throw Object.assign(new Error('Source module has no lectures in this course.'), { statusCode: 404 });
+        return result.changes;
+      });
+      res.json({ courseId, sourceTitle, targetTitle, updatedCount });
+    } catch (err) {
+      const statusCode = Number((err as { statusCode?: number })?.statusCode || 500);
+      res.status(statusCode).json({ error: err instanceof Error ? err.message : 'Unable to update module lectures.' });
+    }
+  }
+);
+
 portalsRouter.post(
   '/teacher/courses/:courseId/lessons',
   requireRole('teacher', 'admin'),
