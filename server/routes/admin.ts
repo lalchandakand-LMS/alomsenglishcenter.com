@@ -902,7 +902,7 @@ adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: Au
       'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
       [req.params.courseId]
     );
-    if (!course || course.category !== 'Book Store') {
+    if (!course || !isStoreProductCategory(course.category)) {
       res.status(404).json({ error: 'Store product not found.' });
       return;
     }
@@ -917,7 +917,8 @@ adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: Au
         if (changed.changes !== 1) throw new Error('Stock changed concurrently. Refresh and try again.');
         nextStock = quantity;
       } else if (action === 'stock_in') {
-        const before = beforeValue ?? 0;
+        if (beforeValue === null) throw new Error('Set the verified opening stock before recording additional stock.');
+        const before = beforeValue;
         await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + ?, updated_at = ? WHERE id = ?', [quantity, now, course.id]);
         const updated = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
         nextStock = Number(updated?.stock_quantity ?? before + quantity);
