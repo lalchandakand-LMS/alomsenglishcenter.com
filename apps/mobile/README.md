@@ -32,7 +32,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
 
 The current PR now includes a first cPanel-compatible classroom signaling foundation and a student-side native WebRTC classroom client:
-- Admin/Teacher can schedule AEC in-app classes from the native Staff Studio or existing web portal, select a course and active batch they are allowed to manage, edit a class title, and start/enter the classroom without an external meeting app.
+- Admin/Teacher can schedule AEC in-app classes from the native Staff Studio or existing web portal, select a course and active batch they are allowed to manage, edit the class title, future start date/time and duration, activate/deactivate the class, and start/enter the classroom without an external meeting app.
 - The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
 - Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
@@ -95,7 +95,7 @@ A production build and Play Store submission are intentionally not configured as
 - The mobile client must not call `POST /api/attendance/online`; the current server handler intentionally rejects learner attendance writes.
 
 
-Staff Studio scheduling: staff can choose a future local start date/time and a class duration between 15 and 240 minutes when creating an AEC P2P classroom.
+Staff Studio scheduling: staff can choose a future local start date/time and a class duration between 15 and 240 minutes when creating an AEC P2P classroom. Existing scheduled classes can also be edited, including title, future start date/time and duration, and can be activated or deactivated.
 
 
 Classroom permissions: The AEC classroom attempts camera and microphone access; if permissions are denied or media devices are unavailable, attendees can still join in listen-only mode and receive remote media.
