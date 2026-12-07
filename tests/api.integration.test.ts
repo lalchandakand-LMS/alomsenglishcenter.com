@@ -1979,28 +1979,33 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(polled.status, 200);
     assert.ok(polled.data.signals.some((signal) => signal.type === 'chat' && signal.payload.text === 'Hello AEC classroom'));
 
-    // The same learner must not be able to join a second live class until leaving the first.
-    const secondCreated = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
-      method: 'POST',
-      token: adminToken,
-      body: {
-        title: 'AEC Second Live Classroom Test',
-        classMode: 'p2p',
-        courseId: course.id,
-        batchId,
-        scheduledAtLabel: 'Now',
-        scheduledIso: now,
-        durationMinutes: 45,
-        seatsTotal: 6,
-      },
-    });
-    assert.equal(secondCreated.status, 201);
-    const secondClassId = secondCreated.data.liveClass.id;
-    try {
-      const secondStarted = await apiJson('/api/live-classroom/' + secondClassId + '/start', {
+    // A learner cannot enter a second room, and concurrent joins to two rooms must have exactly one winner.
+    const createConcurrentClass = async (title: string) => {
+      const created = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title,
+          classMode: 'p2p',
+          courseId: course.id,
+          batchId,
+          scheduledAtLabel: 'Now',
+          scheduledIso: now,
+          durationMinutes: 45,
+          seatsTotal: 6,
+        },
+      });
+      assert.equal(created.status, 201);
+      const classId = created.data.liveClass.id;
+      const started = await apiJson('/api/live-classroom/' + classId + '/start', {
         method: 'POST', token: adminToken,
       });
-      assert.equal(secondStarted.status, 200);
+      assert.equal(started.status, 200);
+      return classId;
+    };
+    const secondClassId = await createConcurrentClass('AEC Second Live Classroom Test');
+    const thirdClassId = await createConcurrentClass('AEC Third Live Classroom Test');
+    try {
       const blockedSecondJoin = await apiJson<{ error: string }>('/api/live-classroom/' + secondClassId + '/join', {
         method: 'POST', token: studentToken,
       });
@@ -2017,27 +2022,41 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       );
       assert.equal(peerLeft.status, 200);
       assert.ok(peerLeft.data.signals.some((signal) => signal.type === 'peer-left' && signal.payload.userId === studentUid));
-      const allowedAfterLeave = await apiJson('/api/live-classroom/' + secondClassId + '/join', {
-        method: 'POST', token: studentToken,
-      });
-      assert.equal(allowedAfterLeave.status, 200);
-      const secondEnded = await apiJson<{ status: string }>('/api/live-classroom/' + secondClassId + '/end', {
+
+      const simultaneousJoins = await Promise.all([
+        apiJson('/api/live-classroom/' + secondClassId + '/join', { method: 'POST', token: studentToken }),
+        apiJson('/api/live-classroom/' + thirdClassId + '/join', { method: 'POST', token: studentToken }),
+      ]);
+      assert.deepEqual(simultaneousJoins.map((result) => result.status).sort(), [200, 409]);
+      const winningClassId = simultaneousJoins[0].status === 200 ? secondClassId : thirdClassId;
+      const losingClassId = winningClassId === secondClassId ? thirdClassId : secondClassId;
+      const blockedConcurrentJoin = simultaneousJoins[0].status === 409 ? simultaneousJoins[0] : simultaneousJoins[1];
+      assert.match(String((blockedConcurrentJoin.data as { error?: string }).error || ''), /অন্য একটি লাইভ ক্লাসে যুক্ত আছেন/);
+
+      const winningEnded = await apiJson<{ status: string }>('/api/live-classroom/' + winningClassId + '/end', {
         method: 'POST', token: adminToken,
       });
-      assert.equal(secondEnded.status, 200);
+      assert.equal(winningEnded.status, 200);
       const classEndedSignal = await apiJson<{ signals: Array<{ type: string }> }>(
-        '/api/live-classroom/' + secondClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        '/api/live-classroom/' + winningClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
         { token: studentToken }
       );
       assert.ok(classEndedSignal.data.signals.some((signal) => signal.type === 'class-ended'));
-      const leaveSecond = await apiJson('/api/live-classroom/' + secondClassId + '/leave', {
+      const leaveWinning = await apiJson('/api/live-classroom/' + winningClassId + '/leave', {
         method: 'POST', token: studentToken,
       });
-      assert.equal(leaveSecond.status, 200);
+      assert.equal(leaveWinning.status, 200);
+      const losingStillNotJoined = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(losingStillNotJoined.status, 409);
     } finally {
-      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [secondClassId]);
-      await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [secondClassId]);
-      await db.run('DELETE FROM live_classes WHERE id = ?', [secondClassId]);
+      for (const classId of [secondClassId, thirdClassId]) {
+        await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+      }
     }
 
     const ended = await apiJson<{ status: string }>(
