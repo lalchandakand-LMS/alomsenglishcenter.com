@@ -1591,3 +1591,94 @@
     opacity: .7;
   }
 }
+
+
+/* Responsive AEC branded loader — shared startup and API activity overlay. */
+.aec-loading-overlay {
+  position: fixed;
+  z-index: 99999;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  color: #f8fafc;
+  text-align: center;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  animation: aec-loader-fade-in 180ms ease-out both;
+}
+.aec-loader-mark,
+.aec-loader-preview {
+  --aec-loader-speed: 1400ms;
+  position: relative;
+  width: clamp(76px, 18vw, 112px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.aec-loader-mark img,
+.aec-loader-preview img {
+  position: relative;
+  z-index: 2;
+  width: 66%;
+  height: 66%;
+  object-fit: contain;
+  border-radius: 18%;
+  filter: drop-shadow(0 0 14px rgba(255,255,255,.22));
+  animation: aec-loader-logo-breathe var(--aec-loader-speed) ease-in-out infinite;
+}
+.aec-loader-mark > span,
+.aec-loader-preview > span {
+  position: absolute;
+  inset: 2%;
+  border: 2px solid transparent;
+  border-top-color: #34d399;
+  border-right-color: #f97316;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 7px rgba(52,211,153,.55)) drop-shadow(0 0 10px rgba(249,115,22,.32));
+  animation: aec-loader-orbit var(--aec-loader-speed) linear infinite;
+}
+.aec-loader-ring > span,
+.aec-loader-preview.aec-loader-ring > span {
+  inset: -7%;
+  border-width: 2px;
+  border-top-color: #38bdf8;
+  border-left-color: #f97316;
+  animation-direction: reverse;
+}
+.aec-loader-pulse > span,
+.aec-loader-preview.aec-loader-pulse > span {
+  inset: 8%;
+  border-color: rgba(255,255,255,.22);
+  animation: aec-loader-pulse var(--aec-loader-speed) ease-in-out infinite;
+}
+.aec-loading-overlay p {
+  max-width: min(90vw, 420px);
+  margin: 0;
+  font-size: clamp(12px, 2.8vw, 15px);
+  font-weight: 650;
+  letter-spacing: .01em;
+  color: rgba(248,250,252,.9);
+}
+.aec-loader-preview {
+  width: clamp(76px, 12vw, 108px);
+}
+@keyframes aec-loader-orbit { to { transform: rotate(360deg); } }
+@keyframes aec-loader-logo-breathe { 0%,100% { transform: scale(.94); } 50% { transform: scale(1.04); } }
+@keyframes aec-loader-pulse { 0%,100% { transform: scale(.86); opacity: .45; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes aec-loader-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 480px) {
+  .aec-loading-overlay { gap: 1rem; }
+  .aec-loader-mark { width: 82px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-loading-overlay { animation: none; }
+  .aec-loader-mark img, .aec-loader-preview img,
+  .aec-loader-mark > span, .aec-loader-preview > span {
+    animation: none !important;
+  }
+}
