@@ -205,6 +205,50 @@ export async function submitCheckout(
   }, token);
 }
 
+export type TeacherPortalOverview = {
+  courses: Course[];
+  liveClasses: Array<AppLiveClass & { scheduledIso?: string; track?: string; seatsTotal?: number; seatsBooked?: number; instructorId?: string }>;
+  exams: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean; questionCount: number }>;
+  assignments: Array<{ id: string; courseId: string; courseTitle: string; title: string; status?: string }>;
+  attendance?: unknown[];
+  submissions?: unknown[];
+};
+
+export type LiveClassDraft = {
+  title: string;
+  track?: string;
+  branchName?: string;
+  scheduledAtLabel: string;
+  scheduledIso: string;
+  durationMinutes: number;
+  seatsTotal: number;
+  meetingLink: string;
+};
+
+export async function getTeacherPortalOverview(token: string) {
+  return request<TeacherPortalOverview>('/teacher/overview', {}, token);
+}
+
+export async function createManagedLiveClass(token: string, draft: LiveClassDraft) {
+  return request<{ liveClass: AppLiveClass }>('/teacher/live-classes', {
+    method: 'POST',
+    body: JSON.stringify(draft),
+  }, token);
+}
+
+export async function updateManagedLiveClass(token: string, classId: string, draft: Partial<LiveClassDraft>) {
+  return request<{ liveClass: AppLiveClass }>(`/teacher/live-classes/${encodeURIComponent(classId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(draft),
+  }, token);
+}
+
+export async function toggleManagedLiveClass(token: string, classId: string) {
+  return request<{ id: string; active: boolean }>(`/teacher/live-classes/${encodeURIComponent(classId)}/toggle`, {
+    method: 'PATCH',
+  }, token);
+}
+
 export async function getCourseLessons(token: string, courseId: string) {
   return request<{ lessons: Lesson[]; unlocked: boolean }>(
     `/courses/${encodeURIComponent(courseId)}/lessons`,
