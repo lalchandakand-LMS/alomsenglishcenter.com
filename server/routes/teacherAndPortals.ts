@@ -721,8 +721,11 @@ portalsRouter.put(
       };
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
-      if (!title || !meetingLink || !/^https?:\/\//i.test(meetingLink)) {
-        res.status(400).json({ error: 'A class title and valid http(s) meeting link are required.' });
+      const isP2pClass = String(current.class_mode || 'external') === 'p2p';
+      if (!title || (!isP2pClass && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
+        res.status(400).json({ error: isP2pClass
+          ? 'Provide a class title and a valid meeting link when one is supplied.'
+          : 'A class title and valid http(s) meeting link are required.' });
         return;
       }
       const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
