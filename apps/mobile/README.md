@@ -96,3 +96,6 @@ A production build and Play Store submission are intentionally not configured as
 
 
 Staff Studio scheduling: staff can choose a future local start date/time and a class duration between 15 and 240 minutes when creating an AEC P2P classroom.
+
+
+Classroom permissions: The AEC classroom attempts camera and microphone access; if permissions are denied or media devices are unavailable, attendees can still join in listen-only mode and receive remote media.
