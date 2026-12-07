@@ -27,14 +27,15 @@ function updateGlowGeometry(element: HTMLElement, svg: SVGSVGElement): void {
   const rectHeight = 100 - insetY * 2;
   const radiusX = radiusInPixels(styles.borderTopLeftRadius, bounds.width);
   const radiusY = radiusInPixels(styles.borderTopLeftRadius, bounds.height);
+  const cornerRadius = Math.min(radiusX, radiusY, bounds.width / 2, bounds.height / 2);
 
   svg.querySelectorAll('rect').forEach((rect) => {
     rect.setAttribute('x', insetX.toFixed(3));
     rect.setAttribute('y', insetY.toFixed(3));
     rect.setAttribute('width', rectWidth.toFixed(3));
     rect.setAttribute('height', rectHeight.toFixed(3));
-    rect.setAttribute('rx', Math.min(50, (radiusX / outerWidth) * 100).toFixed(3));
-    rect.setAttribute('ry', Math.min(50, (radiusY / outerHeight) * 100).toFixed(3));
+    rect.setAttribute('rx', ((cornerRadius / outerWidth) * 100).toFixed(3));
+    rect.setAttribute('ry', ((cornerRadius / outerHeight) * 100).toFixed(3));
   });
 }
 
@@ -110,7 +111,11 @@ function installGlowTraceButtons(): void {
           if (node instanceof HTMLElement) scanGlowTargets(node);
         });
       } else if (record.target instanceof HTMLElement) {
-        scanGlowTargets(record.target.parentElement ?? document);
+        if (record.target.matches(GLOW_TARGET_SELECTOR)) {
+          enhanceGlowTrace(record.target);
+        } else {
+          removeGlowTrace(record.target);
+        }
       }
     });
   });
