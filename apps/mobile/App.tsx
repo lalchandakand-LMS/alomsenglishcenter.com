@@ -427,7 +427,7 @@ export default function App() {
 
 function resolveImageUrl(path?: string) {
   if (!path) return `${API_BASE_URL}/aec-logo.png`;
-  if (/^https?:\\/\\//i.test(path)) return path;
+  if (/^https?:\/\//i.test(path)) return path;
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
