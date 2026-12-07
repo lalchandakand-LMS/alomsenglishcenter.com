@@ -683,7 +683,7 @@ portalsRouter.post(
           (body.scheduledAtLabel || 'Tomorrow 8:00 PM').trim(),
           (body.scheduledIso || now).trim(),
           Math.max(15, Number(body.durationMinutes ?? 60)),
-          Math.max(10, Number(body.seatsTotal ?? 150)),
+          classMode === 'p2p' ? 6 : Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
           now,
           courseId || null,
