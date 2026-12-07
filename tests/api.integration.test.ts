@@ -932,6 +932,24 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(createdLiveClass.status, 201);
   assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
 
+  const toggleOwnLiveClass = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleOwnLiveClass.status, 200);
+  assert.equal(toggleOwnLiveClass.data.active, false);
+
+  // A matching display name must never grant ownership of another account's class.
+  await db.run(
+    "UPDATE live_classes SET instructor_id = 'another-teacher-uid', instructor_name = ? WHERE id = ?",
+    [login.data.user.displayName, createdLiveClass.data.liveClass.id]
+  );
+  const toggleForeignLiveClass = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleForeignLiveClass.status, 403);
+
   const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
     method: 'POST',
     token: adminToken,
