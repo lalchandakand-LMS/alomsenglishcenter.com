@@ -657,7 +657,7 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
 
     if (existing) {
       await db.run(
-        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, stock_quantity = ?, low_stock_threshold = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, low_stock_threshold = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
         [
           body.title!.trim(),
           (body.titleBn || '').trim(),
@@ -668,7 +668,6 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           (body.instructorName || 'Alomgir Hossain').trim(),
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
-          body.category === 'Book Store' && body.stockQuantity !== undefined ? Math.max(0, Math.floor(Number(body.stockQuantity))) : null,
           Math.max(0, Math.floor(Number(body.lowStockThreshold ?? 5))),
           (body.durationLabel || '12 Weeks').trim(),
           (body.thumbnailUrl || '').trim(),
@@ -702,6 +701,12 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           now,
         ]
       );
+      if (body.category === 'Book Store' && Number(body.stockQuantity ?? 0) > 0) {
+        await db.run(
+          'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
+          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, slugId, 'opening_stock', Math.floor(Number(body.stockQuantity)), Math.floor(Number(body.stockQuantity)), '', 'Opening stock entered while creating product', 'admin', now]
+        );
+      }
     }
 
     const saved = await db.get<Record<string, unknown>>('SELECT * FROM courses WHERE id = ?', [slugId]);
