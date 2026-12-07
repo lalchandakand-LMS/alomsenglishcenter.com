@@ -647,6 +647,17 @@ portalsRouter.post(
         res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
         return;
       }
+      const scheduledIso = (body.scheduledIso || new Date().toISOString()).trim();
+      const scheduledTimestamp = Date.parse(scheduledIso);
+      const durationMinutes = Number(body.durationMinutes ?? 60);
+      if (!Number.isFinite(scheduledTimestamp)) {
+        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+        return;
+      }
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
+        return;
+      }
       const courseId = (body.courseId || '').trim();
       const batchId = (body.batchId || '').trim();
       if (classMode === 'p2p' && (!courseId || !batchId)) {
@@ -681,8 +692,8 @@ portalsRouter.post(
           req.user!.branchId || '',
           (body.branchName || 'Online Live Studio').trim(),
           (body.scheduledAtLabel || 'Tomorrow 8:00 PM').trim(),
-          (body.scheduledIso || now).trim(),
-          Math.max(15, Number(body.durationMinutes ?? 60)),
+          scheduledIso,
+          durationMinutes,
           classMode === 'p2p' ? 6 : Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
           now,
@@ -721,6 +732,15 @@ portalsRouter.put(
       };
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
+      if (body.scheduledIso !== undefined && !Number.isFinite(Date.parse(body.scheduledIso))) {
+        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+        return;
+      }
+      if (body.durationMinutes !== undefined
+        && (!Number.isInteger(Number(body.durationMinutes)) || Number(body.durationMinutes) < 15 || Number(body.durationMinutes) > 240)) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
+        return;
+      }
       const isP2pClass = String(current.class_mode || 'external') === 'p2p';
       if (!title || (!isP2pClass && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
         res.status(400).json({ error: isP2pClass
@@ -738,7 +758,7 @@ portalsRouter.put(
           (body.branchName ?? String(current.branch_name || '')).trim(),
           (body.scheduledAtLabel ?? String(current.scheduled_at_label || '')).trim(),
           (body.scheduledIso ?? String(current.scheduled_iso || '')).trim(),
-          Math.max(10, Math.min(600, Number(body.durationMinutes ?? current.duration_minutes ?? 60))),
+          Number(body.durationMinutes ?? current.duration_minutes ?? 60),
           seatsTotal,
           meetingLink,
           req.params.classId,
