@@ -57,6 +57,23 @@ DUMP_TMP="$BACKUP_DIR/.$APP_NAME-db-$STAMP.sql.tmp"
 MYSQL_CNF="$BACKUP_DIR/.$APP_NAME-mysql-$STAMP.cnf"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
+
+# Recover space from interrupted deployments before creating a new verified DB backup.
+# Keep every valid database backup; only remove temporary files and old code archives.
+for stale_zip in /tmp/aec-lms-release-*.zip; do
+  [ -f "$stale_zip" ] || continue
+  rm -f -- "$stale_zip"
+done
+find /tmp -mindepth 1 -maxdepth 1 -type d -name '.aec-stage.*' -exec rm -rf -- {} +
+if [ -d "$APP_PATH/node_modules" ]; then
+  find /tmp -mindepth 1 -maxdepth 1 -type d -name ".${APP_NAME}.node_modules.rollback-*" -exec rm -rf -- {} +
+fi
+find "$BACKUP_DIR" -maxdepth 1 -type f -name ".*${APP_NAME}-mysql-*.cnf" -mmin +30 -delete
+find "$BACKUP_DIR" -maxdepth 1 -type f -name ".*${APP_NAME}-db-*.sql.tmp" -mmin +30 -delete
+mapfile -t OLD_APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2-)
+for archive in "${OLD_APP_ARCHIVES[@]}"; do
+  [ -n "$archive" ] && rm -f -- "$BACKUP_DIR/$archive"
+done
 cleanup() {
   rm -f "$DUMP_TMP" "$MYSQL_CNF" "$BACKUP_FILE"
 }
