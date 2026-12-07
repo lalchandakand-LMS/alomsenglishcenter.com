@@ -1,4 +1,4 @@
-import type { AttendanceRecord,
+import type { AdmissionApplication, AttendanceRecord,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
