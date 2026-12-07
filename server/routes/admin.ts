@@ -128,8 +128,10 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       'SELECT * FROM certificates ORDER BY id DESC'
     );
     const settings = await getSiteSettings(db);
-    const today = String(_req.query.today || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) {
+    const requestedToday = String(_req.query.today || '');
+    const today = requestedToday || new Date().toISOString().slice(0, 10);
+    const parsedToday = new Date(today + 'T00:00:00.000Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(parsedToday.getTime()) || parsedToday.toISOString().slice(0, 10) !== today) {
       res.status(400).json({ error: 'A valid local calendar date (YYYY-MM-DD) is required.' });
       return;
     }
