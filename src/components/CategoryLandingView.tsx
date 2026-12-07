@@ -91,7 +91,7 @@ const monthKeysForBatch = (batch: CourseBatch) => {
     const finalMonth = new Date(endYear, endMonth - 1, 1);
     const keys: string[] = [];
     while (cursor <= finalMonth && keys.length < 60) {
-      keys.push(\`\${cursor.getFullYear()}-\${String(cursor.getMonth() + 1).padStart(2, '0')}\`);
+      keys.push(String(cursor.getFullYear()) + '-' + String(cursor.getMonth() + 1).padStart(2, '0'));
       cursor.setMonth(cursor.getMonth() + 1);
     }
     return keys;
