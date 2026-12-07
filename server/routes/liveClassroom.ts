@@ -80,11 +80,22 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
     const db = getDb();
     const uid = req.user!.uid;
     const now = new Date().toISOString();
-    const staleBefore = new Date(Date.now() - 60 * 1000).toISOString();
+    const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    // Expire abandoned sessions for this user so a crashed app does not lock them out.
     await db.run(
-      'UPDATE live_classroom_members SET left_at = ? WHERE live_class_id = ? AND left_at IS NULL AND last_seen_at < ?',
-      [now, req.params.classId, staleBefore]
+      'UPDATE live_classroom_members SET left_at = ? WHERE user_id = ? AND left_at IS NULL AND last_seen_at < ?',
+      [now, uid, staleBefore]
     );
+    if (req.user!.role === 'student') {
+      const otherClass = await db.get<{ live_class_id: string; title: string }>(
+        'SELECT m.live_class_id, lc.title FROM live_classroom_members m INNER JOIN live_classes lc ON lc.id = m.live_class_id WHERE m.user_id = ? AND m.live_class_id <> ? AND m.left_at IS NULL AND lc.active = 1 LIMIT 1',
+        [uid, req.params.classId]
+      );
+      if (otherClass) {
+        res.status(409).json({ error: 'আপনি ইতিমধ্যে অন্য একটি লাইভ ক্লাসে যুক্ত আছেন। আগে সেই ক্লাস থেকে Leave করুন, তারপর এই ক্লাসে যোগ দিন।' });
+        return;
+      }
+    }
     const existing = await db.get<{ uid: string }>(
       'SELECT uid FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
       [req.params.classId, uid]
