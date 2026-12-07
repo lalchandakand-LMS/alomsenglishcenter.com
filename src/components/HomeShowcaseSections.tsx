@@ -43,6 +43,7 @@ import { CourseCard } from './CourseCard';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { CornerSparkles, CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
+import { STUDIO_IMAGE_PRESETS } from './ImagePickerField';
 import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
   filterActiveStorefrontBranches,
@@ -147,6 +148,10 @@ export function HomeShowcaseSections({
   const [trialSubmitted, setTrialSubmitted] = useState(false);
 
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
+  const resolvePhotoStoryImageUrl = (url: string) => {
+    const preset = STUDIO_IMAGE_PRESETS.find((item) => item.sourcePath === url);
+    return preset?.url || resolveCdnImageUrl(url, cdnBaseUrl);
+  };
 
   const defaultHomeSectionOrder = [
     'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
@@ -1107,14 +1112,14 @@ export function HomeShowcaseSections({
               <div className="aec-photo-story-track" style={trackStyle}>
                 {topTrack.map((photo, index) => (
                   <div key={'top-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolveCdnImageUrl(photo.url, cdnBaseUrl)} alt={index < photos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= photos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
+                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < photos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= photos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
                   </div>
                 ))}
               </div>
               <div className="aec-photo-story-track aec-photo-story-track-reverse" style={trackStyle}>
                 {bottomTrack.map((photo, index) => (
                   <div key={'bottom-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolveCdnImageUrl(photo.url, cdnBaseUrl)} alt={index < bottomPhotos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= bottomPhotos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
+                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < bottomPhotos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= bottomPhotos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
                   </div>
                 ))}
               </div>
@@ -1148,14 +1153,14 @@ export function HomeShowcaseSections({
               <div className="aec-photo-story-track" style={trackStyle}>
                 {topTrack.map((photo, index) => (
                   <div key={'top-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolveCdnImageUrl(photo.url, cdnBaseUrl)} alt={index < photos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= photos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
+                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < photos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= photos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
                   </div>
                 ))}
               </div>
               <div className="aec-photo-story-track aec-photo-story-track-reverse" style={trackStyle}>
                 {bottomTrack.map((photo, index) => (
                   <div key={'bottom-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolveCdnImageUrl(photo.url, cdnBaseUrl)} alt={index < bottomPhotos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= bottomPhotos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
+                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < bottomPhotos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= bottomPhotos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
                   </div>
                 ))}
               </div>
