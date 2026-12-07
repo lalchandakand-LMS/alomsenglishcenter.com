@@ -617,6 +617,15 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(approveRes.status, 200);
   assert.equal(approveRes.data.status, 'verified');
 
+  const idCardRegisterBlocked = await apiJson('/api/admin/student-id-cards', { token: adminToken });
+  assert.equal(idCardRegisterBlocked.status, 403);
+  const idCardRegister = await apiJson<{ cards: Array<{ studentId: string; courseId: string; verifyUrl: string }> }>(
+    '/api/admin/student-id-cards',
+    { token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(idCardRegister.status, 200);
+  assert.ok(idCardRegister.data.cards.some((card) => card.studentId === studentUid && card.courseId === 'ielts-band-8-mastery'));
+
   const idCard = await apiJson<{
     issued: boolean;
     student: { studentId: string; name: string };
