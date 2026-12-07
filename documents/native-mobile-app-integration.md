@@ -35,7 +35,7 @@ Base URL for production: `https://alomsenglishcenter.com`.
 | POST | `/api/checkout/submit` | Required | Existing server-authoritative enrollment/payment submission |
 | POST | `/api/learning/complete-lesson` | Required | Records lesson completion |
 | POST | `/api/learning/quiz-score` | Required | Records quiz score |
-| POST | `/api/attendance/online` | Required | Online attendance action |
+| POST | `/api/attendance/online` | Required | **Unavailable to the learner app** — the current handler intentionally returns HTTP 403; attendance must be recorded by an authorized teacher or Admin after the session. The native client must not call this endpoint to record attendance. |
 | GET | `/api/certificates/verify/:certId` | Public | Certificate verification |
 
 The API route list above is taken from the current source tree; exact request/response fields for each learning operation must be checked against the handler before implementing each screen.
