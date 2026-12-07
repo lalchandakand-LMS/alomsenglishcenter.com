@@ -90,6 +90,15 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
       );
       let claimedLock = false;
       if (req.user!.role === 'student') {
+        // Membership is the authoritative fallback if an older deployment or
+        // interrupted request left the lock table out of sync.
+        const activeOtherRoom = await tx.get<{ live_class_id: string }>(
+          'SELECT m.live_class_id FROM live_classroom_members m INNER JOIN live_classes lc ON lc.id = m.live_class_id WHERE m.user_id = ? AND m.live_class_id <> ? AND m.left_at IS NULL AND m.last_seen_at >= ? AND lc.active = 1 LIMIT 1',
+          [uid, req.params.classId, staleBefore]
+        );
+        if (activeOtherRoom) {
+          return { blocked: true as const, full: false as const };
+        }
         await tx.run(
           'DELETE FROM live_classroom_student_locks WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM live_classroom_members m INNER JOIN live_classes lc ON lc.id = m.live_class_id WHERE m.user_id = live_classroom_student_locks.user_id AND m.live_class_id = live_classroom_student_locks.live_class_id AND m.left_at IS NULL AND m.last_seen_at >= ? AND lc.active = 1)',
           [uid, staleBefore]
