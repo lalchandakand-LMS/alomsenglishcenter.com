@@ -14,7 +14,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Bottom navigation for Home, Courses, Live Classes and Profile; profile shows the authenticated student account details.
 - Live-class and profile screens reuse the current bootstrap/authenticated user payload; no new LMS endpoints or parallel profile store were added.
 - Free lesson previews remain accessible when course exam listing is unavailable because the student is not enrolled; course exam access continues to follow the server's enrollment rules.
-- Live-class cards currently use the meeting link supplied by the existing LMS API and open it through the device's supported app/browser. This is not yet an in-app classroom.
+- Assigned AEC P2P live classes open the native in-app classroom with local camera/microphone, remote video tiles, mic/camera controls and in-room chat; external meeting links continue to open through the device's supported app/browser.
 - Homepage logo, slider artwork, teacher image/profile and announcement content are read from the existing website CMS settings; the app does not create a duplicate settings store.
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
 - Lesson detail with existing video links and lecture notes; YouTube or other video URLs open through the device's supported app/browser.
@@ -31,15 +31,15 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 
 AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
 
-The current PR now includes a first cPanel-compatible classroom signaling foundation:
+The current PR now includes a first cPanel-compatible classroom signaling foundation and a student-side native WebRTC classroom client:
 - Admin/Teacher can create a class in AEC mode and assign it to an active course batch they are allowed to manage.
 - The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
 - Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
-- The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Direct peer connectivity can fail behind restrictive NAT/firewalls; TURN relay configuration is a separate hosting prerequisite.
-- This API is signaling infrastructure only. Camera/microphone capture, peer connection lifecycle, media rendering, chat UI, teacher/admin app UI, automatic attendance and end-to-end device testing are still pending. Do not advertise the classroom as production-ready yet.
+- The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
+- The student app now captures local audio/video, negotiates direct peer connections, renders remote streams, provides camera/microphone controls and room chat. The teacher/admin live-room camera interface, automatic attendance, class-ended handling and end-to-end device testing remain pending. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
