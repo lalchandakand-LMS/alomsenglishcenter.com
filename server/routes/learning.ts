@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { ENV } from '../config/env.js';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
@@ -76,10 +77,54 @@ learningRouter.get('/student/id-card', requireAuth, async (req: AuthenticatedReq
         batchName: String(row.batch_name || 'ব্যাচ নির্ধারিত নয়'),
         admissionDate: String(row.enrolled_at || ''),
         status: String(row.status),
+        verifyUrl: `${ENV.appUrl.replace(/\/$/, '')}/api/student/id-card/verify?studentId=${encodeURIComponent(req.user!.uid)}&enrollmentId=${encodeURIComponent(String(row.enrollment_id))}&sig=${crypto.createHmac('sha256', ENV.sessionSecret).update(`${req.user!.uid}:${String(row.enrollment_id)}`).digest('hex')}`,
       })),
     });
   } catch {
     res.status(500).json({ error: 'Student ID Card লোড করা যায়নি।' });
+  }
+});
+
+// Public verification endpoint: signed QR payload reveals only minimal enrollment validity.
+learningRouter.get('/student/id-card/verify', async (req, res) => {
+  try {
+    const studentId = String(req.query.studentId || '');
+    const enrollmentId = String(req.query.enrollmentId || '');
+    const signature = String(req.query.sig || '');
+    if (!studentId || !enrollmentId || !/^[a-f0-9]{64}$/i.test(signature)) {
+      res.status(400).json({ valid: false, error: 'Invalid verification code.' });
+      return;
+    }
+    const expected = crypto.createHmac('sha256', ENV.sessionSecret).update(`${studentId}:${enrollmentId}`).digest('hex');
+    const suppliedBuffer = Buffer.from(signature, 'hex');
+    const expectedBuffer = Buffer.from(expected, 'hex');
+    if (suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+      res.status(403).json({ valid: false, error: 'Verification signature is invalid.' });
+      return;
+    }
+    const db = getDb();
+    const row = await db.get<Record<string, unknown>>(
+      `SELECT u.display_name, e.status, c.title AS course_title
+       FROM enrollments e
+       INNER JOIN users u ON u.id = e.user_id
+       INNER JOIN courses c ON c.id = e.course_id
+       WHERE e.id = ? AND e.user_id = ? AND e.status IN ('active', 'completed')`,
+      [enrollmentId, studentId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    if (!row) {
+      res.status(404).json({ valid: false, status: 'not_found', message: 'এই ID Card আর কার্যকর নেই।' });
+      return;
+    }
+    res.json({
+      valid: true,
+      studentName: String(row.display_name || 'AEC Student'),
+      courseName: String(row.course_title || ''),
+      status: String(row.status),
+      institution: "Alom's English Center",
+    });
+  } catch {
+    res.status(500).json({ valid: false, error: 'Verification could not be completed.' });
   }
 });
 
