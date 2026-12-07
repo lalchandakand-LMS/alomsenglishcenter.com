@@ -161,6 +161,14 @@ test('1b. API rejects cross-origin cookie mutations and allows same-origin reque
   });
   assert.equal(sameOrigin.status, 200);
   assert.equal(sameOrigin.data.ok, true);
+
+  // Logout now revokes this token server-side; sign back in for the remaining Admin integration tests.
+  const adminLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'owner@alomsenglishcenter.com', password: 'OwnerSecure!2026' },
+  });
+  assert.equal(adminLogin.status, 200);
+  adminToken = adminLogin.data.token;
 });
 
 test('1a. API health confirms the seeded catalog and retains baseline security headers', async () => {
