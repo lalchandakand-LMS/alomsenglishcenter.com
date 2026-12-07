@@ -42,6 +42,7 @@ import {
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
+type AppTab = 'home' | 'courses' | 'live' | 'profile';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(null);
@@ -63,6 +64,7 @@ export default function App() {
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<{ scorePercent: number; passed: boolean; correctCount: number; totalCount: number; certificateIssued?: string | null } | null>(null);
   const [screen, setScreen] = useState<Screen>('catalog');
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -467,8 +469,59 @@ export default function App() {
             </>)}
           </ScrollView>
         </View>
+      ) : activeTab === 'profile' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.profileHero}>
+            <View style={styles.profileAvatar}><Text style={styles.profileAvatarText}>{(user.displayName || 'S').trim().charAt(0).toUpperCase()}</Text></View>
+            <Text style={styles.profileName}>{user.displayName || 'শিক্ষার্থী'}</Text>
+            <Text style={styles.profileRole}>AEC Student Account</Text>
+          </View>
+          <Text style={styles.sectionTitle}>আমার অ্যাকাউন্ট</Text>
+          <View style={styles.profileCard}>
+            <Text style={styles.profileLabel}>নাম</Text><Text style={styles.profileValue}>{user.displayName || '—'}</Text>
+            <View style={styles.profileDivider} />
+            <Text style={styles.profileLabel}>ইমেইল</Text><Text style={styles.profileValue}>{user.email || '—'}</Text>
+            <View style={styles.profileDivider} />
+            <Text style={styles.profileLabel}>মোবাইল</Text><Text style={styles.profileValue}>{typeof user.phone === 'string' && user.phone ? user.phone : 'যোগ করা হয়নি'}</Text>
+            <View style={styles.profileDivider} />
+            <Text style={styles.profileLabel}>শাখা আইডি</Text><Text style={styles.profileValue}>{typeof user.branchId === 'string' && user.branchId ? user.branchId : 'নির্ধারিত নয়'}</Text>
+            <View style={styles.profileDivider} />
+            <Text style={styles.profileLabel}>অ্যাকাউন্টের ধরন</Text><Text style={styles.profileValue}>শিক্ষার্থী</Text>
+          </View>
+          <Text style={styles.profileHint}>প্রোফাইলের তথ্য পরিবর্তনের জন্য ওয়েবসাইটের Student Portal ব্যবহার করুন।</Text>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void handleSignOut()} style={[styles.profileLogout, busy && styles.disabled]}><Text style={styles.profileLogoutText}>{busy ? 'অপেক্ষা করুন…' : 'লগআউট করুন'}</Text></Pressable>
+        </ScrollView>
+      ) : activeTab === 'live' ? (
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff7900" />}>
+          <Text style={styles.pageEyebrow}>LEARN LIVE WITH AEC</Text>
+          <Text style={styles.pageTitle}>লাইভ ক্লাস</Text>
+          <Text style={styles.pageSubtitle}>আপনার পরবর্তী অনলাইন ক্লাসের সময়সূচি ও যোগ দেওয়ার লিংক।</Text>
+          {liveClasses.length ? liveClasses.map((item) => (
+            <View key={item.id} style={styles.livePageCard}>
+              <View style={styles.livePageTop}><Text style={styles.livePill}>LIVE CLASS</Text><Text style={styles.liveDuration}>{item.durationMinutes} মিনিট</Text></View>
+              <Text style={styles.livePageTitle}>{item.title}</Text>
+              <Text style={styles.livePageMeta}>শিক্ষক: {item.instructorName}</Text>
+              <Text style={styles.livePageMeta}>সময়: {item.scheduledAtLabel || 'সময় নির্ধারিত হয়নি'}</Text>
+              <Pressable accessibilityRole="button" onPress={() => { if (item.meetingLink) void Linking.openURL(item.meetingLink); else setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।'); }} style={styles.primaryButton}><Text style={styles.primaryButtonText}>ক্লাসে যোগ দিন ↗</Text></Pressable>
+            </View>
+          )) : <Text style={styles.emptyText}>এখনো কোনো সক্রিয় লাইভ ক্লাস প্রকাশিত হয়নি।</Text>}
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        </ScrollView>
+      ) : activeTab === 'courses' ? (
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff7900" />}>
+          <Text style={styles.pageEyebrow}>YOUR LEARNING JOURNEY</Text>
+          <Text style={styles.pageTitle}>সকল কোর্স</Text>
+          <Text style={styles.pageSubtitle}>কোর্স খুলে লেসন, কুইজ, পরীক্ষা ও অগ্রগতি দেখুন।</Text>
+          {courses.length ? courses.map((item) => (
+            <Pressable key={item.id} accessibilityRole="button" onPress={() => void openCourse(item)} style={({ pressed }) => [styles.courseCard, pressed && styles.pressed]}>
+              {item.thumbnailUrl || item.imageUrl ? <Image source={{ uri: resolveImageUrl((item.thumbnailUrl || item.imageUrl) as string) }} style={styles.courseThumb} resizeMode="cover" /> : <View style={styles.courseAccent}><Text style={styles.courseAccentText}>AEC</Text></View>}
+              <View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text numberOfLines={2} style={styles.courseDescription}>{item.shortDescription || item.description || 'কোর্সের বিস্তারিত ও লেসন দেখতে ট্যাপ করুন।'}</Text><Text style={styles.openCourse}>বিস্তারিত দেখুন  →</Text></View>
+            </Pressable>
+          )) : <Text style={styles.emptyText}>এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি।</Text>}
+        </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff7900" />}>
+        <ScrollView
+ contentContainerStyle={styles.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff7900" />}>
           <View style={styles.welcomeCard}>
             <View style={styles.heroCopy}>
               <Text style={styles.welcomeEyebrow}>WELCOME TO AEC</Text>
@@ -507,6 +560,21 @@ export default function App() {
           {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => { if (item.meetingLink) void Linking.openURL(item.meetingLink); else setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।'); }} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>ক্লাসে যোগ দিন ↗</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
         </ScrollView>
       )}
+      {screen === 'catalog' ? (
+        <View style={styles.bottomNav}>
+          {([
+            { key: 'home', icon: '⌂', label: 'হোম' },
+            { key: 'courses', icon: '▤', label: 'কোর্স' },
+            { key: 'live', icon: '▶', label: 'লাইভ' },
+            { key: 'profile', icon: '●', label: 'প্রোফাইল' },
+          ] as const).map((tab) => (
+            <Pressable key={tab.key} accessibilityRole="button" accessibilityState={{ selected: activeTab === tab.key }} onPress={() => { setActiveTab(tab.key); setError(''); }} style={styles.navItem}>
+              <Text style={[styles.navIcon, activeTab === tab.key && styles.navActive]}>{tab.icon}</Text>
+              <Text style={[styles.navLabel, activeTab === tab.key && styles.navActive]}>{tab.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#ff7900" /></View> : null}
     </SafeAreaView>
   );
@@ -558,7 +626,33 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#102b4e', fontSize: 25, fontWeight: '900', marginTop: 5 },
   logoutButton: { minHeight: 44, minWidth: 76, borderRadius: 13, borderWidth: 1, borderColor: '#ffd7b3', backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   logoutText: { color: '#d65b00', fontWeight: '700', fontSize: 12 },
-  listContent: { paddingHorizontal: 16, paddingBottom: 34 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 22 },
+  bottomNav: { flexDirection: 'row', backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#e6ebf3', paddingTop: 8, paddingBottom: Platform.OS === 'android' ? 8 : 16, justifyContent: 'space-around' },
+  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  navIcon: { color: '#94a3b8', fontSize: 21, fontWeight: '900' },
+  navLabel: { color: '#64748b', fontSize: 10, marginTop: 3, fontWeight: '700' },
+  navActive: { color: '#ff7900' },
+  pageEyebrow: { color: '#ff7900', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginTop: 12 },
+  pageTitle: { color: '#102b4e', fontSize: 27, fontWeight: '900', marginTop: 6 },
+  pageSubtitle: { color: '#64748b', fontSize: 13, lineHeight: 20, marginTop: 6, marginBottom: 18 },
+  profileHero: { alignItems: 'center', backgroundColor: '#102b4e', borderRadius: 22, padding: 24, marginBottom: 22 },
+  profileAvatar: { width: 82, height: 82, borderRadius: 41, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#ffd1a8' },
+  profileAvatarText: { color: '#ffffff', fontSize: 34, fontWeight: '900' },
+  profileName: { color: '#ffffff', fontSize: 20, fontWeight: '900', marginTop: 12 },
+  profileRole: { color: '#ffd1a8', fontSize: 12, marginTop: 4 },
+  profileCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 18, padding: 17, marginTop: 12 },
+  profileLabel: { color: '#94a3b8', fontSize: 11, fontWeight: '800' },
+  profileValue: { color: '#102b4e', fontSize: 14, fontWeight: '700', marginTop: 4 },
+  profileDivider: { height: 1, backgroundColor: '#edf1f6', marginVertical: 13 },
+  profileHint: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 14 },
+  profileLogout: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  profileLogoutText: { color: '#c2410c', fontWeight: '900' },
+  livePageCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 18, padding: 16, marginBottom: 13 },
+  livePageTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  livePill: { color: '#d65b00', backgroundColor: '#fff1e5', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, fontSize: 10, fontWeight: '900' },
+  liveDuration: { color: '#64748b', fontSize: 11, fontWeight: '700' },
+  livePageTitle: { color: '#102b4e', fontSize: 17, fontWeight: '900', marginTop: 13 },
+  livePageMeta: { color: '#64748b', fontSize: 12, marginTop: 6 },
   welcomeCard: { backgroundColor: '#102b4e', borderColor: '#ff9a3d', borderWidth: 1, borderRadius: 24, padding: 18, marginTop: 18, marginBottom: 18, overflow: 'hidden' },
   heroCopy: { zIndex: 1 },
   heroImage: { width: '100%', height: 174, borderRadius: 16, marginTop: 16, backgroundColor: '#183d66' },
