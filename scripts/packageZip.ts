@@ -36,6 +36,10 @@ with zipfile.ZipFile(out_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
                 continue
             if fname.endswith(('.sqlite', '.sqlite-wal', '.sqlite-shm', '.sqlite-journal')):
                 continue
+            # Runtime packages do not need source maps. They inflate extracted
+            # node_modules on quota-limited cPanel hosts and can exhaust /tmp.
+            if rel_root.startswith('node_modules') and fname.endswith('.map'):
+                continue
             if rel_root.startswith('storage') and ('backups' in rel_root or 'uploads' in rel_root):
                 continue
             full_path = os.path.join(root, fname)
