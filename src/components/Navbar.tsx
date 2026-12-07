@@ -788,7 +788,7 @@ export function Navbar({
       {mobileMenuOpen && (
         <div
           style={{ backgroundColor: navbarBg, color: navbarText }}
-          className="lg:hidden border-t border-slate-200 px-4 py-3 space-y-2 max-h-[80vh] overflow-y-auto"
+          className="aec-mobile-nav lg:hidden border-t border-slate-200 px-4 py-3 space-y-2 max-h-[80vh] overflow-y-auto"
         >
           <p className="px-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             {lang === 'bn' ? 'প্রোগ্রাম ও কোর্স পেজ' : 'Programs & Landing Pages'}
