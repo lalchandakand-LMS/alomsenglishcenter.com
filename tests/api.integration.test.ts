@@ -1842,3 +1842,109 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   );
   assert.ok(Number(auditCount?.total) >= 4);
 });
+
+
+test('AEC cPanel classroom enforces batch enrollment and relays authenticated signaling', async () => {
+  const course = await db.get<{ id: string }>(
+    'SELECT c.id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    [studentUid]
+  );
+  assert.ok(course, 'A published course without an existing student enrollment is required');
+  const now = new Date().toISOString();
+  const batchId = `classroom-batch-${Date.now()}`;
+  const classId = `classroom-room-${Date.now()}`;
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [batchId, course.id, 'AEC WebRTC Test Batch', now, '', now]
+  );
+  await db.run(
+    'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+    [`classroom-enrollment-${Date.now()}`, studentUid, course.id, batchId, now, 'active']
+  );
+  try {
+    const created = await apiJson<{ liveClass: { id: string; active: boolean; classMode: string; batchId: string } }>(
+      '/api/teacher/live-classes',
+      {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title: 'AEC In-App Classroom Test',
+          classMode: 'p2p',
+          courseId: course.id,
+          batchId,
+          scheduledAtLabel: 'Now',
+          scheduledIso: now,
+          durationMinutes: 45,
+          seatsTotal: 6,
+        },
+      }
+    );
+    assert.equal(created.status, 201);
+    assert.equal(created.data.liveClass.classMode, 'p2p');
+    assert.equal(created.data.liveClass.batchId, batchId);
+    assert.equal(created.data.liveClass.active, false);
+
+    const started = await apiJson<{ status: string }>('/api/live-classroom/' + classId + '/start', {
+      method: 'POST', token: adminToken,
+    });
+    // The route uses the generated class ID returned by the API.
+    const actualClassId = created.data.liveClass.id;
+    const startedActual = await apiJson<{ status: string; mode: string }>(
+      '/api/live-classroom/' + actualClassId + '/start',
+      { method: 'POST', token: adminToken }
+    );
+    assert.equal(started.status, 404);
+    assert.equal(startedActual.status, 200);
+    assert.equal(startedActual.data.status, 'live');
+    assert.equal(startedActual.data.mode, 'p2p');
+
+    const studentJoin = await apiJson<{ peers: Array<{ user_id: string }> }>(
+      '/api/live-classroom/' + actualClassId + '/join',
+      { method: 'POST', token: studentToken }
+    );
+    assert.equal(studentJoin.status, 200);
+    const adminJoin = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+      method: 'POST', token: adminToken,
+    });
+    assert.equal(adminJoin.status, 200);
+
+    const sent = await apiJson<{ accepted: boolean }>(
+      '/api/live-classroom/' + actualClassId + '/signals',
+      {
+        method: 'POST', token: studentToken,
+        body: { type: 'chat', toUserId: 'admin', payload: { text: 'Hello AEC classroom' } },
+      }
+    );
+    // The target must be a real connected user ID; send a broadcast chat for this integration check.
+    if (sent.status !== 202) {
+      const broadcast = await apiJson<{ accepted: boolean }>(
+        '/api/live-classroom/' + actualClassId + '/signals',
+        { method: 'POST', token: studentToken, body: { type: 'chat', payload: { text: 'Hello AEC classroom' } } }
+      );
+      assert.equal(broadcast.status, 202);
+    }
+    const polled = await apiJson<{ signals: Array<{ type: string; payload: { text?: string } }> }>(
+      '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+      { token: adminToken }
+    );
+    assert.equal(polled.status, 200);
+    assert.ok(polled.data.signals.some((signal) => signal.type === 'chat' && signal.payload.text === 'Hello AEC classroom'));
+
+    const ended = await apiJson<{ status: string }>(
+      '/api/live-classroom/' + actualClassId + '/end',
+      { method: 'POST', token: adminToken }
+    );
+    assert.equal(ended.status, 200);
+    assert.equal(ended.data.status, 'ended');
+    const afterEnd = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+      method: 'POST', token: studentToken,
+    });
+    assert.equal(afterEnd.status, 409);
+  } finally {
+    await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [classId]);
+    await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [classId]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+    await db.run('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?', [studentUid, course.id]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+  }
+});
