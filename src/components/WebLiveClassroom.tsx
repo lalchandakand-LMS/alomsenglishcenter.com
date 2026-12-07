@@ -30,6 +30,7 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
   const localStreamRef = useRef<MediaStream | null>(null);
   const joinedRef = useRef(false);
   const pollingRef = useRef(false);
+  const classEndedRef = useRef(false);
   const disposedRef = useRef(false);
 
   useEffect(() => {
@@ -96,6 +97,7 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
       }
       if (signal.type === 'peer-left') { closePeer(String(payload.userId || signal.fromUserId)); return; }
       if (signal.type === 'class-ended') {
+        classEndedRef.current = true;
         if (pollTimer) clearInterval(pollTimer);
         setClassEnded(true);
         setError('The teacher has ended this live class.');
@@ -151,7 +153,7 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
     };
 
     const poll = async () => {
-      if (pollingRef.current || disposedRef.current || !joinedRef.current) return;
+      if (pollingRef.current || disposedRef.current || classEndedRef.current || !joinedRef.current) return;
       pollingRef.current = true;
       try {
         const result = await apiClient.pollLiveClassroomSignals(liveClass.id, cursorRef.current);
@@ -215,6 +217,7 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
   const endClass = async () => {
     try {
       await apiClient.endLiveClassroom(liveClass.id);
+      classEndedRef.current = true;
       setClassEnded(true);
       setError('You ended this live class.');
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
