@@ -2142,6 +2142,28 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     );
     assert.equal(Number(duplicateAttendance?.count || 0), 1, 'Repeated heartbeats must not duplicate attendance');
 
+    // A heartbeat gap longer than two minutes must restart the presence window.
+    await db.run(
+      'UPDATE live_classroom_members SET joined_at = ?, last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+      [new Date(Date.now() - 10 * 60 * 1000).toISOString(), new Date(Date.now() - 3 * 60 * 1000).toISOString(), actualClassId, studentUid]
+    );
+    const staleHeartbeatPoll = await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    assert.equal(staleHeartbeatPoll.status, 200);
+    const refreshedMembership = await db.get<{ joined_at: string }>(
+      'SELECT joined_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
+      [actualClassId, studentUid]
+    );
+    assert.ok(Date.now() - Date.parse(String(refreshedMembership?.joined_at || '')) < 60_000,
+      'A stale heartbeat must reset joined_at instead of counting the disconnected interval');
+    const attendanceAfterStaleGap = await db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(attendanceAfterStaleGap?.count || 0), 1,
+      'A stale reconnect must not create a second attendance record');
+
     const sent = await apiJson<{ accepted: boolean }>(
       '/api/live-classroom/' + actualClassId + '/signals',
       { method: 'POST', token: studentToken, body: { type: 'chat', payload: { text: 'Hello AEC classroom' } } }
