@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IdCard, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { apiClient } from '../lib/apiClient';
 
 interface IssuedStudentCard {
@@ -95,7 +96,7 @@ export function AdminStudentIdCardsTab() {
                 </div>
                 <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${card.status === 'active' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'}`}>{card.status}</span>
               </div>
-              <div className="grid grid-cols-[76px_1fr] gap-4 p-4">
+              <div className="grid grid-cols-[64px_minmax(0,1fr)_88px] gap-3 p-4 items-center">
                 <div className="h-24 w-[76px] overflow-hidden rounded-xl border border-white/15 bg-white/5 flex items-center justify-center">
                   {card.photoUrl ? <img src={card.photoUrl} alt={card.studentName} className="h-full w-full object-cover" /> : <span className="text-2xl font-black text-orange-300">{card.studentName.slice(0, 1).toUpperCase() || 'A'}</span>}
                 </div>
@@ -105,6 +106,10 @@ export function AdminStudentIdCardsTab() {
                   <p className="break-all text-[11px] text-slate-400">{card.email}{card.phone ? ` · ${card.phone}` : ''}</p>
                   <p className="text-xs text-slate-200">{card.courseName}</p>
                   <p className="text-[11px] text-slate-400">{card.batchName || 'Batch not assigned'} · {card.branchId || 'Main branch'}</p>
+                </div>
+                <div className="flex flex-col items-center gap-1 rounded-lg bg-white p-1.5 text-slate-900">
+                  <QRCodeSVG value={card.verifyUrl} size={76} level="M" includeMargin aria-label={`QR verification for ${card.studentName}`} />
+                  <span className="text-[8px] font-extrabold tracking-wide">SCAN TO VERIFY</span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-[11px] text-slate-400">
