@@ -98,6 +98,7 @@ export default function App() {
   const [idCardExporting, setIdCardExporting] = useState(false);
   const idCardQrRefs = useRef<Record<string, any>>({});
   const examAutoSubmitAttemptedRef = useRef(false);
+  const examSubmitInFlightRef = useRef(false);
 
   const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
@@ -359,7 +360,8 @@ export default function App() {
   };
 
   const handleSubmitExam = async (autoSubmit = false) => {
-    if (!token || !activeExam || examAttempt || busy) return;
+    if (!token || !activeExam || examAttempt || busy || examSubmitInFlightRef.current) return;
+    examSubmitInFlightRef.current = true;
     setBusy(true); setError('');
     try {
       const result = await submitCourseExam(token, activeExam.exam.id, examAnswers);
@@ -369,7 +371,7 @@ export default function App() {
       if (autoSubmit) setError('সময় শেষ হওয়ায় আপনার উত্তর স্বয়ংক্রিয়ভাবে জমা হয়েছে।');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'পরীক্ষা জমা দেওয়া যায়নি।');
-    } finally { setBusy(false); }
+    } finally { examSubmitInFlightRef.current = false; setBusy(false); }
   };
 
   const leaveExam = () => {
