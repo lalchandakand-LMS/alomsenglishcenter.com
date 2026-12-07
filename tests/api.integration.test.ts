@@ -1926,7 +1926,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     [`classroom-enrollment-${Date.now()}`, studentUid, course.id, batchId, now, 'active']
   );
   try {
-    const created = await apiJson<{ liveClass: { id: string; active: boolean; classMode: string; batchId: string } }>(
+    const created = await apiJson<{ liveClass: { id: string; active: boolean; classMode: string; batchId: string; seatsTotal: number } }>(
       '/api/teacher/live-classes',
       {
         method: 'POST',
@@ -1947,6 +1947,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(created.data.liveClass.classMode, 'p2p');
     assert.equal(created.data.liveClass.batchId, batchId);
     assert.equal(created.data.liveClass.active, false);
+    assert.equal(created.data.liveClass.seatsTotal, 6, 'native P2P classroom capacity must match its six-person limit');
 
     // Native P2P classrooms have no external meeting URL; title edits must still work.
     const renamedP2pClass = await apiJson<{ liveClass: { title: string } }>(
