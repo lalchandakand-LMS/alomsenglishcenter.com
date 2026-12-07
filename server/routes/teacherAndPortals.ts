@@ -617,21 +617,45 @@ portalsRouter.post(
         durationMinutes?: number;
         seatsTotal?: number;
         meetingLink?: string;
+        courseId?: string;
+        batchId?: string;
+        classMode?: 'external' | 'p2p';
       };
-      if (!body.title || !body.meetingLink) {
-        res.status(400).json({ error: 'Live class title and meeting link are required.' });
+      const classMode = body.classMode === 'p2p' ? 'p2p' : 'external';
+      const meetingLink = (body.meetingLink || '').trim();
+      if (!body.title || (classMode === 'external' && !meetingLink)) {
+        res.status(400).json({ error: 'Provide a class title and a meeting link for external classes.' });
         return;
       }
-      const meetingLink = body.meetingLink.trim();
-      if (!/^https?:\/\//i.test(meetingLink)) {
+      if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
         res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
         return;
+      }
+      const courseId = (body.courseId || '').trim();
+      const batchId = (body.batchId || '').trim();
+      if (classMode === 'p2p' && (!courseId || !batchId)) {
+        res.status(400).json({ error: 'Select the course and batch for an AEC classroom.' });
+        return;
+      }
+      if (courseId || batchId) {
+        if (!courseId || !batchId) {
+          res.status(400).json({ error: 'Course and batch must be selected together.' });
+          return;
+        }
+        const assignedBatch = await getDb().get<{ id: string }>(
+          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND (? = 1 OR c.instructor_id = ?)',
+          [batchId, courseId, req.user!.role === 'admin' ? 1 : 0, req.user!.uid]
+        );
+        if (!assignedBatch) {
+          res.status(403).json({ error: 'Select an active batch from a course you are allowed to manage.' });
+          return;
+        }
       }
 
       const id = `lc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
       await getDb().run(
-        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?)',
+        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)',
         [
           id,
           body.title.trim(),
@@ -646,6 +670,9 @@ portalsRouter.post(
           Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
           now,
+          courseId || null,
+          batchId || null,
+          classMode,
         ]
       );
       const saved = await getDb().get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [id]);
