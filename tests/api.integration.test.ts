@@ -1928,7 +1928,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
   } finally {
     await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [actualClassId]);
     await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [actualClassId]);
-    await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [actualClassId]);
     await db.run('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?', [studentUid, course.id]);
     await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
   }
