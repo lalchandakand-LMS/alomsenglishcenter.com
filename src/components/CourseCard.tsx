@@ -102,7 +102,7 @@ export function CourseCard({
             </span>
           </div>
           {isStoreProduct && (
-            <span className={`absolute left-4 bottom-4 rounded-full border px-3 py-1 text-[10px] font-extrabold backdrop-blur-md ${storeOutOfStock ? 'border-rose-300/40 bg-rose-500/25 text-rose-100' : course.stockQuantity! <= (course.lowStockThreshold ?? 5) ? 'border-amber-300/40 bg-amber-500/25 text-amber-100' : 'border-emerald-300/40 bg-emerald-500/25 text-emerald-100'}`}>
+            <span className={`absolute left-4 top-12 rounded-full border px-3 py-1 text-[10px] font-extrabold backdrop-blur-md ${storeOutOfStock ? 'border-rose-300/40 bg-rose-500/25 text-rose-100' : course.stockQuantity! <= (course.lowStockThreshold ?? 5) ? 'border-amber-300/40 bg-amber-500/25 text-amber-100' : 'border-emerald-300/40 bg-emerald-500/25 text-emerald-100'}`}>
               {storeOutOfStock ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? `স্টক: ${toLocalizedDigits(course.stockQuantity!, lang)}` : `Stock: ${course.stockQuantity}`)}
             </span>
           )}
