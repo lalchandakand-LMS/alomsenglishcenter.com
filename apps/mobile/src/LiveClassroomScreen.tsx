@@ -1,0 +1,362 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  mediaDevices,
+  RTCPeerConnection,
+  RTCIceCandidate,
+  RTCSessionDescription,
+  RTCView,
+} from 'react-native-webrtc';
+import {
+  AppLiveClass,
+  ClassroomPeer,
+  endAecClassroom,
+  joinAecClassroom,
+  leaveAecClassroom,
+  pollAecClassroomSignals,
+  sendAecClassroomSignal,
+} from './api';
+
+type Props = {
+  token: string;
+  liveClass: AppLiveClass;
+  onClose: () => void;
+};
+
+type RemoteTile = { userId: string; displayName: string; streamURL: string };
+type ChatLine = { id: string; name: string; text: string; mine: boolean };
+
+const ICE_CONFIGURATION = {
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+};
+
+export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
+  const [localStreamURL, setLocalStreamURL] = useState('');
+  const [remoteTiles, setRemoteTiles] = useState<RemoteTile[]>([]);
+  const [chatLines, setChatLines] = useState<ChatLine[]>([]);
+  const [chatDraft, setChatDraft] = useState('');
+  const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const [connecting, setConnecting] = useState(true);
+  const [error, setError] = useState('');
+  const [roomState, setRoomState] = useState('ক্লাসে যুক্ত হচ্ছে…');
+  const localStreamRef = useRef<any>(null);
+  const peersRef = useRef<Map<string, any>>(new Map());
+  const remoteStreamsRef = useRef<Map<string, any>>(new Map());
+  const peerNamesRef = useRef<Map<string, string>>(new Map());
+  const pendingIceRef = useRef<Map<string, any[]>>(new Map());
+  const seenSignalsRef = useRef<Set<string>>(new Set());
+  const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
+  const selfIdRef = useRef('');
+  const joinedRef = useRef(false);
+  const pollingRef = useRef(false);
+  const disposedRef = useRef(false);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+    const sendSignal = async (type: string, toUserId: string, payload: unknown) => {
+      try {
+        await sendAecClassroomSignal(token, liveClass.id, { type, toUserId, payload });
+      } catch (err) {
+        if (!disposedRef.current) setError(err instanceof Error ? err.message : 'ক্লাস সিগন্যাল পাঠানো যায়নি।');
+      }
+    };
+
+    const closePeer = (userId: string) => {
+      const pc = peersRef.current.get(userId);
+      if (pc) {
+        pc.onicecandidate = null;
+        pc.ontrack = null;
+        pc.close();
+        peersRef.current.delete(userId);
+      }
+      remoteStreamsRef.current.delete(userId);
+      pendingIceRef.current.delete(userId);
+      setRemoteTiles(Array.from(remoteStreamsRef.current.entries()).map(([id, stream]) => ({
+        userId: id,
+        displayName: peerNamesRef.current.get(id) || 'AEC Participant',
+        streamURL: stream.toURL(),
+      })));
+    };
+
+    const createPeerConnection = (peer: ClassroomPeer | { user_id: string; display_name: string; role: string }) => {
+      const peerId = peer.user_id;
+      peerNamesRef.current.set(peerId, peer.display_name || 'AEC Participant');
+      const existing = peersRef.current.get(peerId);
+      if (existing) return existing;
+
+      const pc = new RTCPeerConnection(ICE_CONFIGURATION);
+      peersRef.current.set(peerId, pc);
+      const localStream = localStreamRef.current;
+      if (localStream) {
+        localStream.getTracks().forEach((track: any) => pc.addTrack(track, localStream));
+      }
+      pc.onicecandidate = (event: any) => {
+        if (event.candidate && !disposedRef.current) {
+          void sendSignal('ice-candidate', peerId, { candidate: event.candidate });
+        }
+      };
+      pc.ontrack = (event: any) => {
+        const stream = event.streams?.[0];
+        if (!stream || disposedRef.current) return;
+        remoteStreamsRef.current.set(peerId, stream);
+        setRemoteTiles(Array.from(remoteStreamsRef.current.entries()).map(([id, remoteStream]) => ({
+          userId: id,
+          displayName: peerNamesRef.current.get(id) || 'AEC Participant',
+          streamURL: remoteStream.toURL(),
+        })));
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePeer(peerId);
+      };
+      return pc;
+    };
+
+    const initiateOffer = async (peer: ClassroomPeer | { user_id: string; display_name: string; role: string }) => {
+      const pc = createPeerConnection(peer);
+      if (selfIdRef.current.localeCompare(peer.user_id) >= 0) return;
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignal('offer', peer.user_id, { description: pc.localDescription });
+      } catch (err) {
+        if (!disposedRef.current) setError(err instanceof Error ? err.message : 'ভিডিও সংযোগ শুরু করা যায়নি।');
+      }
+    };
+
+    const handleSignal = async (signal: { id: string; fromUserId: string; type: string; payload: unknown; createdAt: string }) => {
+      if (seenSignalsRef.current.has(signal.id)) return;
+      seenSignalsRef.current.add(signal.id);
+      if (signal.createdAt > cursorRef.current) cursorRef.current = signal.createdAt;
+      const payload = (signal.payload || {}) as Record<string, any>;
+
+      if (signal.type === 'peer-joined') {
+        const peer = { user_id: signal.fromUserId, display_name: String(payload.displayName || 'AEC Participant'), role: String(payload.role || 'student') };
+        await initiateOffer(peer);
+        return;
+      }
+      if (signal.type === 'peer-left') {
+        closePeer(String(payload.userId || signal.fromUserId));
+        return;
+      }
+      if (signal.type === 'chat' && typeof payload.text === 'string') {
+        setChatLines((previous) => [...previous, {
+          id: signal.id,
+          name: peerNamesRef.current.get(signal.fromUserId) || 'AEC Participant',
+          text: payload.text.slice(0, 1000),
+          mine: false,
+        }].slice(-80));
+        return;
+      }
+      if (signal.type === 'offer') {
+        const peer = { user_id: signal.fromUserId, display_name: peerNamesRef.current.get(signal.fromUserId) || 'AEC Participant', role: 'participant' };
+        const pc = createPeerConnection(peer);
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(payload.description));
+          const queued = pendingIceRef.current.get(signal.fromUserId) || [];
+          for (const candidate of queued) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          pendingIceRef.current.delete(signal.fromUserId);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await sendSignal('answer', signal.fromUserId, { description: pc.localDescription });
+        } catch (err) {
+          if (!disposedRef.current) setError(err instanceof Error ? err.message : 'ভিডিও অফার গ্রহণ করা যায়নি।');
+        }
+        return;
+      }
+      if (signal.type === 'answer') {
+        const pc = peersRef.current.get(signal.fromUserId);
+        if (pc) {
+          try { await pc.setRemoteDescription(new RTCSessionDescription(payload.description)); } catch { /* Ignore stale answers after a peer leaves. */ }
+        }
+        return;
+      }
+      if (signal.type === 'ice-candidate') {
+        const pc = peersRef.current.get(signal.fromUserId);
+        if (!pc || !pc.remoteDescription) {
+          const queue = pendingIceRef.current.get(signal.fromUserId) || [];
+          queue.push(payload.candidate);
+          pendingIceRef.current.set(signal.fromUserId, queue);
+        } else {
+          try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch { /* A late ICE candidate can be safely discarded. */ }
+        }
+      }
+    };
+
+    const pollSignals = async () => {
+      if (pollingRef.current || disposedRef.current || !joinedRef.current) return;
+      pollingRef.current = true;
+      try {
+        const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current);
+        for (const signal of result.signals) await handleSignal(signal);
+      } catch (err) {
+        if (!disposedRef.current) setError(err instanceof Error ? err.message : 'ক্লাস সংযোগ বিচ্ছিন্ন হয়েছে।');
+      } finally {
+        pollingRef.current = false;
+      }
+    };
+
+    const connect = async () => {
+      try {
+        setConnecting(true);
+        const joined = await joinAecClassroom(token, liveClass.id);
+        joinedRef.current = true;
+        selfIdRef.current = joined.self.userId;
+        setRoomState('ক্লাসে সংযুক্ত');
+        const stream = await mediaDevices.getUserMedia({
+          audio: true,
+          video: { facingMode: 'user', width: 640, height: 480, frameRate: 20 },
+        });
+        if (disposedRef.current) {
+          stream.getTracks().forEach((track: any) => track.stop());
+          return;
+        }
+        localStreamRef.current = stream;
+        setLocalStreamURL(stream.toURL());
+        for (const peer of joined.peers) await initiateOffer(peer);
+        pollTimer = setInterval(() => { void pollSignals(); }, 1500);
+      } catch (err) {
+        if (!disposedRef.current) {
+          setError(err instanceof Error ? err.message : 'লাইভ ক্লাসে যুক্ত হওয়া যায়নি।');
+          setRoomState('সংযোগ ব্যর্থ');
+        }
+        if (joinedRef.current) {
+          try { await leaveAecClassroom(token, liveClass.id); } catch { /* Best-effort cleanup. */ }
+          joinedRef.current = false;
+        }
+      } finally {
+        if (!disposedRef.current) setConnecting(false);
+      }
+    };
+
+    void connect();
+    return () => {
+      disposedRef.current = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (joinedRef.current) void leaveAecClassroom(token, liveClass.id).catch(() => undefined);
+      joinedRef.current = false;
+      localStreamRef.current?.getTracks?.().forEach((track: any) => track.stop());
+      localStreamRef.current = null;
+      peersRef.current.forEach((pc) => pc.close());
+      peersRef.current.clear();
+      remoteStreamsRef.current.clear();
+      pendingIceRef.current.clear();
+    };
+  }, [token, liveClass.id]);
+
+  const toggleMicrophone = () => {
+    const next = !muted;
+    localStreamRef.current?.getAudioTracks?.().forEach((track: any) => { track.enabled = !next; });
+    setMuted(next);
+  };
+
+  const toggleCamera = () => {
+    const next = !cameraOff;
+    localStreamRef.current?.getVideoTracks?.().forEach((track: any) => { track.enabled = !next; });
+    setCameraOff(next);
+  };
+
+  const sendChat = async () => {
+    const text = chatDraft.trim();
+    if (!text) return;
+    try {
+      await sendAecClassroomSignal(token, liveClass.id, { type: 'chat', payload: { text } });
+      setChatLines((previous) => [...previous, { id: `local-${Date.now()}`, name: 'আপনি', text, mine: true }].slice(-80));
+      setChatDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'মেসেজ পাঠানো যায়নি।');
+    }
+  };
+
+  const leaveRoom = async () => {
+    try { await leaveAecClassroom(token, liveClass.id); } catch { /* The screen can still close locally. */ }
+    onClose();
+  };
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.header}>
+        <View style={styles.headerCopy}>
+          <Text style={styles.brand}>AEC LIVE CLASSROOM</Text>
+          <Text numberOfLines={1} style={styles.title}>{liveClass.title}</Text>
+          <Text style={styles.state}>{roomState}</Text>
+        </View>
+        <Pressable onPress={() => void leaveRoom()} style={styles.leaveButton}><Text style={styles.leaveText}>Leave</Text></Pressable>
+      </View>
+
+      {connecting ? <View style={styles.loading}><ActivityIndicator size="large" color="#ff7900" /><Text style={styles.state}>ক্যামেরা ও মাইক্রোফোন প্রস্তুত হচ্ছে…</Text></View> : (
+        <ScrollView contentContainerStyle={styles.content}>
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          <View style={styles.videoGrid}>
+            {!!localStreamURL && <View style={styles.videoTile}>
+              <RTCView streamURL={localStreamURL} style={styles.video} mirror objectFit="cover" />
+              <Text style={styles.videoLabel}>আপনি{muted ? ' · Mic off' : ''}{cameraOff ? ' · Camera off' : ''}</Text>
+            </View>}
+            {remoteTiles.map((tile) => <View key={tile.userId} style={styles.videoTile}>
+              <RTCView streamURL={tile.streamURL} style={styles.video} objectFit="cover" />
+              <Text numberOfLines={1} style={styles.videoLabel}>{tile.displayName}</Text>
+            </View>)}
+          </View>
+          {!remoteTiles.length && <Text style={styles.waiting}>শিক্ষক বা অন্য অংশগ্রহণকারীর সংযোগের অপেক্ষায়…</Text>}
+
+          <View style={styles.controls}>
+            <Pressable onPress={toggleMicrophone} style={[styles.controlButton, muted && styles.controlOff]}><Text style={styles.controlText}>{muted ? 'মাইক চালু' : 'মাইক বন্ধ'}</Text></Pressable>
+            <Pressable onPress={toggleCamera} style={[styles.controlButton, cameraOff && styles.controlOff]}><Text style={styles.controlText}>{cameraOff ? 'ক্যামেরা চালু' : 'ক্যামেরা বন্ধ'}</Text></Pressable>
+          </View>
+
+          <View style={styles.chatPanel}>
+            <Text style={styles.chatTitle}>ক্লাস চ্যাট</Text>
+            <View style={styles.chatList}>
+              {chatLines.map((line) => <View key={line.id} style={[styles.chatBubble, line.mine && styles.chatMine]}>
+                <Text style={styles.chatName}>{line.name}</Text><Text style={styles.chatText}>{line.text}</Text>
+              </View>)}
+              {!chatLines.length && <Text style={styles.waiting}>এখনো কোনো মেসেজ নেই।</Text>}
+            </View>
+            <View style={styles.chatComposer}>
+              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="মেসেজ লিখুন…" placeholderTextColor="#8792a5" style={styles.chatInput} maxLength={1000} />
+              <Pressable onPress={() => void sendChat()} style={styles.sendButton}><Text style={styles.sendText}>পাঠান</Text></Pressable>
+            </View>
+          </View>
+          <Text style={styles.note}>এই cPanel P2P ক্লাসে সর্বোচ্চ ৬ জন অংশ নিতে পারবেন। কিছু নেটওয়ার্কে TURN relay না থাকায় ভিডিও সংযোগ নাও হতে পারে।</Text>
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#071426' },
+  header: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, backgroundColor: '#10233b', borderBottomWidth: 1, borderBottomColor: '#263d59', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerCopy: { flex: 1 },
+  brand: { color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
+  title: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 4 },
+  state: { color: '#b7c5d8', fontSize: 11, marginTop: 4 },
+  leaveButton: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a82b2b' },
+  leaveText: { color: '#fff', fontWeight: '900', fontSize: 12 },
+  content: { padding: 14, paddingBottom: 30, gap: 14 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  error: { color: '#fecaca', backgroundColor: '#7f1d1d55', padding: 12, borderRadius: 10, overflow: 'hidden' },
+  videoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  videoTile: { width: '48%', minHeight: 150, backgroundColor: '#132943', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#28425e' },
+  video: { width: '100%', height: 150, backgroundColor: '#0b1728' },
+  videoLabel: { color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 9, paddingVertical: 8 },
+  waiting: { color: '#9eafc5', fontSize: 12, textAlign: 'center', paddingVertical: 10 },
+  controls: { flexDirection: 'row', gap: 10 },
+  controlButton: { flex: 1, backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
+  controlOff: { backgroundColor: '#34445b' },
+  controlText: { color: '#fff', fontWeight: '900', fontSize: 12 },
+  chatPanel: { backgroundColor: '#10233b', borderWidth: 1, borderColor: '#263d59', borderRadius: 15, padding: 13, gap: 10 },
+  chatTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  chatList: { gap: 8, maxHeight: 220 },
+  chatBubble: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#203a57', borderRadius: 10, padding: 9 },
+  chatMine: { alignSelf: 'flex-end', backgroundColor: '#7b3c14' },
+  chatName: { color: '#ffb36d', fontSize: 10, fontWeight: '900', marginBottom: 3 },
+  chatText: { color: '#fff', fontSize: 12 },
+  chatComposer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chatInput: { flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12 },
+  sendButton: { backgroundColor: '#e66d0b', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
+  sendText: { color: '#fff', fontWeight: '900', fontSize: 12 },
+  note: { color: '#8da0b9', fontSize: 10, lineHeight: 16 },
+});
