@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/deploy-cpanel.yml'
+      - 'scripts/packageZip.ts'
       - 'src/components/HomeShowcaseSections.tsx'
       - 'src/components/SpotlightSurface.tsx'
       - 'src/index.css'
