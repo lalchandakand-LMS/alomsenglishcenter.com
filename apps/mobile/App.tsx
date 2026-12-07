@@ -504,7 +504,7 @@ export default function App() {
             </Pressable>
           ))}
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
-          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
+          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => { if (item.meetingLink) void Linking.openURL(item.meetingLink); else setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।'); }} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>ক্লাসে যোগ দিন ↗</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
         </ScrollView>
       )}
       {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#ff7900" /></View> : null}
@@ -580,6 +580,8 @@ const styles = StyleSheet.create({
   announcementText: { color: '#34445b', fontSize: 13, lineHeight: 20, marginTop: 7 },
   announcementCta: { color: '#d65b00', fontWeight: '900', marginTop: 10 },
   courseThumb: { width: 92, height: 94, borderRadius: 13, marginRight: 13, backgroundColor: '#e2e8f0' },
+  liveJoinButton: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 10, backgroundColor: '#fff1e6', paddingHorizontal: 12, paddingVertical: 9 },
+  liveJoinText: { color: '#c65300', fontSize: 12, fontWeight: '900' },
   liveCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderColor: '#e5eaf2', borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
   liveDate: { width: 82, minHeight: 64, borderRadius: 12, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 12, padding: 5 },
   liveDateIcon: { color: '#ff7900', fontSize: 20 },
