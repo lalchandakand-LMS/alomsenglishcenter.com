@@ -700,6 +700,50 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
   }
 });
 
+adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { action?: 'stock_in' | 'stock_out' | 'set'; quantity?: number; note?: string };
+    const action = body.action;
+    const quantity = Math.floor(Number(body.quantity));
+    if (!['stock_in', 'stock_out', 'set'].includes(String(action)) || !Number.isSafeInteger(quantity) || quantity < 0 || (action !== 'set' && quantity < 1)) {
+      res.status(400).json({ error: 'Choose Stock In, Stock Out or Set Opening Stock and enter a valid quantity.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string; stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      [req.params.courseId]
+    );
+    if (!course || course.category !== 'Book Store') {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    let nextStock = 0;
+    await db.transaction(async (tx) => {
+      const current = course.stock_quantity === null || course.stock_quantity === undefined ? null : Number(course.stock_quantity);
+      if (action === 'set' && current !== null) {
+        throw new Error('Opening stock is already set. Use Stock In or Stock Out to adjust it.');
+      }
+      const before = current ?? 0;
+      nextStock = action === 'set' || action === 'stock_in' ? (action === 'set' ? quantity : before + quantity) : before - quantity;
+      if (nextStock < 0) throw new Error('Stock Out quantity cannot exceed available stock.');
+      await tx.run('UPDATE courses SET stock_quantity = ?, updated_at = ? WHERE id = ?', [nextStock, now, course.id]);
+      await tx.run(
+        'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, course.id, action, quantity, before, nextStock, '', String(body.note || '').trim().slice(0, 500), req.user!.email, now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'store_inventory_updated', `${course.id}: ${action} ${quantity}; stock ${before} → ${nextStock}`, now]
+      );
+    });
+    res.json({ courseId: course.id, stockQuantity: nextStock, lowStock: nextStock <= Number(course.low_stock_threshold || 5) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to update stock.' });
+  }
+});
+
 adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
   try {
     const permanent = req.query.permanent === 'true';
