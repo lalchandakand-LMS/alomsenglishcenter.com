@@ -23,6 +23,7 @@ import type {
   AssignmentSubmission,
   AttendanceRecord,
   Course,
+  CourseBatch,
   CourseCategory,
   CourseLevel,
   Exam,
@@ -32,6 +33,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { WebLiveClassroom } from './WebLiveClassroom';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -62,6 +64,7 @@ function TeacherTabContent({
   searchQuery,
   user,
   courses,
+  batches,
   liveClasses,
   exams,
   assignments,
@@ -74,6 +77,7 @@ function TeacherTabContent({
   searchQuery: string;
   user: UserProfile;
   courses: Course[];
+  batches: CourseBatch[];
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
@@ -89,6 +93,7 @@ function TeacherTabContent({
   const [verificationUrl, setVerificationUrl] = useState(user.teacherDocumentUrl || '');
   const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
+  const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
   const q = searchQuery.trim().toLowerCase();
 
   // Course creation
@@ -142,8 +147,11 @@ function TeacherTabContent({
     branchName: 'Online Studio',
     scheduledAtLabel: 'Friday · 8:00 PM',
     durationMinutes: 60,
-    seatsTotal: 150,
-    meetingLink: 'https://zoom.us/j/1234567890',
+    seatsTotal: 6,
+    classMode: 'p2p' as 'external' | 'p2p',
+    courseId: courses[0]?.id || '',
+    batchId: '',
+    meetingLink: '',
   });
 
   // Exam & Question bank
@@ -332,6 +340,9 @@ function TeacherTabContent({
     try {
       await apiClient.createLiveClass({
         ...liveForm,
+        meetingLink: liveForm.classMode === 'external' ? liveForm.meetingLink : undefined,
+        courseId: liveForm.classMode === 'p2p' ? liveForm.courseId : undefined,
+        batchId: liveForm.classMode === 'p2p' ? liveForm.batchId : undefined,
         instructorName: user.displayName,
       });
       setLiveForm({
@@ -340,8 +351,11 @@ function TeacherTabContent({
         branchName: 'Online Studio',
         scheduledAtLabel: 'Friday · 8:00 PM',
         durationMinutes: 60,
-        seatsTotal: 150,
-        meetingLink: 'https://zoom.us/j/1234567890',
+        seatsTotal: 6,
+        classMode: 'p2p',
+        courseId: courses[0]?.id || '',
+        batchId: '',
+        meetingLink: '',
       });
       setNotice('Live session scheduled!');
       await onReload();
@@ -1275,6 +1289,7 @@ export function TeacherPanelView({
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -1291,6 +1306,7 @@ export function TeacherPanelView({
     try {
       const data = await apiClient.getTeacherOverview();
       setCourses(data.courses);
+      setBatches(data.batches || []);
       setLiveClasses(data.liveClasses);
       setExams(data.exams);
       setAssignments(data.assignments);
@@ -1389,6 +1405,7 @@ export function TeacherPanelView({
         searchQuery={searchQuery}
         user={user}
         courses={courses}
+        batches={batches}
         liveClasses={liveClasses}
         exams={exams}
         assignments={assignments}
