@@ -3,6 +3,7 @@ import {
   Activity,
   Award,
   Image as ImageIcon,
+  IdCard,
   BarChart3,
   BookOpen,
   Building2,
@@ -72,6 +73,7 @@ import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
+import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import {
   PortalWorkspaceShell,
@@ -108,6 +110,7 @@ type AdminTab =
   | 'payments'
   | 'finance'
   | 'enrollments'
+  | 'student-id-cards'
   | 'coupons'
   | 'users'
   | 'branches'
@@ -371,6 +374,7 @@ export function AdminDashboardView({
         { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ম্যানেজমেন্ট' : 'Payment Management', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'finance', label: lang === 'bn' ? 'ফাইন্যান্স রিপোর্ট' : 'Finance Reports', icon: <Wallet className="w-4 h-4" /> },
         { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
+        { id: 'student-id-cards', label: lang === 'bn' ? 'শিক্ষার্থী আইডি কার্ড' : 'Student ID Cards', icon: <IdCard className="w-4 h-4" /> },
         { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
       ],
     },
@@ -469,6 +473,8 @@ export function AdminDashboardView({
           saving={savingSettings}
           lang={lang}
         />
+      ) : activeTab === 'student-id-cards' ? (
+        <AdminStudentIdCardsTab />
       ) : activeTab === 'updates' ? (
         <AdminUpdateCenterTab
           lang={lang}
@@ -547,7 +553,7 @@ function AdminOperationsPanels({
   lang,
 }: {
   analyticsSummary: AdminAnalyticsSummary | null;
-  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories'>;
+  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   users: UserProfile[];
