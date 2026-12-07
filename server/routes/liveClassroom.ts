@@ -267,11 +267,13 @@ liveClassroomRouter.post('/:classId/end', requireAuth, async (req: Authenticated
       return;
     }
     const now = new Date().toISOString();
-    await getDb().run("UPDATE live_classes SET active = 0 WHERE id = ?", [req.params.classId]);
-    await getDb().run(
-      'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND left_at IS NULL',
-      [now, now, req.params.classId]
+    const db = getDb();
+    await db.run(
+      'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+      [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'class-ended', JSON.stringify({ endedBy: req.user!.uid, endedAt: now }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
     );
+    await db.run("UPDATE live_classes SET active = 0 WHERE id = ?", [req.params.classId]);
+    // Keep members pollable so clients can receive class-ended, then leave normally.
     res.json({ classId: req.params.classId, status: 'ended', endedAt: now });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to end classroom.' });
