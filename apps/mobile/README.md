@@ -4,7 +4,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 
 ## Current foundation
 
-- Student-only sign-in using the existing `POST /api/auth/login` endpoint.
+- Student, Teacher and Admin sign-in using the existing `POST /api/auth/login` endpoint; the app routes staff roles to the native Staff Studio and students to the learner dashboard.
 - In-app student registration using the existing `POST /api/auth/register` endpoint.
 - Six-digit email verification, resend-code flow, and automatic sign-in using the existing `POST /api/auth/verify-email` endpoint.
 - Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
@@ -32,14 +32,14 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
 
 The current PR now includes a first cPanel-compatible classroom signaling foundation and a student-side native WebRTC classroom client:
-- Admin/Teacher can schedule AEC in-app classes from their existing web portal, select a course and active batch they are allowed to manage, and start/enter the classroom without an external meeting app.
+- Admin/Teacher can schedule AEC in-app classes from the native Staff Studio or existing web portal, select a course and active batch they are allowed to manage, edit a class title, and start/enter the classroom without an external meeting app.
 - The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
 - Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
 - The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
-- The student app, native Teacher/Admin Staff Studio and Admin/Teacher web portal now capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Full native Admin CRUD parity, automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
+- The student app, native Teacher/Admin Staff Studio and Admin/Teacher web portal capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Full native Admin CRUD parity, automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
