@@ -40,6 +40,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '017_auth_rate_limits.sql',
         '018_live_class_batch_and_mode.sql',
         '019_live_classroom_signaling.sql',
+        '020_live_classroom_student_lock.sql',
       ]
     );
 
