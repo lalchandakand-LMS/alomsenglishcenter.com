@@ -1248,17 +1248,19 @@ function AdminOperationsPanels({
                   </button>
                 )}
                 <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
-                <button type="button" onClick={async () => {
-                  try {
-                    await apiClient.toggleLiveClass(item.id);
-                    onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
-                    await onReload();
-                  } catch (error) {
-                    onNotify(error instanceof Error ? error.message : 'Unable to update live class.');
-                  }
-                }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${item.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>
-                  {item.active ? 'Published · Disable' : 'Disabled · Enable'}
-                </button>
+                {item.classMode !== 'p2p' && (
+                  <button type="button" onClick={async () => {
+                    try {
+                      await apiClient.toggleLiveClass(item.id);
+                      onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
+                      await onReload();
+                    } catch (error) {
+                      onNotify(error instanceof Error ? error.message : 'Unable to update live class.');
+                    }
+                  }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${item.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>
+                    {item.active ? 'Published · Disable' : 'Disabled · Enable'}
+                  </button>
+                )}
               </div>
             ))}
             {liveClasses.every((item) => item.trashed) && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No live classes have been scheduled yet.</p>}
