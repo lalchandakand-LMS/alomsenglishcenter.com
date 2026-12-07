@@ -163,7 +163,7 @@ export type AppHomeSettings = {
   teachers?: Array<{ id: string; name?: string; nameBn?: string; titleBn?: string; imageUrl?: string; active?: boolean }>;
 };
 
-export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; durationMinutes: number; meetingLink: string; active: boolean };
+export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; durationMinutes: number; meetingLink: string; active: boolean; courseId?: string; batchId?: string; classMode?: 'external' | 'p2p' };
 
 export async function getCatalog(token?: string) {
   return request<{ settings?: AppHomeSettings; courses: Course[]; liveClasses: AppLiveClass[]; courseBatches: unknown[] }>(
@@ -222,7 +222,10 @@ export type LiveClassDraft = {
   scheduledIso: string;
   durationMinutes: number;
   seatsTotal: number;
-  meetingLink: string;
+  meetingLink?: string;
+  courseId?: string;
+  batchId?: string;
+  classMode?: 'external' | 'p2p';
 };
 
 export async function getTeacherPortalOverview(token: string) {
@@ -247,6 +250,29 @@ export async function toggleManagedLiveClass(token: string, classId: string) {
   return request<{ id: string; active: boolean }>(`/teacher/live-classes/${encodeURIComponent(classId)}/toggle`, {
     method: 'PATCH',
   }, token);
+}
+
+export type ClassroomPeer = { user_id: string; display_name: string; role: string };
+export type ClassroomSignal = { id: string; fromUserId: string; toUserId: string | null; type: string; payload: unknown; createdAt: string };
+
+export async function startAecClassroom(token: string, classId: string) {
+  return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' }>(`/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }, token);
+}
+export async function joinAecClassroom(token: string, classId: string) {
+  return request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: ClassroomPeer[]; mode: 'p2p'; signaling: 'https-polling' }>(`/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }, token);
+}
+export async function sendAecClassroomSignal(token: string, classId: string, input: { type: string; toUserId?: string; payload?: unknown }) {
+  return request<{ accepted: boolean; createdAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals`, { method: 'POST', body: JSON.stringify(input) }, token);
+}
+export async function pollAecClassroomSignals(token: string, classId: string, after?: string) {
+  const suffix = after ? `?after=${encodeURIComponent(after)}` : '';
+  return request<{ signals: ClassroomSignal[]; serverTime: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals${suffix}`, {}, token);
+}
+export async function leaveAecClassroom(token: string, classId: string) {
+  return request<{ left: boolean }>(`/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }, token);
+}
+export async function endAecClassroom(token: string, classId: string) {
+  return request<{ classId: string; status: 'ended'; endedAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }, token);
 }
 
 export async function getCourseLessons(token: string, courseId: string) {
