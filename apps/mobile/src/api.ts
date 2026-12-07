@@ -35,7 +35,33 @@ export type Lesson = {
   isFreePreview?: boolean;
   videoUrl?: string;
   notesMarkdown?: string;
+  lectureNotes?: string;
+  attachmentUrl?: string;
+  quizQuestions?: QuizQuestion[];
   published?: boolean;
+};
+
+export type QuizQuestion = {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex?: number;
+  explanation?: string;
+};
+
+export type LessonProgress = {
+  id: string;
+  progressPercent: number;
+  completedLessonIds: string[];
+  status: string;
+};
+
+export type LessonQuizResult = {
+  scorePercent: number;
+  correctCount: number;
+  totalCount: number;
+  passed: boolean;
+  certificateIssued?: string | null;
 };
 
 type ApiErrorPayload = { error?: string; message?: string };
@@ -134,6 +160,24 @@ export async function getCourseLessons(token: string, courseId: string) {
   return request<{ lessons: Lesson[]; unlocked: boolean }>(
     `/courses/${encodeURIComponent(courseId)}/lessons`,
     {},
+    token,
+  );
+}
+
+export async function markLessonComplete(token: string, courseId: string, lessonId: string) {
+  const result = await request<{ enrollment: { id: string; progressPercent: number; completedLessonIds: string[]; status: string } | null; certificateIssued: string | null }>(
+    '/learning/complete-lesson',
+    { method: 'POST', body: JSON.stringify({ courseId, lessonId }) },
+    token,
+  );
+  if (!result.enrollment) throw new Error('অগ্রগতি সংরক্ষণ করা যায়নি।');
+  return { ...result.enrollment, certificateIssued: result.certificateIssued };
+}
+
+export async function submitLessonQuiz(token: string, courseId: string, lessonId: string, answers: Record<string, number>) {
+  return request<LessonQuizResult>(
+    '/learning/quiz-score',
+    { method: 'POST', body: JSON.stringify({ courseId, lessonId, answers }) },
     token,
   );
 }
