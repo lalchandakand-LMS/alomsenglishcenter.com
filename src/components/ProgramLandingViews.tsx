@@ -846,7 +846,7 @@ export function ProgramLandingViews({
     const courseIds = new Set(courseList.map((course) => course.id));
     const pageBatches = courseBatches.filter((batch) => batch.active && courseIds.has(batch.courseId));
     const monthKeyFor = (value?: string) => {
-      const match = value?.match(/^(\\d{4})-(\\d{2})/);
+      const match = value?.match(/^(\d{4})-(\d{2})/);
       return match ? `${match[1]}-${match[2]}` : '';
     };
     const monthLabelFor = (key: string) => {
@@ -868,7 +868,7 @@ export function ProgramLandingViews({
       )) return false;
       return true;
     });
-    const displayBatchName = (name: string) => name.replace(/\\bphase\\s*(\\d+)\\b/i, 'Batch $1');
+    const displayBatchName = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1');
     return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
