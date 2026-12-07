@@ -932,6 +932,21 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(createdLiveClass.status, 201);
   assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
 
+  const updatedLiveClass = await apiJson<{ liveClass: { title: string; scheduledIso: string; durationMinutes: number } }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: {
+      title: 'Updated teacher ownership test',
+      scheduledAtLabel: 'Tomorrow evening',
+      scheduledIso: '2030-01-01T12:00:00.000Z',
+      durationMinutes: 90,
+    },
+  });
+  assert.equal(updatedLiveClass.status, 200);
+  assert.equal(updatedLiveClass.data.liveClass.title, 'Updated teacher ownership test');
+  assert.equal(updatedLiveClass.data.liveClass.scheduledIso, '2030-01-01T12:00:00.000Z');
+  assert.equal(updatedLiveClass.data.liveClass.durationMinutes, 90);
+
   const toggleOwnLiveClass = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
     method: 'PATCH',
     token: login.data.token,
