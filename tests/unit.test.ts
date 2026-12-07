@@ -26,6 +26,30 @@ import {
 } from '../src/utils/lmsLogic.js';
 import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion, SunriseScene } from '../src/types/lms.js';
 
+test('public navbar menu options do not animate or transition', () => {
+  const navbarSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/Navbar.tsx'),
+    'utf8'
+  );
+  const stylesheet = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/index.css'),
+    'utf8'
+  );
+  assert.match(navbarSource, /aec-mobile-nav/);
+  assert.match(stylesheet, /\.aec-primary-nav button,[\s\S]*?animation: none !important;[\s\S]*?transition: none !important;/);
+});
+
+test('homepage renders only one admin-managed Photo Story carousel section', () => {
+  const homepageSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HomeShowcaseSections.tsx'),
+    'utf8'
+  );
+  assert.equal(
+    (homepageSource.match(/data-testid="home-photo-story-carousel"/g) || []).length,
+    1
+  );
+});
+
 test('parseInitialAppRoute restores admin workspace after browser refresh', () => {
   assert.deepEqual(parseInitialAppRoute('?view=admin', '/'), {
     view: 'admin',
