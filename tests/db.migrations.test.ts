@@ -39,6 +39,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '016_email_verification_codes.sql',
         '017_auth_rate_limits.sql',
         '018_live_class_batch_and_mode.sql',
+        '019_live_classroom_signaling.sql',
       ]
     );
 
@@ -232,7 +233,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 18);
+    assert.equal(migrations.length, 19);
   } finally {
     await db.close();
   }
@@ -355,7 +356,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 18);
+    assert.equal(Number(total?.count), 19);
   } finally {
     await db.close();
   }
