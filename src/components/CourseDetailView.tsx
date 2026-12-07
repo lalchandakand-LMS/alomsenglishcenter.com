@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Building2,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  Assignment,
   Course,
   Enrollment,
   LiveClass,
@@ -92,6 +93,18 @@ export function CourseDetailView({
   const [enrolling, setEnrolling] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [contentFilter, setContentFilter] = useState<'all' | 'video' | 'quiz' | 'reading'>('all');
+  const [courseAssignments, setCourseAssignments] = useState<Assignment[]>([]);
+  useEffect(() => {
+    let current = true;
+    if (!isSignedIn || enrollment?.status !== 'active') {
+      setCourseAssignments([]);
+      return () => { current = false; };
+    }
+    apiClient.getCourseAssignments(course.id)
+      .then((items) => { if (current) setCourseAssignments(items); })
+      .catch(() => { if (current) setCourseAssignments([]); });
+    return () => { current = false; };
+  }, [course.id, isSignedIn, enrollment?.status]);
 
   const enabledGateways: PaymentGatewayOption[] = (
     siteSettings?.paymentGateways && siteSettings.paymentGateways.length > 0
@@ -543,6 +556,18 @@ export function CourseDetailView({
               </div>
             </div>
 
+            {(course.description || course.learningOutcomes?.length || course.requirements?.length || course.targetAudience?.length) && <section className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-5">
+              {course.description && <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'কোর্স সম্পর্কে' : 'About this course'}</h2><p className="mt-2 text-sm text-slate-300 leading-7 whitespace-pre-line">{course.description}</p></div>}
+              {course.learningOutcomes?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'আপনি যা শিখবেন' : 'What you will learn'}</h3><ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">{course.learningOutcomes.map((item, index) => <li key={index} className="flex items-start gap-2 text-xs text-slate-300"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />{item}</li>)}</ul></div> : null}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {course.requirements?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'যা জানা প্রয়োজন' : 'Requirements'}</h3><ul className="mt-2 space-y-1.5">{course.requirements.map((item, index) => <li key={index} className="text-xs text-slate-300">• {item}</li>)}</ul></div> : null}
+                {course.targetAudience?.length ? <div><h3 className="text-sm font-bold">{lang === 'bn' ? 'কারা এই কোর্স করবেন' : 'Who this course is for'}</h3><ul className="mt-2 space-y-1.5">{course.targetAudience.map((item, index) => <li key={index} className="text-xs text-slate-300">• {item}</li>)}</ul></div> : null}
+              </div>
+            </section>}
+            {courseAssignments.length > 0 && <section className="rounded-2xl border border-sky-400/20 bg-sky-500/5 p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2"><h2 className="text-base font-extrabold">{lang === 'bn' ? 'কোর্স অ্যাসাইনমেন্ট' : 'Course Assignments'}</h2><span className="text-[10px] text-sky-300">{courseAssignments.length}</span></div>
+              {courseAssignments.map((assignment) => <article key={assignment.id} className="rounded-xl border border-white/10 bg-white/5 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{assignment.title}</h3><span className="text-[10px] text-slate-400">{assignment.maxMarks} marks{assignment.dueDate ? ` · Due ${assignment.dueDate}` : ''}</span></div>{assignment.lessonTitle && <p className="mt-1 text-[10px] text-sky-300">{lang === 'bn' ? 'লেকচার' : 'Lesson'}: {assignment.lessonTitle}</p>}<p className="mt-2 text-xs text-slate-300 whitespace-pre-line">{assignment.instructions}</p><p className="mt-2 text-[10px] text-slate-400">{lang === 'bn' ? 'জমা দিতে Student Dashboard-এর Assignments অংশে যান।' : 'Submit from the Assignments area in your Student Dashboard.'}</p></article>)}
+            </section>}
             <div className="mt-6 space-y-6">
               {Object.entries(groupedModules).length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">
