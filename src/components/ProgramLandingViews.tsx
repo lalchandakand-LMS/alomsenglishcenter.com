@@ -856,7 +856,9 @@ export function ProgramLandingViews({
         year: 'numeric',
       }).format(new Date(year, month - 1, 1));
     };
-    const monthOptions = Array.from(new Set(pageBatches.map((batch) => monthKeyFor(batch.startsAt)).filter(Boolean))).sort();
+    const monthOptions = Array.from(new Set(pageBatches
+      .filter((batch) => selectedBatchId === 'All' || batch.id === selectedBatchId)
+      .map((batch) => monthKeyFor(batch.startsAt)).filter(Boolean))).sort();
     const visibleCourseList = courseList.filter((course) => {
       const matchingBatches = pageBatches.filter((batch) => batch.courseId === course.id);
       if (selectedBatchId !== 'All' && !matchingBatches.some((batch) => batch.id === selectedBatchId)) return false;
@@ -900,7 +902,7 @@ export function ProgramLandingViews({
                 <button
                   key={batch.id}
                   type="button"
-                  onClick={() => setSelectedBatchId(batch.id)}
+                  onClick={() => { setSelectedBatchId(batch.id); setSelectedMonthKey('All'); }}
                   aria-pressed={selectedBatchId === batch.id}
                   className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchId === batch.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                 >
@@ -957,7 +959,9 @@ export function ProgramLandingViews({
             className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600"
             data-testid={emptyTestId}
           >
-            {emptyText || (lang === 'bn' ? 'এই ব্যাচ বা মাসে কোনো প্রকাশিত কোর্স পাওয়া যায়নি।' : 'No published courses match this batch or month.')}
+            {courseList.length > 0
+              ? (lang === 'bn' ? 'এই ব্যাচ বা মাসে কোনো কোর্স পাওয়া যায়নি। ফিল্টার পরিবর্তন করুন।' : 'No courses match this batch or month. Change the filters to see more courses.')
+              : (emptyText || (lang === 'bn' ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স নেই।' : 'No published courses are available yet.'))}
           </div>
         )}
 
