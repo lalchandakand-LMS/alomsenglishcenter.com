@@ -92,6 +92,11 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
       const localStream = localStreamRef.current;
       if (localStream) {
         localStream.getTracks().forEach((track: any) => pc.addTrack(track, localStream));
+      } else {
+        // A listen-only participant still needs receive-only media transceivers
+        // so offers/answers negotiate incoming teacher audio and video.
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        pc.addTransceiver('video', { direction: 'recvonly' });
       }
       // The native package exposes the standard event API at runtime; its published
       // TypeScript declaration omits EventTarget methods, so keep the narrow cast local.
