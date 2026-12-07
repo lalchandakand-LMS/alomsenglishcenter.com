@@ -9,7 +9,9 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Six-digit email verification, resend-code flow, and automatic sign-in using the existing `POST /api/auth/verify-email` endpoint.
 - Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
 - Session restoration through `GET /api/auth/me`.
-- Course catalog from `GET /api/bootstrap`.
+- Course catalog, live-class schedule and the existing Admin-managed public homepage settings from `GET /api/bootstrap`.
+- Orange + navy mobile dashboard with AEC logo, CMS-managed hero slider, teacher profile feature, announcement, course cards and upcoming live classes.
+- Homepage logo, slider artwork, teacher image/profile and announcement content are read from the existing website CMS settings; the app does not create a duplicate settings store.
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
 - Lesson detail with existing video links and lecture notes; YouTube or other video URLs open through the device's supported app/browser.
 - Lesson completion and course progress through `POST /api/learning/complete-lesson`.
