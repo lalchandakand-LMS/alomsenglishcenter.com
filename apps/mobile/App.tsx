@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,6 +29,8 @@ import {
   verifyStudentEmail,
   resendStudentVerification,
   ApiUser,
+  markLessonComplete,
+  submitLessonQuiz,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -38,6 +41,11 @@ export default function App() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
+  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
+  const [progressPercent, setProgressPercent] = useState(0);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizResult, setQuizResult] = useState<{ scorePercent: number; passed: boolean; correctCount: number; totalCount: number; certificateIssued?: string | null } | null>(null);
   const [screen, setScreen] = useState<Screen>('catalog');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -148,9 +156,15 @@ export default function App() {
     try {
       const result = await getCourseLessons(token, course.id);
       setLessons(result.lessons || []);
+      setSelectedLesson(null);
+      setQuizAnswers({});
+      setQuizResult(null);
+      setCompletedLessonIds([]);
+      setProgressPercent(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লেসন লোড করা যায়নি।');
       setLessons([]);
+      setSelectedLesson(null);
     } finally {
       setBusy(false);
     }
@@ -167,10 +181,66 @@ export default function App() {
       setCourses([]);
       setSelectedCourse(null);
       setLessons([]);
+      setSelectedLesson(null);
+      setCompletedLessonIds([]);
+      setProgressPercent(0);
       setPassword('');
       setScreen('catalog');
       setBusy(false);
     }
+  };
+
+
+  const openLesson = (lesson: Lesson) => {
+    setSelectedLesson(lesson);
+    setQuizAnswers({});
+    setQuizResult(null);
+    setError('');
+  };
+
+  const openLessonVideo = async () => {
+    const videoUrl = selectedLesson?.videoUrl?.trim();
+    if (!videoUrl) { setError('এই লেসনের জন্য ভিডিও লিংক দেওয়া নেই।'); return; }
+    try {
+      const supported = await Linking.canOpenURL(videoUrl);
+      if (!supported) throw new Error('এই ভিডিও লিংকটি খোলা যাচ্ছে না।');
+      await Linking.openURL(videoUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ভিডিও চালু করা যায়নি।');
+    }
+  };
+
+  const completeSelectedLesson = async () => {
+    if (!token || !selectedCourse || !selectedLesson) return;
+    setBusy(true); setError('');
+    try {
+      const result = await markLessonComplete(token, selectedCourse.id, selectedLesson.id);
+      setCompletedLessonIds(result.completedLessonIds || []);
+      setProgressPercent(result.progressPercent);
+      setError(result.certificateIssued ? 'অভিনন্দন! কোর্স সম্পন্ন হয়েছে। সার্টিফিকেট: ' + result.certificateIssued : 'লেসন সম্পন্ন হিসেবে সংরক্ষণ হয়েছে।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'অগ্রগতি সংরক্ষণ করা যায়নি।');
+    } finally { setBusy(false); }
+  };
+
+  const submitQuiz = async () => {
+    if (!token || !selectedCourse || !selectedLesson) return;
+    const questions = selectedLesson.quizQuestions || [];
+    if (questions.length === 0) return;
+    if (questions.some((question) => typeof quizAnswers[question.id] !== 'number')) {
+      setError('সব প্রশ্নের উত্তর নির্বাচন করুন।'); return;
+    }
+    setBusy(true); setError('');
+    try {
+      const result = await submitLessonQuiz(token, selectedCourse.id, selectedLesson.id, quizAnswers);
+      setQuizResult(result);
+      if (result.passed) {
+        setCompletedLessonIds((previous) => previous.includes(selectedLesson.id) ? previous : [...previous, selectedLesson.id]);
+      }
+      setError(result.certificateIssued ? 'অভিনন্দন! সার্টিফিকেট তৈরি হয়েছে: ' + result.certificateIssued : '');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'কুইজ জমা দেওয়া যায়নি।');
+    } finally { setBusy(false); }
   };
 
   if (booting) {
@@ -235,16 +305,43 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.content}>
             <Text style={styles.sectionEyebrow}>COURSE CONTENT</Text>
             <Text style={styles.courseTitle}>{selectedCourse.title}</Text>
+            <View style={styles.progressCard}>
+              <View style={styles.progressTop}><Text style={styles.progressLabel}>আপনার অগ্রগতি</Text><Text style={styles.progressValue}>{progressPercent}%</Text></View>
+              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progressPercent + '%' }]} /></View>
+              <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
+            </View>
             {!!error && <Text style={styles.error}>{error}</Text>}
-            {busy ? <ActivityIndicator color="#6ee7d0" style={styles.loader} /> : lessons.length ? lessons.map((lesson, index) => (
-              <View key={lesson.id} style={styles.lessonCard}>
-                <View style={styles.lessonNumber}><Text style={styles.lessonNumberText}>{index + 1}</Text></View>
+            {selectedLesson ? (
+              <View style={styles.lessonDetail}>
+                <Pressable onPress={() => { setSelectedLesson(null); setError(''); }} style={styles.backButton}><Text style={styles.backText}>‹  লেসন তালিকায় ফিরুন</Text></Pressable>
+                <Text style={styles.lessonDetailTitle}>{selectedLesson.title}</Text>
+                <Text style={styles.lessonMeta}>{selectedLesson.moduleTitle || 'Lesson'} · {selectedLesson.durationMinutes || 10} মিনিট</Text>
+                {!!(selectedLesson.videoUrl || '').trim() && <Pressable onPress={openLessonVideo} style={styles.primaryButton}><Text style={styles.primaryButtonText}>▶  ভিডিও ক্লাস চালু করুন</Text></Pressable>}
+                {!!(selectedLesson.lectureNotes || selectedLesson.notesMarkdown) && <View style={styles.notesCard}><Text style={styles.sectionTitle}>ক্লাস নোট</Text><Text style={styles.notesText}>{selectedLesson.lectureNotes || selectedLesson.notesMarkdown}</Text></View>}
+                {(selectedLesson.quizQuestions || []).length > 0 && <>
+                  <Text style={styles.sectionTitle}>লেসন কুইজ</Text>
+                  {(selectedLesson.quizQuestions || []).map((question, qIndex) => <View key={question.id} style={styles.questionCard}>
+                    <Text style={styles.questionText}>{qIndex + 1}. {question.question}</Text>
+                    {question.options.map((option, optionIndex) => <Pressable key={optionIndex} onPress={() => { setQuizAnswers((previous) => ({ ...previous, [question.id]: optionIndex })); setQuizResult(null); }} style={[styles.answerOption, quizAnswers[question.id] === optionIndex && styles.answerSelected]}>
+                      <Text style={styles.answerText}>{String.fromCharCode(65 + optionIndex)}. {option}</Text>
+                    </Pressable>)}
+                  </View>)}
+                  <Pressable disabled={busy} onPress={submitQuiz} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>কুইজ জমা দিন</Text></Pressable>
+                  {quizResult && <View style={styles.resultCard}><Text style={styles.resultTitle}>{quizResult.passed ? 'অভিনন্দন! কুইজে উত্তীর্ণ' : 'আবার চেষ্টা করুন'}</Text><Text style={styles.resultText}>স্কোর: {quizResult.scorePercent}% · সঠিক: {quizResult.correctCount}/{quizResult.totalCount}</Text></View>}
+                </>}
+                <Pressable disabled={busy || completedLessonIds.includes(selectedLesson.id)} onPress={completeSelectedLesson} style={[styles.completeButton, (busy || completedLessonIds.includes(selectedLesson.id)) && styles.disabled]}>
+                  <Text style={styles.completeButtonText}>{completedLessonIds.includes(selectedLesson.id) ? '✓  লেসন সম্পন্ন' : 'লেসন সম্পন্ন হিসেবে চিহ্নিত করুন'}</Text>
+                </Pressable>
+              </View>
+            ) : busy ? <ActivityIndicator color="#6ee7d0" style={styles.loader} /> : lessons.length ? lessons.map((lesson, index) => (
+              <Pressable key={lesson.id} onPress={() => openLesson(lesson)} style={({ pressed }) => [styles.lessonCard, pressed && styles.pressed]}>
+                <View style={styles.lessonNumber}><Text style={styles.lessonNumberText}>{completedLessonIds.includes(lesson.id) ? '✓' : index + 1}</Text></View>
                 <View style={styles.lessonInfo}>
                   <Text style={styles.lessonTitle}>{lesson.title}</Text>
                   <Text style={styles.lessonMeta}>{lesson.moduleTitle || 'Lesson'} · {lesson.durationMinutes || 10} মিনিট</Text>
                 </View>
                 <Text style={styles.lessonType}>{lesson.isFreePreview ? 'PREVIEW' : (lesson.type || 'LESSON').toUpperCase()}</Text>
-              </View>
+              </Pressable>
             )) : <Text style={styles.emptyText}>এই কোর্সে এখনো কোনো প্রকাশিত লেসন নেই।</Text>}
           </ScrollView>
         </View>
@@ -345,6 +442,27 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 36 },
   sectionEyebrow: { color: '#6ee7d0', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginTop: 8 },
   courseTitle: { color: '#f4fbfa', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
+  progressCard: { backgroundColor: '#10242d', borderRadius: 16, borderWidth: 1, borderColor: '#203d47', padding: 16, marginBottom: 18 },
+  progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  progressLabel: { color: '#d8e6e7', fontSize: 13, fontWeight: '800' },
+  progressValue: { color: '#6ee7d0', fontSize: 18, fontWeight: '900' },
+  progressTrack: { height: 8, backgroundColor: '#29414a', borderRadius: 8, overflow: 'hidden', marginTop: 12 },
+  progressFill: { height: 8, backgroundColor: '#6ee7d0', borderRadius: 8 },
+  progressCaption: { color: '#91a7ae', fontSize: 11, marginTop: 8 },
+  lessonDetail: { backgroundColor: '#0b2028', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#203d47' },
+  lessonDetailTitle: { color: '#f4fbfa', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
+  notesCard: { backgroundColor: '#10242d', borderRadius: 14, padding: 14, marginTop: 18, marginBottom: 18 },
+  notesText: { color: '#b3c9c9', fontSize: 13, lineHeight: 21, marginTop: 8 },
+  questionCard: { backgroundColor: '#10242d', borderRadius: 14, padding: 14, marginTop: 12 },
+  questionText: { color: '#f4fbfa', fontSize: 14, fontWeight: '800', lineHeight: 21, marginBottom: 10 },
+  answerOption: { borderWidth: 1, borderColor: '#29414a', borderRadius: 11, padding: 12, marginTop: 8 },
+  answerSelected: { borderColor: '#6ee7d0', backgroundColor: '#17413f' },
+  answerText: { color: '#d8e6e7', fontSize: 13 },
+  resultCard: { backgroundColor: '#123b36', borderRadius: 14, padding: 14, marginTop: 14 },
+  resultTitle: { color: '#6ee7d0', fontSize: 15, fontWeight: '900' },
+  resultText: { color: '#d8e6e7', fontSize: 13, marginTop: 6 },
+  completeButton: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: '#6ee7d0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 16, marginBottom: 8 },
+  completeButtonText: { color: '#6ee7d0', fontSize: 13, fontWeight: '800' },
   lessonCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#10242d', borderWidth: 1, borderColor: '#203d47', borderRadius: 16, padding: 14, marginBottom: 10 },
   lessonNumber: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#1b4c4c', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   lessonNumberText: { color: '#83f1d9', fontWeight: '900' },
