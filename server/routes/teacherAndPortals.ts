@@ -844,9 +844,9 @@ portalsRouter.patch(
         res.status(404).json({ error: 'Live class not found.' });
         return;
       }
-      const ownsClass = row.instructor_id
-        ? row.instructor_id === req.user!.uid
-        : row.instructor_name === req.user!.displayName;
+      // Teacher authorization must use the immutable account ID only.
+      // Legacy rows without instructor_id fail closed; display names are not identities.
+      const ownsClass = String(row.instructor_id || '') === req.user!.uid;
       if (req.user!.role === 'teacher' && !ownsClass) {
         res.status(403).json({ error: 'Teachers can only manage their own live classes.' });
         return;
