@@ -8,7 +8,11 @@ export type CourseCategory =
   | 'Admission'
   | 'Job Preparation'
   | 'Skills & Freelancing'
-  | 'Book Store';
+  | 'Book Store'
+  | 'Apparel & T-Shirts'
+  | 'Stationery'
+  | 'Accessories'
+  | 'Other Store Products';
 
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced' | 'All Levels';
 
