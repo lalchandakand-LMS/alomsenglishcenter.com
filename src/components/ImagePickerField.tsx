@@ -18,50 +18,62 @@ export const STUDIO_IMAGE_PRESETS = [
   {
     label: 'Online Batch Studio (Slider)',
     url: onlineBatchStudio,
+    sourcePath: '/src/assets/images/slider_online_batch_studio_1796016673104.jpg',
   },
   {
     label: 'IELTS Live Masterclass (Slider)',
     url: ieltsLiveMasterclass,
+    sourcePath: '/src/assets/images/slider_ielts_live_masterclass_1796016673495.jpg',
   },
   {
     label: 'Admission & Job Prep Desk',
     url: admissionJobPrep,
+    sourcePath: '/src/assets/images/course_admission_job_prep_1796016685757.jpg',
   },
   {
     label: 'Hero Studio Classroom',
     url: heroStudioClassroom,
+    sourcePath: '/src/assets/images/hero_aloms_english_1795966049002.jpg',
   },
   {
     label: 'IELTS Mastery Desk',
     url: ieltsMasteryDesk,
+    sourcePath: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
   },
   {
     label: 'Spoken English Studio',
     url: spokenEnglishStudio,
+    sourcePath: '/src/assets/images/course_spoken_english_1795966048554.jpg',
   },
   {
     label: 'Grammar & Writing Desk',
     url: grammarWritingDesk,
+    sourcePath: '/src/assets/images/course_grammar_writing_1795966049746.jpg',
   },
   {
     label: 'Kids Phonics Desk',
     url: kidsPhonicsDesk,
+    sourcePath: '/src/assets/images/course_kids_english_1795966049784.jpg',
   },
   {
     label: 'Teacher Mentor Studio',
     url: teacherMentorStudio,
+    sourcePath: '/src/assets/images/teacher_mentor_studio_1795970287988.jpg',
   },
   {
     label: 'Study Notes & Mock Tests',
     url: studyNotesMockTests,
+    sourcePath: '/src/assets/images/study_notes_mocktest_1795970288489.jpg',
   },
   {
     label: 'Smart English Classroom',
     url: smartEnglishClassroom,
+    sourcePath: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
   },
   {
     label: 'PWA App Icon',
     url: '/pwa-512x512.png',
+    sourcePath: '/pwa-512x512.png',
   },
 ];
 
@@ -210,8 +222,10 @@ export function ImagePickerField({
     }
   };
 
-  const presetMatch = STUDIO_IMAGE_PRESETS.some((p) => p.url === value) ? value : '__custom__';
-  const hasPreview = Boolean(value) && isSafeImageSrc(value);
+  const matchingPreset = STUDIO_IMAGE_PRESETS.find((preset) => preset.url === value || preset.sourcePath === value);
+  const presetMatch = matchingPreset?.url || '__custom__';
+  const previewUrl = matchingPreset?.url || value;
+  const hasPreview = Boolean(value) && isSafeImageSrc(previewUrl);
 
   return (
     <div
@@ -245,7 +259,7 @@ export function ImagePickerField({
         >
           {hasPreview ? (
             <img
-              src={value}
+              src={previewUrl}
               alt={label}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
