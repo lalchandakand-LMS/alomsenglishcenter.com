@@ -83,6 +83,32 @@ export async function signIn(email: string, password: string) {
   return result.user;
 }
 
+
+export async function registerStudent(displayName: string, email: string, password: string, phone: string) {
+  return request<{ verificationRequired: boolean; email: string; message: string }>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ displayName: displayName.trim(), email: email.trim().toLowerCase(), password, phone: phone.trim() }),
+  });
+}
+
+export async function verifyStudentEmail(email: string, code: string) {
+  const result = await request<{ verified: boolean; token: string; user: ApiUser }>('/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }),
+  });
+  if (!result.token || !result.user) throw new Error('The server returned an incomplete verification response.');
+  if (result.user.role !== 'student') throw new Error('This app is for student accounts only.');
+  await sessionStore.save(result.token);
+  return result.user;
+}
+
+export async function resendStudentVerification(email: string) {
+  return request<{ sent: boolean; message: string }>('/auth/resend-verification', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+
 export async function getCurrentUser(token: string) {
   const result = await request<{ user: ApiUser }>('/auth/me', {}, token);
   return result.user;
