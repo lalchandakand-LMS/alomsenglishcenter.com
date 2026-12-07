@@ -13,7 +13,7 @@ import os, zipfile
 
 src_dir = ${JSON.stringify(projectDir)}
 out_zip = ${JSON.stringify(outZip)}
-skip_dirs = {'.git', '.playwright-cli', 'release', 'docs', 'documents', 'tests', 'storage'}
+skip_dirs = {'.git', '.github', '.playwright-cli', 'release', 'docs', 'documents', 'tests', 'storage'}
 skip_files = {'.env', '.DS_Store', 'walkthrough.md', 'metadata.json'}
 allow_hidden_files = {'.env.example', '.gitignore', '.gitattributes', '.htaccess.example'}
 allow_hidden_dirs = {'.github'}
