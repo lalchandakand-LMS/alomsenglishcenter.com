@@ -128,6 +128,15 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
         [req.params.classId, uid]
       );
       if (!existing) {
+        // Reclaim seats from disconnected participants before enforcing the room limit.
+        await tx.run(
+          'UPDATE live_classroom_members SET left_at = ? WHERE live_class_id = ? AND left_at IS NULL AND last_seen_at < ?',
+          [now, req.params.classId, staleBefore]
+        );
+        await tx.run(
+          'DELETE FROM live_classroom_student_locks WHERE live_class_id = ? AND NOT EXISTS (SELECT 1 FROM live_classroom_members m WHERE m.user_id = live_classroom_student_locks.user_id AND m.live_class_id = live_classroom_student_locks.live_class_id AND m.left_at IS NULL)',
+          [req.params.classId]
+        );
         const activeCount = await tx.get<{ total: number }>(
           'SELECT COUNT(*) AS total FROM live_classroom_members WHERE live_class_id = ? AND left_at IS NULL',
           [req.params.classId]
