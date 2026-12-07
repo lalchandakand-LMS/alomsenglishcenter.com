@@ -282,14 +282,20 @@ liveClassroomRouter.post('/:classId/leave', requireAuth, async (req: Authenticat
     }
     const now = new Date().toISOString();
     const db = getDb();
-    await db.run(
-      'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
-      [now, now, req.params.classId, req.user!.uid]
-    );
-    await db.run(
-      'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
-      [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'peer-left', JSON.stringify({ userId: req.user!.uid }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
-    );
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
+        [now, now, req.params.classId, req.user!.uid]
+      );
+      await tx.run(
+        'DELETE FROM live_classroom_student_locks WHERE user_id = ? AND live_class_id = ?',
+        [req.user!.uid, req.params.classId]
+      );
+      await tx.run(
+        'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+        [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'peer-left', JSON.stringify({ userId: req.user!.uid }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
+      );
+    });
     res.json({ left: true });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to leave classroom.' });
@@ -313,7 +319,11 @@ liveClassroomRouter.post('/:classId/end', requireAuth, async (req: Authenticated
       'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
       [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'class-ended', JSON.stringify({ endedBy: req.user!.uid, endedAt: now }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
     );
-    await db.run("UPDATE live_classes SET active = 0 WHERE id = ?", [req.params.classId]);
+    await db.transaction(async (tx) => {
+      await tx.run("UPDATE live_classes SET active = 0 WHERE id = ?", [req.params.classId]);
+      // Release student room claims while keeping membership pollable for class-ended.
+      await tx.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [req.params.classId]);
+    });
     // Keep members pollable so clients can receive class-ended, then leave normally.
     res.json({ classId: req.params.classId, status: 'ended', endedAt: now });
   } catch (err) {
