@@ -606,7 +606,7 @@ export function ProgramLandingViews({
   lang,
 }: ProgramLandingProps) {
   const [selectedGrade, setSelectedGrade] = useState('Class 8');
-  const [selectedBatchId, setSelectedBatchId] = useState('All');
+  const [selectedBatchKey, setSelectedBatchId] = useState('All');
   const [selectedMonthKey, setSelectedMonthKey] = useState('All');
   const [hscGroup, setHscGroup] = useState<'All' | 'Science' | 'Business Studies' | 'Humanities'>('All');
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
@@ -856,19 +856,25 @@ export function ProgramLandingViews({
         year: 'numeric',
       }).format(new Date(year, month - 1, 1));
     };
+    const batchLabel = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1').trim();
+    const pageBatchGroups = pageBatches.reduce<Array<{ key: string; label: string }>>((groups, batch) => {
+      const label = batchLabel(batch.name);
+      const key = label.toLocaleLowerCase();
+      if (!groups.some((group) => group.key === key)) groups.push({ key, label });
+      return groups;
+    }, []);
     const monthOptions = Array.from(new Set(pageBatches
-      .filter((batch) => selectedBatchId === 'All' || batch.id === selectedBatchId)
+      .filter((batch) => selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
       .map((batch) => monthKeyFor(batch.startsAt)).filter(Boolean))).sort();
     const visibleCourseList = courseList.filter((course) => {
       const matchingBatches = pageBatches.filter((batch) => batch.courseId === course.id);
-      if (selectedBatchId !== 'All' && !matchingBatches.some((batch) => batch.id === selectedBatchId)) return false;
+      if (selectedBatchKey !== 'All' && !matchingBatches.some((batch) => batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)) return false;
       if (selectedMonthKey !== 'All' && !matchingBatches.some((batch) =>
         monthKeyFor(batch.startsAt) === selectedMonthKey &&
-        (selectedBatchId === 'All' || batch.id === selectedBatchId)
+        (selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
       )) return false;
       return true;
     });
-    const displayBatchName = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1');
     return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -893,20 +899,20 @@ export function ProgramLandingViews({
               <button
                 type="button"
                 onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }}
-                aria-pressed={selectedBatchId === 'All'}
-                className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchId === 'All' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                aria-pressed={selectedBatchKey === 'All'}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === 'All' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
               >
                 {lang === 'bn' ? 'সব ব্যাচ' : 'All Batches'}
               </button>
-              {pageBatches.map((batch) => (
+              {pageBatchGroups.map((batch) => (
                 <button
-                  key={batch.id}
+                  key={batch.key}
                   type="button"
                   onClick={() => { setSelectedBatchId(batch.id); setSelectedMonthKey('All'); }}
-                  aria-pressed={selectedBatchId === batch.id}
-                  className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchId === batch.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                  aria-pressed={selectedBatchKey === batch.key}
+                  className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === batch.key ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                 >
-                  {displayBatchName(batch.name)}
+                  {batch.label}
                 </button>
               ))}
             </div>
@@ -923,7 +929,7 @@ export function ProgramLandingViews({
                 <option value="All">{lang === 'bn' ? 'সব মাস' : 'All months'}</option>
                 {monthOptions.map((key) => <option key={key} value={key}>{monthLabelFor(key)}</option>)}
               </select>
-              {(selectedBatchId !== 'All' || selectedMonthKey !== 'All') && (
+              {(selectedBatchKey !== 'All' || selectedMonthKey !== 'All') && (
                 <button
                   type="button"
                   onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }}
