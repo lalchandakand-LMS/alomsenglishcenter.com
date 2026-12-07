@@ -1,5 +1,6 @@
 import type { AttendanceRecord,
   ActivityLog,
+  AdminAnalyticsSummary,
   Assignment,
   AssignmentSubmission,
   BranchManagerProfile,
@@ -665,8 +666,9 @@ export const apiClient = {
     return res;
   },
 
-  getAdminOverview: () =>
+  getAdminOverview: (today: string) =>
     request<{
+      analytics: AdminAnalyticsSummary;
       users: UserProfile[];
       courses: Course[];
       liveClasses: LiveClass[];
@@ -680,7 +682,7 @@ export const apiClient = {
       guardianReports: GuardianReport[];
       certificates: Certificate[];
       settings: SiteSettings;
-    }>('/api/admin/overview'),
+    }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
   saveAdminSettings: (settings: Partial<SiteSettings>) =>
     request<{ settings: SiteSettings }>('/api/admin/settings', {
