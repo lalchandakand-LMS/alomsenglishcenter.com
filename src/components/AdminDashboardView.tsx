@@ -564,6 +564,8 @@ function AdminOperationsPanels({
     instructorName: 'Zahangir Alom',
     priceBdt: 1500,
     originalPriceBdt: 2500,
+    stockQuantity: 0,
+    lowStockThreshold: 5,
     durationLabel: '12 Weeks',
     thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
     published: true,
@@ -693,6 +695,8 @@ function AdminOperationsPanels({
         instructorName: 'Zahangir Alom',
         priceBdt: 1500,
         originalPriceBdt: 2500,
+        stockQuantity: 0,
+        lowStockThreshold: 5,
         durationLabel: '12 Weeks',
         thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
         published: true,
@@ -1485,6 +1489,19 @@ function AdminOperationsPanels({
                 className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
             </div>
+            {tab === 'store' && (
+              <>
+                <div>
+                  <label className="block font-semibold mb-1">Opening Stock Quantity</label>
+                  <input type="number" min={0} step={1} value={courseForm.stockQuantity} onChange={(e) => setCourseForm({ ...courseForm, stockQuantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                  <p className={`mt-1 text-[10px] ${mutedText}`}>Enter the actual physical quantity. Existing stock is never guessed.</p>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Low Stock Alert At</label>
+                  <input type="number" min={0} step={1} value={courseForm.lowStockThreshold} onChange={(e) => setCourseForm({ ...courseForm, lowStockThreshold: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                </div>
+              </>
+            )}
           </div>
 
           <ImagePickerField
@@ -1542,8 +1559,15 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
                   </p>
+                  {tab === 'store' && <p className={`mt-1 text-[11px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
                 </div>
                 <div className="flex items-center gap-2">
+                  {tab === 'store' && (
+                    <>
+                      <button type="button" onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
+                      <button type="button" disabled={!Number.isFinite(c.stockQuantity) || c.stockQuantity === null || c.stockQuantity === undefined || c.stockQuantity < 1} onClick={async () => { const raw = window.prompt(`How many units should be removed? Available: ${c.stockQuantity ?? 0}`); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (c.stockQuantity ?? 0)) { onNotify('Enter a valid quantity within available stock.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_out', quantity, note: 'Admin stock adjustment' }); onNotify('Stock Out recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to remove stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer disabled:opacity-40">Stock Out</button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -1557,6 +1581,8 @@ function AdminOperationsPanels({
                         instructorName: c.instructorName,
                         priceBdt: c.priceBdt,
                         originalPriceBdt: c.originalPriceBdt || c.priceBdt,
+                        stockQuantity: c.stockQuantity ?? 0,
+                        lowStockThreshold: c.lowStockThreshold ?? 5,
                         durationLabel: c.durationLabel || '12 Weeks',
                         thumbnailUrl: c.thumbnailUrl || '',
                         published: c.published,
