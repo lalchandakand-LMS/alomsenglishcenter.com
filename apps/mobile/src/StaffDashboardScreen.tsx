@@ -5,6 +5,7 @@ import {
   AppLiveClass,
   TeacherPortalOverview,
   createManagedLiveClass,
+  updateManagedLiveClass,
   getTeacherPortalOverview,
   startAecClassroom,
 } from './api';
@@ -17,6 +18,8 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
   const [classTitle, setClassTitle] = useState('');
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [editingClassTitle, setEditingClassTitle] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -74,6 +77,26 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লাইভ ক্লাস তৈরি করা যায়নি।');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveClassTitle = async (liveClass: AppLiveClass) => {
+    const title = editingClassTitle.trim();
+    if (!title) {
+      setError('ক্লাসের নাম লিখুন।');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await updateManagedLiveClass(token, liveClass.id, { title });
+      setEditingClassId(null);
+      setEditingClassTitle('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ক্লাসের তথ্য আপডেট করা যায়নি।');
     } finally {
       setSaving(false);
     }
@@ -154,7 +177,20 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
           </View>
           {loading ? <ActivityIndicator color="#ff7900" /> : (overview?.liveClasses || []).map((liveClass) => (
             <View key={liveClass.id} style={{ borderRadius: 15, padding: 14, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e', gap: 8 }}>
-              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{liveClass.title}</Text>
+              {editingClassId === liveClass.id ? (
+                <View style={{ gap: 8 }}>
+                  <TextInput value={editingClassTitle} onChangeText={setEditingClassTitle} placeholder="ক্লাসের নতুন নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#ff9a3d', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: '#c45a12', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'Save title'}</Text></Pressable>
+                    <Pressable onPress={() => { setEditingClassId(null); setEditingClassTitle(''); }} style={{ backgroundColor: '#34445b', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900', flex: 1 }}>{liveClass.title}</Text>
+                  <Pressable onPress={() => { setEditingClassId(liveClass.id); setEditingClassTitle(liveClass.title); }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
+                </View>
+              )}
               <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
               <Text style={{ color: liveClass.active ? '#86efac' : '#fbbf24', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
               <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
