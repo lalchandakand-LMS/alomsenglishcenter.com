@@ -24,6 +24,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '009_stamp_real_channel_catalog_revision.sql',
         '010_publish_verified_job_english_course.sql',
         '011_admission_applications.sql',
+        '012_teacher_verification.sql',
       ]
     );
 
@@ -142,8 +143,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 11);
-    assert.equal(Number(b?.count), 11);
+    assert.equal(Number(a?.count), 12);
+    assert.equal(Number(b?.count), 12);
   } finally {
     await first.close();
     await second.close();
@@ -194,7 +195,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 11);
+    assert.equal(migrations.length, 12);
   } finally {
     await db.close();
   }
@@ -275,6 +276,49 @@ test('production migration repair restores a missing verified course after catal
       JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
       'real-channel-catalog-v2'
     );
+  } finally {
+    await db.close();
+  }
+});
+
+
+
+test('legacy Admin databases receive teacher verification columns through idempotent compatibility repair', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      await db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
+    }
+    await db.exec('DELETE FROM schema_migrations');
+
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const columns = await legacyDb.all<{ name: string }>('PRAGMA table_info(users)');
+    const names = new Set(columns.map((column) => column.name));
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      assert.ok(names.has(column), `legacy users table should contain ${column}`);
+    }
+    const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
+    assert.equal(Number(total?.count), 11);
   } finally {
     await db.close();
   }
