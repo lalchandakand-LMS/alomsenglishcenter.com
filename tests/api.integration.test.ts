@@ -950,6 +950,12 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   });
   assert.equal(toggleForeignLiveClass.status, 403);
 
+  const teacherOverviewAfterOwnershipChange = await apiJson<{ liveClasses: Array<{ id: string }> }>('/api/teacher/overview', {
+    token: login.data.token,
+  });
+  assert.equal(teacherOverviewAfterOwnershipChange.status, 200);
+  assert.ok(!teacherOverviewAfterOwnershipChange.data.liveClasses.some((item) => item.id === createdLiveClass.data.liveClass.id));
+
   const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
     method: 'POST',
     token: adminToken,
