@@ -2022,6 +2022,19 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       );
       assert.equal(peerLeft.status, 200);
       assert.ok(peerLeft.data.signals.some((signal) => signal.type === 'peer-left' && signal.payload.userId === studentUid));
+      const rejoinedFirst = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(rejoinedFirst.status, 200);
+      const peerRejoined = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+        '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: adminToken }
+      );
+      assert.ok(peerRejoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === studentUid));
+      const leaveAfterRejoin = await apiJson('/api/live-classroom/' + actualClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveAfterRejoin.status, 200);
 
       const simultaneousJoins = await Promise.all([
         apiJson('/api/live-classroom/' + secondClassId + '/join', { method: 'POST', token: studentToken }),
