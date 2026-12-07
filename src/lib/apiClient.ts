@@ -577,7 +577,10 @@ export const apiClient = {
     scheduledIso?: string;
     durationMinutes?: number;
     seatsTotal?: number;
-    meetingLink: string;
+    meetingLink?: string;
+    courseId?: string;
+    batchId?: string;
+    classMode?: 'external' | 'p2p';
   }) =>
     request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
       method: 'PUT',
