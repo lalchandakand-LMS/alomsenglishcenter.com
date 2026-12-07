@@ -1008,6 +1008,7 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
 
   const overview = await apiJson<{
     courses: Array<{ id: string; instructorId: string }>;
+    batches: Array<{ id: string; courseId: string; active: boolean }>;
     exams: Array<{ courseId: string }>;
     assignments: Array<{ id: string; courseId: string }>;
     submissions: Array<{ assignmentId: string }>;
@@ -1020,6 +1021,7 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
     return item.id;
   }));
   assert.ok(ownedCourseIds.size > 0);
+  assert.ok(overview.data.batches.every((batch) => ownedCourseIds.has(batch.courseId)), 'Teacher Studio must only expose batches for assigned courses');
   assert.ok(overview.data.exams.every((item) => ownedCourseIds.has(item.courseId)));
   assert.ok(overview.data.assignments.every((item) => ownedCourseIds.has(item.courseId)));
   assert.ok(overview.data.submissions.every((item) =>
