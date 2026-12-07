@@ -629,7 +629,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   const idCard = await apiJson<{
     issued: boolean;
     student: { studentId: string; name: string };
-    cards: Array<{ courseId: string; courseName: string; status: string; verifyUrl: string }>;
+    cards: Array<{ enrollmentId: string; courseId: string; courseName: string; status: string; verifyUrl: string }>;
   }>('/api/student/id-card', { token: studentToken });
   assert.equal(idCard.status, 200);
   assert.equal(idCard.data.issued, true);
@@ -645,6 +645,20 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifiedCard.data.courseName, issuedCard.courseName, 'QR verification must identify the exact enrolled course');
   const tamperedVerification = await apiJson(verificationPath.replace(/sig=[^&]+/, 'sig=' + '0'.repeat(64)));
   assert.equal(tamperedVerification.status, 403);
+
+  const suspendCardEnrollment = await apiJson(
+    `/api/admin/enrollments/${encodeURIComponent(issuedCard.enrollmentId)}`,
+    { method: 'PATCH', body: { status: 'suspended' }, token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(suspendCardEnrollment.status, 200);
+  const suspendedCardVerification = await apiJson<{ valid: boolean; status: string }>(verificationPath);
+  assert.equal(suspendedCardVerification.status, 404);
+  assert.equal(suspendedCardVerification.data.valid, false);
+  const restoreCardEnrollment = await apiJson(
+    `/api/admin/enrollments/${encodeURIComponent(issuedCard.enrollmentId)}`,
+    { method: 'PATCH', body: { status: 'active' }, token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(restoreCardEnrollment.status, 200);
 
   const idCardUnauthenticated = await apiJson('/api/student/id-card');
   assert.equal(idCardUnauthenticated.status, 401);
