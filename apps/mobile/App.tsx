@@ -31,6 +31,8 @@ import {
   ApiUser,
   markLessonComplete,
   submitLessonQuiz,
+  getCourseExams,
+  CourseExam,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -41,6 +43,7 @@ export default function App() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [courseExams, setCourseExams] = useState<CourseExam[]>([]);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
   const [progressPercent, setProgressPercent] = useState(0);
@@ -154,8 +157,12 @@ export default function App() {
     setBusy(true);
     setError('');
     try {
-      const result = await getCourseLessons(token, course.id);
+      const [result, examResult] = await Promise.all([
+        getCourseLessons(token, course.id),
+        getCourseExams(token, course.id),
+      ]);
       setLessons(result.lessons || []);
+      setCourseExams(examResult.exams || []);
       setSelectedLesson(null);
       setQuizAnswers({});
       setQuizResult(null);
@@ -164,6 +171,7 @@ export default function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'লেসন লোড করা যায়নি।');
       setLessons([]);
+      setCourseExams([]);
       setSelectedLesson(null);
     } finally {
       setBusy(false);
@@ -181,6 +189,7 @@ export default function App() {
       setCourses([]);
       setSelectedCourse(null);
       setLessons([]);
+      setCourseExams([]);
       setSelectedLesson(null);
       setCompletedLessonIds([]);
       setProgressPercent(0);
@@ -312,6 +321,20 @@ export default function App() {
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
             {!!error && <Text style={styles.error}>{error}</Text>}
+            {!selectedLesson && courseExams.length > 0 && (
+              <View style={styles.examSection}>
+                <Text style={styles.sectionTitle}>কোর্স পরীক্ষা</Text>
+                <Text style={styles.examHint}>আপনার কোর্সের প্রকাশিত পরীক্ষাগুলো এখানে দেখুন। পরীক্ষা সার্ভার থেকে যাচাই করা হয়।</Text>
+                {courseExams.map((exam) => (
+                  <View key={exam.id} style={styles.examCard}>
+                    <Text style={styles.examTitle}>{exam.titleBn || exam.title}</Text>
+                    {!!exam.description && <Text style={styles.examHint}>{exam.description}</Text>}
+                    <Text style={styles.examMeta}>{exam.questionCount || 0}টি প্রশ্ন · {exam.durationMinutes} মিনিট · পাস নম্বর {exam.passMarkPercent}%</Text>
+                    <Text style={styles.examStatus}>{exam.active ? 'প্রকাশিত' : 'বন্ধ'}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             {selectedLesson ? (
               <View style={styles.lessonDetail}>
                 <Pressable onPress={() => { setSelectedLesson(null); setError(''); }} style={styles.backButton}><Text style={styles.backText}>‹  লেসন তালিকায় ফিরুন</Text></Pressable>
@@ -450,6 +473,12 @@ const styles = StyleSheet.create({
   progressTrack: { height: 8, backgroundColor: '#29414a', borderRadius: 8, overflow: 'hidden', marginTop: 12 },
   progressFill: { height: 8, backgroundColor: '#6ee7d0', borderRadius: 8 },
   progressCaption: { color: '#91a7ae', fontSize: 11, marginTop: 8 },
+  examSection: { marginBottom: 22, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: '#28534f', backgroundColor: '#0d292e' },
+  examCard: { marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#29454c', backgroundColor: '#10242d' },
+  examTitle: { color: '#f4fbfa', fontSize: 15, fontWeight: '800' },
+  examHint: { color: '#a8b8bd', fontSize: 12, lineHeight: 18, marginTop: 6 },
+  examMeta: { color: '#c1d4d4', fontSize: 12, marginTop: 10 },
+  examStatus: { color: '#6ee7d0', fontSize: 11, fontWeight: '800', marginTop: 8 },
   lessonDetail: { backgroundColor: '#0b2028', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#203d47' },
   lessonDetailTitle: { color: '#f4fbfa', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
   notesCard: { backgroundColor: '#10242d', borderRadius: 14, padding: 14, marginTop: 18, marginBottom: 18 },
