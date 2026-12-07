@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { calculateServerCheckout } from '../services/pricing.js';
+import { isStoreProductCategory } from '../../src/utils/lmsLogic.js';
 import type { Enrollment, Lesson, QuizQuestion } from '../../src/types/lms.js';
 import { gradeQuiz } from '../../src/utils/lmsLogic.js';
 
@@ -148,13 +149,13 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
         'SELECT category, stock_quantity FROM courses WHERE id = ?',
         [quote.courseId]
       );
-      if (storeItem?.category === 'Book Store') {
+      if (storeItem && isStoreProductCategory(storeItem.category)) {
         if (storeItem.stock_quantity === null || storeItem.stock_quantity === undefined) {
           throw new Error('Store stock has not been initialized by Admin yet.');
         }
         if (Number(storeItem.stock_quantity) < 1) throw new Error('This product is Out of Stock.');
         const changed = await tx.run(
-          "UPDATE courses SET stock_quantity = stock_quantity - 1 WHERE id = ? AND category = 'Book Store' AND stock_quantity > 0",
+          "UPDATE courses SET stock_quantity = stock_quantity - 1 WHERE id = ? AND category IN ('Book Store', 'Apparel & T-Shirts', 'Stationery', 'Accessories', 'Other Store Products') AND stock_quantity > 0",
           [quote.courseId]
         );
         if (changed.changes !== 1) throw new Error('This product is Out of Stock.');
