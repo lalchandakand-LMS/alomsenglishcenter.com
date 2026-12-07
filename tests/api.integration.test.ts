@@ -624,7 +624,8 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     { token: adminToken, pinToken: adminPinToken }
   );
   assert.equal(idCardRegister.status, 200);
-  assert.ok(idCardRegister.data.cards.some((card) => card.studentId === studentUid && card.courseId === 'ielts-band-8-mastery'));
+  const adminIssuedCard = idCardRegister.data.cards.find((card) => card.studentId === studentUid && card.courseId === 'ielts-band-8-mastery');
+  assert.ok(adminIssuedCard, 'Admin register must include the approved student course card');
 
   const idCard = await apiJson<{
     issued: boolean;
@@ -636,6 +637,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(idCard.data.student.studentId, studentUid);
   const issuedCard = idCard.data.cards.find((card) => card.courseId === 'ielts-band-8-mastery');
   assert.ok(issuedCard, 'approved enrollment must have an issued card');
+  assert.equal(adminIssuedCard!.verifyUrl, issuedCard.verifyUrl, 'Admin print QR must encode the same signed verification URL issued to the student');
   const verificationUrl = new URL(issuedCard.verifyUrl);
   const verificationPath = `${verificationUrl.pathname}${verificationUrl.search}`;
   const verifiedCard = await apiJson<{ valid: boolean; studentName: string; courseName: string }>(verificationPath);
