@@ -66,6 +66,12 @@ export interface Course {
   titleBn?: string;
   subtitle: string;
   subtitleBn?: string;
+  description?: string;
+  learningOutcomes?: string[];
+  requirements?: string[];
+  targetAudience?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
   category: CourseCategory | string;
   level: CourseLevel;
   instructorName: string;
@@ -236,6 +242,8 @@ export interface Assignment {
   id: string;
   courseId: string;
   courseTitle?: string;
+  lessonId?: string | null;
+  lessonTitle?: string;
   title: string;
   instructions: string;
   dueDate?: string;

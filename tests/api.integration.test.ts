@@ -674,9 +674,19 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   const adminForeignAssignment = await apiJson<{ id: string }>('/api/assignments', {
     method: 'POST',
     token: adminToken,
-    body: { courseId: foreignCourseId, title: 'Admin-managed foreign assignment', instructions: 'Test grading access' },
+    body: { courseId: foreignCourseId, lessonId: 'foreign-private-lesson', title: 'Admin-managed foreign assignment', instructions: 'Test grading access' },
   });
   assert.equal(adminForeignAssignment.status, 201);
+  const adminAssignmentList = await apiJson<{ assignments: Array<{ id: string; lessonId: string | null; lessonTitle: string }> }>(
+    '/api/courses/' + foreignCourseId + '/assignments',
+    { token: adminToken }
+  );
+  assert.equal(adminAssignmentList.status, 200);
+  assert.ok(adminAssignmentList.data.assignments.some((item) =>
+    item.id === adminForeignAssignment.data.id &&
+    item.lessonId === 'foreign-private-lesson' &&
+    item.lessonTitle === 'Private Lesson'
+  ));
   const readForeignExamList = await apiJson('/api/courses/' + foreignCourseId + '/exams', { token: login.data.token });
   assert.equal(readForeignExamList.status, 403);
   const readForeignExam = await apiJson('/api/exams/' + adminForeignExam.data.id, { token: login.data.token });
@@ -1330,6 +1340,42 @@ test('9. Profile password guard, branch normalization, live-class booking capaci
   assert.equal(syncedBranch?.name_en, 'Sylhet Branch');
 });
 
+
+
+test('11. Admin module rename and move update all lessons atomically', async () => {
+  const courseId = 'spoken-english-fluency-pro';
+  const lessonIds = ['module-atomic-a', 'module-atomic-b'];
+  for (const [index, id] of lessonIds.entries()) {
+    await db.run(
+      'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, courseId, `Atomic module lesson ${index + 1}`, 'Atomic Source Module', index + 1, 10, '', '', 0, '[]']
+    );
+  }
+  await db.exec("CREATE TRIGGER fail_atomic_module_update BEFORE UPDATE OF module_title ON lessons WHEN OLD.id = 'module-atomic-b' BEGIN SELECT RAISE(ABORT, 'simulated module update failure'); END");
+  const failed = await apiJson('/api/teacher/courses/' + courseId + '/modules', {
+    method: 'PATCH', token: adminToken,
+    body: { sourceTitle: 'Atomic Source Module', targetTitle: 'Partially Renamed Module' },
+  });
+  assert.equal(failed.status, 500);
+  const unchanged = await db.all<{ id: string; module_title: string }>(
+    'SELECT id, module_title FROM lessons WHERE id IN (?, ?) ORDER BY id', lessonIds
+  );
+  assert.equal(unchanged.length, 2);
+  assert.ok(unchanged.every((lesson) => lesson.module_title === 'Atomic Source Module'));
+
+  await db.exec('DROP TRIGGER fail_atomic_module_update');
+  const succeeded = await apiJson<{ updatedCount: number }>('/api/teacher/courses/' + courseId + '/modules', {
+    method: 'PATCH', token: adminToken,
+    body: { sourceTitle: 'Atomic Source Module', targetTitle: 'Merged Module' },
+  });
+  assert.equal(succeeded.status, 200);
+  assert.equal(succeeded.data.updatedCount, 2);
+  const moved = await db.all<{ module_title: string }>(
+    'SELECT module_title FROM lessons WHERE id IN (?, ?)', lessonIds
+  );
+  assert.ok(moved.every((lesson) => lesson.module_title === 'Merged Module'));
+  for (const id of lessonIds) await db.run('DELETE FROM lessons WHERE id = ?', [id]);
+});
 
 
 test('10. Admin admission review links approved applications to existing unique course enrollments', async () => {

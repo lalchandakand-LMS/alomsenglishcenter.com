@@ -390,6 +390,49 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       }
     }
 
+
+    // Additive course-detail compatibility for older cPanel databases baselined by the migration ledger.
+    if (db.client === 'mysql') {
+      const courseColumns = await db.all<{ COLUMN_NAME: string }>(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses'"
+      );
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.COLUMN_NAME));
+      const additions: Array<[string, string]> = [
+        ['description', 'LONGTEXT NULL'],
+        ['learning_outcomes_json', 'LONGTEXT NULL'],
+        ['requirements_json', 'LONGTEXT NULL'],
+        ['target_audience_json', 'LONGTEXT NULL'],
+        ['seo_title', "VARCHAR(255) NOT NULL DEFAULT ''"],
+        ['seo_description', "VARCHAR(320) NOT NULL DEFAULT ''"],
+      ];
+      for (const [column, definition] of additions) {
+        if (!existingCourseColumns.has(column)) await db.exec(`ALTER TABLE courses ADD COLUMN ${column} ${definition}`);
+      }
+      const assignmentColumns = await db.all<{ COLUMN_NAME: string }>(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'assignments'"
+      );
+      if (!assignmentColumns.some((column) => column.COLUMN_NAME === 'lesson_id')) {
+        await db.exec('ALTER TABLE assignments ADD COLUMN lesson_id VARCHAR(96) DEFAULT NULL');
+      }
+    } else {
+      const courseColumns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.name));
+      const additions: Array<[string, string]> = [
+        ['description', "TEXT DEFAULT ''"],
+        ['learning_outcomes_json', "TEXT DEFAULT '[]'"],
+        ['requirements_json', "TEXT DEFAULT '[]'"],
+        ['target_audience_json', "TEXT DEFAULT '[]'"],
+        ['seo_title', "TEXT DEFAULT ''"],
+        ['seo_description', "TEXT DEFAULT ''"],
+      ];
+      for (const [column, definition] of additions) {
+        if (!existingCourseColumns.has(column)) await db.exec(`ALTER TABLE courses ADD COLUMN ${column} ${definition}`);
+      }
+      if (!(await hasColumn(db, 'assignments', 'lesson_id'))) {
+        await db.exec('ALTER TABLE assignments ADD COLUMN lesson_id TEXT DEFAULT NULL');
+      }
+    }
+
     // Session revocation is an additive compatibility repair for fresh and legacy cPanel databases.
     if (!(await hasColumn(db, 'users', 'session_version'))) {
       await db.exec(db.client === 'mysql'
