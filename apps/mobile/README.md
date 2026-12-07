@@ -5,12 +5,14 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 ## Current foundation
 
 - Student-only sign-in using the existing `POST /api/auth/login` endpoint.
+- In-app student registration using the existing `POST /api/auth/register` endpoint.
+- Six-digit email verification, resend-code flow, and automatic sign-in using the existing `POST /api/auth/verify-email` endpoint.
 - Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
 - Session restoration through `GET /api/auth/me`.
 - Course catalog from `GET /api/bootstrap`.
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
 - Logout calls the existing session-revocation endpoint before clearing the local token.
-- Registration and email verification remain on the existing website in this first increment; the app directs new students there.
+- Registration and email verification reuse the existing website backend; no parallel registration or verification service is introduced.
 
 ## Requirements
 
