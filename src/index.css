@@ -1556,8 +1556,8 @@
   input[type="submit"]:disabled:not([data-no-glow]),
   input[type="reset"]:disabled:not([data-no-glow]),
   [role="button"][aria-disabled="true"]:not([data-no-glow])
-)::after {
-  opacity: .2;
+ )::after {
+  opacity: 0;
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
