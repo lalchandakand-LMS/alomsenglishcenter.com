@@ -36,6 +36,7 @@ The current PR now includes a first cPanel-compatible classroom signaling founda
 - The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
 - Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
+- Online attendance is recorded by the server after at least five continuous minutes of authenticated classroom heartbeats; the existing student/course/day deduplication key prevents repeated polls from creating duplicate records. The learner app cannot self-mark attendance.
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
 - The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
