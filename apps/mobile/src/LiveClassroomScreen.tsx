@@ -36,6 +36,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
   const [chatDraft, setChatDraft] = useState('');
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const [classEnded, setClassEnded] = useState(false);
   const [connecting, setConnecting] = useState(true);
   const [error, setError] = useState('');
   const [roomState, setRoomState] = useState('ক্লাসে যুক্ত হচ্ছে…');
@@ -141,6 +142,20 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
       }
       if (signal.type === 'peer-left') {
         closePeer(String(payload.userId || signal.fromUserId));
+        return;
+      }
+      if (signal.type === 'class-ended') {
+        setClassEnded(true);
+        setRoomState('ক্লাস শেষ হয়েছে');
+        setError('শিক্ষক এই লাইভ ক্লাস শেষ করেছেন।');
+        localStreamRef.current?.getTracks?.().forEach((track: any) => track.stop());
+        localStreamRef.current = null;
+        setLocalStreamURL('');
+        const activePeers = Array.from(peersRef.current.values());
+        peersRef.current.clear();
+        activePeers.forEach((pc) => pc.close());
+        remoteStreamsRef.current.clear();
+        setRemoteTiles([]);
         return;
       }
       if (signal.type === 'chat' && typeof payload.text === 'string') {
@@ -266,6 +281,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
   };
 
   const sendChat = async () => {
+    if (classEnded) return;
     const text = chatDraft.trim();
     if (!text) return;
     try {
@@ -287,7 +303,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
           <Text numberOfLines={1} style={styles.title}>{liveClass.title}</Text>
           <Text style={styles.state}>{roomState}</Text>
         </View>
-        <Pressable onPress={() => void leaveRoom()} style={styles.leaveButton}><Text style={styles.leaveText}>Leave</Text></Pressable>
+        <Pressable onPress={() => void leaveRoom()} style={styles.leaveButton}><Text style={styles.leaveText}>{classEnded ? 'ফিরে যান' : 'Leave'}</Text></Pressable>
       </View>
 
       {connecting ? <View style={styles.loading}><ActivityIndicator size="large" color="#ff7900" /><Text style={styles.state}>ক্যামেরা ও মাইক্রোফোন প্রস্তুত হচ্ছে…</Text></View> : (
@@ -303,7 +319,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
               <Text numberOfLines={1} style={styles.videoLabel}>{tile.displayName}</Text>
             </View>)}
           </View>
-          {!remoteTiles.length && <Text style={styles.waiting}>শিক্ষক বা অন্য অংশগ্রহণকারীর সংযোগের অপেক্ষায়…</Text>}
+          {!remoteTiles.length && <Text style={styles.waiting}>{classEnded ? 'ক্লাস শেষ হয়েছে। ফিরে যেতে উপরের বাটনে চাপ দিন।' : 'শিক্ষক বা অন্য অংশগ্রহণকারীর সংযোগের অপেক্ষায়…'}</Text>}
 
           <View style={styles.controls}>
             <Pressable onPress={toggleMicrophone} style={[styles.controlButton, muted && styles.controlOff]}><Text style={styles.controlText}>{muted ? 'মাইক চালু' : 'মাইক বন্ধ'}</Text></Pressable>
