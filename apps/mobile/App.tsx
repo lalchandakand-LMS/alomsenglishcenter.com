@@ -268,7 +268,7 @@ export default function App() {
   if (!token || !user) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ExpoStatusBar style="light" />
+        <ExpoStatusBar style="dark" />
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -307,7 +307,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ExpoStatusBar style="light" />
+      <ExpoStatusBar style="dark" />
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
@@ -368,7 +368,7 @@ export default function App() {
                   <Text style={styles.completeButtonText}>{completedLessonIds.includes(selectedLesson.id) ? '✓  লেসন সম্পন্ন' : 'লেসন সম্পন্ন হিসেবে চিহ্নিত করুন'}</Text>
                 </Pressable>
               </View>
-            ) : busy ? <ActivityIndicator color="#6ee7d0" style={styles.loader} /> : lessons.length ? lessons.map((lesson, index) => (
+            ) : busy ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : lessons.length ? lessons.map((lesson, index) => (
               <Pressable key={lesson.id} onPress={() => openLesson(lesson)} style={({ pressed }) => [styles.lessonCard, pressed && styles.pressed]}>
                 <View style={styles.lessonNumber}><Text style={styles.lessonNumberText}>{completedLessonIds.includes(lesson.id) ? '✓' : index + 1}</Text></View>
                 <View style={styles.lessonInfo}>
@@ -420,7 +420,7 @@ export default function App() {
           {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
         </ScrollView>
       )}
-      {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#6ee7d0" /></View> : null}
+      {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#ff7900" /></View> : null}
     </SafeAreaView>
   );
 }
@@ -434,8 +434,8 @@ function resolveImageUrl(path?: string) {
 function LoadingScreen({ label }: { label: string }) {
   return (
     <SafeAreaView style={[styles.safe, styles.loading]}>
-      <StatusBar barStyle="light-content" />
-      <ActivityIndicator size="large" color="#6ee7d0" />
+      <StatusBar barStyle="dark-content" />
+      <ActivityIndicator size="large" color="#ff7900" />
       <Text style={styles.loadingText}>{label}</Text>
     </SafeAreaView>
   );
