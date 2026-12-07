@@ -1665,6 +1665,16 @@ test('10. Admin admission review links approved applications to existing unique 
   assert.equal(linked?.status, 'active');
   assert.equal(linked?.payment_method, 'offline', 'reusing an existing enrollment must preserve its original payment metadata');
 
+  const admissionCard = await apiJson<{
+    issued: boolean;
+    student: { photoUrl: string };
+    cards: Array<{ courseId: string; enrollmentId: string; verifyUrl: string }>;
+  }>('/api/student/id-card', { token: studentToken });
+  assert.equal(admissionCard.status, 200);
+  assert.equal(admissionCard.data.issued, true);
+  assert.equal(admissionCard.data.student.photoUrl, 'https://example.com/student-photo.jpg');
+  assert.ok(admissionCard.data.cards.some((card) => card.courseId === 'spoken-english-fluency-pro' && card.enrollmentId === approved.data.enrollmentId));
+
   const duplicateApproval = await apiJson(
     `/api/admin/admission-applications/${created.data.id}`,
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
