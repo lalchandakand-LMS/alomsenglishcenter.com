@@ -193,9 +193,10 @@ export default function App() {
     try {
       const [result, examResult] = await Promise.all([
         getCourseLessons(token, course.id),
-        getCourseExams(token, course.id),
+        getCourseExams(token, course.id).catch(() => ({ exams: [] as CourseExam[] })),
       ]);
       setLessons(result.lessons || []);
+      // Course exams require active enrollment; their 403 response must not block free lesson previews.
       setCourseExams(examResult.exams || []);
       setSelectedLesson(null);
       setQuizAnswers({});
