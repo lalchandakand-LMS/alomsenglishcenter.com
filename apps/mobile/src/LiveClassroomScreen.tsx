@@ -10,7 +10,6 @@ import {
 import {
   AppLiveClass,
   ClassroomPeer,
-  endAecClassroom,
   joinAecClassroom,
   leaveAecClassroom,
   pollAecClassroomSignals,
@@ -69,6 +68,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
       if (pc) {
         pc.onicecandidate = null;
         pc.ontrack = null;
+        pc.onconnectionstatechange = null;
         pc.close();
         peersRef.current.delete(userId);
       }
@@ -270,10 +270,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
     }
   };
 
-  const leaveRoom = async () => {
-    try { await leaveAecClassroom(token, liveClass.id); } catch { /* The screen can still close locally. */ }
-    onClose();
-  };
+  const leaveRoom = () => onClose();
 
   return (
     <View style={styles.root}>
