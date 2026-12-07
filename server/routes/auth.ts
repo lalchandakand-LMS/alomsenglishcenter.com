@@ -269,7 +269,12 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    resetRateLimit(rateKey);
+    if (Number(row.email_verified ?? 1) !== 1) {
+      res.status(403).json({ error: 'Please verify your email address before signing in.', verificationRequired: true });
+      return;
+    }
+
+    await resetPersistentRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
     const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
     setSessionCookie(res, token, req);
