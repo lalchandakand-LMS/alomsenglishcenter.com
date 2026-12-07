@@ -134,8 +134,7 @@ NODE
 
 # Retain the two newest code-only rollback archives before creating the next one.
 # Database backups and persistent storage are separate and are never pruned here.
-mapfile -t OLD_APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2-)
-for archive in "${OLD_APP_ARCHIVES[@]}"; do
+find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2- | while IFS= read -r archive; do
   [ -n "$archive" ] && rm -f -- "$BACKUP_DIR/$archive"
 done
 
