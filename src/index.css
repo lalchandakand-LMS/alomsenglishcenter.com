@@ -1480,3 +1480,114 @@
     transition: none !important;
   }
 }
+
+
+/* Site-wide Glowing Border Trace buttons — shared public, Store and portal UI. */
+@property --aec-button-trace-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes aec-button-border-trace {
+  to { --aec-button-trace-angle: 360deg; }
+}
+:is(
+  button:not([data-no-glow]),
+  input[type="button"]:not([data-no-glow]),
+  input[type="submit"]:not([data-no-glow]),
+  input[type="reset"]:not([data-no-glow]),
+  [role="button"]:not([data-no-glow]),
+  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+) {
+  position: relative;
+  isolation: isolate;
+}
+:is(
+  button:not([data-no-glow]),
+  input[type="button"]:not([data-no-glow]),
+  input[type="submit"]:not([data-no-glow]),
+  input[type="reset"]:not([data-no-glow]),
+  [role="button"]:not([data-no-glow]),
+  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -1.5px;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--aec-button-trace-angle),
+    transparent 0deg 238deg,
+    rgba(34, 211, 238, .18) 258deg,
+    rgba(52, 211, 153, .95) 282deg,
+    rgba(249, 115, 22, 1) 310deg,
+    rgba(255, 255, 255, .92) 328deg,
+    transparent 350deg 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: .58;
+  animation: aec-button-border-trace 6.5s linear infinite;
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+:is(
+  button:not(:disabled):not([data-no-glow]),
+  input[type="button"]:not(:disabled):not([data-no-glow]),
+  input[type="submit"]:not(:disabled):not([data-no-glow]),
+  input[type="reset"]:not(:disabled):not([data-no-glow]),
+  [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
+  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+):hover::after,
+:is(
+  button:not(:disabled):not([data-no-glow]),
+  input[type="button"]:not(:disabled):not([data-no-glow]),
+  input[type="submit"]:not(:disabled):not([data-no-glow]),
+  input[type="reset"]:not(:disabled):not([data-no-glow]),
+  [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
+  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+):focus-visible::after {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(52, 211, 153, .58)) drop-shadow(0 0 8px rgba(249, 115, 22, .38));
+  animation-duration: 2.2s;
+}
+:is(
+  button:disabled:not([data-no-glow]),
+  input[type="button"]:disabled:not([data-no-glow]),
+  input[type="submit"]:disabled:not([data-no-glow]),
+  input[type="reset"]:disabled:not([data-no-glow]),
+  [role="button"][aria-disabled="true"]:not([data-no-glow])
+)::after {
+  opacity: .2;
+  animation-play-state: paused;
+}
+@media (pointer: coarse) {
+  :is(
+    button:not([data-no-glow]),
+    input[type="button"]:not([data-no-glow]),
+    input[type="submit"]:not([data-no-glow]),
+    input[type="reset"]:not([data-no-glow]),
+    [role="button"]:not([data-no-glow]),
+    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+  )::after {
+    animation-duration: 9s;
+    opacity: .48;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    button:not([data-no-glow]),
+    input[type="button"]:not([data-no-glow]),
+    input[type="submit"]:not([data-no-glow]),
+    input[type="reset"]:not([data-no-glow]),
+    [role="button"]:not([data-no-glow]),
+    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+  )::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: .7;
+  }
+}
