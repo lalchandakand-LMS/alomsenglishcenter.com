@@ -354,7 +354,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
             <View key={submission.id} style={{ borderRadius: 12, padding: 12, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e', gap: 4 }}>
               <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{submission.studentName || 'শিক্ষার্থী'} · {submission.assignmentTitle}</Text>
               <Text style={{ color: '#9eafc5', fontSize: 10 }}>{submission.status} · {new Date(submission.submittedAt).toLocaleString()}</Text>
-              {!!submission.grade !== false && submission.grade !== null && <Text style={{ color: '#86efac', fontSize: 10 }}>প্রাপ্ত নম্বর: {submission.grade}</Text>}
+              {submission.grade !== null && <Text style={{ color: '#86efac', fontSize: 10 }}>প্রাপ্ত নম্বর: {submission.grade}</Text>}
             </View>
           ))}
           {!loading && !(overview?.exams.length || overview?.assignments.length || overview?.submissions?.length) && (
