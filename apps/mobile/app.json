@@ -18,11 +18,22 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "INTERNET"
+        "INTERNET",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
       ]
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-dev-client",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "AEC Live Classroom needs camera access when you choose to turn your camera on.",
+          "microphonePermission": "AEC Live Classroom needs microphone access when you choose to speak."
+        }
+      ]
     ]
   }
 }
