@@ -2019,6 +2019,19 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         method: 'POST', token: studentToken,
       });
       assert.equal(allowedAfterLeave.status, 200);
+      const secondEnded = await apiJson<{ status: string }>('/api/live-classroom/' + secondClassId + '/end', {
+        method: 'POST', token: adminToken,
+      });
+      assert.equal(secondEnded.status, 200);
+      const classEndedSignal = await apiJson<{ signals: Array<{ type: string }> }>(
+        '/api/live-classroom/' + secondClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: studentToken }
+      );
+      assert.ok(classEndedSignal.data.signals.some((signal) => signal.type === 'class-ended'));
+      const leaveSecond = await apiJson('/api/live-classroom/' + secondClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveSecond.status, 200);
     } finally {
       await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [secondClassId]);
       await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [secondClassId]);
