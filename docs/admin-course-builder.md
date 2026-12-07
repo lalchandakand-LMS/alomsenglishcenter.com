@@ -11,7 +11,7 @@ The Admin dashboard continues to use the existing **Courses**, **Modules & Lectu
 
 ## Course details and SEO
 
-Course description, learning outcomes, requirements, target audience, SEO title, and SEO description are stored on the existing course row. The additive migrations `013_course_details_and_seo.sql` are provided for MySQL and SQLite. The runtime compatibility repair also adds missing columns to legacy installations that are baselined by the existing migration ledger.
+Course description, learning outcomes, requirements, target audience, SEO title, and SEO description are stored on the existing course row. The additive migrations `013_course_details_and_seo.sql` are provided for MySQL and SQLite. An idempotent runtime compatibility repair also restores these columns on legacy installations that were baselined by the existing migration ledger.
 
 The public course page renders the course details and outcomes. Server-rendered metadata prefers the course SEO title/description and falls back to the course content and summary.
 
