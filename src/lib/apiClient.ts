@@ -135,6 +135,7 @@ export interface InstallerStatusResponse {
 export interface BootstrapResponse {
   settings: SiteSettings;
   courses: Course[];
+  courseBatches?: CourseBatch[];
   liveClasses: LiveClass[];
   branchManagers?: BranchManagerProfile[];
   platformVersion: string;

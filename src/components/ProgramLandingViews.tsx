@@ -35,13 +35,13 @@ import type {
   AppView,
   BranchManagerProfile,
   Course,
+  CourseBatch,
   Enrollment,
   SiteSettings,
 } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import {
   filterActiveStorefrontBranches,
-  getAcademicTimelineSteps,
   isSafeImageSrc,
   resolveCdnImageUrl,
 } from '../utils/lmsLogic';
@@ -65,6 +65,7 @@ interface ProgramLandingProps {
     | 'landing-free'
     | 'landing-store';
   courses: Course[];
+  courseBatches: CourseBatch[];
   enrollments: Enrollment[];
   settings: SiteSettings;
   branchManagers: BranchManagerProfile[];
@@ -595,6 +596,7 @@ function LightBatchCard({
 export function ProgramLandingViews({
   view,
   courses,
+  courseBatches,
   enrollments,
   settings,
   branchManagers,
@@ -604,8 +606,8 @@ export function ProgramLandingViews({
   lang,
 }: ProgramLandingProps) {
   const [selectedGrade, setSelectedGrade] = useState('Class 8');
-  const [sscCycle, setSscCycle] = useState<'SSC 27' | 'SSC 28' | 'SSC 29'>('SSC 27');
-  const [hscCycle, setHscCycle] = useState<'HSC 26' | 'HSC 27' | 'HSC 28'>('HSC 27');
+  const [selectedBatchKey, setSelectedBatchKey] = useState('All');
+  const [selectedMonthKey, setSelectedMonthKey] = useState('All');
   const [hscGroup, setHscGroup] = useState<'All' | 'Science' | 'Business Studies' | 'Humanities'>('All');
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
   const [skillFilter, setSkillFilter] = useState<string>('All');
@@ -624,6 +626,11 @@ export function ProgramLandingViews({
     img: string;
   } | null>(null);
   const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    setSelectedBatchKey('All');
+    setSelectedMonthKey('All');
+  }, [view]);
 
   const mentorRailRef = useRef<HTMLDivElement | null>(null);
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
@@ -824,7 +831,6 @@ export function ProgramLandingViews({
     communityLabel,
     containerTintClass,
     timelineTestId,
-    steps,
     courseList,
     emptyTestId,
     emptyText,
@@ -833,11 +839,59 @@ export function ProgramLandingViews({
     communityLabel: string;
     containerTintClass: string;
     timelineTestId?: string;
-    steps?: Array<{ monthLabel: string; title: string; subtitle: string }>;
     courseList: Course[];
     emptyTestId?: string;
     emptyText?: string;
-  }) => (
+  }) => {
+    const courseIds = new Set(courseList.map((course) => course.id));
+    const pageBatches = courseBatches.filter((batch) => batch.active && courseIds.has(batch.courseId));
+    const monthKeyFor = (value?: string) => {
+      const match = value?.match(/^(\d{4})-(\d{2})/);
+      return match ? `${match[1]}-${match[2]}` : '';
+    };
+    const monthLabelFor = (key: string) => {
+      const [year, month] = key.split('-').map(Number);
+      return new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-US', {
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(year, month - 1, 1));
+    };
+const monthKeysForBatch = (batch: CourseBatch) => {
+      const startKey = monthKeyFor(batch.startsAt);
+      if (!startKey) return [];
+      const requestedEndKey = monthKeyFor(batch.endsAt);
+      const endKey = requestedEndKey && requestedEndKey >= startKey ? requestedEndKey : startKey;
+      const [startYear, startMonth] = startKey.split('-').map(Number);
+      const [endYear, endMonth] = endKey.split('-').map(Number);
+      const cursor = new Date(startYear, startMonth - 1, 1);
+      const finalMonth = new Date(endYear, endMonth - 1, 1);
+      const keys: string[] = [];
+      while (cursor <= finalMonth && keys.length < 60) {
+        keys.push(String(cursor.getFullYear()) + '-' + String(cursor.getMonth() + 1).padStart(2, '0'));
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+      return keys;
+    };
+    const batchLabel = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1').trim();
+    const pageBatchGroups = pageBatches.reduce<Array<{ key: string; label: string }>>((groups, batch) => {
+      const label = batchLabel(batch.name);
+      const key = label.toLocaleLowerCase();
+      if (!groups.some((group) => group.key === key)) groups.push({ key, label });
+      return groups;
+    }, []);
+    const monthOptions = Array.from(new Set(pageBatches
+      .filter((batch) => selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
+      .flatMap((batch) => monthKeysForBatch(batch)))).sort();
+    const visibleCourseList = courseList.filter((course) => {
+      const matchingBatches = pageBatches.filter((batch) => batch.courseId === course.id);
+      if (selectedBatchKey !== 'All' && !matchingBatches.some((batch) => batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)) return false;
+      if (selectedMonthKey !== 'All' && !matchingBatches.some((batch) =>
+        monthKeysForBatch(batch).includes(selectedMonthKey) &&
+        (selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
+      )) return false;
+      return true;
+    });
+    return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -854,45 +908,60 @@ export function ProgramLandingViews({
       </div>
 
       <div className={`rounded-3xl border p-4 sm:p-7 space-y-6 ${containerTintClass}`}>
-        {/* 4-Step Academic Timeline Stepper */}
-        {steps && steps.length > 0 && (
-          <div className="space-y-3" data-testid={timelineTestId}>
-            <div className="hidden md:grid grid-cols-4 gap-3 relative px-4">
-              <div className="absolute left-8 right-8 top-3 h-0.5 bg-indigo-200" aria-hidden="true" />
-              {steps.map((step) => (
-                <div key={step.monthLabel} className="relative z-10 flex flex-col items-center">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white border border-indigo-200 text-[11px] font-bold text-slate-700 shadow-xs">
-                    {step.monthLabel}
-                  </span>
-                </div>
+        {/* Real batch and month filters, sourced from active course batches */}
+        {pageBatches.length > 0 && (
+          <div className="space-y-3" data-testid={timelineTestId || 'landing-batch-month-filters'}>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }}
+                aria-pressed={selectedBatchKey === 'All'}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === 'All' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+              >
+                {lang === 'bn' ? 'সব ব্যাচ' : 'All Batches'}
+              </button>
+              {pageBatchGroups.map((batch) => (
+                <button
+                  key={batch.key}
+                  type="button"
+                  onClick={() => { setSelectedBatchKey(batch.key); setSelectedMonthKey('All'); }}
+                  aria-pressed={selectedBatchKey === batch.key}
+                  className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === batch.key ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
+                >
+                  {batch.label}
+                </button>
               ))}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              {steps.map((step, idx) => (
-                <div
-                  key={step.title}
-                  className="rounded-xl bg-white border border-indigo-100 shadow-xs overflow-hidden flex flex-col"
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="landing-month-filter" className="text-xs font-semibold text-slate-600">
+                {lang === 'bn' ? 'মাস অনুযায়ী কোর্স' : 'Courses by month'}
+              </label>
+              <select
+                id="landing-month-filter"
+                value={selectedMonthKey}
+                onChange={(event) => setSelectedMonthKey(event.target.value)}
+                className="min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+              >
+                <option value="All">{lang === 'bn' ? 'সব মাস' : 'All months'}</option>
+                {monthOptions.map((key) => <option key={key} value={key}>{monthLabelFor(key)}</option>)}
+              </select>
+              {(selectedBatchKey !== 'All' || selectedMonthKey !== 'All') && (
+                <button
+                  type="button"
+                  onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }}
+                  className="rounded-lg px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
                 >
-                  <div className="bg-[#5664D2] text-white px-3.5 py-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold truncate">{step.title}</span>
-                    <span className="text-[10px] font-mono opacity-80 shrink-0">0{idx + 1}</span>
-                  </div>
-                  <div className="p-3 text-xs text-slate-600 leading-relaxed flex-1">
-                    <span className="md:hidden inline-block text-[10px] font-bold text-indigo-600 mb-1">
-                      {step.monthLabel} ·{' '}
-                    </span>
-                    {step.subtitle}
-                  </div>
-                </div>
-              ))}
+                  {lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {/* Batch Cards Grid inside the pastel container */}
-        {courseList.length > 0 ? (
+        {/* Batch-filtered course cards */}
+        {visibleCourseList.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {courseList.map((course) => {
+            {visibleCourseList.map((course) => {
               const enr = enrolledMap.get(course.id);
               return (
                 <LightBatchCard
@@ -912,7 +981,9 @@ export function ProgramLandingViews({
             className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600"
             data-testid={emptyTestId}
           >
-            {emptyText || (lang === 'bn' ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স নেই। Admin Panel থেকে কোর্স প্রকাশ করুন অথবা সার্চ পরিবর্তন করুন।' : 'No published courses match this category or search. Publish a course from the Admin Panel or change your search.')}
+            {courseList.length > 0
+              ? (lang === 'bn' ? 'এই ব্যাচ বা মাসে কোনো কোর্স পাওয়া যায়নি। ফিল্টার পরিবর্তন করুন।' : 'No courses match this batch or month. Change the filters to see more courses.')
+              : (emptyText || (lang === 'bn' ? 'এই বিভাগে এখনো কোনো প্রকাশিত কোর্স নেই।' : 'No published courses are available yet.'))}
           </div>
         )}
 
@@ -968,7 +1039,8 @@ export function ProgramLandingViews({
         )}
       </div>
     </section>
-  );
+    );
+  };
 
   const renderAcademicExtendedSections = (cycleTitle: string) => {
     const featureItems = [
@@ -1524,44 +1596,6 @@ export function ProgramLandingViews({
             </p>
 
             {/* Centered Switcher Bar inside Dark Banner */}
-            {view === 'landing-hsc' && (
-              <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white/10 border border-white/15">
-                {(['HSC 26', 'HSC 27', 'HSC 28'] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setHscCycle(c)}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
-                      hscCycle === c
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-200 hover:bg-white/10'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {view === 'landing-ssc' && (
-              <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white/10 border border-white/15">
-                {(['SSC 27', 'SSC 28', 'SSC 29'] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setSscCycle(c)}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
-                      sscCycle === c
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-200 hover:bg-white/10'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {view === 'landing-class' && (
               <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-white/10 border border-white/15">
                 {['Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'].map((grade) => (
@@ -1781,11 +1815,10 @@ export function ProgramLandingViews({
             </div>
 
             {renderCombinedAcademicContainer({
-              heading: `${hscCycle} (${hscGroup}) — ${lang === 'bn' ? 'চলমান ব্যাচসমূহ' : 'Academic Batches'}`,
-              communityLabel: lang === 'bn' ? `${hscCycle} স্টুডেন্ট গ্রুপ` : `${hscCycle} Students Community`,
+              heading: `${lang === 'bn' ? 'এইচএসসি কোর্সসমূহ' : 'HSC Courses'} — ${hscGroup}`,
+              communityLabel: lang === 'bn' ? 'HSC স্টুডেন্ট গ্রুপ' : 'HSC Students Community',
               containerTintClass: 'bg-[#F2F1FE] border-indigo-200/70',
-              timelineTestId: 'hsc-timeline-roadmap',
-              steps: getAcademicTimelineSteps('hsc', hscCycle, lang),
+              timelineTestId: 'hsc-batch-month-filters',
               courseList: hscCourses,
               emptyTestId: 'hsc-empty-filter',
               emptyText:
@@ -1794,7 +1827,7 @@ export function ProgramLandingViews({
                   : 'No published courses are currently assigned to this group. Publish a matching subject course from the Admin Panel.',
             })}
 
-            {renderAcademicExtendedSections(hscCycle)}
+            {renderAcademicExtendedSections('HSC')}
           </>
         )}
 
@@ -1802,17 +1835,16 @@ export function ProgramLandingViews({
         {view === 'landing-ssc' && (
           <>
             {renderCombinedAcademicContainer({
-              heading: `${sscCycle} — ${lang === 'bn' ? 'অনলাইন ও অফলাইন ব্যাচ' : 'SSC Academic Batches'}`,
-              communityLabel: lang === 'bn' ? `${sscCycle} স্টুডেন্ট কমিউনিটি` : `${sscCycle} Students Group`,
+              heading: lang === 'bn' ? 'এসএসসি কোর্সসমূহ' : 'SSC Courses',
+              communityLabel: lang === 'bn' ? 'SSC স্টুডেন্ট কমিউনিটি' : 'SSC Students Group',
               containerTintClass: 'bg-[#EFF6FA] border-sky-200/70',
-              timelineTestId: 'ssc-timeline-roadmap',
-              steps: getAcademicTimelineSteps('ssc', sscCycle, lang),
+              timelineTestId: 'ssc-batch-month-filters',
               courseList: matchCourses(
                 (c) => c.category === 'Academic (SSC/HSC)' || c.category === 'Grammar & Writing'
               ),
             })}
 
-            {renderAcademicExtendedSections(sscCycle)}
+            {renderAcademicExtendedSections('SSC')}
           </>
         )}
 

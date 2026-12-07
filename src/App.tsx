@@ -11,6 +11,7 @@ import type {
   BranchManagerProfile,
   Certificate,
   Course,
+  CourseBatch,
   CourseCategory,
   Enrollment,
   ExamAttempt,
@@ -99,6 +100,7 @@ export default function App() {
   });
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
   const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
+  const [courseBatches, setCourseBatches] = useState<CourseBatch[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>(SEED_LIVE_CLASSES);
 
   const [selectedCategory, setSelectedCategory] = useState<CourseCategory | string>('All');
@@ -153,6 +155,7 @@ export default function App() {
       const data = await apiClient.getBootstrap();
       setSiteSettings(data.settings);
       setCourses(data.courses);
+      setCourseBatches(data.courseBatches || []);
       setLiveClasses(data.liveClasses);
       setBranchManagers(data.branchManagers || []);
 
@@ -676,6 +679,7 @@ export default function App() {
           <CategoryLandingView
             categorySlug={landingCategorySlug}
             courses={courses}
+            courseBatches={courseBatches}
             enrollments={enrollments}
             settings={siteSettings}
             onBack={() => handleNavigateView('home')}
@@ -689,6 +693,7 @@ export default function App() {
           <ProgramLandingViews
             view={activeView}
             courses={courses}
+            courseBatches={courseBatches}
             enrollments={enrollments}
             settings={siteSettings}
             branchManagers={branchManagers}
