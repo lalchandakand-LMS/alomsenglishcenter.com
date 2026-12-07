@@ -711,6 +711,37 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
   }
 });
 
+adminRouter.get('/courses/:courseId/inventory', requireAdminPin, async (req, res) => {
+  try {
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string; stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      [req.params.courseId]
+    );
+    if (!course || course.category !== 'Book Store') {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    const movements = await db.all<Record<string, unknown>>(
+      'SELECT id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at FROM inventory_movements WHERE course_id = ? ORDER BY created_at DESC LIMIT 100',
+      [course.id]
+    );
+    res.json({
+      courseId: course.id,
+      stockQuantity: course.stock_quantity === null ? null : Number(course.stock_quantity),
+      lowStockThreshold: Number(course.low_stock_threshold || 5),
+      movements: movements.map((item) => ({
+        id: String(item.id), action: String(item.movement_type), quantity: Number(item.quantity),
+        before: Number(item.stock_before), after: Number(item.stock_after),
+        referenceId: String(item.reference_id || ''), note: String(item.note || ''),
+        actorEmail: String(item.actor_email), createdAt: String(item.created_at),
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load inventory history.' });
+  }
+});
+
 adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { action?: 'stock_in' | 'stock_out' | 'set'; quantity?: number; note?: string };
