@@ -102,8 +102,8 @@ export async function signIn(email: string, password: string) {
     body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
   });
   if (!result.token || !result.user) throw new Error('The server returned an incomplete sign-in response.');
-  if (result.user.role !== 'student') {
-    throw new Error('This app is for student accounts. Please use the appropriate web portal for your account.');
+  if (!['student', 'teacher', 'admin'].includes(result.user.role)) {
+    throw new Error('এই অ্যাপে Student, Teacher ও Admin account ব্যবহার করা যাবে।');
   }
   await sessionStore.save(result.token);
   return result.user;
