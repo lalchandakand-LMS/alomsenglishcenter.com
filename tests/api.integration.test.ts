@@ -1915,6 +1915,48 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(polled.status, 200);
     assert.ok(polled.data.signals.some((signal) => signal.type === 'chat' && signal.payload.text === 'Hello AEC classroom'));
 
+    // The same learner must not be able to join a second live class until leaving the first.
+    const secondCreated = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        title: 'AEC Second Live Classroom Test',
+        classMode: 'p2p',
+        courseId: course.id,
+        batchId,
+        scheduledAtLabel: 'Now',
+        scheduledIso: now,
+        durationMinutes: 45,
+        seatsTotal: 6,
+      },
+    });
+    assert.equal(secondCreated.status, 201);
+    const secondClassId = secondCreated.data.liveClass.id;
+    try {
+      const secondStarted = await apiJson('/api/live-classroom/' + secondClassId + '/start', {
+        method: 'POST', token: adminToken,
+      });
+      assert.equal(secondStarted.status, 200);
+      const blockedSecondJoin = await apiJson<{ error: string }>('/api/live-classroom/' + secondClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(blockedSecondJoin.status, 409);
+      assert.match(blockedSecondJoin.data.error, /অন্য একটি লাইভ ক্লাসে যুক্ত আছেন/);
+
+      const leaveFirst = await apiJson('/api/live-classroom/' + actualClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveFirst.status, 200);
+      const allowedAfterLeave = await apiJson('/api/live-classroom/' + secondClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(allowedAfterLeave.status, 200);
+    } finally {
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [secondClassId]);
+      await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [secondClassId]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [secondClassId]);
+    }
+
     const ended = await apiJson<{ status: string }>(
       '/api/live-classroom/' + actualClassId + '/end',
       { method: 'POST', token: adminToken }
