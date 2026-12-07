@@ -47,6 +47,7 @@ import { InstallerView } from './components/InstallerView';
 import { AuthModal } from './components/AuthModal';
 import { StudyCoachWidget } from './components/StudyCoachWidget';
 import { SeoPixelManager } from './components/SeoPixelManager';
+import { AecLoadingOverlay } from './components/AecLoadingOverlay';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
 const SEO_SITE_URL = 'https://alomsenglishcenter.com';
@@ -113,6 +114,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [apiLoadingCount, setApiLoadingCount] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
 
@@ -185,6 +187,17 @@ export default function App() {
     } catch {
       // unauthenticated or network error
     }
+  }, []);
+
+  useEffect(() => {
+    const onStart = () => setApiLoadingCount((count) => count + 1);
+    const onEnd = () => setApiLoadingCount((count) => Math.max(0, count - 1));
+    window.addEventListener('aec:loading-start', onStart);
+    window.addEventListener('aec:loading-end', onEnd);
+    return () => {
+      window.removeEventListener('aec:loading-start', onStart);
+      window.removeEventListener('aec:loading-end', onEnd);
+    };
   }, []);
 
   useEffect(() => {
@@ -598,6 +611,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-black text-slate-900">
       <SeoPixelManager settings={siteSettings} />
+      {siteSettings.loadingScreen?.enabled !== false && (!installerState.checked || !authChecked || apiLoadingCount > 0) && (
+        <AecLoadingOverlay settings={siteSettings.loadingScreen} lang={lang} />
+      )}
 
       {isOffline && (
         <div className="bg-amber-500 text-slate-950 text-xs font-bold py-1.5 px-4 text-center flex items-center justify-center gap-2">
