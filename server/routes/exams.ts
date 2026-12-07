@@ -603,7 +603,7 @@ examsRouter.get('/courses/:courseId/assignments', requireAuth, async (req: Authe
     }
     const db = getDb();
     const rows = await db.all<Record<string, unknown>>(
-      'SELECT * FROM assignments WHERE course_id = ? AND active = 1 ORDER BY created_at DESC',
+      `SELECT a.*, l.title AS lesson_title FROM assignments a LEFT JOIN lessons l ON l.id = a.lesson_id WHERE a.course_id = ? AND a.active = 1 ORDER BY a.created_at DESC`,
       [courseId]
     );
     const subs = await db.all<Record<string, unknown>>(
@@ -618,6 +618,8 @@ examsRouter.get('/courses/:courseId/assignments', requireAuth, async (req: Authe
         return {
           id: String(r.id),
           courseId: String(r.course_id),
+          lessonId: r.lesson_id ? String(r.lesson_id) : null,
+          lessonTitle: r.lesson_title ? String(r.lesson_title) : '',
           title: String(r.title),
           instructions: String(r.instructions),
           dueDate: String(r.due_date || ''),
@@ -701,6 +703,7 @@ examsRouter.post(
         instructions?: string;
         dueDate?: string;
         maxMarks?: number;
+        lessonId?: string | null;
       };
       if (!body.courseId || !body.title || !body.instructions) {
         res.status(400).json({ error: 'courseId, title, and instructions are required.' });
@@ -713,14 +716,23 @@ examsRouter.post(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, body.courseId.trim()))) return;
+      const lessonId = String(body.lessonId || '').trim() || null;
+      if (lessonId) {
+        const lesson = await db.get<{ id: string }>('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, body.courseId.trim()]);
+        if (!lesson) {
+          res.status(400).json({ error: 'Selected lesson must belong to the chosen course.' });
+          return;
+        }
+      }
 
       const id = `asg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
       await db.run(
-        'INSERT INTO assignments (id, course_id, title, instructions, due_date, max_marks, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+        'INSERT INTO assignments (id, course_id, lesson_id, title, instructions, due_date, max_marks, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
         [
           id,
           body.courseId.trim(),
+          lessonId,
           body.title.trim(),
           body.instructions.trim(),
           (body.dueDate || '').trim(),
@@ -741,7 +753,7 @@ examsRouter.put(
   requireRole('teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const body = req.body as { courseId?: string; title?: string; instructions?: string; dueDate?: string; maxMarks?: number };
+      const body = req.body as { courseId?: string; lessonId?: string | null; title?: string; instructions?: string; dueDate?: string; maxMarks?: number };
       const courseId = String(body.courseId || '').trim();
       const title = String(body.title || '').trim();
       const instructions = String(body.instructions || '').trim();
@@ -751,7 +763,7 @@ examsRouter.put(
         return;
       }
       const db = getDb();
-      const existing = await db.get<{ id: string; course_id: string }>('SELECT id, course_id FROM assignments WHERE id = ?', [req.params.assignmentId]);
+      const existing = await db.get<{ id: string; course_id: string; lesson_id: string | null }>('SELECT id, course_id, lesson_id FROM assignments WHERE id = ?', [req.params.assignmentId]);
       if (!existing) {
         res.status(404).json({ error: 'Assignment not found.' });
         return;
@@ -763,9 +775,19 @@ examsRouter.put(
         res.status(404).json({ error: 'Course not found.' });
         return;
       }
+      const lessonId = body.lessonId === undefined
+        ? (existing.course_id === courseId ? existing.lesson_id : null)
+        : (String(body.lessonId || '').trim() || null);
+      if (lessonId) {
+        const lesson = await db.get<{ id: string }>('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, courseId]);
+        if (!lesson) {
+          res.status(400).json({ error: 'Selected lesson must belong to the chosen course.' });
+          return;
+        }
+      }
       await db.run(
-        'UPDATE assignments SET course_id = ?, title = ?, instructions = ?, due_date = ?, max_marks = ? WHERE id = ?',
-        [courseId, title, instructions, String(body.dueDate || '').trim(), Math.round(maxMarks), req.params.assignmentId]
+        'UPDATE assignments SET course_id = ?, lesson_id = ?, title = ?, instructions = ?, due_date = ?, max_marks = ? WHERE id = ?',
+        [courseId, lessonId, title, instructions, String(body.dueDate || '').trim(), Math.round(maxMarks), req.params.assignmentId]
       );
       res.json({ id: req.params.assignmentId, title });
     } catch (err) {
