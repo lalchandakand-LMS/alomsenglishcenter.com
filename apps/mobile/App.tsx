@@ -20,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { LiveClassroomScreen } from './src/LiveClassroomScreen';
 import {
   Course,
   getCatalog,
@@ -58,6 +59,7 @@ export default function App() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [homeSettings, setHomeSettings] = useState<AppHomeSettings | null>(null);
   const [liveClasses, setLiveClasses] = useState<AppLiveClass[]>([]);
+  const [activeClassroom, setActiveClassroom] = useState<AppLiveClass | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedCourseUnlocked, setSelectedCourseUnlocked] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -101,6 +103,17 @@ export default function App() {
     setHomeSettings(result.settings || null);
     setLiveClasses(Array.isArray(result.liveClasses) ? result.liveClasses.filter((item) => item.active) : []);
   }, []);
+
+  const openLiveClass = (item: AppLiveClass) => {
+    if (item.classMode === 'p2p') {
+      setError('');
+      setActiveClassroom(item);
+    } else if (item.meetingLink) {
+      void Linking.openURL(item.meetingLink);
+    } else {
+      setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।');
+    }
+  };
 
   const restoreSession = useCallback(async () => {
     try {
@@ -474,6 +487,10 @@ export default function App() {
     );
   }
 
+  if (activeClassroom && token) {
+    return <LiveClassroomScreen token={token} liveClass={activeClassroom} onClose={() => setActiveClassroom(null)} />;
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ExpoStatusBar style="dark" />
@@ -659,7 +676,7 @@ export default function App() {
               <Text style={styles.livePageTitle}>{item.title}</Text>
               <Text style={styles.livePageMeta}>শিক্ষক: {item.instructorName}</Text>
               <Text style={styles.livePageMeta}>সময়: {item.scheduledAtLabel || 'সময় নির্ধারিত হয়নি'}</Text>
-              <Pressable accessibilityRole="button" onPress={() => { if (item.meetingLink) void Linking.openURL(item.meetingLink); else setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।'); }} style={styles.primaryButton}><Text style={styles.primaryButtonText}>ক্লাসে যোগ দিন ↗</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => openLiveClass(item)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable>
             </View>
           )) : <Text style={styles.emptyText}>এখনো কোনো সক্রিয় লাইভ ক্লাস প্রকাশিত হয়নি।</Text>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -729,7 +746,7 @@ export default function App() {
             </Pressable>
           ))}
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
-          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => { if (item.meetingLink) void Linking.openURL(item.meetingLink); else setError('এই লাইভ ক্লাসের মিটিং লিংক এখনো দেওয়া হয়নি।'); }} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>ক্লাসে যোগ দিন ↗</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
+          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => openLiveClass(item)} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
         </ScrollView>
       )}
       {screen === 'catalog' ? (
