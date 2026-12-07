@@ -103,7 +103,10 @@ for dependency in express mysql2 dotenv; do
 done
 
 cp -p "$APP_PATH/.env" "$RELEASE_DIR/.env"
-# Persistent storage stays in the existing Application Root and is never duplicated into staging.
+if [ -d "$APP_PATH/storage" ]; then
+  rm -rf "$RELEASE_DIR/storage"
+  cp -a "$APP_PATH/storage" "$RELEASE_DIR/storage"
+fi
 
 # Apply database migrations explicitly from the verified staged release before
 # switching the live app. If a migration fails, the old application remains in
@@ -124,21 +127,8 @@ try {
 NODE
 )
 
-# Retain the two newest code-only rollback archives before creating the next one.
-# Database backups and persistent storage are separate and are never pruned here.
-mapfile -t OLD_APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2-)
-for archive in "${OLD_APP_ARCHIVES[@]}"; do
-  [ -n "$archive" ] && rm -f -- "$BACKUP_DIR/$archive"
-done
-
 APP_ARCHIVE="$BACKUP_DIR/$APP_NAME-$STAMP.tar.gz"
-tar -czf "$APP_ARCHIVE" \
-  --exclude="${APP_NAME}/node_modules" \
-  --exclude="${APP_NAME}/storage" \
-  --exclude="${APP_NAME}/docs" \
-  --exclude="${APP_NAME}/documents" \
-  --exclude="${APP_NAME}/tests" \
-  -C "$PARENT_DIR" "$APP_NAME"
+tar -czf "$APP_ARCHIVE" --exclude="${APP_NAME}/node_modules" -C "$PARENT_DIR" "$APP_NAME"
 
 # Keep Passenger's configured Application Root directory inode/path stable.
 # Replacing the directory itself can leave cPanel Passenger serving a worker
@@ -198,7 +188,7 @@ rollback() {
   echo "Deployment failed; restoring previous application in the existing Passenger root..." >&2
   set +e
   if [ "$APP_PROMOTED" -eq 1 ] && [ -d "$APP_PATH" ] && [ -s "$APP_ARCHIVE" ]; then
-    find "$APP_PATH" -mindepth 1 -maxdepth 1 ! -name storage -exec rm -rf -- {} +
+    find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
     tar -xzf "$APP_ARCHIVE" --strip-components=1 -C "$APP_PATH"
   fi
   if [ "$NODE_MODULES_MOVED" -eq 1 ] && { [ -e "$ROLLBACK_NODE_MODULES" ] || [ -L "$ROLLBACK_NODE_MODULES" ]; }; then
@@ -221,15 +211,10 @@ if [ -e "$APP_PATH/node_modules" ] || [ -L "$APP_PATH/node_modules" ]; then
   NODE_MODULES_MOVED=1
 fi
 APP_PROMOTED=1
-find "$APP_PATH" -mindepth 1 -maxdepth 1 ! -name storage -exec rm -rf -- {} +
-# Stage and Application Root share the same parent filesystem. Move entries instead
-# of copying them so the cPanel quota does not need space for two release copies.
-shopt -s dotglob nullglob
-RELEASE_ENTRIES=("$RELEASE_DIR"/*)
-(("${#RELEASE_ENTRIES[@]}" > 0)) || { echo "Staged release is empty; refusing promotion" >&2; false; }
-mv -- "${RELEASE_ENTRIES[@]}" "$APP_PATH/"
+find "$APP_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+cp -a "$RELEASE_DIR/." "$APP_PATH/"
 cd "$APP_PATH"
-mkdir -p tmp storage/uploads storage/backups
+mkdir -p tmp
 if command -v passenger-config >/dev/null 2>&1; then
   passenger-config restart-app "$APP_PATH"
 fi
@@ -286,7 +271,7 @@ while IFS= read -r archive; do
   archive_path="$BACKUP_DIR/$archive"
   case "$archive_path" in "$BACKUP_DIR"/"$APP_NAME"-*.tar.gz) ;; *) echo "Unexpected backup path; skipping retention cleanup." >&2; break;; esac
   if gzip -t "$archive_path" 2>/dev/null; then
-    if [ "$KEPT_APP_ARCHIVES" -lt 3 ]; then
+    if [ "$KEPT_APP_ARCHIVES" -lt 10 ]; then
       KEPT_APP_ARCHIVES=$((KEPT_APP_ARCHIVES + 1))
     else
       rm -- "$archive_path"
