@@ -30,6 +30,8 @@ export function mapCourseRow(row: Record<string, unknown>): Course {
     branchId: row.branch_id ? String(row.branch_id) : '',
     priceBdt: Number(row.price_bdt ?? 0),
     originalPriceBdt: Number(row.original_price_bdt ?? 0),
+    stockQuantity: row.stock_quantity === null || row.stock_quantity === undefined ? null : Number(row.stock_quantity),
+    lowStockThreshold: Number(row.low_stock_threshold ?? 5),
     durationLabel: row.duration_label ? String(row.duration_label) : '',
     thumbnailUrl: row.thumbnail_url ? String(row.thumbnail_url) : '',
     rating: Number(row.rating ?? 4.8),
