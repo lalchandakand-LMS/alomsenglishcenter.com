@@ -163,7 +163,9 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
         assigned.add(String(row.batch_id));
         studentBatchesByCourse.set(courseId, assigned);
       }
-      const activeBatchRows = await db.all<{ id: string }>('SELECT id FROM course_batches WHERE active = 1');
+      const activeBatchRows = await db.all<{ id: string }>(
+        'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.active = 1 AND c.published = 1 AND c.trashed = 0'
+      );
       activeBatchIds = new Set(activeBatchRows.map((row) => String(row.id)));
     }
 
@@ -247,7 +249,11 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
           if (req.user?.role !== 'student' || String(row.class_mode || 'external') !== 'p2p') return true;
           const courseId = String(row.course_id || '');
           const batchId = String(row.batch_id || '');
-          return Boolean(courseId && batchId && studentBatchesByCourse.get(courseId)?.has(batchId));
+          return Boolean(
+            courseId && batchId &&
+            studentBatchesByCourse.get(courseId)?.has(batchId) &&
+            activeBatchIds.has(batchId)
+          );
         })
         .map(mapLiveClassRow),
       branchManagers: branchManagerRows.map((bm) => ({
