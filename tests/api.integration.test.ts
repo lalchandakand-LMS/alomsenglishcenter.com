@@ -998,6 +998,12 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
     body: { title: 'Safe deletion test', meetingLink: 'https://meet.example/safe-delete-test' },
   });
   assert.equal(deletableLiveClass.status, 201);
+  const activateBeforeDelete = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(activateBeforeDelete.status, 200);
+  assert.equal(activateBeforeDelete.data.active, true);
   const blockedActiveDelete = await apiJson(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
     method: 'DELETE',
     token: login.data.token,
