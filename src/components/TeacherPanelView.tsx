@@ -1087,21 +1087,23 @@ function TeacherTabContent({
                       {lc.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setErrMsg(null);
-                      try {
-                        await apiClient.toggleLiveClass(lc.id);
-                        await onReload();
-                      } catch (err) {
-                        setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
-                      }
-                    }}
-                    className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
-                  >
-                    {lc.active ? 'Active' : 'Paused'}
-                  </button>
+                  {lc.classMode !== 'p2p' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          await apiClient.toggleLiveClass(lc.id);
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
+                    >
+                      {lc.active ? 'Active' : 'Paused'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
