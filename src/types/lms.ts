@@ -609,6 +609,8 @@ export interface ThemeColorsSettings {
   animationsEnabled?: boolean;
   colorfulBorderEnabled?: boolean;
   heroLightSweepEnabled?: boolean;
+  /** Enables motion effects on the public special-offer announcement strip. */
+  specialOfferAnimationEnabled?: boolean;
   /** Global card hover lift, scoped to homepage content cards. */
   cardHoverLiftEnabled?: boolean;
   /** Global animated border highlight for homepage cards and sections. */

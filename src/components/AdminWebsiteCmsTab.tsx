@@ -522,6 +522,7 @@ export function AdminWebsiteCmsTab({
                 { key: 'cardHoverLiftEnabled', label: 'Lift Cards on Hover (Homepage)' },
                 { key: 'sectionBorderGlowEnabled', label: 'Animated Border Glow (Homepage)' },
                 { key: 'hoverScaleEnabled', label: 'Subtle Card Scale on Hover' },
+                { key: 'specialOfferAnimationEnabled', label: 'Special Offer Banner Animation' },
               ] as const
             ).map((toggle) => (
               <label
