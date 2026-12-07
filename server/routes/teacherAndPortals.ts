@@ -187,8 +187,8 @@ portalsRouter.get(
       const liveClasses = (await db.all<Record<string, unknown>>(
         isAdmin
           ? 'SELECT * FROM live_classes ORDER BY scheduled_iso ASC'
-          : "SELECT * FROM live_classes WHERE instructor_id = ? OR ((instructor_id IS NULL OR instructor_id = '') AND instructor_name = ?) ORDER BY scheduled_iso ASC",
-        isAdmin ? [] : [teacherId, req.user!.displayName]
+          : 'SELECT * FROM live_classes WHERE instructor_id = ? ORDER BY scheduled_iso ASC',
+        isAdmin ? [] : [teacherId]
       )).map(mapLiveClassRow);
       const exams = await db.all<Record<string, unknown>>(
         `SELECT e.*, c.title AS course_title, (SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = e.id) AS q_count
