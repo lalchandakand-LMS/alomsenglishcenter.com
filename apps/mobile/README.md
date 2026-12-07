@@ -32,14 +32,14 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
 
 The current PR now includes a first cPanel-compatible classroom signaling foundation and a student-side native WebRTC classroom client:
-- Admin/Teacher can create a class in AEC mode and assign it to an active course batch they are allowed to manage.
+- Admin/Teacher can schedule AEC in-app classes from their existing web portal, select a course and active batch they are allowed to manage, and start/enter the classroom without an external meeting app.
 - The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
 - Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
 - The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
-- The student app now captures local audio/video, negotiates direct peer connections, renders remote streams, provides camera/microphone controls and room chat. The teacher/admin live-room camera interface, automatic attendance, class-ended handling and end-to-end device testing remain pending. Do not advertise the classroom as production-ready yet.
+- The student app and Admin/Teacher web portal now capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
