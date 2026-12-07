@@ -355,6 +355,10 @@ test('legacy Admin databases receive teacher verification columns through idempo
     ]) {
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
+    const classroomTables = await legacyDb.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('live_classroom_members', 'live_classroom_signals')"
+    );
+    assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(total?.count), 19);
   } finally {
