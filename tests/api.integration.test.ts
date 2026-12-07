@@ -1958,6 +1958,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       method: 'POST', token: adminToken,
     });
     assert.equal(adminJoin.status, 200);
+    const peerJoined = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+      '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+      { token: studentToken }
+    );
+    assert.equal(peerJoined.status, 200);
+    assert.ok(peerJoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === adminUid));
 
     const sent = await apiJson<{ accepted: boolean }>(
       '/api/live-classroom/' + actualClassId + '/signals',
@@ -2003,6 +2009,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         method: 'POST', token: studentToken,
       });
       assert.equal(leaveFirst.status, 200);
+      const peerLeft = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+        '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: adminToken }
+      );
+      assert.equal(peerLeft.status, 200);
+      assert.ok(peerLeft.data.signals.some((signal) => signal.type === 'peer-left' && signal.payload.userId === studentUid));
       const allowedAfterLeave = await apiJson('/api/live-classroom/' + secondClassId + '/join', {
         method: 'POST', token: studentToken,
       });
