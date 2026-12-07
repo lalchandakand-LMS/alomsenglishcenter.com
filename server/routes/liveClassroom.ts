@@ -16,10 +16,10 @@ async function getClassAccess(classId: string, req: AuthenticatedRequest) {
   );
   if (!liveClass) return { error: 'not_found' as const };
   const user = req.user!;
+  // Staff authorization must use the immutable account UID only. Display names
+  // are editable and may collide, so legacy classes without instructor_id fail closed.
   const isStaff = user.role === 'admin' || (
-    user.role === 'teacher' &&
-    (String(liveClass.instructor_id || '') === user.uid ||
-      (!liveClass.instructor_id && String(liveClass.instructor_name || '') === user.displayName))
+    user.role === 'teacher' && String(liveClass.instructor_id || '') === user.uid
   );
   if (isStaff) return { liveClass, staff: true as const };
   if (user.role !== 'student') return { error: 'forbidden' as const };
