@@ -75,6 +75,13 @@ export async function getSiteSettings(db = getDb()): Promise<SiteSettings> {
           ...SEED_SITE_SETTINGS.carouselSettings,
           ...(parsed.carouselSettings || {}),
         },
+        photoStoryCarousel: {
+          ...SEED_SITE_SETTINGS.photoStoryCarousel!,
+          ...(parsed.photoStoryCarousel || {}),
+          images: Array.isArray(parsed.photoStoryCarousel?.images)
+            ? parsed.photoStoryCarousel.images
+            : SEED_SITE_SETTINGS.photoStoryCarousel!.images,
+        },
         securitySettings: {
           ...SEED_SITE_SETTINGS.securitySettings!,
           ...(parsed.securitySettings || {}),
