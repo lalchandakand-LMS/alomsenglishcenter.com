@@ -59,3 +59,7 @@ jobs:
             echo "Production release must not include documentation or test assets."
             exit 1
           fi
+          if unzip -Z1 "$ZIP" | grep -Eq '^node_modules/.+\.map$'; then
+            echo "Production release must exclude non-runtime dependency source maps."
+            exit 1
+          fi
