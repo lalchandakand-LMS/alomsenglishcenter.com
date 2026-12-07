@@ -38,10 +38,11 @@ The current PR now includes a first cPanel-compatible classroom signaling founda
 - Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
 - Online attendance is recorded by the server after at least five continuous minutes of authenticated classroom heartbeats; the existing student/course/day deduplication key prevents repeated polls from creating duplicate records. The learner app cannot self-mark attendance.
 - The native Teacher/Admin Staff Studio shows the latest attendance records returned by the existing role-filtered staff overview; Admin sees the overall register and Teachers see only their assigned-course records.
+- The native Staff Studio also summarizes existing course exams, assignments and recent learner submissions; these are read-only overview panels and do not claim full native CRUD parity.
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
 - The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
-- The student app, native Teacher/Admin Staff Studio and Admin/Teacher web portal capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Full native Admin CRUD parity, automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
+- The student app, native Teacher/Admin Staff Studio and Admin/Teacher web portal capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Full native Admin CRUD parity, physical-device/network testing and production capacity validation remain pending. Automatic attendance is implemented in the server and displayed in Staff Studio, but still needs physical-device validation. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
