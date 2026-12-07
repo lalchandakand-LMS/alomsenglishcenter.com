@@ -73,6 +73,7 @@ export const STUDIO_IMAGE_PRESETS = [
   {
     label: 'PWA App Icon',
     url: '/pwa-512x512.png',
+    sourcePath: '/pwa-512x512.png',
   },
 ];
 
