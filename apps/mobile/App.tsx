@@ -40,6 +40,9 @@ import {
   AppHomeSettings,
   AppLiveClass,
   API_BASE_URL,
+  getCheckoutQuote,
+  submitCheckout,
+  CheckoutQuote,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -52,6 +55,14 @@ export default function App() {
   const [homeSettings, setHomeSettings] = useState<AppHomeSettings | null>(null);
   const [liveClasses, setLiveClasses] = useState<AppLiveClass[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [selectedCourseUnlocked, setSelectedCourseUnlocked] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutCoupon, setCheckoutCoupon] = useState('');
+  const [checkoutGateway, setCheckoutGateway] = useState('');
+  const [checkoutTxId, setCheckoutTxId] = useState('');
+  const [checkoutPhone, setCheckoutPhone] = useState('');
+  const [checkoutQuote, setCheckoutQuote] = useState<CheckoutQuote | null>(null);
+  const [checkoutResult, setCheckoutResult] = useState<{ status: string; txReference: string; payableBdt: number } | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [courseExams, setCourseExams] = useState<CourseExam[]>([]);
   const [activeExam, setActiveExam] = useState<ExamRunner | null>(null);
@@ -196,6 +207,9 @@ export default function App() {
         getCourseExams(token, course.id).catch(() => ({ exams: [] as CourseExam[] })),
       ]);
       setLessons(result.lessons || []);
+      setSelectedCourseUnlocked(Boolean(result.unlocked));
+      setCheckoutOpen(false); setCheckoutCoupon(''); setCheckoutTxId(''); setCheckoutQuote(null); setCheckoutResult(null);
+      setCheckoutGateway(homeSettings?.paymentGateways?.find((gateway) => gateway.enabled)?.id || '');
       // Course exams require active enrollment; their 403 response must not block free lesson previews.
       setCourseExams(examResult.exams || []);
       setSelectedLesson(null);
@@ -212,6 +226,39 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleCourseCheckout = async () => {
+    if (!token || !selectedCourse) return;
+    setBusy(true); setError(''); setCheckoutResult(null);
+    try {
+      const quoteResponse = await getCheckoutQuote(selectedCourse.id, checkoutCoupon);
+      setCheckoutQuote(quoteResponse.quote);
+      const amount = quoteResponse.quote.payableBdt;
+      const gateway = amount === 0 ? 'Direct Free' : checkoutGateway;
+      if (amount > 0 && !gateway) throw new Error('এই মুহূর্তে কোনো পেমেন্ট মাধ্যম চালু নেই। Admin Panel থেকে Payment Gateway সক্রিয় করতে হবে।');
+      if (amount > 0 && gateway.toLowerCase() !== 'offline' && gateway.toLowerCase() !== 'branch cash' && checkoutTxId.trim().length < 4) {
+        throw new Error('পেমেন্টের Transaction ID কমপক্ষে ৪ অক্ষরের লিখুন।');
+      }
+      const result = await submitCheckout(token, {
+        courseId: selectedCourse.id,
+        couponCode: checkoutCoupon.trim(),
+        gateway,
+        txId: checkoutTxId.trim(),
+        studentPhone: checkoutPhone.trim(),
+      });
+      setCheckoutResult({ status: result.status, txReference: result.txReference, payableBdt: result.quote.payableBdt });
+      if (result.status === 'verified') {
+        setSelectedCourseUnlocked(true);
+        setError('অভিনন্দন! ফ্রি কোর্সে আপনার ভর্তি সম্পন্ন হয়েছে।');
+        const refreshed = await getCourseLessons(token, selectedCourse.id);
+        setLessons(refreshed.lessons || []);
+      } else {
+        setError('পেমেন্টের তথ্য জমা হয়েছে। Admin যাচাই করার পর কোর্স চালু হবে।');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'কোর্সে ভর্তি করা যায়নি।');
+    } finally { setBusy(false); }
   };
 
   const openExam = async (examId: string) => {
@@ -399,6 +446,25 @@ export default function App() {
               <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (progressPercent + '%') as `${number}%` }]} /></View>
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
+            {!selectedCourseUnlocked ? <View style={styles.checkoutCard}>
+              <Text style={styles.checkoutHeading}>কোর্সে ভর্তি হন</Text>
+              <Text style={styles.checkoutPrice}>৳{Math.max(0, Number(selectedCourse.priceBdt ?? selectedCourse.price ?? 0)).toLocaleString('en-BD')}</Text>
+              <Text style={styles.checkoutHint}>কোর্সের বর্তমান মূল্য সার্ভার থেকে যাচাই করে ভর্তি সম্পন্ন হবে।</Text>
+              {checkoutResult ? <View style={styles.checkoutResult}><Text style={styles.checkoutResultTitle}>{checkoutResult.status === 'verified' ? 'ভর্তি নিশ্চিত হয়েছে' : 'পেমেন্ট যাচাইয়ের অপেক্ষায়'}</Text><Text style={styles.checkoutHint}>রেফারেন্স: {checkoutResult.txReference} · ৳{checkoutResult.payableBdt}</Text></View> : null}
+              {!checkoutOpen ? <Pressable onPress={() => setCheckoutOpen(true)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>ভর্তি / কোর্স কিনুন</Text></Pressable> : <>
+                <Text style={styles.checkoutLabel}>কুপন কোড (ঐচ্ছিক)</Text>
+                <TextInput value={checkoutCoupon} onChangeText={setCheckoutCoupon} placeholder="কুপন কোড" placeholderTextColor="#94a3b8" autoCapitalize="characters" style={styles.checkoutInput} editable={!busy} />
+                <Text style={styles.checkoutLabel}>পেমেন্ট মাধ্যম</Text>
+                {(homeSettings?.paymentGateways || []).filter((gateway) => gateway.enabled).map((gateway) => <Pressable key={gateway.id} onPress={() => setCheckoutGateway(gateway.id)} style={[styles.gatewayOption, checkoutGateway === gateway.id && styles.gatewaySelected]}><Text style={styles.gatewayName}>{gateway.label}</Text><Text style={styles.gatewayInstructions}>{gateway.instructionsBn}</Text>{!!gateway.accountInfo && <Text style={styles.gatewayAccount}>{gateway.accountInfo}</Text>}</Pressable>)}
+                {(homeSettings?.paymentGateways || []).filter((gateway) => gateway.enabled).length === 0 && Number(selectedCourse.priceBdt ?? selectedCourse.price ?? 0) > 0 ? <Text style={styles.checkoutWarning}>কোনো পেমেন্ট মাধ্যম সক্রিয় নেই। Admin Panel থেকে Payment Gateway চালু করতে হবে।</Text> : null}
+                <Text style={styles.checkoutLabel}>মোবাইল নম্বর (ঐচ্ছিক)</Text>
+                <TextInput value={checkoutPhone} onChangeText={setCheckoutPhone} placeholder="01XXXXXXXXX" placeholderTextColor="#94a3b8" keyboardType="phone-pad" style={styles.checkoutInput} editable={!busy} />
+                <Text style={styles.checkoutLabel}>Transaction ID</Text>
+                <TextInput value={checkoutTxId} onChangeText={setCheckoutTxId} placeholder="পেমেন্টের Transaction ID" placeholderTextColor="#94a3b8" autoCapitalize="characters" style={styles.checkoutInput} editable={!busy} />
+                <Pressable disabled={busy} onPress={() => void handleCourseCheckout()} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'যাচাই হচ্ছে…' : 'ভর্তি নিশ্চিত করুন'}</Text></Pressable>
+                <Text style={styles.checkoutHint}>আপনার দেওয়া মূল্য নয়—সার্ভার থেকে হিসাব করা মূল্যই গ্রহণ করা হবে। পেইড কোর্স Admin payment verification-এর পর চালু হবে।</Text>
+              </>}
+            </View> : null}
             {!!error && <Text style={styles.error}>{error}</Text>}
             {activeExam ? (
               <View style={styles.examSection}>
@@ -745,6 +811,20 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 36 },
   sectionEyebrow: { color: '#ff7900', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginTop: 8 },
   courseTitle: { color: '#102b4e', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
+  checkoutCard: { backgroundColor: '#ffffff', borderRadius: 18, borderWidth: 1, borderColor: '#ffd2ad', padding: 16, marginBottom: 20 },
+  checkoutHeading: { color: '#102b4e', fontSize: 17, fontWeight: '900' },
+  checkoutPrice: { color: '#ff7900', fontSize: 25, fontWeight: '900', marginTop: 8 },
+  checkoutHint: { color: '#64748b', fontSize: 11, lineHeight: 17, marginTop: 7, marginBottom: 8 },
+  checkoutLabel: { color: '#334155', fontSize: 12, fontWeight: '800', marginTop: 12, marginBottom: 6 },
+  checkoutInput: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#f8fafc', paddingHorizontal: 13, color: '#102b4e' },
+  gatewayOption: { borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 12, padding: 12, marginTop: 7 },
+  gatewaySelected: { borderColor: '#ff7900', backgroundColor: '#fff7ed' },
+  gatewayName: { color: '#102b4e', fontWeight: '900', fontSize: 13 },
+  gatewayInstructions: { color: '#64748b', fontSize: 11, marginTop: 4, lineHeight: 16 },
+  gatewayAccount: { color: '#c2410c', fontWeight: '800', fontSize: 12, marginTop: 4 },
+  checkoutWarning: { color: '#b45309', backgroundColor: '#fffbeb', borderRadius: 10, padding: 10, fontSize: 11, marginTop: 8 },
+  checkoutResult: { backgroundColor: '#f0fdf4', borderRadius: 12, padding: 12, marginTop: 10 },
+  checkoutResultTitle: { color: '#166534', fontWeight: '900' },
   progressCard: { backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e5eaf2', padding: 16, marginBottom: 18 },
   progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   progressLabel: { color: '#334155', fontSize: 13, fontWeight: '800' },
