@@ -152,16 +152,18 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
         if (storeItem.stock_quantity === null || storeItem.stock_quantity === undefined) {
           throw new Error('Store stock has not been initialized by Admin yet.');
         }
-        const stockBefore = Number(storeItem.stock_quantity);
-        if (stockBefore < 1) throw new Error('This product is Out of Stock.');
+        if (Number(storeItem.stock_quantity) < 1) throw new Error('This product is Out of Stock.');
         const changed = await tx.run(
           "UPDATE courses SET stock_quantity = stock_quantity - 1 WHERE id = ? AND category = 'Book Store' AND stock_quantity > 0",
           [quote.courseId]
         );
         if (changed.changes !== 1) throw new Error('This product is Out of Stock.');
+        const updatedStock = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [quote.courseId]);
+        const stockAfter = Number(updatedStock?.stock_quantity ?? 0);
+        const stockBefore = stockAfter + 1;
         await tx.run(
           'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
-          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, quote.courseId, 'sale_out', stockBefore, stockBefore - 1, paymentId, isFree ? 'Free store order' : 'Stock reserved for payment verification', user.email, now]
+          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, quote.courseId, 'sale_out', stockBefore, stockAfter, paymentId, isFree ? 'Free store order' : 'Stock reserved for payment verification', user.email, now]
         );
       }
       await tx.run(
