@@ -297,6 +297,24 @@ export function HomeShowcaseSections({
           color: transparent;
           -webkit-text-fill-color: transparent;
         }
+        /* Classroom heading animation is intentionally hover-triggered, never automatic. */
+        .aec-home-effects .aec-classroom-heading-hover {
+          background-size: 200% 100%;
+          background-position: 0% 50%;
+          transition: filter 220ms ease;
+        }
+        @keyframes aec-classroom-heading-hover-shimmer {
+          from { background-position: 0% 50%; filter: drop-shadow(0 0 0 rgba(251,146,60,0)); }
+          to { background-position: 100% 50%; filter: drop-shadow(0 0 12px rgba(251,146,60,.42)); }
+        }
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+          .aec-home-effects .aec-classroom-heading-hover:hover {
+            animation: aec-classroom-heading-hover-shimmer 900ms ease-in-out infinite alternate;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-classroom-heading-hover { animation: none !important; transition: none; }
+        }
         .aec-home-effects section > div[class*="rounded-"] {
           border: 1px solid rgba(255,255,255,.12);
           background-color: rgba(12,10,14,.90);
@@ -478,7 +496,7 @@ export function HomeShowcaseSections({
         >
           <CornerSparkles color="emerald" />
           <div className="relative z-10 mx-auto max-w-3xl text-center">
-            <h2 className="aec-gradient-heading text-2xl sm:text-[42px] font-bold leading-[1.18] tracking-tight">
+            <h2 className="aec-gradient-heading aec-classroom-heading-hover text-2xl sm:text-[42px] font-bold leading-[1.18] tracking-tight">
               {lang === 'bn' ? copy.centerHeadingBn : (copy.centerHeadingEn || 'The new joy of learning English in the classroom')}
             </h2>
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
