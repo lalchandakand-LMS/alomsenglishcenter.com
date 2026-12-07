@@ -298,6 +298,30 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
           ))}
           {!loading && !(overview?.liveClasses.length) && <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 20 }}>এখনো কোনো লাইভ ক্লাস তৈরি হয়নি।</Text>}
         </View>
+
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>শিক্ষার্থীদের উপস্থিতি</Text>
+            <Text style={{ color: '#9eafc5', fontSize: 10 }}>{overview?.attendance?.length ?? 0}টি সাম্প্রতিক রেকর্ড</Text>
+          </View>
+          {(overview?.attendance || []).slice(0, 8).map((record) => (
+            <View key={record.id} style={{ borderRadius: 13, padding: 12, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e', gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900', flex: 1 }}>{record.studentName || 'শিক্ষার্থী'}</Text>
+                <Text style={{ color: record.status === 'present' ? '#86efac' : record.status === 'late' ? '#fbbf24' : '#fca5a5', fontSize: 10, fontWeight: '900' }}>
+                  {record.status === 'present' ? 'উপস্থিত' : record.status === 'late' ? 'বিলম্বে' : 'অনুপস্থিত'}
+                </Text>
+              </View>
+              <Text style={{ color: '#c8d4e4', fontSize: 11 }}>{record.courseTitle}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>{record.sessionDate} · {record.mode === 'online' ? 'অনলাইন' : 'অফলাইন'} · {record.recordedBy}</Text>
+            </View>
+          ))}
+          {!loading && !(overview?.attendance?.length) && (
+            <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 18, backgroundColor: '#10233b', borderRadius: 13 }}>
+              এখনো কোনো উপস্থিতির রেকর্ড নেই।
+            </Text>
+          )}
+        </View>
         {!!error && <Text accessibilityRole="alert" style={{ color: '#fecaca', backgroundColor: '#7f1d1d55', borderRadius: 11, padding: 12, fontSize: 12 }}>{error}</Text>}
         <Text style={{ color: '#8293a8', fontSize: 10, lineHeight: 16 }}>cPanel P2P mode: সর্বোচ্চ ৬ জন। বড় ক্লাস এবং NAT-restricted network-এর জন্য ভবিষ্যতে নিজস্ব TURN/SFU server যুক্ত করতে হবে।</Text>
       </ScrollView>
