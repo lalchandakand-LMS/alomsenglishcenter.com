@@ -689,6 +689,16 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(submitExam.status, 201);
   assert.equal(submitExam.data.attempt.scorePercent, 100);
   assert.equal(submitExam.data.attempt.passed, true);
+
+  const invalidOption = await apiJson('/api/exams/exam-ielts-diagnostic-1/submit', {
+    method: 'POST', token: studentToken, body: { answers: { [examOpen.data.exam.questions[0].id]: 999 } },
+  });
+  assert.equal(invalidOption.status, 400, 'The API must reject option indexes outside the question options.');
+
+  const foreignQuestion = await apiJson('/api/exams/exam-ielts-diagnostic-1/submit', {
+    method: 'POST', token: studentToken, body: { answers: { 'question-from-another-exam': 1 } },
+  });
+  assert.equal(foreignQuestion.status, 400, 'The API must reject answers for questions outside this exam.');
 });
 
 test('4c. Admin exam editor updates exam details and manages questions safely', async () => {
