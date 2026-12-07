@@ -24,6 +24,9 @@ import {
   sessionStore,
   signIn,
   signOut,
+  registerStudent,
+  verifyStudentEmail,
+  resendStudentVerification,
   ApiUser,
 } from './src/api';
 
@@ -37,6 +40,10 @@ export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [screen, setScreen] = useState<Screen>('catalog');
   const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify'>('login');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -71,6 +78,37 @@ export default function App() {
     void restoreSession();
   }, [restoreSession]);
 
+  const finishAuthentication = async (signedInUser: ApiUser) => {
+    const savedToken = await sessionStore.get();
+    if (!savedToken) throw new Error('Secure session could not be saved on this device.');
+    setToken(savedToken); setUser(signedInUser); await loadCatalog(savedToken);
+  };
+
+  const handleRegister = async () => {
+    if (fullName.trim().length < 2 || !email.trim() || password.length < 8) {
+      setError('নাম, ইমেইল এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড লিখুন।'); return;
+    }
+    setBusy(true); setError('');
+    try { await registerStudent(fullName, email, password, phone); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন করা যায়নি।'); }
+    finally { setBusy(false); }
+  };
+
+  const handleVerify = async () => {
+    if (!/^\d{6}$/.test(verificationCode.trim())) { setError('৬ সংখ্যার ভেরিফিকেশন কোড লিখুন।'); return; }
+    setBusy(true); setError('');
+    try { const verifiedUser = await verifyStudentEmail(email, verificationCode); await finishAuthentication(verifiedUser); }
+    catch (err) { setError(err instanceof Error ? err.message : 'ইমেইল যাচাই করা যায়নি।'); }
+    finally { setBusy(false); }
+  };
+
+  const handleResendCode = async () => {
+    setBusy(true); setError('');
+    try { const result = await resendStudentVerification(email); setError(result.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'কোড পাঠানো যায়নি।'); }
+    finally { setBusy(false); }
+  };
+
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
       setError('ইমেইল ও পাসওয়ার্ড লিখুন।');
@@ -80,11 +118,7 @@ export default function App() {
     setError('');
     try {
       const signedInUser = await signIn(email, password);
-      const savedToken = await sessionStore.get();
-      if (!savedToken) throw new Error('Secure session could not be saved on this device.');
-      setToken(savedToken);
-      setUser(signedInUser);
-      await loadCatalog(savedToken);
+      await finishAuthentication(signedInUser);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'সাইন ইন করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
@@ -154,44 +188,25 @@ export default function App() {
           <View style={styles.loginWrap}>
             <View style={styles.logoMark}><Text style={styles.logoText}>AEC</Text></View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
-            <Text style={styles.title}>শেখা শুরু হোক{ '\n' }আজ থেকেই।</Text>
-            <Text style={styles.subtitle}>আপনার Student Account দিয়ে সাইন ইন করুন।</Text>
+            <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\\n'}আজ থেকেই।</>}</Text>
+            <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার Student Account দিয়ে শেখা শুরু করুন।'}</Text>
             <View style={styles.form}>
-              <Text style={styles.label}>ইমেইল</Text>
-              <TextInput
-                accessibilityLabel="ইমেইল"
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                placeholder="আপনার ইমেইল"
-                placeholderTextColor="#82939b"
-                value={email}
-                onChangeText={setEmail}
-                style={styles.input}
-              />
-              <Text style={styles.label}>পাসওয়ার্ড</Text>
-              <TextInput
-                accessibilityLabel="পাসওয়ার্ড"
-                autoCapitalize="none"
-                autoComplete="password"
-                placeholder="আপনার পাসওয়ার্ড"
-                placeholderTextColor="#82939b"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-                onSubmitEditing={handleSignIn}
-                style={styles.input}
-              />
+              {authMode === 'register' && <>
+                <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#82939b" value={fullName} onChangeText={setFullName} style={styles.input} />
+                <Text style={styles.label}>মোবাইল (ঐচ্ছিক)</Text><TextInput keyboardType="phone-pad" placeholder="মোবাইল নম্বর" placeholderTextColor="#82939b" value={phone} onChangeText={setPhone} style={styles.input} />
+              </>}
+              {authMode !== 'verify' && <>
+                <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#82939b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
+                <Text style={styles.label}>পাসওয়ার্ড</Text><TextInput accessibilityLabel="পাসওয়ার্ড" autoCapitalize="none" autoComplete={authMode === 'register' ? 'new-password' : 'password'} placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'} placeholderTextColor="#82939b" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={authMode === 'register' ? handleRegister : handleSignIn} style={styles.input} />
+              </>}
+              {authMode === 'verify' && <><Text style={styles.label}>৬ সংখ্যার কোড</Text><TextInput accessibilityLabel="ভেরিফিকেশন কোড" keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor="#82939b" value={verificationCode} onChangeText={setVerificationCode} style={styles.input} /></>}
               {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={handleSignIn}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}
-              >
-                {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>সাইন ইন করুন</Text>}
+              <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : handleSignIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
+                {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'সাইন ইন করুন'}</Text>}
               </Pressable>
-              <Text style={styles.helper}>নতুন শিক্ষার্থী? ওয়েবসাইটে রেজিস্ট্রেশন করে ইমেইল ভেরিফাই করুন, এরপর এখানে সাইন ইন করুন।</Text>
+              {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
+              {authMode === 'verify' && <Pressable onPress={() => { setAuthMode('register'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>ইমেইল পরিবর্তন করুন</Text></Pressable>}
+              <Text style={styles.helper}>শুধুমাত্র শিক্ষার্থী অ্যাকাউন্ট ব্যবহার করা যাবে। ইমেইল যাচাই ছাড়া সাইন ইন সম্ভব নয়।</Text>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -301,6 +316,8 @@ const styles = StyleSheet.create({
   input: { minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: '#29414a', backgroundColor: '#10242d', paddingHorizontal: 16, color: '#f4fbfa', fontSize: 15 },
   primaryButton: { minHeight: 54, borderRadius: 15, backgroundColor: '#6ee7d0', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   primaryButtonText: { color: '#06252a', fontSize: 15, fontWeight: '900' },
+  authSwitch: { alignItems: 'center', paddingVertical: 13 },
+  authSwitchText: { color: '#6ee7d0', fontSize: 13, fontWeight: '800' },
   helper: { color: '#849ba3', fontSize: 12, lineHeight: 19, marginTop: 18 },
   error: { color: '#ff9c9c', fontSize: 13, lineHeight: 20, marginTop: 14 },
   header: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#19313b' },
