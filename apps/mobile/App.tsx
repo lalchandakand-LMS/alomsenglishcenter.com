@@ -337,7 +337,7 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.loginBrand}>
               <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
-              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text><Text style={styles.loginBrandTag}>শিখুন • অনুশীলন করুন • এগিয়ে যান</Text></View>
+              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>শিখুন • অনুশীলন করুন • এগিয়ে যান</Text></View>
             </View>
             <View style={styles.loginPromo}>
               <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
@@ -378,7 +378,7 @@ export default function App() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
-          <View><Text style={styles.brandName}>Alom’s English Center</Text><Text style={styles.brandCaption}>শেখা শুরু হোক আজ থেকেই</Text></View>
+          <View><Text style={styles.brandName}>{homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
         </View>
         <Pressable accessibilityRole="button" onPress={handleSignOut} style={styles.logoutButton}>
           <Text style={styles.logoutText}>লগআউট</Text>
@@ -558,6 +558,13 @@ export default function App() {
             ].map((item) => <View key={item.label} style={styles.quickCard}><Text style={styles.quickIcon}>{item.icon}</Text><Text style={styles.quickLabel}>{item.label}</Text><Text style={styles.quickCount}>{item.count ? item.count + ' টি' : 'দেখুন'}</Text></View>)}
           </View>
           {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>বিশেষ ঘোষণা</Text><Text style={styles.announcementText}>{homeSettings.announcementTextBn}</Text><Text style={styles.announcementCta}>{homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন'}  →</Text></View>}
+          {homeSettings?.admissionBanner?.headlineBn ? <View style={styles.admissionCard}>
+            {homeSettings.admissionBanner.imageUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.admissionBanner.imageUrl) }} style={styles.admissionImage} resizeMode="cover" /> : null}
+            <Text style={styles.admissionBadge}>{homeSettings.admissionBanner.badgeBn || 'ভর্তি চলছে'}</Text>
+            <Text style={styles.admissionTitle}>{homeSettings.admissionBanner.headlineBn}</Text>
+            {!!homeSettings.admissionBanner.subBn && <Text style={styles.admissionText}>{homeSettings.admissionBanner.subBn}</Text>}
+            {!!homeSettings.admissionBanner.ctaBn && <Text style={styles.admissionCta}>{homeSettings.admissionBanner.ctaBn}  →</Text>}
+          </View> : null}
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>জনপ্রিয় কোর্স</Text><Text style={styles.count}>{courses.length} টি</Text></View>
           {!!error && <Text style={styles.error}>{error}</Text>}
           {courses.length === 0 ? <Text style={styles.emptyText}>এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি। নিচে টেনে আবার চেষ্টা করুন।</Text> : courses.map((item) => (
@@ -692,6 +699,12 @@ const styles = StyleSheet.create({
   announcementTitle: { color: '#d65b00', fontWeight: '900', fontSize: 14 },
   announcementText: { color: '#34445b', fontSize: 13, lineHeight: 20, marginTop: 7 },
   announcementCta: { color: '#d65b00', fontWeight: '900', marginTop: 10 },
+  admissionCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffd2ad', borderRadius: 18, padding: 15, marginBottom: 22, overflow: 'hidden' },
+  admissionImage: { width: '100%', height: 118, borderRadius: 12, marginBottom: 12, backgroundColor: '#fff1e5' },
+  admissionBadge: { alignSelf: 'flex-start', color: '#ffffff', backgroundColor: '#ff7900', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, fontSize: 10, fontWeight: '900' },
+  admissionTitle: { color: '#102b4e', fontSize: 18, fontWeight: '900', marginTop: 10 },
+  admissionText: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 6 },
+  admissionCta: { color: '#d65b00', fontSize: 12, fontWeight: '900', marginTop: 10 },
   courseThumb: { width: 92, height: 94, borderRadius: 13, marginRight: 13, backgroundColor: '#e2e8f0' },
   liveJoinButton: { alignSelf: 'flex-start', marginTop: 10, borderRadius: 10, backgroundColor: '#fff1e6', paddingHorizontal: 12, paddingVertical: 9 },
   liveJoinText: { color: '#c65300', fontSize: 12, fontWeight: '900' },
