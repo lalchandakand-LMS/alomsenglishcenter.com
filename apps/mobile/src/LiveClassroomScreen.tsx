@@ -66,11 +66,8 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
     const closePeer = (userId: string) => {
       const pc = peersRef.current.get(userId);
       if (pc) {
-        pc.onicecandidate = null;
-        pc.ontrack = null;
-        pc.onconnectionstatechange = null;
-        pc.close();
         peersRef.current.delete(userId);
+        pc.close();
       }
       remoteStreamsRef.current.delete(userId);
       pendingIceRef.current.delete(userId);
@@ -93,12 +90,12 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
       if (localStream) {
         localStream.getTracks().forEach((track: any) => pc.addTrack(track, localStream));
       }
-      pc.onicecandidate = (event: any) => {
+      pc.addEventListener('icecandidate', (event: any) => {
         if (event.candidate && !disposedRef.current) {
           void sendSignal('ice-candidate', peerId, { candidate: event.candidate });
         }
-      };
-      pc.ontrack = (event: any) => {
+      });
+      pc.addEventListener('track', (event: any) => {
         const stream = event.streams?.[0];
         if (!stream || disposedRef.current) return;
         remoteStreamsRef.current.set(peerId, stream);
@@ -107,10 +104,10 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
           displayName: peerNamesRef.current.get(id) || 'AEC Participant',
           streamURL: remoteStream.toURL(),
         })));
-      };
-      pc.onconnectionstatechange = () => {
+      });
+      pc.addEventListener('connectionstatechange', () => {
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePeer(peerId);
-      };
+      });
       return pc;
     };
 
