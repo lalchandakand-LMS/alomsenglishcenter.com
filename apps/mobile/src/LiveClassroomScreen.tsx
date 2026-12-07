@@ -90,12 +90,17 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
       if (localStream) {
         localStream.getTracks().forEach((track: any) => pc.addTrack(track, localStream));
       }
-      pc.addEventListener('icecandidate', (event: any) => {
+      // The native package exposes the standard event API at runtime; its published
+      // TypeScript declaration omits EventTarget methods, so keep the narrow cast local.
+      const peerEvents = pc as unknown as {
+        addEventListener: (name: string, listener: (event: any) => void) => void;
+      };
+      peerEvents.addEventListener('icecandidate', (event: any) => {
         if (event.candidate && !disposedRef.current) {
           void sendSignal('ice-candidate', peerId, { candidate: event.candidate });
         }
       });
-      pc.addEventListener('track', (event: any) => {
+      peerEvents.addEventListener('track', (event: any) => {
         const stream = event.streams?.[0];
         if (!stream || disposedRef.current) return;
         remoteStreamsRef.current.set(peerId, stream);
@@ -105,7 +110,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
           streamURL: remoteStream.toURL(),
         })));
       });
-      pc.addEventListener('connectionstatechange', () => {
+      peerEvents.addEventListener('connectionstatechange', () => {
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePeer(peerId);
       });
       return pc;
