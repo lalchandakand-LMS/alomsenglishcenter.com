@@ -177,6 +177,13 @@ portalsRouter.get(
           : 'SELECT * FROM courses WHERE trashed = 0 AND instructor_id = ? ORDER BY created_at DESC',
         isAdmin ? [] : [teacherId]
       )).map(mapCourseRow);
+      const courseIds = courses.map((course) => course.id);
+      const batches = courseIds.length
+        ? await db.all<Record<string, unknown>>(
+            `SELECT * FROM course_batches WHERE active = 1 AND course_id IN (${courseIds.map(() => '?').join(',')}) ORDER BY starts_at ASC`,
+            courseIds
+          )
+        : [];
       const liveClasses = (await db.all<Record<string, unknown>>(
         isAdmin
           ? 'SELECT * FROM live_classes ORDER BY scheduled_iso ASC'
@@ -215,6 +222,15 @@ portalsRouter.get(
 
       res.json({
         courses,
+        batches: batches.map((batch) => ({
+          id: String(batch.id),
+          courseId: String(batch.course_id),
+          name: String(batch.name),
+          startsAt: String(batch.starts_at || ''),
+          endsAt: String(batch.ends_at || ''),
+          active: Number(batch.active ?? 1) === 1,
+          createdAt: String(batch.created_at || ''),
+        })),
         liveClasses,
         exams: exams.map((e) => ({
           id: String(e.id),
