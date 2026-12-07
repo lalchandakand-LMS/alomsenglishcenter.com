@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { LiveClassroomScreen } from './src/LiveClassroomScreen';
+import { StaffDashboardScreen } from './src/StaffDashboardScreen';
 import {
   Course,
   getCatalog,
@@ -123,7 +124,7 @@ export default function App() {
         return;
       }
       const currentUser = await getCurrentUser(savedToken);
-      if (currentUser.role !== 'student') {
+      if (!['student', 'teacher', 'admin'].includes(currentUser.role)) {
         await sessionStore.clear();
         return;
       }
@@ -166,6 +167,9 @@ export default function App() {
 
 
   const finishAuthentication = async (signedInUser: ApiUser) => {
+    if (!['student', 'teacher', 'admin'].includes(signedInUser.role)) {
+      throw new Error('এই অ্যাপে বর্তমানে Student, Teacher ও Admin account ব্যবহার করা যাবে।');
+    }
     const savedToken = await sessionStore.get();
     if (!savedToken) throw new Error('Secure session could not be saved on this device.');
     setToken(savedToken); setUser(signedInUser); await loadCatalog(savedToken);
@@ -479,7 +483,7 @@ export default function App() {
               </Pressable>
               {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
               {authMode === 'verify' && <Pressable onPress={() => { setAuthMode('register'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>ইমেইল পরিবর্তন করুন</Text></Pressable>}
-              <Text style={styles.helper}>শুধুমাত্র শিক্ষার্থী অ্যাকাউন্ট ব্যবহার করা যাবে। ইমেইল যাচাই ছাড়া সাইন ইন সম্ভব নয়।</Text>
+              <Text style={styles.helper}>Student, Teacher ও Admin account দিয়ে সাইন ইন করুন। নতুন রেজিস্ট্রেশন শিক্ষার্থীদের জন্য; ইমেইল যাচাই ছাড়া সাইন ইন সম্ভব নয়।</Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -489,6 +493,10 @@ export default function App() {
 
   if (activeClassroom && token) {
     return <LiveClassroomScreen token={token} liveClass={activeClassroom} onClose={() => setActiveClassroom(null)} />;
+  }
+
+  if (token && user && (user.role === 'teacher' || user.role === 'admin')) {
+    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} />;
   }
 
   return (
