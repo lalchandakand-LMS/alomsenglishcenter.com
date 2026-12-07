@@ -76,6 +76,9 @@ export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
     seatsBooked: Number(row.seats_booked ?? 0),
     meetingLink: String(row.meeting_link),
     active: Number(row.active ?? 1) === 1,
+    courseId: row.course_id ? String(row.course_id) : '',
+    batchId: row.batch_id ? String(row.batch_id) : '',
+    classMode: String(row.class_mode || 'external') === 'p2p' ? 'p2p' : 'external',
   };
 }
 
@@ -233,7 +236,14 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       settings: safeSettings,
       courses,
       courseBatches,
-      liveClasses: liveRows.map(mapLiveClassRow),
+      liveClasses: liveRows
+        .filter((row) => {
+          if (req.user?.role !== 'student' || String(row.class_mode || 'external') !== 'p2p') return true;
+          const courseId = String(row.course_id || '');
+          const batchId = String(row.batch_id || '');
+          return Boolean(courseId && batchId && studentBatchByCourse.get(courseId) === batchId);
+        })
+        .map(mapLiveClassRow),
       branchManagers: branchManagerRows.map((bm) => ({
         id: String(bm.id),
         name: String(bm.name),
