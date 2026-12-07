@@ -206,6 +206,7 @@ export default function App() {
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const student = studentIdCard.student;
+      const logoUrl = homeSettings?.logoUrl ? resolveImageUrl(homeSettings.logoUrl) : '';
       const qrBase64 = await new Promise<string>((resolve) => {
         const qr = idCardQrRefs.current[card.enrollmentId];
         if (qr?.toDataURL) qr.toDataURL((value: string) => resolve(value || ''));
@@ -217,11 +218,11 @@ export default function App() {
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
         .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #102b4e; border: 1mm solid #ff7900; }
         .head { display:flex; align-items:center; border-bottom:1px solid #45617f; padding-bottom:2mm; }
-        .logo { background:#ff7900; padding:3mm; border-radius:3mm; font-weight:bold; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
+        .logo { background:#ff7900; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
         .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
         .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #45617f; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
-        </style></head><body><div class="card"><div class="head"><div class="logo">AEC</div><div class="brand">ALOM'S ENGLISH CENTER<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
+        </style></head><body><div class="card"><div class="head"><div class="logo">${logoUrl ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}"/>` : `AEC`}</div><div class="brand">${escapeHtml(homeSettings?.brandName || "ALOM'S ENGLISH CENTER")}<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
         ${student.photoUrl ? `<img class="photo" src="${escapeHtml(resolveImageUrl(student.photoUrl))}"/>` : '<div class="photo"></div>'}
         <div class="details"><div class="name">${escapeHtml(student.name)}</div>
         Student ID: ${escapeHtml(student.studentId)}<br/>Course: ${escapeHtml(card.courseName)}<br/>Batch: ${escapeHtml(card.batchName)}<br/>Branch: ${escapeHtml(student.branchId || 'AEC')}<br/>Admission: ${escapeHtml(card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—')}</div>
@@ -610,7 +611,7 @@ export default function App() {
           {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
             <View key={card.enrollmentId} style={styles.studentIdCard}>
               <View style={styles.studentIdHeader}>
-                <View style={styles.studentIdLogo}><Text style={styles.studentIdLogoText}>AEC</Text></View>
+                <View style={styles.studentIdLogo}>{homeSettings?.logoUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.logoUrl) }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
                 <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>ALOM'S ENGLISH CENTER</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
               </View>
               <View style={styles.studentIdBody}>
@@ -819,6 +820,7 @@ const styles = StyleSheet.create({
   studentIdHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#45617f', paddingBottom: 12 },
   studentIdLogo: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center' },
   studentIdLogoText: { color: '#ffffff', fontWeight: '900', fontSize: 14 },
+  studentIdLogoImage: { width: 36, height: 36, borderRadius: 8 },
   studentIdBrand: { marginLeft: 10, flex: 1 },
   studentIdBrandTitle: { color: '#ffffff', fontWeight: '900', fontSize: 12 },
   studentIdBrandSub: { color: '#ffd1a8', fontSize: 8, marginTop: 4, letterSpacing: 1 },
