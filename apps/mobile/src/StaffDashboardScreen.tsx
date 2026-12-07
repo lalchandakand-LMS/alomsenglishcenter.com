@@ -322,6 +322,45 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
             </Text>
           )}
         </View>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>পরীক্ষা ও অ্যাসাইনমেন্ট</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1, borderRadius: 13, padding: 13, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>পরীক্ষা</Text>
+              <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900', marginTop: 4 }}>{overview?.exams.length ?? 0}</Text>
+            </View>
+            <View style={{ flex: 1, borderRadius: 13, padding: 13, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>অ্যাসাইনমেন্ট</Text>
+              <Text style={{ color: '#ff9a3d', fontSize: 22, fontWeight: '900', marginTop: 4 }}>{overview?.assignments.length ?? 0}</Text>
+            </View>
+            <View style={{ flex: 1, borderRadius: 13, padding: 13, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>জমা পড়েছে</Text>
+              <Text style={{ color: '#86efac', fontSize: 22, fontWeight: '900', marginTop: 4 }}>{overview?.submissions?.length ?? 0}</Text>
+            </View>
+          </View>
+          {(overview?.exams || []).slice(0, 5).map((exam) => (
+            <View key={exam.id} style={{ borderRadius: 12, padding: 12, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#263d59', gap: 4 }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{exam.title}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>{exam.courseTitle} · {exam.questionCount}টি প্রশ্ন · {exam.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+            </View>
+          ))}
+          {(overview?.assignments || []).slice(0, 5).map((assignment) => (
+            <View key={assignment.id} style={{ borderRadius: 12, padding: 12, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#263d59', gap: 4 }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{assignment.title}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>{assignment.courseTitle} · {assignment.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+            </View>
+          ))}
+          {(overview?.submissions || []).slice(0, 5).map((submission) => (
+            <View key={submission.id} style={{ borderRadius: 12, padding: 12, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e', gap: 4 }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{submission.studentName || 'শিক্ষার্থী'} · {submission.assignmentTitle}</Text>
+              <Text style={{ color: '#9eafc5', fontSize: 10 }}>{submission.status} · {new Date(submission.submittedAt).toLocaleString()}</Text>
+              {!!submission.grade !== false && submission.grade !== null && <Text style={{ color: '#86efac', fontSize: 10 }}>প্রাপ্ত নম্বর: {submission.grade}</Text>}
+            </View>
+          ))}
+          {!loading && !(overview?.exams.length || overview?.assignments.length || overview?.submissions?.length) && (
+            <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center', padding: 16, backgroundColor: '#10233b', borderRadius: 12 }}>এখনো পরীক্ষা বা অ্যাসাইনমেন্টের তথ্য নেই।</Text>
+          )}
+        </View>
         {!!error && <Text accessibilityRole="alert" style={{ color: '#fecaca', backgroundColor: '#7f1d1d55', borderRadius: 11, padding: 12, fontSize: 12 }}>{error}</Text>}
         <Text style={{ color: '#8293a8', fontSize: 10, lineHeight: 16 }}>cPanel P2P mode: সর্বোচ্চ ৬ জন। বড় ক্লাস এবং NAT-restricted network-এর জন্য ভবিষ্যতে নিজস্ব TURN/SFU server যুক্ত করতে হবে।</Text>
       </ScrollView>
