@@ -50,11 +50,10 @@ learningRouter.get('/student/id-card', requireAuth, async (req: AuthenticatedReq
     const db = getDb();
     const rows = await db.all<Record<string, unknown>>(
       `SELECT e.id AS enrollment_id, e.course_id, e.batch_id, e.enrolled_at, e.status,
-              c.title AS course_title, cb.name AS batch_name, COALESCE(NULLIF(u.avatar_url, ''), aa.photo_url, '') AS photo_url
+              c.title AS course_title, cb.name AS batch_name, COALESCE(NULLIF(u.avatar_url, ''), (SELECT aa.photo_url FROM admission_applications aa WHERE aa.enrollment_id = e.id ORDER BY aa.updated_at DESC LIMIT 1), '') AS photo_url
        FROM enrollments e
        INNER JOIN courses c ON c.id = e.course_id
        LEFT JOIN course_batches cb ON cb.id = e.batch_id
-       LEFT JOIN admission_applications aa ON aa.enrollment_id = e.id
        LEFT JOIN users u ON u.uid = e.user_id
        WHERE e.user_id = ? AND e.status IN ('active', 'completed')
        ORDER BY e.enrolled_at DESC`,
