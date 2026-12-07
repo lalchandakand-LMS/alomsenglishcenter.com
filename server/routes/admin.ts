@@ -786,7 +786,7 @@ adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, 
 
     if (existing) {
       await db.run(
-        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, description = ?, learning_outcomes_json = ?, requirements_json = ?, target_audience_json = ?, seo_title = ?, seo_description = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
+        `UPDATE courses SET title = ?, title_bn = ?, subtitle = ?, subtitle_bn = ?, description = ?, learning_outcomes_json = ?, requirements_json = ?, target_audience_json = ?, seo_title = ?, seo_description = ?, category = ?, level = ?, instructor_name = ?, price_bdt = ?, original_price_bdt = ?, low_stock_threshold = ?, duration_label = ?, thumbnail_url = ?, published = ?, trashed = ?, updated_at = ? WHERE id = ?`,
         [
           body.title!.trim(),
           (body.titleBn || '').trim(),
@@ -814,8 +814,8 @@ adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, 
       );
     } else {
       await db.run(
-        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, description, learning_outcomes_json, requirements_json, target_audience_json, seo_title, seo_description, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, description, learning_outcomes_json, requirements_json, target_audience_json, seo_title, seo_description, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, stock_quantity, low_stock_threshold, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, 4.9, 0, 0, ?, 0, '[]', ?, ?)`,
         [
           slugId,
           body.title!.trim(),
