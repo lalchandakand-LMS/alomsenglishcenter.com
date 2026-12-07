@@ -77,7 +77,7 @@ export default function App() {
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState('');
 
-  const loadCatalog = useCallback(async (activeToken: string) => {
+  const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
     setCourses(Array.isArray(result.courses) ? result.courses : []);
     setHomeSettings(result.settings || null);
@@ -87,7 +87,10 @@ export default function App() {
   const restoreSession = useCallback(async () => {
     try {
       const savedToken = await sessionStore.get();
-      if (!savedToken) return;
+      if (!savedToken) {
+        try { await loadCatalog(); } catch { /* Public homepage content is optional while offline. */ }
+        return;
+      }
       const currentUser = await getCurrentUser(savedToken);
       if (currentUser.role !== 'student') {
         await sessionStore.clear();
@@ -335,6 +338,12 @@ export default function App() {
             <View style={styles.loginBrand}>
               <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
               <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text><Text style={styles.loginBrandTag}>শিখুন • অনুশীলন করুন • এগিয়ে যান</Text></View>
+            </View>
+            <View style={styles.loginPromo}>
+              <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
+              <Text style={styles.loginPromoText}>{homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।'}</Text>
+              {homeSettings?.heroSliders?.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)) ? <Image source={{ uri: resolveImageUrl((homeSettings.heroSliders.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl))?.mobileImageUrl || homeSettings.heroSliders.find((slide) => slide.active && slide.imageUrl)?.imageUrl) as string) }} style={styles.loginPromoImage} resizeMode="cover" /> : null}
+              {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? <View style={styles.loginTeacher}><Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.loginTeacherImage} resizeMode="cover" /><View style={styles.loginTeacherCopy}><Text style={styles.loginTeacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.loginTeacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View></View> : null}
             </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
             <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\\n'}আজ থেকেই।</>}</Text>
@@ -601,7 +610,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f5f7fc' },
   flex: { flex: 1 },
   loginWrap: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 32 },
-  loginBrand: { flexDirection: 'row', alignItems: 'center', marginBottom: 30 },
+  loginBrand: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
+  loginPromo: { backgroundColor: '#102b4e', borderRadius: 22, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: '#ff9a3d' },
+  loginPromoTitle: { color: '#ffffff', fontSize: 19, fontWeight: '900', lineHeight: 26 },
+  loginPromoText: { color: '#dbeafe', fontSize: 12, lineHeight: 18, marginTop: 7 },
+  loginPromoImage: { width: '100%', height: 112, borderRadius: 13, marginTop: 12, backgroundColor: '#173b63' },
+  loginTeacher: { flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: '#173b63', borderRadius: 13, padding: 8 },
+  loginTeacherImage: { width: 56, height: 58, borderRadius: 10, backgroundColor: '#e2e8f0' },
+  loginTeacherCopy: { flex: 1, paddingHorizontal: 11 },
+  loginTeacherName: { color: '#ffffff', fontWeight: '900', fontSize: 13 },
+  loginTeacherTitle: { color: '#ffd1a8', fontSize: 10, marginTop: 4 },
   brandLogo: { width: 76, height: 76, marginRight: 14 },
   loginBrandCopy: { flex: 1 },
   loginBrandTag: { color: '#64748b', fontSize: 11, marginTop: 5 },
