@@ -239,7 +239,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
                   <Text style={{ color: '#c8d4e4', fontSize: 10, fontWeight: '800' }}>ক্লাসের দৈর্ঘ্য (১৫–২৪০ মিনিট)</Text>
                   <TextInput value={editingDuration} onChangeText={setEditingDuration} keyboardType="number-pad" maxLength={3} placeholder="60" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: '#c45a12', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'Save title'}</Text></Pressable>
+                    <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: '#c45a12', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'পরিবর্তন সংরক্ষণ'}</Text></Pressable>
                     <Pressable onPress={() => { setEditingClassId(null); setEditingClassTitle(''); setEditingScheduledAt(''); setEditingDuration('60'); }} style={{ backgroundColor: '#34445b', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
                   </View>
                 </View>
