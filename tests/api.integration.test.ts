@@ -1948,6 +1948,14 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(created.data.liveClass.batchId, batchId);
     assert.equal(created.data.liveClass.active, false);
 
+    // Native P2P classrooms have no external meeting URL; title edits must still work.
+    const renamedP2pClass = await apiJson<{ liveClass: { title: string } }>(
+      '/api/teacher/live-classes/' + created.data.liveClass.id,
+      { method: 'PUT', token: adminToken, body: { title: 'AEC In-App Classroom Test — Updated' } }
+    );
+    assert.equal(renamedP2pClass.status, 200);
+    assert.equal(renamedP2pClass.data.liveClass.title, 'AEC In-App Classroom Test — Updated');
+
     actualClassId = created.data.liveClass.id;
     const started = await apiJson<{ status: string; mode: string }>(
       '/api/live-classroom/' + actualClassId + '/start',
