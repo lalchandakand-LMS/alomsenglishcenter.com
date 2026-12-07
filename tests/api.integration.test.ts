@@ -947,6 +947,13 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(updatedLiveClass.data.liveClass.scheduledIso, '2030-01-01T12:00:00.000Z');
   assert.equal(updatedLiveClass.data.liveClass.durationMinutes, 90);
 
+  const pastScheduleUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { scheduledIso: '2020-01-01T12:00:00.000Z' },
+  });
+  assert.equal(pastScheduleUpdate.status, 400, 'Staff API must reject past class schedules');
+
   const invalidDurationUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
     method: 'PUT',
     token: login.data.token,
@@ -984,6 +991,35 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   });
   assert.equal(teacherOverviewAfterOwnershipChange.status, 200);
   assert.ok(!teacherOverviewAfterOwnershipChange.data.liveClasses.some((item) => item.id === createdLiveClass.data.liveClass.id));
+
+  const deletableLiveClass = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: login.data.token,
+    body: { title: 'Safe deletion test', meetingLink: 'https://meet.example/safe-delete-test' },
+  });
+  assert.equal(deletableLiveClass.status, 201);
+  const blockedActiveDelete = await apiJson(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(blockedActiveDelete.status, 409, 'Active classes must not be deleted');
+  const deactivateBeforeDelete = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(deactivateBeforeDelete.status, 200);
+  assert.equal(deactivateBeforeDelete.data.active, false);
+  const deletedLiveClass = await apiJson<{ deleted: string }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(deletedLiveClass.status, 200);
+  assert.equal(deletedLiveClass.data.deleted, deletableLiveClass.data.liveClass.id);
+  const repeatedDelete = await apiJson(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(repeatedDelete.status, 404);
 
   const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
     method: 'POST',
