@@ -39,6 +39,50 @@ export function mapEnrollmentRow(row: Record<string, unknown>): Enrollment {
   };
 }
 
+// Digital student ID cards are issued only for approved active/completed enrollments.
+learningRouter.get('/student/id-card', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (req.user?.role !== 'student') {
+      res.status(403).json({ error: 'শুধু শিক্ষার্থীরাই Student ID Card দেখতে পারবেন।' });
+      return;
+    }
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT e.id AS enrollment_id, e.course_id, e.batch_id, e.enrolled_at, e.status,
+              c.title AS course_title, cb.name AS batch_name
+       FROM enrollments e
+       INNER JOIN courses c ON c.id = e.course_id
+       LEFT JOIN course_batches cb ON cb.id = e.batch_id
+       WHERE e.user_id = ? AND e.status IN ('active', 'completed')
+       ORDER BY e.enrolled_at DESC`,
+      [req.user.uid]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      issued: rows.length > 0,
+      student: {
+        studentId: req.user.uid,
+        name: req.user.displayName,
+        email: req.user.email,
+        phone: req.user.phone || '',
+        branchId: req.user.branchId || '',
+        photoUrl: req.user.avatarUrl || '',
+      },
+      cards: rows.map((row) => ({
+        enrollmentId: String(row.enrollment_id),
+        courseId: String(row.course_id),
+        courseName: String(row.course_title || 'AEC Student'),
+        batchId: row.batch_id ? String(row.batch_id) : '',
+        batchName: String(row.batch_name || 'ব্যাচ নির্ধারিত নয়'),
+        admissionDate: String(row.enrolled_at || ''),
+        status: String(row.status),
+      })),
+    });
+  } catch {
+    res.status(500).json({ error: 'Student ID Card লোড করা যায়নি।' });
+  }
+});
+
 // Server-side checkout quote preview
 learningRouter.post('/checkout/quote', async (req, res) => {
   try {
