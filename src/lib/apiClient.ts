@@ -738,6 +738,12 @@ export const apiClient = {
       body: JSON.stringify(course),
     }).then((r) => r.course),
 
+  updateStoreInventory: (courseId: string, payload: { action: 'stock_in' | 'stock_out' | 'set'; quantity: number; note?: string }) =>
+    request<{ courseId: string; stockQuantity: number; lowStock: boolean }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/inventory`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
   deleteAdminCourse: (courseId: string, permanent = false) =>
     request<{ id: string; permanent: boolean }>(
       `/api/admin/courses/${encodeURIComponent(courseId)}${permanent ? '?permanent=true' : ''}`,
