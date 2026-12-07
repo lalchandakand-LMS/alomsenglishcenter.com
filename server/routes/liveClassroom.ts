@@ -120,6 +120,11 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
         'INSERT INTO live_classroom_members (uid, live_class_id, user_id, display_name, role, joined_at, last_seen_at, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
         [`lcm-${crypto.randomUUID()}`, req.params.classId, uid, req.user!.displayName, req.user!.role, now, now]
       );
+      // Notify already-connected participants so their clients can establish a peer connection.
+      await db.run(
+        'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+        [`lcs-${crypto.randomUUID()}`, req.params.classId, uid, 'peer-joined', JSON.stringify({ userId: uid, displayName: req.user!.displayName, role: req.user!.role }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
+      );
     }
     const peers = await db.all<{ user_id: string; display_name: string; role: string }>(
       'SELECT user_id, display_name, role FROM live_classroom_members WHERE live_class_id = ? AND user_id <> ? AND left_at IS NULL ORDER BY joined_at ASC',
@@ -235,9 +240,14 @@ liveClassroomRouter.post('/:classId/leave', requireAuth, async (req: Authenticat
       return;
     }
     const now = new Date().toISOString();
-    await getDb().run(
+    const db = getDb();
+    await db.run(
       'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
       [now, now, req.params.classId, req.user!.uid]
+    );
+    await db.run(
+      'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+      [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'peer-left', JSON.stringify({ userId: req.user!.uid }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
     );
     res.json({ left: true });
   } catch (err) {
