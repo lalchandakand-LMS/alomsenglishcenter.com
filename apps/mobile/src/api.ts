@@ -154,6 +154,7 @@ export type AppHomeSettings = {
   announcementActive?: boolean;
   announcementTextBn?: string;
   announcementCtaBn?: string;
+  admissionBanner?: { badgeBn?: string; headlineBn?: string; subBn?: string; ctaBn?: string; imageUrl?: string };
   heroSliders?: Array<{ id: string; titleBn?: string; subtitleBn?: string; imageUrl?: string; mobileImageUrl?: string; active?: boolean; order?: number; ctaBn?: string }>;
   teachers?: Array<{ id: string; name?: string; nameBn?: string; titleBn?: string; imageUrl?: string; active?: boolean }>;
   admissionBanner?: { badgeBn?: string; headlineBn?: string; subBn?: string; ctaBn?: string; imageUrl?: string };
