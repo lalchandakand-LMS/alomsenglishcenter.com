@@ -14,7 +14,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Bottom navigation for Home, Courses, Live Classes and Profile; profile shows the authenticated student account details.
 - Live-class and profile screens reuse the current bootstrap/authenticated user payload; no new LMS endpoints or parallel profile store were added.
 - Free lesson previews remain accessible when course exam listing is unavailable because the student is not enrolled; course exam access continues to follow the server's enrollment rules.
-- Live-class cards use the meeting link supplied by the existing LMS API and open it through the device's supported app/browser.
+- Live-class cards currently use the meeting link supplied by the existing LMS API and open it through the device's supported app/browser. This is not yet an in-app classroom.
 - Homepage logo, slider artwork, teacher image/profile and announcement content are read from the existing website CMS settings; the app does not create a duplicate settings store.
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
 - Lesson detail with existing video links and lecture notes; YouTube or other video URLs open through the device's supported app/browser.
@@ -22,13 +22,25 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Lesson quizzes submitted to `POST /api/learning/quiz-score`; answers are graded by the server, and successful completion updates enrollment progress.
 - Course checkout reuses `POST /api/checkout/quote` and authenticated `POST /api/checkout/submit`; prices and coupon discounts are calculated by the server, enabled payment methods and instructions come from existing Admin settings, free enrollment is activated immediately, and paid enrollment remains pending Admin verification.
 - Logout calls the existing session-revocation endpoint before clearing the local token.
-- Video playback is handed off to the installed video app/browser in this increment; an embedded native player is a separate follow-up.
 - Registration and email verification reuse the existing website backend; no parallel registration or verification service is introduced.
+
+## Live Classroom direction
+
+AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
+
+The mobile workspace now includes the native WebRTC dependency and Expo config plugin as build prerequisites. This commit does not yet implement classroom signaling, room authorization, media publishing/subscribing, chat, attendance automation or the teacher/admin classroom screens. Do not advertise the classroom as operational until those pieces are implemented and tested on physical devices.
+
+### Hosting modes
+
+- **Current cPanel mode:** signaling and classroom authorization are designed to run through the existing HTTPS Express API and database. Direct peer-to-peer WebRTC media may work for small classes, but connectivity depends on NAT/firewall conditions and available ICE/TURN relay infrastructure. cPanel itself must not be assumed to provide TURN or an SFU. Class size and reliability must be load-tested before launch.
+- **Institution self-hosted mode (future):** Admin configuration can later point the classroom to an institution-managed media server (for example, a self-hosted SFU/TURN deployment). The app should use short-lived, server-issued room credentials and must never store media-server secrets in the mobile app or public CMS settings. This mode requires a separately provisioned server with the necessary network ports; it is not included or active in the current cPanel deployment.
+
+No Zoom, Google Meet, Jitsi app, or hosted video SaaS is required by the intended AEC classroom design. WebRTC is the underlying open standard and the React Native package is a native client library, not a meeting provider.
 
 ## Requirements
 
-- Node.js 20.11+
-- Android Studio / Android SDK for a local emulator, or Expo Go for early UI checks.
+- Node.js 20.19+ for the Expo SDK 54 toolchain.
+- Android Studio / Android SDK for a local emulator, or an EAS development build for native WebRTC testing.
 - An Expo account and EAS CLI for signed preview/production builds.
 
 ## Run
@@ -41,6 +53,17 @@ npm start
 ```
 
 Set `EXPO_PUBLIC_API_BASE_URL` before starting if testing against a non-production API. Default API origin is `https://alomsenglishcenter.com`.
+
+## Native development build
+
+React Native WebRTC includes native code and is not available in Expo Go. After installing dependencies, create a custom development build:
+
+```bash
+npx expo prebuild
+npx eas-cli build --platform android --profile development
+```
+
+Use the resulting development client for camera/microphone and classroom testing. Rebuild the native app whenever native dependencies or Expo plugins change.
 
 ## Build
 
@@ -55,5 +78,7 @@ A production build and Play Store submission are intentionally not configured as
 - Never commit production API keys, passwords, signing credentials, or service-account files.
 - SecureStore is used for the bearer token.
 - API calls omit browser cookies and send the bearer token explicitly.
-- The API server must remain responsible for role, enrollment, and lesson-preview authorization.
+- The API server must remain responsible for role, enrollment, batch, room and teacher-ownership authorization.
+- Room credentials must be short-lived and issued only after server-side authorization.
+- Do not expose TURN credentials, SFU API secrets, or institution server credentials in the mobile app or public CMS settings.
 - The mobile client must not call `POST /api/attendance/online`; the current server handler intentionally rejects learner attendance writes.
