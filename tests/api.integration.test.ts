@@ -1508,3 +1508,82 @@ test('Session revocation invalidates copied tokens on logout and password change
   assert.equal(login.status, 200);
   assert.equal((await apiJson('/api/auth/me', { token: login.data.token })).status, 200);
 });
+
+
+
+test('11. Teacher verification submission is role-gated and Admin review is PIN-protected and audited', async () => {
+  const registration = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Verification Teacher', email: 'verification.teacher@example.com', password: 'VerifyTeacher!2026' },
+  });
+  assert.equal(registration.status, 201);
+  await apiJson(`/api/admin/users/${registration.data.user.uid}/role`, {
+    method: 'PATCH',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: { role: 'teacher', active: true },
+  });
+  const login = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'verification.teacher@example.com', password: 'VerifyTeacher!2026' },
+  });
+  const teacherToken = login.data.token;
+
+  const nonTeacher = await apiJson('/api/teacher/verification', {
+    method: 'POST', token: studentToken, body: { documentUrl: 'https://private.example/id-card' },
+  });
+  assert.equal(nonTeacher.status, 403);
+
+  const invalidLink = await apiJson('/api/teacher/verification', {
+    method: 'POST', token: teacherToken, body: { documentUrl: 'http://private.example/id-card' },
+  });
+  assert.equal(invalidLink.status, 400);
+
+  const submitted = await apiJson<{ status: string; documentUrl: string }>('/api/teacher/verification', {
+    method: 'POST', token: teacherToken, body: { documentUrl: 'https://private.example/teacher-certificate' },
+  });
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.data.status, 'pending');
+
+  const noPin = await apiJson('/api/admin/users/' + registration.data.user.uid + '/verification', {
+    method: 'PATCH', token: adminToken, body: { status: 'approved' },
+  });
+  assert.equal(noPin.status, 403);
+
+  const rejectWithoutReason = await apiJson('/api/admin/users/' + registration.data.user.uid + '/verification', {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'rejected' },
+  });
+  assert.equal(rejectWithoutReason.status, 400);
+
+  const approved = await apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+    '/api/admin/users/' + registration.data.user.uid + '/verification',
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+  );
+  assert.equal(approved.status, 200);
+  assert.equal(approved.data.user.teacherVerificationStatus, 'approved');
+  assert.equal(approved.data.user.teacherVerifiedBy, 'owner@alomsenglishcenter.com');
+
+  const teacherRow = await db.get<{ teacher_verification_status: string; teacher_document_url: string }>(
+    'SELECT teacher_verification_status, teacher_document_url FROM users WHERE uid = ?',
+    [registration.data.user.uid],
+  );
+  assert.equal(teacherRow?.teacher_verification_status, 'approved');
+  assert.equal(teacherRow?.teacher_document_url, 'https://private.example/teacher-certificate');
+
+  const resubmitted = await apiJson('/api/teacher/verification', {
+    method: 'POST', token: teacherToken, body: { documentUrl: 'https://private.example/updated-certificate' },
+  });
+  assert.equal(resubmitted.status, 200);
+  const rejected = await apiJson<{ user: { teacherVerificationStatus: string; teacherVerificationNote: string } }>(
+    '/api/admin/users/' + registration.data.user.uid + '/verification',
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'rejected', note: 'Please upload a clearer certificate.' } },
+  );
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.data.user.teacherVerificationStatus, 'rejected');
+  assert.equal(rejected.data.user.teacherVerificationNote, 'Please upload a clearer certificate.');
+
+  const auditCount = await db.get<{ total: number }>(
+    "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')",
+  );
+  assert.ok(Number(auditCount?.total) >= 4);
+});
