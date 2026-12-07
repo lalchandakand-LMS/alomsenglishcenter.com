@@ -146,8 +146,23 @@ export async function signOut(token: string) {
   }
 }
 
+export type AppHomeSettings = {
+  brandName?: string;
+  logoUrl?: string;
+  heroHeadlineBn?: string;
+  heroSubheadlineBn?: string;
+  announcementActive?: boolean;
+  announcementTextBn?: string;
+  announcementCtaBn?: string;
+  heroSliders?: Array<{ id: string; titleBn?: string; subtitleBn?: string; imageUrl?: string; mobileImageUrl?: string; active?: boolean; order?: number; ctaBn?: string }>;
+  teachers?: Array<{ id: string; name?: string; nameBn?: string; titleBn?: string; imageUrl?: string; active?: boolean }>;
+  admissionBanner?: { badgeBn?: string; headlineBn?: string; subBn?: string; ctaBn?: string; imageUrl?: string };
+};
+
+export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; durationMinutes: number; meetingLink: string; active: boolean };
+
 export async function getCatalog(token: string) {
-  return request<{ courses: Course[]; liveClasses: unknown[]; courseBatches: unknown[] }>(
+  return request<{ settings?: AppHomeSettings; courses: Course[]; liveClasses: AppLiveClass[]; courseBatches: unknown[] }>(
     '/bootstrap',
     {},
     token,
