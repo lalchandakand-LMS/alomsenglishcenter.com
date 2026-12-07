@@ -370,6 +370,13 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
     }
 
+    // Session revocation is an additive compatibility repair for fresh and legacy cPanel databases.
+    if (!(await hasColumn(db, 'users', 'session_version'))) {
+      await db.exec(db.client === 'mysql'
+        ? 'ALTER TABLE users ADD COLUMN session_version INT UNSIGNED NOT NULL DEFAULT 0'
+        : 'ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
+    }
+
     // Restore only missing verified channel-course rows before content migrations run.
     // Existing course records and Admin edits are never overwritten by this compatibility repair.
     const catalogNow = new Date().toISOString();
