@@ -6,6 +6,7 @@ import {
   TeacherPortalOverview,
   createManagedLiveClass,
   updateManagedLiveClass,
+  toggleManagedLiveClass,
   getTeacherPortalOverview,
   startAecClassroom,
 } from './api';
@@ -123,6 +124,19 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
     }
   };
 
+  const toggleClass = async (liveClass: AppLiveClass) => {
+    setSaving(true);
+    setError('');
+    try {
+      await toggleManagedLiveClass(token, liveClass.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ক্লাসের status পরিবর্তন করা যায়নি।');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const enterClass = async (liveClass: AppLiveClass) => {
     setError('');
     try {
@@ -215,6 +229,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900', flex: 1 }}>{liveClass.title}</Text>
                   <Pressable onPress={() => { setEditingClassId(liveClass.id); setEditingClassTitle(liveClass.title); }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
+                  <Pressable onPress={() => void toggleClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: liveClass.active ? '#7f1d1d' : '#14532d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{liveClass.active ? 'Deactivate' : 'Activate'}</Text></Pressable>
                 </View>
               )}
               <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
