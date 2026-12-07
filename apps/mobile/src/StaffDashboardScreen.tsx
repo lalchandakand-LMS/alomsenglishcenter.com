@@ -27,6 +27,8 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
   const [durationInput, setDurationInput] = useState('60');
   const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [editingClassTitle, setEditingClassTitle] = useState('');
+  const [editingScheduledAt, setEditingScheduledAt] = useState('');
+  const [editingDuration, setEditingDuration] = useState('60');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -110,12 +112,24 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
       setError('ক্লাসের নাম লিখুন।');
       return;
     }
+    const scheduledDate = new Date(editingScheduledAt);
+    const durationMinutes = Number(editingDuration);
+    if (!editingScheduledAt || Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() <= Date.now()) {
+      setError('ক্লাসের শুরুর সময় ভবিষ্যতের একটি বৈধ তারিখ ও সময় দিন।');
+      return;
+    }
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+      setError('ক্লাসের সময় ১৫ থেকে ২৪০ মিনিটের মধ্যে দিন।');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
-      await updateManagedLiveClass(token, liveClass.id, { title });
+      await updateManagedLiveClass(token, liveClass.id, { title, scheduledAtLabel: scheduledDate.toLocaleString(), scheduledIso: scheduledDate.toISOString(), durationMinutes });
       setEditingClassId(null);
       setEditingClassTitle('');
+      setEditingScheduledAt('');
+      setEditingDuration('60');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ক্লাসের তথ্য আপডেট করা যায়নি।');
@@ -220,15 +234,26 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
               {editingClassId === liveClass.id ? (
                 <View style={{ gap: 8 }}>
                   <TextInput value={editingClassTitle} onChangeText={setEditingClassTitle} placeholder="ক্লাসের নতুন নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#ff9a3d', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
+                  <Text style={{ color: '#c8d4e4', fontSize: 10, fontWeight: '800' }}>নতুন তারিখ ও সময় (ফোনের স্থানীয় সময়)</Text>
+                  <TextInput value={editingScheduledAt} onChangeText={setEditingScheduledAt} placeholder="YYYY-MM-DDTHH:mm" placeholderTextColor="#8792a5" autoCapitalize="none" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
+                  <Text style={{ color: '#c8d4e4', fontSize: 10, fontWeight: '800' }}>ক্লাসের দৈর্ঘ্য (১৫–২৪০ মিনিট)</Text>
+                  <TextInput value={editingDuration} onChangeText={setEditingDuration} keyboardType="number-pad" maxLength={3} placeholder="60" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: '#c45a12', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'Save title'}</Text></Pressable>
-                    <Pressable onPress={() => { setEditingClassId(null); setEditingClassTitle(''); }} style={{ backgroundColor: '#34445b', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
+                    <Pressable onPress={() => { setEditingClassId(null); setEditingClassTitle(''); setEditingScheduledAt(''); setEditingDuration('60'); }} style={{ backgroundColor: '#34445b', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
                   </View>
                 </View>
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900', flex: 1 }}>{liveClass.title}</Text>
-                  <Pressable onPress={() => { setEditingClassId(liveClass.id); setEditingClassTitle(liveClass.title); }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
+                  <Pressable onPress={() => {
+                    const currentDate = new Date(liveClass.scheduledIso);
+                    const pad = (value: number) => String(value).padStart(2, '0');
+                    setEditingClassId(liveClass.id);
+                    setEditingClassTitle(liveClass.title);
+                    setEditingScheduledAt(Number.isNaN(currentDate.getTime()) ? '' : `${currentDate.getFullYear()}-${pad(currentDate.getMonth() + 1)}-${pad(currentDate.getDate())}T${pad(currentDate.getHours())}:${pad(currentDate.getMinutes())}`);
+                    setEditingDuration(String(liveClass.durationMinutes || 60));
+                  } style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
                   <Pressable onPress={() => void toggleClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: liveClass.active ? '#7f1d1d' : '#14532d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{liveClass.active ? 'Deactivate' : 'Activate'}</Text></Pressable>
                 </View>
               )}
