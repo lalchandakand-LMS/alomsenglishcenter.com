@@ -600,10 +600,10 @@ export function AdminWebsiteCmsTab({
       </div>
 
       {cmsTab === 'loading_screen' && (
-        <section className={\`rounded-2xl p-4 sm:p-6 space-y-5 \${panelCls}\`} data-testid="admin-loading-screen-settings">
+        <section className={`rounded-2xl p-4 sm:p-6 space-y-5 ${panelCls}`} data-testid="admin-loading-screen-settings">
           <div>
             <h2 className="text-lg font-extrabold">Branded Loading Screen</h2>
-            <p className={\`mt-1 text-xs \${mutedText}\`}>Control the shared loading animation used during app startup and API requests across the website and dashboards.</p>
+            <p className={`mt-1 text-xs ${mutedText}`}>Control the shared loading animation used during app startup and API requests across the website and dashboards.</p>
           </div>
           <label className="flex items-center gap-3 text-sm font-bold">
             <input type="checkbox" checked={loadingConfig.enabled} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, enabled: e.target.checked } }))} className="h-4 w-4 accent-emerald-500" />
@@ -614,24 +614,24 @@ export function AdminWebsiteCmsTab({
               <ImagePickerField label="Animated Loading Logo" value={loadingConfig.logoUrl} onChange={(logoUrl) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, logoUrl } }))} isDark={isDark} compactIconMode folder="branding" />
               <label className="block space-y-1.5 text-xs font-semibold">
                 <span>Animation style</span>
-                <select value={loadingConfig.animation} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, animation: e.target.value as 'orbit' | 'pulse' | 'ring' } }))} className={\`w-full h-10 rounded-lg border px-3 \${inputCls}\`}>
+                <select value={loadingConfig.animation} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, animation: e.target.value as 'orbit' | 'pulse' | 'ring' } }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}>
                   <option value="orbit">Orbit — rotating light ring</option>
                   <option value="pulse">Pulse — breathing logo</option>
                   <option value="ring">Rotating Ring — dual ring</option>
                 </select>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block space-y-1.5 text-xs font-semibold"><span>বাংলা Loading Text</span><input value={loadingConfig.textBn} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, textBn: e.target.value } }))} className={\`w-full h-10 rounded-lg border px-3 \${inputCls}\`} /></label>
-                <label className="block space-y-1.5 text-xs font-semibold"><span>English Loading Text</span><input value={loadingConfig.textEn} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, textEn: e.target.value } }))} className={\`w-full h-10 rounded-lg border px-3 \${inputCls}\`} /></label>
+                <label className="block space-y-1.5 text-xs font-semibold"><span>বাংলা Loading Text</span><input value={loadingConfig.textBn} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, textBn: e.target.value } }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
+                <label className="block space-y-1.5 text-xs font-semibold"><span>English Loading Text</span><input value={loadingConfig.textEn} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, textEn: e.target.value } }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block space-y-1.5 text-xs font-semibold"><span>Background color</span><div className={\`flex items-center gap-2 rounded-lg border p-2 \${subPanelCls}\`}><input type="color" value={loadingConfig.backgroundColor} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, backgroundColor: e.target.value } }))} className="w-10 h-9 bg-transparent" /><span className="font-mono">{loadingConfig.backgroundColor}</span></div></label>
+                <label className="block space-y-1.5 text-xs font-semibold"><span>Background color</span><div className={`flex items-center gap-2 rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={loadingConfig.backgroundColor} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, backgroundColor: e.target.value } }))} className="w-10 h-9 bg-transparent" /><span className="font-mono">{loadingConfig.backgroundColor}</span></div></label>
                 <label className="block space-y-1.5 text-xs font-semibold"><span>Animation speed: {loadingConfig.speedMs} ms</span><input type="range" min="600" max="3000" step="100" value={loadingConfig.speedMs} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, speedMs: Number(e.target.value) } }))} className="w-full accent-emerald-500" /></label>
               </div>
               <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Loading Screen Settings'}</button>
             </div>
             <div className="min-h-64 rounded-2xl border border-white/10 flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ backgroundColor: loadingConfig.backgroundColor }}>
-              <div className={\`aec-loader-preview aec-loader-\${loadingConfig.animation}\`} style={{ '--aec-loader-speed': \`\${loadingConfig.speedMs}ms\` } as React.CSSProperties}>
+              <div className={`aec-loader-preview aec-loader-${loadingConfig.animation}`} style={{ '--aec-loader-speed': `${loadingConfig.speedMs}ms` } as React.CSSProperties}>
                 <img src={loadingConfig.logoUrl || '/aec-logo.png'} alt="AEC loading logo preview" />
                 <span />
               </div>
@@ -639,7 +639,7 @@ export function AdminWebsiteCmsTab({
               <span className="text-[10px] uppercase tracking-[.25em] text-white/45">Live Preview · AEC</span>
             </div>
           </div>
-          <p className={\`text-[11px] \${mutedText}\`}>The loader is delayed briefly to avoid flicker on fast requests. Reduced-motion preferences are respected.</p>
+          <p className={`text-[11px] ${mutedText}`}>The loader is delayed briefly to avoid flicker on fast requests. Reduced-motion preferences are respected.</p>
         </section>
       )}
 
