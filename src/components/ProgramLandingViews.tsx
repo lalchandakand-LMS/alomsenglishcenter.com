@@ -606,7 +606,7 @@ export function ProgramLandingViews({
   lang,
 }: ProgramLandingProps) {
   const [selectedGrade, setSelectedGrade] = useState('Class 8');
-  const [selectedBatchKey, setSelectedBatchId] = useState('All');
+  const [selectedBatchKey, setSelectedBatchKey] = useState('All');
   const [selectedMonthKey, setSelectedMonthKey] = useState('All');
   const [hscGroup, setHscGroup] = useState<'All' | 'Science' | 'Business Studies' | 'Humanities'>('All');
   const [englishMode, setEnglishMode] = useState<'Online' | 'Offline'>('Online');
@@ -628,7 +628,7 @@ export function ProgramLandingViews({
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    setSelectedBatchId('All');
+    setSelectedBatchKey('All');
     setSelectedMonthKey('All');
   }, [view]);
 
@@ -898,7 +898,7 @@ export function ProgramLandingViews({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }}
+                onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }}
                 aria-pressed={selectedBatchKey === 'All'}
                 className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === 'All' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
               >
@@ -908,7 +908,7 @@ export function ProgramLandingViews({
                 <button
                   key={batch.key}
                   type="button"
-                  onClick={() => { setSelectedBatchId(batch.id); setSelectedMonthKey('All'); }}
+                  onClick={() => { setSelectedBatchKey(batch.key); setSelectedMonthKey('All'); }}
                   aria-pressed={selectedBatchKey === batch.key}
                   className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${selectedBatchKey === batch.key ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
                 >
@@ -932,7 +932,7 @@ export function ProgramLandingViews({
               {(selectedBatchKey !== 'All' || selectedMonthKey !== 'All') && (
                 <button
                   type="button"
-                  onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }}
+                  onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }}
                   className="rounded-lg px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
                 >
                   {lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}
