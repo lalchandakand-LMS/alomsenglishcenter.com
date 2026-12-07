@@ -45,10 +45,10 @@ function safeImage(src: string | undefined, cdnBaseUrl?: string): string {
 export function CategoryLandingView({ categorySlug, courses, courseBatches, enrollments, settings, onBack, onOpenCourse, onNavigateCategory, lang }: CategoryLandingViewProps) {
   const [query, setQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<(typeof LEVELS)[number]>('All');
-  const [selectedBatchKey, setSelectedBatchId] = useState('All');
+  const [selectedBatchKey, setSelectedBatchKey] = useState('All');
   const [selectedMonthKey, setSelectedMonthKey] = useState('All');
   useEffect(() => {
-    setSelectedBatchId('All');
+    setSelectedBatchKey('All');
     setSelectedMonthKey('All');
   }, [categorySlug]);
   const categories = (settings.categories || SEED_SITE_SETTINGS.categories || []).filter((item) => item.active).sort((a, b) => a.order - b.order);
@@ -191,8 +191,8 @@ export function CategoryLandingView({ categorySlug, courses, courseBatches, enro
           <div className="flex flex-wrap items-center gap-2">{LEVELS.map((level) => <button key={level} type="button" onClick={() => setSelectedLevel(level)} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedLevel === level ? 'bg-[#111827] text-white shadow-md' : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700')}>{level === 'All' ? (lang === 'bn' ? 'সব লেভেল' : 'All Levels') : level === 'Beginner' ? (lang === 'bn' ? 'বেসিক' : 'Beginner') : level === 'Intermediate' ? (lang === 'bn' ? 'মধ্যম' : 'Intermediate') : level === 'Advanced' ? (lang === 'bn' ? 'অ্যাডভান্সড' : 'Advanced') : (lang === 'bn' ? 'সকল লেভেল' : 'All Levels')}</button>)}<span className="ml-auto text-xs font-bold text-slate-500">{visibleCourses.length} {lang === 'bn' ? 'টি কোর্স' : 'courses'}</span></div>
           {categoryBatches.length > 0 && <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.035] p-4" data-testid="category-batch-month-filters">
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }} aria-pressed={selectedBatchKey === 'All'} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedBatchKey === 'All' ? 'bg-emerald-600 text-white' : 'border border-white/20 bg-white/5 text-slate-200 hover:bg-white/10')}>{lang === 'bn' ? 'সব ব্যাচ' : 'All Batches'}</button>
-              {categoryBatchGroups.map((batch) => <button key={batch.key} type="button" onClick={() => { setSelectedBatchId(batch.id); setSelectedMonthKey('All'); }} aria-pressed={selectedBatchKey === batch.key} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedBatchKey === batch.key ? 'bg-emerald-600 text-white' : 'border border-white/20 bg-white/5 text-slate-200 hover:bg-white/10')}>{batch.label}</button>)}
+              <button type="button" onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }} aria-pressed={selectedBatchKey === 'All'} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedBatchKey === 'All' ? 'bg-emerald-600 text-white' : 'border border-white/20 bg-white/5 text-slate-200 hover:bg-white/10')}>{lang === 'bn' ? 'সব ব্যাচ' : 'All Batches'}</button>
+              {categoryBatchGroups.map((batch) => <button key={batch.key} type="button" onClick={() => { setSelectedBatchKey(batch.key); setSelectedMonthKey('All'); }} aria-pressed={selectedBatchKey === batch.key} className={'rounded-full px-4 py-2 text-xs font-extrabold transition ' + (selectedBatchKey === batch.key ? 'bg-emerald-600 text-white' : 'border border-white/20 bg-white/5 text-slate-200 hover:bg-white/10')}>{batch.label}</button>)}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="category-month-filter" className="text-xs font-semibold text-slate-300">{lang === 'bn' ? 'মাস অনুযায়ী কোর্স' : 'Courses by month'}</label>
@@ -200,7 +200,7 @@ export function CategoryLandingView({ categorySlug, courses, courseBatches, enro
                 <option value="All">{lang === 'bn' ? 'সব মাস' : 'All months'}</option>
                 {categoryMonthOptions.map((key) => <option key={key} value={key}>{monthLabelFor(key)}</option>)}
               </select>
-              {(selectedBatchKey !== 'All' || selectedMonthKey !== 'All') && <button type="button" onClick={() => { setSelectedBatchId('All'); setSelectedMonthKey('All'); }} className="rounded-lg px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-white/10">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button>}
+              {(selectedBatchKey !== 'All' || selectedMonthKey !== 'All') && <button type="button" onClick={() => { setSelectedBatchKey('All'); setSelectedMonthKey('All'); }} className="rounded-lg px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-white/10">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button>}
             </div>
           </div>}
           <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3 shadow-sm sm:p-5">
