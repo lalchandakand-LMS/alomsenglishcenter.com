@@ -466,7 +466,7 @@ export default function App() {
             </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
             <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\\n'}আজ থেকেই।</>}</Text>
-            <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার Student Account দিয়ে শেখা শুরু করুন।'}</Text>
+            <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার AEC অ্যাকাউন্ট দিয়ে প্রবেশ করুন অথবা নতুন শিক্ষার্থী অ্যাকাউন্ট খুলুন।'}</Text>
             <View style={styles.form}>
               {authMode === 'register' && <>
                 <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#82939b" value={fullName} onChangeText={setFullName} style={styles.input} />
