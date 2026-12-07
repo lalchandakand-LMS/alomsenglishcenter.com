@@ -1610,7 +1610,8 @@ function AdminOperationsPanels({
                 onChange={(e) => setCourseForm({ ...courseForm, originalPriceBdt: Number(e.target.value) })}
                 className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
-              {tab === 'store' && (
+            </div>
+            {tab === 'store' && (
               <>
                 <div>
                   <label className="block font-semibold mb-1">Opening Stock Quantity</label>
@@ -1627,7 +1628,6 @@ function AdminOperationsPanels({
                 </div>
               </>
             )}
-          </div>
           </div>
 
           {tab !== 'store' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -1713,7 +1713,8 @@ function AdminOperationsPanels({
                   {tab === 'store' && (
                     <>
                       <button type="button" onClick={async () => { try { const result = await apiClient.getStoreInventoryHistory(c.id); const summary = result.movements.length ? result.movements.map((m) => `${new Date(m.createdAt).toLocaleString()} · ${m.action} ${m.quantity} · ${m.before} → ${m.after} · ${m.actorEmail}${m.note ? ` · ${m.note}` : ''}`).join('\\n') : 'No stock movements recorded yet.'; window.alert(`Inventory history — ${c.title}\\nCurrent stock: ${result.stockQuantity ?? 'Not initialized'}\\n\\n${summary}`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to load inventory history.'); } }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer">History</button>
-                      <button type="button" onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
+                      {c.stockQuantity === null || c.stockQuantity === undefined ? <button type="button" onClick={async () => { const raw = window.prompt('Enter verified opening stock quantity (0 or more).'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 0) { onNotify('Enter a whole number zero or greater.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'set', quantity, note: 'Verified opening stock count' }); onNotify('Opening stock set.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to set opening stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer">Set Opening Stock</button> : null}
+                      <button type="button" disabled={c.stockQuantity === null || c.stockQuantity === undefined} onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
                       <button type="button" disabled={!Number.isFinite(c.stockQuantity) || c.stockQuantity === null || c.stockQuantity === undefined || c.stockQuantity < 1} onClick={async () => { const raw = window.prompt(`How many units should be removed? Available: ${c.stockQuantity ?? 0}`); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (c.stockQuantity ?? 0)) { onNotify('Enter a valid quantity within available stock.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_out', quantity, note: 'Admin stock adjustment' }); onNotify('Stock Out recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to remove stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer disabled:opacity-40">Stock Out</button>
                     </>
                   )}
