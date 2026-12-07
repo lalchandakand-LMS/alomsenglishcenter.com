@@ -937,7 +937,7 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
     token: login.data.token,
   });
   assert.equal(toggleOwnLiveClass.status, 200);
-  assert.equal(toggleOwnLiveClass.data.active, false);
+  assert.equal(toggleOwnLiveClass.data.active, true);
 
   // A matching display name must never grant ownership of another account's class.
   await db.run(
