@@ -74,6 +74,9 @@ export interface Course {
   branchId?: string;
   priceBdt: number;
   originalPriceBdt?: number;
+  /** Physical Store stock; null/undefined means opening stock has not been entered. */
+  stockQuantity?: number | null;
+  lowStockThreshold?: number;
   durationLabel?: string;
   thumbnailUrl?: string;
   rating?: number;
