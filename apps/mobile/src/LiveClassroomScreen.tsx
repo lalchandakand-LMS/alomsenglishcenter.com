@@ -12,6 +12,7 @@ import {
   ClassroomPeer,
   joinAecClassroom,
   leaveAecClassroom,
+  endAecClassroom,
   pollAecClassroomSignals,
   sendAecClassroomSignal,
 } from './api';
@@ -20,6 +21,7 @@ type Props = {
   token: string;
   liveClass: AppLiveClass;
   onClose: () => void;
+  canEnd?: boolean;
 };
 
 type RemoteTile = { userId: string; displayName: string; streamURL: string };
@@ -29,7 +31,7 @@ const ICE_CONFIGURATION = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
-export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
+export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false }: Props) {
   const [localStreamURL, setLocalStreamURL] = useState('');
   const [remoteTiles, setRemoteTiles] = useState<RemoteTile[]>([]);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
@@ -296,6 +298,25 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
 
   const leaveRoom = () => onClose();
 
+  const endRoom = async () => {
+    try {
+      await endAecClassroom(token, liveClass.id);
+      setClassEnded(true);
+      setRoomState('ক্লাস শেষ হয়েছে');
+      localStreamRef.current?.getTracks?.().forEach((track: any) => track.stop());
+      localStreamRef.current = null;
+      setLocalStreamURL('');
+      const activePeers = Array.from(peersRef.current.values());
+      peersRef.current.clear();
+      activePeers.forEach((pc) => pc.close());
+      remoteStreamsRef.current.clear();
+      setRemoteTiles([]);
+      setError('আপনি লাইভ ক্লাসটি শেষ করেছেন।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ক্লাস শেষ করা যায়নি।');
+    }
+  };
+
   return (
     <View style={styles.root}>
       <View style={styles.header}>
@@ -304,7 +325,10 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
           <Text numberOfLines={1} style={styles.title}>{liveClass.title}</Text>
           <Text style={styles.state}>{roomState}</Text>
         </View>
-        <Pressable onPress={() => void leaveRoom()} style={styles.leaveButton}><Text style={styles.leaveText}>{classEnded ? 'ফিরে যান' : 'Leave'}</Text></Pressable>
+        <View style={styles.headerActions}>
+          {canEnd && !classEnded && <Pressable onPress={() => void endRoom()} style={styles.endButton}><Text style={styles.leaveText}>ক্লাস শেষ</Text></Pressable>}
+          <Pressable onPress={() => void leaveRoom()} style={styles.leaveButton}><Text style={styles.leaveText}>{classEnded ? 'ফিরে যান' : 'Leave'}</Text></Pressable>
+        </View>
       </View>
 
       {connecting ? <View style={styles.loading}><ActivityIndicator size="large" color="#ff7900" /><Text style={styles.state}>ক্যামেরা ও মাইক্রোফোন প্রস্তুত হচ্ছে…</Text></View> : (
@@ -354,6 +378,8 @@ const styles = StyleSheet.create({
   brand: { color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   title: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 4 },
   state: { color: '#b7c5d8', fontSize: 11, marginTop: 4 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  endButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: '#e66d0b' },
   leaveButton: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a82b2b' },
   leaveText: { color: '#fff', fontWeight: '900', fontSize: 12 },
   content: { padding: 14, paddingBottom: 30, gap: 14 },
