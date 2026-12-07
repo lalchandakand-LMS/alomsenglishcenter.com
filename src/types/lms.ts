@@ -181,6 +181,9 @@ export interface LiveClass {
   seatsBooked: number;
   meetingLink: string;
   active: boolean;
+  courseId?: string;
+  batchId?: string;
+  classMode?: 'external' | 'p2p';
   trashed?: boolean;
 }
 
