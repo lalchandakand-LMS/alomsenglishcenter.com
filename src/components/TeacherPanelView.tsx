@@ -238,6 +238,18 @@ function TeacherTabContent({
       .catch(() => {});
   }, [selectedCourseId]);
 
+  useEffect(() => {
+    if (!liveForm.courseId && courses[0]) setLiveForm((current) => ({ ...current, courseId: courses[0].id }));
+  }, [courses, liveForm.courseId]);
+
+  useEffect(() => {
+    if (liveForm.batchId && !batches.some((batch) => batch.id === liveForm.batchId && batch.courseId === liveForm.courseId && batch.active)) {
+      setLiveForm((current) => ({ ...current, batchId: '' }));
+    }
+  }, [batches, liveForm.batchId, liveForm.courseId]);
+
+
+
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
@@ -471,6 +483,10 @@ function TeacherTabContent({
       a.studentEmail.toLowerCase().includes(q) ||
       a.courseTitle.toLowerCase().includes(q)
   );
+
+  if (activeLiveRoom) {
+    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={() => { setActiveLiveRoom(null); void onReload(); }} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -986,13 +1002,45 @@ function TeacherTabContent({
               onChange={(e) => setLiveForm({ ...liveForm, title: e.target.value })}
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             />
-            <input
-              required
-              placeholder="Meeting Link (Zoom / Meet URL) *"
-              value={liveForm.meetingLink}
-              onChange={(e) => setLiveForm({ ...liveForm, meetingLink: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-            />
+            <select
+              value={liveForm.classMode}
+              onChange={(e) => setLiveForm({ ...liveForm, classMode: e.target.value as 'external' | 'p2p', meetingLink: '' })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            >
+              <option value="p2p">AEC In-App Classroom (No external meeting app)</option>
+              <option value="external">External meeting link</option>
+            </select>
+            {liveForm.classMode === 'p2p' ? (
+              <>
+                <select
+                  required
+                  value={liveForm.courseId}
+                  onChange={(e) => setLiveForm({ ...liveForm, courseId: e.target.value, batchId: '' })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="">Select assigned course</option>
+                  {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                </select>
+                <select
+                  required
+                  value={liveForm.batchId}
+                  onChange={(e) => setLiveForm({ ...liveForm, batchId: e.target.value })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="">Select active batch</option>
+                  {batches.filter((batch) => batch.courseId === liveForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                </select>
+                {!batches.some((batch) => batch.courseId === liveForm.courseId && batch.active) && <p className="text-[11px] text-amber-400">Create an active batch for this course before scheduling its AEC classroom.</p>}
+              </>
+            ) : (
+              <input
+                required
+                placeholder="Meeting Link (external URL) *"
+                value={liveForm.meetingLink}
+                onChange={(e) => setLiveForm({ ...liveForm, meetingLink: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            )}
             <div className="grid grid-cols-2 gap-2">
               <input
                 placeholder="Track"
@@ -1020,21 +1068,41 @@ function TeacherTabContent({
                   <p className="font-bold">{lc.title}</p>
                   <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setErrMsg(null);
-                    try {
-                      await apiClient.toggleLiveClass(lc.id);
-                      await onReload();
-                    } catch (err) {
-                      setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
-                >
-                  {lc.active ? 'Active' : 'Paused'}
-                </button>
+                <div className="flex items-center gap-2">
+                  {lc.classMode === 'p2p' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          await apiClient.startLiveClassroom(lc.id);
+                          setActiveLiveRoom(lc);
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to start AEC classroom.');
+                        }
+                      }}
+                      className="rounded-lg bg-orange-600 px-3 py-1.5 font-extrabold text-white hover:bg-orange-500"
+                    >
+                      {lc.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setErrMsg(null);
+                      try {
+                        await apiClient.toggleLiveClass(lc.id);
+                        await onReload();
+                      } catch (err) {
+                        setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
+                      }
+                    }}
+                    className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
+                  >
+                    {lc.active ? 'Active' : 'Paused'}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
