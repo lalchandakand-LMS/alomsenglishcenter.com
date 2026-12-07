@@ -167,8 +167,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 19);
-    assert.equal(Number(b?.count), 19);
+    assert.equal(Number(a?.count), 20);
+    assert.equal(Number(b?.count), 20);
   } finally {
     await first.close();
     await second.close();
@@ -234,7 +234,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 19);
+    assert.equal(migrations.length, 20);
   } finally {
     await db.close();
   }
@@ -361,7 +361,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 19);
+    assert.equal(Number(total?.count), 20);
   } finally {
     await db.close();
   }
