@@ -34,6 +34,8 @@ import {
   submitLessonQuiz,
   getCourseExams,
   CourseExam,
+  ExamRunner,
+  submitCourseExam,
   AppHomeSettings,
   AppLiveClass,
   API_BASE_URL,
@@ -50,6 +52,11 @@ export default function App() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [courseExams, setCourseExams] = useState<CourseExam[]>([]);
+  const [activeExam, setActiveExam] = useState<ExamRunner | null>(null);
+  const [examAnswers, setExamAnswers] = useState<Record<string, number>>({});
+  const [examSecondsLeft, setExamSecondsLeft] = useState(0);
+  const [examAttempt, setExamAttempt] = useState<ExamRunner['attempts'][number] | null>(null);
+  const [examBreakdown, setExamBreakdown] = useState<Array<{questionId:string;selectedIndex:number;correctIndex:number;isCorrect:boolean;explanation:string;marks:number}> | null>(null);
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
   const [progressPercent, setProgressPercent] = useState(0);
@@ -96,6 +103,19 @@ export default function App() {
   useEffect(() => {
     void restoreSession();
   }, [restoreSession]);
+
+  useEffect(() => {
+    if (!activeExam || examAttempt || examSecondsLeft <= 0) return;
+    const timer = setInterval(() => setExamSecondsLeft((remaining) => Math.max(0, remaining - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [activeExam, examAttempt, examSecondsLeft > 0]);
+
+  useEffect(() => {
+    if (activeExam && examSecondsLeft === 0 && !examAttempt) {
+      void handleSubmitExam(true);
+    }
+  }, [examSecondsLeft, activeExam, examAttempt]);
+
 
   const finishAuthentication = async (signedInUser: ApiUser) => {
     const savedToken = await sessionStore.get();
@@ -180,10 +200,45 @@ export default function App() {
       setError(err instanceof Error ? err.message : 'লেসন লোড করা যায়নি।');
       setLessons([]);
       setCourseExams([]);
+      setActiveExam(null);
       setSelectedLesson(null);
     } finally {
       setBusy(false);
     }
+  };
+
+  const openExam = async (examId: string) => {
+    if (!token) return;
+    setBusy(true); setError('');
+    try {
+      const runner = await getExamRunner(token, examId);
+      setActiveExam(runner);
+      setExamAnswers({});
+      setExamAttempt(null);
+      setExamBreakdown(null);
+      setExamSecondsLeft(Math.max(1, runner.exam.durationMinutes) * 60);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'পরীক্ষা খোলা যায়নি।');
+    } finally { setBusy(false); }
+  };
+
+  const handleSubmitExam = async (autoSubmit = false) => {
+    if (!token || !activeExam || examAttempt || busy) return;
+    setBusy(true); setError('');
+    try {
+      const result = await submitCourseExam(token, activeExam.exam.id, examAnswers);
+      setExamAttempt(result.attempt);
+      setExamBreakdown(result.breakdown);
+      setExamSecondsLeft(0);
+      if (autoSubmit) setError('সময় শেষ হওয়ায় আপনার উত্তর স্বয়ংক্রিয়ভাবে জমা হয়েছে।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'পরীক্ষা জমা দেওয়া যায়নি।');
+    } finally { setBusy(false); }
+  };
+
+  const leaveExam = () => {
+    setActiveExam(null); setExamAnswers({}); setExamAttempt(null);
+    setExamBreakdown(null); setExamSecondsLeft(0); setError('');
   };
 
   const handleSignOut = async () => {
@@ -332,6 +387,34 @@ export default function App() {
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
             {!!error && <Text style={styles.error}>{error}</Text>}
+            {activeExam ? (
+              <View style={styles.examSection}>
+                <Pressable onPress={leaveExam} style={styles.backButton}><Text style={styles.backText}>‹  পরীক্ষার তালিকায় ফিরুন</Text></Pressable>
+                <Text style={styles.sectionTitle}>{activeExam.exam.titleBn || activeExam.exam.title}</Text>
+                <Text style={styles.examMeta}>সময় বাকি: {Math.floor(examSecondsLeft / 60)}:{String(examSecondsLeft % 60).padStart(2, '0')} · পাস নম্বর {activeExam.exam.passMarkPercent}%</Text>
+                {activeExam.exam.questions.map((question, index) => (
+                  <View key={question.id} style={styles.examCard}>
+                    <Text style={styles.examTitle}>{index + 1}. {question.prompt}</Text>
+                    {question.options.map((option, optionIndex) => (
+                      <Pressable key={optionIndex} disabled={!!examAttempt} onPress={() => setExamAnswers((previous) => ({ ...previous, [question.id]: optionIndex }))} style={[styles.answerOption, examAnswers[question.id] === optionIndex && styles.answerSelected]}>
+                        <Text style={styles.answerText}>{String.fromCharCode(65 + optionIndex)}. {option}</Text>
+                      </Pressable>
+                    ))}
+                    {!!examBreakdown?.find((item) => item.questionId === question.id)?.explanation && <Text style={styles.examHint}>ব্যাখ্যা: {examBreakdown.find((item) => item.questionId === question.id)?.explanation}</Text>}
+                  </View>
+                ))}
+                {examAttempt ? (
+                  <View style={styles.resultCard}>
+                    <Text style={styles.resultTitle}>{examAttempt.passed ? 'অভিনন্দন! পরীক্ষায় উত্তীর্ণ' : 'আরও অনুশীলন করুন'}</Text>
+                    <Text style={styles.resultText}>স্কোর: {examAttempt.scorePercent}% · নম্বর: {examAttempt.earnedMarks}/{examAttempt.totalMarks}</Text>
+                    <Pressable onPress={leaveExam} style={styles.primaryButton}><Text style={styles.primaryButtonText}>পরীক্ষার তালিকায় ফিরুন</Text></Pressable>
+                  </View>
+                ) : (
+                  <Pressable disabled={busy} onPress={() => void handleSubmitExam(false)} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'জমা হচ্ছে…' : 'পরীক্ষা জমা দিন'}</Text></Pressable>
+                )}
+              </View>
+            ) : (
+            <>
             {!selectedLesson && courseExams.length > 0 && (
               <View style={styles.examSection}>
                 <Text style={styles.sectionTitle}>কোর্স পরীক্ষা</Text>
@@ -378,6 +461,7 @@ export default function App() {
                 <Text style={styles.lessonType}>{lesson.isFreePreview ? 'PREVIEW' : (lesson.type || 'LESSON').toUpperCase()}</Text>
               </Pressable>
             )) : <Text style={styles.emptyText}>এই কোর্সে এখনো কোনো প্রকাশিত লেসন নেই।</Text>}
+            </>)}
           </ScrollView>
         </View>
       ) : (
