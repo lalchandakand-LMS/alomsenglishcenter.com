@@ -97,6 +97,7 @@ export default function App() {
   const [idCardLoading, setIdCardLoading] = useState(false);
   const [idCardExporting, setIdCardExporting] = useState(false);
   const idCardQrRefs = useRef<Record<string, any>>({});
+  const examAutoSubmitAttemptedRef = useRef(false);
 
   const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
@@ -160,10 +161,19 @@ export default function App() {
   }, [activeExam, examAttempt, examSecondsLeft > 0]);
 
   useEffect(() => {
-    if (activeExam && examSecondsLeft === 0 && !examAttempt) {
+    if (
+      activeExam &&
+      examSecondsLeft === 0 &&
+      !examAttempt &&
+      !busy &&
+      !examAutoSubmitAttemptedRef.current
+    ) {
+      // If another app action is busy at the deadline, retry once it settles.
+      // A failed auto-submit remains manually retryable without an infinite loop.
+      examAutoSubmitAttemptedRef.current = true;
       void handleSubmitExam(true);
     }
-  }, [examSecondsLeft, activeExam, examAttempt]);
+  }, [examSecondsLeft, activeExam, examAttempt, busy]);
 
 
   const finishAuthentication = async (signedInUser: ApiUser) => {
@@ -342,6 +352,7 @@ export default function App() {
       setExamAttempt(null);
       setExamBreakdown(null);
       setExamSecondsLeft(Math.max(1, runner.exam.durationMinutes) * 60);
+      examAutoSubmitAttemptedRef.current = false;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'পরীক্ষা খোলা যায়নি।');
     } finally { setBusy(false); }
