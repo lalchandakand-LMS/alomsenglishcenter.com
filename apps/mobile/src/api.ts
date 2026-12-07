@@ -205,13 +205,28 @@ export async function submitCheckout(
   }, token);
 }
 
+export type TeacherPortalAttendance = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  branchName: string;
+  courseId: string;
+  courseTitle: string;
+  sessionDate: string;
+  mode: 'online' | 'offline';
+  status: 'present' | 'late' | 'absent';
+  recordedBy: string;
+  createdAt: string;
+};
+
 export type TeacherPortalOverview = {
   courses: Course[];
   batches: Array<{ id: string; courseId: string; name: string; active: boolean; startsAt?: string; endsAt?: string }>;
   liveClasses: Array<AppLiveClass & { scheduledIso?: string; track?: string; seatsTotal?: number; seatsBooked?: number; instructorId?: string }>;
   exams: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean; questionCount: number }>;
   assignments: Array<{ id: string; courseId: string; courseTitle: string; title: string; status?: string }>;
-  attendance?: unknown[];
+  attendance?: TeacherPortalAttendance[];
   submissions?: unknown[];
 };
 
