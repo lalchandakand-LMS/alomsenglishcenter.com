@@ -220,14 +220,30 @@ export type TeacherPortalAttendance = {
   createdAt: string;
 };
 
+export type TeacherPortalSubmission = {
+  id: string;
+  assignmentId: string;
+  assignmentTitle: string;
+  userId: string;
+  studentName: string;
+  studentEmail: string;
+  submissionText: string;
+  attachmentUrl: string;
+  grade: number | null;
+  feedback: string;
+  status: string;
+  submittedAt: string;
+  gradedAt: string;
+};
+
 export type TeacherPortalOverview = {
   courses: Course[];
   batches: Array<{ id: string; courseId: string; name: string; active: boolean; startsAt?: string; endsAt?: string }>;
   liveClasses: Array<AppLiveClass & { scheduledIso?: string; track?: string; seatsTotal?: number; seatsBooked?: number; instructorId?: string }>;
   exams: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean; questionCount: number }>;
-  assignments: Array<{ id: string; courseId: string; courseTitle: string; title: string; status?: string }>;
+  assignments: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean }>;
   attendance?: TeacherPortalAttendance[];
-  submissions?: unknown[];
+  submissions?: TeacherPortalSubmission[];
 };
 
 export type LiveClassDraft = {
