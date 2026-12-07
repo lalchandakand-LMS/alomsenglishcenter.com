@@ -152,6 +152,8 @@ export function CourseDetailView({
   const payableBdt = serverQuote ? serverQuote.payableBdt : course.priceBdt;
   const savingsBdt = serverQuote ? serverQuote.savingsBdt : 0;
   const appliedCouponCode = serverQuote?.couponCode || '';
+  const isStoreProduct = course.category === 'Book Store';
+  const storeOutOfStock = isStoreProduct && (course.stockQuantity === null || course.stockQuantity === undefined || course.stockQuantity < 1);
 
 
 
@@ -195,6 +197,10 @@ export function CourseDetailView({
   };
 
   const handleEnrollClick = async () => {
+    if (storeOutOfStock) {
+      setPromoStatus(lang === 'bn' ? 'এই পণ্যটি বর্তমানে স্টকে নেই।' : 'This product is currently out of stock.');
+      return;
+    }
     if (!isSignedIn) {
       onSignIn();
       return;
@@ -318,6 +324,7 @@ export function CourseDetailView({
               <h1 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white text-balance">
                 {localized.title}
               </h1>
+              {isStoreProduct && <p className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${storeOutOfStock ? 'bg-rose-500/15 text-rose-300' : course.stockQuantity! <= (course.lowStockThreshold ?? 5) ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{storeOutOfStock ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? `মজুত আছে: ${toLocalizedDigits(course.stockQuantity!, lang)}টি` : `In stock: ${course.stockQuantity}`)}</p>}
               <p className="mt-3 text-base text-slate-300 leading-relaxed max-w-2xl">
                 {localized.subtitle}
               </p>
@@ -437,10 +444,10 @@ export function CourseDetailView({
                     <button
                       type="button"
                       onClick={handleEnrollClick}
-                      disabled={enrolling}
+                      disabled={enrolling || storeOutOfStock}
                       className="mt-5 w-full py-3 px-4 bg-[#1CAB55] hover:bg-[#169148] disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
                     >
-                      {enrolling
+                      {storeOutOfStock ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : enrolling
                         ? t.enrolling
                         : isSignedIn
                           ? t.enrollNow
