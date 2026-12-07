@@ -1128,47 +1128,6 @@ export function HomeShowcaseSections({
         );
       })()}
 
-      {/* Two-row continuous photo story — managed from Admin > Website CMS > Photo Story. */}
-      {(() => {
-        const story = { ...SEED_SITE_SETTINGS.photoStoryCarousel!, ...(settings.photoStoryCarousel || {}) };
-        const photos = (story.images || []).filter((photo) => photo.active && isSafeImageSrc(photo.url));
-        if (!story.enabled || photos.length === 0) return null;
-        const topTrack = [...photos, ...photos];
-        const bottomPhotos = [...photos].reverse();
-        const bottomTrack = [...bottomPhotos, ...bottomPhotos];
-        const speed = Math.min(120, Math.max(15, Number(story.speedSeconds) || 35));
-        const shouldAnimate = animationsEnabled && !prefersReducedMotion;
-        const trackStyle = { '--aec-photo-story-duration': String(speed) + 's', animationPlayState: shouldAnimate ? 'running' : 'paused' } as CSSProperties;
-        const maskStyle = story.fadeEdges ? { maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)' } as CSSProperties : undefined;
-        return (
-          <motion.section {...revealMotion} data-testid="home-photo-story-carousel" data-aec-home-section="photoStoryCarousel" style={sectionOrderStyle('photoStoryCarousel')} hidden={settings.homeSectionVisibility?.photoStoryCarousel === false} className="w-full overflow-hidden bg-black py-10 sm:py-16">
-            <div className="mx-auto mb-7 flex max-w-6xl items-center justify-center gap-3 px-4 text-center sm:mb-9">
-              <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/25"><GraduationCap className="h-5 w-5" /></span>
-              <h2 className="max-w-4xl text-2xl font-bold leading-[1.2] sm:text-3xl lg:text-[40px]" style={{ backgroundImage: 'linear-gradient(261.87deg, #1587d8 2.84%, #fb3ff4 22.41%, #ffffff 81%)', backgroundClip: 'text', WebkitBackgroundClip: 'text', color: 'transparent' }}>
-                {lang === 'bn' ? story.headingBn : story.headingEn}
-              </h2>
-              <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/25"><GraduationCap className="h-5 w-5" /></span>
-            </div>
-            <div className={'aec-photo-story-viewport space-y-4 ' + (story.pauseOnHover ? 'aec-photo-story-pause-hover' : '')} style={maskStyle}>
-              <div className="aec-photo-story-track" style={trackStyle}>
-                {topTrack.map((photo, index) => (
-                  <div key={'top-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < photos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= photos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
-                  </div>
-                ))}
-              </div>
-              <div className="aec-photo-story-track aec-photo-story-track-reverse" style={trackStyle}>
-                {bottomTrack.map((photo, index) => (
-                  <div key={'bottom-' + photo.id + '-' + index} className="h-auto w-64 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0e0e12] sm:w-80">
-                    <div className="aspect-[16/10] w-full"><img src={resolvePhotoStoryImageUrl(photo.url)} alt={index < bottomPhotos.length ? (lang === 'bn' ? photo.altBn : photo.altEn) : ''} aria-hidden={index >= bottomPhotos.length} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </motion.section>
-        );
-      })()}
-
       {(settings.customHomepageSections || []).filter(section => section.active).slice().sort((a, b) => a.order - b.order).map((section) => (
         <motion.section {...revealMotion} key={section.id} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
           <div className={`aec-custom-home-section rounded-3xl border p-6 sm:p-9 shadow-xl ${section.glowEnabled === false ? "" : "aec-custom-home-section--glow"} ${section.hoverLightEnabled === false ? "" : "aec-custom-home-section--hover"}`} style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(section.backgroundColor || "") ? section.backgroundColor : "#10243A", borderColor: /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399", "--aec-section-border": /^#[0-9A-Fa-f]{6}$/.test(section.borderColor || "") ? section.borderColor : "#34D399" } as CSSProperties}>
