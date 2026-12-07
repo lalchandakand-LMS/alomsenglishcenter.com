@@ -261,6 +261,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       '010_publish_verified_job_english_course.sql',
       '016_email_verification_codes.sql',
       '017_auth_rate_limits.sql',
+      '019_live_classroom_signaling.sql',
     ]);
 
     // Existing pre-ledger installations are baselined only when the complete known
