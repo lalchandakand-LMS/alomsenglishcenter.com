@@ -14,7 +14,7 @@ import {
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
-import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const adminRouter = Router();
 
@@ -543,7 +543,7 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
             [paymentId]
           );
           if (reservation) {
-            await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ? AND category = ?', [String(txRow.course_id), 'Book Store']);
+            await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ?', [String(txRow.course_id)]);
             await tx.run("UPDATE inventory_movements SET movement_type = 'sale_return', note = 'Returned after payment rejection' WHERE id = ?", [reservation.id]);
           }
         }
@@ -692,7 +692,7 @@ adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, 
           (body.instructorName || 'Alomgir Hossain').trim(),
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
-          body.category === 'Book Store' && body.stockQuantity !== undefined ? Math.max(0, Math.floor(Number(body.stockQuantity))) : null,
+          isStoreProductCategory(String(body.category || '')) && body.stockQuantity !== undefined ? Math.max(0, Math.floor(Number(body.stockQuantity))) : null,
           Math.max(0, Math.floor(Number(body.lowStockThreshold ?? 5))),
           (body.durationLabel || '12 Weeks').trim(),
           (body.thumbnailUrl || '').trim(),
@@ -701,7 +701,7 @@ adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, 
           now,
         ]
       );
-      if (body.category === 'Book Store' && Number(body.stockQuantity ?? 0) > 0) {
+      if (isStoreProductCategory(String(body.category || '')) && Number(body.stockQuantity ?? 0) > 0) {
         await db.run(
           'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
           [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, slugId, 'opening_stock', Math.floor(Number(body.stockQuantity)), Math.floor(Number(body.stockQuantity)), '', 'Opening stock entered while creating product', req.user!.email, now]
@@ -723,7 +723,7 @@ adminRouter.get('/courses/:courseId/inventory', requireAdminPin, async (req, res
       'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
       [req.params.courseId]
     );
-    if (!course || course.category !== 'Book Store') {
+    if (!course || !isStoreProductCategory(course.category)) {
       res.status(404).json({ error: 'Store product not found.' });
       return;
     }
