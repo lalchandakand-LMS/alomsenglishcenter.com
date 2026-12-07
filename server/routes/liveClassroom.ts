@@ -8,6 +8,99 @@ export const liveClassroomRouter = Router();
 const SIGNAL_TYPES = new Set(['offer', 'answer', 'ice-candidate', 'chat', 'mute-state', 'leave']);
 const MAX_SIGNAL_BYTES = 16 * 1024;
 
+async function recordClassAttendanceAfterMinimumPresence(
+  classId: string,
+  userId: string,
+  liveClass: Record<string, unknown>
+) {
+  const db = getDb();
+  const minimumPresenceMs = 5 * 60 * 1000;
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const member = await db.get<{ joined_at: string; last_seen_at: string; left_at: string | null }>(
+    'SELECT joined_at, last_seen_at, left_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
+    [classId, userId]
+  );
+  if (!member || member.left_at !== null || !member.joined_at) return false;
+  const joinedAt = Date.parse(member.joined_at);
+  const lastSeenAt = Date.parse(member.last_seen_at);
+  if (!Number.isFinite(joinedAt) || !Number.isFinite(lastSeenAt)
+    || nowDate.getTime() - joinedAt < minimumPresenceMs
+    || nowDate.getTime() - lastSeenAt > 2 * 60 * 1000) return false;
+
+  const courseId = String(liveClass.course_id || '');
+  if (!courseId) return false;
+  const [student, course] = await Promise.all([
+    db.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
+      "SELECT uid, email, display_name, branch_id FROM users WHERE uid = ? AND role = 'student' AND active = 1",
+      [userId]
+    ),
+    db.get<{ id: string; title: string }>(
+      'SELECT id, title FROM courses WHERE id = ? AND trashed = 0',
+      [courseId]
+    ),
+  ]);
+  if (!student || !course) return false;
+
+  const branchId = String(student.branch_id || '');
+  const branch = branchId
+    ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId])
+    : undefined;
+  const branchName = branch?.name_en || (branchId ? branchId : 'Online');
+  const sessionDate = now.slice(0, 10);
+  const mode = 'online';
+  const recordedBy = 'AEC Live Classroom (automatic)';
+  const recordId = `att-live-${crypto.randomUUID()}`;
+
+  await db.transaction(async (tx) => {
+    const existingKey = await tx.get<{ record_id: string }>(
+      'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+      [student.uid, course.id, sessionDate, mode]
+    );
+    if (existingKey) {
+      await tx.run(
+        'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+        [student.display_name, student.email, branchId, branchName, course.id, course.title, 'present', recordedBy, now, existingKey.record_id]
+      );
+      return;
+    }
+
+    const legacy = await tx.get<{ id: string }>(
+      'SELECT id FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+      [student.uid, course.id, sessionDate, mode]
+    );
+    const id = legacy?.id || recordId;
+    if (legacy) {
+      await tx.run(
+        'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+        [student.display_name, student.email, branchId, branchName, course.id, course.title, 'present', recordedBy, now, id]
+      );
+    } else {
+      await tx.run(
+        'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [id, student.uid, student.display_name, student.email, branchId, branchName, course.id, course.title, sessionDate, mode, 'present', recordedBy, now]
+      );
+    }
+    try {
+      await tx.run(
+        'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+        [student.uid, course.id, sessionDate, mode, id]
+      );
+    } catch (error) {
+      const raced = await tx.get<{ record_id: string }>(
+        'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+        [student.uid, course.id, sessionDate, mode]
+      );
+      if (!raced) throw error;
+      await tx.run(
+        'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+        ['present', recordedBy, now, raced.record_id]
+      );
+    }
+  });
+  return true;
+}
+
 async function getClassAccess(classId: string, req: AuthenticatedRequest) {
   const db = getDb();
   const liveClass = await db.get<Record<string, unknown>>(
@@ -278,6 +371,11 @@ liveClassroomRouter.get('/:classId/signals', requireAuth, async (req: Authentica
       'UPDATE live_classroom_members SET last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
       [now, req.params.classId, req.user!.uid]
     );
+    // A learner is marked present only after five continuous minutes of active
+    // classroom heartbeats. The existing attendance dedup key makes this idempotent.
+    if (req.user!.role === 'student') {
+      await recordClassAttendanceAfterMinimumPresence(req.params.classId, req.user!.uid, access.liveClass);
+    }
     res.json({
       signals: rows.map((row) => {
         let payload: unknown = {};
