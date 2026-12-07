@@ -961,6 +961,35 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
   assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 });
 
+test('6b. Admin-managed photo story carousel persists and merges defaults into public bootstrap', async () => {
+  const config = {
+    enabled: true,
+    headingBn: 'শেখার পথে এগিয়ে চলি',
+    headingEn: 'A confident generation is growing through learning.',
+    speedSeconds: 42,
+    pauseOnHover: false,
+    fadeEdges: true,
+    images: [
+      { id: 'story-test-1', url: '/uploads/story-one.jpg', altBn: 'শিক্ষার্থী', altEn: 'Learner', active: true },
+      { id: 'story-test-2', url: '/uploads/story-two.jpg', altBn: 'ক্লাস', altEn: 'Class', active: false },
+    ],
+  };
+  const saved = await apiJson<{ settings: { photoStoryCarousel: typeof config } }>('/api/admin/settings', {
+    method: 'PUT',
+    token: adminToken,
+    pinToken: adminPinToken,
+    body: { photoStoryCarousel: config },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.settings.photoStoryCarousel.speedSeconds, 42);
+  assert.equal(saved.data.settings.photoStoryCarousel.images.length, 2);
+  const bootstrap = await apiJson<{ settings: { photoStoryCarousel: typeof config } }>('/api/bootstrap');
+  assert.equal(bootstrap.status, 200);
+  assert.equal(bootstrap.data.settings.photoStoryCarousel.headingEn, config.headingEn);
+  assert.equal(bootstrap.data.settings.photoStoryCarousel.images[1].active, false);
+  assert.equal(bootstrap.data.settings.photoStoryCarousel.pauseOnHover, false);
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'

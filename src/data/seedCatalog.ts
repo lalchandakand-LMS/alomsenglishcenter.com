@@ -602,6 +602,22 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
       category: 'Kids English',
     },
   ],
+  photoStoryCarousel: {
+    enabled: true,
+    headingBn: 'শেখার এই পথ ধরেই গড়ে উঠছে আত্মবিশ্বাসী ও সফল প্রজন্ম।',
+    headingEn: 'And it is through that path of learning that a confident, successful generation is being developed.',
+    speedSeconds: 35,
+    pauseOnHover: true,
+    fadeEdges: true,
+    images: [
+      { id: 'story-classroom', url: '/src/assets/images/hero_aloms_english_1795966049002.jpg', altBn: 'ইংরেজি শেখার ক্লাসরুম', altEn: 'English learning classroom', active: true },
+      { id: 'story-mentor', url: '/src/assets/images/teacher_mentor_studio_1795970287988.jpg', altBn: 'শিক্ষকের সঙ্গে শেখার মুহূর্ত', altEn: 'Learning with a teacher mentor', active: true },
+      { id: 'story-smart-class', url: '/src/assets/images/smart_english_classroom_1795970288741.jpg', altBn: 'স্মার্ট ইংরেজি ক্লাস', altEn: 'Smart English classroom', active: true },
+      { id: 'story-online', url: '/src/assets/images/slider_online_batch_studio_1796016673104.jpg', altBn: 'অনলাইন ব্যাচ', altEn: 'Online batch learning', active: true },
+      { id: 'story-ielts', url: '/src/assets/images/slider_ielts_live_masterclass_1796016673495.jpg', altBn: 'IELTS লাইভ মাস্টারক্লাস', altEn: 'IELTS live masterclass', active: true },
+      { id: 'story-study', url: '/src/assets/images/study_notes_mocktest_1795970288489.jpg', altBn: 'স্টাডি নোট ও মক টেস্ট', altEn: 'Study notes and mock tests', active: true },
+    ],
+  },
   testimonials: [
     {
       id: 'test-1',

@@ -51,7 +51,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -562,6 +562,7 @@ export function AdminWebsiteCmsTab({
               { id: 'footer_social', label: 'Footer & Social Links', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'sunrise', label: 'Sunrise Animation Builder', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
+              { id: 'photo_story', label: 'Photo Story Carousel', icon: <ImageIcon className="w-3.5 h-3.5" /> },
               { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
               { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
               { id: 'catalog_faculty', label: 'Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
@@ -659,6 +660,7 @@ export function AdminWebsiteCmsTab({
                 ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'],
                 ['testimonials', 'Student Testimonials'],
+                ['photoStoryCarousel', '10MS-style Photo Story Carousel'],
                 ['notices', 'Notice Board'],
                 ['admission', 'Admission Banner & PWA Install'],
                 ['store', 'Book Store Landing CTA'],
@@ -711,7 +713,7 @@ export function AdminWebsiteCmsTab({
                 ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
-                ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
+                ['photoStoryCarousel', '10MS-style Photo Story Carousel'], ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
                 ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
               ] as const;
               const currentOrder: string[] = [];
@@ -811,6 +813,40 @@ export function AdminWebsiteCmsTab({
         <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings(draft)} className="px-4 py-2.5 rounded-xl bg-[#1CAB55] text-white text-xs font-extrabold disabled:opacity-60 inline-flex items-center gap-2"><Save className="w-4 h-4" />{saving ? "Saving..." : "Save Custom Sections"}</button></div>
       </div>
       )}
+
+      {cmsTab === 'photo_story' && (() => {
+        const config = { ...SEED_SITE_SETTINGS.photoStoryCarousel!, ...(draft.photoStoryCarousel || {}) };
+        const updateConfig = (patch: Partial<NonNullable<SiteSettings['photoStoryCarousel']>>) => setDraft((prev) => ({ ...prev, photoStoryCarousel: { ...SEED_SITE_SETTINGS.photoStoryCarousel!, ...(prev.photoStoryCarousel || {}), ...patch } }));
+        const updatePhoto = (id: string, patch: Partial<NonNullable<SiteSettings['photoStoryCarousel']>['images'][number]>) => updateConfig({ images: config.images.map((photo) => photo.id === id ? { ...photo, ...patch } : photo) });
+        return (
+          <section className={'rounded-2xl p-4 sm:p-6 space-y-5 ' + panelCls} data-testid="admin-photo-story-carousel">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h2 className="text-lg font-extrabold">Two-row Infinite Photo Story</h2><p className={'mt-1 text-xs ' + mutedText}>Manage the 10 Minute School-inspired photo strip below the existing hero slider. Images are uploaded to the existing Media Library.</p></div>
+              <label className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold"><input type="checkbox" checked={config.enabled} onChange={(e) => updateConfig({ enabled: e.target.checked })} className="h-4 w-4 accent-orange-500" /> Show section</label>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-1"><span className="text-xs font-bold">বাংলা শিরোনাম</span><input value={config.headingBn} onChange={(e) => updateConfig({ headingBn: e.target.value })} className={'w-full rounded-xl border px-3 py-2 text-sm ' + inputCls} /></label>
+              <label className="space-y-1"><span className="text-xs font-bold">English heading</span><textarea value={config.headingEn} onChange={(e) => updateConfig({ headingEn: e.target.value })} rows={2} className={'w-full rounded-xl border px-3 py-2 text-sm ' + inputCls} /></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className={'flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ' + subPanelCls}><input type="checkbox" checked={config.pauseOnHover} onChange={(e) => updateConfig({ pauseOnHover: e.target.checked })} className="h-4 w-4 accent-orange-500" /> Pause on hover</label>
+              <label className={'flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ' + subPanelCls}><input type="checkbox" checked={config.fadeEdges} onChange={(e) => updateConfig({ fadeEdges: e.target.checked })} className="h-4 w-4 accent-orange-500" /> Fade both edges</label>
+              <label className="space-y-1"><span className="text-xs font-bold">Loop duration (seconds)</span><input type="number" min={15} max={120} value={config.speedSeconds} onChange={(e) => updateConfig({ speedSeconds: Math.min(120, Math.max(15, Number(e.target.value) || 35)) })} className={'w-full rounded-xl border px-3 py-2 text-sm ' + inputCls} /></label>
+            </div>
+            <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-extrabold">Carousel Photos ({config.images.length})</h3><p className={'text-[11px] ' + mutedText}>Add, upload, reorder by changing the list, or remove images. Each row repeats automatically to keep the motion seamless.</p></div><button type="button" onClick={() => updateConfig({ images: [...config.images, { id: 'story-' + Date.now(), url: '', altBn: '', altEn: '', active: true }] })} className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-extrabold text-white">+ Add Photo</button></div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {config.images.map((photo, index) => (
+                <div key={photo.id} className={'space-y-3 rounded-xl border p-3 ' + subPanelCls}>
+                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-extrabold">Photo {index + 1}</span><div className="flex items-center gap-3"><label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={photo.active} onChange={(e) => updatePhoto(photo.id, { active: e.target.checked })} className="h-3.5 w-3.5 accent-orange-500" /> Active</label><button type="button" disabled={index === 0} onClick={() => { const next = [...config.images]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; updateConfig({ images: next }); }} aria-label="Move photo up" className="text-xs font-bold text-sky-400 disabled:opacity-30">↑</button><button type="button" disabled={index === config.images.length - 1} onClick={() => { const next = [...config.images]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; updateConfig({ images: next }); }} aria-label="Move photo down" className="text-xs font-bold text-sky-400 disabled:opacity-30">↓</button><button type="button" onClick={() => updateConfig({ images: config.images.filter((item) => item.id !== photo.id) })} className="text-xs font-bold text-rose-400">Remove</button></div></div>
+                  <ImagePickerField label={'Photo ' + (index + 1)} value={photo.url} onChange={(url) => updatePhoto(photo.id, { url })} folder="banners" isDark={isDark} />
+                  <div className="grid gap-2 sm:grid-cols-2"><label className="space-y-1"><span className="text-[11px] font-semibold">বাংলা Alt text</span><input value={photo.altBn} onChange={(e) => updatePhoto(photo.id, { altBn: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label><label className="space-y-1"><span className="text-[11px] font-semibold">English Alt text</span><input value={photo.altEn} onChange={(e) => updatePhoto(photo.id, { altEn: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label></div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-60"><Save className="mr-1 inline h-4 w-4" />{saving ? 'Saving...' : 'Save Photo Story Carousel'}</button></div>
+          </section>
+        );
+      })()}
 
       {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">

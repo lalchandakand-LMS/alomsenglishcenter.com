@@ -1715,3 +1715,13 @@
     transition: none !important;
   }
 }
+
+
+/* Admin-managed 10MS-style two-row infinite photo story carousel. */
+.aec-photo-story-viewport { width: 100%; overflow: hidden; }
+.aec-photo-story-track { display: flex; width: max-content; gap: 16px; will-change: transform; animation: aec-photo-story-left var(--aec-photo-story-duration, 35s) linear infinite; }
+.aec-photo-story-track-reverse { animation-name: aec-photo-story-right; }
+.aec-photo-story-pause-hover:hover .aec-photo-story-track { animation-play-state: paused !important; }
+@keyframes aec-photo-story-left { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes aec-photo-story-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .aec-photo-story-track { animation: none !important; transform: none !important; } }

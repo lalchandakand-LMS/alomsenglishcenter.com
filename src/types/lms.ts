@@ -726,6 +726,24 @@ export interface SocialLinkItem {
   active: boolean;
 }
 
+export interface PhotoStoryCarouselImage {
+  id: string;
+  url: string;
+  altBn: string;
+  altEn: string;
+  active: boolean;
+}
+
+export interface PhotoStoryCarouselSettings {
+  enabled: boolean;
+  headingBn: string;
+  headingEn: string;
+  images: PhotoStoryCarouselImage[];
+  speedSeconds: number;
+  pauseOnHover: boolean;
+  fadeEdges: boolean;
+}
+
 export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
@@ -783,6 +801,8 @@ export interface SiteSettings {
   /** Admin-controlled animated star counts for the homepage hero and section backgrounds. */
   heroStarCount?: number;
   carouselSettings: CarouselSettings;
+  /** Admin-controlled two-row, continuous photo story carousel below the hero. */
+  photoStoryCarousel?: PhotoStoryCarouselSettings;
   /** Admin-managed Book Store hero and featured book visibility. */
   storefrontSettings?: StorefrontSettings;
   navigationMenus?: NavigationMenuItem[];
@@ -824,7 +844,7 @@ export interface SiteSettings {
     requirePinAndOtp: boolean;
     adminContactEmail: string;
   };
-  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'footer', boolean>>;
+  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'photoStoryCarousel' | 'footer', boolean>>;
   /** Keys explicitly changed in the Admin homepage visibility panel. */
   homeSectionVisibilityEdited?: string[];
   /** Admin-editable bilingual hero copy for each program landing page. */

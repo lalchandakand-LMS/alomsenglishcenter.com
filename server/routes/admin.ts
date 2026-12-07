@@ -305,6 +305,24 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         ...current.carouselSettings,
         ...(incoming.carouselSettings || {}),
       },
+      photoStoryCarousel: {
+        ...current.photoStoryCarousel!,
+        ...(incoming.photoStoryCarousel || {}),
+        enabled: incoming.photoStoryCarousel?.enabled ?? current.photoStoryCarousel?.enabled ?? true,
+        headingBn: String(incoming.photoStoryCarousel?.headingBn ?? current.photoStoryCarousel?.headingBn ?? '').slice(0, 220),
+        headingEn: String(incoming.photoStoryCarousel?.headingEn ?? current.photoStoryCarousel?.headingEn ?? '').slice(0, 320),
+        speedSeconds: Math.min(120, Math.max(15, Number(incoming.photoStoryCarousel?.speedSeconds ?? current.photoStoryCarousel?.speedSeconds ?? 35))),
+        images: (Array.isArray(incoming.photoStoryCarousel?.images) ? incoming.photoStoryCarousel.images : current.photoStoryCarousel?.images || [])
+          .slice(0, 40)
+          .map((photo) => ({
+            id: String(photo.id || '').slice(0, 100),
+            url: String(photo.url || '').slice(0, 2048),
+            altBn: String(photo.altBn || '').slice(0, 240),
+            altEn: String(photo.altEn || '').slice(0, 240),
+            active: photo.active !== false,
+          }))
+          .filter((photo) => photo.id && photo.url),
+      },
       loadingScreen: {
         enabled: incoming.loadingScreen?.enabled ?? current.loadingScreen?.enabled ?? true,
         logoUrl: incoming.loadingScreen?.logoUrl ?? current.loadingScreen?.logoUrl ?? current.logoUrl ?? '/aec-logo.png',
