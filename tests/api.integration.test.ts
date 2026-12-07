@@ -2010,6 +2010,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
   );
   assert.ok(course, 'A published course without an existing student enrollment is required');
   const now = new Date().toISOString();
+  const scheduledIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
   const batchId = `classroom-batch-${Date.now()}`;
   let actualClassId = '';
   let wrongBatchClassId = '';
@@ -2038,7 +2039,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
           courseId: course.id,
           batchId,
           scheduledAtLabel: 'Now',
-          scheduledIso: now,
+          scheduledIso,
           durationMinutes: 45,
           seatsTotal: 6,
         },
@@ -2076,7 +2077,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         courseId: course.id,
         batchId: wrongBatchId,
         scheduledAtLabel: 'Now',
-        scheduledIso: now,
+        scheduledIso,
         durationMinutes: 45,
         seatsTotal: 6,
       },
@@ -2158,7 +2159,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
           courseId: course.id,
           batchId,
           scheduledAtLabel: 'Now',
-          scheduledIso: now,
+          scheduledIso,
           durationMinutes: 45,
           seatsTotal: 6,
         },
