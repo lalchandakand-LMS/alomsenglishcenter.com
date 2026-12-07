@@ -1,4 +1,4 @@
-import type { AttendanceRecord,
+import type { AdmissionApplication, AttendanceRecord,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
@@ -684,6 +684,7 @@ export const apiClient = {
       coupons: Coupon[];
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
+      admissionApplications: AdmissionApplication[];
       batches: CourseBatch[];
       attendance: AttendanceRecord[];
       logs: ActivityLog[];
@@ -780,6 +781,18 @@ export const apiClient = {
     request<{ deleted: string }>(`/api/admin/guardian-reports/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  createAdmissionApplication: (payload: Omit<AdmissionApplication, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'reviewedBy' | 'reviewedAt' | 'linkedUserId' | 'enrollmentId'>) =>
+    request<{ id: string; status: string }>('/api/admin/admission-applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  reviewAdmissionApplication: (id: string, payload: { status: AdmissionApplication['status']; reviewNote?: string; userId?: string }) =>
+    request<{ id: string; status: string; linkedUserId: string; enrollmentId: string; reviewedAt: string }>(
+      `/api/admin/admission-applications/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
 
   grantEnrollment: (userIdOrEmail: string, courseId: string) =>
     request<{ id: string; userId: string; courseId: string; status: string }>(

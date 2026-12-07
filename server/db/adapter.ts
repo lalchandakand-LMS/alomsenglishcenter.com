@@ -378,6 +378,35 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
     }
 
     // Restore only missing verified channel-course rows before content migrations run.
+    // Admission applications are additive and remain separate from course enrollments.
+    // Create the table idempotently for legacy databases that were baselined past new migrations.
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS admission_applications (
+        id VARCHAR(96) PRIMARY KEY, applicant_name VARCHAR(191) NOT NULL, phone VARCHAR(64) NOT NULL,
+        email VARCHAR(191) DEFAULT '', school_name VARCHAR(191) DEFAULT '', class_name VARCHAR(96) DEFAULT '',
+        roll_number VARCHAR(96) DEFAULT '', photo_url TEXT, guardian_name VARCHAR(191) DEFAULT '',
+        guardian_phone VARCHAR(64) DEFAULT '', guardian_relation VARCHAR(64) DEFAULT '', address TEXT,
+        quota VARCHAR(96) DEFAULT '', branch_id VARCHAR(64) DEFAULT '', course_id VARCHAR(96) DEFAULT '',
+        status VARCHAR(24) NOT NULL DEFAULT 'pending', review_note TEXT, reviewed_by VARCHAR(191) DEFAULT '',
+        reviewed_at VARCHAR(64) DEFAULT '', linked_user_id VARCHAR(64) DEFAULT '', enrollment_id VARCHAR(96) DEFAULT '',
+        created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+        INDEX idx_admission_status_created (status, created_at), INDEX idx_admission_phone (phone)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS admission_applications (
+        id TEXT PRIMARY KEY, applicant_name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT DEFAULT '',
+        school_name TEXT DEFAULT '', class_name TEXT DEFAULT '', roll_number TEXT DEFAULT '', photo_url TEXT DEFAULT '',
+        guardian_name TEXT DEFAULT '', guardian_phone TEXT DEFAULT '', guardian_relation TEXT DEFAULT '',
+        address TEXT DEFAULT '', quota TEXT DEFAULT '', branch_id TEXT DEFAULT '', course_id TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending', review_note TEXT DEFAULT '', reviewed_by TEXT DEFAULT '',
+        reviewed_at TEXT DEFAULT '', linked_user_id TEXT DEFAULT '', enrollment_id TEXT DEFAULT '',
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      )`);
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_admission_status_created ON admission_applications(status, created_at)');
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_admission_phone ON admission_applications(phone)');
+    }
+
+
     // Existing course records and Admin edits are never overwritten by this compatibility repair.
     const catalogNow = new Date().toISOString();
     for (const catalogCourse of REAL_CHANNEL_COURSE_CATALOG) {
