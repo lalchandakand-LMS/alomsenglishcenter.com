@@ -33,6 +33,7 @@ import {
   markLessonComplete,
   submitLessonQuiz,
   getCourseExams,
+  getExamRunner,
   CourseExam,
   ExamRunner,
   submitCourseExam,
