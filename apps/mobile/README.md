@@ -28,7 +28,15 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 
 AEC's first classroom target is a cPanel-compatible, AEC-branded WebRTC classroom. The existing Express API and LMS database remain authoritative for accounts, course enrollment, teacher ownership, batch assignment, class scheduling and attendance.
 
-The mobile workspace now includes the native WebRTC dependency and Expo config plugin as build prerequisites. This commit does not yet implement classroom signaling, room authorization, media publishing/subscribing, chat, attendance automation or the teacher/admin classroom screens. Do not advertise the classroom as operational until those pieces are implemented and tested on physical devices.
+The current PR now includes a first cPanel-compatible classroom signaling foundation:
+- Admin/Teacher can create a class in AEC mode and assign it to an active course batch they are allowed to manage.
+- The server exposes authenticated start, join, signal send/poll, leave and end endpoints under `/api/live-classroom/:classId`.
+- Student access is checked against the existing active/completed enrollment and exact assigned course + batch. Students cannot join unassigned classes.
+- Room membership and short-lived signaling envelopes are stored in the existing LMS database; no separate student store is created.
+- Signaling payloads are capped at 16 KB, and stale participants are expired during join.
+- cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
+- The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Direct peer connectivity can fail behind restrictive NAT/firewalls; TURN relay configuration is a separate hosting prerequisite.
+- This API is signaling infrastructure only. Camera/microphone capture, peer connection lifecycle, media rendering, chat UI, teacher/admin app UI, automatic attendance and end-to-end device testing are still pending. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
