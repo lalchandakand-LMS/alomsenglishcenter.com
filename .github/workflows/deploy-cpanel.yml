@@ -31,6 +31,7 @@ on:
       - 'src/components/ClassroomPlayerView.tsx'
       - 'src/components/CourseDetailView.tsx'
       - 'server/routes/auth.ts'
+      - 'server/routes/catalog.ts'
       - 'server/db/adapter.ts'
       - 'server/migrations/mysql/005_email_verification.sql'
       - 'server/migrations/mysql/006_user_email_verified.sql'
