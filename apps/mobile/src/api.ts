@@ -179,3 +179,76 @@ export async function submitLessonQuiz(token: string, courseId: string, lessonId
     token,
   );
 }
+
+
+export type CourseExam = {
+  id: string;
+  courseId: string;
+  title: string;
+  titleBn?: string;
+  description?: string;
+  durationMinutes: number;
+  passMarkPercent: number;
+  active: boolean;
+  questionCount?: number;
+};
+
+export type ExamQuestion = {
+  id: string;
+  examId: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+  marks: number;
+  orderIndex: number;
+};
+
+export type ExamAttempt = {
+  id: string;
+  examId: string;
+  userId: string;
+  scorePercent: number;
+  passed: boolean;
+  earnedMarks: number;
+  totalMarks: number;
+  submittedAt: string;
+};
+
+export type ExamRunner = {
+  exam: CourseExam & { questions: ExamQuestion[] };
+  attempts: ExamAttempt[];
+};
+
+export async function getCourseExams(token: string, courseId: string) {
+  return request<{ exams: CourseExam[] }>(
+    `/courses/${encodeURIComponent(courseId)}/exams`,
+    {},
+    token,
+  );
+}
+
+export async function getExamRunner(token: string, examId: string) {
+  return request<ExamRunner>(`/exams/${encodeURIComponent(examId)}`, {}, token);
+}
+
+export async function submitCourseExam(
+  token: string,
+  examId: string,
+  answers: Record<string, number>,
+) {
+  return request<{
+    attempt: ExamAttempt;
+    breakdown: Array<{
+      questionId: string;
+      selectedIndex: number;
+      correctIndex: number;
+      isCorrect: boolean;
+      explanation: string;
+      marks: number;
+    }>;
+  }>(`/exams/${encodeURIComponent(examId)}/submit`, {
+    method: 'POST',
+    body: JSON.stringify({ answers }),
+  }, token);
+}
