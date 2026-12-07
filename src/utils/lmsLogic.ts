@@ -30,6 +30,18 @@ export const COURSE_CATEGORIES: CourseCategory[] = [
   'Business English',
 ];
 
+export const STORE_PRODUCT_CATEGORIES: CourseCategory[] = [
+  'Book Store',
+  'Apparel & T-Shirts',
+  'Stationery',
+  'Accessories',
+  'Other Store Products',
+];
+
+export function isStoreProductCategory(category: string): boolean {
+  return STORE_PRODUCT_CATEGORIES.includes(category as CourseCategory);
+}
+
 export const COURSE_LEVELS: CourseLevel[] = [
   'Beginner',
   'Intermediate',
