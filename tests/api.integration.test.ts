@@ -1266,3 +1266,71 @@ test('9. Profile password guard, branch normalization, live-class booking capaci
   assert.equal(syncedBranch?.name_en, 'Sylhet Branch');
 });
 
+
+
+test('Admin analytics summary counts every record beyond dashboard feed limits', async () => {
+  const course = await db.get<{ id: string; category: string }>('SELECT id, category FROM courses ORDER BY id LIMIT 1');
+  assert.ok(course, 'seed course is required for the analytics fixture');
+  const today = new Date().toISOString().slice(0, 10);
+  const insertedEnrollmentIds: string[] = [];
+  const insertedPaymentIds: string[] = [];
+  const insertedAttendanceIds: string[] = [];
+  for (let i = 0; i < 305; i += 1) {
+    const id = `analytics-enrollment-${i}`;
+    insertedEnrollmentIds.push(id);
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, progress_percent, amount_paid_bdt, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [id, `analytics-user-${i}`, course.id, `${today}T10:00:00.000Z`, 50, 7, i === 304 ? 'completed' : 'active']
+    );
+  }
+  for (let i = 0; i < 205; i += 1) {
+    const id = `analytics-payment-${i}`;
+    insertedPaymentIds.push(id);
+    await db.run(
+      'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, id, `analytics-user-${i}`, 'Analytics Test Student', `analytics-${i}@example.test`, course.id, 'Analytics Test Course', 'test', 11, 11, i % 2 === 0 ? 'verified' : 'pending', `${today}T10:00:00.000Z`]
+    );
+  }
+  for (let i = 0; i < 205; i += 1) {
+    const id = `analytics-attendance-${i}`;
+    insertedAttendanceIds.push(id);
+    await db.run(
+      'INSERT INTO attendance_records (id, student_name, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, 'Analytics Test Student', 'Analytics Test Course', `${today}T10:00:00.000Z`, 'online', i % 2 === 0 ? 'present' : 'absent', 'admin-test', `${today}T10:00:00.000Z`]
+    );
+  }
+
+  const response = await apiJson<{ analytics: {
+    activeEnrollments: number; completedEnrollments: number; verifiedRevenueBdt: number;
+    pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number;
+    attendancePresentToday: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+  } }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  assert.equal(response.status, 200);
+  const summary = response.data.analytics;
+  const expectedEnrollments = await db.get<{ active: number; completed: number }>(
+    "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
+  );
+  const expectedPayments = await db.get<{ verified: number; pending: number; pendingAmount: number }>(
+    "SELECT SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount FROM payment_transactions"
+  );
+  const expectedAttendance = await db.get<{ total: number; present: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present FROM attendance_records WHERE DATE(session_date) = ?", [today]
+  );
+  assert.equal(summary.activeEnrollments, Number(expectedEnrollments?.active || 0));
+  assert.equal(summary.completedEnrollments, Number(expectedEnrollments?.completed || 0));
+  assert.equal(summary.verifiedRevenueBdt, Number(expectedPayments?.verified || 0));
+  assert.equal(summary.pendingPaymentCount, Number(expectedPayments?.pending || 0));
+  assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
+  assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
+  assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
+  const category = summary.revenueByCategory.find((item) => item.category === course.category);
+  const expectedCategory = await db.get<{ total: number; revenue: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status <> 'suspended' THEN amount_paid_bdt ELSE 0 END) AS revenue FROM enrollments WHERE course_id = ?", [course.id]
+  );
+  assert.equal(category?.count, Number(expectedCategory?.total || 0));
+  assert.equal(category?.revenueBdt, Number(expectedCategory?.revenue || 0));
+
+  for (const id of insertedEnrollmentIds) await db.run('DELETE FROM enrollments WHERE id = ?', [id]);
+  for (const id of insertedPaymentIds) await db.run('DELETE FROM payment_transactions WHERE id = ?', [id]);
+  for (const id of insertedAttendanceIds) await db.run('DELETE FROM attendance_records WHERE id = ?', [id]);
+});
