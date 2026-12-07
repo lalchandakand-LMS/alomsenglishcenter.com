@@ -97,7 +97,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
 
   const logout = async () => {
     setSigningOut(true);
-    try { await onSignOut(); } finally { setSigningOut(false); }
+    try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
   };
 
   if (activeRoom) {
