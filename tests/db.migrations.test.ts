@@ -25,6 +25,8 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '010_publish_verified_job_english_course.sql',
         '011_admission_applications.sql',
         '012_teacher_verification.sql',
+        '013_course_details_and_seo.sql',
+        '014_lesson_linked_assignments.sql',
       ]
     );
 
@@ -143,8 +145,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 12);
-    assert.equal(Number(b?.count), 12);
+    assert.equal(Number(a?.count), 14);
+    assert.equal(Number(b?.count), 14);
   } finally {
     await first.close();
     await second.close();
@@ -164,6 +166,13 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     // Simulate a pre-ledger production schema whose three additive lesson columns
     // were never installed, while all core tables and other required columns exist.
     await db.exec('DELETE FROM schema_migrations');
+    await db.exec('ALTER TABLE courses DROP COLUMN description');
+    await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN requirements_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN target_audience_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_title');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_description');
+    await db.exec('ALTER TABLE assignments DROP COLUMN lesson_id');
     await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
     await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
@@ -192,10 +201,18 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     assert.equal(lesson?.thumbnail_url, '');
     assert.equal(Number(lesson?.is_published), 1);
 
+    const courseColumns = await legacyDb.all<{ name: string }>('PRAGMA table_info(courses)');
+    const courseColumnNames = new Set(courseColumns.map((column) => column.name));
+    for (const column of ['description', 'learning_outcomes_json', 'requirements_json', 'target_audience_json', 'seo_title', 'seo_description']) {
+      assert.ok(courseColumnNames.has(column), `legacy courses table should contain ${column}`);
+    }
+    const assignmentColumns = await legacyDb.all<{ name: string }>('PRAGMA table_info(assignments)');
+    assert.ok(assignmentColumns.some((column) => column.name === 'lesson_id'));
+
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 12);
+    assert.equal(migrations.length, 14);
   } finally {
     await db.close();
   }
@@ -318,7 +335,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 12);
+    assert.equal(Number(total?.count), 14);
   } finally {
     await db.close();
   }

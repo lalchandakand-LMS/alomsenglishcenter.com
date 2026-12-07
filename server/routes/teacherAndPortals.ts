@@ -189,7 +189,7 @@ portalsRouter.get(
         isAdmin ? [1, teacherId] : [0, teacherId]
       );
       const assignments = await db.all<Record<string, unknown>>(
-        `SELECT a.*, c.title AS course_title FROM assignments a INNER JOIN courses c ON a.course_id = c.id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY a.created_at DESC`,
+        `SELECT a.*, c.title AS course_title, l.title AS lesson_title FROM assignments a INNER JOIN courses c ON a.course_id = c.id LEFT JOIN lessons l ON l.id = a.lesson_id WHERE (? = 1 OR c.instructor_id = ?) ORDER BY a.created_at DESC`,
         isAdmin ? [1, teacherId] : [0, teacherId]
       );
       const attendanceRows = req.user!.role === 'admin'
@@ -233,6 +233,8 @@ portalsRouter.get(
           id: String(a.id),
           courseId: String(a.course_id),
           courseTitle: String(a.course_title || ''),
+          lessonId: a.lesson_id ? String(a.lesson_id) : null,
+          lessonTitle: a.lesson_title ? String(a.lesson_title) : '',
           title: String(a.title),
           instructions: String(a.instructions),
           dueDate: String(a.due_date || ''),
@@ -376,6 +378,47 @@ portalsRouter.post(
       res.status(existing ? 200 : 201).json({ course: saved ? mapCourseRow(saved) : null });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save course.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/teacher/courses/:courseId/modules',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const courseId = String(req.params.courseId || '');
+      const body = req.body as { sourceTitle?: string; targetTitle?: string };
+      const sourceTitle = String(body.sourceTitle || '').trim();
+      const targetTitle = String(body.targetTitle || '').trim();
+      if (!sourceTitle || !targetTitle || sourceTitle.length > 120 || targetTitle.length > 120) {
+        res.status(400).json({ error: 'Valid source and destination module names are required.' });
+        return;
+      }
+      if (sourceTitle === targetTitle) {
+        res.status(400).json({ error: 'The destination module must be different from the source module.' });
+        return;
+      }
+      const db = getDb();
+      const updatedCount = await db.transaction(async (tx) => {
+        const course = await tx.get<{ instructor_id: string }>(
+          'SELECT instructor_id FROM courses WHERE id = ? AND trashed = 0', [courseId]
+        );
+        if (!course) throw Object.assign(new Error('Course not found.'), { statusCode: 404 });
+        if (req.user!.role === 'teacher' && course.instructor_id !== req.user!.uid) {
+          throw Object.assign(new Error('Teachers can only manage modules in assigned courses.'), { statusCode: 403 });
+        }
+        const result = await tx.run(
+          "UPDATE lessons SET module_title = ? WHERE course_id = ? AND COALESCE(NULLIF(TRIM(module_title), ''), 'Module 1') = ?",
+          [targetTitle, courseId, sourceTitle]
+        );
+        if (result.changes === 0) throw Object.assign(new Error('Source module has no lectures in this course.'), { statusCode: 404 });
+        return result.changes;
+      });
+      res.json({ courseId, sourceTitle, targetTitle, updatedCount });
+    } catch (err) {
+      const statusCode = Number((err as { statusCode?: number })?.statusCode || 500);
+      res.status(statusCode).json({ error: err instanceof Error ? err.message : 'Unable to update module lectures.' });
     }
   }
 );
