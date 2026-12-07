@@ -620,12 +620,22 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   const idCard = await apiJson<{
     issued: boolean;
     student: { studentId: string; name: string };
-    cards: Array<{ courseId: string; courseName: string; status: string }>;
+    cards: Array<{ courseId: string; courseName: string; status: string; verifyUrl: string }>;
   }>('/api/student/id-card', { token: studentToken });
   assert.equal(idCard.status, 200);
   assert.equal(idCard.data.issued, true);
   assert.equal(idCard.data.student.studentId, studentUid);
-  assert.ok(idCard.data.cards.some((card) => card.courseId === 'ielts-band-8-mastery' && card.status === 'active'));
+  const issuedCard = idCard.data.cards.find((card) => card.courseId === 'ielts-band-8-mastery');
+  assert.ok(issuedCard, 'approved enrollment must have an issued card');
+  const verificationUrl = new URL(issuedCard.verifyUrl);
+  const verificationPath = `${verificationUrl.pathname}${verificationUrl.search}`;
+  const verifiedCard = await apiJson<{ valid: boolean; studentName: string; courseName: string }>(verificationPath);
+  assert.equal(verifiedCard.status, 200);
+  assert.equal(verifiedCard.data.valid, true);
+  assert.equal(verifiedCard.data.studentName, 'Integration Student');
+  assert.equal(verifiedCard.data.courseName, 'IELTS Band 8 Mastery');
+  const tamperedVerification = await apiJson(verificationPath.replace(/sig=[^&]+/, 'sig=' + '0'.repeat(64)));
+  assert.equal(tamperedVerification.status, 403);
 
   const idCardUnauthenticated = await apiJson('/api/student/id-card');
   assert.equal(idCardUnauthenticated.status, 401);
