@@ -62,7 +62,7 @@ ACTUAL_DB_BACKUP_SHA256="$(sha256sum "$DB_BACKUP_PATH" | awk '{print $1}')"
 [ "$ACTUAL_DB_BACKUP_SHA256" = "$DB_BACKUP_SHA256" ] || { echo "Database backup checksum mismatch; refusing deployment" >&2; exit 1; }
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-STAGE_DIR="$(mktemp -d "$PARENT_DIR/.aec-stage.XXXXXX")"
+STAGE_DIR="$(mktemp -d "/tmp/.aec-stage.XXXXXX")"
 ROLLBACK_PATH="$PARENT_DIR/.${APP_NAME}.rollback-$STAMP"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
@@ -143,7 +143,7 @@ tar -czf "$APP_ARCHIVE" \
 # Keep Passenger's configured Application Root directory inode/path stable.
 # Replacing the directory itself can leave cPanel Passenger serving a worker
 # attached to the old directory even after a restart.txt is touched.
-ROLLBACK_NODE_MODULES="$PARENT_DIR/.${APP_NAME}.node_modules.rollback-$STAMP"
+ROLLBACK_NODE_MODULES="/tmp/.${APP_NAME}.node_modules.rollback-$STAMP"
 NODE_MODULES_MOVED=0
 APP_PROMOTED=0
 
@@ -275,6 +275,11 @@ for attempt in $(seq 1 18); do
   sleep 5
 done
 [ "$HEALTH_OK" -eq 1 ] || { echo "Production health check failed after 18 attempts: $HEALTH_URL_CHECK" >&2; false; }
+if [ "$NODE_MODULES_MOVED" -eq 1 ]; then
+  rm -rf "$ROLLBACK_NODE_MODULES"
+  NODE_MODULES_MOVED=0
+  echo "Previous runtime dependencies removed after successful health verification."
+fi
 trap - ERR
 # Keep the ten newest verified application archives. Database backups and
 # rollback directories are deliberately retained untouched by this policy.
