@@ -1,0 +1,57 @@
+# AEC Mobile Release and Device QA Checklist
+
+This checklist is the release gate for the Android-first app. Passing GitHub CI and exporting the JavaScript bundle does not mean a native APK/AAB has been installed or tested on a physical phone.
+
+## Implemented in the current PR
+
+- Student sign-in, registration, email verification, session restore and sign-out.
+- Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
+- Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
+- Role routing for Student, Teacher and Admin accounts.
+- Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling and class start/end.
+- Admin/Teacher web portal can also schedule and run AEC live classrooms.
+- P2P signaling, peer join/leave notifications, class-ended notification, room chat and one-active-class-per-student server enforcement.
+- MySQL and SQLite migrations for live classroom course/batch binding and signaling tables.
+
+## Required cPanel preparation
+
+- Use the existing AEC production domain with HTTPS enabled.
+- Apply migrations 018_live_class_and_batch_mode and 019_live_classroom_signaling through the normal migration runner; confirm the deployment DB is backed up first.
+- Confirm Node.js 20.11+ and the current production runtime dependencies are available in the cPanel Node app.
+- Confirm teacher/admin accounts are assigned to the correct courses and active batches exist.
+- Confirm each student has an active/completed enrollment for the exact course and batch of the class.
+- Do not deploy by copying the Expo workspace into the website document root. The mobile app is built separately.
+
+## Physical Android test gate
+
+- Install an EAS development/preview build on at least one current Android phone and one lower/mid-range Android phone.
+- Verify sign-in, app restart/session restore, sign-out and unsupported-role rejection.
+- Verify camera and microphone permission prompts, denial handling, camera toggle, microphone toggle and audio routing.
+- Run a teacher + student test on the same Wi-Fi, then on different networks/mobile data.
+- Verify offer/answer/ICE negotiation, remote video, room chat, peer-left and teacher-ended-class handling.
+- Verify a student assigned to Batch A cannot join Batch B's live class.
+- Verify a student already in one active live class receives HTTP 409 when trying to join another; after leaving, joining the other class succeeds.
+- Verify a suspended enrollment cannot use its old student ID QR verification URL.
+- Verify ID card PDF export/share on a physical device.
+- Test app background/foreground, screen lock, incoming phone call, network loss and reconnection.
+
+## cPanel P2P limitations
+
+- Current cPanel mode uses HTTPS polling for signaling and direct WebRTC peer-to-peer media; the cPanel host does not relay video/audio.
+- Keep classes small (maximum six participants in the current UI). P2P upload bandwidth and CPU load increase on every participant.
+- Some NAT/firewall combinations will fail without TURN. This is a known limitation, not a guaranteed connectivity mode.
+- For reliable larger classes, deploy an institution-controlled TURN server and later an SFU/media server on a VPS or dedicated server. Keep the current AEC API/signaling contract so the app UI can remain unchanged.
+- Automatic attendance, moderation/recording, full native Admin CRUD parity and production load testing are not release-complete.
+
+## Google Play submission gate
+
+- Complete physical-device QA above.
+- Build a signed Android App Bundle through EAS production profile.
+- Confirm application ID com.alomsenglishcenter.student, versioning, icon, splash screen, privacy policy, data safety declarations, permission disclosures and Play Store screenshots.
+- Review the final AAB and test the Play internal testing track before production rollout.
+
+## Current release status
+
+- LMS CI and Android workspace CI must both pass on the exact final PR head.
+- Android JavaScript bundle export is a CI check only; it is not a signed APK/AAB and does not replace device QA.
+- PR #206 must not be marked production-ready or deployed until the outstanding gates above are completed.
