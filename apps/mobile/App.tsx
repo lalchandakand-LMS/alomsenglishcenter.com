@@ -425,6 +425,9 @@ export default function App() {
                     {!!exam.description && <Text style={styles.examHint}>{exam.description}</Text>}
                     <Text style={styles.examMeta}>{exam.questionCount || 0}টি প্রশ্ন · {exam.durationMinutes} মিনিট · পাস নম্বর {exam.passMarkPercent}%</Text>
                     <Text style={styles.examStatus}>{exam.active ? 'প্রকাশিত' : 'বন্ধ'}</Text>
+                    <Pressable disabled={!exam.active || busy} onPress={() => void openExam(exam.id)} style={[styles.primaryButton, (!exam.active || busy) && styles.disabled]}>
+                      <Text style={styles.primaryButtonText}>পরীক্ষা শুরু করুন</Text>
+                    </Pressable>
                   </View>
                 ))}
               </View>
