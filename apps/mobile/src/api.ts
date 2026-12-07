@@ -23,6 +23,8 @@ export type Course = {
   thumbnailUrl?: string;
   imageUrl?: string;
   price?: number;
+  priceBdt?: number;
+  originalPriceBdt?: number;
   [key: string]: unknown;
 };
 
@@ -156,6 +158,7 @@ export type AppHomeSettings = {
   announcementTextBn?: string;
   announcementCtaBn?: string;
   admissionBanner?: { badgeBn?: string; headlineBn?: string; subBn?: string; ctaBn?: string; imageUrl?: string };
+  paymentGateways?: Array<{ id: string; label: string; enabled: boolean; accountInfo: string; instructionsBn: string; instructionsEn?: string }>;
   heroSliders?: Array<{ id: string; titleBn?: string; subtitleBn?: string; imageUrl?: string; mobileImageUrl?: string; active?: boolean; order?: number; ctaBn?: string }>;
   teachers?: Array<{ id: string; name?: string; nameBn?: string; titleBn?: string; imageUrl?: string; active?: boolean }>;
 };
@@ -168,6 +171,38 @@ export async function getCatalog(token?: string) {
     {},
     token,
   );
+}
+
+export type CheckoutQuote = {
+  courseId: string;
+  courseTitle: string;
+  originalPriceBdt: number;
+  couponCode: string;
+  discountPercent: number;
+  payableBdt: number;
+};
+
+export async function getCheckoutQuote(courseId: string, couponCode = '') {
+  return request<{ quote: CheckoutQuote }>('/checkout/quote', {
+    method: 'POST',
+    body: JSON.stringify({ courseId, couponCode }),
+  });
+}
+
+export async function submitCheckout(
+  token: string,
+  input: { courseId: string; couponCode?: string; gateway?: string; txId?: string; studentPhone?: string },
+) {
+  return request<{
+    quote: CheckoutQuote;
+    transactionId: string;
+    txReference: string;
+    status: 'verified' | 'pending';
+    enrollment?: { id: string; status: string; courseId: string };
+  }>('/checkout/submit', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, token);
 }
 
 export async function getCourseLessons(token: string, courseId: string) {
