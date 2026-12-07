@@ -141,7 +141,7 @@ authRouter.post('/login', async (req, res) => {
 
     resetRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
-    const token = signSessionToken(user.uid, user.role);
+    const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
     setSessionCookie(res, token, req);
 
     res.json({ token, user });
@@ -152,9 +152,20 @@ authRouter.post('/login', async (req, res) => {
   }
 });
 
-authRouter.post('/logout', (_req, res) => {
-  clearSessionCookie(res);
-  res.json({ ok: true });
+authRouter.post('/logout', async (req: AuthenticatedRequest, res) => {
+  try {
+    // Revoke every token issued for this account, including copied Bearer tokens.
+    if (req.user?.uid) {
+      await getDb().run(
+        'UPDATE users SET session_version = session_version + 1 WHERE uid = ?',
+        [req.user.uid]
+      );
+    }
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Unable to safely end the session. Please try again.' });
+  }
 });
 
 authRouter.get('/session', (req: AuthenticatedRequest, res) => {
@@ -243,7 +254,7 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       }
       const nextHash = await hashSecret(body.newPassword);
       await db.run(
-        'UPDATE users SET display_name = ?, phone = ?, avatar_url = ?, branch_id = ?, password_hash = ? WHERE uid = ?',
+        'UPDATE users SET display_name = ?, phone = ?, avatar_url = ?, branch_id = ?, password_hash = ?, session_version = session_version + 1 WHERE uid = ?',
         [nextName, nextPhone, nextAvatar, nextBranch, nextHash, user.uid]
       );
     } else {
@@ -257,6 +268,13 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
       'SELECT * FROM users WHERE uid = ?',
       [user.uid]
     );
+    if (body.newPassword && updated) {
+      // Keep this device signed in with the new version while revoking all older sessions.
+      const token = signSessionToken(user.uid, user.role, undefined, Number(updated.session_version ?? 0));
+      setSessionCookie(res, token, req);
+      res.json({ user: mapDbUserToProfile(updated), token });
+      return;
+    }
     res.json({ user: updated ? mapDbUserToProfile(updated) : user });
   } catch (err) {
     res.status(500).json({
