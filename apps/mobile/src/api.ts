@@ -378,7 +378,7 @@ export async function submitCourseExam(
 export type StudentIdCardResponse = {
   issued: boolean;
   student: { studentId: string; name: string; email: string; phone: string; branchId: string; photoUrl: string };
-  cards: Array<{ enrollmentId: string; courseId: string; courseName: string; batchId: string; batchName: string; admissionDate: string; status: string }>;
+  cards: Array<{ enrollmentId: string; courseId: string; courseName: string; batchId: string; batchName: string; admissionDate: string; status: string; verifyUrl: string }>;
 };
 
 export async function getStudentIdCard(token: string) {
