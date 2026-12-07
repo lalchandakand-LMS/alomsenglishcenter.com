@@ -482,9 +482,9 @@ test('site-wide button glow animation runs only while a pointer hovers', () => {
     stylesheet.indexOf('/* Site-wide Glowing Border Trace buttons'),
     stylesheet.indexOf('/* Responsive AEC branded loader')
   );
-  assert.match(glowBlock, /opacity:\\s*0;[\\s\\S]*animation-play-state:\\s*paused;/);
-  assert.match(glowBlock, /:hover::after \\{[\\s\\S]*animation-play-state:\\s*running;/);
+  assert.match(glowBlock, /opacity:\s*0;[\s\S]*animation-play-state:\s*paused;/);
+  assert.match(glowBlock, /:hover::after \{[\s\S]*animation-play-state:\s*running;/);
   assert.doesNotMatch(glowBlock, /:focus-visible::after/);
-  assert.doesNotMatch(glowBlock, /@media \\(pointer:\\s*coarse\\)/);
-  assert.match(glowBlock, /button:disabled[\\s\\S]*opacity:\\s*0;/);
+  assert.doesNotMatch(glowBlock, /@media \(pointer:\s*coarse\)/);
+  assert.match(glowBlock, /button:disabled[\s\S]*opacity:\s*0;/);
 });
