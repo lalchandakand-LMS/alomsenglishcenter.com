@@ -856,6 +856,22 @@ export function ProgramLandingViews({
         year: 'numeric',
       }).format(new Date(year, month - 1, 1));
     };
+const monthKeysForBatch = (batch: CourseBatch) => {
+      const startKey = monthKeyFor(batch.startsAt);
+      if (!startKey) return [];
+      const requestedEndKey = monthKeyFor(batch.endsAt);
+      const endKey = requestedEndKey && requestedEndKey >= startKey ? requestedEndKey : startKey;
+      const [startYear, startMonth] = startKey.split('-').map(Number);
+      const [endYear, endMonth] = endKey.split('-').map(Number);
+      const cursor = new Date(startYear, startMonth - 1, 1);
+      const finalMonth = new Date(endYear, endMonth - 1, 1);
+      const keys: string[] = [];
+      while (cursor <= finalMonth && keys.length < 60) {
+        keys.push(\`\${cursor.getFullYear()}-\${String(cursor.getMonth() + 1).padStart(2, '0')}\`);
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+      return keys;
+    };
     const batchLabel = (name: string) => name.replace(/\bphase\s*(\d+)\b/i, 'Batch $1').trim();
     const pageBatchGroups = pageBatches.reduce<Array<{ key: string; label: string }>>((groups, batch) => {
       const label = batchLabel(batch.name);
@@ -865,12 +881,12 @@ export function ProgramLandingViews({
     }, []);
     const monthOptions = Array.from(new Set(pageBatches
       .filter((batch) => selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
-      .map((batch) => monthKeyFor(batch.startsAt)).filter(Boolean))).sort();
+      .flatMap((batch) => monthKeysForBatch(batch)))).sort();
     const visibleCourseList = courseList.filter((course) => {
       const matchingBatches = pageBatches.filter((batch) => batch.courseId === course.id);
       if (selectedBatchKey !== 'All' && !matchingBatches.some((batch) => batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)) return false;
       if (selectedMonthKey !== 'All' && !matchingBatches.some((batch) =>
-        monthKeyFor(batch.startsAt) === selectedMonthKey &&
+        monthKeysForBatch(batch).includes(selectedMonthKey) &&
         (selectedBatchKey === 'All' || batchLabel(batch.name).toLocaleLowerCase() === selectedBatchKey)
       )) return false;
       return true;
