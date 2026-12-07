@@ -1532,8 +1532,9 @@
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  opacity: .58;
+  opacity: 0;
   animation: aec-button-border-trace 6.5s linear infinite;
+  animation-play-state: paused;
   transition: opacity 180ms ease, filter 180ms ease;
 }
 :is(
@@ -1543,18 +1544,11 @@
   input[type="reset"]:not(:disabled):not([data-no-glow]),
   [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
   a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-):hover::after,
-:is(
-  button:not(:disabled):not([data-no-glow]),
-  input[type="button"]:not(:disabled):not([data-no-glow]),
-  input[type="submit"]:not(:disabled):not([data-no-glow]),
-  input[type="reset"]:not(:disabled):not([data-no-glow]),
-  [role="button"]:not([aria-disabled="true"]):not([data-no-glow]),
-  a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-):focus-visible::after {
+):hover::after {
   opacity: 1;
   filter: drop-shadow(0 0 4px rgba(52, 211, 153, .58)) drop-shadow(0 0 8px rgba(249, 115, 22, .38));
   animation-duration: 2.2s;
+  animation-play-state: running;
 }
 :is(
   button:disabled:not([data-no-glow]),
@@ -1562,22 +1556,9 @@
   input[type="submit"]:disabled:not([data-no-glow]),
   input[type="reset"]:disabled:not([data-no-glow]),
   [role="button"][aria-disabled="true"]:not([data-no-glow])
-)::after {
-  opacity: .2;
+ )::after {
+  opacity: 0;
   animation-play-state: paused;
-}
-@media (pointer: coarse) {
-  :is(
-    button:not([data-no-glow]),
-    input[type="button"]:not([data-no-glow]),
-    input[type="submit"]:not([data-no-glow]),
-    input[type="reset"]:not([data-no-glow]),
-    [role="button"]:not([data-no-glow]),
-    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
-  )::after {
-    animation-duration: 9s;
-    opacity: .48;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(
@@ -1590,6 +1571,16 @@
   )::after {
     animation: none !important;
     transition: none !important;
+    opacity: 0;
+  }
+  :is(
+    button:not([data-no-glow]),
+    input[type="button"]:not([data-no-glow]),
+    input[type="submit"]:not([data-no-glow]),
+    input[type="reset"]:not([data-no-glow]),
+    [role="button"]:not([data-no-glow]),
+    a[class*="rounded"][class*="bg-"]:not([data-no-glow])
+  ):hover::after {
     opacity: .7;
   }
 }
