@@ -70,8 +70,7 @@ if [ -d "$APP_PATH/node_modules" ]; then
 fi
 find "$BACKUP_DIR" -maxdepth 1 -type f -name ".*${APP_NAME}-mysql-*.cnf" -mmin +30 -delete
 find "$BACKUP_DIR" -maxdepth 1 -type f -name ".*${APP_NAME}-db-*.sql.tmp" -mmin +30 -delete
-mapfile -t OLD_APP_ARCHIVES < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2-)
-for archive in "${OLD_APP_ARCHIVES[@]}"; do
+find "$BACKUP_DIR" -maxdepth 1 -type f -name "$APP_NAME-*.tar.gz" -printf '%T@ %f\n' | sort -nr | tail -n +3 | cut -d' ' -f2- | while IFS= read -r archive; do
   [ -n "$archive" ] && rm -f -- "$BACKUP_DIR/$archive"
 done
 cleanup() {
