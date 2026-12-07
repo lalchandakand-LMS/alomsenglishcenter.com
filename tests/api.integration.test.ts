@@ -1911,9 +1911,15 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
   const now = new Date().toISOString();
   const batchId = `classroom-batch-${Date.now()}`;
   let actualClassId = '';
+  let wrongBatchClassId = '';
+  const wrongBatchId = `${batchId}-not-enrolled`;
   await db.run(
     'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
     [batchId, course.id, 'AEC WebRTC Test Batch', now, '', now]
+  );
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [wrongBatchId, course.id, 'AEC Unassigned Test Batch', now, '', now]
   );
   await db.run(
     'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
@@ -1950,6 +1956,32 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(started.status, 200);
     assert.equal(started.data.status, 'live');
     assert.equal(started.data.mode, 'p2p');
+
+    const wrongBatchClass = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        title: 'AEC Unassigned Batch Access Test',
+        classMode: 'p2p',
+        courseId: course.id,
+        batchId: wrongBatchId,
+        scheduledAtLabel: 'Now',
+        scheduledIso: now,
+        durationMinutes: 45,
+        seatsTotal: 6,
+      },
+    });
+    assert.equal(wrongBatchClass.status, 201);
+    wrongBatchClassId = wrongBatchClass.data.liveClass.id;
+    const wrongBatchStarted = await apiJson('/api/live-classroom/' + wrongBatchClassId + '/start', {
+      method: 'POST', token: adminToken,
+    });
+    assert.equal(wrongBatchStarted.status, 200);
+    const wrongBatchJoin = await apiJson<{ error: string }>('/api/live-classroom/' + wrongBatchClassId + '/join', {
+      method: 'POST', token: studentToken,
+    });
+    assert.equal(wrongBatchJoin.status, 403, 'A student enrolled in another batch of the same course must be denied');
+    assert.match(wrongBatchJoin.data.error, /not allowed|অনুমতি/i);
 
     const studentJoin = await apiJson<{ peers: Array<{ user_id: string }> }>(
       '/api/live-classroom/' + actualClassId + '/join',
@@ -2083,10 +2115,16 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     });
     assert.equal(afterEnd.status, 409);
   } finally {
+    if (wrongBatchClassId) {
+      await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [wrongBatchClassId]);
+    }
     await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [actualClassId]);
     await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [actualClassId]);
     await db.run('DELETE FROM live_classes WHERE id = ?', [actualClassId]);
     await db.run('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?', [studentUid, course.id]);
-    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+    await db.run('DELETE FROM course_batches WHERE id IN (?, ?)', [batchId, wrongBatchId]);
   }
 });
