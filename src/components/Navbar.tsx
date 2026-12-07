@@ -757,6 +757,7 @@ export function Navbar({
       {showAnnouncement && (
         <div
           data-testid="navbar-announcement-bar"
+          data-offer-motion={settings?.themeColors?.specialOfferAnimationEnabled !== false && settings?.themeColors?.animationsEnabled !== false ? 'true' : 'false'}
           className="aec-announcement-bar border-t border-orange-300/30 text-white"
         >
           <div className="max-w-[1440px] mx-auto min-h-[44px] px-3 sm:px-5 py-2 flex items-center justify-center gap-2 sm:gap-3 relative">
