@@ -33,6 +33,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Verify a student already in one active live class receives HTTP 409 when trying to join another; after leaving, joining the other class succeeds.
 - Verify a suspended enrollment cannot use its old student ID QR verification URL.
 - Verify ID card PDF export/share on a physical device.
+- Admin web ID-card register currently prints signed verification links, not a visual QR symbol; add a local QR renderer and verify printed scans before treating Admin card printing as complete.
 - Test app background/foreground, screen lock, incoming phone call, network loss and reconnection.
 
 ## cPanel P2P limitations
