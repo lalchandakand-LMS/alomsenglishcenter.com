@@ -31,6 +31,7 @@ import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   ActivityLog,
+  AdminAnalyticsSummary,
   AppNotification,
   Assignment,
   AssignmentSubmission,
@@ -138,6 +139,7 @@ export function AdminDashboardView({
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -163,8 +165,11 @@ export function AdminDashboardView({
     }
     setLoading(true);
     try {
-      const ov = await apiClient.getAdminOverview();
+      const now = new Date();
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const ov = await apiClient.getAdminOverview(localToday);
       setPinRequired(false);
+      setAnalyticsSummary(ov.analytics);
       setUsers(ov.users);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
@@ -457,6 +462,7 @@ export function AdminDashboardView({
         />
       ) : (
         <AdminOperationsPanels
+          analyticsSummary={analyticsSummary}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
@@ -493,6 +499,7 @@ export function AdminDashboardView({
 }
 
 function AdminOperationsPanels({
+  analyticsSummary,
   tab,
   onSelectTab,
   searchQuery,
@@ -520,6 +527,7 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
+  analyticsSummary: AdminAnalyticsSummary | null;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
@@ -1190,23 +1198,22 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'analytics') {
-    const studentCount = users.filter((item) => item.role === 'student').length;
-    const teacherCount = users.filter((item) => item.role === 'teacher').length;
+    const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
+    const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
     const activeBranchCount = branchManagers.filter((item) => item.active).length;
     const activeLiveClassCount = liveClasses.filter((item) => item.active).length;
-    const todayLabel = new Date().toLocaleDateString('en-CA');
-    const todayAttendance = attendance.filter((item) => item.sessionDate.slice(0, 10) === todayLabel);
-    const presentToday = todayAttendance.filter((item) => item.status === 'present' || item.status === 'late').length;
+    const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
+    const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
     const recentEnrollments = [...enrollments].slice(0, 6);
     const statCards = [
       { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analytics.draftCoursesCount}টি খসড়া` : `${analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount}টি খসড়া` : `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analytics.activeEnrollments, hint: lang === 'bn' ? `${analytics.completedEnrollments}টি সম্পন্ন` : `${analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: paySummary.pendingCount, hint: formatLocalizedBdt(paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'আজকের উপস্থিতি' : "Today's Attendance", value: todayAttendance.length ? `${presentToday}/${todayAttendance.length}` : '—', hint: todayAttendance.length ? (lang === 'bn' ? 'উপস্থিত / দেরিতে আসা শিক্ষার্থী' : 'Present / late out of records') : (lang === 'bn' ? 'আজ উপস্থিতির তথ্য নেই' : 'No attendance recorded today'), tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analyticsSummary?.activeEnrollments ?? analytics.activeEnrollments, hint: lang === 'bn' ? `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments}টি সম্পন্ন` : `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount, hint: formatLocalizedBdt(analyticsSummary?.pendingRevenueBdt ?? paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'আজকের উপস্থিতি' : "Today's Attendance", value: todayAttendanceCount ? `${presentToday}/${todayAttendanceCount}` : '—', hint: todayAttendanceCount ? (lang === 'bn' ? 'উপস্থিত / দেরিতে আসা শিক্ষার্থী' : 'Present / late out of records') : (lang === 'bn' ? 'আজ উপস্থিতির তথ্য নেই' : 'No attendance recorded today'), tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
@@ -1345,8 +1352,8 @@ function AdminOperationsPanels({
             </div>
             <div className={`grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center`}>
               <div><p className="text-lg font-black text-blue-600">{activeLiveClassCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes'}</p></div>
-              <div><p className="text-lg font-black text-emerald-600">{todayAttendance.length}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
-              <div><p className="text-lg font-black text-orange-600">{paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
+              <div><p className="text-lg font-black text-emerald-600">{todayAttendanceCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
+              <div><p className="text-lg font-black text-orange-600">{analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
             </div>
           </div>
         </section>
@@ -1354,9 +1361,9 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
             <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী আয়' : 'Revenue by Category'}</h3>
-            {analytics.revenueByCategory.length === 0 ? (
+            {(analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).length === 0 ? (
               <p className={`text-xs ${mutedText}`}>এখনো কোনো ভর্তি আয় রেকর্ড হয়নি।</p>
-            ) : analytics.revenueByCategory.map((item) => (
+            ) : (analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).map((item) => (
               <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between gap-3 ${subPanelCls}`}>
                 <span className="font-bold">{item.category} ({item.count})</span>
                 <span className="font-mono text-emerald-400 font-bold">{formatLocalizedBdt(item.revenueBdt, lang)}</span>

@@ -112,6 +112,21 @@ export interface Enrollment {
   status?: 'active' | 'completed' | 'pending' | 'suspended';
 }
 
+export interface AdminAnalyticsSummary {
+  studentCount: number;
+  teacherCount: number;
+  publishedCoursesCount: number;
+  draftCoursesCount: number;
+  activeEnrollments: number;
+  completedEnrollments: number;
+  verifiedRevenueBdt: number;
+  pendingPaymentCount: number;
+  pendingRevenueBdt: number;
+  attendanceTotalToday: number;
+  attendancePresentToday: number;
+  revenueByCategory: Array<{ category: string; revenueBdt: number; count: number }>;
+}
+
 export interface LiveClass {
   id: string;
   title: string;

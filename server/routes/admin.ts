@@ -128,8 +128,54 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       'SELECT * FROM certificates ORDER BY id DESC'
     );
     const settings = await getSiteSettings(db);
+    const requestedToday = String(_req.query.today || '');
+    const today = requestedToday || new Date().toISOString().slice(0, 10);
+    const parsedToday = new Date(today + 'T00:00:00.000Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(parsedToday.getTime()) || parsedToday.toISOString().slice(0, 10) !== today) {
+      res.status(400).json({ error: 'A valid local calendar date (YYYY-MM-DD) is required.' });
+      return;
+    }
+    const [userCounts, courseCounts, enrollmentCounts, paymentCounts, attendanceCounts, revenueByCategory] = await Promise.all([
+      db.all<{ role: string; total: number | string }>('SELECT role, COUNT(*) AS total FROM users GROUP BY role'),
+      db.get<{ published: number | string; draft: number | string }>(
+        'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses'
+      ),
+      db.get<{ active: number | string; completed: number | string }>(
+        "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
+      ),
+      db.get<{ verified_revenue: number | string; pending_count: number | string; pending_revenue: number | string }>(
+        "SELECT SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue FROM payment_transactions"
+      ),
+      db.get<{ total: number | string; present: number | string }>(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present FROM attendance_records WHERE DATE(session_date) = ?",
+        [today]
+      ),
+      db.all<{ category: string; revenue: number | string; total: number | string }>(
+        "SELECT COALESCE(NULLIF(TRIM(c.category), ''), 'Other') AS category, SUM(CASE WHEN e.status <> 'suspended' THEN e.amount_paid_bdt ELSE 0 END) AS revenue, COUNT(*) AS total FROM enrollments e LEFT JOIN courses c ON c.id = e.course_id GROUP BY COALESCE(NULLIF(TRIM(c.category), ''), 'Other') ORDER BY revenue DESC"
+      ),
+    ]);
+    const userCount = (role: string) => Number(userCounts.find((row) => row.role === role)?.total || 0);
+    const analytics = {
+      studentCount: userCount('student'),
+      teacherCount: userCount('teacher'),
+      publishedCoursesCount: Number(courseCounts?.published || 0),
+      draftCoursesCount: Number(courseCounts?.draft || 0),
+      activeEnrollments: Number(enrollmentCounts?.active || 0),
+      completedEnrollments: Number(enrollmentCounts?.completed || 0),
+      verifiedRevenueBdt: Number(paymentCounts?.verified_revenue || 0),
+      pendingPaymentCount: Number(paymentCounts?.pending_count || 0),
+      pendingRevenueBdt: Number(paymentCounts?.pending_revenue || 0),
+      attendanceTotalToday: Number(attendanceCounts?.total || 0),
+      attendancePresentToday: Number(attendanceCounts?.present || 0),
+      revenueByCategory: revenueByCategory.map((row) => ({
+        category: row.category,
+        revenueBdt: Number(row.revenue || 0),
+        count: Number(row.total || 0),
+      })),
+    };
 
     res.json({
+      analytics,
       users,
       courses,
       liveClasses,
