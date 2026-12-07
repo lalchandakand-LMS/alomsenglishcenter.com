@@ -86,13 +86,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('x-admin-pin-token', pinToken);
   }
 
-  const res = await fetch(path, {
-    ...init,
-    credentials: 'include',
-    headers,
-  });
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('aec:loading-start'));
+  try {
+    const res = await fetch(path, {
+      ...init,
+      credentials: 'include',
+      headers,
+    });
 
-  const text = await res.text();
+    const text = await res.text();
   let parsed: Record<string, unknown> = {};
   if (text) {
     try {
@@ -113,7 +115,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
 
-  return parsed as T;
+    return parsed as T;
+  } finally {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('aec:loading-end'));
+  }
 }
 
 export interface CheckoutQuote {

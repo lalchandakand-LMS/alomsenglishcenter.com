@@ -716,6 +716,16 @@ export interface SiteSettings {
   hotline: string;
   supportEmail: string;
   logoUrl?: string;
+  /** Admin-controlled branded loading experience shared across app requests and startup. */
+  loadingScreen?: {
+    enabled: boolean;
+    logoUrl: string;
+    animation: 'orbit' | 'pulse' | 'ring';
+    textBn: string;
+    textEn: string;
+    backgroundColor: string;
+    speedMs: number;
+  };
   /** Admin-managed public social profiles displayed in the website footer. */
   socialLinks?: SocialLinkItem[];
   floatingEnrollBn?: string;
