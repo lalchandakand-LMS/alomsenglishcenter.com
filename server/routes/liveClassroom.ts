@@ -26,6 +26,11 @@ async function getClassAccess(classId: string, req: AuthenticatedRequest) {
   const batchId = String(liveClass.batch_id || '');
   const courseId = String(liveClass.course_id || '');
   if (!batchId || !courseId) return { error: 'not_assigned' as const };
+  const activeBatch = await db.get<{ id: string }>(
+    'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.published = 1 AND c.trashed = 0',
+    [batchId, courseId]
+  );
+  if (!activeBatch) return { error: 'not_assigned' as const };
   const enrollment = await db.get<{ id: string }>(
     "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND batch_id = ? AND status IN ('active', 'completed')",
     [user.uid, courseId, batchId]
