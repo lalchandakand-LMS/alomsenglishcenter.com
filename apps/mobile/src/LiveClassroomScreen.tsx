@@ -145,6 +145,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
         return;
       }
       if (signal.type === 'class-ended') {
+        if (pollTimer) clearInterval(pollTimer);
         setClassEnded(true);
         setRoomState('ক্লাস শেষ হয়েছে');
         setError('শিক্ষক এই লাইভ ক্লাস শেষ করেছেন।');
