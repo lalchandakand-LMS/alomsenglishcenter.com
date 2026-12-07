@@ -1361,3 +1361,36 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   for (const id of insertedPaymentIds) await db.run('DELETE FROM payment_transactions WHERE id = ?', [id]);
   for (const id of insertedAttendanceIds) await db.run('DELETE FROM attendance_records WHERE id = ?', [id]);
 });
+
+
+test('Session revocation invalidates copied tokens on logout and password change while refreshing the current device', async () => {
+  const registered = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Session Test User', email: 'session.revocation@example.com', password: 'SessionPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  const uid = registered.data.user.uid;
+  const firstToken = registered.data.token;
+
+  const passwordUpdate = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/profile', {
+    method: 'PATCH',
+    token: firstToken,
+    body: { currentPassword: 'SessionPass!2026', newPassword: 'SessionPass!2027' },
+  });
+  assert.equal(passwordUpdate.status, 200);
+  assert.ok(passwordUpdate.data.token);
+  assert.equal(passwordUpdate.data.user.uid, uid);
+  assert.equal((await apiJson('/api/auth/me', { token: firstToken })).status, 401);
+  assert.equal((await apiJson('/api/auth/me', { token: passwordUpdate.data.token })).status, 200);
+
+  const logout = await apiJson('/api/auth/logout', { method: 'POST', token: passwordUpdate.data.token });
+  assert.equal(logout.status, 200);
+  assert.equal((await apiJson('/api/auth/me', { token: passwordUpdate.data.token })).status, 401);
+
+  const login = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'session.revocation@example.com', password: 'SessionPass!2027' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal((await apiJson('/api/auth/me', { token: login.data.token })).status, 200);
+});
