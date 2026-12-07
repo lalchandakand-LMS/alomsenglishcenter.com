@@ -39,7 +39,7 @@ The current PR now includes a first cPanel-compatible classroom signaling founda
 - Signaling payloads are capped at 16 KB, and stale participants are expired during join.
 - cPanel peer-to-peer rooms are hard-limited to 6 concurrent participants. This is a conservative mesh-network safety limit, not a promise of guaranteed performance.
 - The server relays WebRTC offer/answer/ICE and small chat/control messages over authenticated HTTPS polling. It does not relay media. Peer join/leave events are broadcast so connected clients can establish and close connections.
-- The student app and Admin/Teacher web portal now capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
+- The student app, native Teacher/Admin Staff Studio and Admin/Teacher web portal now capture local audio/video, negotiate direct peer connections, render remote streams, provide camera/microphone controls and room chat. The server notifies students when a class ends. Full native Admin CRUD parity, automatic attendance, physical-device/network testing and production capacity validation remain pending. Do not advertise the classroom as production-ready yet.
 
 ### Hosting modes
 
