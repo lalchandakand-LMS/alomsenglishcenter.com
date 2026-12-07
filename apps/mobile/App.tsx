@@ -232,12 +232,13 @@ export default function App() {
     }
     setBusy(true); setError('');
     try {
-      const result = await submitLessonQuiz(token, selectedCourse.id, selectedLesson.id, quizAnswers);
-      setQuizResult(result);
-      if (result.passed) {
-        setCompletedLessonIds((previous) => previous.includes(selectedLesson.id) ? previous : [...previous, selectedLesson.id]);
+      const response = await submitLessonQuiz(token, selectedCourse.id, selectedLesson.id, quizAnswers);
+      setQuizResult(response.result);
+      if (response.enrollment) {
+        setCompletedLessonIds(response.enrollment.completedLessonIds || []);
+        setProgressPercent(response.enrollment.progressPercent);
       }
-      setError(result.certificateIssued ? 'অভিনন্দন! সার্টিফিকেট তৈরি হয়েছে: ' + result.certificateIssued : '');
+      setError(response.certificateIssued ? 'অভিনন্দন! সার্টিফিকেট তৈরি হয়েছে: ' + response.certificateIssued : '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'কুইজ জমা দেওয়া যায়নি।');
     } finally { setBusy(false); }
