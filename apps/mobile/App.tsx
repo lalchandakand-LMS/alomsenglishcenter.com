@@ -483,7 +483,7 @@ export default function App() {
       ) : activeTab === 'profile' ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.profileHero}>
-            <View style={styles.profileAvatar}><Text style={styles.profileAvatarText}>{(user.displayName || 'S').trim().charAt(0).toUpperCase()}</Text></View>
+            <View style={styles.profileAvatar}>{typeof user.avatarUrl === 'string' && user.avatarUrl ? <Image source={{ uri: resolveImageUrl(user.avatarUrl) }} style={styles.profileAvatarImage} resizeMode="cover" /> : <Text style={styles.profileAvatarText}>{(user.displayName || 'S').trim().charAt(0).toUpperCase()}</Text>}</View>
             <Text style={styles.profileName}>{user.displayName || 'শিক্ষার্থী'}</Text>
             <Text style={styles.profileRole}>AEC Student Account</Text>
           </View>
@@ -673,6 +673,7 @@ const styles = StyleSheet.create({
   profileHero: { alignItems: 'center', backgroundColor: '#102b4e', borderRadius: 22, padding: 24, marginBottom: 22 },
   profileAvatar: { width: 82, height: 82, borderRadius: 41, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#ffd1a8' },
   profileAvatarText: { color: '#ffffff', fontSize: 34, fontWeight: '900' },
+  profileAvatarImage: { width: 74, height: 74, borderRadius: 37 },
   profileName: { color: '#ffffff', fontSize: 20, fontWeight: '900', marginTop: 12 },
   profileRole: { color: '#ffd1a8', fontSize: 12, marginTop: 4 },
   profileCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 18, padding: 17, marginTop: 12 },
