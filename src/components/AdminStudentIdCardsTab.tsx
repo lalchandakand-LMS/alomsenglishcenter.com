@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IdCard, Printer, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 
@@ -25,7 +25,7 @@ export function AdminStudentIdCardsTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadCards = async () => {
+  const loadCards = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -36,11 +36,11 @@ export function AdminStudentIdCardsTab() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadCards();
-  }, []);
+  }, [loadCards]);
 
   const filteredCards = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -85,7 +85,7 @@ export function AdminStudentIdCardsTab() {
       ) : filteredCards.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-slate-400">{cards.length ? 'No student cards match your search.' : 'No approved student ID cards have been issued yet.'}</div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div className="student-id-print-grid grid grid-cols-1 xl:grid-cols-2 gap-4">
           {filteredCards.map((card) => (
             <article key={card.enrollmentId} className="student-id-print-card overflow-hidden rounded-2xl border border-orange-400/20 bg-[#101827] text-white shadow-lg">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-[#332014] to-[#14243a] px-4 py-3">
@@ -121,8 +121,8 @@ export function AdminStudentIdCardsTab() {
         [data-testid="admin-student-id-card-register"],
         [data-testid="admin-student-id-card-register"] * { visibility: visible !important; }
         [data-testid="admin-student-id-card-register"] { position: absolute; inset: 0; width: 100%; padding: 0; }
-        [data-testid="admin-student-id-card-register"] > :not(:last-child) { display: none !important; }
-        [data-testid="admin-student-id-card-register"] > div:last-child { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        [data-testid="admin-student-id-card-register"] > :not(.student-id-print-grid):not(style) { display: none !important; }
+        .student-id-print-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .student-id-print-card { break-inside: avoid; box-shadow: none !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       }`}</style>
     </section>
