@@ -14,7 +14,7 @@ import {
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
-import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const adminRouter = Router();
 
@@ -659,6 +659,17 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
           "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
           [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
         );
+        // Return the reserved physical unit exactly once when a Store payment is rejected.
+        if (String(txRow.status) === 'pending') {
+          const reservation = await tx.get<{ id: string }>(
+            "SELECT id FROM inventory_movements WHERE reference_id = ? AND movement_type = 'sale_out'",
+            [paymentId]
+          );
+          if (reservation) {
+            await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ?', [String(txRow.course_id)]);
+            await tx.run("UPDATE inventory_movements SET movement_type = 'sale_return', note = 'Returned after payment rejection' WHERE id = ?", [reservation.id]);
+          }
+        }
       }
 
       await tx.run(
@@ -722,7 +733,7 @@ adminRouter.delete('/coupons/:couponId', requireAdminPin, async (req, res) => {
   }
 });
 
-adminRouter.post('/courses', requireAdminPin, async (req, res) => {
+adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
       id?: string;
@@ -741,6 +752,8 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
       instructorName?: string;
       priceBdt?: number;
       originalPriceBdt?: number;
+      stockQuantity?: number | null;
+      lowStockThreshold?: number;
       durationLabel?: string;
       thumbnailUrl?: string;
       published?: boolean;
@@ -790,6 +803,7 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           (body.instructorName || 'Alomgir Hossain').trim(),
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
+          Math.max(0, Math.floor(Number(body.lowStockThreshold ?? 5))),
           (body.durationLabel || '12 Weeks').trim(),
           (body.thumbnailUrl || '').trim(),
           body.published === false ? 0 : 1,
@@ -819,6 +833,8 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           (body.instructorName || 'Alomgir Hossain').trim(),
           Math.max(0, Math.round(Number(body.priceBdt ?? 0))),
           Math.max(0, Math.round(Number(body.originalPriceBdt ?? 0))),
+          isStoreProductCategory(String(body.category || '')) && body.stockQuantity !== undefined ? Math.max(0, Math.floor(Number(body.stockQuantity))) : null,
+          Math.max(0, Math.floor(Number(body.lowStockThreshold ?? 5))),
           (body.durationLabel || '12 Weeks').trim(),
           (body.thumbnailUrl || '').trim(),
           body.published === false ? 0 : 1,
@@ -826,12 +842,104 @@ adminRouter.post('/courses', requireAdminPin, async (req, res) => {
           now,
         ]
       );
+      if (isStoreProductCategory(String(body.category || '')) && Number(body.stockQuantity ?? 0) > 0) {
+        await db.run(
+          'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)',
+          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, slugId, 'opening_stock', Math.floor(Number(body.stockQuantity)), Math.floor(Number(body.stockQuantity)), '', 'Opening stock entered while creating product', req.user!.email, now]
+        );
+      }
     }
 
     const saved = await db.get<Record<string, unknown>>('SELECT * FROM courses WHERE id = ?', [slugId]);
     res.status(existing ? 200 : 201).json({ course: saved ? mapCourseRow(saved) : null });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save course.' });
+  }
+});
+
+adminRouter.get('/courses/:courseId/inventory', requireAdminPin, async (req, res) => {
+  try {
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string; stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      [req.params.courseId]
+    );
+    if (!course || !isStoreProductCategory(course.category)) {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    const movements = await db.all<Record<string, unknown>>(
+      'SELECT id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at FROM inventory_movements WHERE course_id = ? ORDER BY created_at DESC LIMIT 100',
+      [course.id]
+    );
+    res.json({
+      courseId: course.id,
+      stockQuantity: course.stock_quantity === null ? null : Number(course.stock_quantity),
+      lowStockThreshold: Number(course.low_stock_threshold || 5),
+      movements: movements.map((item) => ({
+        id: String(item.id), action: String(item.movement_type), quantity: Number(item.quantity),
+        before: Number(item.stock_before), after: Number(item.stock_after),
+        referenceId: String(item.reference_id || ''), note: String(item.note || ''),
+        actorEmail: String(item.actor_email), createdAt: String(item.created_at),
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load inventory history.' });
+  }
+});
+
+adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { action?: 'stock_in' | 'stock_out' | 'set'; quantity?: number; note?: string };
+    const action = body.action;
+    const quantity = Math.floor(Number(body.quantity));
+    if (!['stock_in', 'stock_out', 'set'].includes(String(action)) || !Number.isSafeInteger(quantity) || quantity < 0 || (action !== 'set' && quantity < 1)) {
+      res.status(400).json({ error: 'Choose Stock In, Stock Out or Set Opening Stock and enter a valid quantity.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string; stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT id, category, stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      [req.params.courseId]
+    );
+    if (!course || course.category !== 'Book Store') {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    let nextStock = 0;
+    await db.transaction(async (tx) => {
+      const current = await tx.get<{ stock_quantity: number | null }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+      const beforeValue = current?.stock_quantity === null || current?.stock_quantity === undefined ? null : Number(current.stock_quantity);
+      if (action === 'set') {
+        if (beforeValue !== null) throw new Error('Opening stock is already set. Use Stock In or Stock Out to adjust it.');
+        const changed = await tx.run('UPDATE courses SET stock_quantity = ?, updated_at = ? WHERE id = ? AND stock_quantity IS NULL', [quantity, now, course.id]);
+        if (changed.changes !== 1) throw new Error('Stock changed concurrently. Refresh and try again.');
+        nextStock = quantity;
+      } else if (action === 'stock_in') {
+        const before = beforeValue ?? 0;
+        await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + ?, updated_at = ? WHERE id = ?', [quantity, now, course.id]);
+        const updated = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+        nextStock = Number(updated?.stock_quantity ?? before + quantity);
+      } else {
+        const changed = await tx.run('UPDATE courses SET stock_quantity = stock_quantity - ?, updated_at = ? WHERE id = ? AND stock_quantity >= ?', [quantity, now, course.id, quantity]);
+        if (changed.changes !== 1) throw new Error('Stock Out quantity cannot exceed available stock.');
+        const updated = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [course.id]);
+        nextStock = Number(updated?.stock_quantity ?? 0);
+      }
+      const before = action === 'stock_in' ? nextStock - quantity : action === 'stock_out' ? nextStock + quantity : 0;
+      await tx.run(
+        'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, course.id, action, quantity, before, nextStock, '', String(body.note || '').trim().slice(0, 500), req.user!.email, now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'store_inventory_updated', `${course.id}: ${action} ${quantity}; stock ${before} → ${nextStock}`, now]
+      );
+    });
+    res.json({ courseId: course.id, stockQuantity: nextStock, lowStock: nextStock <= Number(course.low_stock_threshold || 5) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to update stock.' });
   }
 });
 
