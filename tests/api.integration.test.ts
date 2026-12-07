@@ -617,6 +617,19 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(approveRes.status, 200);
   assert.equal(approveRes.data.status, 'verified');
 
+  const idCard = await apiJson<{
+    issued: boolean;
+    student: { studentId: string; name: string };
+    cards: Array<{ courseId: string; courseName: string; status: string }>;
+  }>('/api/student/id-card', { token: studentToken });
+  assert.equal(idCard.status, 200);
+  assert.equal(idCard.data.issued, true);
+  assert.equal(idCard.data.student.studentId, studentUid);
+  assert.ok(idCard.data.cards.some((card) => card.courseId === 'ielts-band-8-mastery' && card.status === 'active'));
+
+  const idCardUnauthenticated = await apiJson('/api/student/id-card');
+  assert.equal(idCardUnauthenticated.status, 401);
+
   // Student can now open IELTS exam, and correctIndex is stripped (-1)
   const examOpen = await apiJson<{
     exam: { id: string; questions: Array<{ id: string; correctIndex: number }> };
