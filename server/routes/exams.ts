@@ -199,16 +199,36 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
       }
     }
 
-    const answers = ((req.body as { answers?: Record<string, number> })?.answers || {}) as Record<
-      string,
-      number
-    >;
+    const rawAnswers = (req.body as { answers?: unknown } | undefined)?.answers;
+    if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+      res.status(400).json({ error: 'Answers must be provided as a question-to-option map.' });
+      return;
+    }
+    const answers = rawAnswers as Record<string, unknown>;
     const qRows = await db.all<Record<string, unknown>>(
       'SELECT * FROM exam_questions WHERE exam_id = ? ORDER BY order_index ASC',
       [examId]
     );
     if (qRows.length === 0) {
       res.status(400).json({ error: 'Exam has no questions configured.' });
+      return;
+    }
+
+    const allowedQuestionIds = new Set(qRows.map((question) => String(question.id)));
+    for (const [questionId, selectedIndex] of Object.entries(answers)) {
+      const question = qRows.find((row) => String(row.id) === questionId);
+      if (!question) {
+        res.status(400).json({ error: 'Answers contain a question that does not belong to this exam.' });
+        return;
+      }
+      const options = JSON.parse(String(question.options_json || '[]')) as unknown;
+      if (!Array.isArray(options) || !Number.isInteger(selectedIndex) || (selectedIndex as number) < 0 || (selectedIndex as number) >= options.length) {
+        res.status(400).json({ error: 'An answer contains an invalid option for its question.' });
+        return;
+      }
+    }
+    if (Object.keys(answers).length > allowedQuestionIds.size) {
+      res.status(400).json({ error: 'Too many answers were submitted.' });
       return;
     }
 
