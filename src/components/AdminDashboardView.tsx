@@ -1610,7 +1610,24 @@ function AdminOperationsPanels({
                 onChange={(e) => setCourseForm({ ...courseForm, originalPriceBdt: Number(e.target.value) })}
                 className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
-            </div>
+              {tab === 'store' && (
+              <>
+                <div>
+                  <label className="block font-semibold mb-1">Opening Stock Quantity</label>
+                  {courseForm.id ? (
+                    <p className={`rounded-lg border px-3 py-2 text-xs ${subPanelCls}`}>Stock is managed with the Stock In / Stock Out controls below. Current quantity: {courses.find((item) => item.id === courseForm.id)?.stockQuantity ?? 'Not initialized'}.</p>
+                  ) : (
+                    <input type="number" min={0} step={1} value={courseForm.stockQuantity} onChange={(e) => setCourseForm({ ...courseForm, stockQuantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                  )}
+                  <p className={`mt-1 text-[10px] ${mutedText}`}>Enter the actual physical quantity when creating a new product. Existing stock is never overwritten by product edits.</p>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Low Stock Alert At</label>
+                  <input type="number" min={0} step={1} value={courseForm.lowStockThreshold} onChange={(e) => setCourseForm({ ...courseForm, lowStockThreshold: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                </div>
+              </>
+            )}
+          </div>
           </div>
 
           {tab !== 'store' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
