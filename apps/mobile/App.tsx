@@ -539,8 +539,16 @@ export default function App() {
               <Text style={styles.welcomeTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
               <Text style={styles.welcomeBody}>{homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।'}</Text>
             </View>
-            {homeSettings?.heroSliders?.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)) ? (
-              <Image source={{ uri: resolveImageUrl((homeSettings.heroSliders.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl))?.mobileImageUrl || homeSettings.heroSliders.find((slide) => slide.active && slide.imageUrl)?.imageUrl) as string) }} style={styles.heroImage} resizeMode="cover" />
+            {!!homeSettings?.heroSliders?.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).length ? (
+              <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={styles.heroCarousel}>
+                {homeSettings.heroSliders.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).sort((a, b) => (a.order || 0) - (b.order || 0)).map((slide) => (
+                  <View key={slide.id} style={styles.heroSlide}>
+                    <Image source={{ uri: resolveImageUrl(slide.mobileImageUrl || slide.imageUrl) }} style={styles.heroImage} resizeMode="cover" />
+                    {!!slide.titleBn && <Text style={styles.heroSlideTitle}>{slide.titleBn}</Text>}
+                    {!!slide.subtitleBn && <Text style={styles.heroSlideSubtitle}>{slide.subtitleBn}</Text>}
+                  </View>
+                ))}
+              </ScrollView>
             ) : null}
             {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? (
               <View style={styles.teacherFeature}>
@@ -682,7 +690,11 @@ const styles = StyleSheet.create({
   livePageMeta: { color: '#64748b', fontSize: 12, marginTop: 6 },
   welcomeCard: { backgroundColor: '#102b4e', borderColor: '#ff9a3d', borderWidth: 1, borderRadius: 24, padding: 18, marginTop: 18, marginBottom: 18, overflow: 'hidden' },
   heroCopy: { zIndex: 1 },
-  heroImage: { width: '100%', height: 174, borderRadius: 16, marginTop: 16, backgroundColor: '#183d66' },
+  heroCarousel: { marginTop: 16, marginHorizontal: -2 },
+  heroSlide: { width: 286, marginRight: 10 },
+  heroImage: { width: '100%', height: 156, borderRadius: 16, backgroundColor: '#183d66' },
+  heroSlideTitle: { color: '#ffffff', fontSize: 13, fontWeight: '900', marginTop: 8 },
+  heroSlideSubtitle: { color: '#dbeafe', fontSize: 11, lineHeight: 16, marginTop: 3 },
   teacherFeature: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#173b63', borderRadius: 16, padding: 10 },
   teacherImage: { width: 86, height: 96, borderRadius: 13, backgroundColor: '#e2e8f0' },
   teacherCopy: { flex: 1, paddingHorizontal: 14 },
