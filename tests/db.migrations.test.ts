@@ -166,8 +166,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 18);
-    assert.equal(Number(b?.count), 18);
+    assert.equal(Number(a?.count), 19);
+    assert.equal(Number(b?.count), 19);
   } finally {
     await first.close();
     await second.close();
