@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -6,17 +7,20 @@ import test, { after, before } from 'node:test';
 import { ENV } from '../server/config/env.js';
 import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '../server/db/adapter.js';
 import { createLmsApp } from '../server/index.js';
-import { signSessionToken } from '../server/middleware/auth.js';
+import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } from '../server/middleware/auth.js';
+import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
 let db: DatabaseAdapter;
 let server: http.Server;
 let baseUrl = '';
+let latestVerificationCode = '';
+let failVerificationDelivery = false;
 
 const uploadedFilenames: string[] = [];
 
-async function apiJson<T = Record<string, unknown>>(
+async function apiJsonRaw<T = Record<string, unknown>>(
   pathname: string,
   options?: {
     method?: string;
@@ -54,14 +58,16 @@ async function apiJson<T = Record<string, unknown>>(
 
 async function apiJson<T = Record<string, unknown>>(
   pathname: string,
-  options?: { method?: string; body?: unknown; token?: string; pinToken?: string }
+  options?: {
+    method?: string; body?: unknown; token?: string; pinToken?: string;
+    cookie?: string; origin?: string; fetchSite?: string;
+  }
 ): Promise<{ status: number; data: T }> {
   const result = await apiJsonRaw<Record<string, unknown>>(pathname, options);
   if (pathname === '/api/auth/register' && result.status === 201 && result.data.verificationRequired === true) {
     const email = String(result.data.email || '');
     const verified = await apiJsonRaw<T>('/api/auth/verify-email', {
-      method: 'POST',
-      body: { email, code: latestVerificationCode },
+      method: 'POST', body: { email, code: latestVerificationCode },
     });
     assert.equal(verified.status, 200, 'test helper must verify the mock-delivered OTP');
     return { status: 201, data: verified.data };
@@ -70,6 +76,7 @@ async function apiJson<T = Record<string, unknown>>(
 }
 
 before(async () => {
+  setVerificationMailerForTests(async (_email, code) => { if (failVerificationDelivery) throw new Error('simulated mail provider failure'); latestVerificationCode = code; });
   setVerificationMailerForTests(async (_email, code) => { if (failVerificationDelivery) throw new Error('simulated mail provider failure'); latestVerificationCode = code; });
   db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: TEMP_DB });
   setDbForTesting(db);
