@@ -166,7 +166,12 @@ export function LiveClassroomScreen({ token, liveClass, onClose }: Props) {
       if (signal.type === 'answer') {
         const pc = peersRef.current.get(signal.fromUserId);
         if (pc) {
-          try { await pc.setRemoteDescription(new RTCSessionDescription(payload.description)); } catch { /* Ignore stale answers after a peer leaves. */ }
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(payload.description));
+            const queued = pendingIceRef.current.get(signal.fromUserId) || [];
+            for (const candidate of queued) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            pendingIceRef.current.delete(signal.fromUserId);
+          } catch { /* Ignore stale answers after a peer leaves. */ }
         }
         return;
       }
