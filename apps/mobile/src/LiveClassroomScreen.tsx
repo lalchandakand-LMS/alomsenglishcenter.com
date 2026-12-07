@@ -151,6 +151,16 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
         setClassEnded(true);
         setRoomState('ক্লাস শেষ হয়েছে');
         setError('শিক্ষক এই লাইভ ক্লাস শেষ করেছেন।');
+        // Release the one-room student lock as soon as the server ends the class,
+        // even if the learner keeps the completed-class screen open.
+        if (joinedRef.current) {
+          try {
+            await leaveAecClassroom(token, liveClass.id);
+            joinedRef.current = false;
+          } catch {
+            // Unmount cleanup retries the leave request if the network is temporarily unavailable.
+          }
+        }
         localStreamRef.current?.getTracks?.().forEach((track: any) => track.stop());
         localStreamRef.current = null;
         setLocalStreamURL('');
