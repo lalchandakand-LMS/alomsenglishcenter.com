@@ -308,7 +308,7 @@ export default function App() {
             <Text style={styles.courseTitle}>{selectedCourse.title}</Text>
             <View style={styles.progressCard}>
               <View style={styles.progressTop}><Text style={styles.progressLabel}>আপনার অগ্রগতি</Text><Text style={styles.progressValue}>{progressPercent}%</Text></View>
-              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: progressPercent + '%' }]} /></View>
+              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (progressPercent + '%') as `${number}%` }]} /></View>
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
             {!!error && <Text style={styles.error}>{error}</Text>}
