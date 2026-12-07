@@ -2091,10 +2091,14 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         method: 'POST', token: studentToken,
       });
       assert.equal(leaveWinning.status, 200);
-      const losingStillNotJoined = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
+      const allowedAfterLeave = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
         method: 'POST', token: studentToken,
       });
-      assert.equal(losingStillNotJoined.status, 409);
+      assert.equal(allowedAfterLeave.status, 200, 'After leaving the ended room, the student may join another class');
+      const leaveAllowedRoom = await apiJson('/api/live-classroom/' + losingClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveAllowedRoom.status, 200);
     } finally {
       for (const classId of [secondClassId, thirdClassId]) {
         await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [classId]);
