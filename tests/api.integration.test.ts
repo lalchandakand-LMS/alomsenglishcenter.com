@@ -2118,6 +2118,25 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         method: 'POST', token: studentToken,
       });
       assert.equal(leaveAllowedRoom.status, 200);
+
+      // A client that disappears without sending Leave must not hold the
+      // student's single-room lock forever. Reclaim it after the 2-minute heartbeat timeout.
+      const staleMembershipJoin = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(staleMembershipJoin.status, 200);
+      await db.run(
+        'UPDATE live_classroom_members SET last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+        [new Date(Date.now() - 3 * 60 * 1000).toISOString(), actualClassId, studentUid]
+      );
+      const reclaimedStaleRoom = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(reclaimedStaleRoom.status, 200, 'A stale classroom heartbeat must release the old room lock');
+      const leaveReclaimedRoom = await apiJson('/api/live-classroom/' + losingClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveReclaimedRoom.status, 200);
     } finally {
       for (const classId of [secondClassId, thirdClassId]) {
         await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [classId]);
