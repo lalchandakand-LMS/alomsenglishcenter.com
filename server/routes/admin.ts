@@ -129,7 +129,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     );
     const settings = await getSiteSettings(db);
     const today = String(_req.query.today || '');
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(today)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) {
       res.status(400).json({ error: 'A valid local calendar date (YYYY-MM-DD) is required.' });
       return;
     }
