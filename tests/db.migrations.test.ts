@@ -23,6 +23,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '008_force_legacy_channel_course_content.sql',
         '009_stamp_real_channel_catalog_revision.sql',
         '010_publish_verified_job_english_course.sql',
+        '011_store_inventory.sql',
       ]
     );
 
@@ -141,8 +142,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 10);
-    assert.equal(Number(b?.count), 10);
+    assert.equal(Number(a?.count), 11);
+    assert.equal(Number(b?.count), 11);
   } finally {
     await first.close();
     await second.close();
@@ -274,6 +275,45 @@ test('production migration repair restores a missing verified course after catal
       JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
       'real-channel-catalog-v2'
     );
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('Store inventory schema starts uninitialized and records stock movements without guessing legacy quantities', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const columns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+    assert.ok(columns.some((column) => column.name === 'stock_quantity'));
+    assert.ok(columns.some((column) => column.name === 'low_stock_threshold'));
+
+    await db.run(
+      `INSERT INTO courses (id, title, subtitle, category, level, instructor_name, instructor_id,
+        price_bdt, lesson_count, syllabus_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-legacy-book', 'Legacy Book', '', 'Book Store', 'All Levels', 'AEC', '', 500, 0, '[]', 'now', 'now']
+    );
+    const legacy = await db.get<{ stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      ['stock-legacy-book']
+    );
+    assert.equal(legacy?.stock_quantity, null);
+    assert.equal(Number(legacy?.low_stock_threshold), 5);
+
+    await db.run(
+      `INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-move-1', 'stock-legacy-book', 'opening_stock', 12, 0, 12, '', 'Opening count', 'admin@test.local', 'now']
+    );
+    const movement = await db.get<{ movement_type: string; quantity: number; stock_after: number }>(
+      'SELECT movement_type, quantity, stock_after FROM inventory_movements WHERE id = ?',
+      ['stock-move-1']
+    );
+    assert.equal(movement?.movement_type, 'opening_stock');
+    assert.equal(Number(movement?.quantity), 12);
+    assert.equal(Number(movement?.stock_after), 12);
   } finally {
     await db.close();
   }
