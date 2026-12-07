@@ -961,6 +961,33 @@ test('6. Carousel manager persists desktop + mobile slides and animation config 
   assert.equal(bootRes.data.settings.heroSliders[0].mobileImageUrl, '/assets/slider-spoken.jpg');
 });
 
+test('6a. Public bootstrap exposes active batches only for published courses', async () => {
+  const course = await db.get<{ id: string }>(
+    'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
+  );
+  assert.ok(course, 'Expected at least one published course in the test catalog');
+  const now = new Date().toISOString();
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ['public-filter-batch-test', course.id, 'Phase 1', '2026-03-01', '2026-06-30', 1, now]
+  );
+  try {
+    const bootstrap = await apiJson<{
+      courseBatches: Array<{ id: string; courseId: string; name: string; startsAt: string; active: boolean }>;
+    }>('/api/bootstrap');
+    assert.equal(bootstrap.status, 200);
+    assert.ok(bootstrap.data.courseBatches.some((batch) =>
+      batch.id === 'public-filter-batch-test' &&
+      batch.courseId === course.id &&
+      batch.name === 'Phase 1' &&
+      batch.startsAt === '2026-03-01' &&
+      batch.active
+    ));
+  } finally {
+    await db.run('DELETE FROM course_batches WHERE id = ?', ['public-filter-batch-test']);
+  }
+});
+
 test('7. Platform Update Center verifies HMAC signatures, blocks tampered manifests, auto-rolls back failures, and supports rollback/restore', async () => {
   const backupUserUid = 'backup-restore-user';
   const backupUserNow = new Date().toISOString();
