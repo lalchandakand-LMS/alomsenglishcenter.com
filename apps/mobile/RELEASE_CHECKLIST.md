@@ -16,7 +16,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 ## Required cPanel preparation
 
 - Use the existing AEC production domain with HTTPS enabled.
-- Apply migrations 018_live_class_and_batch_mode and 019_live_classroom_signaling through the normal migration runner; confirm the deployment DB is backed up first.
+- Apply migrations `018_live_class_batch_and_mode`, `019_live_classroom_signaling`, and `020_live_classroom_student_lock` through the normal migration runner; confirm the deployment DB is backed up first.
 - Confirm Node.js 20.11+ and the current production runtime dependencies are available in the cPanel Node app.
 - Confirm teacher/admin accounts are assigned to the correct courses and active batches exist.
 - Confirm each student has an active/completed enrollment for the exact course and batch of the class.
