@@ -647,7 +647,12 @@ portalsRouter.post(
         res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
         return;
       }
-      const scheduledIso = (body.scheduledIso || new Date().toISOString()).trim();
+      const scheduledIsoInput: unknown = body.scheduledIso ?? new Date().toISOString();
+      if (typeof scheduledIsoInput !== 'string') {
+        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+        return;
+      }
+      const scheduledIso = scheduledIsoInput.trim();
       const scheduledTimestamp = Date.parse(scheduledIso);
       // Keep the server-side range aligned with the native Staff Studio controls.
       const durationMinutes = Number(body.durationMinutes ?? 60);
@@ -733,7 +738,8 @@ portalsRouter.put(
       };
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
-      if (body.scheduledIso !== undefined && !Number.isFinite(Date.parse(body.scheduledIso))) {
+      if (body.scheduledIso !== undefined
+        && (typeof body.scheduledIso !== 'string' || !Number.isFinite(Date.parse(body.scheduledIso)))) {
         res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
         return;
       }
