@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   Radio,
+  ShieldCheck,
   Trash2,
   Video,
 } from 'lucide-react';
@@ -54,7 +55,7 @@ interface TeacherPanelViewProps {
   lang: AppLanguage;
 }
 
-type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments' | 'attendance';
+type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments' | 'attendance' | 'verification';
 
 function TeacherTabContent({
   tab,
@@ -85,6 +86,9 @@ function TeacherTabContent({
     usePortalTheme();
   const [notice, setNotice] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [verificationUrl, setVerificationUrl] = useState(user.teacherDocumentUrl || '');
+  const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
+  const [verificationBusy, setVerificationBusy] = useState(false);
   const q = searchQuery.trim().toLowerCase();
 
   // Course creation
@@ -466,6 +470,39 @@ function TeacherTabContent({
         <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs font-bold text-rose-300">
           {errMsg}
         </div>
+      )}
+
+      {tab === 'verification' && (
+        <section className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="w-6 h-6 text-emerald-400" />
+            <div>
+              <h2 className="text-base font-extrabold">Teacher Identity Verification</h2>
+              <p className={`text-xs ${mutedText}`}>Submit a secure, access-restricted HTTPS link to your teaching certificate or identity document.</p>
+            </div>
+          </div>
+          <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}>
+            <p className="font-bold">Current status: <span className="uppercase">{verificationStatus.replace('_', ' ')}</span></p>
+            {user.teacherVerificationNote && <p className={`mt-1 ${mutedText}`}>Admin note: {user.teacherVerificationNote}</p>}
+            {user.teacherVerifiedAt && <p className={`mt-1 ${mutedText}`}>Reviewed {new Date(user.teacherVerifiedAt).toLocaleString()}</p>}
+          </div>
+          <form className="space-y-3" onSubmit={async (event) => {
+            event.preventDefault();
+            setNotice(null); setErrMsg(null); setVerificationBusy(true);
+            try {
+              await apiClient.submitTeacherVerification(verificationUrl.trim());
+              setVerificationStatus('pending');
+              setNotice('Verification document link submitted. Your status is now pending review.');
+              await onReload();
+            } catch (err) { setErrMsg(err instanceof Error ? err.message : 'Unable to submit verification.'); }
+            finally { setVerificationBusy(false); }
+          }}>
+            <label className="block text-xs font-bold">Private document link (HTTPS)</label>
+            <input type="url" required value={verificationUrl} onChange={(event) => setVerificationUrl(event.target.value)} placeholder="https://secure-storage.example/your-document" className={`w-full h-11 px-3 rounded-xl border ${inputCls}`} />
+            <p className={`text-[11px] ${mutedText}`}>Use a private link that only you and authorized AEC administrators can access. Do not submit a public link to sensitive identity documents.</p>
+            <button type="submit" disabled={verificationBusy} className="px-5 py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">{verificationBusy ? 'Submitting…' : 'Submit for Verification'}</button>
+          </form>
+        </section>
       )}
 
       {tab === 'overview' && (
@@ -1309,6 +1346,7 @@ export function TeacherPanelView({
         { id: 'courses', label: 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.length },
         { id: 'lessons', label: 'Video & Notes', icon: <Video className="w-4 h-4" /> },
         { id: 'attendance', label: 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
+        ...(user.role === 'teacher' ? [{ id: 'verification', label: 'Verification', icon: <ShieldCheck className="w-4 h-4" />, badge: user.teacherVerificationStatus === 'pending' ? 1 : undefined }] : []),
         { id: 'live', label: 'Live Classes', icon: <Radio className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'exams', label: 'Timed Exams', icon: <HelpCircle className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: 'Assignments', icon: <ClipboardCheck className="w-4 h-4" />, badge: submissions.length },

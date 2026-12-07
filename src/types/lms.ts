@@ -271,6 +271,11 @@ export interface UserProfile {
   branchId?: string;
   active: boolean;
   createdAt: string;
+  teacherVerificationStatus?: 'not_submitted' | 'pending' | 'approved' | 'rejected';
+  teacherDocumentUrl?: string;
+  teacherVerificationNote?: string;
+  teacherVerifiedBy?: string;
+  teacherVerifiedAt?: string;
 }
 
 export type HeroSlideElementType = 'heading' | 'text' | 'image' | 'button' | 'shape';

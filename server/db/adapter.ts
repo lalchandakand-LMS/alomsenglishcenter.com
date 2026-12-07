@@ -358,6 +358,16 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
         "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_url'"
       );
       if (!avatarCol) await db.exec("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) DEFAULT ''");
+      const teacherColumns: Array<[string, string]> = [
+        ['teacher_verification_status', "VARCHAR(24) NOT NULL DEFAULT 'not_submitted'"],
+        ['teacher_document_url', "VARCHAR(2048) DEFAULT ''"],
+        ['teacher_verification_note', 'TEXT'],
+        ['teacher_verified_by', "VARCHAR(191) DEFAULT ''"],
+        ['teacher_verified_at', "VARCHAR(64) DEFAULT ''"],
+      ];
+      for (const [column, definition] of teacherColumns) {
+        if (!(await hasColumn(db, 'users', column))) await db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
+      }
     } else {
       const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
       const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
@@ -368,6 +378,16 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       if (!liveColumns.some((column) => column.name === 'instructor_id')) await db.exec("ALTER TABLE live_classes ADD COLUMN instructor_id TEXT DEFAULT ''");
       const userColumns = await db.all<{ name: string }>('PRAGMA table_info(users)');
       if (!userColumns.some((column) => column.name === 'avatar_url')) await db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
+      const teacherColumns: Array<[string, string]> = [
+        ['teacher_verification_status', "TEXT NOT NULL DEFAULT 'not_submitted'"],
+        ['teacher_document_url', "TEXT DEFAULT ''"],
+        ['teacher_verification_note', "TEXT DEFAULT ''"],
+        ['teacher_verified_by', "TEXT DEFAULT ''"],
+        ['teacher_verified_at', "TEXT DEFAULT ''"],
+      ];
+      for (const [column, definition] of teacherColumns) {
+        if (!(await hasColumn(db, 'users', column))) await db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
+      }
     }
 
     // Session revocation is an additive compatibility repair for fresh and legacy cPanel databases.

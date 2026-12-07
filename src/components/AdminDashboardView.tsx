@@ -2109,6 +2109,36 @@ function AdminOperationsPanels({
                 <p className={`text-[11px] font-mono ${mutedText}`}>
                   UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
                 </p>
+                {u.role === 'teacher' && (
+                  <div className={`mt-2 rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold">Teacher verification:</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-extrabold ${u.teacherVerificationStatus === 'approved' ? 'bg-emerald-500/15 text-emerald-400' : u.teacherVerificationStatus === 'pending' ? 'bg-amber-500/15 text-amber-400' : u.teacherVerificationStatus === 'rejected' ? 'bg-rose-500/15 text-rose-400' : 'bg-white/10 text-slate-400'}`}>
+                        {(u.teacherVerificationStatus || 'not_submitted').replace('_', ' ').toUpperCase()}
+                      </span>
+                      {u.teacherDocumentUrl?.startsWith('https://') && (
+                        <a href={u.teacherDocumentUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-bold">View submitted document</a>
+                      )}
+                    </div>
+                    {u.teacherVerificationNote && <p className={mutedText}>Review note: {u.teacherVerificationNote}</p>}
+                    {u.teacherVerificationStatus === 'pending' && (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={async () => {
+                          if (!window.confirm(`Approve teacher verification for ${u.displayName}?`)) return;
+                          try { await apiClient.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload(); }
+                          catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to approve teacher verification.'); }
+                        }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
+                        <button type="button" onClick={async () => {
+                          const note = window.prompt('Reason for rejecting this teacher verification:')?.trim();
+                          if (!note) return;
+                          try { await apiClient.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload(); }
+                          catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to reject teacher verification.'); }
+                        }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
+                      </div>
+                    )}
+                    {u.teacherVerifiedAt && <p className={`text-[10px] ${mutedText}`}>Reviewed by {u.teacherVerifiedBy || 'Admin'} · {new Date(u.teacherVerifiedAt).toLocaleString()}</p>}
+                  </div>
+                )}
                 {editingUserId === u.uid && (
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
