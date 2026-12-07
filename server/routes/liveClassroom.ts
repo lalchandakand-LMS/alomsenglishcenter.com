@@ -74,11 +74,26 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
     }
     const db = getDb();
     const uid = req.user!.uid;
+    const now = new Date().toISOString();
+    const staleBefore = new Date(Date.now() - 60 * 1000).toISOString();
+    await db.run(
+      'UPDATE live_classroom_members SET left_at = ? WHERE live_class_id = ? AND left_at IS NULL AND last_seen_at < ?',
+      [now, req.params.classId, staleBefore]
+    );
     const existing = await db.get<{ uid: string }>(
       'SELECT uid FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
       [req.params.classId, uid]
     );
-    const now = new Date().toISOString();
+    if (!existing) {
+      const activeCount = await db.get<{ total: number }>(
+        'SELECT COUNT(*) AS total FROM live_classroom_members WHERE live_class_id = ? AND left_at IS NULL',
+        [req.params.classId]
+      );
+      if (Number(activeCount?.total || 0) >= 6) {
+        res.status(409).json({ error: 'This cPanel peer-to-peer classroom supports up to 6 connected participants. Use the institution media server for larger classes.' });
+        return;
+      }
+    }
     if (existing) {
       await db.run(
         'UPDATE live_classroom_members SET joined_at = ?, left_at = NULL, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
