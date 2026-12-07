@@ -351,8 +351,8 @@ liveClassroomRouter.get('/:classId/signals', requireAuth, async (req: Authentica
       return;
     }
     const db = getDb();
-    const member = await db.get<{ uid: string }>(
-      'SELECT uid FROM live_classroom_members WHERE live_class_id = ? AND user_id = ? AND left_at IS NULL',
+    const member = await db.get<{ uid: string; last_seen_at: string }>(
+      'SELECT uid, last_seen_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ? AND left_at IS NULL',
       [req.params.classId, req.user!.uid]
     );
     if (!member) {
@@ -367,9 +367,12 @@ liveClassroomRouter.get('/:classId/signals', requireAuth, async (req: Authentica
       [req.params.classId, req.user!.uid, req.user!.uid, after, new Date().toISOString()]
     );
     const now = new Date().toISOString();
+    const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    // A heartbeat gap beyond the room's two-minute lease starts a fresh
+    // attendance window; old disconnected time must never count as presence.
     await db.run(
-      'UPDATE live_classroom_members SET last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
-      [now, req.params.classId, req.user!.uid]
+      'UPDATE live_classroom_members SET joined_at = CASE WHEN last_seen_at < ? THEN ? ELSE joined_at END, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
+      [staleBefore, now, now, req.params.classId, req.user!.uid]
     );
     // A learner is marked present only after five continuous minutes of active
     // classroom heartbeats. The existing attendance dedup key makes this idempotent.
