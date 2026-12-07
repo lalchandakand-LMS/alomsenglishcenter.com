@@ -14,7 +14,8 @@
     "android": {
       "package": "com.alomsenglishcenter.student",
       "adaptiveIcon": {
-        "backgroundColor": "#ff7900"
+        "backgroundColor": "#ff7900",
+        "foregroundImage": "./assets/adaptive-icon.png"
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
@@ -34,6 +35,12 @@
           "microphonePermission": "AEC Live Classroom needs microphone access when you choose to speak."
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#071426"
+    }
   }
 }
