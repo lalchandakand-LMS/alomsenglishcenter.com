@@ -507,6 +507,12 @@ export const apiClient = {
       { method: 'POST', body: JSON.stringify(payload) }
     ),
 
+  updateTeacherCourseModule: (courseId: string, sourceTitle: string, targetTitle: string) =>
+    request<{ courseId: string; sourceTitle: string; targetTitle: string; updatedCount: number }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/modules`,
+      { method: 'PATCH', body: JSON.stringify({ sourceTitle, targetTitle }) }
+    ),
+
   updateTeacherLesson: (
     lessonId: string,
     payload: {
