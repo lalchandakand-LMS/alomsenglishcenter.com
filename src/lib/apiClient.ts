@@ -605,6 +605,35 @@ export const apiClient = {
       { method: 'PATCH' }
     ),
 
+  startLiveClassroom: (classId: string) =>
+    request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }
+    ),
+
+  joinLiveClassroom: (classId: string) =>
+    request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: Array<{ user_id: string; display_name: string; role: string }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }
+    ),
+
+  sendLiveClassroomSignal: (classId: string, payload: { type: string; toUserId?: string; payload?: unknown }) =>
+    request<{ accepted: boolean; createdAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  pollLiveClassroomSignals: (classId: string, after: string) =>
+    request<{ signals: Array<{ id: string; fromUserId: string; toUserId: string | null; type: string; payload: any; createdAt: string }>; serverTime: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals?after=${encodeURIComponent(after)}`
+    ),
+
+  leaveLiveClassroom: (classId: string) =>
+    request<{ left: boolean }>(`/api/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }),
+
+  endLiveClassroom: (classId: string) =>
+    request<{ classId: string; status: 'ended'; endedAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }
+    ),
+
   bookLiveClass: (id: string) =>
     request<{ booked: boolean; alreadyBooked?: boolean; seatsBooked: number }>(
       `/api/live-classes/${encodeURIComponent(id)}/book`,
