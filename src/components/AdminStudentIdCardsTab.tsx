@@ -60,7 +60,7 @@ export function AdminStudentIdCardsTab() {
           </div>
           <div>
             <h2 className="text-lg font-extrabold">Student ID Card Register</h2>
-            <p className="text-xs text-slate-300 mt-1">Approved admissions only · QR verification · Print-ready cards</p>
+            <p className="text-xs text-slate-300 mt-1">Approved admissions only · Signed verification links · Print-ready register</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -109,7 +109,7 @@ export function AdminStudentIdCardsTab() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3 text-[11px] text-slate-400">
                 <span>Admission: {card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—'}</span>
-                <a href={card.verifyUrl} target="_blank" rel="noreferrer" className="font-bold text-orange-300 underline underline-offset-2">Verify QR record ↗</a>
+                <a href={card.verifyUrl} target="_blank" rel="noreferrer" className="font-bold text-orange-300 underline underline-offset-2">Open verification record ↗</a>
               </div>
             </article>
           ))}
