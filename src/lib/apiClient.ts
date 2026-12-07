@@ -693,6 +693,24 @@ export const apiClient = {
     return res;
   },
 
+  getStudentIdCards: () =>
+    request<{ cards: Array<{
+      enrollmentId: string;
+      studentId: string;
+      studentName: string;
+      email: string;
+      phone: string;
+      branchId: string;
+      photoUrl: string;
+      courseId: string;
+      courseName: string;
+      batchId: string;
+      batchName: string;
+      admissionDate: string;
+      status: string;
+      verifyUrl: string;
+    }> }>('/api/admin/student-id-cards'),
+
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;
