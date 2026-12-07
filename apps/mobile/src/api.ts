@@ -161,7 +161,7 @@ export type AppHomeSettings = {
 
 export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; durationMinutes: number; meetingLink: string; active: boolean };
 
-export async function getCatalog(token: string) {
+export async function getCatalog(token?: string) {
   return request<{ settings?: AppHomeSettings; courses: Course[]; liveClasses: AppLiveClass[]; courseBatches: unknown[] }>(
     '/bootstrap',
     {},
