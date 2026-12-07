@@ -1293,3 +1293,21 @@ test('10. Admin admission review links approved applications to existing unique 
   );
   assert.equal(Number(count?.total), 1, 'approving the same application must not duplicate the enrollment');
 });
+
+
+test('11. Admission application rejects unsafe student photo URLs', async () => {
+  const invalidPhotoUrls = [
+    'javascript:alert(1)',
+    'data:image/svg+xml,<svg onload=alert(1)>',
+    '/relative/student-photo.jpg',
+    'not-a-url',
+    'https://user:password@example.com/student.jpg',
+  ];
+  for (const [index, photoUrl] of invalidPhotoUrls.entries()) {
+    const response = await apiJson('/api/admin/admission-applications', {
+      method: 'POST', token: adminToken, pinToken: adminPinToken,
+      body: { applicantName: `Unsafe Photo Applicant ${index}`, phone: `+88017112233${String(index).padStart(2, '0')}`, photoUrl },
+    });
+    assert.equal(response.status, 400, `photo URL should be rejected: ${photoUrl}`);
+  }
+});
