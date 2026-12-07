@@ -62,21 +62,13 @@ ACTUAL_DB_BACKUP_SHA256="$(sha256sum "$DB_BACKUP_PATH" | awk '{print $1}')"
 [ "$ACTUAL_DB_BACKUP_SHA256" = "$DB_BACKUP_SHA256" ] || { echo "Database backup checksum mismatch; refusing deployment" >&2; exit 1; }
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-# Previous failed deploys can leave their uploaded ZIPs in /tmp. Remove only
-# this application's stale release ZIPs and abandoned staging directories.
-for stale_zip in /tmp/aec-lms-release-*.zip; do
-  [ -f "$stale_zip" ] || continue
-  [ "$stale_zip" = "$ZIP_PATH" ] || rm -f -- "$stale_zip"
-done
-find /tmp -mindepth 1 -maxdepth 1 -type d -name '.aec-stage.*' -exec rm -rf -- {} +
 STAGE_DIR="$(mktemp -d "/tmp/.aec-stage.XXXXXX")"
 ROLLBACK_PATH="$PARENT_DIR/.${APP_NAME}.rollback-$STAMP"
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-cleanup() { rm -rf "$STAGE_DIR"; rm -f "$PARENT_DIR/.aec-health-$STAMP.json" "$ZIP_PATH"; }
+cleanup() { rm -rf "$STAGE_DIR"; rm -f "$PARENT_DIR/.aec-health-$STAMP.json"; }
 trap cleanup EXIT
 unzip -q "$ZIP_PATH" -d "$STAGE_DIR"
-rm -f -- "$ZIP_PATH"
 # The CI packageZip script places application files directly at the ZIP root.
 RELEASE_DIR="$STAGE_DIR"
 [ -f "$RELEASE_DIR/app.js" ] && [ -f "$RELEASE_DIR/package-lock.json" ] && [ -f "$RELEASE_DIR/server/index.ts" ] || {
