@@ -40,8 +40,8 @@ import {
   AppHomeSettings,
   AppLiveClass,
   API_BASE_URL,
-  get  submitCheckout,
-  CheckoutQuote,
+  getCheckoutQuote,
+  submitCheckout,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
