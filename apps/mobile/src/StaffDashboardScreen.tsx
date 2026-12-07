@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   ApiUser,
   AppLiveClass,
@@ -7,6 +7,7 @@ import {
   createManagedLiveClass,
   updateManagedLiveClass,
   toggleManagedLiveClass,
+  deleteManagedLiveClass,
   getTeacherPortalOverview,
   startAecClassroom,
 } from './api';
@@ -151,6 +152,36 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
     }
   };
 
+  const confirmDeleteClass = (liveClass: AppLiveClass) => {
+    if (liveClass.active) {
+      setError('মুছে ফেলার আগে লাইভ ক্লাসটি Deactivate করুন।');
+      return;
+    }
+    Alert.alert(
+      'লাইভ ক্লাস মুছে ফেলবেন?',
+      'শুধু কোনো বুকিং বা অংশগ্রহণকারীর ইতিহাস নেই—এমন Deactivated ক্লাস মুছে ফেলা যাবে।',
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        {
+          text: 'মুছে ফেলুন',
+          style: 'destructive',
+          onPress: () => { void (async () => {
+            setSaving(true);
+            setError('');
+            try {
+              await deleteManagedLiveClass(token, liveClass.id);
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'লাইভ ক্লাস মুছে ফেলা যায়নি।');
+            } finally {
+              setSaving(false);
+            }
+          })(); },
+        },
+      ]
+    );
+  };
+
   const enterClass = async (liveClass: AppLiveClass) => {
     setError('');
     try {
@@ -255,6 +286,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
                     setEditingDuration(String(liveClass.durationMinutes || 60));
                   }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
                   <Pressable onPress={() => void toggleClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: liveClass.active ? '#7f1d1d' : '#14532d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{liveClass.active ? 'Deactivate' : 'Activate'}</Text></Pressable>
+                  {!liveClass.active && <Pressable onPress={() => confirmDeleteClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: '#7f1d1d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>Delete</Text></Pressable>}
                 </View>
               )}
               <Text style={{ color: '#9eafc5', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
