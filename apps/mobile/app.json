@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Alom's English Center",
+    "slug": "aec-student",
+    "scheme": "aecstudent",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.alomsenglishcenter.student"
+    },
+    "android": {
+      "package": "com.alomsenglishcenter.student",
+      "adaptiveIcon": {
+        "backgroundColor": "#071b24"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}
