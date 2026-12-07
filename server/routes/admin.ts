@@ -19,6 +19,9 @@ import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lms
 
 export const adminRouter = Router();
 
+// One Admin role receives the complete administrator workspace and management permissions.
+adminRouter.use(requireRole('admin'));
+
 // Admin-only ID card register for reviewing and printing issued cards.
 adminRouter.get('/student-id-cards', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
   try {
@@ -66,8 +69,7 @@ adminRouter.get('/student-id-cards', requireAdminPin, async (_req: Authenticated
   }
 });
 
-// One Admin role receives the complete administrator workspace and management permissions.
-adminRouter.use(requireRole('admin'));
+
 
 export async function requireAdminPin(
   req: AuthenticatedRequest,
