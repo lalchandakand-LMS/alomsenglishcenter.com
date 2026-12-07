@@ -1954,7 +1954,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       { method: 'POST', token: studentToken }
     );
     assert.equal(studentJoin.status, 200);
-    const adminJoin = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+    const adminJoin = await apiJson<{ self: { userId: string } }>('/api/live-classroom/' + actualClassId + '/join', {
       method: 'POST', token: adminToken,
     });
     assert.equal(adminJoin.status, 200);
@@ -1963,7 +1963,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       { token: studentToken }
     );
     assert.equal(peerJoined.status, 200);
-    assert.ok(peerJoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === adminUid));
+    assert.ok(peerJoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === adminJoin.data.self.userId));
 
     const sent = await apiJson<{ accepted: boolean }>(
       '/api/live-classroom/' + actualClassId + '/signals',
