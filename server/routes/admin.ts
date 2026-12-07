@@ -465,6 +465,42 @@ adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, 
   }
 });
 
+adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { status?: string; note?: string };
+    if (!['approved', 'rejected'].includes(String(body.status))) {
+      res.status(400).json({ error: 'Verification status must be approved or rejected.' });
+      return;
+    }
+    const note = String(body.note || '').trim().slice(0, 1000);
+    if (body.status === 'rejected' && !note) {
+      res.status(400).json({ error: 'A reason is required when rejecting verification.' });
+      return;
+    }
+    const db = getDb();
+    const target = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [req.params.uid]);
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    if (String(target.role) !== 'teacher') { res.status(400).json({ error: 'Only teacher accounts can be verified.' }); return; }
+    if (!String(target.teacher_document_url || '').trim()) {
+      res.status(400).json({ error: 'The teacher has not submitted a verification document link.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    await db.run(
+      'UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ?',
+      [body.status, note, req.user!.email, now, req.params.uid]
+    );
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'teacher_verification_reviewed', `Teacher ${req.params.uid} verification ${body.status}: ${note}`, now]
+    );
+    const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [req.params.uid]);
+    res.json({ user: updated ? mapDbUserToProfile(updated) : null });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to review teacher verification.' });
+  }
+});
+
 adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const { uid } = req.params;
