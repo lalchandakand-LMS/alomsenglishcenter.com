@@ -113,6 +113,17 @@ type AdminTab =
   | 'colors'
   | 'updates';
 
+function isSafeAdmissionPhotoUrl(value?: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) && Boolean(parsed.hostname) &&
+      !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
 export function AdminDashboardView({
   user,
   siteSettings,
@@ -1824,7 +1835,7 @@ function AdminOperationsPanels({
                 <p className={mutedText}>{application.email || 'No email'} · {application.schoolName || 'School not provided'} · Class {application.className || '—'} · Roll {application.rollNumber || '—'}</p>
                 <p className={mutedText}>Guardian: {application.guardianName || '—'} ({application.guardianPhone || '—'}) · Quota: {application.quota || '—'}</p>
                 <p className={mutedText}>Course: {courses.find((course) => course.id === application.courseId)?.title || 'Not selected'} · Status: <strong>{application.status}</strong></p>
-                {application.photoUrl && <a href={application.photoUrl} target="_blank" rel="noreferrer" className="text-sky-400 underline">View student photo</a>}
+                {isSafeAdmissionPhotoUrl(application.photoUrl) && <a href={application.photoUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-sky-400 underline">View student photo</a>}
                 {application.reviewNote && <p className={mutedText}>Review note: {application.reviewNote}</p>}
               </div>
               {application.status === 'pending' && <div className="flex gap-2">
