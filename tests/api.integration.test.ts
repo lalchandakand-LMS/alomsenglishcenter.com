@@ -947,6 +947,20 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(updatedLiveClass.data.liveClass.scheduledIso, '2030-01-01T12:00:00.000Z');
   assert.equal(updatedLiveClass.data.liveClass.durationMinutes, 90);
 
+  const invalidDurationUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { durationMinutes: 600 },
+  });
+  assert.equal(invalidDurationUpdate.status, 400, 'Staff API must enforce the same 15–240 minute duration limit as the app');
+
+  const invalidScheduleUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { scheduledIso: 'not-a-date' },
+  });
+  assert.equal(invalidScheduleUpdate.status, 400, 'Staff API must reject invalid schedule timestamps');
+
   const toggleOwnLiveClass = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
     method: 'PATCH',
     token: login.data.token,
