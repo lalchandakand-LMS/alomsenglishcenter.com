@@ -647,7 +647,7 @@ portalsRouter.post(
         res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
         return;
       }
-      const scheduledIsoInput: unknown = body.scheduledIso ?? new Date().toISOString();
+      const scheduledIsoInput: unknown = body.scheduledIso ?? new Date(Date.now() + 15 * 60 * 1000).toISOString();
       if (typeof scheduledIsoInput !== 'string') {
         res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
         return;
