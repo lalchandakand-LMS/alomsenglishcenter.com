@@ -2,112 +2,242 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
-  checkRateLimit,
+  checkPersistentRateLimit,
+  resetPersistentRateLimit,
   clearSessionCookie,
   hashSecret,
   mapDbUserToProfile,
   requireAuth,
-  resetRateLimit,
   setSessionCookie,
   signSessionToken,
   verifySecret,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
+import { hashVerificationCode, sendVerificationCode } from '../services/emailVerification.js';
 
 export const authRouter = Router();
 
 authRouter.post('/register', async (req, res) => {
+  const body = (req.body || {}) as {
+    email?: unknown; password?: unknown; displayName?: unknown; phone?: unknown; branchId?: unknown;
+  };
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  const rawBranch = typeof body.branchId === 'string' ? body.branchId.trim() : '';
+  const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
+
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: 'Please enter a valid email address.' }); return;
+  }
+  if (displayName.length < 2 || displayName.length > 100) {
+    res.status(400).json({ error: 'Full name must be between 2 and 100 characters.' }); return;
+  }
+  if (password.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters.' }); return;
+  }
+
+  // Throttle both network source and normalized email before any account write or mail send.
+  const ipLimit = await checkPersistentRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
+  if (!ipLimit.allowed || !emailLimit.allowed) {
+    const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+    res.status(429).json({ error: `Too many registration attempts. Please wait ${wait}s and try again.` });
+    return;
+  }
+
   try {
-    const body = req.body as {
-      email?: string;
-      password?: string;
-      displayName?: string;
-      phone?: string;
-      branchId?: string;
-    };
-
-    const email = (body.email || '').trim().toLowerCase();
-    const password = body.password || '';
-    const displayName = (body.displayName || '').trim();
-    const phone = (body.phone || '').trim();
-    const rawBranch = (body.branchId || '').trim();
-    const branchId = rawBranch === 'branch-uttara' ? 'camp-uttara' : rawBranch;
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      res.status(400).json({ error: 'Please enter a valid email address.' });
-      return;
-    }
-    if (displayName.length < 2 || displayName.length > 100) {
-      res.status(400).json({ error: 'Full name must be between 2 and 100 characters.' });
-      return;
-    }
-    if (password.length < 6) {
-      res.status(400).json({ error: 'Password must be at least 6 characters.' });
-      return;
-    }
-
     const db = getDb();
-    const existing = await db.get<{ uid: string }>(
-      'SELECT uid FROM users WHERE email = ?',
-      [email]
+    const existing = await db.get<{ uid: string; email_verified?: number }>(
+      'SELECT uid, email_verified FROM users WHERE email = ?', [email]
     );
     if (existing) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
+      res.status(409).json({
+        error: 'An account with this email already exists or is awaiting verification. Please sign in or request a verification code.',
+      });
       return;
     }
 
     const uid = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const passHash = await hashSecret(password);
     const now = new Date().toISOString();
-
-    // Self-registration ALWAYS forces 'student' role
     await db.run(
-      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)',
       [uid, uid, email, passHash, displayName, phone, 'student', branchId, now]
     );
 
+    const code = String(crypto.randomInt(100000, 1000000));
+    const codeId = `ev-${crypto.randomBytes(12).toString('hex')}`;
     await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [
-        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-        email,
-        'student',
-        'student_register',
-        `New student registered: ${displayName} (${email})`,
-        now,
-      ]
+      'INSERT INTO email_verification_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+      [codeId, uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
     );
-
-    const token = signSessionToken(uid, 'student');
-    setSessionCookie(res, token, req);
+    try {
+      await sendVerificationCode(email, code);
+    } catch {
+      await db.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [uid]);
+      await db.run('DELETE FROM users WHERE uid = ? AND email_verified = 0', [uid]);
+      res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
+      return;
+    }
 
     res.status(201).json({
-      token,
-      user: {
-        id: uid,
-        uid,
-        email,
-        displayName,
-        phone,
-        role: 'student',
-        branchId,
-        active: true,
-        createdAt: now,
-      },
+      verificationRequired: true,
+      email,
+      message: 'A 6-digit verification code has been sent to your email. It expires in 10 minutes.',
     });
-  } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Registration failed.',
+  } catch {
+    res.status(500).json({ error: 'Registration failed. Please try again.' });
+  }
+});
+
+authRouter.post('/verify-email', async (req, res) => {
+  try {
+    const body = (req.body || {}) as { email?: unknown; code?: unknown };
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
+    if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+      res.status(400).json({ error: 'Enter the email address and 6-digit verification code.' }); return;
+    }
+    const ipLimit = await checkPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
+    const emailLimit = await checkPersistentRateLimit(`verify-email:${email}`, 10, 15 * 60 * 1000);
+    if (!ipLimit.allowed || !emailLimit.allowed) {
+      const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+      res.status(429).json({ error: `Too many verification attempts. Please wait ${wait}s.` }); return;
+    }
+
+    const db = getDb();
+    const userRow = await db.get<Record<string, unknown>>(
+      'SELECT * FROM users WHERE email = ? AND active = 1', [email]
+    );
+    if (!userRow) { res.status(400).json({ error: 'Invalid or expired verification code.' }); return; }
+    if (Number(userRow.email_verified ?? 1) === 1) {
+      res.status(409).json({ error: 'This email is already verified. Please sign in.' }); return;
+    }
+    const record = await db.get<{ id: string; code_hash: string; expires_at: number; attempts: number }>(
+      'SELECT id, code_hash, expires_at, attempts FROM email_verification_codes WHERE user_uid = ? ORDER BY created_at DESC LIMIT 1',
+      [String(userRow.uid)]
+    );
+    if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= 5) {
+      res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
+    }
+
+    const submittedHash = hashVerificationCode(code);
+    const submittedDigest = Buffer.from(submittedHash, 'hex');
+    const savedDigest = Buffer.from(record.code_hash, 'hex');
+    const matches = submittedDigest.length === savedDigest.length
+      && submittedDigest.length > 0
+      && crypto.timingSafeEqual(submittedDigest, savedDigest);
+    if (!matches) {
+      // A conditional update makes failed-attempt consumption safe under concurrent guesses.
+      const failedAttempt = await db.run(
+        'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND expires_at > ? AND attempts < 5',
+        [record.id, Date.now()]
+      );
+      res.status(400).json({
+        error: failedAttempt.changes === 1
+          ? 'Incorrect verification code. Please try again.'
+          : 'Verification code expired or locked. Request a new code.',
+      });
+      return;
+    }
+
+    // Atomically consume the correct code before activating the account. Two
+    // concurrent requests may both read the digest, but only one conditional
+    // DELETE can succeed. SQLite and MySQL both report affected rows here.
+    const consumed = await db.run(
+      'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5',
+      [record.id, String(userRow.uid), submittedHash, Date.now()]
+    );
+    if (consumed.changes !== 1) {
+      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
+      return;
+    }
+
+    const activated = await db.transaction(async (tx) => {
+      const updated = await tx.run(
+        'UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0',
+        [String(userRow.uid)]
+      );
+      if (updated.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          email,
+          'student',
+          'student_register',
+          `New student registered: ${String(userRow.display_name || '')} (${email})`,
+          new Date().toISOString(),
+        ]
+      );
+      return true;
     });
+    if (!activated) {
+      res.status(409).json({ error: 'This email is already verified. Please sign in.' });
+      return;
+    }
+    await resetPersistentRateLimit(`verify-email:${email}`);
+    await resetPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`);
+    const user = mapDbUserToProfile({ ...userRow, email_verified: 1 });
+    const token = signSessionToken(user.uid, user.role);
+    setSessionCookie(res, token, req);
+    res.json({ verified: true, token, user });
+  } catch {
+    res.status(500).json({ error: 'Email verification failed. Please try again.' });
+  }
+});
+
+authRouter.post('/resend-verification', async (req, res) => {
+  const resendBody = (req.body || {}) as { email?: unknown };
+  const email = typeof resendBody.email === 'string' ? resendBody.email.trim().toLowerCase() : '';
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: 'Enter a valid email address.' }); return;
+  }
+  const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`resend-email:${email}`, 3, 15 * 60 * 1000);
+  if (!ipLimit.allowed || !emailLimit.allowed) {
+    const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+    res.status(429).json({ error: `Please wait ${wait}s before requesting another code.` }); return;
+  }
+
+  try {
+    const db = getDb();
+    const user = await db.get<{ uid: string; email_verified?: number; active?: number }>(
+      'SELECT uid, email_verified, active FROM users WHERE email = ?', [email]
+    );
+    if (!user || Number(user.active ?? 1) !== 1 || Number(user.email_verified ?? 1) === 1) {
+      res.json({ sent: true, message: 'If the account needs verification, a new code has been sent.' });
+      return;
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    const now = new Date().toISOString();
+    const codeId = `ev-${crypto.randomBytes(12).toString('hex')}`;
+    await db.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [user.uid]);
+    await db.run(
+      'INSERT INTO email_verification_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+      [codeId, user.uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
+    );
+    try {
+      await sendVerificationCode(email, code);
+    } catch {
+      await db.run('DELETE FROM email_verification_codes WHERE id = ?', [codeId]);
+      res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
+      return;
+    }
+    res.json({ sent: true, message: 'If the account needs verification, a new code has been sent.' });
+  } catch {
+    res.status(500).json({ error: 'Unable to resend verification code. Please try again.' });
   }
 });
 
 authRouter.post('/login', async (req, res) => {
   try {
-    const body = req.body as { email?: string; password?: string };
-    const email = (body.email || '').trim().toLowerCase();
-    const password = body.password || '';
+    const body = (req.body || {}) as { email?: unknown; password?: unknown };
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });
@@ -115,7 +245,7 @@ authRouter.post('/login', async (req, res) => {
     }
 
     const rateKey = `login:${req.ip || 'local'}:${email}`;
-    const limit = checkRateLimit(rateKey, 10, 15 * 60 * 1000);
+    const limit = await checkPersistentRateLimit(rateKey, 10, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
         error: `Too many login attempts. Please wait ${limit.retryAfterSeconds}s and try again.`,
@@ -139,7 +269,12 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    resetRateLimit(rateKey);
+    if (Number(row.email_verified ?? 1) !== 1) {
+      res.status(403).json({ error: 'Please verify your email address before signing in.', verificationRequired: true });
+      return;
+    }
+
+    await resetPersistentRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
     const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
     setSessionCookie(res, token, req);

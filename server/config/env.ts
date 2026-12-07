@@ -92,6 +92,8 @@ export const ENV = {
   studyCoachExternalUrl: process.env.STUDY_COACH_EXTERNAL_URL?.trim() || '',
   studyCoachApiKey: process.env.STUDY_COACH_API_KEY?.trim() || '',
   studyCoachModel: process.env.STUDY_COACH_MODEL?.trim() || '',
+  resendApiKey: process.env.RESEND_API_KEY?.trim() || '',
+  emailFrom: process.env.EMAIL_FROM?.trim() || '',
   uploadDir: path.join(projectRoot, 'storage', 'uploads'),
   backupDir: path.join(projectRoot, 'storage', 'backups'),
 } as const;
