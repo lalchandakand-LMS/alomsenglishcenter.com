@@ -253,7 +253,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
                     setEditingClassTitle(liveClass.title);
                     setEditingScheduledAt(Number.isNaN(currentDate.getTime()) ? '' : `${currentDate.getFullYear()}-${pad(currentDate.getMonth() + 1)}-${pad(currentDate.getDate())}T${pad(currentDate.getHours())}:${pad(currentDate.getMinutes())}`);
                     setEditingDuration(String(liveClass.durationMinutes || 60));
-                  } style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
+                  }} style={{ borderRadius: 8, backgroundColor: '#263d59', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
                   <Pressable onPress={() => void toggleClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: liveClass.active ? '#7f1d1d' : '#14532d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{liveClass.active ? 'Deactivate' : 'Activate'}</Text></Pressable>
                 </View>
               )}
