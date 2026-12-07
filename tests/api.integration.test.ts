@@ -632,7 +632,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   const verifiedCard = await apiJson<{ valid: boolean; studentName: string; courseName: string }>(verificationPath);
   assert.equal(verifiedCard.status, 200);
   assert.equal(verifiedCard.data.valid, true);
-  assert.equal(verifiedCard.data.studentName, 'Integration Student');
+  assert.equal(verifiedCard.data.studentName, 'Nabila Rahman');
   assert.equal(verifiedCard.data.courseName, 'IELTS Band 8 Mastery');
   const tamperedVerification = await apiJson(verificationPath.replace(/sig=[^&]+/, 'sig=' + '0'.repeat(64)));
   assert.equal(tamperedVerification.status, 403);
