@@ -649,6 +649,7 @@ portalsRouter.post(
       }
       const scheduledIso = (body.scheduledIso || new Date().toISOString()).trim();
       const scheduledTimestamp = Date.parse(scheduledIso);
+      // Keep the server-side range aligned with the native Staff Studio controls.
       const durationMinutes = Number(body.durationMinutes ?? 60);
       if (!Number.isFinite(scheduledTimestamp)) {
         res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
