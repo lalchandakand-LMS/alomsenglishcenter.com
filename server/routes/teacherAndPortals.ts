@@ -656,8 +656,8 @@ portalsRouter.post(
       const scheduledTimestamp = Date.parse(scheduledIso);
       // Keep the server-side range aligned with the native Staff Studio controls.
       const durationMinutes = Number(body.durationMinutes ?? 60);
-      if (!Number.isFinite(scheduledTimestamp)) {
-        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+      if (!Number.isFinite(scheduledTimestamp) || scheduledTimestamp <= Date.now()) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' });
         return;
       }
       if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
@@ -739,8 +739,8 @@ portalsRouter.put(
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
       if (body.scheduledIso !== undefined
-        && (typeof body.scheduledIso !== 'string' || !Number.isFinite(Date.parse(body.scheduledIso)))) {
-        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+        && (typeof body.scheduledIso !== 'string' || !Number.isFinite(Date.parse(body.scheduledIso)) || Date.parse(body.scheduledIso) <= Date.now())) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' });
         return;
       }
       if (body.durationMinutes !== undefined
@@ -775,6 +775,45 @@ portalsRouter.put(
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update live class.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/teacher/live-classes/:classId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const liveClass = await db.get<{ active: number; seats_booked: number; instructor_id: string }>(
+        'SELECT active, seats_booked, instructor_id FROM live_classes WHERE id = ?',
+        [req.params.classId]
+      );
+      if (!liveClass) {
+        res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && String(liveClass.instructor_id || '') !== req.user!.uid) {
+        res.status(403).json({ error: 'You can only delete your own live classes.' });
+        return;
+      }
+      if (Number(liveClass.active) === 1 || Number(liveClass.seats_booked) > 0) {
+        res.status(409).json({ error: 'Deactivate the class and clear all bookings before deleting it.' });
+        return;
+      }
+      const membership = await db.get<{ count: number }>(
+        'SELECT COUNT(*) AS count FROM live_classroom_members WHERE live_class_id = ?',
+        [req.params.classId]
+      );
+      if (Number(membership?.count || 0) > 0) {
+        res.status(409).json({ error: 'This classroom has participant history and cannot be deleted.' });
+        return;
+      }
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [req.params.classId]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [req.params.classId]);
+      res.json({ deleted: req.params.classId });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete live class.' });
     }
   }
 );
