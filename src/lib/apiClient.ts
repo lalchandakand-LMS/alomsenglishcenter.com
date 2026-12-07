@@ -768,6 +768,17 @@ export const apiClient = {
       body: JSON.stringify(course),
     }).then((r) => r.course),
 
+  getStoreInventoryHistory: (courseId: string) =>
+    request<{ courseId: string; stockQuantity: number | null; lowStockThreshold: number; movements: Array<{ id: string; action: string; quantity: number; before: number; after: number; referenceId: string; note: string; actorEmail: string; createdAt: string }> }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/inventory`
+    ),
+
+  updateStoreInventory: (courseId: string, payload: { action: 'stock_in' | 'stock_out' | 'set'; quantity: number; note?: string }) =>
+    request<{ courseId: string; stockQuantity: number; lowStock: boolean }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/inventory`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
   deleteAdminCourse: (courseId: string, permanent = false) =>
     request<{ id: string; permanent: boolean }>(
       `/api/admin/courses/${encodeURIComponent(courseId)}${permanent ? '?permanent=true' : ''}`,

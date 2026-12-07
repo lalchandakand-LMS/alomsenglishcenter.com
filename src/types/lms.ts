@@ -8,7 +8,11 @@ export type CourseCategory =
   | 'Admission'
   | 'Job Preparation'
   | 'Skills & Freelancing'
-  | 'Book Store';
+  | 'Book Store'
+  | 'Apparel & T-Shirts'
+  | 'Stationery'
+  | 'Accessories'
+  | 'Other Store Products';
 
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced' | 'All Levels';
 
@@ -80,6 +84,9 @@ export interface Course {
   branchId?: string;
   priceBdt: number;
   originalPriceBdt?: number;
+  /** Physical Store stock; null/undefined means opening stock has not been entered. */
+  stockQuantity?: number | null;
+  lowStockThreshold?: number;
   durationLabel?: string;
   thumbnailUrl?: string;
   rating?: number;

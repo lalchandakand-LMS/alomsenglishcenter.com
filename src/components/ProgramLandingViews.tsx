@@ -429,7 +429,13 @@ function HorizontalBookShelf({
                 aria-disabled={!target}
                 className={`w-56 sm:w-64 shrink-0 snap-start rounded-xl bg-white border border-slate-200/90 shadow-sm transition-all overflow-hidden flex flex-col justify-between p-3.5 group ${target ? "cursor-pointer hover:shadow-md hover:border-emerald-300" : "cursor-default opacity-90"}`}
               >
-                <div>
+                <div className="relative">
+                  {target && (() => {
+                    const out = target.stockQuantity === null || target.stockQuantity === undefined || target.stockQuantity < 1;
+                    const low = !out && target.stockQuantity! <= (target.lowStockThreshold ?? 5);
+                    return <span className={`absolute left-1 top-1 z-10 rounded-full px-2 py-1 text-[10px] font-extrabold ${out ? 'bg-rose-600 text-white' : low ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white'}`}>{out ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? `স্টক ${toLocalizedDigits(target.stockQuantity!, lang)}` : `Stock ${target.stockQuantity}`)}</span>;
+                  })()}
+                  {target && target.originalPriceBdt && target.originalPriceBdt > target.priceBdt && <span className="absolute right-1 top-1 z-10 rounded-full bg-orange-600 px-2 py-1 text-[10px] font-extrabold text-white">{lang === 'bn' ? `${toLocalizedDigits(Math.round(((target.originalPriceBdt - target.priceBdt) / target.originalPriceBdt) * 100), lang)}% ছাড়` : `${Math.round(((target.originalPriceBdt - target.priceBdt) / target.originalPriceBdt) * 100)}% OFF`}</span>}
                   <div className="aspect-square bg-[#F4F6F8] rounded-lg overflow-hidden p-3 flex items-center justify-center mb-3">
                     <SafeBookThumb
                       src={resolveCdnImageUrl(resolveStoreImage(bk.img), cdnBaseUrl)}
@@ -458,10 +464,10 @@ function HorizontalBookShelf({
                       e.stopPropagation();
                       if (target) onOpenCourse(target);
                     }}
-                    disabled={!target}
+                    disabled={!target || target.stockQuantity === null || target.stockQuantity === undefined || target.stockQuantity < 1}
                     className="px-3 py-1.5 rounded-lg bg-[#1CAB55] hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>{target ? (lang === 'bn' ? 'অর্ডার' : 'Order') : (lang === 'bn' ? 'প্রকাশের অপেক্ষায়' : 'Awaiting publication')}</span>
+                    <span>{!target ? (lang === 'bn' ? 'প্রকাশের অপেক্ষায়' : 'Awaiting publication') : target.stockQuantity === null || target.stockQuantity === undefined || target.stockQuantity < 1 ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? 'অর্ডার' : 'Order')}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>

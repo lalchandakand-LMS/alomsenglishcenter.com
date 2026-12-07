@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { calculateServerCheckout } from '../services/pricing.js';
+import { isStoreProductCategory } from '../../src/utils/lmsLogic.js';
 import type { Enrollment, Lesson, QuizQuestion } from '../../src/types/lms.js';
 import { gradeQuiz } from '../../src/utils/lmsLogic.js';
 
@@ -124,10 +125,48 @@ learningRouter.post('/checkout/submit', requireAuth, async (req: AuthenticatedRe
       : `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
     await db.transaction(async (tx) => {
+      // Release reservations from older pending attempts before starting this checkout.
+      const superseded = await tx.all<{ id: string }>(
+        "SELECT id FROM payment_transactions WHERE user_id = ? AND course_id = ? AND status = 'pending'",
+        [user.uid, quote.courseId]
+      );
+      for (const previous of superseded) {
+        const reservation = await tx.get<{ id: string }>(
+          "SELECT id FROM inventory_movements WHERE reference_id = ? AND movement_type = 'sale_out'",
+          [previous.id]
+        );
+        if (reservation) {
+          await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ?', [quote.courseId]);
+          await tx.run("UPDATE inventory_movements SET movement_type = 'sale_return' WHERE id = ?", [reservation.id]);
+        }
+      }
       await tx.run(
         "UPDATE payment_transactions SET status = 'rejected', verification_note = 'Superseded by newer checkout attempt' WHERE user_id = ? AND course_id = ? AND status = 'pending'",
         [user.uid, quote.courseId]
       );
+
+      const storeItem = await tx.get<{ category: string; stock_quantity: number | null }>(
+        'SELECT category, stock_quantity FROM courses WHERE id = ?',
+        [quote.courseId]
+      );
+      if (storeItem && isStoreProductCategory(storeItem.category)) {
+        if (storeItem.stock_quantity === null || storeItem.stock_quantity === undefined) {
+          throw new Error('Store stock has not been initialized by Admin yet.');
+        }
+        if (Number(storeItem.stock_quantity) < 1) throw new Error('This product is Out of Stock.');
+        const changed = await tx.run(
+          "UPDATE courses SET stock_quantity = stock_quantity - 1 WHERE id = ? AND category IN ('Book Store', 'Apparel & T-Shirts', 'Stationery', 'Accessories', 'Other Store Products') AND stock_quantity > 0",
+          [quote.courseId]
+        );
+        if (changed.changes !== 1) throw new Error('This product is Out of Stock.');
+        const updatedStock = await tx.get<{ stock_quantity: number }>('SELECT stock_quantity FROM courses WHERE id = ?', [quote.courseId]);
+        const stockAfter = Number(updatedStock?.stock_quantity ?? 0);
+        const stockBefore = stockAfter + 1;
+        await tx.run(
+          'INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
+          [`inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, quote.courseId, 'sale_out', stockBefore, stockAfter, paymentId, isFree ? 'Free store order' : 'Stock reserved for payment verification', user.email, now]
+        );
+      }
       await tx.run(
         `INSERT INTO payment_transactions
          (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at)

@@ -27,6 +27,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '012_teacher_verification.sql',
         '013_course_details_and_seo.sql',
         '014_lesson_linked_assignments.sql',
+        '015_store_inventory.sql',
       ]
     );
 
@@ -145,8 +146,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 14);
-    assert.equal(Number(b?.count), 14);
+    assert.equal(Number(a?.count), 15);
+    assert.equal(Number(b?.count), 15);
   } finally {
     await first.close();
     await second.close();
@@ -212,7 +213,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 14);
+    assert.equal(migrations.length, 15);
   } finally {
     await db.close();
   }
@@ -335,7 +336,47 @@ test('legacy Admin databases receive teacher verification columns through idempo
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 14);
+    assert.equal(Number(total?.count), 15);
+  } finally {
+    await db.close();
+  }
+});
+
+
+
+test('Store inventory schema starts uninitialized and records stock movements without guessing legacy quantities', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const columns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+    assert.ok(columns.some((column) => column.name === 'stock_quantity'));
+    assert.ok(columns.some((column) => column.name === 'low_stock_threshold'));
+
+    await db.run(
+      `INSERT INTO courses (id, title, subtitle, category, level, instructor_name, instructor_id,
+        price_bdt, lesson_count, syllabus_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-legacy-book', 'Legacy Book', '', 'Book Store', 'All Levels', 'AEC', '', 500, 0, '[]', 'now', 'now']
+    );
+    const legacy = await db.get<{ stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      ['stock-legacy-book']
+    );
+    assert.equal(legacy?.stock_quantity, null);
+    assert.equal(Number(legacy?.low_stock_threshold), 5);
+
+    await db.run(
+      `INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-move-1', 'stock-legacy-book', 'opening_stock', 12, 0, 12, '', 'Opening count', 'admin@test.local', 'now']
+    );
+    const movement = await db.get<{ movement_type: string; quantity: number; stock_after: number }>(
+      'SELECT movement_type, quantity, stock_after FROM inventory_movements WHERE id = ?',
+      ['stock-move-1']
+    );
+    assert.equal(movement?.movement_type, 'opening_stock');
+    assert.equal(Number(movement?.quantity), 12);
+    assert.equal(Number(movement?.stock_after), 12);
   } finally {
     await db.close();
   }

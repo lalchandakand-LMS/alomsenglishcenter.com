@@ -433,6 +433,49 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       }
     }
 
+// Store inventory compatibility repair for pre-ledger cPanel databases.
+    // Existing quantities are never guessed: NULL means Admin must enter the opening stock.
+    if (db.client === 'mysql') {
+      const courseColumns = await db.all<{ COLUMN_NAME: string }>(
+        `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses'`
+      );
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.COLUMN_NAME));
+      if (!existingCourseColumns.has('stock_quantity')) {
+        await db.exec('ALTER TABLE courses ADD COLUMN stock_quantity INT NULL DEFAULT NULL');
+      }
+      if (!existingCourseColumns.has('low_stock_threshold')) {
+        await db.exec('ALTER TABLE courses ADD COLUMN low_stock_threshold INT NOT NULL DEFAULT 5');
+      }
+      await db.exec(`CREATE TABLE IF NOT EXISTS inventory_movements (
+        id VARCHAR(96) PRIMARY KEY, course_id VARCHAR(96) NOT NULL,
+        movement_type VARCHAR(24) NOT NULL, quantity INT NOT NULL,
+        stock_before INT NOT NULL, stock_after INT NOT NULL,
+        reference_id VARCHAR(120) DEFAULT '', note VARCHAR(500) DEFAULT '',
+        actor_email VARCHAR(191) NOT NULL, created_at VARCHAR(64) NOT NULL,
+        INDEX idx_inventory_course_created (course_id, created_at),
+        INDEX idx_inventory_reference (reference_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      const courseColumns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+      const existingCourseColumns = new Set(courseColumns.map((column) => column.name));
+      if (!existingCourseColumns.has('stock_quantity')) {
+        await db.exec('ALTER TABLE courses ADD COLUMN stock_quantity INTEGER DEFAULT NULL');
+      }
+      if (!existingCourseColumns.has('low_stock_threshold')) {
+        await db.exec('ALTER TABLE courses ADD COLUMN low_stock_threshold INTEGER NOT NULL DEFAULT 5');
+      }
+      await db.exec(`CREATE TABLE IF NOT EXISTS inventory_movements (
+        id TEXT PRIMARY KEY, course_id TEXT NOT NULL,
+        movement_type TEXT NOT NULL, quantity INTEGER NOT NULL,
+        stock_before INTEGER NOT NULL, stock_after INTEGER NOT NULL,
+        reference_id TEXT DEFAULT '', note TEXT DEFAULT '',
+        actor_email TEXT NOT NULL, created_at TEXT NOT NULL
+      ) `);
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_inventory_course_created ON inventory_movements(course_id, created_at)');
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_inventory_reference ON inventory_movements(reference_id)');
+    }
+
     // Session revocation is an additive compatibility repair for fresh and legacy cPanel databases.
     if (!(await hasColumn(db, 'users', 'session_version'))) {
       await db.exec(db.client === 'mysql'

@@ -64,6 +64,8 @@ import {
   COURSE_CATEGORIES,
   COURSE_LEVELS,
   sanitizeSlug,
+  isStoreProductCategory,
+  STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { ImagePickerField } from './ImagePickerField';
@@ -357,9 +359,9 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
       items: [
         { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => course.category !== 'Book Store').length },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => !isStoreProductCategory(course.category)).length },
         { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
-        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => course.category === 'Book Store' && !course.trashed).length },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => isStoreProductCategory(course.category) && !course.trashed).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
@@ -605,6 +607,8 @@ function AdminOperationsPanels({
     instructorName: 'Zahangir Alom',
     priceBdt: 1500,
     originalPriceBdt: 2500,
+    stockQuantity: 0,
+    lowStockThreshold: 5,
     durationLabel: '12 Weeks',
     thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
     published: true,
@@ -797,6 +801,8 @@ function AdminOperationsPanels({
         instructorName: 'Zahangir Alom',
         priceBdt: 1500,
         originalPriceBdt: 2500,
+        stockQuantity: 0,
+        lowStockThreshold: 5,
         durationLabel: '12 Weeks',
         thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
         published: true,
@@ -1503,7 +1509,7 @@ function AdminOperationsPanels({
 
   if (tab === 'courses' || tab === 'store') {
     const visibleCourses = courses.filter(
-      (c) => (tab === 'store' ? c.category === 'Book Store' : c.category !== 'Book Store') && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
+      (c) => (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)) && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
     );
     return (
       <div className="space-y-6">
@@ -1535,7 +1541,6 @@ function AdminOperationsPanels({
               <select
                 value={courseForm.category}
                 onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
-                disabled={tab === 'store'}
                 className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
               >
                 {[...new Set([
@@ -1543,7 +1548,7 @@ function AdminOperationsPanels({
                   ...categories.filter((category) => category.active !== false).map((category) => category.slug),
                   'Admission',
                   'Job Preparation',
-                  'Book Store',
+                  ...STORE_PRODUCT_CATEGORIES,
                 ])].map((categoryValue) => {
                   const category = categories.find((item) => item.slug === categoryValue);
                   return (
@@ -1606,6 +1611,23 @@ function AdminOperationsPanels({
                 className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
               />
             </div>
+            {tab === 'store' && (
+              <>
+                <div>
+                  <label className="block font-semibold mb-1">Opening Stock Quantity</label>
+                  {courseForm.id ? (
+                    <p className={`rounded-lg border px-3 py-2 text-xs ${subPanelCls}`}>Stock is managed with the Stock In / Stock Out controls below. Current quantity: {courses.find((item) => item.id === courseForm.id)?.stockQuantity ?? 'Not initialized'}.</p>
+                  ) : (
+                    <input type="number" min={0} step={1} value={courseForm.stockQuantity} onChange={(e) => setCourseForm({ ...courseForm, stockQuantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                  )}
+                  <p className={`mt-1 text-[10px] ${mutedText}`}>Enter the actual physical quantity when creating a new product. Existing stock is never overwritten by product edits.</p>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Low Stock Alert At</label>
+                  <input type="number" min={0} step={1} value={courseForm.lowStockThreshold} onChange={(e) => setCourseForm({ ...courseForm, lowStockThreshold: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                </div>
+              </>
+            )}
           </div>
 
           {tab !== 'store' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -1685,8 +1707,17 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
                   </p>
+                  {tab === 'store' && <p className={`mt-1 text-[11px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
                 </div>
                 <div className="flex items-center gap-2">
+                  {tab === 'store' && (
+                    <>
+                      <button type="button" onClick={async () => { try { const result = await apiClient.getStoreInventoryHistory(c.id); const summary = result.movements.length ? result.movements.map((m) => `${new Date(m.createdAt).toLocaleString()} · ${m.action} ${m.quantity} · ${m.before} → ${m.after} · ${m.actorEmail}${m.note ? ` · ${m.note}` : ''}`).join('\\n') : 'No stock movements recorded yet.'; window.alert(`Inventory history — ${c.title}\\nCurrent stock: ${result.stockQuantity ?? 'Not initialized'}\\n\\n${summary}`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to load inventory history.'); } }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer">History</button>
+                      {c.stockQuantity === null || c.stockQuantity === undefined ? <button type="button" onClick={async () => { const raw = window.prompt('Enter verified opening stock quantity (0 or more).'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 0) { onNotify('Enter a whole number zero or greater.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'set', quantity, note: 'Verified opening stock count' }); onNotify('Opening stock set.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to set opening stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer">Set Opening Stock</button> : null}
+                      <button type="button" disabled={c.stockQuantity === null || c.stockQuantity === undefined} onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
+                      <button type="button" disabled={!Number.isFinite(c.stockQuantity) || c.stockQuantity === null || c.stockQuantity === undefined || c.stockQuantity < 1} onClick={async () => { const raw = window.prompt(`How many units should be removed? Available: ${c.stockQuantity ?? 0}`); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (c.stockQuantity ?? 0)) { onNotify('Enter a valid quantity within available stock.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_out', quantity, note: 'Admin stock adjustment' }); onNotify('Stock Out recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to remove stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer disabled:opacity-40">Stock Out</button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -1706,6 +1737,8 @@ function AdminOperationsPanels({
                         instructorName: c.instructorName,
                         priceBdt: c.priceBdt,
                         originalPriceBdt: c.originalPriceBdt || c.priceBdt,
+                        stockQuantity: c.stockQuantity ?? 0,
+                        lowStockThreshold: c.lowStockThreshold ?? 5,
                         durationLabel: c.durationLabel || '12 Weeks',
                         thumbnailUrl: c.thumbnailUrl || '',
                         published: c.published,

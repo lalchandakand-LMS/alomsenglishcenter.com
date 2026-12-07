@@ -60,6 +60,9 @@ export function CourseCard({
   const lessonCount = course.lessonCount || course.syllabusSummary?.length || 0;
   const categoryLabel = getCategoryLabel(course.category, lang);
   const hasDiscount = Boolean(course.originalPriceBdt && course.originalPriceBdt > course.priceBdt);
+  const discountPercent = hasDiscount ? Math.round(((course.originalPriceBdt! - course.priceBdt) / course.originalPriceBdt!) * 100) : 0;
+  const isStoreProduct = course.category === 'Book Store';
+  const storeOutOfStock = isStoreProduct && (course.stockQuantity === null || course.stockQuantity === undefined || course.stockQuantity < 1);
 
   return (
     <motion.article
@@ -98,6 +101,11 @@ export function CourseCard({
               {categoryLabel}
             </span>
           </div>
+          {isStoreProduct && (
+            <span className={`absolute left-4 top-12 rounded-full border px-3 py-1 text-[10px] font-extrabold backdrop-blur-md ${storeOutOfStock ? 'border-rose-300/40 bg-rose-500/25 text-rose-100' : course.stockQuantity! <= (course.lowStockThreshold ?? 5) ? 'border-amber-300/40 bg-amber-500/25 text-amber-100' : 'border-emerald-300/40 bg-emerald-500/25 text-emerald-100'}`}>
+              {storeOutOfStock ? (lang === 'bn' ? 'স্টক শেষ' : 'Out of Stock') : (lang === 'bn' ? `স্টক: ${toLocalizedDigits(course.stockQuantity!, lang)}` : `Stock: ${course.stockQuantity}`)}
+            </span>
+          )}
           {isEnrolled && (
             <span className="absolute right-4 top-4 rounded-full border border-emerald-300/30 bg-emerald-500/20 px-3 py-1 text-[10px] font-extrabold text-emerald-100 backdrop-blur-md">
               {lang === 'bn' ? 'আপনার কোর্স' : 'Enrolled'}
@@ -105,7 +113,7 @@ export function CourseCard({
           )}
           {!isEnrolled && hasDiscount && (
             <span className="absolute right-4 top-4 rounded-full border border-orange-300/30 bg-orange-500/20 px-3 py-1 text-[10px] font-extrabold text-orange-100 backdrop-blur-md">
-              {lang === 'bn' ? 'বিশেষ ছাড়' : 'Special offer'}
+              {lang === 'bn' ? `${toLocalizedDigits(discountPercent, lang)}% ছাড়` : `${discountPercent}% OFF`}
             </span>
           )}
           <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
