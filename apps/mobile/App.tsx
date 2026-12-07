@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
@@ -93,6 +93,7 @@ export default function App() {
   const [studentIdCard, setStudentIdCard] = useState<StudentIdCardResponse | null>(null);
   const [idCardLoading, setIdCardLoading] = useState(false);
   const [idCardExporting, setIdCardExporting] = useState(false);
+  const idCardQrRefs = useRef<Record<string, any>>({});
 
   const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
@@ -205,6 +206,12 @@ export default function App() {
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const student = studentIdCard.student;
+      const qrBase64 = await new Promise<string>((resolve) => {
+        const qr = idCardQrRefs.current[card.enrollmentId];
+        if (qr?.toDataURL) qr.toDataURL((value: string) => resolve(value || ''));
+        else resolve('');
+      });
+      const qrImage = qrBase64 ? `<img class="qr" src="data:image/png;base64,${qrBase64}"/>` : `<div class="qr-link">${escapeHtml(card.verifyUrl)}</div>`;
       const html = `<!doctype html><html><head><meta charset="utf-8"><style>
         @page { size: 85.6mm 54mm; margin: 0; }
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
@@ -212,13 +219,13 @@ export default function App() {
         .head { display:flex; align-items:center; border-bottom:1px solid #45617f; padding-bottom:2mm; }
         .logo { background:#ff7900; padding:3mm; border-radius:3mm; font-weight:bold; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
-        .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .details { font-size:6.5pt; line-height:1.6; }
+        .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
         .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #45617f; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
         </style></head><body><div class="card"><div class="head"><div class="logo">AEC</div><div class="brand">ALOM'S ENGLISH CENTER<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
         ${student.photoUrl ? `<img class="photo" src="${escapeHtml(resolveImageUrl(student.photoUrl))}"/>` : '<div class="photo"></div>'}
         <div class="details"><div class="name">${escapeHtml(student.name)}</div>
         Student ID: ${escapeHtml(student.studentId)}<br/>Course: ${escapeHtml(card.courseName)}<br/>Batch: ${escapeHtml(card.batchName)}<br/>Branch: ${escapeHtml(student.branchId || 'AEC')}<br/>Admission: ${escapeHtml(card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—')}</div>
-        <div style="margin-left:auto;text-align:center"><div style="font-size:6pt">QR VERIFY</div><div style="font-size:5pt;word-break:break-all">${escapeHtml(card.verifyUrl)}</div></div></div><div class="foot">STATUS: ${escapeHtml(card.status.toUpperCase())} · ALOM'S ENGLISH CENTER</div></div></body></html>`;
+        <div style="margin-left:auto;text-align:center"><div style="font-size:6pt">QR VERIFY</div>${qrImage}</div></div><div class="foot">STATUS: ${escapeHtml(card.status.toUpperCase())} · ALOM'S ENGLISH CENTER</div></div></body></html>`;
       const file = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'AEC Student ID Card' });
       else setError('PDF তৈরি হয়েছে, তবে এই ডিভাইসে Share সুবিধা পাওয়া যায়নি।');
@@ -618,7 +625,7 @@ export default function App() {
                 </View>
               </View>
               <View style={styles.studentIdQrRow}>
-                <View style={styles.studentIdQr}><QRCode value={card.verifyUrl} size={84} backgroundColor="#ffffff" color="#102b4e" /></View>
+                <View style={styles.studentIdQr}><QRCode value={card.verifyUrl} size={84} backgroundColor="#ffffff" color="#102b4e" getRef={(node: any) => { if (node) idCardQrRefs.current[card.enrollmentId] = node; }} /></View>
                 <View style={styles.studentIdQrCopy}><Text style={styles.studentIdQrTitle}>QR দিয়ে যাচাই করুন</Text><Text style={styles.studentIdQrHint}>স্ক্যান করলে কার্ডের বর্তমান বৈধতা যাচাই হবে</Text></View>
               </View>
               <Pressable accessibilityRole="button" disabled={idCardExporting} onPress={() => void handleExportStudentIdCard(card)} style={[styles.studentIdDownload, idCardExporting && styles.disabled]}><Text style={styles.studentIdDownloadText}>{idCardExporting ? 'PDF তৈরি হচ্ছে…' : 'PDF সংরক্ষণ / শেয়ার করুন'}</Text></Pressable>
