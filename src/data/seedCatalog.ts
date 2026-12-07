@@ -22,6 +22,15 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
   hotline: '',
   supportEmail: '',
   logoUrl: '/aec-logo.png',
+  loadingScreen: {
+    enabled: true,
+    logoUrl: '/aec-logo.png',
+    animation: 'orbit',
+    textBn: 'লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...',
+    textEn: 'Loading, please wait...',
+    backgroundColor: '#050814',
+    speedMs: 1400,
+  },
   socialLinks: [
     { id: 'social-facebook', platform: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/AlomsEnglish', active: true },
     { id: 'social-youtube', platform: 'youtube', label: 'YouTube', url: '', active: false },
