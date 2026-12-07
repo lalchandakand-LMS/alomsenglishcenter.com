@@ -240,16 +240,25 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
         joinedRef.current = true;
         selfIdRef.current = joined.self.userId;
         setRoomState('ক্লাসে সংযুক্ত');
-        const stream = await mediaDevices.getUserMedia({
-          audio: true,
-          video: { facingMode: 'user', width: 640, height: 480, frameRate: 20 },
-        });
-        if (disposedRef.current) {
-          stream.getTracks().forEach((track: any) => track.stop());
-          return;
+        try {
+          const stream = await mediaDevices.getUserMedia({
+            audio: true,
+            video: { facingMode: 'user', width: 640, height: 480, frameRate: 20 },
+          });
+          if (disposedRef.current) {
+            stream.getTracks().forEach((track: any) => track.stop());
+            return;
+          }
+          localStreamRef.current = stream;
+          setLocalStreamURL(stream.toURL());
+        } catch {
+          // Keep the learner in the room as a listen-only participant when media permission
+          // is denied or the device has no available camera/microphone.
+          if (!disposedRef.current) {
+            setRoomState('শুধু শুনে ক্লাসে যুক্ত');
+            setError('ক্যামেরা বা মাইক্রোফোন চালু করা যায়নি। আপনি ক্লাস শুনতে ও অন্যদের ভিডিও দেখতে পারবেন।');
+          }
         }
-        localStreamRef.current = stream;
-        setLocalStreamURL(stream.toURL());
         for (const peer of joined.peers) await initiateOffer(peer);
         pollTimer = setInterval(() => { void pollSignals(); }, 1500);
       } catch (err) {
@@ -357,8 +366,8 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
           {!remoteTiles.length && <Text style={styles.waiting}>{classEnded ? 'ক্লাস শেষ হয়েছে। ফিরে যেতে উপরের বাটনে চাপ দিন।' : 'শিক্ষক বা অন্য অংশগ্রহণকারীর সংযোগের অপেক্ষায়…'}</Text>}
 
           <View style={styles.controls}>
-            <Pressable onPress={toggleMicrophone} style={[styles.controlButton, muted && styles.controlOff]}><Text style={styles.controlText}>{muted ? 'মাইক চালু' : 'মাইক বন্ধ'}</Text></Pressable>
-            <Pressable onPress={toggleCamera} style={[styles.controlButton, cameraOff && styles.controlOff]}><Text style={styles.controlText}>{cameraOff ? 'ক্যামেরা চালু' : 'ক্যামেরা বন্ধ'}</Text></Pressable>
+            <Pressable disabled={!localStreamURL || classEnded} onPress={toggleMicrophone} style={[styles.controlButton, (muted || !localStreamURL || classEnded) && styles.controlOff]}><Text style={styles.controlText}>{!localStreamURL ? 'মাইক অনুপলব্ধ' : muted ? 'মাইক চালু' : 'মাইক বন্ধ'}</Text></Pressable>
+            <Pressable disabled={!localStreamURL || classEnded} onPress={toggleCamera} style={[styles.controlButton, (cameraOff || !localStreamURL || classEnded) && styles.controlOff]}><Text style={styles.controlText}>{!localStreamURL ? 'ক্যামেরা অনুপলব্ধ' : cameraOff ? 'ক্যামেরা চালু' : 'ক্যামেরা বন্ধ'}</Text></Pressable>
           </View>
 
           <View style={styles.chatPanel}>
