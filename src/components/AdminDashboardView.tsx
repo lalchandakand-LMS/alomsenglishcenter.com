@@ -725,9 +725,7 @@ function AdminOperationsPanels({
     const nextTitle = window.prompt('Rename module / chapter', moduleTitle)?.trim();
     if (!nextTitle || nextTitle === moduleTitle) return;
     try {
-      await Promise.all(courseLessons.filter((lesson) => (lesson.moduleTitle || 'Module 1') === moduleTitle).map((lesson) =>
-        apiClient.updateTeacherLesson(lesson.id, { moduleTitle: nextTitle })
-      ));
+      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, nextTitle);
       await refreshCourseLessons();
       onNotify('Module renamed successfully.');
     } catch (error) {
@@ -738,9 +736,7 @@ function AdminOperationsPanels({
     const targetTitle = window.prompt('Move these lectures into which module? (Use an existing or new module name)', 'General')?.trim();
     if (!targetTitle || targetTitle === moduleTitle) return;
     try {
-      await Promise.all(courseLessons.filter((lesson) => (lesson.moduleTitle || 'Module 1') === moduleTitle).map((lesson) =>
-        apiClient.updateTeacherLesson(lesson.id, { moduleTitle: targetTitle })
-      ));
+      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, targetTitle);
       await refreshCourseLessons();
       onNotify(`Moved lectures from “${moduleTitle}” into “${targetTitle}”. No lessons were deleted.`);
     } catch (error) {
