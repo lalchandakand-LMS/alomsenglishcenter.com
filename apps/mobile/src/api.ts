@@ -57,11 +57,9 @@ export type LessonProgress = {
 };
 
 export type LessonQuizResult = {
-  scorePercent: number;
-  correctCount: number;
-  totalCount: number;
-  passed: boolean;
-  certificateIssued?: string | null;
+  result: { scorePercent: number; correctCount: number; totalCount: number; passed: boolean };
+  enrollment: { id: string; progressPercent: number; completedLessonIds: string[]; status: string } | null;
+  certificateIssued: string | null;
 };
 
 type ApiErrorPayload = { error?: string; message?: string };
