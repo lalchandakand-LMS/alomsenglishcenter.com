@@ -441,7 +441,7 @@ export const apiClient = {
       }
     ),
 
-  updateAssignment: (id: string, payload: { courseId: string; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
+  updateAssignment: (id: string, payload: { courseId: string; lessonId?: string | null; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
     request<{ id: string; title: string }>(`/api/assignments/${encodeURIComponent(id)}`, {
       method: 'PUT', body: JSON.stringify(payload)
     }),
@@ -452,6 +452,7 @@ export const apiClient = {
     instructions: string;
     dueDate?: string;
     maxMarks?: number;
+    lessonId?: string | null;
   }) =>
     request<{ id: string; title: string }>('/api/assignments', {
       method: 'POST',
@@ -514,6 +515,12 @@ export const apiClient = {
     request<{ id: string; courseId: string; orderIndex: number }>(
       `/api/teacher/courses/${encodeURIComponent(courseId)}/lessons`,
       { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  updateTeacherCourseModule: (courseId: string, sourceTitle: string, targetTitle: string) =>
+    request<{ courseId: string; sourceTitle: string; targetTitle: string; updatedCount: number }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/modules`,
+      { method: 'PATCH', body: JSON.stringify({ sourceTitle, targetTitle }) }
     ),
 
   updateTeacherLesson: (
