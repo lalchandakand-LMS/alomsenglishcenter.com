@@ -81,50 +81,91 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
     const uid = req.user!.uid;
     const now = new Date().toISOString();
     const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-    // Expire abandoned sessions for this user so a crashed app does not lock them out.
-    await db.run(
-      'UPDATE live_classroom_members SET left_at = ? WHERE user_id = ? AND left_at IS NULL AND last_seen_at < ?',
-      [now, uid, staleBefore]
-    );
-    if (req.user!.role === 'student') {
-      const otherClass = await db.get<{ live_class_id: string; title: string }>(
-        'SELECT m.live_class_id, lc.title FROM live_classroom_members m INNER JOIN live_classes lc ON lc.id = m.live_class_id WHERE m.user_id = ? AND m.live_class_id <> ? AND m.left_at IS NULL AND lc.active = 1 LIMIT 1',
-        [uid, req.params.classId]
+    // Claim the student's single active-room slot and create membership atomically.
+    // The primary key on user_id makes simultaneous joins to two rooms race-safe on MySQL and SQLite.
+    const joinResult = await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE live_classroom_members SET left_at = ? WHERE user_id = ? AND left_at IS NULL AND last_seen_at < ?',
+        [now, uid, staleBefore]
       );
-      if (otherClass) {
-        res.status(409).json({ error: 'আপনি ইতিমধ্যে অন্য একটি লাইভ ক্লাসে যুক্ত আছেন। আগে সেই ক্লাস থেকে Leave করুন, তারপর এই ক্লাসে যোগ দিন।' });
-        return;
+      let claimedLock = false;
+      if (req.user!.role === 'student') {
+        await tx.run(
+          'DELETE FROM live_classroom_student_locks WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM live_classroom_members m INNER JOIN live_classes lc ON lc.id = m.live_class_id WHERE m.user_id = live_classroom_student_locks.user_id AND m.live_class_id = live_classroom_student_locks.live_class_id AND m.left_at IS NULL AND m.last_seen_at >= ? AND lc.active = 1)',
+          [uid, staleBefore]
+        );
+        let lock = await tx.get<{ live_class_id: string }>(
+          'SELECT live_class_id FROM live_classroom_student_locks WHERE user_id = ?',
+          [uid]
+        );
+        if (lock && lock.live_class_id !== req.params.classId) {
+          return { blocked: true as const, full: false as const };
+        }
+        if (!lock) {
+          try {
+            await tx.run(
+              'INSERT INTO live_classroom_student_locks (user_id, live_class_id, created_at) VALUES (?, ?, ?)',
+              [uid, req.params.classId, now]
+            );
+            claimedLock = true;
+          } catch (insertError) {
+            // A concurrent request may have won the unique user_id claim.
+            const currentLock = await tx.get<{ live_class_id: string }>(
+              db.client === 'mysql'
+                ? 'SELECT live_class_id FROM live_classroom_student_locks WHERE user_id = ? FOR UPDATE'
+                : 'SELECT live_class_id FROM live_classroom_student_locks WHERE user_id = ?',
+              [uid]
+            );
+            if (!currentLock) throw insertError;
+            if (currentLock.live_class_id !== req.params.classId) {
+              return { blocked: true as const, full: false as const };
+            }
+          }
+        }
       }
-    }
-    const existing = await db.get<{ uid: string }>(
-      'SELECT uid FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
-      [req.params.classId, uid]
-    );
-    if (!existing) {
-      const activeCount = await db.get<{ total: number }>(
-        'SELECT COUNT(*) AS total FROM live_classroom_members WHERE live_class_id = ? AND left_at IS NULL',
-        [req.params.classId]
+      const existing = await tx.get<{ uid: string; left_at: string | null }>(
+        'SELECT uid, left_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
+        [req.params.classId, uid]
       );
-      if (Number(activeCount?.total || 0) >= 6) {
-        res.status(409).json({ error: 'This cPanel peer-to-peer classroom supports up to 6 connected participants. Use the institution media server for larger classes.' });
-        return;
+      if (!existing) {
+        const activeCount = await tx.get<{ total: number }>(
+          'SELECT COUNT(*) AS total FROM live_classroom_members WHERE live_class_id = ? AND left_at IS NULL',
+          [req.params.classId]
+        );
+        if (Number(activeCount?.total || 0) >= 6) {
+          if (claimedLock) {
+            await tx.run('DELETE FROM live_classroom_student_locks WHERE user_id = ? AND live_class_id = ?', [uid, req.params.classId]);
+          }
+          return { blocked: false as const, full: true as const };
+        }
       }
+      if (existing) {
+        await tx.run(
+          'UPDATE live_classroom_members SET joined_at = ?, left_at = NULL, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
+          [now, now, req.params.classId, uid]
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO live_classroom_members (uid, live_class_id, user_id, display_name, role, joined_at, last_seen_at, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+          [`lcm-${crypto.randomUUID()}`, req.params.classId, uid, req.user!.displayName, req.user!.role, now, now]
+        );
+      }
+      if (!existing || existing.left_at !== null) {
+        // Notify existing participants on both first join and a genuine rejoin.
+        await tx.run(
+          'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+          [`lcs-${crypto.randomUUID()}`, req.params.classId, uid, 'peer-joined', JSON.stringify({ userId: uid, displayName: req.user!.displayName, role: req.user!.role }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
+        );
+      }
+      return { blocked: false as const, full: false as const };
+    });
+    if (joinResult.blocked) {
+      res.status(409).json({ error: 'আপনি ইতিমধ্যে অন্য একটি লাইভ ক্লাসে যুক্ত আছেন। আগে সেই ক্লাস থেকে Leave করুন, তারপর এই ক্লাসে যোগ দিন।' });
+      return;
     }
-    if (existing) {
-      await db.run(
-        'UPDATE live_classroom_members SET joined_at = ?, left_at = NULL, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
-        [now, now, req.params.classId, uid]
-      );
-    } else {
-      await db.run(
-        'INSERT INTO live_classroom_members (uid, live_class_id, user_id, display_name, role, joined_at, last_seen_at, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
-        [`lcm-${crypto.randomUUID()}`, req.params.classId, uid, req.user!.displayName, req.user!.role, now, now]
-      );
-      // Notify already-connected participants so their clients can establish a peer connection.
-      await db.run(
-        'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
-        [`lcs-${crypto.randomUUID()}`, req.params.classId, uid, 'peer-joined', JSON.stringify({ userId: uid, displayName: req.user!.displayName, role: req.user!.role }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
-      );
+    if (joinResult.full) {
+      res.status(409).json({ error: 'This cPanel peer-to-peer classroom supports up to 6 connected participants. Use the institution media server for larger classes.' });
+      return;
     }
     const peers = await db.all<{ user_id: string; display_name: string; role: string }>(
       'SELECT user_id, display_name, role FROM live_classroom_members WHERE live_class_id = ? AND user_id <> ? AND left_at IS NULL ORDER BY joined_at ASC',
