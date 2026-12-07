@@ -40,8 +40,7 @@ import {
   AppHomeSettings,
   AppLiveClass,
   API_BASE_URL,
-  getCheckoutQuote,
-  submitCheckout,
+  get  submitCheckout,
   CheckoutQuote,
 } from './src/api';
 
@@ -61,7 +60,6 @@ export default function App() {
   const [checkoutGateway, setCheckoutGateway] = useState('');
   const [checkoutTxId, setCheckoutTxId] = useState('');
   const [checkoutPhone, setCheckoutPhone] = useState('');
-  const [checkoutQuote, setCheckoutQuote] = useState<CheckoutQuote | null>(null);
   const [checkoutResult, setCheckoutResult] = useState<{ status: string; txReference: string; payableBdt: number } | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [courseExams, setCourseExams] = useState<CourseExam[]>([]);
@@ -208,7 +206,7 @@ export default function App() {
       ]);
       setLessons(result.lessons || []);
       setSelectedCourseUnlocked(Boolean(result.unlocked));
-      setCheckoutOpen(false); setCheckoutCoupon(''); setCheckoutTxId(''); setCheckoutQuote(null); setCheckoutResult(null);
+      setCheckoutOpen(false); setCheckoutCoupon(''); setCheckoutTxId(''); setCheckoutResult(null);
       setCheckoutGateway(homeSettings?.paymentGateways?.find((gateway) => gateway.enabled)?.id || '');
       // Course exams require active enrollment; their 403 response must not block free lesson previews.
       setCourseExams(examResult.exams || []);
@@ -233,7 +231,6 @@ export default function App() {
     setBusy(true); setError(''); setCheckoutResult(null);
     try {
       const quoteResponse = await getCheckoutQuote(selectedCourse.id, checkoutCoupon);
-      setCheckoutQuote(quoteResponse.quote);
       const amount = quoteResponse.quote.payableBdt;
       const gateway = amount === 0 ? 'Direct Free' : checkoutGateway;
       if (amount > 0 && !gateway) throw new Error('এই মুহূর্তে কোনো পেমেন্ট মাধ্যম চালু নেই। Admin Panel থেকে Payment Gateway সক্রিয় করতে হবে।');
