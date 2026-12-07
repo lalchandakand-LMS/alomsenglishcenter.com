@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import QRCode from 'react-native-qrcode-svg';
 import {
   ActivityIndicator,
   FlatList,
@@ -89,6 +92,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [studentIdCard, setStudentIdCard] = useState<StudentIdCardResponse | null>(null);
   const [idCardLoading, setIdCardLoading] = useState(false);
+  const [idCardExporting, setIdCardExporting] = useState(false);
 
   const loadCatalog = useCallback(async (activeToken?: string) => {
     const result = await getCatalog(activeToken);
@@ -192,6 +196,36 @@ export default function App() {
       setError(err instanceof Error ? err.message : 'সাইন ইন করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleExportStudentIdCard = async (card: StudentIdCardResponse['cards'][number]) => {
+    if (!studentIdCard) return;
+    setIdCardExporting(true);
+    try {
+      const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const student = studentIdCard.student;
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+        @page { size: 85.6mm 54mm; margin: 0; }
+        * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
+        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #102b4e; border: 1mm solid #ff7900; }
+        .head { display:flex; align-items:center; border-bottom:1px solid #45617f; padding-bottom:2mm; }
+        .logo { background:#ff7900; padding:3mm; border-radius:3mm; font-weight:bold; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
+        .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
+        .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .details { font-size:6.5pt; line-height:1.6; }
+        .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #45617f; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
+        </style></head><body><div class="card"><div class="head"><div class="logo">AEC</div><div class="brand">ALOM'S ENGLISH CENTER<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
+        ${student.photoUrl ? `<img class="photo" src="${escapeHtml(resolveImageUrl(student.photoUrl))}"/>` : '<div class="photo"></div>'}
+        <div class="details"><div class="name">${escapeHtml(student.name)}</div>
+        Student ID: ${escapeHtml(student.studentId)}<br/>Course: ${escapeHtml(card.courseName)}<br/>Batch: ${escapeHtml(card.batchName)}<br/>Branch: ${escapeHtml(student.branchId || 'AEC')}<br/>Admission: ${escapeHtml(card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—')}</div>
+        <div style="margin-left:auto;text-align:center"><div style="font-size:6pt">QR VERIFY</div><div style="font-size:5pt;word-break:break-all">${escapeHtml(card.verifyUrl)}</div></div></div><div class="foot">STATUS: ${escapeHtml(card.status.toUpperCase())} · ALOM'S ENGLISH CENTER</div></div></body></html>`;
+      const file = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'AEC Student ID Card' });
+      else setError('PDF তৈরি হয়েছে, তবে এই ডিভাইসে Share সুবিধা পাওয়া যায়নি।');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ID Card PDF তৈরি করা যায়নি।');
+    } finally {
+      setIdCardExporting(false);
     }
   };
 
@@ -583,6 +617,11 @@ export default function App() {
                   <Text style={styles.studentIdMeta}>Admission: {card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—'}</Text>
                 </View>
               </View>
+              <View style={styles.studentIdQrRow}>
+                <View style={styles.studentIdQr}><QRCode value={card.verifyUrl} size={84} backgroundColor="#ffffff" color="#102b4e" /></View>
+                <View style={styles.studentIdQrCopy}><Text style={styles.studentIdQrTitle}>QR দিয়ে যাচাই করুন</Text><Text style={styles.studentIdQrHint}>স্ক্যান করলে কার্ডের বর্তমান বৈধতা যাচাই হবে</Text></View>
+              </View>
+              <Pressable accessibilityRole="button" disabled={idCardExporting} onPress={() => void handleExportStudentIdCard(card)} style={[styles.studentIdDownload, idCardExporting && styles.disabled]}><Text style={styles.studentIdDownloadText}>{idCardExporting ? 'PDF তৈরি হচ্ছে…' : 'PDF সংরক্ষণ / শেয়ার করুন'}</Text></Pressable>
               <View style={styles.studentIdFooter}><Text style={styles.studentIdFooterText}>STATUS: {card.status.toUpperCase()}</Text><Text style={styles.studentIdFooterText}>ALOM'S ENGLISH CENTER</Text></View>
             </View>
           )) : <View style={styles.idCardPending}><Text style={styles.idCardPendingTitle}>আপনার ID Card এখনো তৈরি হয়নি</Text><Text style={styles.profileHint}>Admin আপনার ভর্তি অনুমোদন করলে (Active Enrollment) ডিজিটাল Student ID Card এখানে স্বয়ংক্রিয়ভাবে দেখা যাবে।</Text></View>}
@@ -783,6 +822,13 @@ const styles = StyleSheet.create({
   studentIdDetails: { flex: 1, paddingLeft: 12, justifyContent: 'center' },
   studentIdName: { color: '#ffffff', fontWeight: '900', fontSize: 16, marginBottom: 6 },
   studentIdMeta: { color: '#dbeafe', fontSize: 9, marginTop: 3 },
+  studentIdQrRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 12, padding: 9, marginTop: 2 },
+  studentIdQr: { padding: 4, backgroundColor: '#ffffff' },
+  studentIdQrCopy: { flex: 1, paddingLeft: 10 },
+  studentIdQrTitle: { color: '#102b4e', fontWeight: '900', fontSize: 12 },
+  studentIdQrHint: { color: '#475569', fontSize: 10, lineHeight: 15, marginTop: 4 },
+  studentIdDownload: { minHeight: 42, borderRadius: 11, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  studentIdDownloadText: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
   studentIdFooter: { borderTopWidth: 1, borderTopColor: '#45617f', paddingTop: 9, flexDirection: 'row', justifyContent: 'space-between' },
   studentIdFooterText: { color: '#ffd1a8', fontSize: 8, fontWeight: '900' },
   idCardPending: { borderRadius: 16, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', padding: 14, marginTop: 12, marginBottom: 20 },
