@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Linking,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,6 +34,9 @@ import {
   submitLessonQuiz,
   getCourseExams,
   CourseExam,
+  AppHomeSettings,
+  AppLiveClass,
+  API_BASE_URL,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -41,6 +45,8 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [homeSettings, setHomeSettings] = useState<AppHomeSettings | null>(null);
+  const [liveClasses, setLiveClasses] = useState<AppLiveClass[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [courseExams, setCourseExams] = useState<CourseExam[]>([]);
@@ -64,6 +70,8 @@ export default function App() {
   const loadCatalog = useCallback(async (activeToken: string) => {
     const result = await getCatalog(activeToken);
     setCourses(Array.isArray(result.courses) ? result.courses : []);
+    setHomeSettings(result.settings || null);
+    setLiveClasses(Array.isArray(result.liveClasses) ? result.liveClasses.filter((item) => item.active) : []);
   }, []);
 
   const restoreSession = useCallback(async () => {
@@ -265,8 +273,11 @@ export default function App() {
           style={styles.flex}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.loginWrap}>
-            <View style={styles.logoMark}><Text style={styles.logoText}>AEC</Text></View>
+          <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
+            <View style={styles.loginBrand}>
+              <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
+              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text><Text style={styles.loginBrandTag}>শিখুন • অনুশীলন করুন • এগিয়ে যান</Text></View>
+            </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
             <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\\n'}আজ থেকেই।</>}</Text>
             <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার Student Account দিয়ে শেখা শুরু করুন।'}</Text>
@@ -288,7 +299,7 @@ export default function App() {
               {authMode === 'verify' && <Pressable onPress={() => { setAuthMode('register'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>ইমেইল পরিবর্তন করুন</Text></Pressable>}
               <Text style={styles.helper}>শুধুমাত্র শিক্ষার্থী অ্যাকাউন্ট ব্যবহার করা যাবে। ইমেইল যাচাই ছাড়া সাইন ইন সম্ভব নয়।</Text>
             </View>
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -298,9 +309,9 @@ export default function App() {
     <SafeAreaView style={styles.safe}>
       <ExpoStatusBar style="light" />
       <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
-          <Text style={styles.headerTitle}>আমার শেখা</Text>
+        <View style={styles.brandRow}>
+          <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
+          <View><Text style={styles.brandName}>Alom’s English Center</Text><Text style={styles.brandCaption}>শেখা শুরু হোক আজ থেকেই</Text></View>
         </View>
         <Pressable accessibilityRole="button" onPress={handleSignOut} style={styles.logoutButton}>
           <Text style={styles.logoutText}>লগআউট</Text>
@@ -370,47 +381,53 @@ export default function App() {
           </ScrollView>
         </View>
       ) : (
-        <FlatList
-          data={courses}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#6ee7d0" />}
-          ListHeaderComponent={
-            <View>
-              <View style={styles.welcomeCard}>
-                <Text style={styles.welcomeEyebrow}>WELCOME BACK</Text>
-                <Text style={styles.welcomeTitle}>স্বাগতম, {user.displayName || 'শিক্ষার্থী'}!</Text>
-                <Text style={styles.welcomeBody}>আপনার কোর্স বেছে নিয়ে শেখা চালিয়ে যান।</Text>
-              </View>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>আপনার কোর্সসমূহ</Text>
-                <Text style={styles.count}>{courses.length} টি</Text>
-              </View>
-              {!!error && <Text style={styles.error}>{error}</Text>}
+        <ScrollView contentContainerStyle={styles.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ff7900" />}>
+          <View style={styles.welcomeCard}>
+            <View style={styles.heroCopy}>
+              <Text style={styles.welcomeEyebrow}>WELCOME TO AEC</Text>
+              <Text style={styles.welcomeTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
+              <Text style={styles.welcomeBody}>{homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।'}</Text>
             </View>
-          }
-          ListEmptyComponent={<Text style={styles.emptyText}>এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি। নিচে টেনে আবার চেষ্টা করুন।</Text>}
-          renderItem={({ item }) => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => openCourse(item)}
-              style={({ pressed }) => [styles.courseCard, pressed && styles.pressed]}
-            >
-              <View style={styles.courseAccent}><Text style={styles.courseAccentText}>AEC</Text></View>
-              <View style={styles.courseInfo}>
-                <Text style={styles.courseCardTitle}>{item.title}</Text>
-                <Text numberOfLines={2} style={styles.courseDescription}>
-                  {item.shortDescription || item.description || 'কোর্সের বিস্তারিত ও লেসন দেখতে ট্যাপ করুন।'}
-                </Text>
-                <Text style={styles.openCourse}>কোর্স খুলুন  →</Text>
+            {homeSettings?.heroSliders?.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)) ? (
+              <Image source={{ uri: resolveImageUrl((homeSettings.heroSliders.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl))?.mobileImageUrl || homeSettings.heroSliders.find((slide) => slide.active && slide.imageUrl)?.imageUrl) as string) }} style={styles.heroImage} resizeMode="cover" />
+            ) : homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? (
+              <View style={styles.teacherFeature}>
+                <Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.teacherImage} resizeMode="cover" />
+                <View style={styles.teacherCopy}><Text style={styles.teacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.teacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View>
               </View>
+            ) : null}
+            <View style={styles.heroBottom}><Text style={styles.heroBottomText}>Learn • Practice • Excel</Text><Text style={styles.heroBadge}>AEC</Text></View>
+          </View>
+          <View style={styles.quickGrid}>
+            {[
+              { label: 'লাইভ ক্লাস', icon: '▶', count: liveClasses.length },
+              { label: 'কোর্স', icon: '▤', count: courses.length },
+              { label: 'পরীক্ষা', icon: '☷', count: courseExams.length },
+              { label: 'সার্টিফিকেট', icon: '★', count: 0 },
+            ].map((item) => <View key={item.label} style={styles.quickCard}><Text style={styles.quickIcon}>{item.icon}</Text><Text style={styles.quickLabel}>{item.label}</Text><Text style={styles.quickCount}>{item.count ? item.count + ' টি' : 'দেখুন'}</Text></View>)}
+          </View>
+          {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>বিশেষ ঘোষণা</Text><Text style={styles.announcementText}>{homeSettings.announcementTextBn}</Text><Text style={styles.announcementCta}>{homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন'}  →</Text></View>}
+          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>জনপ্রিয় কোর্স</Text><Text style={styles.count}>{courses.length} টি</Text></View>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          {courses.length === 0 ? <Text style={styles.emptyText}>এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি। নিচে টেনে আবার চেষ্টা করুন।</Text> : courses.map((item) => (
+            <Pressable key={item.id} accessibilityRole="button" onPress={() => openCourse(item)} style={({ pressed }) => [styles.courseCard, pressed && styles.pressed]}>
+              {item.thumbnailUrl || item.imageUrl ? <Image source={{ uri: resolveImageUrl((item.thumbnailUrl || item.imageUrl) as string) }} style={styles.courseThumb} resizeMode="cover" /> : <View style={styles.courseAccent}><Text style={styles.courseAccentText}>AEC</Text></View>}
+              <View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text numberOfLines={2} style={styles.courseDescription}>{item.shortDescription || item.description || 'কোর্সের বিস্তারিত ও লেসন দেখতে ট্যাপ করুন।'}</Text><Text style={styles.openCourse}>কোর্স খুলুন  →</Text></View>
             </Pressable>
-          )}
-        />
+          ))}
+          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
+          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
+        </ScrollView>
       )}
       {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#6ee7d0" /></View> : null}
     </SafeAreaView>
   );
+}
+
+function resolveImageUrl(path?: string) {
+  if (!path) return `${API_BASE_URL}/aec-logo.png`;
+  if (/^https?:\\/\\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
 function LoadingScreen({ label }: { label: string }) {
@@ -424,86 +441,118 @@ function LoadingScreen({ label }: { label: string }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#07151c' },
+  safe: { flex: 1, backgroundColor: '#f5f7fc' },
   flex: { flex: 1 },
-  loginWrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 32 },
-  logoMark: { width: 62, height: 62, borderRadius: 20, backgroundColor: '#6ee7d0', alignItems: 'center', justifyContent: 'center', marginBottom: 26 },
+  loginWrap: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 32 },
+  loginBrand: { flexDirection: 'row', alignItems: 'center', marginBottom: 30 },
+  brandLogo: { width: 76, height: 76, marginRight: 14 },
+  loginBrandCopy: { flex: 1 },
+  loginBrandTag: { color: '#64748b', fontSize: 11, marginTop: 5 },
+  logoMark: { width: 62, height: 62, borderRadius: 20, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginBottom: 26 },
   logoText: { color: '#06252a', fontWeight: '900', fontSize: 19, letterSpacing: 1 },
-  eyebrow: { color: '#6ee7d0', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  title: { color: '#f4fbfa', fontSize: 36, lineHeight: 45, fontWeight: '900', marginTop: 12 },
-  subtitle: { color: '#a8b8bd', fontSize: 15, marginTop: 12, lineHeight: 23 },
+  eyebrow: { color: '#ff7900', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  title: { color: '#102b4e', fontSize: 36, lineHeight: 45, fontWeight: '900', marginTop: 12 },
+  subtitle: { color: '#64748b', fontSize: 15, marginTop: 12, lineHeight: 23 },
   form: { marginTop: 34 },
-  label: { color: '#e2eeee', fontSize: 13, fontWeight: '700', marginBottom: 9, marginTop: 16 },
-  input: { minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: '#29414a', backgroundColor: '#10242d', paddingHorizontal: 16, color: '#f4fbfa', fontSize: 15 },
-  primaryButton: { minHeight: 54, borderRadius: 15, backgroundColor: '#6ee7d0', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  primaryButtonText: { color: '#06252a', fontSize: 15, fontWeight: '900' },
+  label: { color: '#102b4e', fontSize: 13, fontWeight: '700', marginBottom: 9, marginTop: 16 },
+  input: { minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#ffffff', paddingHorizontal: 16, color: '#102b4e', fontSize: 15 },
+  primaryButton: { minHeight: 54, borderRadius: 15, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  primaryButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '900' },
   authSwitch: { alignItems: 'center', paddingVertical: 13 },
-  authSwitchText: { color: '#6ee7d0', fontSize: 13, fontWeight: '800' },
-  helper: { color: '#849ba3', fontSize: 12, lineHeight: 19, marginTop: 18 },
+  authSwitchText: { color: '#ff7900', fontSize: 13, fontWeight: '800' },
+  helper: { color: '#64748b', fontSize: 12, lineHeight: 19, marginTop: 18 },
   error: { color: '#ff9c9c', fontSize: 13, lineHeight: 20, marginTop: 14 },
-  header: { paddingHorizontal: 22, paddingTop: 18, paddingBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#19313b' },
-  headerTitle: { color: '#f4fbfa', fontSize: 25, fontWeight: '900', marginTop: 5 },
-  logoutButton: { minHeight: 44, minWidth: 76, borderRadius: 13, borderWidth: 1, borderColor: '#38525b', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  logoutText: { color: '#d8e6e7', fontWeight: '700', fontSize: 12 },
-  listContent: { paddingHorizontal: 20, paddingBottom: 34 },
-  welcomeCard: { backgroundColor: '#10343a', borderColor: '#23605b', borderWidth: 1, borderRadius: 22, padding: 22, marginTop: 20, marginBottom: 28 },
-  welcomeEyebrow: { color: '#6ee7d0', fontWeight: '800', fontSize: 10, letterSpacing: 2 },
-  welcomeTitle: { color: '#f4fbfa', fontSize: 22, fontWeight: '900', marginTop: 12 },
-  welcomeBody: { color: '#b3c9c9', fontSize: 13, lineHeight: 20, marginTop: 8 },
+  header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e6ebf3' },
+  brandRow: { flexDirection: 'row', alignItems: 'center' },
+  headerLogo: { width: 48, height: 48, marginRight: 10 },
+  brandName: { color: '#102b4e', fontSize: 16, fontWeight: '900' },
+  brandCaption: { color: '#ff7900', fontSize: 11, fontWeight: '700', marginTop: 3 },
+  headerTitle: { color: '#102b4e', fontSize: 25, fontWeight: '900', marginTop: 5 },
+  logoutButton: { minHeight: 44, minWidth: 76, borderRadius: 13, borderWidth: 1, borderColor: '#ffd7b3', backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  logoutText: { color: '#d65b00', fontWeight: '700', fontSize: 12 },
+  listContent: { paddingHorizontal: 16, paddingBottom: 34 },
+  welcomeCard: { backgroundColor: '#102b4e', borderColor: '#ff9a3d', borderWidth: 1, borderRadius: 24, padding: 18, marginTop: 18, marginBottom: 18, overflow: 'hidden' },
+  heroCopy: { zIndex: 1 },
+  heroImage: { width: '100%', height: 174, borderRadius: 16, marginTop: 16, backgroundColor: '#183d66' },
+  teacherFeature: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#173b63', borderRadius: 16, padding: 10 },
+  teacherImage: { width: 86, height: 96, borderRadius: 13, backgroundColor: '#e2e8f0' },
+  teacherCopy: { flex: 1, paddingHorizontal: 14 },
+  teacherName: { color: '#ffffff', fontSize: 17, fontWeight: '900' },
+  teacherTitle: { color: '#ffd1a8', fontSize: 12, marginTop: 6 },
+  heroBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  heroBottomText: { color: '#ffd1a8', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  heroBadge: { color: '#ffffff', backgroundColor: '#ff7900', overflow: 'hidden', borderRadius: 20, paddingHorizontal: 13, paddingVertical: 6, fontWeight: '900' },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 22 },
+  quickCard: { width: '48.5%', backgroundColor: '#ffffff', borderRadius: 17, borderWidth: 1, borderColor: '#e5eaf2', padding: 14, marginBottom: 10, alignItems: 'center', elevation: 2 },
+  quickIcon: { color: '#ff7900', fontSize: 25, fontWeight: '900' },
+  quickLabel: { color: '#102b4e', fontWeight: '800', fontSize: 13, marginTop: 7 },
+  quickCount: { color: '#64748b', fontSize: 11, marginTop: 4 },
+  announcementCard: { backgroundColor: '#fff1e5', borderColor: '#ffd2ad', borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 22 },
+  announcementTitle: { color: '#d65b00', fontWeight: '900', fontSize: 14 },
+  announcementText: { color: '#34445b', fontSize: 13, lineHeight: 20, marginTop: 7 },
+  announcementCta: { color: '#d65b00', fontWeight: '900', marginTop: 10 },
+  courseThumb: { width: 92, height: 94, borderRadius: 13, marginRight: 13, backgroundColor: '#e2e8f0' },
+  liveCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderColor: '#e5eaf2', borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
+  liveDate: { width: 82, minHeight: 64, borderRadius: 12, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 12, padding: 5 },
+  liveDateIcon: { color: '#ff7900', fontSize: 20 },
+  liveDateText: { color: '#9a4a0b', fontSize: 9, textAlign: 'center', marginTop: 3 },
+  welcomeEyebrow: { color: '#ffb36e', fontWeight: '800', fontSize: 10, letterSpacing: 2 },
+  welcomeTitle: { color: '#ffffff', fontSize: 22, fontWeight: '900', marginTop: 12 },
+  welcomeBody: { color: '#dbeafe', fontSize: 13, lineHeight: 20, marginTop: 8 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  sectionTitle: { color: '#f4fbfa', fontSize: 19, fontWeight: '900' },
-  count: { color: '#6ee7d0', fontSize: 12, fontWeight: '800' },
-  courseCard: { flexDirection: 'row', borderRadius: 18, backgroundColor: '#10242d', borderColor: '#203d47', borderWidth: 1, padding: 15, marginBottom: 13, minHeight: 116 },
-  courseAccent: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#1b4c4c', alignItems: 'center', justifyContent: 'center', marginRight: 14 },
-  courseAccentText: { color: '#83f1d9', fontSize: 12, fontWeight: '900' },
+  sectionTitle: { color: '#102b4e', fontSize: 19, fontWeight: '900' },
+  count: { color: '#ff7900', fontSize: 12, fontWeight: '800' },
+  courseCard: { flexDirection: 'row', borderRadius: 18, backgroundColor: '#ffffff', borderColor: '#e5eaf2', borderWidth: 1, padding: 15, marginBottom: 13, minHeight: 116 },
+  courseAccent: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  courseAccentText: { color: '#ff7900', fontSize: 12, fontWeight: '900' },
   courseInfo: { flex: 1, justifyContent: 'center' },
-  courseCardTitle: { color: '#f2fbfa', fontSize: 15, fontWeight: '800' },
-  courseDescription: { color: '#91a7ae', fontSize: 12, lineHeight: 18, marginTop: 5 },
-  openCourse: { color: '#6ee7d0', fontSize: 12, fontWeight: '800', marginTop: 9 },
-  emptyText: { color: '#9db0b6', fontSize: 13, lineHeight: 21, textAlign: 'center', paddingHorizontal: 18, paddingVertical: 34 },
+  courseCardTitle: { color: '#102b4e', fontSize: 15, fontWeight: '800' },
+  courseDescription: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 5 },
+  openCourse: { color: '#ff7900', fontSize: 12, fontWeight: '800', marginTop: 9 },
+  emptyText: { color: '#64748b', fontSize: 13, lineHeight: 21, textAlign: 'center', paddingHorizontal: 18, paddingVertical: 34 },
   backButton: { paddingHorizontal: 22, paddingVertical: 16, minHeight: 48, justifyContent: 'center' },
-  backText: { color: '#6ee7d0', fontSize: 13, fontWeight: '800' },
+  backText: { color: '#ff7900', fontSize: 13, fontWeight: '800' },
   content: { paddingHorizontal: 20, paddingBottom: 36 },
-  sectionEyebrow: { color: '#6ee7d0', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginTop: 8 },
-  courseTitle: { color: '#f4fbfa', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
-  progressCard: { backgroundColor: '#10242d', borderRadius: 16, borderWidth: 1, borderColor: '#203d47', padding: 16, marginBottom: 18 },
+  sectionEyebrow: { color: '#ff7900', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginTop: 8 },
+  courseTitle: { color: '#102b4e', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
+  progressCard: { backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e5eaf2', padding: 16, marginBottom: 18 },
   progressTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progressLabel: { color: '#d8e6e7', fontSize: 13, fontWeight: '800' },
-  progressValue: { color: '#6ee7d0', fontSize: 18, fontWeight: '900' },
-  progressTrack: { height: 8, backgroundColor: '#29414a', borderRadius: 8, overflow: 'hidden', marginTop: 12 },
-  progressFill: { height: 8, backgroundColor: '#6ee7d0', borderRadius: 8 },
-  progressCaption: { color: '#91a7ae', fontSize: 11, marginTop: 8 },
-  examSection: { marginBottom: 22, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: '#28534f', backgroundColor: '#0d292e' },
-  examCard: { marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#29454c', backgroundColor: '#10242d' },
-  examTitle: { color: '#f4fbfa', fontSize: 15, fontWeight: '800' },
-  examHint: { color: '#a8b8bd', fontSize: 12, lineHeight: 18, marginTop: 6 },
-  examMeta: { color: '#c1d4d4', fontSize: 12, marginTop: 10 },
-  examStatus: { color: '#6ee7d0', fontSize: 11, fontWeight: '800', marginTop: 8 },
-  lessonDetail: { backgroundColor: '#0b2028', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#203d47' },
-  lessonDetailTitle: { color: '#f4fbfa', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
-  notesCard: { backgroundColor: '#10242d', borderRadius: 14, padding: 14, marginTop: 18, marginBottom: 18 },
-  notesText: { color: '#b3c9c9', fontSize: 13, lineHeight: 21, marginTop: 8 },
-  questionCard: { backgroundColor: '#10242d', borderRadius: 14, padding: 14, marginTop: 12 },
-  questionText: { color: '#f4fbfa', fontSize: 14, fontWeight: '800', lineHeight: 21, marginBottom: 10 },
-  answerOption: { borderWidth: 1, borderColor: '#29414a', borderRadius: 11, padding: 12, marginTop: 8 },
-  answerSelected: { borderColor: '#6ee7d0', backgroundColor: '#17413f' },
-  answerText: { color: '#d8e6e7', fontSize: 13 },
-  resultCard: { backgroundColor: '#123b36', borderRadius: 14, padding: 14, marginTop: 14 },
-  resultTitle: { color: '#6ee7d0', fontSize: 15, fontWeight: '900' },
-  resultText: { color: '#d8e6e7', fontSize: 13, marginTop: 6 },
-  completeButton: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: '#6ee7d0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 16, marginBottom: 8 },
-  completeButtonText: { color: '#6ee7d0', fontSize: 13, fontWeight: '800' },
-  lessonCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#10242d', borderWidth: 1, borderColor: '#203d47', borderRadius: 16, padding: 14, marginBottom: 10 },
-  lessonNumber: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#1b4c4c', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  lessonNumberText: { color: '#83f1d9', fontWeight: '900' },
+  progressLabel: { color: '#334155', fontSize: 13, fontWeight: '800' },
+  progressValue: { color: '#ff7900', fontSize: 18, fontWeight: '900' },
+  progressTrack: { height: 8, backgroundColor: '#e2e8f0', borderRadius: 8, overflow: 'hidden', marginTop: 12 },
+  progressFill: { height: 8, backgroundColor: '#ff7900', borderRadius: 8 },
+  progressCaption: { color: '#64748b', fontSize: 11, marginTop: 8 },
+  examSection: { marginBottom: 22, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: '#ffd2ad', backgroundColor: '#fff7ed' },
+  examCard: { marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#e5eaf2', backgroundColor: '#ffffff' },
+  examTitle: { color: '#102b4e', fontSize: 15, fontWeight: '800' },
+  examHint: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 6 },
+  examMeta: { color: '#475569', fontSize: 12, marginTop: 10 },
+  examStatus: { color: '#ff7900', fontSize: 11, fontWeight: '800', marginTop: 8 },
+  lessonDetail: { backgroundColor: '#ffffff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#e5eaf2' },
+  lessonDetailTitle: { color: '#102b4e', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
+  notesCard: { backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, marginTop: 18, marginBottom: 18 },
+  notesText: { color: '#475569', fontSize: 13, lineHeight: 21, marginTop: 8 },
+  questionCard: { backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, marginTop: 12 },
+  questionText: { color: '#102b4e', fontSize: 14, fontWeight: '800', lineHeight: 21, marginBottom: 10 },
+  answerOption: { borderWidth: 1, borderColor: '#dbe3ef', borderRadius: 11, padding: 12, marginTop: 8 },
+  answerSelected: { borderColor: '#ff7900', backgroundColor: '#fff1e5' },
+  answerText: { color: '#334155', fontSize: 13 },
+  resultCard: { backgroundColor: '#fff1e5', borderRadius: 14, padding: 14, marginTop: 14 },
+  resultTitle: { color: '#d65b00', fontSize: 15, fontWeight: '900' },
+  resultText: { color: '#334155', fontSize: 13, marginTop: 6 },
+  completeButton: { minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: '#ff7900', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 16, marginBottom: 8 },
+  completeButtonText: { color: '#ff7900', fontSize: 13, fontWeight: '800' },
+  lessonCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 16, padding: 14, marginBottom: 10 },
+  lessonNumber: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  lessonNumberText: { color: '#ff7900', fontWeight: '900' },
   lessonInfo: { flex: 1 },
-  lessonTitle: { color: '#f2fbfa', fontSize: 13, fontWeight: '800' },
-  lessonMeta: { color: '#91a7ae', fontSize: 11, marginTop: 5 },
-  lessonType: { color: '#6ee7d0', fontSize: 9, fontWeight: '900', marginLeft: 8 },
+  lessonTitle: { color: '#102b4e', fontSize: 13, fontWeight: '800' },
+  lessonMeta: { color: '#64748b', fontSize: 11, marginTop: 5 },
+  lessonType: { color: '#ff7900', fontSize: 9, fontWeight: '900', marginLeft: 8 },
   loader: { marginTop: 24 },
   busyOverlay: { position: 'absolute', top: 88, right: 22 },
-  loading: { alignItems: 'center', justifyContent: 'center' },
-  loadingText: { color: '#a8b8bd', marginTop: 16, fontSize: 13 },
+  loading: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#f5f7fc' },
+  loadingText: { color: '#64748b', marginTop: 16, fontSize: 13 },
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.6 },
 });
