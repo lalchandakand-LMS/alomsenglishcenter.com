@@ -1,0 +1,2 @@
+ALTER TABLE assignments
+  ADD COLUMN lesson_id VARCHAR(96) DEFAULT NULL;
