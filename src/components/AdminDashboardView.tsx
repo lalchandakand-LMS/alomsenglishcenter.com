@@ -462,6 +462,7 @@ export function AdminDashboardView({
         />
       ) : (
         <AdminOperationsPanels
+          analyticsSummary={analyticsSummary}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
@@ -498,6 +499,7 @@ export function AdminDashboardView({
 }
 
 function AdminOperationsPanels({
+  analyticsSummary,
   tab,
   onSelectTab,
   searchQuery,
@@ -525,6 +527,7 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
+  analyticsSummary: AdminAnalyticsSummary | null;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
@@ -1349,8 +1352,8 @@ function AdminOperationsPanels({
             </div>
             <div className={`grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center`}>
               <div><p className="text-lg font-black text-blue-600">{activeLiveClassCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes'}</p></div>
-              <div><p className="text-lg font-black text-emerald-600">{todayAttendance.length}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
-              <div><p className="text-lg font-black text-orange-600">{paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
+              <div><p className="text-lg font-black text-emerald-600">{todayAttendanceCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
+              <div><p className="text-lg font-black text-orange-600">{analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
             </div>
           </div>
         </section>
