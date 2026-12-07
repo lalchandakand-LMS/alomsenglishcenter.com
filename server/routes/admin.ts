@@ -610,7 +610,7 @@ adminRouter.delete('/coupons/:couponId', requireAdminPin, async (req, res) => {
   }
 });
 
-adminRouter.post('/courses', requireAdminPin, async (req, res) => {
+adminRouter.post('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
       id?: string;
