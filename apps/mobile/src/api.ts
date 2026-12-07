@@ -253,6 +253,12 @@ export async function toggleManagedLiveClass(token: string, classId: string) {
   }, token);
 }
 
+export async function deleteManagedLiveClass(token: string, classId: string) {
+  return request<{ deleted: string }>(`/teacher/live-classes/${encodeURIComponent(classId)}`, {
+    method: 'DELETE',
+  }, token);
+}
+
 export type ClassroomPeer = { user_id: string; display_name: string; role: string };
 export type ClassroomSignal = { id: string; fromUserId: string; toUserId: string | null; type: string; payload: unknown; createdAt: string };
 
