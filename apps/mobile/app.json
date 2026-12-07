@@ -5,7 +5,7 @@
     "scheme": "aecstudent",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -14,9 +14,12 @@
     "android": {
       "package": "com.alomsenglishcenter.student",
       "adaptiveIcon": {
-        "backgroundColor": "#071b24"
+        "backgroundColor": "#ff7900"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "INTERNET"
+      ]
     },
     "plugins": [
       "expo-secure-store"
