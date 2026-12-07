@@ -106,7 +106,7 @@ learningRouter.get('/student/id-card/verify', async (req, res) => {
     const row = await db.get<Record<string, unknown>>(
       `SELECT u.display_name, e.status, c.title AS course_title
        FROM enrollments e
-       INNER JOIN users u ON u.id = e.user_id
+       INNER JOIN users u ON u.uid = e.user_id
        INNER JOIN courses c ON c.id = e.course_id
        WHERE e.id = ? AND e.user_id = ? AND e.status IN ('active', 'completed')`,
       [enrollmentId, studentId]
