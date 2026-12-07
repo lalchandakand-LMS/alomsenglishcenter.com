@@ -74,6 +74,7 @@ import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
+import { WebLiveClassroom } from './WebLiveClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import {
   PortalWorkspaceShell,
@@ -584,6 +585,10 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
+  const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
+  const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p'>('p2p');
+  const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
+  const [liveBatchId, setLiveBatchId] = useState('');
   const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
   const [assignmentLessonId, setAssignmentLessonId] = useState('');
   const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
@@ -818,6 +823,10 @@ function AdminOperationsPanels({
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
     }
   };
+
+  if (activeLiveRoom) {
+    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={() => { setActiveLiveRoom(null); void onReload(); }} />;
+  }
 
   if (tab === 'attendance') {
     const students = users.filter((item) => item.role === 'student' && item.active);
@@ -1147,8 +1156,11 @@ function AdminOperationsPanels({
               scheduledIso,
               scheduledAtLabel: scheduledIso ? new Date(scheduledIso).toLocaleString() : '',
               durationMinutes: Number(data.get('durationMinutes') || 60),
-              seatsTotal: Number(data.get('seatsTotal') || 30),
-              meetingLink: String(data.get('meetingLink') || '').trim(),
+              seatsTotal: Number(data.get('seatsTotal') || (liveClassMode === 'p2p' ? 6 : 30)),
+              classMode: liveClassMode,
+              courseId: liveClassMode === 'p2p' ? liveCourseId : undefined,
+              batchId: liveClassMode === 'p2p' ? liveBatchId : undefined,
+              meetingLink: liveClassMode === 'external' ? String(data.get('meetingLink') || '').trim() : undefined,
             };
             if (editingLiveClass) {
               await apiClient.updateLiveClass(editingLiveClass.id, payload);
@@ -1178,8 +1190,31 @@ function AdminOperationsPanels({
             <input name="durationMinutes" type="number" min="10" max="600" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
-          <label className="block text-xs font-semibold">Meeting URL</label>
-          <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <label className="block text-xs font-semibold">Classroom type</label>
+          <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="p2p">AEC In-App Classroom (No external meeting app)</option>
+            <option value="external">External meeting link</option>
+          </select>
+          {liveClassMode === 'p2p' ? (
+            <>
+              <label className="block text-xs font-semibold">Course</label>
+              <select value={liveCourseId} onChange={(event) => { setLiveCourseId(event.target.value); setLiveBatchId(''); }} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+                <option value="">Select course</option>
+                {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+              </select>
+              <label className="block text-xs font-semibold">Active batch</label>
+              <select value={liveBatchId} onChange={(event) => setLiveBatchId(event.target.value)} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+                <option value="">Select batch</option>
+                {batches.filter((batch) => batch.courseId === liveCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+              </select>
+              {!batches.some((batch) => batch.courseId === liveCourseId && batch.active) && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
+            </>
+          ) : (
+            <>
+              <label className="block text-xs font-semibold">Meeting URL</label>
+              <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+            </>
+          )}
           <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">{editingLiveClass ? 'Update Live Class' : 'Create Live Class'}</button>
           {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
@@ -1199,7 +1234,20 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
-                <button type="button" onClick={() => setEditingLiveClass(item)} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                {item.classMode === 'p2p' && (
+                  <button type="button" onClick={async () => {
+                    try {
+                      await apiClient.startLiveClassroom(item.id);
+                      setActiveLiveRoom(item);
+                      await onReload();
+                    } catch (error) {
+                      onNotify(error instanceof Error ? error.message : 'Unable to start AEC classroom.');
+                    }
+                  }} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-extrabold hover:bg-orange-500">
+                    {item.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
+                  </button>
+                )}
+                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 <button type="button" onClick={async () => {
                   try {
                     await apiClient.toggleLiveClass(item.id);
