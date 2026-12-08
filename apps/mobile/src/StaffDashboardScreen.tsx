@@ -56,6 +56,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [savingBatch, setSavingBatch] = useState(false);
   const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
+  const [managedAccountSearch, setManagedAccountSearch] = useState('');
   const [updatingStudentUid, setUpdatingStudentUid] = useState<string | null>(null);
   const [editingStudentUid, setEditingStudentUid] = useState<string | null>(null);
   const [studentEditName, setStudentEditName] = useState('');
@@ -726,6 +727,39 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             })}
             {adminOverview.enrollments.length === 0 && <Text style={{ color: '#91a5bd', fontSize: 11 }}>কোনো ভর্তি রেকর্ড পাওয়া যায়নি।</Text>}
             <Text style={{ color: '#7f93ab', fontSize: 10 }}>সর্বোচ্চ ৪০টি ফলাফল দেখানো হয়। এখানে অবস্থা পরিবর্তন করলে একই ওয়েবসাইটের ভর্তি রেকর্ড আপডেট হবে।</Text>
+          </View>
+        )}
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>Guardian ও Branch Manager</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'guardian' || item.role === 'branch_manager').length} জন</Text>
+            </View>
+            <Text style={{ color: '#91a5bd', fontSize: 10 }}>অভিভাবক ও শাখা ব্যবস্থাপকের অ্যাকাউন্ট খুঁজুন এবং প্রয়োজন হলে লগইন সাময়িকভাবে বন্ধ বা চালু করুন। এখানে Admin role পরিবর্তন করা হয় না।</Text>
+            <TextInput value={managedAccountSearch} onChangeText={setManagedAccountSearch} placeholder="নাম, ইমেইল, ফোন বা শাখা দিয়ে খুঁজুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 10, fontSize: 11 }} />
+            {adminOverview.users.filter((item) => item.role === 'guardian' || item.role === 'branch_manager').filter((item) => (String(item.displayName || '') + ' ' + String(item.email || '') + ' ' + String(item.phone || '') + ' ' + String(item.branchId || '')).toLowerCase().includes(managedAccountSearch.trim().toLowerCase())).slice(0, 40).map((account) => (
+              <View key={account.uid} style={{ padding: 10, borderRadius: 10, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 7 }}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
+                <Text style={{ color: '#c5d3e5', fontSize: 10 }}>{account.email}{account.phone ? ' · ' + account.phone : ''}</Text>
+                <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '800' }}>{account.role === 'branch_manager' ? 'Branch Manager' : 'Guardian'} · {account.branchId || 'শাখা নির্ধারিত নয়'} · {account.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+                <Pressable disabled={!!updatingStudentUid} onPress={() => {
+                  const nextActive = !account.active;
+                  Alert.alert(nextActive ? 'অ্যাকাউন্ট চালু করবেন?' : 'অ্যাকাউন্ট বন্ধ করবেন?', account.displayName || account.email, [
+                    { text: 'বাতিল', style: 'cancel' },
+                    { text: 'নিশ্চিত করুন', style: nextActive ? 'default' : 'destructive', onPress: () => { void (async () => {
+                      setUpdatingStudentUid(account.uid); setError('');
+                      try { await updateNativeAdminUser(token, adminPinToken || '', account.uid, { active: nextActive }); await load(); }
+                      catch (err) { setError(err instanceof Error ? err.message : 'অ্যাকাউন্টের অবস্থা পরিবর্তন করা যায়নি।'); }
+                      finally { setUpdatingStudentUid(null); }
+                    })(); } },
+                  ]);
+                }} style={{ backgroundColor: account.active ? '#7f2e35' : '#17633e', padding: 9, borderRadius: 8, alignItems: 'center', opacity: updatingStudentUid ? 0.55 : 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingStudentUid === account.uid ? 'আপডেট হচ্ছে…' : account.active ? 'অ্যাকাউন্ট নিষ্ক্রিয় করুন' : 'অ্যাকাউন্ট সক্রিয় করুন'}</Text>
+                </Pressable>
+              </View>
+            ))}
+            {adminOverview.users.filter((item) => item.role === 'guardian' || item.role === 'branch_manager').length === 0 && <Text style={{ color: '#91a5bd', fontSize: 11 }}>কোনো Guardian বা Branch Manager অ্যাকাউন্ট পাওয়া যায়নি।</Text>}
+            <Text style={{ color: '#7f93ab', fontSize: 10 }}>সর্বোচ্চ ৪০টি ফলাফল দেখানো হয়। পরিবর্তনগুলো একই ওয়েবসাইটের অ্যাকাউন্টে কার্যকর হবে।</Text>
           </View>
         )}
         {user.role === 'admin' && adminOverview && (
