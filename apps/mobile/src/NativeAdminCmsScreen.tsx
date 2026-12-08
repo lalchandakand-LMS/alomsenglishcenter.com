@@ -4,7 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; testimonials?: Array<{ id: string; active?: boolean; quoteBn: string; quoteEn: string; nameBn: string; nameEn: string; roleBn: string; roleEn: string; imageUrl?: string }>; faqItems?: Array<{ id: string; questionBn: string; questionEn: string; answerBn: string; answerEn: string; order: number; active: boolean }>; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
 const allowedMenuViews = ['home', 'landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category'];
@@ -31,6 +31,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [landingSeo, setLandingSeo] = useState<Record<string, { title: string; description: string; canonicalUrl: string; ogImageUrl: string; robots: 'index, follow' | 'noindex, nofollow' }>>(() => Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
   const [menus, setMenus] = useState(cms.navigationMenus || []);
   const [categories, setCategories] = useState(cms.categories || []);
+  const [testimonials, setTestimonials] = useState(cms.testimonials || []);
+  const [faqItems, setFaqItems] = useState(cms.faqItems || []);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -51,6 +53,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setLandingSeo(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
     setMenus(cms.navigationMenus || []);
     setCategories(cms.categories || []);
+    setTestimonials(cms.testimonials || []);
+    setFaqItems(cms.faqItems || []);
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -74,6 +78,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         landingPageSeo: landingSeo,
         navigationMenus: menus.map((menu, index) => ({ ...menu, order: index + 1 })),
         categories: categories.map((category, index) => ({ ...category, order: index + 1 })),
+        testimonials,
+        faqItems: faqItems.map((item, index) => ({ ...item, order: index + 1 })),
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -102,6 +108,27 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Testimonials Management</Text>
+      {testimonials.map((item) => <View key={item.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+        <TextInput value={item.nameBn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, nameBn: value } : row))} placeholder="Student name (Bangla)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.nameEn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, nameEn: value } : row))} placeholder="Student name (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.roleBn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, roleBn: value } : row))} placeholder="Role (Bangla)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.roleEn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, roleEn: value } : row))} placeholder="Role (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.quoteBn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, quoteBn: value } : row))} multiline placeholder="Testimonial (Bangla)" placeholderTextColor="#8792a5" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+        <TextInput value={item.quoteEn} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, quoteEn: value } : row))} multiline placeholder="Testimonial (English)" placeholderTextColor="#8792a5" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+        <TextInput value={item.imageUrl || ''} onChangeText={(value) => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, imageUrl: value } : row))} autoCapitalize="none" placeholder="Photo URL (optional)" placeholderTextColor="#8792a5" style={field} />
+        <View style={{ flexDirection: 'row', gap: 6 }}><Pressable onPress={() => setTestimonials((current) => current.map((row) => row.id === item.id ? { ...row, active: row.active === false } : row))} style={{ backgroundColor: item.active === false ? '#7f2e35' : '#17633e', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{item.active === false ? 'Hidden' : 'Visible'}</Text></Pressable><Pressable onPress={() => setTestimonials((current) => current.filter((row) => row.id !== item.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable></View>
+      </View>)}
+      <Pressable onPress={() => setTestimonials((current) => [...current, { id: 'mobile-testimonial-' + Date.now(), quoteBn: '', quoteEn: '', nameBn: '', nameEn: '', roleBn: 'শিক্ষার্থী', roleEn: 'Student', active: true }])} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Testimonial</Text></Pressable>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>FAQ Management</Text>
+      {faqItems.map((item) => <View key={item.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+        <TextInput value={item.questionBn} onChangeText={(value) => setFaqItems((current) => current.map((row) => row.id === item.id ? { ...row, questionBn: value } : row))} placeholder="Question (Bangla)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.questionEn} onChangeText={(value) => setFaqItems((current) => current.map((row) => row.id === item.id ? { ...row, questionEn: value } : row))} placeholder="Question (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={item.answerBn} onChangeText={(value) => setFaqItems((current) => current.map((row) => row.id === item.id ? { ...row, answerBn: value } : row))} multiline placeholder="Answer (Bangla)" placeholderTextColor="#8792a5" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+        <TextInput value={item.answerEn} onChangeText={(value) => setFaqItems((current) => current.map((row) => row.id === item.id ? { ...row, answerEn: value } : row))} multiline placeholder="Answer (English)" placeholderTextColor="#8792a5" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+        <View style={{ flexDirection: 'row', gap: 6 }}><Pressable onPress={() => setFaqItems((current) => current.map((row) => row.id === item.id ? { ...row, active: !row.active } : row))} style={{ backgroundColor: item.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{item.active ? 'Visible' : 'Hidden'}</Text></Pressable><Pressable onPress={() => setFaqItems((current) => current.filter((row) => row.id !== item.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable></View>
+      </View>)}
+      <Pressable onPress={() => setFaqItems((current) => [...current, { id: 'mobile-faq-' + Date.now(), questionBn: '', questionEn: '', answerBn: '', answerEn: '', order: current.length + 1, active: true }])} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add FAQ</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Course Category Management</Text>
       {categories.map((category) => <View key={category.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
         <TextInput value={category.nameBn} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, nameBn: value } : item))} placeholder="Category name (Bangla)" placeholderTextColor="#8792a5" style={field} />
