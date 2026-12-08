@@ -28,6 +28,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Verify sign-in, app restart/session restore, sign-out and unsupported-role rejection.
 - With a valid saved session, disable internet before app launch; confirm the app reports the connection issue without deleting the SecureStore token. Restore internet and relaunch; confirm the session restores. Confirm an explicit server 401/403 clears a revoked/expired token.
 - Verify camera and microphone permission prompts, denial handling, camera toggle, microphone toggle and audio routing.
+- Exit the classroom screen while the join request is still pending; confirm the server-side participant slot is released and no camera/microphone stream is left active when the request completes.
 - Run a teacher + student test on the same Wi-Fi, then on different networks/mobile data.
 - Verify offer/answer/ICE negotiation, remote video, room chat, peer-left and teacher-ended-class handling.
 - Verify Teacher/Admin can edit a live class title, future schedule and 15–240 minute duration, and that updated values persist after refresh.
