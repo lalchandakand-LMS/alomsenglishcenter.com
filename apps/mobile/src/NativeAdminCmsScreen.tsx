@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View } from 'react-native';
-import { NativeAdminOverview, saveNativeAdminSettings } from './api';
+import * as ImagePicker from 'expo-image-picker';
+import { NativeAdminOverview, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; title?: string; titleBn?: string; specialty?: string; specialtyBn?: string; bioBn?: string; bioEn?: string; qualifications?: string; experienceYears?: string; subjects?: string; subjectsBn?: string; email?: string; phone?: string; location?: string; imageUrl: string; active: boolean; [key: string]: unknown };
@@ -42,6 +43,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [admissionBanner, setAdmissionBanner] = useState(cms.admissionBanner || { badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
   const [storefront, setStorefront] = useState(cms.storefrontSettings || { heroBadgeBn: '', heroBadgeEn: '', heroTitleBn: '', heroTitleEn: '', heroSubtitleBn: '', heroSubtitleEn: '', heroImageUrl: '', showHeroBooks: true });
   const [mediaLibrary, setMediaLibrary] = useState(cms.mediaLibrary || []);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [customSections, setCustomSections] = useState(cms.customHomepageSections || []);
   const [socialLinks, setSocialLinks] = useState(cms.socialLinks || []);
   const [sunriseScenes, setSunriseScenes] = useState(cms.sunriseScenes || []);
@@ -86,6 +88,30 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
     setTeacherProfiles(cms.teachers || []);
   }, [overview.settings]);
+
+  const pickAndUploadMedia = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) { onError('ছবি আপলোড করতে Gallery permission দিতে হবে।'); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.85, base64: true });
+      if (result.canceled || !result.assets[0]) return;
+      const selected = result.assets[0];
+      if (!selected.base64) { onError('নির্বাচিত ছবির data পড়া যায়নি। আবার চেষ্টা করুন।'); return; }
+      const mime = (selected.mimeType || 'image/jpeg').toLowerCase();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) { onError('শুধু PNG, JPG অথবা WebP ছবি আপলোড করা যাবে।'); return; }
+      const estimatedBytes = Math.floor(selected.base64.length * 3 / 4);
+      if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
+      setUploadingMedia(true);
+      const filename = selected.fileName || 'aec-site-image';
+      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, filename, 'site');
+      setMediaLibrary((current) => [uploaded.asset, ...current.filter((asset) => asset.id !== uploaded.asset.id)].slice(0, 80));
+      Alert.alert('ছবি আপলোড হয়েছে', 'ছবিটি Website-এর বিদ্যমান Media Library-তে যোগ হয়েছে। URL: ' + uploaded.url);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'ছবি আপলোড করা যায়নি।');
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
 
   const save = async () => {
     const imageUrls = [logoUrl, admissionBanner.imageUrl, storefront.heroImageUrl, ...Object.values(teacherImages), ...testimonials.map((item) => item.imageUrl || ''), ...Object.values(landingSeo).map((item) => item.ogImageUrl), ...mediaLibrary.map((item) => item.url), ...customSections.map((item) => item.imageUrl || ''), ...socialLinks.map((item) => item.url), ...photoStory.images.map((item) => item.url)].filter(Boolean);
@@ -200,6 +226,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       </View>)}
       <Pressable onPress={() => setSocialLinks((current) => [...current, { id: 'mobile-social-' + Date.now(), platform: 'facebook', label: 'Facebook', url: '', active: true }])} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Social Link</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Media Library</Text>
+      <Pressable disabled={uploadingMedia} onPress={() => void pickAndUploadMedia()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: uploadingMedia ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{uploadingMedia ? 'ছবি আপলোড হচ্ছে…' : 'ফোনের Gallery থেকে ছবি Upload করুন'}</Text></Pressable>
+      <Text style={{ color: '#91a5bd', fontSize: 9 }}>PNG / JPG / WebP · সর্বোচ্চ ৫ MB · আপলোড করা ছবি website-এর /uploads path-এ থাকবে।</Text>
       {mediaLibrary.map((asset) => <View key={asset.id} style={{ backgroundColor: '#071426', borderRadius: 8, padding: 8, gap: 5 }}>
         <TextInput value={asset.name} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, name: value } : item))} placeholder="Asset name" placeholderTextColor="#8792a5" style={field} />
         <TextInput value={asset.url} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, url: value } : item))} autoCapitalize="none" placeholder="Image URL" placeholderTextColor="#8792a5" style={field} />
@@ -354,10 +382,6 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <View style={{ flexDirection: 'row', gap: 6 }}><Pressable onPress={() => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: teacher.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{teacher.active ? 'Visible' : 'Hidden'}</Text></Pressable><Pressable onPress={() => { setTeacherProfiles((current) => current.filter((item) => item.id !== teacher.id)); setTeacherImages((current) => { const next = { ...current }; delete next[teacher.id]; return next; }); }} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable></View>
       </View>)}
       <Pressable onPress={() => { const id = 'mobile-teacher-' + Date.now(); setTeacherProfiles((current) => [...current, { id, name: '', nameBn: '', title: '', specialty: '', imageUrl: '', active: true }]); setTeacherImages((current) => ({ ...current, [id]: '' })); }} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Teacher Profile</Text></Pressable>
-      {(cms.teachers || []).map((teacher) => <React.Fragment key={teacher.id}>
-        <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
-        <TextInput key={teacher.id} value={teacherImages[teacher.id] ?? teacher.imageUrl} onChangeText={(value) => setTeacherImages((current) => ({ ...current, [teacher.id]: value }))} autoCapitalize="none" placeholder="Teacher image URL" placeholderTextColor="#8792a5" style={field} />
-      </React.Fragment>)}
       <Pressable disabled={saving} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: saving ? 0.5 : 1 }}>
         <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Homepage CMS সংরক্ষণ করুন'}</Text>
       </Pressable>
