@@ -507,7 +507,7 @@ export default function App() {
 
   const appPrimaryColor = homeSettings?.appSettings?.primaryColor || '#c45a12';
   const appAccentColor = homeSettings?.appSettings?.accentColor || '#ff7900';
-  const primaryButtonStyle = [primaryButtonStyle, { backgroundColor: appPrimaryColor }];
+  const primaryButtonStyle = [styles.primaryButton, { backgroundColor: appPrimaryColor }];
 
   if (booting) {
     const brandedLoading = homeSettings?.appSettings?.splashEnabled !== false;
@@ -622,7 +622,7 @@ export default function App() {
             <Text style={styles.courseTitle}>{selectedCourse.title}</Text>
             <View style={styles.progressCard}>
               <View style={styles.progressTop}><Text style={styles.progressLabel}>আপনার অগ্রগতি</Text><Text style={styles.progressValue}>{progressPercent}%</Text></View>
-              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: (progressPercent + '%') as `${number}%` }]} /></View>
+              <View style={styles.progressTrack}><View style={[styles.progressFill, { backgroundColor: appAccentColor, width: (progressPercent + '%') as `${number}%` }]} /></View>
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
             {!selectedCourseUnlocked ? <View style={styles.checkoutCard}>
