@@ -10,7 +10,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
 - Session restoration through `GET /api/auth/me`.
 - Course catalog, live-class schedule and the existing Admin-managed public homepage settings from `GET /api/bootstrap`.
-- Public CMS-powered login welcome area and orange + navy student dashboard with AEC logo, swipeable active hero slides, teacher profile feature, announcement, admission banner, course cards and upcoming live classes.
+- Public CMS-powered login welcome area and orange-first student dashboard with AEC logo, swipeable active hero slides, teacher profile feature, announcement, admission banner, course cards and upcoming live classes.
 - Bottom navigation for Home, Courses, Live Classes and Profile; profile shows the authenticated student account details.
 - Live-class and profile screens reuse the current bootstrap/authenticated user payload; no new LMS endpoints or parallel profile store were added.
 - Free lesson previews remain accessible when course exam listing is unavailable because the student is not enrolled; course exam access continues to follow the server's enrollment rules.
