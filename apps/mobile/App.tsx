@@ -35,6 +35,7 @@ import {
   verifyStudentEmail,
   resendStudentVerification,
   ApiUser,
+  ApiRequestError,
   markLessonComplete,
   submitLessonQuiz,
   getCourseExams,
@@ -129,16 +130,40 @@ export default function App() {
         try { await loadCatalog(); } catch { /* Public homepage content is optional while offline. */ }
         return;
       }
-      const currentUser = await getCurrentUser(savedToken);
+
+      let currentUser: ApiUser;
+      try {
+        currentUser = await getCurrentUser(savedToken);
+      } catch (restoreError) {
+        // Only clear credentials when the server explicitly rejects the session.
+        // A timeout, offline device or temporary 5xx must not silently sign out a learner.
+        if (restoreError instanceof ApiRequestError && [401, 403].includes(restoreError.status)) {
+          await sessionStore.clear();
+        } else {
+          setError(restoreError instanceof Error
+            ? restoreError.message
+            : 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। সংযোগ ফিরে এলে আবার চেষ্টা করুন।');
+        }
+        return;
+      }
+
       if (!['student', 'teacher', 'admin'].includes(currentUser.role)) {
         await sessionStore.clear();
         return;
       }
       setToken(savedToken);
       setUser(currentUser);
-      await loadCatalog(savedToken);
-    } catch {
-      await sessionStore.clear();
+      try {
+        await loadCatalog(savedToken);
+      } catch (catalogError) {
+        setError(catalogError instanceof Error
+          ? catalogError.message
+          : 'হোমপেজের তথ্য লোড করা যায়নি। পরে আবার চেষ্টা করুন।');
+      }
+    } catch (restoreError) {
+      setError(restoreError instanceof Error
+        ? restoreError.message
+        : 'সেশন পুনরুদ্ধার করা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setBooting(false);
     }
