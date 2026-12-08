@@ -7,6 +7,7 @@ type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; ac
 type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
+const allowedMenuViews = ['home', 'landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category'];
 const homepageSections = ['learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'notices', 'admission', 'store', 'photoStoryCarousel', 'footer'];
 const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 
@@ -56,6 +57,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     const colors = [primaryAccent, pageBg, navbarBg];
     if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
+    if (menus.some((menu) => !allowedMenuViews.includes(menu.view))) { onError('Navigation menu-এর Target view অনুমোদিত view list থেকে দিন।'); return; }
     setSaving(true);
     try {
       const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
