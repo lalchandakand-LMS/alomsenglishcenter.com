@@ -800,6 +800,8 @@ export interface SiteSettings {
   hotline: string;
   supportEmail: string;
   logoUrl?: string;
+  /** Source image selected by Admin for the next Android launcher icon build. */
+  mobileAppIconUrl?: string;
   /** Admin-controlled branded loading experience shared across app requests and startup. */
   loadingScreen?: {
     enabled: boolean;
