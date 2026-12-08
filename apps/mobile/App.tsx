@@ -567,10 +567,10 @@ export default function App() {
   if (token && user && user.role === 'admin' && !adminPinToken) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#fff7ed', justifyContent: 'center', padding: 24 }}>
-        <ExpoStatusBar style="light" />
+        <ExpoStatusBar style="dark" />
         <View style={{ backgroundColor: '#ffffff', borderColor: '#fff1e5', borderWidth: 1, borderRadius: 22, padding: 22, gap: 14 }}>
-          <Text style={{ color: '#ff9a3d', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }}>AEC ADMIN SECURITY</Text>
-          <Text style={{ color: '#fff', fontSize: 23, fontWeight: '900' }}>Admin PIN যাচাই</Text>
+          <Text style={{ color: appAccentColor, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }}>AEC ADMIN SECURITY</Text>
+          <Text style={{ color: appPrimaryColor, fontSize: 23, fontWeight: '900' }}>Admin PIN যাচাই</Text>
           <Text style={{ color: '#64748b', fontSize: 13, lineHeight: 20 }}>Admin Studio-তে প্রবেশের আগে আপনার ৬–১২ সংখ্যার Security PIN দিন। এই যাচাইটি ওয়েবসাইটের একই নিরাপদ Backend ব্যবহার করে।</Text>
           <TextInput
             value={adminPin}
@@ -581,10 +581,10 @@ export default function App() {
             secureTextEntry
             maxLength={12}
             autoComplete="off"
-            style={{ backgroundColor: '#fff7ed', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#f6c59e', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
+            style={{ backgroundColor: '#fff7ed', color: '#7c2d12', borderRadius: 12, borderWidth: 1, borderColor: '#f6c59e', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
           />
-          {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#fca5a5', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
-          <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
+          {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#b91c1c', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
+          <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: appPrimaryColor, borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>যাচাই করে প্রবেশ করুন</Text>}
           </Pressable>
           <Pressable onPress={() => void handleSignOut()} disabled={busy} style={{ paddingVertical: 10, alignItems: 'center' }}>
