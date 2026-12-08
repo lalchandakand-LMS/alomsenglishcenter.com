@@ -506,7 +506,8 @@ export default function App() {
   };
 
   if (booting) {
-    return <LoadingScreen label={homeSettings?.appSettings?.splashTextBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.appSettings?.splashEnabled === false ? undefined : (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || '/aec-logo.png')} backgroundColor={homeSettings?.appSettings?.splashBackgroundColor} indicatorColor={homeSettings?.appSettings?.accentColor} />;
+    const brandedLoading = homeSettings?.appSettings?.splashEnabled !== false;
+    return <LoadingScreen label={brandedLoading ? (homeSettings?.appSettings?.splashTextBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…') : 'লোড হচ্ছে…'} subLabel={brandedLoading ? homeSettings?.appSettings?.splashTextEn : undefined} logoUrl={brandedLoading ? (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || '/aec-logo.png') : undefined} backgroundColor={brandedLoading ? homeSettings?.appSettings?.splashBackgroundColor : undefined} indicatorColor={homeSettings?.appSettings?.accentColor} />;
   }
 
   if (!token || !user) {
@@ -878,13 +879,13 @@ function resolveImageUrl(path?: string) {
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-function LoadingScreen({ label, logoUrl, backgroundColor, indicatorColor }: { label: string; logoUrl?: string; backgroundColor?: string; indicatorColor?: string }) {
+function LoadingScreen({ label, subLabel, logoUrl, backgroundColor, indicatorColor }: { label: string; subLabel?: string; logoUrl?: string; backgroundColor?: string; indicatorColor?: string }) {
   return (
     <SafeAreaView style={[styles.safe, styles.loading, backgroundColor && /^#[0-9a-fA-F]{6}$/.test(backgroundColor) ? { backgroundColor } : null]}>
       <StatusBar barStyle="dark-content" />
       {logoUrl ? <Image source={{ uri: resolveImageUrl(logoUrl) }} style={{ width: 112, height: 112, marginBottom: 18 }} resizeMode="contain" /> : null}
       <ActivityIndicator size="large" color={indicatorColor && /^#[0-9a-fA-F]{6}$/.test(indicatorColor) ? indicatorColor : "#ff7900"} />
-      <Text style={styles.loadingText}>{label}</Text>
+      <Text style={styles.loadingText}>{label}</Text>{subLabel ? <Text style={{ color: "#94a3b8", fontSize: 11, marginTop: 5 }}>{subLabel}</Text> : null}
     </SafeAreaView>
   );
 }
