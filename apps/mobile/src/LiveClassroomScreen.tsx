@@ -244,6 +244,19 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
         const joined = await joinAecClassroom(token, liveClass.id);
         joinedRef.current = true;
         selfIdRef.current = joined.self.userId;
+        // The user can leave while the join request is still in flight. In that
+        // case the effect cleanup ran before joinedRef was set, so release the
+        // server-side room slot here instead of continuing to acquire media.
+        if (disposedRef.current) {
+          try {
+            await leaveAecClassroom(token, liveClass.id);
+          } catch {
+            // Best effort: the server's participant lease will expire if offline.
+          } finally {
+            joinedRef.current = false;
+          }
+          return;
+        }
         setRoomState('ক্লাসে সংযুক্ত');
         try {
           const stream = await mediaDevices.getUserMedia({
