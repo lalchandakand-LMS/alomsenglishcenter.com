@@ -54,7 +54,7 @@ The API route list above is taken from the current source tree; exact request/re
 
 - Reuse the existing users, courses, lessons, enrollments, payments, live classes and progress records through the current API.
 - Do not create a parallel mobile-only user database or duplicate course catalog.
-- Keep admin-only APIs out of the learner app. The initial native release is learner-focused.
+- Keep learner and staff/admin screens separated by server role checks. Admin-only endpoints must never be called from learner flows; native staff controls must retain the existing Admin PIN and role authorization.
 - Use the existing server-calculated checkout quote and submission flow. The client must never calculate or submit authoritative prices.
 - Payment gateway selection, bKash/Nagad transaction instructions, and pending verification must match the current website behavior. Do not claim automatic gateway verification unless the existing server supports it.
 - Push notifications require a separately designed device-token registration endpoint and consent/privacy handling; none was confirmed in the inspected route inventory. Do not send device tokens to arbitrary existing endpoints.
@@ -73,29 +73,28 @@ Implemented in the current mobile PR (not yet merged or released):
 - Exam listing/attempt flow with server-side grading.
 - Student QR ID card display and printable/shareable PDF, plus Admin ID-card register.
 - Staff Studio for existing course/batch/class workflows, with native AEC WebRTC classroom support under active validation.
-- Admin PIN-gated native staff controls for overview, payment and admission review, course management, student/account management, teacher verification, enrollment management and attendance correction. These staff controls are separate from learner permissions and reuse existing admin endpoints.
+- Admin PIN-gated native staff controls for overview, payment/admission/enrollment review, student and teacher management, course/batch workflows, attendance correction, ID-card register, coupon/branch/guardian/certificate management, Book Store inventory and Admin activity log.
+- Native Admin CMS controls for existing slider and slide layers, homepage visibility/order/copy, landing-page copy/SEO, navigation, teacher profiles, notices, testimonials/FAQ, categories/levels, campuses, payment methods, social links, sunrise/star and loading-screen settings, Media Library Gallery uploads and safe media deletion.
 
 Important limits:
 - The mobile PR is still open/draft. None of these features should be described as merged, production-released or physically device-tested.
 - The native classroom is a peer-to-peer WebRTC implementation with signaling through the existing API; it is not an SFU/TURN-backed guarantee. Keep class size conservative and do not advertise production readiness until NAT/network, device and capacity testing passes.
-- Admin functionality is a growing subset, not full parity with the website Admin Panel.
+- Admin functionality is broader but still not full parity with the website Admin Panel. Remaining review includes any web-only content modules or settings not yet represented in native CMS, plus complete CI/device verification.
 - The attendance correction UI uses the existing Admin PIN-protected `PATCH /api/admin/attendance/:attendanceId` route. Learner self-attendance remains prohibited by `POST /api/attendance/online`.
-- The current CI workflow intends to run TypeScript typecheck and Android JS bundle export. The latest branch changes have not yet produced a verifiable successful CI result.
+- The current CI workflow intends to run TypeScript typecheck and Android JS bundle export. The latest app branch changes currently have no associated workflow run/status, so they are not CI-verified.
 
 ## Android-first delivery sequence
 
-### Phase 1 — safe foundation
+### Phase 1 — safe foundation (implemented, pending CI verification)
 - Maintain the existing isolated Expo React Native workspace; do not recreate it or change the website deployment pipeline.
 - Continue hardening the typed API client, secure session lifecycle, API error handling and expiry/logout behavior.
 - Keep the API base URL environment-configurable and avoid embedding production secrets.
 - Add focused automated tests for API error handling, expired sessions and secure logout behavior.
 
-### Phase 2 — learning MVP
-- Course discovery from `/api/bootstrap`.
-- Course detail and lesson list from existing catalog endpoints.
-- Student enrollment and progress using existing learning endpoints.
-- Live-class list using the current bootstrap data and server access rules.
-- Display payment status exactly as returned by the existing checkout API.
+### Phase 2 — learning and staff MVP (implemented in the open PR, pending device QA)
+- Course discovery, lessons, quizzes, progress, exams and checkout through existing endpoints.
+- Student ID card, QR verification and PDF sharing.
+- Teacher/Admin Staff Studio, live classes and native Admin management/CMS functions described above.
 
 ### Phase 3 — release readiness
 - Test on physical Android devices and supported Android versions.
