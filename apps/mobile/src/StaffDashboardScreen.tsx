@@ -22,6 +22,7 @@ import {
   archiveNativeAdminCourse,
   reviewNativeAdminTeacherVerification,
   updateNativeAdminEnrollment,
+  updateNativeAdminAttendance,
   grantNativeAdminEnrollment,
   startAecClassroom,
 } from './api';
@@ -67,6 +68,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [reviewingTeacherUid, setReviewingTeacherUid] = useState<string | null>(null);
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
   const [updatingEnrollmentId, setUpdatingEnrollmentId] = useState<string | null>(null);
+  const [updatingAttendanceId, setUpdatingAttendanceId] = useState<string | null>(null);
   const [grantStudentLookup, setGrantStudentLookup] = useState('');
   const [grantCourseId, setGrantCourseId] = useState('');
   const [grantingEnrollment, setGrantingEnrollment] = useState(false);
@@ -509,6 +511,29 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       })(); } },
     ]);
   };
+  const correctAttendance = async (record: NonNullable<TeacherPortalOverview['attendance']>[number], status: 'present' | 'late' | 'absent') => {
+    if (!adminPinToken || user.role !== 'admin') { setError('উপস্থিতি সংশোধন করতে Admin PIN যাচাই করুন।'); return; }
+    const labels = { present: 'উপস্থিত', late: 'বিলম্বে', absent: 'অনুপস্থিত' };
+    Alert.alert('উপস্থিতির তথ্য সংশোধন করবেন?', `${record.studentName || 'শিক্ষার্থী'} · ${record.sessionDate} · ${labels[status]}`, [
+      { text: 'বাতিল', style: 'cancel' },
+      { text: 'নিশ্চিত করুন', onPress: () => { void (async () => {
+        setUpdatingAttendanceId(record.id); setError('');
+        try {
+          await updateNativeAdminAttendance(token, adminPinToken, record.id, {
+            sessionDate: String(record.sessionDate).slice(0, 10),
+            mode: record.mode,
+            status,
+          });
+          await load();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'উপস্থিতির তথ্য সংশোধন করা যায়নি।');
+        } finally {
+          setUpdatingAttendanceId(null);
+        }
+      })(); } },
+    ]);
+  };
+
   const reviewTeacherVerification = async (uid: string, status: 'approved' | 'rejected') => {
     if (!adminPinToken || user.role !== 'admin') { setError('শিক্ষক যাচাই করতে Admin PIN যাচাই করুন।'); return; }
     const note = teacherReviewNote.trim();
@@ -1067,6 +1092,19 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               </View>
               <Text style={{ color: '#c8d4e4', fontSize: 11 }}>{record.courseTitle}</Text>
               <Text style={{ color: '#9eafc5', fontSize: 10 }}>{record.sessionDate} · {record.mode === 'online' ? 'অনলাইন' : 'অফলাইন'} · {record.recordedBy}</Text>
+              {user.role === 'admin' && adminPinToken && (
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 5 }}>
+                  {([
+                    ['present', 'উপস্থিত'],
+                    ['late', 'বিলম্বে'],
+                    ['absent', 'অনুপস্থিত'],
+                  ] as const).map(([status, label]) => (
+                    <Pressable key={status} disabled={!!updatingAttendanceId} onPress={() => void correctAttendance(record, status)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: record.status === status ? '#c45a12' : '#263d59', opacity: updatingAttendanceId ? 0.55 : 1 }}>
+                      <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>{updatingAttendanceId === record.id ? '…' : label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
           ))}
           {!loading && !(overview?.attendance?.length) && (
