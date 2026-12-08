@@ -331,6 +331,15 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         }
       }
       const hasQuiz = Array.isArray(quizQuestions) && quizQuestions.length > 0;
+      // Never expose answer keys or explanations before a learner submits the quiz.
+      // Staff retain the full question payload for course authoring and review.
+      const responseQuizQuestions = isPrivileged
+        ? (quizQuestions || [])
+        : (quizQuestions || []).map((question) => ({
+            id: question.id,
+            question: question.question,
+            options: question.options,
+          }));
 
       return {
         id: String(r.id),
@@ -348,7 +357,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         attachmentUrl: canAccess ? String(r.attachment_url || '') : '',
         thumbnailUrl: String(r.thumbnail_url || ''),
         published: Number(r.is_published ?? 1) === 1,
-        quizQuestions: canAccess ? quizQuestions : [],
+        quizQuestions: canAccess ? responseQuizQuestions : [],
       };
     });
 
