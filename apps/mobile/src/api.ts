@@ -334,7 +334,21 @@ export type NativeAdminBatch = {
   createdAt: string;
 };
 
+export type NativeAdminUser = {
+  id: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  phone: string;
+  role: string;
+  branchId: string;
+  active: boolean;
+  createdAt: string;
+  teacherVerificationStatus?: string;
+};
+
 export type NativeAdminOverview = {
+  users: NativeAdminUser[];
   courses: Course[];
   batches: NativeAdminBatch[];
   analytics: {
@@ -353,6 +367,20 @@ export type NativeAdminOverview = {
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
+}
+
+export async function updateNativeAdminUser(
+  token: string,
+  adminPinToken: string,
+  uid: string,
+  updates: { active?: boolean; displayName?: string; phone?: string },
+) {
+  return request<{ user: NativeAdminUser }>(
+    `/admin/users/${encodeURIComponent(uid)}/role`,
+    { method: 'PATCH', body: JSON.stringify(updates) },
+    token,
+    adminPinToken,
+  );
 }
 
 export async function createNativeAdminBatch(
