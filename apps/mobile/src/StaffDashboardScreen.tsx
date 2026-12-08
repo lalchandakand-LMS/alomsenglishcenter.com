@@ -727,6 +727,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
           </View>
         )}
 
+        {user.role === 'admin' && adminOverview && adminPinToken && (
+          <NativeAdminAppsSettingsScreen token={token} adminPinToken={adminPinToken} overview={adminOverview} onRefresh={load} onError={setError} />
+        )}
+
         {user.role === 'admin' && adminOverview && (
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -917,10 +921,6 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             {studentIdCards.length === 0 && <Text style={{ color: '#475569', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ID Card ইস্যু হয়নি।</Text>}
             <Text style={{ color: '#64748b', fontSize: 10 }}>কার্ড যাচাই চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
           </View>
-        )}
-
-        {user.role === 'admin' && adminOverview && adminPinToken && (
-          <NativeAdminAppsSettingsScreen token={token} adminPinToken={adminPinToken} overview={adminOverview} onRefresh={load} onError={setError} />
         )}
 
         {user.role === 'admin' && adminOverview && adminPinToken && (
