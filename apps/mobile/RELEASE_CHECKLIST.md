@@ -45,6 +45,9 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 ## cPanel P2P limitations
 
 - Current cPanel mode uses HTTPS polling for signaling and direct WebRTC peer-to-peer media; the cPanel host does not relay video/audio.
+- Before external-network QA, configure an institution-controlled coturn service and set private cPanel Node environment variables `AEC_TURN_URLS` and `AEC_TURN_SHARED_SECRET` (minimum 32 characters; coturn REST shared-secret mode). Optionally set `AEC_STUN_URLS`.
+- The join API returns one-hour, user-scoped HMAC credentials only to authenticated classroom members; never put the TURN shared secret in the app bundle or repository.
+- Verify calls over mobile data and restrictive Wi-Fi with TURN relay candidates selected, not just successful STUN/direct connections.
 - Keep classes small (maximum six participants in the current UI). P2P upload bandwidth and CPU load increase on every participant.
 - Some NAT/firewall combinations will fail without TURN. This is a known limitation, not a guaranteed connectivity mode.
 - For reliable larger classes, deploy an institution-controlled TURN server and later an SFU/media server on a VPS or dedicated server. Keep the current AEC API/signaling contract so the app UI can remain unchanged.
