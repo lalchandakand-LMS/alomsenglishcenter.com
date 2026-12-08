@@ -810,3 +810,14 @@ export async function setNativeAdminCertificateRevoked(token: string, adminPinTo
 export async function saveNativeAdminSettings(token: string, adminPinToken: string, settings: Record<string, unknown>) {
   return request<{ settings: Record<string, unknown> }>('/admin/settings', { method: 'PUT', body: JSON.stringify(settings) }, token, adminPinToken);
 }
+
+export type NativeAdminInventory = {
+  courseId: string; stockQuantity: number | null; lowStockThreshold: number;
+  movements: Array<{ id: string; action: string; quantity: number; before: number; after: number; referenceId: string; note: string; actorEmail: string; createdAt: string }>;
+};
+export async function getNativeAdminInventory(token: string, adminPinToken: string, courseId: string) {
+  return request<NativeAdminInventory>('/admin/courses/' + encodeURIComponent(courseId) + '/inventory', {}, token, adminPinToken);
+}
+export async function updateNativeAdminInventory(token: string, adminPinToken: string, courseId: string, input: { action: 'stock_in' | 'stock_out' | 'set'; quantity: number; note?: string }) {
+  return request<{ courseId: string; stockQuantity: number; lowStock: boolean }>('/admin/courses/' + encodeURIComponent(courseId) + '/inventory', { method: 'POST', body: JSON.stringify(input) }, token, adminPinToken);
+}
