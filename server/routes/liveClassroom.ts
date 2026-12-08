@@ -8,6 +8,32 @@ export const liveClassroomRouter = Router();
 const SIGNAL_TYPES = new Set(['offer', 'answer', 'ice-candidate', 'chat', 'mute-state', 'leave']);
 const MAX_SIGNAL_BYTES = 16 * 1024;
 
+const DEFAULT_STUN_URLS = ['stun:stun.l.google.com:19302'];
+
+function getClassroomIceServers(userId: string) {
+  const configuredStunUrls = String(process.env.AEC_STUN_URLS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const iceServers: Array<Record<string, string | string[]>> = [
+    { urls: configuredStunUrls.length ? configuredStunUrls : DEFAULT_STUN_URLS },
+  ];
+  const turnUrls = String(process.env.AEC_TURN_URLS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => /^turns?:/i.test(value));
+  const sharedSecret = String(process.env.AEC_TURN_SHARED_SECRET || '');
+  // coturn REST credentials are short-lived and user-scoped. Never expose the
+  // shared secret itself to clients or fall back to static TURN credentials.
+  if (turnUrls.length && sharedSecret.length >= 32) {
+    const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
+    const username = `${expiresAt}:${userId}`;
+    const credential = crypto.createHmac('sha1', sharedSecret).update(username).digest('base64');
+    iceServers.push({ urls: turnUrls, username, credential });
+  }
+  return iceServers;
+}
+
 async function recordClassAttendanceAfterMinimumPresence(
   classId: string,
   userId: string,
@@ -288,6 +314,7 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
       peers,
       mode: 'p2p',
       signaling: 'https-polling',
+      iceServers: getClassroomIceServers(req.user!.uid),
     });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to join classroom.' });
