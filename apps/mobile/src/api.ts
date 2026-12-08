@@ -843,3 +843,9 @@ export async function assignNativeAdminEnrollmentBatch(token: string, adminPinTo
 export async function saveNativeAdminCarousel(token: string, adminPinToken: string, heroSliders: Array<Record<string, unknown>>, carouselSettings?: Record<string, unknown>) {
   return request<{ heroSliders: Array<Record<string, unknown>>; carouselSettings: Record<string, unknown> }>('/admin/carousel', { method: 'PUT', body: JSON.stringify({ heroSliders, carouselSettings }) }, token, adminPinToken);
 }
+
+
+export type NativeAdminUploadedMedia = { url: string; asset: { id: string; name: string; url: string; folder: string; addedAtIso: string } };
+export async function uploadNativeAdminMedia(token: string, dataUrl: string, filename: string, folder = 'site') {
+  return request<NativeAdminUploadedMedia>('/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl, filename, folder }) }, token);
+}
