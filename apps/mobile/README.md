@@ -25,6 +25,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - The card reuses the student UID, profile/admission photo, course, batch, branch and admission date; QR verification uses a server-signed HMAC URL and returns only minimal validity details.
 - Students can view the QR card in Profile and export/share a printable PDF; the existing database remains the single source of truth.
 - Native Admin now has mobile management surfaces for account role/branch assignment, coupon create/update/delete, branch manager directory CRUD, guardian progress report creation/deletion, certificate edit/revoke/restore, and a CMS quick editor for brand/logo, homepage hero copy, announcement visibility, first hero slide image, and teacher profile image URLs. These use existing Admin PIN-protected Express endpoints and the existing CMS settings record; they do not create parallel data stores.
+- Native Admin also manages Book Store inventory through the existing stock opening, stock-in and stock-out endpoints, with server-side stock validation and movement history.
 - Logout calls the existing session-revocation endpoint before clearing the local token.
 - Registration and email verification reuse the existing website backend; no parallel registration or verification service is introduced.
 
