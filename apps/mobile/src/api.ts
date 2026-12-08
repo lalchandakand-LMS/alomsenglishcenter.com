@@ -28,6 +28,10 @@ export type Course = {
   titleBn?: string;
   subtitle?: string;
   subtitleBn?: string;
+  learningOutcomes?: string[];
+  requirements?: string[];
+  targetAudience?: string[];
+  subtitleBn?: string;
   category?: string;
   level?: string;
   instructorName?: string;
@@ -491,6 +495,9 @@ export type NativeAdminCourseDraft = {
   subtitle?: string;
   subtitleBn?: string;
   description?: string;
+  learningOutcomes?: string[];
+  requirements?: string[];
+  targetAudience?: string[];
   category?: string;
   level?: string;
   instructorName?: string;
