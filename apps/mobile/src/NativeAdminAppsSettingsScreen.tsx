@@ -5,6 +5,10 @@ import { NativeAdminOverview, saveNativeAdminSettings, uploadNativeAdminMedia } 
 
 type AppSettings = {
   appName?: string;
+  appTaglineBn?: string;
+  appTaglineEn?: string;
+  primaryColor?: string;
+  accentColor?: string;
   logoUrl?: string;
   launcherIconUrl?: string;
   splashLogoUrl?: string;
@@ -20,6 +24,10 @@ const resolveAsset = (url: string) => /^https?:\/\//i.test(url) ? url : 'https:/
 export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
   const saved = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
   const [appName, setAppName] = useState(saved.appName || "Alom's English Center");
+  const [appTaglineBn, setAppTaglineBn] = useState(saved.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
+  const [appTaglineEn, setAppTaglineEn] = useState(saved.appTaglineEn || 'Learn. Practice. Achieve.');
+  const [primaryColor, setPrimaryColor] = useState(saved.primaryColor || '#c45a12');
+  const [accentColor, setAccentColor] = useState(saved.accentColor || '#ff7900');
   const [logoUrl, setLogoUrl] = useState(saved.logoUrl || '');
   const [launcherIconUrl, setLauncherIconUrl] = useState(saved.launcherIconUrl || '');
   const [splashLogoUrl, setSplashLogoUrl] = useState(saved.splashLogoUrl || saved.logoUrl || '');
@@ -32,6 +40,10 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   useEffect(() => {
     const current = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
     setAppName(current.appName || "Alom's English Center");
+    setAppTaglineBn(current.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
+    setAppTaglineEn(current.appTaglineEn || 'Learn. Practice. Achieve.');
+    setPrimaryColor(current.primaryColor || '#c45a12');
+    setAccentColor(current.accentColor || '#ff7900');
     setLogoUrl(current.logoUrl || '');
     setLauncherIconUrl(current.launcherIconUrl || '');
     setSplashLogoUrl(current.splashLogoUrl || current.logoUrl || '');
@@ -64,11 +76,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
 
   const save = async () => {
     if (appName.trim().length < 2) { onError('App name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
-    if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim())) { onError('Splash background color #RRGGBB format-এ দিন।'); return; }
+    if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(primaryColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim())) { onError('সব Color #RRGGBB format-এ দিন।'); return; }
     setSaving(true);
     try {
       await saveNativeAdminSettings(token, adminPinToken, { appSettings: {
-        appName: appName.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
+        appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
         splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(),
       } });
@@ -90,6 +102,14 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>এটি Website CMS থেকে আলাদা App-only settings। এখানে পরিবর্তন করলে Website-এর Logo, SEO বা Homepage design পরিবর্তন হবে না।</Text>
       <Text style={label}>App Name</Text>
       <TextInput value={appName} onChangeText={setAppName} placeholder="App name" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>App Tagline (বাংলা)</Text>
+      <TextInput value={appTaglineBn} onChangeText={setAppTaglineBn} placeholder="App tagline Bangla" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>App Tagline (English)</Text>
+      <TextInput value={appTaglineEn} onChangeText={setAppTaglineEn} placeholder="App tagline English" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>App Theme · Primary Color (#RRGGBB)</Text>
+      <TextInput value={primaryColor} onChangeText={setPrimaryColor} autoCapitalize="none" placeholder="#c45a12" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>App Theme · Accent Color (#RRGGBB)</Text>
+      <TextInput value={accentColor} onChangeText={setAccentColor} autoCapitalize="none" placeholder="#ff7900" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>In-App Brand Logo</Text>
       <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="App logo URL" placeholderTextColor="#64748b" style={field} />
       {uploadButton('logo', 'Gallery থেকে App Logo Upload / Replace')}
