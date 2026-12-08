@@ -298,7 +298,7 @@ export default function App() {
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
         .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
         .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #f6c59e; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
-        </style></head><body><div class="card"><div class="head"><div class="logo">${logoUrl ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}"/>` : `AEC`}</div><div class="brand">${escapeHtml(homeSettings?.brandName || "ALOM'S ENGLISH CENTER")}<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
+        </style></head><body><div class="card"><div class="head"><div class="logo">${logoUrl ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}"/>` : `AEC`}</div><div class="brand">${escapeHtml(homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER")}<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
         ${student.photoUrl ? `<img class="photo" src="${escapeHtml(resolveImageUrl(student.photoUrl))}"/>` : '<div class="photo"></div>'}
         <div class="details"><div class="name">${escapeHtml(student.name)}</div>
         Student ID: ${escapeHtml(student.studentId)}<br/>Course: ${escapeHtml(card.courseName)}<br/>Batch: ${escapeHtml(card.batchName)}<br/>Branch: ${escapeHtml(student.branchId || 'AEC')}<br/>Admission: ${escapeHtml(card.admissionDate ? new Date(card.admissionDate).toLocaleDateString() : '—')}</div>
@@ -506,7 +506,7 @@ export default function App() {
   };
 
   if (booting) {
-    return <LoadingScreen label={homeSettings?.loadingScreen?.textBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.loadingScreen?.enabled === false ? undefined : (homeSettings?.loadingScreen?.logoUrl || homeSettings?.logoUrl)} backgroundColor={homeSettings?.loadingScreen?.backgroundColor} />;
+    return <LoadingScreen label={homeSettings?.appSettings?.splashTextBn || homeSettings?.loadingScreen?.textBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.loadingScreen?.enabled === false ? undefined : (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || homeSettings?.loadingScreen?.logoUrl || homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl)} backgroundColor={homeSettings?.appSettings?.splashBackgroundColor || homeSettings?.loadingScreen?.backgroundColor} indicatorColor={homeSettings?.appSettings?.accentColor} />;
   }
 
   if (!token || !user) {
@@ -519,8 +519,8 @@ export default function App() {
         >
           <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.loginBrand}>
-              <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
-              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>শিখুন • অনুশীলন করুন • এগিয়ে যান</Text></View>
+              <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
+              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text></View>
             </View>
             <View style={styles.loginPromo}>
               <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
@@ -600,7 +600,7 @@ export default function App() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
-          <View><Text style={styles.brandName}>{homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
+          <View><Text style={styles.brandName}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.appSettings?.appTaglineBn || homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
         </View>
         <Pressable accessibilityRole="button" onPress={handleSignOut} style={styles.logoutButton}>
           <Text style={styles.logoutText}>লগআউট</Text>
@@ -878,12 +878,12 @@ function resolveImageUrl(path?: string) {
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-function LoadingScreen({ label, logoUrl, backgroundColor }: { label: string; logoUrl?: string; backgroundColor?: string }) {
+function LoadingScreen({ label, logoUrl, backgroundColor, indicatorColor }: { label: string; logoUrl?: string; backgroundColor?: string; indicatorColor?: string }) {
   return (
     <SafeAreaView style={[styles.safe, styles.loading, backgroundColor && /^#[0-9a-fA-F]{6}$/.test(backgroundColor) ? { backgroundColor } : null]}>
       <StatusBar barStyle="dark-content" />
       {logoUrl ? <Image source={{ uri: resolveImageUrl(logoUrl) }} style={{ width: 112, height: 112, marginBottom: 18 }} resizeMode="contain" /> : null}
-      <ActivityIndicator size="large" color="#ff7900" />
+      <ActivityIndicator size="large" color={indicatorColor && /^#[0-9a-fA-F]{6}$/.test(indicatorColor) ? indicatorColor : "#ff7900"} />
       <Text style={styles.loadingText}>{label}</Text>
     </SafeAreaView>
   );
