@@ -401,9 +401,14 @@ liveClassroomRouter.post('/:classId/leave', requireAuth, async (req: Authenticat
     }
     const now = new Date().toISOString();
     const db = getDb();
-    await db.transaction(async (tx) => {
+    const left = await db.transaction(async (tx) => {
+      const member = await tx.get<{ uid: string }>(
+        'SELECT uid FROM live_classroom_members WHERE live_class_id = ? AND user_id = ? AND left_at IS NULL',
+        [req.params.classId, req.user!.uid]
+      );
+      if (!member) return false;
       await tx.run(
-        'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND user_id = ?',
+        'UPDATE live_classroom_members SET left_at = ?, last_seen_at = ? WHERE live_class_id = ? AND user_id = ? AND left_at IS NULL',
         [now, now, req.params.classId, req.user!.uid]
       );
       await tx.run(
@@ -414,7 +419,12 @@ liveClassroomRouter.post('/:classId/leave', requireAuth, async (req: Authenticat
         'INSERT INTO live_classroom_signals (uid, live_class_id, from_user_id, to_user_id, signal_type, payload_json, created_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
         [`lcs-${crypto.randomUUID()}`, req.params.classId, req.user!.uid, 'peer-left', JSON.stringify({ userId: req.user!.uid }), now, new Date(Date.now() + 10 * 60 * 1000).toISOString()]
       );
+      return true;
     });
+    if (!left) {
+      res.status(403).json({ error: 'Join the classroom before leaving it.' });
+      return;
+    }
     res.json({ left: true });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to leave classroom.' });
