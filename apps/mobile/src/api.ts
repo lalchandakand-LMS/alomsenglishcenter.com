@@ -334,6 +334,27 @@ export type NativeAdminBatch = {
   createdAt: string;
 };
 
+export type NativeAdminStudentIdCard = {
+  enrollmentId: string;
+  studentId: string;
+  studentName: string;
+  email: string;
+  phone: string;
+  branchId: string;
+  photoUrl: string;
+  courseId: string;
+  courseName: string;
+  batchId: string;
+  batchName: string;
+  admissionDate: string;
+  status: string;
+  verifyUrl: string;
+};
+
+export async function getNativeAdminStudentIdCards(token: string, adminPinToken: string) {
+  return request<{ cards: NativeAdminStudentIdCard[] }>('/admin/student-id-cards', {}, token, adminPinToken);
+}
+
 export type NativeAdminUser = {
   id: string;
   uid: string;
