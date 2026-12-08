@@ -36,6 +36,7 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
+  const [showAppsSettings, setShowAppsSettings] = useState(false);
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
@@ -728,7 +729,25 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
         )}
 
         {user.role === 'admin' && adminOverview && adminPinToken && (
-          <NativeAdminAppsSettingsScreen token={token} adminPinToken={adminPinToken} overview={adminOverview} onRefresh={load} onError={setError} />
+          <View style={{ borderRadius: 15, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', overflow: 'hidden' }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAppsSettings }}
+              onPress={() => setShowAppsSettings((current) => !current)}
+              style={{ padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+            >
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: '#9a3412', fontSize: 14, fontWeight: '900' }}>Apps Settings</Text>
+                <Text style={{ color: '#7c2d12', fontSize: 10 }}>App branding, theme, logo, launcher icon ও splash screen</Text>
+              </View>
+              <Text style={{ color: '#9a3412', fontSize: 12, fontWeight: '900' }}>{showAppsSettings ? 'বন্ধ করুন −' : 'খুলুন +'}</Text>
+            </Pressable>
+            {showAppsSettings ? (
+              <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
+                <NativeAdminAppsSettingsScreen token={token} adminPinToken={adminPinToken} overview={adminOverview} onRefresh={load} onError={setError} />
+              </View>
+            ) : null}
+          </View>
         )}
 
         {user.role === 'admin' && adminOverview && (
