@@ -20,6 +20,7 @@ import {
   NativeAdminCourseDraft,
   saveNativeAdminCourse,
   archiveNativeAdminCourse,
+  reviewNativeAdminTeacherVerification,
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
@@ -58,6 +59,9 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [studentEditName, setStudentEditName] = useState('');
   const [studentEditPhone, setStudentEditPhone] = useState('');
   const [savingStudentProfile, setSavingStudentProfile] = useState(false);
+  const [teacherReviewUid, setTeacherReviewUid] = useState<string | null>(null);
+  const [teacherReviewNote, setTeacherReviewNote] = useState('');
+  const [reviewingTeacherUid, setReviewingTeacherUid] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -475,6 +479,20 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const reviewTeacherVerification = async (uid: string, status: 'approved' | 'rejected') => {
+    if (!adminPinToken || user.role !== 'admin') { setError('শিক্ষক যাচাই করতে Admin PIN যাচাই করুন।'); return; }
+    const note = teacherReviewNote.trim();
+    if (status === 'rejected' && !note) { setError('প্রত্যাখ্যানের কারণ লিখুন।'); setTeacherReviewUid(uid); return; }
+    Alert.alert(status === 'approved' ? 'শিক্ষককে যাচাই অনুমোদন করবেন?' : 'শিক্ষকের যাচাই প্রত্যাখ্যান করবেন?', status === 'approved' ? 'শিক্ষকের জমা দেওয়া নথি যাচাই করে অনুমোদন নিশ্চিত করুন।' : 'প্রত্যাখ্যানের কারণ: ' + note, [
+      { text: 'বাতিল', style: 'cancel' },
+      { text: status === 'approved' ? 'অনুমোদন' : 'প্রত্যাখ্যান', style: status === 'rejected' ? 'destructive' : 'default', onPress: () => { void (async () => {
+        setReviewingTeacherUid(uid); setError('');
+        try { await reviewNativeAdminTeacherVerification(token, adminPinToken, uid, status, note); setTeacherReviewUid(null); setTeacherReviewNote(''); await load(); }
+        catch (err) { setError(err instanceof Error ? err.message : 'শিক্ষক যাচাই আপডেট করা যায়নি।'); }
+        finally { setReviewingTeacherUid(null); }
+      })(); } },
+    ]);
+  };
   const beginStudentEdit = (student: NativeAdminOverview['users'][number]) => {
     setEditingStudentUid(student.uid);
     setStudentEditName(student.displayName || '');
@@ -640,6 +658,39 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
           </View>
         )}
 
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>শিক্ষক যাচাই ও ব্যবস্থাপনা</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'teacher').length} জন</Text>
+            </View>
+            <Text style={{ color: '#91a5bd', fontSize: 10 }}>শিক্ষকের জমা দেওয়া ডকুমেন্ট খুলে যাচাই করুন। অনুমোদন বা প্রত্যাখ্যানের সিদ্ধান্ত সার্ভারে সংরক্ষিত হবে।</Text>
+            {adminOverview.users.filter((item) => item.role === 'teacher').slice(0, 40).map((teacher) => (
+              <View key={teacher.uid} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{teacher.displayName || 'শিক্ষক'}</Text>
+                    <Text style={{ color: '#91a5bd', fontSize: 10 }}>{teacher.email}{teacher.phone ? ' · ' + teacher.phone : ''}</Text>
+                    <Text style={{ color: teacher.teacherVerificationStatus === 'approved' ? '#7ce0a6' : teacher.teacherVerificationStatus === 'rejected' ? '#ff9b9b' : '#ffca83', fontSize: 10, fontWeight: '800' }}>যাচাই: {teacher.teacherVerificationStatus || 'not_submitted'} · {teacher.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+                  </View>
+                  {!!teacher.teacherDocumentUrl && <Pressable onPress={() => void Linking.openURL(teacher.teacherDocumentUrl!).catch(() => setError('ডকুমেন্ট লিংক খোলা যায়নি।'))} style={{ backgroundColor: '#1c5276', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>ডকুমেন্ট</Text></Pressable>}
+                </View>
+                {!!teacher.teacherVerificationNote && <Text style={{ color: '#c4d1e2', fontSize: 10 }}>আগের নোট: {teacher.teacherVerificationNote}</Text>}
+                {teacher.teacherDocumentUrl ? (
+                  <>
+                    {teacherReviewUid === teacher.uid && <TextInput value={teacherReviewNote} onChangeText={setTeacherReviewNote} multiline placeholder="প্রত্যাখ্যানের কারণ (প্রত্যাখ্যানের জন্য আবশ্যক)" placeholderTextColor="#8792a5" style={{ minHeight: 58, textAlignVertical: 'top', backgroundColor: '#10233b', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#45617d', padding: 9, fontSize: 11 }} />}
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Pressable disabled={!!reviewingTeacherUid} onPress={() => { setTeacherReviewUid(teacher.uid); setTeacherReviewNote(''); void reviewTeacherVerification(teacher.uid, 'approved'); }} style={{ flex: 1, backgroundColor: '#17633e', padding: 9, borderRadius: 8, alignItems: 'center', opacity: reviewingTeacherUid ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{reviewingTeacherUid === teacher.uid ? '…' : 'অনুমোদন'}</Text></Pressable>
+                      <Pressable disabled={!!reviewingTeacherUid} onPress={() => { setTeacherReviewUid(teacher.uid); if (teacherReviewUid !== teacher.uid) setTeacherReviewNote(''); }} style={{ flex: 1, backgroundColor: '#7f2e35', padding: 9, borderRadius: 8, alignItems: 'center', opacity: reviewingTeacherUid ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>প্রত্যাখ্যানের কারণ</Text></Pressable>
+                      {teacherReviewUid === teacher.uid && <Pressable disabled={!!reviewingTeacherUid} onPress={() => void reviewTeacherVerification(teacher.uid, 'rejected')} style={{ backgroundColor: '#9b3540', padding: 9, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>নিশ্চিত</Text></Pressable>}
+                    </View>
+                  </>
+                ) : <Text style={{ color: '#91a5bd', fontSize: 10 }}>শিক্ষক এখনো যাচাইয়ের ডকুমেন্ট জমা দেননি।</Text>}
+              </View>
+            ))}
+            {adminOverview.users.filter((item) => item.role === 'teacher').length === 0 && <Text style={{ color: '#91a5bd', fontSize: 11 }}>কোনো শিক্ষক অ্যাকাউন্ট পাওয়া যায়নি।</Text>}
+          </View>
+        )}
         {user.role === 'admin' && adminOverview && (
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
