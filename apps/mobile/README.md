@@ -28,6 +28,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Native Admin also manages Book Store inventory through the existing stock opening, stock-in and stock-out endpoints, with server-side stock validation and movement history.
 - Store product editing supports opening stock for new products and low-stock alert thresholds; stock movements remain managed through the separate inventory register.
 - Native Admin can also assign or clear a student's active course batch, edit batch names/date ranges, and save payment verification notes using the existing Admin APIs. The dedicated mobile Slider Builder edits existing slides, order, visibility, autoplay, transition, image fit, arrows and dots without creating a second slider system.
+- Homepage CMS controls also include the site SEO title/meta description/keywords, primary theme colors and per-section homepage visibility, all saved to the existing CMS settings record.
 - Logout calls the existing session-revocation endpoint before clearing the local token.
 - Registration and email verification reuse the existing website backend; no parallel registration or verification service is introduced.
 
