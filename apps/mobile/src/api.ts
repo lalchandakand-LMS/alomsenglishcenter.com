@@ -382,10 +382,24 @@ export type NativeAdminUser = {
   teacherVerificationNote?: string;
 };
 
+export type NativeAdminEnrollment = {
+  id: string;
+  userId: string;
+  courseId: string;
+  batchId?: string | null;
+  enrolledAt: string;
+  progressPercent: number;
+  paymentMethod: string;
+  transactionId: string;
+  amountPaidBdt: number;
+  status: 'active' | 'suspended' | 'completed' | string;
+};
+
 export type NativeAdminOverview = {
   users: NativeAdminUser[];
   courses: Course[];
   batches: NativeAdminBatch[];
+  enrollments: NativeAdminEnrollment[];
   analytics: {
     studentCount: number;
     teacherCount: number;
@@ -399,6 +413,20 @@ export type NativeAdminOverview = {
   payments: NativeAdminPayment[];
   admissionApplications: NativeAdminAdmissionApplication[];
 };
+
+export async function updateNativeAdminEnrollment(
+  token: string,
+  adminPinToken: string,
+  enrollmentId: string,
+  status: 'active' | 'suspended' | 'completed',
+) {
+  return request<{ enrollment: NativeAdminEnrollment }>(
+    `/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
+    { method: 'PATCH', body: JSON.stringify({ status }) },
+    token,
+    adminPinToken,
+  );
+}
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
