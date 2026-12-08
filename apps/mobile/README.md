@@ -19,7 +19,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Course lessons from `GET /api/courses/:courseId/lessons`; the server remains the authority for preview/enrollment access.
 - Lesson detail with existing video links and lecture notes; YouTube or other video URLs open through the device's supported app/browser.
 - Lesson completion and course progress through `POST /api/learning/complete-lesson`.
-- Lesson quizzes submitted to `POST /api/learning/quiz-score`; answers are graded by the server, and successful completion updates enrollment progress.
+- Lesson quizzes submitted to `POST /api/learning/quiz-score`; answers are graded by the server, and successful completion updates enrollment progress. The lesson catalog response never sends `correctIndex` or answer explanations to anonymous/enrolled learners; only Admin and the assigned Teacher retain the authoring payload.
 - Course checkout reuses `POST /api/checkout/quote` and authenticated `POST /api/checkout/submit`; prices and coupon discounts are calculated by the server, enabled payment methods and instructions come from existing Admin settings, free enrollment is activated immediately, and paid enrollment remains pending Admin verification.
 - Digital Student ID cards are issued from the existing approved/active enrollment records created by Admin admission approval or verified course enrollment; pending/rejected applications and pending payments do not receive a card.
 - The card reuses the student UID, profile/admission photo, course, batch, branch and admission date; QR verification uses a server-signed HMAC URL and returns only minimal validity details.
