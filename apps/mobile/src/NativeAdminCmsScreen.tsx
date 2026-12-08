@@ -1,0 +1,80 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { NativeAdminOverview, saveNativeAdminSettings } from './api';
+
+type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
+type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
+type Slide = { id: string; imageUrl: string; [key: string]: unknown };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; heroSliders?: Slide[] };
+
+const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
+
+export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
+  const cms = overview.settings as Cms;
+  const [brandName, setBrandName] = useState(cms.brandName || '');
+  const [logoUrl, setLogoUrl] = useState(cms.logoUrl || '');
+  const [heroHeadline, setHeroHeadline] = useState(cms.heroHeadline || '');
+  const [heroHeadlineBn, setHeroHeadlineBn] = useState(cms.heroHeadlineBn || '');
+  const [announcementText, setAnnouncementText] = useState(cms.announcementText || '');
+  const [announcementTextBn, setAnnouncementTextBn] = useState(cms.announcementTextBn || '');
+  const [announcementActive, setAnnouncementActive] = useState(cms.announcementActive !== false);
+  const [teacherImages, setTeacherImages] = useState<Record<string, string>>({});
+  const [slideImage, setSlideImage] = useState(cms.heroSliders?.[0]?.imageUrl || '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setBrandName(cms.brandName || '');
+    setLogoUrl(cms.logoUrl || '');
+    setHeroHeadline(cms.heroHeadline || '');
+    setHeroHeadlineBn(cms.heroHeadlineBn || '');
+    setAnnouncementText(cms.announcementText || '');
+    setAnnouncementTextBn(cms.announcementTextBn || '');
+    setAnnouncementActive(cms.announcementActive !== false);
+    setSlideImage(cms.heroSliders?.[0]?.imageUrl || '');
+    setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
+  }, [overview.settings]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
+      const heroSliders = (cms.heroSliders || []).map((slide, index) => index === 0 ? { ...slide, imageUrl: slideImage.trim() } : slide);
+      await saveNativeAdminSettings(token, adminPinToken, {
+        brandName: brandName.trim(), logoUrl: logoUrl.trim(), heroHeadline: heroHeadline.trim(),
+        heroHeadlineBn: heroHeadlineBn.trim(), announcementText: announcementText.trim(),
+        announcementTextBn: announcementTextBn.trim(), announcementActive, teachers, heroSliders,
+      });
+      await onRefresh();
+      Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
+    } catch (error) { onError(error instanceof Error ? error.message : 'Homepage CMS সংরক্ষণ করা যায়নি।'); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <View style={{ backgroundColor: '#10233b', borderWidth: 1, borderColor: '#29425e', borderRadius: 16, padding: 14, gap: 10 }}>
+      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>Homepage CMS & Brand Settings</Text>
+      <Text style={{ color: '#91a5bd', fontSize: 10, lineHeight: 15 }}>এখানে পরিবর্তন করলে ওয়েবসাইটের একই CMS ডেটা আপডেট হবে। নতুন কোনো আলাদা ছবি বা কনটেন্ট স্টোর তৈরি হবে না। Image field-এ সম্পূর্ণ HTTPS URL দিন।</Text>
+      <TextInput value={brandName} onChangeText={setBrandName} placeholder="Brand name" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="Website logo image URL" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={heroHeadline} onChangeText={setHeroHeadline} placeholder="Homepage hero headline (English)" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={heroHeadlineBn} onChangeText={setHeroHeadlineBn} placeholder="Homepage hero headline (Bangla)" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={announcementText} onChangeText={setAnnouncementText} placeholder="Announcement (English)" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={announcementTextBn} onChangeText={setAnnouncementTextBn} placeholder="Announcement (Bangla)" placeholderTextColor="#8792a5" style={field} />
+      <Pressable onPress={() => setAnnouncementActive((value) => !value)} style={{ backgroundColor: announcementActive ? '#17633e' : '#7f2e35', padding: 9, borderRadius: 8, alignItems: 'center' }}>
+        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Announcement: {announcementActive ? 'Active' : 'Hidden'} · পরিবর্তন করুন</Text>
+      </Pressable>
+      {!!cms.heroSliders?.length && <>
+        <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>প্রথম Hero Slider image</Text>
+        <TextInput value={slideImage} onChangeText={setSlideImage} autoCapitalize="none" placeholder="Hero slide image URL" placeholderTextColor="#8792a5" style={field} />
+      </>}
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
+      {(cms.teachers || []).map((teacher) => <>
+        <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
+        <TextInput key={teacher.id} value={teacherImages[teacher.id] ?? teacher.imageUrl} onChangeText={(value) => setTeacherImages((current) => ({ ...current, [teacher.id]: value }))} autoCapitalize="none" placeholder="Teacher image URL" placeholderTextColor="#8792a5" style={field} />
+      </>)}
+      <Pressable disabled={saving} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: saving ? 0.5 : 1 }}>
+        <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Homepage CMS সংরক্ষণ করুন'}</Text>
+      </Pressable>
+    </View>
+  );
+}
