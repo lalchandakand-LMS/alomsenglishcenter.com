@@ -409,7 +409,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
             <Text style={styles.chatTitle}>ক্লাস চ্যাট</Text>
             <View style={styles.chatList}>
               {chatLines.map((line) => <View key={line.id} style={[styles.chatBubble, line.mine && styles.chatMine]}>
-                <Text style={styles.chatName}>{line.name}</Text><Text style={styles.chatText}>{line.text}</Text>
+                <Text style={[styles.chatName, line.mine && styles.chatMineName]}>{line.name}</Text><Text style={[styles.chatText, line.mine && styles.chatMineText]}>{line.text}</Text>
               </View>)}
               {!chatLines.length && <Text style={styles.waiting}>এখনো কোনো মেসেজ নেই।</Text>}
             </View>
@@ -435,7 +435,7 @@ const createStyles = (primaryColor: string, accentColor: string) => StyleSheet.c
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   endButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: accentColor },
   leaveButton: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a82b2b' },
-  leaveText: { color: '#1f2937', fontWeight: '900', fontSize: 12 },
+  leaveText: { color: '#ffffff', fontWeight: '900', fontSize: 12 },
   content: { padding: 14, paddingBottom: 30, gap: 14 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   error: { color: '#fecaca', backgroundColor: '#7f1d1d55', padding: 12, borderRadius: 10, overflow: 'hidden' },
@@ -453,8 +453,10 @@ const createStyles = (primaryColor: string, accentColor: string) => StyleSheet.c
   chatList: { gap: 8, maxHeight: 220 },
   chatBubble: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fff1e5', borderRadius: 10, padding: 9 },
   chatMine: { alignSelf: 'flex-end', backgroundColor: primaryColor },
-  chatName: { color: '#ffb36d', fontSize: 10, fontWeight: '900', marginBottom: 3 },
+  chatName: { color: '#9a3412', fontSize: 10, fontWeight: '900', marginBottom: 3 },
+  chatMineName: { color: '#ffddb8' },
   chatText: { color: '#1f2937', fontSize: 12 },
+  chatMineText: { color: '#ffffff' },
   chatComposer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12 },
   sendButton: { backgroundColor: accentColor, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
