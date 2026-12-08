@@ -1847,6 +1847,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   const suffix = String(Date.now());
   const couponCode = `QA${suffix.slice(-8)}`;
   const branchManagerId = `qa-branch-manager-${suffix}`;
+  const branchManagerEmail = `qa-manager-${suffix}@example.com`;
 
   const couponWithoutPin = await apiJson('/api/admin/coupons', {
     method: 'POST', token: adminToken,
@@ -1882,27 +1883,27 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
 
   const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
     method: 'POST', token: adminToken,
-    body: { id: branchManagerId, name: 'QA Manager', email: 'qa-manager@example.com', branchName: 'QA Campus' },
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
   });
   assert.equal(managerWithoutPin.status, 403);
 
   const createdManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
-    body: { id: branchManagerId, name: 'QA Manager', email: 'QA-MANAGER@EXAMPLE.COM', branchName: 'QA Campus', city: 'Chattogram', phone: '01700000000' },
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail.toUpperCase(), branchName: 'QA Campus', city: 'Chattogram', phone: '01700000000' },
   });
   assert.equal(createdManager.status, 201);
   assert.equal(createdManager.data.id, branchManagerId);
 
   const updatedManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
-    body: { id: branchManagerId, name: 'QA Manager Updated', email: 'qa-manager@example.com', branchName: 'QA Campus 2', city: 'Dhaka', phone: '01800000000' },
+    body: { id: branchManagerId, name: 'QA Manager Updated', email: branchManagerEmail, branchName: 'QA Campus 2', city: 'Dhaka', phone: '01800000000' },
   });
   assert.equal(updatedManager.status, 200);
   const managerRow = await db.get<{ name: string; email: string; branch_name: string; city: string }>(
     'SELECT name, email, branch_name, city FROM branch_managers WHERE id = ?', [branchManagerId],
   );
   assert.equal(managerRow?.name, 'QA Manager Updated');
-  assert.equal(managerRow?.email, 'qa-manager@example.com');
+  assert.equal(managerRow?.email, branchManagerEmail);
   assert.equal(managerRow?.branch_name, 'QA Campus 2');
   assert.equal(managerRow?.city, 'Dhaka');
 
