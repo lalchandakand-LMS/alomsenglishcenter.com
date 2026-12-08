@@ -576,7 +576,7 @@ export default function App() {
             secureTextEntry
             maxLength={12}
             autoComplete="off"
-            style={{ backgroundColor: '#fff7ed', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#49627f', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
+            style={{ backgroundColor: '#fff7ed', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#f6c59e', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
           />
           {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#fca5a5', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
           <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
