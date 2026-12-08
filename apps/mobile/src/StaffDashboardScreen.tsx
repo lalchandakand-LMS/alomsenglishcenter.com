@@ -743,12 +743,16 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 <Text style={{ color: '#c5d3e5', fontSize: 10 }}>{account.email}{account.phone ? ' · ' + account.phone : ''}</Text>
                 <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '800' }}>{account.role === 'branch_manager' ? 'Branch Manager' : 'Guardian'} · {account.branchId || 'শাখা নির্ধারিত নয়'} · {account.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
                 <Pressable disabled={!!updatingStudentUid} onPress={() => {
+                  if (!adminPinToken || user.role !== 'admin') {
+                    setError('অ্যাকাউন্ট পরিবর্তন করতে Admin PIN যাচাই করুন।');
+                    return;
+                  }
                   const nextActive = !account.active;
                   Alert.alert(nextActive ? 'অ্যাকাউন্ট চালু করবেন?' : 'অ্যাকাউন্ট বন্ধ করবেন?', account.displayName || account.email, [
                     { text: 'বাতিল', style: 'cancel' },
                     { text: 'নিশ্চিত করুন', style: nextActive ? 'default' : 'destructive', onPress: () => { void (async () => {
                       setUpdatingStudentUid(account.uid); setError('');
-                      try { await updateNativeAdminUser(token, adminPinToken || '', account.uid, { active: nextActive }); await load(); }
+                      try { await updateNativeAdminUser(token, adminPinToken, account.uid, { active: nextActive }); await load(); }
                       catch (err) { setError(err instanceof Error ? err.message : 'অ্যাকাউন্টের অবস্থা পরিবর্তন করা যায়নি।'); }
                       finally { setUpdatingStudentUid(null); }
                     })(); } },
