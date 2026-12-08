@@ -75,6 +75,7 @@ Implemented in the current mobile PR (not yet merged or released):
 - Staff Studio for existing course/batch/class workflows, with native AEC WebRTC classroom support under active validation.
 - Admin PIN-gated native staff controls for overview, payment/admission/enrollment review, student and teacher management, course/batch workflows, attendance correction, ID-card register, coupon/branch/guardian/certificate management, Book Store inventory and Admin activity log.
 - Native Admin CMS controls for existing slider and slide layers, homepage visibility/order/copy, landing-page copy/SEO, navigation, teacher profiles, notices, testimonials/FAQ, categories/levels, campuses, payment methods, social links, sunrise/star and loading-screen settings, Media Library Gallery uploads and safe media deletion.
+- Native Admin Branch/Campus CMS now includes the homepage branch-card image URL field, reusing the website's existing Media Library `/uploads/...` assets or HTTPS images.
 
 Important limits:
 - The mobile PR is still open/draft. None of these features should be described as merged, production-released or physically device-tested.
