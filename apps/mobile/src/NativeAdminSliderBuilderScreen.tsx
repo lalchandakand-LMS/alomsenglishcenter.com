@@ -34,7 +34,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     if (slides.some((slide) => slide.active && (!slide.titleEn.trim() || !slide.imageUrl.trim()))) {
       onError('প্রতিটি active slide-এর English title ও image URL দিতে হবে।'); return;
     }
-    if (slides.some((slide) => slide.active && slide.imageUrl && !(slide.imageUrl.startsWith('https://') || slide.imageUrl.startsWith('/')))) {
+    if (slides.some((slide) => slide.active && slide.imageUrl && !(slide.imageUrl.startsWith('https://') || (slide.imageUrl.startsWith('/') && !slide.imageUrl.startsWith('//'))))) {
       onError('Slider image URL HTTPS অথবা website-এর /uploads/... path হতে হবে।'); return;
     }
     setSaving(true);
