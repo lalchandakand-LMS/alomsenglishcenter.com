@@ -473,12 +473,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                     <Text style={{ color: card.status === 'active' ? '#7ce0a6' : '#9ec9ff', fontSize: 10 }}>{card.status === 'active' ? 'Active' : 'Completed'}</Text>
                   </View>
                   <Pressable onPress={() => void Linking.openURL(card.verifyUrl)} style={{ paddingHorizontal: 10, paddingVertical: 9, borderRadius: 9, backgroundColor: '#c45a12' }}>
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Verify QR</Text>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>কার্ড যাচাই</Text>
                   </Pressable>
                 </View>
               ))}
             {studentIdCards.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ID Card ইস্যু হয়নি।</Text>}
-            <Text style={{ color: '#7f93ab', fontSize: 10 }}>মোবাইল থেকে Verify QR চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
+            <Text style={{ color: '#7f93ab', fontSize: 10 }}>কার্ড যাচাই চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
           </View>
         )}
 
