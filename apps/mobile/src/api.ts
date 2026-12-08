@@ -70,11 +70,13 @@ async function request<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
+  adminPinToken?: string,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
   if (options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (adminPinToken) headers.set('X-Admin-Pin-Token', adminPinToken);
 
   const response = await fetch(`${API_BASE_URL}/api${path}`, {
     ...options,
@@ -273,6 +275,23 @@ export type LiveClassDraft = {
 
 export async function getTeacherPortalOverview(token: string) {
   return request<TeacherPortalOverview>('/teacher/overview', {}, token);
+}
+
+export type NativeAdminOverview = {
+  analytics: {
+    studentCount: number;
+    teacherCount: number;
+    publishedCoursesCount: number;
+    draftCoursesCount: number;
+    activeEnrollments: number;
+    pendingPaymentCount: number;
+    pendingRevenueBdt: number;
+    verifiedRevenueBdt: number;
+  };
+};
+
+export async function getNativeAdminOverview(token: string, adminPinToken: string) {
+  return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
 }
 
 export async function createManagedLiveClass(token: string, draft: LiveClassDraft) {
