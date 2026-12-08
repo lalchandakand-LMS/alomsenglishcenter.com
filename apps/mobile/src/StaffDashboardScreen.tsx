@@ -13,7 +13,7 @@ import {
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
 
-type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void> };
+type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string };
 
 export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
