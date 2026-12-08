@@ -9,13 +9,16 @@ import {
   toggleManagedLiveClass,
   deleteManagedLiveClass,
   getTeacherPortalOverview,
+  getNativeAdminOverview,
+  NativeAdminOverview,
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string };
 
-export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
+export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
+  const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -42,6 +45,12 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
     try {
       const result = await getTeacherPortalOverview(token);
       setOverview(result);
+      if (user.role === 'admin' && adminPinToken) {
+        const adminResult = await getNativeAdminOverview(token, adminPinToken);
+        setAdminOverview(adminResult);
+      } else {
+        setAdminOverview(null);
+      }
       setSelectedCourseId((current) => current || result.courses[0]?.id || '');
       const firstBatch = result.batches.find((batch) => batch.courseId === (selectedCourseId || result.courses[0]?.id) && batch.active);
       if (!selectedBatchId && firstBatch) setSelectedBatchId(firstBatch.id);
@@ -52,7 +61,7 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
     }
   };
 
-  useEffect(() => { void load(); }, [token]);
+  useEffect(() => { void load(); }, [token, adminPinToken, user.role]);
 
   const activeBatches = useMemo(
     () => (overview?.batches || []).filter((batch) => batch.courseId === selectedCourseId && batch.active),
@@ -221,6 +230,27 @@ export function StaffDashboardScreen({ token, user, onSignOut }: Props) {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+            <Text style={{ color: '#ff9a3d', fontSize: 14, fontWeight: '900' }}>Admin Overview</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                ['শিক্ষার্থী', adminOverview.analytics.studentCount],
+                ['শিক্ষক', adminOverview.analytics.teacherCount],
+                ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount],
+                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments],
+                ['Pending Payment', adminOverview.analytics.pendingPaymentCount],
+                ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`],
+              ].map(([label, value]) => (
+                <View key={String(label)} style={{ minWidth: '30%', flexGrow: 1, backgroundColor: '#142a43', borderRadius: 11, padding: 10 }}>
+                  <Text style={{ color: '#9eafc5', fontSize: 10 }}>{label}</Text>
+                  <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 4 }}>{value}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1, borderRadius: 15, padding: 14, backgroundColor: '#142a43', borderWidth: 1, borderColor: '#29425e' }}>
             <Text style={{ color: '#9eafc5', fontSize: 11 }}>Courses</Text>
