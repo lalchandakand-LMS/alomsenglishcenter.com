@@ -2105,6 +2105,18 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(wrongBatchJoin.status, 403, 'A student enrolled in another batch of the same course must be denied');
     assert.match(wrongBatchJoin.data.error, /not allowed|অনুমতি/i);
 
+    // An enrolled learner who has not joined must not be able to spoof a peer-left event.
+    const leaveWithoutJoining = await apiJson<{ error: string }>(
+      '/api/live-classroom/' + actualClassId + '/leave',
+      { method: 'POST', token: studentToken }
+    );
+    assert.equal(leaveWithoutJoining.status, 403);
+    const spoofedLeaveSignals = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id = ? AND signal_type = 'peer-left'",
+      [actualClassId, studentUid]
+    );
+    assert.equal(Number(spoofedLeaveSignals?.total || 0), 0, 'A non-member must not create peer-left signals');
+
     const studentJoin = await apiJson<{ peers: Array<{ user_id: string }> }>(
       '/api/live-classroom/' + actualClassId + '/join',
       { method: 'POST', token: studentToken }
