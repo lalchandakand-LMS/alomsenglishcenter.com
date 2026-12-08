@@ -505,7 +505,7 @@ export function HomeShowcaseSections({
           </div>
 
           <div className="relative z-10 mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {campuses.slice(0, 5).map((camp, idx) => {
+            {campuses.map((camp, idx) => {
               const branchName = lang === 'bn' ? camp.nameBn : camp.nameEn;
               const branchAddress = lang === 'bn' ? camp.addressBn : camp.addressEn;
               const selected = trialForm.branch === camp.nameEn;
