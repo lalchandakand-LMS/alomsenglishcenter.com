@@ -506,7 +506,7 @@ export default function App() {
   };
 
   if (booting) {
-    return <LoadingScreen label={homeSettings?.appSettings?.splashTextBn || homeSettings?.loadingScreen?.textBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.loadingScreen?.enabled === false ? undefined : (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || homeSettings?.loadingScreen?.logoUrl || homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl)} backgroundColor={homeSettings?.appSettings?.splashBackgroundColor || homeSettings?.loadingScreen?.backgroundColor} indicatorColor={homeSettings?.appSettings?.accentColor} />;
+    return <LoadingScreen label={homeSettings?.appSettings?.splashTextBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.appSettings?.splashEnabled === false ? undefined : (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || '/aec-logo.png')} backgroundColor={homeSettings?.appSettings?.splashBackgroundColor} indicatorColor={homeSettings?.appSettings?.accentColor} />;
   }
 
   if (!token || !user) {
@@ -520,7 +520,7 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.loginBrand}>
               <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
-              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text></View>
+              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text></View>
             </View>
             <View style={styles.loginPromo}>
               <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
