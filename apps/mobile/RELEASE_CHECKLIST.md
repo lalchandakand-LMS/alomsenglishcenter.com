@@ -38,6 +38,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Verify a suspended enrollment cannot use its old student ID QR verification URL.
 - Verify ID card PDF export/share on a physical device.
 - Admin web ID-card register renders a local SVG QR for each signed verification URL; print sample cards and scan the QR from paper to confirm the verification page opens.
+- Edit the existing Offline Learning homepage highlight cards (Bangla/English headings and descriptions plus image URLs) in native Admin CMS; save and verify the same cards persist on the website after refresh.
 - Test app background/foreground, screen lock, incoming phone call, network loss and reconnection.
 
 ## cPanel P2P limitations
