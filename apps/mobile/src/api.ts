@@ -806,3 +806,7 @@ export async function updateNativeAdminCertificate(token: string, adminPinToken:
 export async function setNativeAdminCertificateRevoked(token: string, adminPinToken: string, certId: string, revoked: boolean) {
   return request<{ certId: string; revoked: boolean }>('/admin/certificates/' + encodeURIComponent(certId) + '/revoke', { method: 'PATCH', body: JSON.stringify({ revoked }) }, token, adminPinToken);
 }
+
+export async function saveNativeAdminSettings(token: string, adminPinToken: string, settings: Record<string, unknown>) {
+  return request<{ settings: Record<string, unknown> }>('/admin/settings', { method: 'PUT', body: JSON.stringify(settings) }, token, adminPinToken);
+}
