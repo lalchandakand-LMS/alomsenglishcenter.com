@@ -378,6 +378,8 @@ export type NativeAdminUser = {
   active: boolean;
   createdAt: string;
   teacherVerificationStatus?: string;
+  teacherDocumentUrl?: string;
+  teacherVerificationNote?: string;
 };
 
 export type NativeAdminOverview = {
@@ -459,6 +461,21 @@ export async function updateNativeAdminUser(
   return request<{ user: NativeAdminUser }>(
     `/admin/users/${encodeURIComponent(uid)}/role`,
     { method: 'PATCH', body: JSON.stringify(updates) },
+    token,
+    adminPinToken,
+  );
+}
+
+export async function reviewNativeAdminTeacherVerification(
+  token: string,
+  adminPinToken: string,
+  uid: string,
+  status: 'approved' | 'rejected',
+  note = '',
+) {
+  return request<{ user: NativeAdminUser }>(
+    `/admin/users/${encodeURIComponent(uid)}/verification`,
+    { method: 'PATCH', body: JSON.stringify({ status, note }) },
     token,
     adminPinToken,
   );
