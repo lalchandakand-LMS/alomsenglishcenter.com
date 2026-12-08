@@ -186,11 +186,10 @@ export async function signOut(token: string) {
 }
 
 export type AppHomeSettings = {
-  appSettings?: { appName?: string; appTaglineBn?: string; appTaglineEn?: string; primaryColor?: string; accentColor?: string; logoUrl?: string; launcherIconUrl?: string; splashLogoUrl?: string; splashTextBn?: string; splashTextEn?: string; splashBackgroundColor?: string };
+  appSettings?: { appName?: string; appTaglineBn?: string; appTaglineEn?: string; primaryColor?: string; accentColor?: string; logoUrl?: string; launcherIconUrl?: string; splashEnabled?: boolean; splashLogoUrl?: string; splashTextBn?: string; splashTextEn?: string; splashBackgroundColor?: string };
   brandName?: string;
   brandTaglineBn?: string;
   logoUrl?: string;
-  mobileAppIconUrl?: string;
   loadingScreen?: { enabled?: boolean; logoUrl?: string; textBn?: string; backgroundColor?: string; speedMs?: number; animation?: 'orbit' | 'pulse' | 'ring' };
   heroHeadlineBn?: string;
   heroSubheadlineBn?: string;
