@@ -32,7 +32,6 @@ export type Course = {
   level?: string;
   instructorName?: string;
   durationLabel?: string;
-  thumbnailUrl?: string;
   seoTitle?: string;
   seoDescription?: string;
   published?: boolean;
