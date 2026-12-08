@@ -599,7 +599,7 @@ export default function App() {
       <ExpoStatusBar style="dark" />
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
+          <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
           <View><Text style={[styles.brandName, homeSettings?.appSettings?.primaryColor ? { color: homeSettings.appSettings.primaryColor } : null]}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.appSettings?.appTaglineBn || homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
         </View>
         <Pressable accessibilityRole="button" onPress={handleSignOut} style={styles.logoutButton}>
