@@ -849,3 +849,7 @@ export type NativeAdminUploadedMedia = { url: string; asset: { id: string; name:
 export async function uploadNativeAdminMedia(token: string, dataUrl: string, filename: string, folder = 'site') {
   return request<NativeAdminUploadedMedia>('/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl, filename, folder }) }, token);
 }
+
+export async function deleteNativeAdminMedia(token: string, filename: string) {
+  return request<{ deleted: string }>('/media/' + encodeURIComponent(filename), { method: 'DELETE' }, token);
+}
