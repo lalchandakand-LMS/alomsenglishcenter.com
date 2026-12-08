@@ -542,7 +542,7 @@ export function HomeShowcaseSections({
                   setTrialForm((prev) => ({ ...prev, track: prog.category }));
                   openTrial();
                 }}
-                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted || idx < 2 ? 'aec-program-card--featured' : 'border border-white/20'}`}
+                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
               >
                 <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3 text-center" style={{ background: ['linear-gradient(135deg,#EF4444,#B91C1C)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#DC2626,#991B1B)','linear-gradient(135deg,#EA580C,#9A3412)','linear-gradient(135deg,#991B1B,#450A0A)','linear-gradient(135deg,#1E293B,#0F172A)'][idx % 6] }}>
                   {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity" />}
