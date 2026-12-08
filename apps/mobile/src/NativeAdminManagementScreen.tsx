@@ -11,6 +11,7 @@ import {
   updateNativeAdminUser,
 } from './api';
 import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
+import { NativeAdminInventoryScreen } from './NativeAdminInventoryScreen';
 import { NativeAdminCertificatesScreen } from './NativeAdminCertificatesScreen';
 
 type Props = {
@@ -130,6 +131,7 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
   return (
     <View style={{ gap: 14 }}>
       <NativeAdminCmsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
+      <NativeAdminInventoryScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
 
       <View style={card}>
         <Text style={title}>Role ও Branch Access Management</Text>
