@@ -34,8 +34,10 @@ import type {
 } from '../types/lms';
 import {
   COURSE_CATEGORIES,
+  isSafeImageSrc,
   normalizeHexColor,
   reorderCarouselSlides,
+  resolveCdnImageUrl,
 } from '../utils/lmsLogic';
 import { ImagePickerField } from './ImagePickerField';
 import { getSunriseMotionConfig } from '../utils/sunrise';
@@ -804,9 +806,15 @@ export function AdminWebsiteCmsTab({
                   isDark={isDark}
                   folder="banners"
                 />
-                {item.imageUrl && (
+                {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
-                    <img src={item.imageUrl} alt={item.titleEn || item.titleBn} className="aspect-video w-full object-cover" />
+                    <img
+                      src={resolveCdnImageUrl(item.imageUrl, seo.cdnBaseUrl)}
+                      alt={item.titleEn || item.titleBn}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="aspect-video w-full object-cover"
+                    />
                   </div>
                 )}
               </div>
