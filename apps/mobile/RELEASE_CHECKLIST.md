@@ -26,6 +26,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 
 - Install an EAS development/preview build on at least one current Android phone and one lower/mid-range Android phone.
 - Verify sign-in, app restart/session restore, sign-out and unsupported-role rejection.
+- With a valid saved session, disable internet before app launch; confirm the app reports the connection issue without deleting the SecureStore token. Restore internet and relaunch; confirm the session restores. Confirm an explicit server 401/403 clears a revoked/expired token.
 - Verify camera and microphone permission prompts, denial handling, camera toggle, microphone toggle and audio routing.
 - Run a teacher + student test on the same Wi-Fi, then on different networks/mobile data.
 - Verify offer/answer/ICE negotiation, remote video, room chat, peer-left and teacher-ended-class handling.
