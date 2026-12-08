@@ -10,6 +10,7 @@ import {
   deleteManagedLiveClass,
   getTeacherPortalOverview,
   getNativeAdminOverview,
+  getNativeAdminStudentIdCards,
   createNativeAdminBatch,
   updateNativeAdminBatch,
   updateNativeAdminUser,
@@ -24,6 +25,8 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
+  const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
+  const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [newBatchName, setNewBatchName] = useState('');
@@ -59,10 +62,15 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       const result = await getTeacherPortalOverview(token);
       setOverview(result);
       if (user.role === 'admin' && adminPinToken) {
-        const adminResult = await getNativeAdminOverview(token, adminPinToken);
+        const [adminResult, cardResult] = await Promise.all([
+          getNativeAdminOverview(token, adminPinToken),
+          getNativeAdminStudentIdCards(token, adminPinToken),
+        ]);
         setAdminOverview(adminResult);
+        setStudentIdCards(cardResult.cards);
       } else {
         setAdminOverview(null);
+        setStudentIdCards([]);
       }
       setSelectedCourseId((current) => current || result.courses[0]?.id || '');
       const firstBatch = result.batches.find((batch) => batch.courseId === (selectedCourseId || result.courses[0]?.id) && batch.active);
@@ -442,6 +450,35 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               ))}
             {adminOverview.users.filter((item) => item.role === 'student').length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>কোনো শিক্ষার্থী অ্যাকাউন্ট পাওয়া যায়নি।</Text>}
             <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>নিরাপত্তার জন্য এখানে শুধু Student role-এর অ্যাকাউন্ট দেখানো হয়। একসাথে সর্বোচ্চ ৪০টি ফলাফল দেখাবে।</Text>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>Student ID Card Register</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{studentIdCards.length}টি কার্ড</Text>
+            </View>
+            <Text style={{ color: '#9eafc5', fontSize: 10, lineHeight: 15 }}>শুধু Active/Completed enrollment-এর শিক্ষার্থীদের ID card এখানে পাওয়া যাবে। QR verification link নিরাপদে সার্ভার থেকে তৈরি হয়।</Text>
+            <TextInput value={idCardSearch} onChangeText={setIdCardSearch} placeholder="শিক্ষার্থী, ID, ফোন, কোর্স বা ব্যাচ খুঁজুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 12 }} />
+            {studentIdCards
+              .filter((card) => `${card.studentName} ${card.studentId} ${card.email} ${card.phone} ${card.courseName} ${card.batchName}`.toLowerCase().includes(idCardSearch.trim().toLowerCase()))
+              .slice(0, 30)
+              .map((card) => (
+                <View key={card.enrollmentId} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{card.studentName || 'AEC Student'}</Text>
+                    <Text style={{ color: '#ffb36f', fontSize: 10 }}>ID: {card.studentId}</Text>
+                    <Text style={{ color: '#91a5bd', fontSize: 10 }}>{card.courseName}{card.batchName ? ` · ${card.batchName}` : ''}</Text>
+                    <Text style={{ color: card.status === 'active' ? '#7ce0a6' : '#9ec9ff', fontSize: 10 }}>{card.status === 'active' ? 'Active' : 'Completed'}</Text>
+                  </View>
+                  <Pressable onPress={() => void Linking.openURL(card.verifyUrl)} style={{ paddingHorizontal: 10, paddingVertical: 9, borderRadius: 9, backgroundColor: '#c45a12' }}>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Verify QR</Text>
+                  </Pressable>
+                </View>
+              ))}
+            {studentIdCards.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ID Card ইস্যু হয়নি।</Text>}
+            <Text style={{ color: '#7f93ab', fontSize: 10 }}>মোবাইল থেকে Verify QR চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
           </View>
         )}
 
