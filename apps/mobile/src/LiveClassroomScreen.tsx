@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   mediaDevices,
@@ -22,6 +22,8 @@ type Props = {
   liveClass: AppLiveClass;
   onClose: () => void;
   canEnd?: boolean;
+  primaryColor?: string;
+  accentColor?: string;
 };
 
 type RemoteTile = { userId: string; displayName: string; streamURL: string };
@@ -31,7 +33,8 @@ const ICE_CONFIGURATION = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
 
-export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false }: Props) {
+export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
+  const styles = useMemo(() => createStyles(primaryColor, accentColor), [primaryColor, accentColor]);
   const [localStreamURL, setLocalStreamURL] = useState('');
   const [remoteTiles, setRemoteTiles] = useState<RemoteTile[]>([]);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
@@ -408,15 +411,15 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (primaryColor: string, accentColor: string) => StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff7ed' },
   header: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerCopy: { flex: 1 },
-  brand: { color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
+  brand: { color: accentColor, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   title: { color: '#1f2937', fontSize: 17, fontWeight: '900', marginTop: 4 },
   state: { color: '#475569', fontSize: 11, marginTop: 4 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  endButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: '#e66d0b' },
+  endButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: accentColor },
   leaveButton: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a82b2b' },
   leaveText: { color: '#1f2937', fontWeight: '900', fontSize: 12 },
   content: { padding: 14, paddingBottom: 30, gap: 14 },
@@ -428,19 +431,19 @@ const styles = StyleSheet.create({
   videoLabel: { color: '#1f2937', fontSize: 11, fontWeight: '800', paddingHorizontal: 9, paddingVertical: 8 },
   waiting: { color: '#475569', fontSize: 12, textAlign: 'center', paddingVertical: 10 },
   controls: { flexDirection: 'row', gap: 10 },
-  controlButton: { flex: 1, backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
+  controlButton: { flex: 1, backgroundColor: accentColor, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   controlOff: { backgroundColor: '#34445b' },
   controlText: { color: '#1f2937', fontWeight: '900', fontSize: 12 },
   chatPanel: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', borderRadius: 15, padding: 13, gap: 10 },
   chatTitle: { color: '#1f2937', fontSize: 14, fontWeight: '900' },
   chatList: { gap: 8, maxHeight: 220 },
   chatBubble: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fff1e5', borderRadius: 10, padding: 9 },
-  chatMine: { alignSelf: 'flex-end', backgroundColor: '#7b3c14' },
+  chatMine: { alignSelf: 'flex-end', backgroundColor: primaryColor },
   chatName: { color: '#ffb36d', fontSize: 10, fontWeight: '900', marginBottom: 3 },
   chatText: { color: '#1f2937', fontSize: 12 },
   chatComposer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatInput: { flex: 1, backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12 },
-  sendButton: { backgroundColor: '#e66d0b', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
+  sendButton: { backgroundColor: accentColor, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
   sendText: { color: '#1f2937', fontWeight: '900', fontSize: 12 },
   note: { color: '#8da0b9', fontSize: 10, lineHeight: 16 },
 });
