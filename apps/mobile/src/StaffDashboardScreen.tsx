@@ -27,6 +27,7 @@ import {
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
+import { NativeAdminManagementScreen } from './NativeAdminManagementScreen';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string };
 
@@ -851,6 +852,16 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             {studentIdCards.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ID Card ইস্যু হয়নি।</Text>}
             <Text style={{ color: '#7f93ab', fontSize: 10 }}>কার্ড যাচাই চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
           </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && adminPinToken && (
+          <NativeAdminManagementScreen
+            token={token}
+            adminPinToken={adminPinToken}
+            overview={adminOverview}
+            onRefresh={load}
+            onError={setError}
+          />
         )}
 
         {user.role === 'admin' && adminOverview && (
