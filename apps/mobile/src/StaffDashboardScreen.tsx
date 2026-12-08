@@ -29,6 +29,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
+  const [admissionAccountLookup, setAdmissionAccountLookup] = useState<Record<string, string>>({});
   const [newBatchName, setNewBatchName] = useState('');
   const [newBatchCourseId, setNewBatchCourseId] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
@@ -267,7 +268,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
-  const reviewAdmission = (applicationId: string, status: 'approved' | 'rejected', applicantEmail: string) => {
+  const reviewAdmission = (applicationId: string, status: 'approved' | 'rejected', accountLookup: string) => {
     if (!adminPinToken || user.role !== 'admin') {
       setError('Admission review করতে Admin PIN আবার যাচাই করুন।');
       return;
@@ -293,6 +294,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 applicationId,
                 status,
                 isApprove ? 'Approved from AEC mobile Admin Studio' : 'Rejected from AEC mobile Admin Studio',
+                accountLookup.trim() || undefined,
               );
               await load();
             } catch (err) {
@@ -559,11 +561,19 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 {!!application.guardianName && <Text style={{ color: '#91a5bd', fontSize: 10 }}>অভিভাবক: {application.guardianName}{application.guardianPhone ? ` · ${application.guardianPhone}` : ''}</Text>}
                 {!!application.address && <Text style={{ color: '#91a5bd', fontSize: 10 }}>ঠিকানা: {application.address}</Text>}
                 <Text style={{ color: '#91a5bd', fontSize: 10 }}>আবেদন: {application.createdAt ? new Date(application.createdAt).toLocaleDateString() : '—'}</Text>
+                <TextInput
+                  value={admissionAccountLookup[application.id] ?? application.email}
+                  onChangeText={(value) => setAdmissionAccountLookup((current) => ({ ...current, [application.id]: value }))}
+                  placeholder="Student account email / phone / User ID"
+                  placeholderTextColor="#8792a5"
+                  autoCapitalize="none"
+                  style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 11 }}
+                />
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
-                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'approved', application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
+                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'approved', admissionAccountLookup[application.id] ?? application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
                     <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{reviewingAdmissionId === application.id ? '...' : 'অনুমোদন'}</Text>
                   </Pressable>
-                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'rejected', application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
+                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'rejected', admissionAccountLookup[application.id] ?? application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
                     <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>Reject</Text>
                   </Pressable>
                 </View>
