@@ -10,6 +10,8 @@ import {
   deleteManagedLiveClass,
   getTeacherPortalOverview,
   getNativeAdminOverview,
+  createNativeAdminBatch,
+  updateNativeAdminBatch,
   reviewNativeAdminPayment,
   reviewNativeAdminAdmission,
   NativeAdminOverview,
@@ -23,6 +25,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
+  const [newBatchName, setNewBatchName] = useState('');
+  const [newBatchCourseId, setNewBatchCourseId] = useState('');
+  const [savingBatch, setSavingBatch] = useState(false);
+  const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -289,6 +295,47 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const createBatch = async () => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('ব্যাচ তৈরি করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    const courseId = newBatchCourseId || adminOverview?.courses[0]?.id || '';
+    if (!courseId || newBatchName.trim().length < 2) {
+      setError('একটি কোর্স নির্বাচন করে কমপক্ষে ২ অক্ষরের ব্যাচের নাম লিখুন।');
+      return;
+    }
+    setSavingBatch(true);
+    setError('');
+    try {
+      await createNativeAdminBatch(token, adminPinToken, courseId, newBatchName.trim());
+      setNewBatchName('');
+      setNewBatchCourseId('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ব্যাচ তৈরি করা যায়নি।');
+    } finally {
+      setSavingBatch(false);
+    }
+  };
+
+  const toggleBatch = async (batchId: string, active: boolean) => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('ব্যাচের অবস্থা পরিবর্তন করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    setUpdatingBatchId(batchId);
+    setError('');
+    try {
+      await updateNativeAdminBatch(token, adminPinToken, batchId, { active: !active });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ব্যাচ আপডেট করা যায়নি।');
+    } finally {
+      setUpdatingBatchId(null);
+    }
+  };
+
   const logout = async () => {
     setSigningOut(true);
     try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
@@ -330,6 +377,40 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 </View>
               ))}
             </View>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>কোর্স ও ব্যাচ ম্যানেজমেন্ট</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.batches.length}টি ব্যাচ</Text>
+            </View>
+            <TextInput value={newBatchName} onChangeText={setNewBatchName} placeholder="নতুন ব্যাচের নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
+            <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+              {adminOverview.courses.filter((course) => course.published !== false).map((course) => (
+                <Pressable key={course.id} onPress={() => setNewBatchCourseId(course.id)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: (newBatchCourseId || adminOverview.courses.find((item) => item.published !== false)?.id) === course.id ? '#c45a12' : '#1c3550', borderWidth: 1, borderColor: '#304861' }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{course.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable disabled={savingBatch} onPress={() => void createBatch()} style={{ padding: 12, borderRadius: 10, backgroundColor: '#c45a12', alignItems: 'center', opacity: savingBatch ? 0.55 : 1 }}>
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{savingBatch ? 'তৈরি হচ্ছে…' : '+ নতুন ব্যাচ তৈরি করুন'}</Text>
+            </Pressable>
+            {adminOverview.batches.slice(0, 30).map((batch) => (
+              <View key={batch.id} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{batch.name}</Text>
+                  <Text style={{ color: '#91a5bd', fontSize: 10 }}>{adminOverview.courses.find((course) => course.id === batch.courseId)?.title || batch.courseId}</Text>
+                </View>
+                <Pressable disabled={!!updatingBatchId} onPress={() => void toggleBatch(batch.id, batch.active)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: batch.active ? '#17633e' : '#7f2e35', opacity: updatingBatchId ? 0.55 : 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingBatchId === batch.id ? '…' : batch.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+                </Pressable>
+              </View>
+            ))}
+            {adminOverview.batches.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ব্যাচ তৈরি হয়নি।</Text>}
+            <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>এখানে বিদ্যমান কোর্সের সঙ্গে নতুন ব্যাচ যুক্ত করা এবং ব্যাচ সক্রিয়/নিষ্ক্রিয় করা যাবে।</Text>
           </View>
         )}
 
