@@ -496,6 +496,8 @@ export type NativeAdminCourseDraft = {
   instructorName?: string;
   priceBdt?: number;
   originalPriceBdt?: number;
+  stockQuantity?: number | null;
+  lowStockThreshold?: number;
   durationLabel?: string;
   thumbnailUrl?: string;
   seoTitle?: string;
