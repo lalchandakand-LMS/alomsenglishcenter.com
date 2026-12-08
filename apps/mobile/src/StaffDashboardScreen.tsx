@@ -22,6 +22,7 @@ import {
   archiveNativeAdminCourse,
   reviewNativeAdminTeacherVerification,
   updateNativeAdminEnrollment,
+  grantNativeAdminEnrollment,
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
@@ -65,6 +66,9 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [reviewingTeacherUid, setReviewingTeacherUid] = useState<string | null>(null);
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
   const [updatingEnrollmentId, setUpdatingEnrollmentId] = useState<string | null>(null);
+  const [grantStudentLookup, setGrantStudentLookup] = useState('');
+  const [grantCourseId, setGrantCourseId] = useState('');
+  const [grantingEnrollment, setGrantingEnrollment] = useState(false);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -482,6 +486,15 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const grantEnrollment = async () => {
+    if (!adminPinToken || user.role !== 'admin') { setError('ভর্তি দিতে Admin PIN যাচাই করুন।'); return; }
+    const lookup = grantStudentLookup.trim();
+    if (!lookup || !grantCourseId) { setError('শিক্ষার্থীর Email/User ID এবং একটি কোর্স নির্বাচন করুন।'); return; }
+    setGrantingEnrollment(true); setError('');
+    try { await grantNativeAdminEnrollment(token, adminPinToken, lookup, grantCourseId); setGrantStudentLookup(''); await load(); Alert.alert('ভর্তি সম্পন্ন', 'শিক্ষার্থীকে নির্বাচিত কোর্সে অ্যাক্সেস দেওয়া হয়েছে।'); }
+    catch (err) { setError(err instanceof Error ? err.message : 'শিক্ষার্থীকে কোর্সে ভর্তি করা যায়নি।'); }
+    finally { setGrantingEnrollment(false); }
+  };
   const updateEnrollmentStatus = (enrollmentId: string, status: 'active' | 'suspended' | 'completed') => {
     if (!adminPinToken || user.role !== 'admin') { setError('ভর্তি ব্যবস্থাপনায় Admin PIN যাচাই করুন।'); return; }
     const labels = { active: 'সক্রিয়', suspended: 'স্থগিত', completed: 'সম্পন্ন' };
@@ -680,6 +693,15 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>Enrollment Management</Text>
               <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.enrollments.length}টি</Text>
             </View>
+            <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>নতুন ভর্তি / কোর্স অ্যাক্সেস দিন</Text>
+            <TextInput value={grantStudentLookup} onChangeText={setGrantStudentLookup} autoCapitalize="none" placeholder="Student email অথবা User ID" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 10, fontSize: 11 }} />
+            <Text style={{ color: '#91a5bd', fontSize: 10 }}>কোর্স নির্বাচন করুন</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+              {adminOverview.courses.filter((course) => course.published !== false && !course.trashed).slice(0, 20).map((course) => (
+                <Pressable key={course.id} onPress={() => setGrantCourseId(course.id)} style={{ backgroundColor: grantCourseId === course.id ? '#c45a12' : '#1a3552', borderWidth: 1, borderColor: grantCourseId === course.id ? '#ffb36f' : '#304861', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{course.title}</Text></Pressable>
+              ))}
+            </View>
+            <Pressable disabled={grantingEnrollment} onPress={() => void grantEnrollment()} style={{ backgroundColor: '#17633e', padding: 11, borderRadius: 9, alignItems: 'center', opacity: grantingEnrollment ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{grantingEnrollment ? 'ভর্তি দেওয়া হচ্ছে…' : 'নির্বাচিত কোর্সে ভর্তি করুন'}</Text></Pressable>
             <TextInput value={enrollmentSearch} onChangeText={setEnrollmentSearch} placeholder="শিক্ষার্থী, ইমেইল বা কোর্স দিয়ে খুঁজুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 10, fontSize: 11 }} />
             {adminOverview.enrollments.filter((enrollment) => {
               const student = adminOverview.users.find((item) => item.uid === enrollment.userId);
