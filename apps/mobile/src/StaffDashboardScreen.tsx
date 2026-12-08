@@ -11,6 +11,7 @@ import {
   getTeacherPortalOverview,
   getNativeAdminOverview,
   reviewNativeAdminPayment,
+  reviewNativeAdminAdmission,
   NativeAdminOverview,
   startAecClassroom,
 } from './api';
@@ -21,6 +22,7 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
+  const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -248,6 +250,45 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const reviewAdmission = (applicationId: string, status: 'approved' | 'rejected', applicantEmail: string) => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('Admission review করতে Admin PIN আবার যাচাই করুন।');
+      return;
+    }
+    const isApprove = status === 'approved';
+    Alert.alert(
+      isApprove ? 'ভর্তি অনুমোদন করবেন?' : 'ভর্তি আবেদন বাতিল করবেন?',
+      isApprove
+        ? `শিক্ষার্থীর ${applicantEmail || 'নিবন্ধিত ইমেইল'} দিয়ে আগে থেকে Student account থাকতে হবে। একই ইমেইলের Student account পাওয়া গেলে কোর্সে Active Enrollment তৈরি হবে।`
+        : 'আবেদনটি Rejected হিসেবে সংরক্ষণ করা হবে।',
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        {
+          text: isApprove ? 'অনুমোদন' : 'Reject',
+          style: isApprove ? 'default' : 'destructive',
+          onPress: () => { void (async () => {
+            setReviewingAdmissionId(applicationId);
+            setError('');
+            try {
+              await reviewNativeAdminAdmission(
+                token,
+                adminPinToken,
+                applicationId,
+                status,
+                isApprove ? 'Approved from AEC mobile Admin Studio' : 'Rejected from AEC mobile Admin Studio',
+              );
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'ভর্তি আবেদন যাচাই করা যায়নি।');
+            } finally {
+              setReviewingAdmissionId(null);
+            }
+          })(); },
+        },
+      ],
+    );
+  };
+
   const logout = async () => {
     setSigningOut(true);
     try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
@@ -318,6 +359,37 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 12 }}>কোনো Pending Payment নেই।</Text>
             )}
             <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>অনুমোদনের আগে TrxID, শিক্ষার্থীর তথ্য ও পেমেন্টের প্রমাণ মিলিয়ে নিন। এই তালিকায় সর্বশেষ ১২টি Pending লেনদেন দেখানো হয়।</Text>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#29425e', gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>ভর্তি আবেদন যাচাই</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.admissionApplications.filter((item) => item.status === 'pending').length}টি Pending</Text>
+            </View>
+            {adminOverview.admissionApplications.filter((item) => item.status === 'pending').slice(0, 10).map((application) => (
+              <View key={application.id} style={{ padding: 12, borderRadius: 13, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 5 }}>
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{application.applicantName}</Text>
+                <Text style={{ color: '#c4d1e0', fontSize: 11 }}>{application.phone}{application.email ? ` · ${application.email}` : ''}</Text>
+                <Text style={{ color: '#91a5bd', fontSize: 10 }}>{[application.schoolName, application.className ? `শ্রেণি ${application.className}` : '', application.rollNumber ? `রোল ${application.rollNumber}` : ''].filter(Boolean).join(' · ') || 'শিক্ষাগত তথ্য দেওয়া হয়নি'}</Text>
+                {!!application.guardianName && <Text style={{ color: '#91a5bd', fontSize: 10 }}>অভিভাবক: {application.guardianName}{application.guardianPhone ? ` · ${application.guardianPhone}` : ''}</Text>}
+                {!!application.address && <Text style={{ color: '#91a5bd', fontSize: 10 }}>ঠিকানা: {application.address}</Text>}
+                <Text style={{ color: '#91a5bd', fontSize: 10 }}>আবেদন: {application.createdAt ? new Date(application.createdAt).toLocaleDateString() : '—'}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
+                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'approved', application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{reviewingAdmissionId === application.id ? '...' : 'অনুমোদন'}</Text>
+                  </Pressable>
+                  <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'rejected', application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>Reject</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+            {adminOverview.admissionApplications.every((item) => item.status !== 'pending') && (
+              <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 12 }}>কোনো Pending Admission নেই।</Text>
+            )}
+            <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>Approve করলে একই ইমেইলের বিদ্যমান Student account-এ কোর্সের Active Enrollment তৈরি হবে। সর্বশেষ ১০টি Pending আবেদন দেখানো হয়।</Text>
           </View>
         )}
 
