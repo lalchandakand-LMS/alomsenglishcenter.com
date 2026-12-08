@@ -821,3 +821,7 @@ export async function getNativeAdminInventory(token: string, adminPinToken: stri
 export async function updateNativeAdminInventory(token: string, adminPinToken: string, courseId: string, input: { action: 'stock_in' | 'stock_out' | 'set'; quantity: number; note?: string }) {
   return request<{ courseId: string; stockQuantity: number; lowStock: boolean }>('/admin/courses/' + encodeURIComponent(courseId) + '/inventory', { method: 'POST', body: JSON.stringify(input) }, token, adminPinToken);
 }
+
+export async function updateNativeAdminPaymentNote(token: string, adminPinToken: string, paymentId: string, note: string) {
+  return request<{ id: string; note: string }>('/admin/payments/' + encodeURIComponent(paymentId) + '/note', { method: 'PATCH', body: JSON.stringify({ note }) }, token, adminPinToken);
+}
