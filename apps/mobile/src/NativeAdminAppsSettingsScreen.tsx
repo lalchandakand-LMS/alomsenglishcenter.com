@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { NativeAdminOverview, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
+
+type AppSettings = {
+  appName?: string;
+  logoUrl?: string;
+  launcherIconUrl?: string;
+  splashLogoUrl?: string;
+  splashTextBn?: string;
+  splashTextEn?: string;
+  splashBackgroundColor?: string;
+};
+type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
+const field = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
+const label = { color: '#7c2d12', fontSize: 11, fontWeight: '900' as const };
+const resolveAsset = (url: string) => /^https?:\/\//i.test(url) ? url : 'https://alomsenglishcenter.com' + (url.startsWith('/') ? url : '/' + url);
+
+export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
+  const saved = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
+  const [appName, setAppName] = useState(saved.appName || "Alom's English Center");
+  const [logoUrl, setLogoUrl] = useState(saved.logoUrl || '');
+  const [launcherIconUrl, setLauncherIconUrl] = useState(saved.launcherIconUrl || '');
+  const [splashLogoUrl, setSplashLogoUrl] = useState(saved.splashLogoUrl || saved.logoUrl || '');
+  const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
+  const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
+  const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#fff7ed');
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const current = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
+    setAppName(current.appName || "Alom's English Center");
+    setLogoUrl(current.logoUrl || '');
+    setLauncherIconUrl(current.launcherIconUrl || '');
+    setSplashLogoUrl(current.splashLogoUrl || current.logoUrl || '');
+    setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
+    setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
+    setSplashBackgroundColor(current.splashBackgroundColor || '#fff7ed');
+  }, [overview.settings]);
+
+  const uploadImage = async (target: 'logo' | 'icon' | 'splash') => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) { onError('ছবি আপলোড করতে Gallery permission দিতে হবে।'); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9, base64: true });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      if (!asset.base64) { onError('নির্বাচিত ছবির data পাওয়া যায়নি।'); return; }
+      const mime = (asset.mimeType || 'image/jpeg').toLowerCase();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) { onError('শুধু PNG, JPG অথবা WebP ছবি ব্যবহার করুন।'); return; }
+      if (Math.floor(asset.base64.length * 3 / 4) > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
+      setUploading(true);
+      const filename = target === 'icon' ? 'aec-app-launcher-icon' : target === 'splash' ? 'aec-app-splash-logo' : 'aec-app-brand-logo';
+      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + asset.base64, filename, 'branding');
+      if (target === 'icon') setLauncherIconUrl(uploaded.url);
+      else if (target === 'splash') setSplashLogoUrl(uploaded.url);
+      else { setLogoUrl(uploaded.url); setSplashLogoUrl(uploaded.url); }
+      Alert.alert('Upload সম্পন্ন', 'ছবিটি Apps Settings-এ যুক্ত হয়েছে। পরিবর্তন কার্যকর করতে Save Apps Settings চাপুন।');
+    } catch (error) { onError(error instanceof Error ? error.message : 'ছবি Upload করা যায়নি।'); }
+    finally { setUploading(false); }
+  };
+
+  const save = async () => {
+    if (appName.trim().length < 2) { onError('App name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
+    if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim())) { onError('Splash background color #RRGGBB format-এ দিন।'); return; }
+    setSaving(true);
+    try {
+      await saveNativeAdminSettings(token, adminPinToken, { appSettings: {
+        appName: appName.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
+        splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
+        splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(),
+      } });
+      await onRefresh();
+      Alert.alert('Apps Settings সংরক্ষিত', 'App branding ও splash screen settings আপডেট হয়েছে। Launcher icon নতুন APK/AAB build ও Play Store release-এর পর ডিভাইসে পরিবর্তন হবে।');
+    } catch (error) { onError(error instanceof Error ? error.message : 'Apps Settings সংরক্ষণ করা যায়নি।'); }
+    finally { setSaving(false); }
+  };
+
+  const uploadButton = (target: 'logo' | 'icon' | 'splash', title: string) => (
+    <Pressable disabled={uploading} onPress={() => void uploadImage(target)} style={{ backgroundColor: '#ffead8', padding: 10, borderRadius: 9, alignItems: 'center', opacity: uploading ? 0.5 : 1 }}>
+      <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>{uploading ? 'Uploading…' : title}</Text>
+    </Pressable>
+  );
+
+  return (
+    <View style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fed7aa', borderRadius: 16, padding: 14, gap: 11 }}>
+      <Text style={{ color: '#1f2937', fontSize: 16, fontWeight: '900' }}>Apps Settings</Text>
+      <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>এটি Website CMS থেকে আলাদা App-only settings। এখানে পরিবর্তন করলে Website-এর Logo, SEO বা Homepage design পরিবর্তন হবে না।</Text>
+      <Text style={label}>App Name</Text>
+      <TextInput value={appName} onChangeText={setAppName} placeholder="App name" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>In-App Brand Logo</Text>
+      <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="App logo URL" placeholderTextColor="#64748b" style={field} />
+      {uploadButton('logo', 'Gallery থেকে App Logo Upload / Replace')}
+      {logoUrl ? <Image source={{ uri: resolveAsset(logoUrl) }} style={{ width: 88, height: 88, alignSelf: 'center' }} resizeMode="contain" /> : null}
+      <Text style={label}>Android Launcher Icon · Next App Release</Text>
+      <Text style={{ color: '#64748b', fontSize: 9, lineHeight: 14 }}>Admin এখানে Icon source বদলাতে পারবেন। ফোনের Home Screen / App Drawer Icon বদলাতে নতুন Android APK/AAB build ও Play Store update প্রয়োজন।</Text>
+      <TextInput value={launcherIconUrl} onChangeText={setLauncherIconUrl} autoCapitalize="none" placeholder="Launcher icon image URL" placeholderTextColor="#64748b" style={field} />
+      {uploadButton('icon', 'Gallery থেকে Launcher Icon Upload / Replace')}
+      {launcherIconUrl ? <Image source={{ uri: resolveAsset(launcherIconUrl) }} style={{ width: 76, height: 76, alignSelf: 'center', borderRadius: 16 }} resizeMode="contain" /> : null}
+      <Text style={label}>Splash Screen Logo</Text>
+      <TextInput value={splashLogoUrl} onChangeText={setSplashLogoUrl} autoCapitalize="none" placeholder="Splash logo URL" placeholderTextColor="#64748b" style={field} />
+      {uploadButton('splash', 'Gallery থেকে Splash Logo Upload / Replace')}
+      {splashLogoUrl ? <Image source={{ uri: resolveAsset(splashLogoUrl) }} style={{ width: 88, height: 88, alignSelf: 'center' }} resizeMode="contain" /> : null}
+      <Text style={label}>Splash Screen Text (বাংলা)</Text>
+      <TextInput value={splashTextBn} onChangeText={setSplashTextBn} placeholder="বাংলা Splash text" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>Splash Screen Text (English)</Text>
+      <TextInput value={splashTextEn} onChangeText={setSplashTextEn} placeholder="English Splash text" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>Splash Background Color</Text>
+      <TextInput value={splashBackgroundColor} onChangeText={setSplashBackgroundColor} autoCapitalize="none" placeholder="#fff7ed" placeholderTextColor="#64748b" style={field} />
+      <Pressable disabled={saving || uploading} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 12, borderRadius: 9, alignItems: 'center', opacity: saving || uploading ? 0.5 : 1 }}>
+        <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Save Apps Settings'}</Text>
+      </Pressable>
+    </View>
+  );
+}
