@@ -11,6 +11,7 @@ import {
   updateNativeAdminUser,
 } from './api';
 import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
+import { NativeAdminCertificatesScreen } from './NativeAdminCertificatesScreen';
 
 type Props = {
   token: string;
@@ -193,6 +194,8 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
           </View>
         ))}
       </View>
+
+      <NativeAdminCertificatesScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
 
       <View style={card}>
         <Text style={title}>Guardian Progress Reports</Text>
