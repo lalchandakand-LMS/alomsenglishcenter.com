@@ -185,7 +185,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       const estimatedBytes = Math.floor(selected.base64.length * 3 / 4);
       if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploadingMedia(true);
-      const filename = target === 'logo' ? 'aec-app-brand-logo' : 'aec-android-app-icon';
+      const filename = 'aec-website-brand-logo';
       const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, filename, 'site');
       setMediaLibrary((current) => [uploaded.asset, ...current.filter((asset) => asset.id !== uploaded.asset.id)].slice(0, 80));
       setLogoUrl(uploaded.url);
