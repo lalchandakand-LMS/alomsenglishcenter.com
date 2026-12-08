@@ -23,6 +23,7 @@ import {
   reviewNativeAdminTeacherVerification,
   updateNativeAdminEnrollment,
   updateNativeAdminAttendance,
+  updateNativeAdminPaymentNote,
   grantNativeAdminEnrollment,
   startAecClassroom,
 } from './api';
@@ -36,6 +37,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
+  const [paymentNoteDrafts, setPaymentNoteDrafts] = useState<Record<string, string>>({});
+  const [savingPaymentNoteId, setSavingPaymentNoteId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [admissionAccountLookup, setAdmissionAccountLookup] = useState<Record<string, string>>({});
   const [newBatchName, setNewBatchName] = useState('');
@@ -303,6 +306,14 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
         },
       ],
     );
+  };
+
+  const savePaymentNote = async (paymentId: string, currentNote: string) => {
+    if (!adminPinToken || user.role !== 'admin') { setError('পেমেন্ট নোট সংরক্ষণ করতে Admin PIN যাচাই করুন।'); return; }
+    setSavingPaymentNoteId(paymentId); setError('');
+    try { await updateNativeAdminPaymentNote(token, adminPinToken, paymentId, paymentNoteDrafts[paymentId] ?? currentNote); await load(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'পেমেন্ট নোট সংরক্ষণ করা যায়নি।'); }
+    finally { setSavingPaymentNoteId(null); }
   };
 
   const reviewAdmission = (applicationId: string, status: 'approved' | 'rejected', accountLookup: string) => {
@@ -954,6 +965,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 <Text style={{ color: '#c4d1e0', fontSize: 11 }}>{payment.courseTitle}</Text>
                 <Text style={{ color: '#91a5bd', fontSize: 10 }}>TrxID: {payment.txId} · {payment.gateway} · {payment.createdAt ? new Date(payment.createdAt).toLocaleString() : '—'}</Text>
                 {!!payment.studentPhone && <Text style={{ color: '#91a5bd', fontSize: 10 }}>ফোন: {payment.studentPhone}</Text>}
+                <TextInput value={paymentNoteDrafts[payment.id] ?? payment.verificationNote ?? ''} onChangeText={(value) => setPaymentNoteDrafts((current) => ({ ...current, [payment.id]: value }))} placeholder="Payment verification note" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 9, paddingVertical: 8, fontSize: 10 }} />
+                <Pressable disabled={savingPaymentNoteId === payment.id} onPress={() => void savePaymentNote(payment.id, payment.verificationNote || '')} style={{ alignSelf: 'flex-end', backgroundColor: '#1c5276', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>{savingPaymentNoteId === payment.id ? '…' : 'নোট সংরক্ষণ'}</Text></Pressable>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
                   <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'verified')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
                     <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{reviewingPaymentId === payment.id ? '...' : 'অনুমোদন'}</Text>
