@@ -4,7 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; testimonials?: Array<{ id: string; active?: boolean; quoteBn: string; quoteEn: string; nameBn: string; nameEn: string; roleBn: string; roleEn: string; imageUrl?: string }>; faqItems?: Array<{ id: string; questionBn: string; questionEn: string; answerBn: string; answerEn: string; order: number; active: boolean }>; paymentGateways?: Array<{ id: string; label: string; enabled: boolean; accountInfo: string; instructionsBn: string; instructionsEn?: string }>; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; testimonials?: Array<{ id: string; active?: boolean; quoteBn: string; quoteEn: string; nameBn: string; nameEn: string; roleBn: string; roleEn: string; imageUrl?: string }>; faqItems?: Array<{ id: string; questionBn: string; questionEn: string; answerBn: string; answerEn: string; order: number; active: boolean }>; paymentGateways?: Array<{ id: string; label: string; enabled: boolean; accountInfo: string; instructionsBn: string; instructionsEn?: string }>; admissionBanner?: { badgeBn: string; badgeEn: string; headlineBn: string; headlineEn: string; subBn: string; subEn: string; ctaBn: string; ctaEn: string; imageUrl: string }; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
 const allowedMenuViews = ['home', 'landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category'];
@@ -34,6 +34,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [testimonials, setTestimonials] = useState(cms.testimonials || []);
   const [faqItems, setFaqItems] = useState(cms.faqItems || []);
   const [paymentGateways, setPaymentGateways] = useState(cms.paymentGateways || []);
+  const [admissionBanner, setAdmissionBanner] = useState(cms.admissionBanner || { badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -57,11 +58,12 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setTestimonials(cms.testimonials || []);
     setFaqItems(cms.faqItems || []);
     setPaymentGateways(cms.paymentGateways || []);
+    setAdmissionBanner(cms.admissionBanner || { badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
   const save = async () => {
-    const imageUrls = [logoUrl, ...Object.values(teacherImages)].filter(Boolean);
+    const imageUrls = [logoUrl, admissionBanner.imageUrl, ...Object.values(teacherImages)].filter(Boolean);
     const colors = [primaryAccent, pageBg, navbarBg];
     if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
@@ -83,6 +85,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         testimonials,
         faqItems: faqItems.map((item, index) => ({ ...item, order: index + 1 })),
         paymentGateways,
+        admissionBanner,
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -111,6 +114,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Admission Banner</Text>
+      {(['badgeBn', 'badgeEn', 'headlineBn', 'headlineEn', 'subBn', 'subEn', 'ctaBn', 'ctaEn', 'imageUrl'] as const).map((key) => <TextInput key={key} value={admissionBanner[key]} onChangeText={(value) => setAdmissionBanner((current) => ({ ...current, [key]: value }))} autoCapitalize={key === 'imageUrl' ? 'none' : 'sentences'} placeholder={'Admission banner ' + key} placeholderTextColor="#8792a5" style={field} />)}
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Payment Gateway Settings</Text>
       <Text style={{ color: '#91a5bd', fontSize: 10, lineHeight: 15 }}>Existing payment method configuration সম্পাদনা করুন। Gateway সক্রিয়/নিষ্ক্রিয় করলে ওয়েব checkout এবং অ্যাপের checkout একই settings ব্যবহার করবে।</Text>
       {paymentGateways.map((gateway) => <View key={gateway.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
