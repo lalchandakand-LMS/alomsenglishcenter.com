@@ -10,6 +10,7 @@ import {
   saveNativeAdminGuardianReport,
   updateNativeAdminUser,
 } from './api';
+import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
 
 type Props = {
   token: string;
@@ -127,6 +128,8 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
 
   return (
     <View style={{ gap: 14 }}>
+      <NativeAdminCmsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
+
       <View style={card}>
         <Text style={title}>Role ও Branch Access Management</Text>
         <Text style={muted}>বিদ্যমান User account-এর Role এবং Branch assignment পরিবর্তন করুন। নিজের Admin account-কে এই তালিকায় পরিবর্তন করা যাবে না।</Text>
