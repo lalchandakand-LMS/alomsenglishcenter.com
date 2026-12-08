@@ -1,6 +1,6 @@
 # Native Mobile App Integration Contract
 
-Status: discovery baseline for the Android-first Expo app. This document is deliberately additive: it does not change the live website, database, authentication, or existing student records.
+Status: integration contract and implementation tracker for the Android-first Expo app in `apps/mobile/` (tracked in PR #206). This document is deliberately additive: it does not change the live website, database, authentication, or existing student records.
 
 ## Existing platform confirmed from source
 
@@ -61,13 +61,34 @@ The API route list above is taken from the current source tree; exact request/re
 - Chat, maps, and booking features are not yet confirmed as supported API capabilities. Treat them as later integrations, not fake/placeholder live features.
 - Live-class meeting links must be shown only when the current API's access rules permit them.
 
+## Current implementation snapshot (source-reviewed 2026-12-08)
+
+The Expo workspace already exists at `apps/mobile/`; Phase 1 is no longer a future setup task. Its current package uses Expo SDK 54, React Native 0.81, React 19 and TypeScript. Android package and iOS bundle identifiers are both `com.alomsenglishcenter.student`; the app scheme is `aecstudent`.
+
+Implemented in the current mobile PR (not yet merged or released):
+- Student, Teacher and Admin authentication using the existing API; role-based learner and Staff Studio navigation.
+- SecureStore-backed bearer-token persistence, email registration/verification, session restoration and server-side logout.
+- CMS-driven login/home content, AEC logo and teacher imagery, orange/navy styling, course and lesson discovery, lesson notes/video handoff, lesson completion and server-graded quizzes.
+- Checkout quote/submission using the existing server-calculated price and payment settings; paid enrollments remain pending verification.
+- Exam listing/attempt flow with server-side grading.
+- Student QR ID card display and printable/shareable PDF, plus Admin ID-card register.
+- Staff Studio for existing course/batch/class workflows, with native AEC WebRTC classroom support under active validation.
+- Admin PIN-gated native staff controls for overview, payment and admission review, course management, student/account management, teacher verification, enrollment management and attendance correction. These staff controls are separate from learner permissions and reuse existing admin endpoints.
+
+Important limits:
+- The mobile PR is still open/draft. None of these features should be described as merged, production-released or physically device-tested.
+- The native classroom is a peer-to-peer WebRTC implementation with signaling through the existing API; it is not an SFU/TURN-backed guarantee. Keep class size conservative and do not advertise production readiness until NAT/network, device and capacity testing passes.
+- Admin functionality is a growing subset, not full parity with the website Admin Panel.
+- The attendance correction UI uses the existing Admin PIN-protected `PATCH /api/admin/attendance/:attendanceId` route. Learner self-attendance remains prohibited by `POST /api/attendance/online`.
+- The current CI workflow intends to run TypeScript typecheck and Android JS bundle export. The latest branch changes have not yet produced a verifiable successful CI result.
+
 ## Android-first delivery sequence
 
 ### Phase 1 — safe foundation
-- Create a separate Expo React Native app workspace; keep website build/deploy unaffected.
-- Add TypeScript, Expo Router (or a single documented navigation approach), SecureStore, environment-based API base URL, and typed API client.
-- Add a health/bootstrap connectivity screen and auth flow using existing endpoints.
-- Add automated tests for API error handling, expired sessions, and secure logout behavior.
+- Maintain the existing isolated Expo React Native workspace; do not recreate it or change the website deployment pipeline.
+- Continue hardening the typed API client, secure session lifecycle, API error handling and expiry/logout behavior.
+- Keep the API base URL environment-configurable and avoid embedding production secrets.
+- Add focused automated tests for API error handling, expired sessions and secure logout behavior.
 
 ### Phase 2 — learning MVP
 - Course discovery from `/api/bootstrap`.
@@ -84,7 +105,9 @@ The API route list above is taken from the current source tree; exact request/re
 
 ## Current blockers / items requiring source verification
 
-- Inspect exact response shapes and authorization checks for course lessons, progress, live classes and portal routes before coding those screens.
+- Re-verify API response shapes and authorization checks against the live deployed release before each new feature; source compatibility alone is not a production integration test.
+- Run the mobile CI workflow successfully and investigate the existing early-failing workflow runs before calling the workspace build-verified.
+- Complete physical Android testing for sign-in, SecureStore restoration, checkout, QR/PDF sharing, WebRTC permissions, reconnects and classroom lifecycle.
 - Confirm the live production API health response and API compatibility against the deployed release.
 - Decide push provider and add a secure, authenticated device registration/unregistration API before enabling push.
 - Confirm whether any chat, maps, appointment booking, or native payment SDK integrations are truly required for the first release.
