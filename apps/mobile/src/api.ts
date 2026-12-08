@@ -277,6 +277,27 @@ export async function getTeacherPortalOverview(token: string) {
   return request<TeacherPortalOverview>('/teacher/overview', {}, token);
 }
 
+export type NativeAdminPayment = {
+  id: string;
+  txId: string;
+  userId: string;
+  studentName: string;
+  studentEmail: string;
+  studentPhone: string;
+  courseId: string;
+  courseTitle: string;
+  gateway: string;
+  amountBdt: number;
+  originalPriceBdt: number;
+  couponCode: string;
+  discountPercent: number;
+  status: string;
+  verificationNote: string;
+  branchId: string;
+  createdAt: string;
+  verifiedAt: string;
+};
+
 export type NativeAdminOverview = {
   analytics: {
     studentCount: number;
@@ -288,10 +309,26 @@ export type NativeAdminOverview = {
     pendingRevenueBdt: number;
     verifiedRevenueBdt: number;
   };
+  payments: NativeAdminPayment[];
 };
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
+}
+
+export async function reviewNativeAdminPayment(
+  token: string,
+  adminPinToken: string,
+  paymentId: string,
+  status: 'verified' | 'rejected',
+  note?: string,
+) {
+  return request<{ id: string; status: string; verifiedAt: string }>(
+    `/admin/payments/${encodeURIComponent(paymentId)}/verify`,
+    { method: 'PATCH', body: JSON.stringify({ status, note }) },
+    token,
+    adminPinToken,
+  );
 }
 
 export async function createManagedLiveClass(token: string, draft: LiveClassDraft) {
