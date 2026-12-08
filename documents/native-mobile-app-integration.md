@@ -68,7 +68,7 @@ The Expo workspace already exists at `apps/mobile/`; Phase 1 is no longer a futu
 Implemented in the current mobile PR (not yet merged or released):
 - Student, Teacher and Admin authentication using the existing API; role-based learner and Staff Studio navigation.
 - SecureStore-backed bearer-token persistence, email registration/verification, session restoration and server-side logout.
-- CMS-driven login/home content, AEC logo and teacher imagery, orange/navy styling, course and lesson discovery, lesson notes/video handoff, lesson completion and server-graded quizzes.
+- CMS-driven login/home content, AEC logo and teacher imagery, orange-first Orange / Cream / White / Charcoal styling, course and lesson discovery, lesson notes/video handoff, lesson completion and server-graded quizzes.
 - Checkout quote/submission using the existing server-calculated price and payment settings; paid enrollments remain pending verification.
 - Exam listing/attempt flow with server-side grading.
 - Student QR ID card display and printable/shareable PDF, plus Admin ID-card register.
@@ -76,6 +76,7 @@ Implemented in the current mobile PR (not yet merged or released):
 - Admin PIN-gated native staff controls for overview, payment/admission/enrollment review, student and teacher management, course/batch workflows, attendance correction, ID-card register, coupon/branch/guardian/certificate management, Book Store inventory and Admin activity log.
 - Native Admin CMS controls for existing slider and slide layers, homepage visibility/order/copy, landing-page copy/SEO, navigation, teacher profiles, notices, testimonials/FAQ, categories/levels, campuses, payment methods, social links, sunrise/star and loading-screen settings, Media Library Gallery uploads and safe media deletion.
 - Native Admin Branch/Campus CMS now includes the homepage branch-card image URL field, reusing the website's existing Media Library `/uploads/...` assets or HTTPS images.
+- A separate expandable **Apps Settings** area manages app name, Bangla/English taglines, in-app logo, primary/accent colors, loading-screen branding, and the launcher-icon source. These values live under the existing `appSettings` namespace in the existing site-settings record; Website Logo/SEO settings remain separate. `launcherIconUrl` is applied to the compiled Android asset during a later native build, not changed dynamically at runtime.
 
 Important limits:
 - The mobile PR is still open/draft. None of these features should be described as merged, production-released or physically device-tested.
