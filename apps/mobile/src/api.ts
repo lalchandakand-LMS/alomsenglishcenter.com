@@ -426,7 +426,17 @@ export type NativeAdminOverview = {
   payments: NativeAdminPayment[];
   admissionApplications: NativeAdminAdmissionApplication[];
   attendance: NativeAdminAttendance[];
+  coupons: NativeAdminCoupon[];
+  branchManagers: NativeAdminBranchManager[];
+  guardianReports: NativeAdminGuardianReport[];
+  certificates: NativeAdminCertificate[];
+  settings: Record<string, unknown>;
 };
+
+export type NativeAdminCoupon = { id: string; code: string; discountPercent: number; active: boolean; expiresAt: string };
+export type NativeAdminBranchManager = { id: string; name: string; email: string; branchName: string; city: string; phone: string; active: boolean };
+export type NativeAdminGuardianReport = { id: string; guardianId: string; guardianEmail: string; studentId: string; studentEmail: string; studentName: string; branchName: string; reportPeriod: string; attendancePercent: number; examAverage: number; summaryNote: string; createdBy: string; createdAt: string };
+export type NativeAdminCertificate = { id: string; certId: string; userId: string; studentName: string; courseId: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean };
 
 export async function grantNativeAdminEnrollment(
   token: string,
@@ -526,7 +536,7 @@ export async function updateNativeAdminUser(
   token: string,
   adminPinToken: string,
   uid: string,
-  updates: { active?: boolean; displayName?: string; phone?: string },
+  updates: { active?: boolean; displayName?: string; phone?: string; role?: 'student' | 'teacher' | 'guardian' | 'branch_manager'; branchId?: string },
 ) {
   return request<{ user: NativeAdminUser }>(
     `/admin/users/${encodeURIComponent(uid)}/role`,
@@ -769,4 +779,30 @@ export type StudentIdCardResponse = {
 
 export async function getStudentIdCard(token: string) {
   return request<StudentIdCardResponse>('/student/id-card', {}, token);
+}
+
+export async function saveNativeAdminCoupon(token: string, adminPinToken: string, input: { code: string; discountPercent: number; expiresAt?: string; active?: boolean }) {
+  return request<{ id: string; code: string }>('/admin/coupons', { method: 'POST', body: JSON.stringify(input) }, token, adminPinToken);
+}
+export async function deleteNativeAdminCoupon(token: string, adminPinToken: string, couponId: string) {
+  return request<{ deleted: string }>('/admin/coupons/' + encodeURIComponent(couponId), { method: 'DELETE' }, token, adminPinToken);
+}
+export async function saveNativeAdminBranchManager(token: string, adminPinToken: string, input: { id?: string; name: string; email: string; branchName: string; city?: string; phone?: string; active?: boolean }) {
+  return request<{ id: string }>('/admin/branch-managers', { method: 'POST', body: JSON.stringify(input) }, token, adminPinToken);
+}
+export async function deleteNativeAdminBranchManager(token: string, adminPinToken: string, id: string) {
+  return request<{ deleted: string }>('/admin/branch-managers/' + encodeURIComponent(id), { method: 'DELETE' }, token, adminPinToken);
+}
+export async function saveNativeAdminGuardianReport(token: string, adminPinToken: string, input: { id?: string; guardianEmail: string; studentEmail: string; reportPeriod: string; summaryNote?: string }) {
+  const path = input.id ? '/admin/guardian-reports/' + encodeURIComponent(input.id) : '/admin/guardian-reports';
+  return request<{ id: string }>(path, { method: input.id ? 'PUT' : 'POST', body: JSON.stringify(input) }, token, adminPinToken);
+}
+export async function deleteNativeAdminGuardianReport(token: string, adminPinToken: string, id: string) {
+  return request<{ deleted: string }>('/admin/guardian-reports/' + encodeURIComponent(id), { method: 'DELETE' }, token, adminPinToken);
+}
+export async function updateNativeAdminCertificate(token: string, adminPinToken: string, certId: string, input: { studentName: string; courseTitle: string; issuedAtLabel: string }) {
+  return request<{ certId: string }>('/admin/certificates/' + encodeURIComponent(certId), { method: 'PUT', body: JSON.stringify(input) }, token, adminPinToken);
+}
+export async function setNativeAdminCertificateRevoked(token: string, adminPinToken: string, certId: string, revoked: boolean) {
+  return request<{ certId: string; revoked: boolean }>('/admin/certificates/' + encodeURIComponent(certId) + '/revoke', { method: 'PATCH', body: JSON.stringify({ revoked }) }, token, adminPinToken);
 }
