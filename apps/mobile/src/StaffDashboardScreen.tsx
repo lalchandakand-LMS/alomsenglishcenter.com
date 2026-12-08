@@ -277,7 +277,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     Alert.alert(
       isApprove ? 'ভর্তি অনুমোদন করবেন?' : 'ভর্তি আবেদন বাতিল করবেন?',
       isApprove
-        ? `শিক্ষার্থীর ${applicantEmail || 'নিবন্ধিত ইমেইল'} দিয়ে আগে থেকে Student account থাকতে হবে। একই ইমেইলের Student account পাওয়া গেলে কোর্সে Active Enrollment তৈরি হবে।`
+        ? `আগে থেকে তৈরি Student account-এর email, phone বা User ID দিন। ${accountLookup.trim() ? `নির্বাচিত অ্যাকাউন্ট: ${accountLookup.trim()}` : 'অ্যাকাউন্টের তথ্য না দিলে অনুমোদন ব্যর্থ হবে।'} মিল পাওয়া গেলে নির্বাচিত কোর্সে Active Enrollment তৈরি হবে।`
         : 'আবেদনটি Rejected হিসেবে সংরক্ষণ করা হবে।',
       [
         { text: 'বাতিল', style: 'cancel' },
