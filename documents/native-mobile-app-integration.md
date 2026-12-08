@@ -44,7 +44,7 @@ The API route list above is taken from the current source tree; exact request/re
 
 1. Send the returned session token as `Authorization: Bearer <token>`. The existing middleware explicitly accepts Bearer tokens as well as the website cookie.
 2. Store the token only in platform secure storage (Expo SecureStore / Android Keystore; iOS Keychain later). Never use AsyncStorage, plain files, URL parameters, logs, or analytics for session tokens.
-3. On app launch, validate the saved token with `GET /api/auth/session`. If it is not authenticated, clear the token and show sign-in.
+3. On app launch, validate the saved token with the existing authenticated user endpoint. Clear the token only when the server explicitly rejects it with HTTP 401/403 (or the user is no longer an allowed app role). A network failure, timeout, or temporary 5xx must preserve the SecureStore token and show a recoverable connection error; retry after connectivity returns.
 4. On sign-out, call `POST /api/auth/logout` with the Bearer token, then clear secure storage even if the request fails.
 5. Existing signed tokens have a seven-day lifetime and are invalidated using the user's session version. There is no refresh-token endpoint in the inspected auth router; do not invent one or silently extend sessions.
 6. Respect registration email verification. Do not treat a newly registered, unverified account as signed in.
@@ -81,13 +81,13 @@ Important limits:
 - The native classroom is a peer-to-peer WebRTC implementation with signaling through the existing API; it is not an SFU/TURN-backed guarantee. Keep class size conservative and do not advertise production readiness until NAT/network, device and capacity testing passes.
 - Admin functionality is broader but still not full parity with the website Admin Panel. Remaining review includes any web-only content modules or settings not yet represented in native CMS, plus complete CI/device verification.
 - The attendance correction UI uses the existing Admin PIN-protected `PATCH /api/admin/attendance/:attendanceId` route. Learner self-attendance remains prohibited by `POST /api/attendance/online`.
-- The current CI workflow intends to run TypeScript typecheck and Android JS bundle export. The latest app branch changes currently have no associated workflow run/status, so they are not CI-verified.
+- The current CI workflow is configured for TypeScript typecheck and Android JS bundle export. The latest PR #206 head has both LMS CI and Native Android workflow runs, but neither has executed a step: the Actions job records show `runner_id: 0`, empty `runner_name`, `steps: []`, and a 1–3 second job lifetime. The same runner-allocation signature is present on the other open website PRs. This is an Actions runner provisioning/availability blocker, not a test/build result; the available GitHub connection can inspect and retry runs but cannot administer hosted runners or inspect account billing.
 
 ## Android-first delivery sequence
 
 ### Phase 1 — safe foundation (implemented, pending CI verification)
 - Maintain the existing isolated Expo React Native workspace; do not recreate it or change the website deployment pipeline.
-- Continue hardening the typed API client, secure session lifecycle, API error handling and expiry/logout behavior.
+- Continue hardening the typed API client, secure session lifecycle, API error handling and expiry/logout behavior. The current PR #206 implementation preserves a saved SecureStore token through network/timeout/5xx errors and clears it only for explicit HTTP 401/403 rejection; physical offline/reconnect testing remains pending.
 - Keep the API base URL environment-configurable and avoid embedding production secrets.
 - Add focused automated tests for API error handling, expired sessions and secure logout behavior.
 
