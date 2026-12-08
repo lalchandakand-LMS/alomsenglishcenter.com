@@ -46,6 +46,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [courseTitle, setCourseTitle] = useState('');
   const [courseTitleBn, setCourseTitleBn] = useState('');
+  const [courseSubtitle, setCourseSubtitle] = useState('');
+  const [courseSubtitleBn, setCourseSubtitleBn] = useState('');
+  const [courseLearningOutcomes, setCourseLearningOutcomes] = useState('');
+  const [courseRequirements, setCourseRequirements] = useState('');
+  const [courseTargetAudience, setCourseTargetAudience] = useState('');
   const [courseCategory, setCourseCategory] = useState('IELTS');
   const [courseLevel, setCourseLevel] = useState('Intermediate');
   const [courseInstructor, setCourseInstructor] = useState('Alomgir Hossain');
@@ -400,6 +405,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setEditingCourseId(null);
     setCourseTitle('');
     setCourseTitleBn('');
+    setCourseSubtitle('');
+    setCourseSubtitleBn('');
+    setCourseLearningOutcomes('');
+    setCourseRequirements('');
+    setCourseTargetAudience('');
     setCourseCategory('IELTS');
     setCourseLevel('Intermediate');
     setCourseInstructor('Alomgir Hossain');
@@ -419,6 +429,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setEditingCourseId(course.id);
     setCourseTitle(course.title || '');
     setCourseTitleBn(course.titleBn || '');
+    setCourseSubtitle(course.subtitle || '');
+    setCourseSubtitleBn(course.subtitleBn || '');
+    setCourseLearningOutcomes((course.learningOutcomes || []).join('\n'));
+    setCourseRequirements((course.requirements || []).join('\n'));
+    setCourseTargetAudience((course.targetAudience || []).join('\n'));
     setCourseCategory(course.category || 'IELTS');
     setCourseLevel(course.level || 'Intermediate');
     setCourseInstructor(course.instructorName || 'Alomgir Hossain');
@@ -454,8 +469,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       ...(editingCourseId ? { id: editingCourseId } : {}),
       title,
       titleBn: courseTitleBn.trim(),
-      subtitle: '',
+      subtitle: courseSubtitle.trim(),
+      subtitleBn: courseSubtitleBn.trim(),
       description: courseDescription.trim(),
+      learningOutcomes: courseLearningOutcomes.split('\n').map((item) => item.trim()).filter(Boolean),
+      requirements: courseRequirements.split('\n').map((item) => item.trim()).filter(Boolean),
+      targetAudience: courseTargetAudience.split('\n').map((item) => item.trim()).filter(Boolean),
       category: courseCategory.trim() || 'IELTS',
       level: courseLevel.trim() || 'Intermediate',
       instructorName: courseInstructor.trim() || 'Alomgir Hossain',
@@ -915,6 +934,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             <Text style={{ color: '#91a5bd', fontSize: 10, lineHeight: 15 }}>বিদ্যমান ওয়েব Admin API ব্যবহার করে কোর্স তৈরি/সম্পাদনা/আর্কাইভ করুন। আর্কাইভ করলে ভর্তি বা শিক্ষার্থীর ইতিহাস মুছে যাবে না।</Text>
             <TextInput value={courseTitle} onChangeText={setCourseTitle} placeholder="Course title (English)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseTitleBn} onChangeText={setCourseTitleBn} placeholder="কোর্সের বাংলা নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseSubtitle} onChangeText={setCourseSubtitle} placeholder="Course subtitle (English)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseSubtitleBn} onChangeText={setCourseSubtitleBn} placeholder="কোর্সের বাংলা উপশিরোনাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseLearningOutcomes} onChangeText={setCourseLearningOutcomes} multiline placeholder="Learning outcomes (প্রতি লাইনে একটি)" placeholderTextColor="#8792a5" style={{ minHeight: 70, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseRequirements} onChangeText={setCourseRequirements} multiline placeholder="Requirements (প্রতি লাইনে একটি)" placeholderTextColor="#8792a5" style={{ minHeight: 70, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseTargetAudience} onChangeText={setCourseTargetAudience} multiline placeholder="Target audience (প্রতি লাইনে একটি)" placeholderTextColor="#8792a5" style={{ minHeight: 70, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput value={courseCategory} onChangeText={setCourseCategory} placeholder="Category" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
               <TextInput value={courseLevel} onChangeText={setCourseLevel} placeholder="Level" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
