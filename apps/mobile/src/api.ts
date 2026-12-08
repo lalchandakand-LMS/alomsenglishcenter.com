@@ -31,7 +31,6 @@ export type Course = {
   learningOutcomes?: string[];
   requirements?: string[];
   targetAudience?: string[];
-  subtitleBn?: string;
   category?: string;
   level?: string;
   instructorName?: string;
