@@ -394,6 +394,20 @@ export type NativeAdminEnrollment = {
   status: 'active' | 'suspended' | 'completed' | string;
 };
 
+export type NativeAdminAttendance = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  branchName: string;
+  courseTitle: string;
+  sessionDate: string;
+  mode: 'online' | 'offline';
+  status: 'present' | 'late' | 'absent' | string;
+  recordedBy: string;
+  createdAt: string;
+};
+
 export type NativeAdminOverview = {
   users: NativeAdminUser[];
   courses: Course[];
@@ -411,6 +425,7 @@ export type NativeAdminOverview = {
   };
   payments: NativeAdminPayment[];
   admissionApplications: NativeAdminAdmissionApplication[];
+  attendance: NativeAdminAttendance[];
 };
 
 export async function grantNativeAdminEnrollment(
@@ -443,6 +458,20 @@ export async function updateNativeAdminEnrollment(
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
+}
+
+export async function updateNativeAdminAttendance(
+  token: string,
+  adminPinToken: string,
+  attendanceId: string,
+  input: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' },
+) {
+  return request<{ id: string; sessionDate: string; mode: string; status: string }>(
+    `/admin/attendance/${encodeURIComponent(attendanceId)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    token,
+    adminPinToken,
+  );
 }
 
 export type NativeAdminCourseDraft = {
