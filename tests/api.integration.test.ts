@@ -2151,6 +2151,16 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       crypto.createHmac('sha1', turnTestSecret).update(turnServer.username || '').digest('base64'),
       'TURN credentials must be short-lived coturn REST HMAC credentials, not the shared secret',
     );
+    const fallbackJoin = await apiJson<{
+      iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+    }>(
+      '/api/live-classroom/' + actualClassId + '/join',
+      { method: 'POST', token: studentToken },
+    );
+    assert.equal(fallbackJoin.status, 200);
+    assert.equal(fallbackJoin.data.iceServers.length, 1, 'Without TURN configuration, the join API must return only the STUN fallback');
+    assert.deepEqual(fallbackJoin.data.iceServers[0].urls, ['stun:stun.l.google.com:19302']);
+    assert.equal(fallbackJoin.data.iceServers[0].credential, undefined);
     const adminJoin = await apiJson<{ self: { userId: string } }>('/api/live-classroom/' + actualClassId + '/join', {
       method: 'POST', token: adminToken,
     });
