@@ -4,7 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
 const allowedMenuViews = ['home', 'landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category'];
@@ -30,6 +30,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(() => Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
   const [landingSeo, setLandingSeo] = useState<Record<string, { title: string; description: string; canonicalUrl: string; ogImageUrl: string; robots: 'index, follow' | 'noindex, nofollow' }>>(() => Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
   const [menus, setMenus] = useState(cms.navigationMenus || []);
+  const [categories, setCategories] = useState(cms.categories || []);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setSectionVisibility(Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
     setLandingSeo(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
     setMenus(cms.navigationMenus || []);
+    setCategories(cms.categories || []);
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -71,6 +73,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         homeSectionVisibilityEdited: homepageSections,
         landingPageSeo: landingSeo,
         navigationMenus: menus.map((menu, index) => ({ ...menu, order: index + 1 })),
+        categories: categories.map((category, index) => ({ ...category, order: index + 1 })),
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -99,6 +102,23 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Course Category Management</Text>
+      {categories.map((category) => <View key={category.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+        <TextInput value={category.nameBn} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, nameBn: value } : item))} placeholder="Category name (Bangla)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={category.nameEn} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, nameEn: value } : item))} placeholder="Category name (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={category.slug} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, slug: value } : item))} placeholder="Slug" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={category.badge} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, badge: value } : item))} placeholder="Badge" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={category.icon} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, icon: value } : item))} placeholder="Icon" placeholderTextColor="#8792a5" style={field} />
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TextInput value={category.colorFrom} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, colorFrom: value } : item))} placeholder="Start color" placeholderTextColor="#8792a5" style={[field, { flex: 1 }]} />
+          <TextInput value={category.colorTo} onChangeText={(value) => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, colorTo: value } : item))} placeholder="End color" placeholderTextColor="#8792a5" style={[field, { flex: 1 }]} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 7 }}>
+          <Pressable onPress={() => setCategories((current) => current.map((item) => item.id === category.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: category.active ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{category.active ? 'Active' : 'Hidden'}</Text></Pressable>
+          <Pressable onPress={() => setCategories((current) => current.filter((item) => item.id !== category.id))} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable>
+        </View>
+      </View>)}
+      <Pressable onPress={() => setCategories((current) => [...current, { id: 'mobile-category-' + Date.now(), slug: 'new-category-' + current.length, nameBn: 'নতুন ক্যাটাগরি', nameEn: 'New Category', badge: 'NEW', icon: 'book-open', colorFrom: '#ff7900', colorTo: '#10233b', active: true, order: current.length + 1 }])} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Course Category</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Navigation Menu Management</Text>
       {menus.map((menu, index) => <View key={menu.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
         <TextInput value={menu.labelBn} onChangeText={(value) => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, labelBn: value } : item))} placeholder="Menu label (Bangla)" placeholderTextColor="#8792a5" style={field} />
