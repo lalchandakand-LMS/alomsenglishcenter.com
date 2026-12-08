@@ -20,7 +20,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     setSlides(settings.heroSliders || []);
-    setConfig(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true });
+    setConfig(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
   }, [overview.settings]);
 
   const patchSlide = (index: number, patch: Partial<HeroSlide>) => setSlides((current) => current.map((slide, i) => i === index ? { ...slide, ...patch } : slide));
