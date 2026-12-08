@@ -32,6 +32,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   }, [overview.settings]);
 
   const save = async () => {
+    const imageUrls = [logoUrl, ...Object.values(teacherImages)].filter(Boolean);
+    if (imageUrls.some((value) => !(value.startsWith('https://') || value.startsWith('/')))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     setSaving(true);
     try {
       const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
@@ -60,10 +62,10 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Announcement: {announcementActive ? 'Active' : 'Hidden'} · পরিবর্তন করুন</Text>
       </Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
-      {(cms.teachers || []).map((teacher) => <>
+      {(cms.teachers || []).map((teacher) => <React.Fragment key={teacher.id}>
         <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
         <TextInput key={teacher.id} value={teacherImages[teacher.id] ?? teacher.imageUrl} onChangeText={(value) => setTeacherImages((current) => ({ ...current, [teacher.id]: value }))} autoCapitalize="none" placeholder="Teacher image URL" placeholderTextColor="#8792a5" style={field} />
-      </>)}
+      </React.Fragment>)}
       <Pressable disabled={saving} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: saving ? 0.5 : 1 }}>
         <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Homepage CMS সংরক্ষণ করুন'}</Text>
       </Pressable>
