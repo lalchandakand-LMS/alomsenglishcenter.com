@@ -25,6 +25,18 @@ export type Course = {
   price?: number;
   priceBdt?: number;
   originalPriceBdt?: number;
+  titleBn?: string;
+  subtitle?: string;
+  subtitleBn?: string;
+  category?: string;
+  level?: string;
+  instructorName?: string;
+  durationLabel?: string;
+  thumbnailUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  published?: boolean;
+  trashed?: boolean;
   [key: string]: unknown;
 };
 
@@ -388,6 +400,54 @@ export type NativeAdminOverview = {
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
+}
+
+export type NativeAdminCourseDraft = {
+  id?: string;
+  title: string;
+  titleBn?: string;
+  subtitle?: string;
+  subtitleBn?: string;
+  description?: string;
+  category?: string;
+  level?: string;
+  instructorName?: string;
+  priceBdt?: number;
+  originalPriceBdt?: number;
+  durationLabel?: string;
+  thumbnailUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  published?: boolean;
+  trashed?: boolean;
+};
+
+export async function saveNativeAdminCourse(
+  token: string,
+  adminPinToken: string,
+  draft: NativeAdminCourseDraft,
+) {
+  return request<{ course: Course }>('/admin/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...draft,
+      // The existing server upsert expects subtitle to be present on both create and update.
+      subtitle: draft.subtitle || '',
+    }),
+  }, token, adminPinToken);
+}
+
+export async function archiveNativeAdminCourse(
+  token: string,
+  adminPinToken: string,
+  courseId: string,
+) {
+  return request<{ id: string; permanent: boolean }>(
+    `/admin/courses/${encodeURIComponent(courseId)}`,
+    { method: 'DELETE' },
+    token,
+    adminPinToken,
+  );
 }
 
 export async function updateNativeAdminUser(
