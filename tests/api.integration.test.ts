@@ -2346,8 +2346,18 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
 });
 
 test('lesson quiz endpoint hides answer keys from learners until submission', async () => {
-  const courseId = 'ielts-band-8-mastery';
+  const availableCourse = await db.get<{ id: string }>(
+    'SELECT c.id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    [studentUid],
+  );
+  assert.ok(availableCourse, 'Expected a published course without an existing student enrollment');
+  const courseId = availableCourse.id;
   const lessonId = 'lesson-quiz-answer-redaction-test';
+  const enrollmentId = 'lesson-quiz-answer-redaction-enrollment';
+  await db.run(
+    'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?)',
+    [enrollmentId, studentUid, courseId, new Date().toISOString(), 'active'],
+  );
   await db.run(
     'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, is_published, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
@@ -2382,6 +2392,16 @@ test('lesson quiz endpoint hides answer keys from learners until submission', as
     assert.equal(Object.hasOwn(learnerQuestion, 'correctIndex'), false);
     assert.equal(Object.hasOwn(learnerQuestion, 'explanation'), false);
 
+    const enrolledLearnerResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`, { token: studentToken });
+    assert.equal(enrolledLearnerResponse.status, 200);
+    const enrolledQuestion = enrolledLearnerResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(enrolledQuestion, 'Expected the enrolled learner to receive the quiz question');
+    assert.deepEqual(enrolledQuestion.options, ['Option A', 'Option B']);
+    assert.equal(Object.hasOwn(enrolledQuestion, 'correctIndex'), false);
+    assert.equal(Object.hasOwn(enrolledQuestion, 'explanation'), false);
+
     const staffResponse = await apiJson<{
       lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
     }>(`/api/courses/${courseId}/lessons`, { token: adminToken });
@@ -2392,5 +2412,6 @@ test('lesson quiz endpoint hides answer keys from learners until submission', as
     assert.equal(staffQuestion.explanation, 'Option B is correct because this is a test fixture.');
   } finally {
     await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    await db.run('DELETE FROM enrollments WHERE id = ?', [enrollmentId]);
   }
 });
