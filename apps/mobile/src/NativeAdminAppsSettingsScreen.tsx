@@ -11,6 +11,7 @@ type AppSettings = {
   accentColor?: string;
   logoUrl?: string;
   launcherIconUrl?: string;
+  splashEnabled?: boolean;
   splashLogoUrl?: string;
   splashTextBn?: string;
   splashTextEn?: string;
@@ -30,6 +31,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [accentColor, setAccentColor] = useState(saved.accentColor || '#ff7900');
   const [logoUrl, setLogoUrl] = useState(saved.logoUrl || '');
   const [launcherIconUrl, setLauncherIconUrl] = useState(saved.launcherIconUrl || '');
+  const [splashEnabled, setSplashEnabled] = useState(saved.splashEnabled !== false);
   const [splashLogoUrl, setSplashLogoUrl] = useState(saved.splashLogoUrl || saved.logoUrl || '');
   const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
@@ -46,6 +48,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setAccentColor(current.accentColor || '#ff7900');
     setLogoUrl(current.logoUrl || '');
     setLauncherIconUrl(current.launcherIconUrl || '');
+    setSplashEnabled(current.splashEnabled !== false);
     setSplashLogoUrl(current.splashLogoUrl || current.logoUrl || '');
     setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
@@ -81,7 +84,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     try {
       await saveNativeAdminSettings(token, adminPinToken, { appSettings: {
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
-        splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
+        splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(),
       } });
       await onRefresh();
@@ -106,10 +109,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={appTaglineBn} onChangeText={setAppTaglineBn} placeholder="App tagline Bangla" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>App Tagline (English)</Text>
       <TextInput value={appTaglineEn} onChangeText={setAppTaglineEn} placeholder="App tagline English" placeholderTextColor="#64748b" style={field} />
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Appearance & Theme</Text>
       <Text style={label}>App Theme · Primary Color (#RRGGBB)</Text>
       <TextInput value={primaryColor} onChangeText={setPrimaryColor} autoCapitalize="none" placeholder="#c45a12" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>App Theme · Accent Color (#RRGGBB)</Text>
       <TextInput value={accentColor} onChangeText={setAccentColor} autoCapitalize="none" placeholder="#ff7900" placeholderTextColor="#64748b" style={field} />
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Branding</Text>
       <Text style={label}>In-App Brand Logo</Text>
       <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="App logo URL" placeholderTextColor="#64748b" style={field} />
       {uploadButton('logo', 'Gallery থেকে App Logo Upload / Replace')}
@@ -119,6 +124,10 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={launcherIconUrl} onChangeText={setLauncherIconUrl} autoCapitalize="none" placeholder="Launcher icon image URL" placeholderTextColor="#64748b" style={field} />
       {uploadButton('icon', 'Gallery থেকে Launcher Icon Upload / Replace')}
       {launcherIconUrl ? <Image source={{ uri: resolveAsset(launcherIconUrl) }} style={{ width: 76, height: 76, alignSelf: 'center', borderRadius: 16 }} resizeMode="contain" /> : null}
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Splash Screen Settings</Text>
+      <Pressable onPress={() => setSplashEnabled((value) => !value)} style={{ backgroundColor: splashEnabled ? '#ffead8' : '#e5e7eb', padding: 10, borderRadius: 9 }}>
+        <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>Splash Screen: {splashEnabled ? 'Enabled' : 'Disabled'} · Tap to change</Text>
+      </Pressable>
       <Text style={label}>Splash Screen Logo</Text>
       <TextInput value={splashLogoUrl} onChangeText={setSplashLogoUrl} autoCapitalize="none" placeholder="Splash logo URL" placeholderTextColor="#64748b" style={field} />
       {uploadButton('splash', 'Gallery থেকে Splash Logo Upload / Replace')}
