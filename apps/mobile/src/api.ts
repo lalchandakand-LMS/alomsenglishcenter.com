@@ -298,6 +298,32 @@ export type NativeAdminPayment = {
   verifiedAt: string;
 };
 
+export type NativeAdminAdmissionApplication = {
+  id: string;
+  applicantName: string;
+  phone: string;
+  email: string;
+  schoolName: string;
+  className: string;
+  rollNumber: string;
+  photoUrl: string;
+  guardianName: string;
+  guardianPhone: string;
+  guardianRelation: string;
+  address: string;
+  quota: string;
+  branchId: string;
+  courseId: string;
+  status: string;
+  reviewNote: string;
+  reviewedBy: string;
+  reviewedAt: string;
+  linkedUserId: string;
+  enrollmentId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type NativeAdminOverview = {
   analytics: {
     studentCount: number;
@@ -310,6 +336,7 @@ export type NativeAdminOverview = {
     verifiedRevenueBdt: number;
   };
   payments: NativeAdminPayment[];
+  admissionApplications: NativeAdminAdmissionApplication[];
 };
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
@@ -326,6 +353,22 @@ export async function reviewNativeAdminPayment(
   return request<{ id: string; status: string; verifiedAt: string }>(
     `/admin/payments/${encodeURIComponent(paymentId)}/verify`,
     { method: 'PATCH', body: JSON.stringify({ status, note }) },
+    token,
+    adminPinToken,
+  );
+}
+
+export async function reviewNativeAdminAdmission(
+  token: string,
+  adminPinToken: string,
+  applicationId: string,
+  status: 'approved' | 'rejected',
+  reviewNote?: string,
+  userId?: string,
+) {
+  return request<{ id: string; status: string; linkedUserId: string; enrollmentId: string; reviewedAt: string }>(
+    `/admin/admission-applications/${encodeURIComponent(applicationId)}`,
+    { method: 'PATCH', body: JSON.stringify({ status, reviewNote, userId }) },
     token,
     adminPinToken,
   );
