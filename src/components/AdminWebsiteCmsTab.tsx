@@ -783,6 +783,75 @@ export function AdminWebsiteCmsTab({
         )}
 
       {cmsTab === 'homepage' && (
+        <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-offline-highlights-editor">
+          <div>
+            <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
+            <p className={`mt-1 text-xs ${mutedText}`}>“অফলাইনে শেখা, আরও ইন্টারঅ্যাকটিভভাবে!” সেকশনের প্রতিটি কার্ডের ছবি ও লেখা এখানে পরিবর্তন করুন। বিদ্যমান Media Library / Image Picker ব্যবহার করুন।</p>
+          </div>
+          {(draft.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((item, index) => (
+            <div key={item.id} className={`grid grid-cols-1 gap-4 rounded-xl border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${subPanelCls}`}>
+              <div className="space-y-2">
+                <p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p>
+                <ImagePickerField
+                  label="Card Image"
+                  value={item.imageUrl || ""}
+                  onChange={(imageUrl) => setDraft((prev) => ({
+                    ...prev,
+                    offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
+                      card.id === item.id ? { ...card, imageUrl } : card
+                    ),
+                  }))}
+                  isDark={isDark}
+                  folder="banners"
+                />
+                {item.imageUrl && (
+                  <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
+                    <img src={item.imageUrl} alt={item.titleEn || item.titleBn} className="aspect-video w-full object-cover" />
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {([
+                  ["titleBn", "শিরোনাম (বাংলা)"],
+                  ["titleEn", "Heading (English)"],
+                  ["descBn", "বর্ণনা (বাংলা)"],
+                  ["descEn", "Description (English)"],
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="space-y-1 text-xs font-semibold">
+                    <span>{label}</span>
+                    {field.startsWith("desc") ? (
+                      <textarea value={item[field] || ""} rows={3}
+                        onChange={(event) => setDraft((prev) => ({
+                          ...prev,
+                          offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
+                            card.id === item.id ? { ...card, [field]: event.target.value } : card
+                          ),
+                        }))}
+                        className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
+                    ) : (
+                      <input value={item[field] || ""}
+                        onChange={(event) => setDraft((prev) => ({
+                          ...prev,
+                          offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
+                            card.id === item.id ? { ...card, [field]: event.target.value } : card
+                          ),
+                        }))}
+                        className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
+                    )}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="flex justify-end">
+            <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-orange-500 disabled:opacity-60">
+              <Save className="h-4 w-4" /> {saving ? "Saving..." : "Save Offline Learning Section"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
