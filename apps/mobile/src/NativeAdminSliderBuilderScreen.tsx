@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
-import { NativeAdminOverview, saveNativeAdminCarousel } from './api';
+import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { API_BASE_URL, NativeAdminOverview, saveNativeAdminCarousel } from './api';
 
+type HeroSlideElement = { id: string; type: 'heading' | 'text' | 'image' | 'button' | 'shape'; textBn?: string; textEn?: string; imageUrl?: string; linkUrl?: string; x: number; y: number; width: number; height: number; fontSize: number; color: string; backgroundColor: string; visible: boolean; locked: boolean };
 type HeroSlide = {
   id: string; badgeBn: string; badgeEn: string; titleBn: string; titleEn: string;
   subtitleBn: string; subtitleEn: string; ctaBn: string; ctaEn: string;
   linkUrl?: string; imageUrl: string; mobileImageUrl?: string; targetCategory: string;
-  active: boolean; order: number; [key: string]: unknown;
+  active: boolean; order: number; elements?: HeroSlideElement[]; [key: string]: unknown;
 };
 type CarouselConfig = { autoplay: boolean; intervalMs: number; animationType: 'fade' | 'slide'; imageFit: 'contain' | 'cover'; showArrows: boolean; showDots: boolean; [key: string]: unknown };
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onError: (message: string) => void };
@@ -30,12 +31,34 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     linkUrl: '', imageUrl: '', mobileImageUrl: '', targetCategory: 'IELTS',
     active: true, order: current.length + 1,
   }]);
+  const addLayer = (slideIndex: number, type: HeroSlideElement['type']) => {
+    const count = slides[slideIndex].elements?.length || 0;
+    const layer: HeroSlideElement = { id: 'mobile-layer-' + Date.now() + '-' + type, type, textBn: type === 'heading' ? 'নতুন শিরোনাম' : type === 'button' ? 'এখনই দেখুন' : 'নতুন লেখা', textEn: type === 'heading' ? 'New Heading' : type === 'button' ? 'Explore Now' : 'New text', imageUrl: '', linkUrl: '', x: 8, y: Math.min(75, 12 + count * 12), width: type === 'shape' ? 18 : 55, height: type === 'image' || type === 'shape' ? 18 : 12, fontSize: type === 'heading' ? 28 : 16, color: '#FFFFFF', backgroundColor: type === 'button' || type === 'shape' ? '#EA580C' : 'transparent', visible: true, locked: false };
+    patchSlide(slideIndex, { elements: [...(slides[slideIndex].elements || []), layer] });
+  };
+  const patchLayer = (slideIndex: number, layerId: string, patch: Partial<HeroSlideElement>) => patchSlide(slideIndex, { elements: (slides[slideIndex].elements || []).map((layer) => layer.id === layerId ? { ...layer, ...patch } : layer) });
+  const moveLayer = (slideIndex: number, layerIndex: number, direction: -1 | 1) => {
+    const layers = [...(slides[slideIndex].elements || [])];
+    const target = layerIndex + direction;
+    if (target < 0 || target >= layers.length) return;
+    [layers[layerIndex], layers[target]] = [layers[target], layers[layerIndex]];
+    patchSlide(slideIndex, { elements: layers });
+  };
   const save = async () => {
     if (slides.some((slide) => slide.active && (!slide.titleEn.trim() || !slide.imageUrl.trim()))) {
       onError('প্রতিটি active slide-এর English title ও image URL দিতে হবে।'); return;
     }
     if (slides.some((slide) => slide.active && slide.imageUrl && !(slide.imageUrl.startsWith('https://') || (slide.imageUrl.startsWith('/') && !slide.imageUrl.startsWith('//'))))) {
       onError('Slider image URL HTTPS অথবা website-এর /uploads/... path হতে হবে।'); return;
+    }
+    if (slides.some((slide) => (slide.elements || []).some((layer) => layer.x < 0 || layer.x > 100 || layer.y < 0 || layer.y > 100 || layer.width < 1 || layer.width > 100 || layer.height < 1 || layer.height > 100 || layer.fontSize < 8 || layer.fontSize > 96 || !/^#[0-9a-fA-F]{6}$/.test(layer.color) || !(layer.backgroundColor === 'transparent' || /^#[0-9a-fA-F]{6}$/.test(layer.backgroundColor))))) {
+      onError('Slider layer-এর position, size, font ও color সঠিক format-এ দিন।'); return;
+    }
+    if (slides.some((slide) => (slide.elements || []).some((layer) => layer.type === 'image' && layer.visible && !layer.imageUrl?.trim()))) {
+      onError('প্রতিটি visible Image layer-এর image URL দিতে হবে।'); return;
+    }
+    if (slides.some((slide) => (slide.elements || []).some((layer) => layer.type === 'image' && layer.visible && layer.imageUrl && !(layer.imageUrl.startsWith('https://') || (layer.imageUrl.startsWith('/') && !layer.imageUrl.startsWith('//')))))) {
+      onError('Layer image URL HTTPS অথবা website-এর /uploads/... path হতে হবে।'); return;
     }
     setSaving(true);
     try {
@@ -61,7 +84,9 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
         <View key={slide.id} style={{ backgroundColor: '#071426', borderRadius: 11, padding: 10, gap: 7 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900', flex: 1 }}>Slide {index + 1}</Text>
-            <Pressable onPress={() => patchSlide(index, { active: !slide.active })} style={{ backgroundColor: slide.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{slide.active ? 'Active' : 'Hidden'}</Text></Pressable>
+            <Pressable disabled={index === 0} onPress={() => setSlides((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === 0 ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↑</Text></Pressable>
+            <Pressable disabled={index === slides.length - 1} onPress={() => setSlides((current) => { const next = [...current]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === slides.length - 1 ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↓</Text></Pressable>
+            <Pressable onPress={() => patchSlide(index, { active: !slide.active }) style={{ backgroundColor: slide.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{slide.active ? 'Active' : 'Hidden'}</Text></Pressable>
             <Pressable onPress={() => setSlides((current) => current.filter((_, i) => i !== index))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Remove</Text></Pressable>
           </View>
           {([
@@ -74,6 +99,31 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
           ] as const).map(([key, placeholder]) => (
             <TextInput key={key} value={String(slide[key] || '')} onChangeText={(value) => patchSlide(index, { [key]: value })} autoCapitalize="none" placeholder={placeholder} placeholderTextColor="#8792a5" style={input} />
           ))}
+          <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '900' }}>Slide Layer Builder</Text>
+          <View style={{ height: 176, borderRadius: 9, overflow: 'hidden', backgroundColor: '#0b1728', borderWidth: 1, borderColor: '#304861' }}>
+            {!!slide.imageUrl && <Image source={{ uri: slide.imageUrl.startsWith('/') ? API_BASE_URL + slide.imageUrl : slide.imageUrl }} resizeMode={config.imageFit === 'cover' ? 'cover' : 'contain'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />}
+            {(slide.elements || []).filter((layer) => layer.visible).map((layer) => <View key={layer.id} style={{ position: 'absolute', left: layer.x + '%', top: layer.y + '%', width: layer.width + '%', height: layer.height + '%', alignItems: 'center', justifyContent: 'center', backgroundColor: layer.backgroundColor, borderRadius: layer.type === 'button' || layer.type === 'shape' ? 8 : 0, overflow: 'hidden', borderWidth: 1, borderColor: '#ffffff55' }}>
+              {layer.type === 'image' && layer.imageUrl ? <Image source={{ uri: layer.imageUrl.startsWith('/') ? API_BASE_URL + layer.imageUrl : layer.imageUrl }} resizeMode="contain" style={{ width: '100%', height: '100%' }} /> : <Text numberOfLines={2} style={{ color: layer.color, fontSize: Math.max(8, Math.min(18, layer.fontSize * 0.55)), fontWeight: layer.type === 'heading' ? '900' : '700', textAlign: 'center' }}>{layer.textEn || layer.textBn}</Text>}
+            </View>)}
+            {!slide.imageUrl && <Text style={{ color: '#91a5bd', textAlign: 'center', marginTop: 72, fontSize: 10 }}>Slide preview · add a background image URL</Text>}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{(['heading', 'text', 'image', 'button', 'shape'] as const).map((type) => <Pressable key={type} onPress={() => addLayer(index, type)} style={{ backgroundColor: '#1c5276', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>+ {type}</Text></Pressable>)}</View>
+          {(slide.elements || []).map((layer, layerIndex) => <View key={layer.id} style={{ backgroundColor: '#10233b', borderRadius: 8, padding: 8, gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900', flex: 1 }}>{layer.type.toUpperCase()} · {layerIndex + 1}</Text>
+              <Pressable disabled={layerIndex === 0 || layer.locked} onPress={() => moveLayer(index, layerIndex, -1)} style={{ backgroundColor: '#263d59', padding: 6, borderRadius: 6, opacity: layerIndex === 0 || layer.locked ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↑</Text></Pressable>
+              <Pressable disabled={layerIndex === (slide.elements || []).length - 1 || layer.locked} onPress={() => moveLayer(index, layerIndex, 1)} style={{ backgroundColor: '#263d59', padding: 6, borderRadius: 6, opacity: layerIndex === (slide.elements || []).length - 1 || layer.locked ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↓</Text></Pressable>
+              <Pressable onPress={() => patchLayer(index, layer.id, { visible: !layer.visible })} style={{ backgroundColor: layer.visible ? '#17633e' : '#7f2e35', padding: 6, borderRadius: 6 }}><Text style={{ color: '#fff', fontSize: 9 }}>{layer.visible ? 'Show' : 'Hidden'}</Text></Pressable>
+              <Pressable onPress={() => patchLayer(index, layer.id, { locked: !layer.locked })} style={{ backgroundColor: '#263d59', padding: 6, borderRadius: 6 }}><Text style={{ color: '#fff', fontSize: 9 }}>{layer.locked ? 'Unlock' : 'Lock'}</Text></Pressable>
+              <Pressable onPress={() => patchSlide(index, { elements: (slide.elements || []).filter((item) => item.id !== layer.id) })} style={{ backgroundColor: '#7f2e35', padding: 6, borderRadius: 6 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable>
+            </View>
+            <TextInput editable={!layer.locked} value={layer.textEn || ''} onChangeText={(value) => patchLayer(index, layer.id, { textEn: value })} placeholder="Layer text (English)" placeholderTextColor="#8792a5" style={[input, { opacity: layer.locked ? 0.5 : 1 }]} />
+            <TextInput editable={!layer.locked} value={layer.textBn || ''} onChangeText={(value) => patchLayer(index, layer.id, { textBn: value })} placeholder="Layer text (Bangla)" placeholderTextColor="#8792a5" style={[input, { opacity: layer.locked ? 0.5 : 1 }]} />
+            {layer.type === 'image' && <TextInput editable={!layer.locked} value={layer.imageUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { imageUrl: value })} autoCapitalize="none" placeholder="Layer image URL" placeholderTextColor="#8792a5" style={input} />}
+            {layer.type === 'button' && <TextInput editable={!layer.locked} value={layer.linkUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { linkUrl: value })} autoCapitalize="none" placeholder="Button destination URL" placeholderTextColor="#8792a5" style={input} />}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{(['x', 'y', 'width', 'height', 'fontSize'] as const).map((key) => <View key={key} style={{ width: '31%', gap: 3 }}><Text style={{ color: '#91a5bd', fontSize: 8 }}>{key.toUpperCase()}</Text><TextInput editable={!layer.locked} value={String(layer[key])} onChangeText={(value) => patchLayer(index, layer.id, { [key]: Number(value) || 0 })} keyboardType="decimal-pad" style={input} /></View>)}</View>
+            <TextInput editable={!layer.locked} value={layer.color} onChangeText={(value) => patchLayer(index, layer.id, { color: value })} placeholder="Text color #RRGGBB" placeholderTextColor="#8792a5" style={input} />
+            <TextInput editable={!layer.locked} value={layer.backgroundColor} onChangeText={(value) => patchLayer(index, layer.id, { backgroundColor: value })} placeholder="Fill color #RRGGBB or transparent" placeholderTextColor="#8792a5" style={input} />
+          </View>)}
         </View>
       ))}
       <Pressable onPress={addSlide} style={{ backgroundColor: '#1c5276', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Slider</Text></Pressable>
