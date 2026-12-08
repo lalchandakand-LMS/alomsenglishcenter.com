@@ -433,6 +433,7 @@ export type NativeAdminOverview = {
   branchManagers: NativeAdminBranchManager[];
   guardianReports: NativeAdminGuardianReport[];
   certificates: NativeAdminCertificate[];
+  logs: NativeAdminLog[];
   settings: Record<string, unknown>;
 };
 
@@ -440,6 +441,7 @@ export type NativeAdminCoupon = { id: string; code: string; discountPercent: num
 export type NativeAdminBranchManager = { id: string; name: string; email: string; branchName: string; city: string; phone: string; active: boolean };
 export type NativeAdminGuardianReport = { id: string; guardianId: string; guardianEmail: string; studentId: string; studentEmail: string; studentName: string; branchName: string; reportPeriod: string; attendancePercent: number; examAverage: number; summaryNote: string; createdBy: string; createdAt: string };
 export type NativeAdminCertificate = { id: string; certId: string; userId: string; studentName: string; courseId: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean };
+export type NativeAdminLog = { id: string; actorEmail: string; actorRole: string; actionType: string; summary: string; createdAt: string };
 
 export async function grantNativeAdminEnrollment(
   token: string,
