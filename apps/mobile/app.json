@@ -14,7 +14,7 @@
     "android": {
       "package": "com.alomsenglishcenter.student",
       "adaptiveIcon": {
-        "backgroundColor": "#ff7900",
+        "backgroundColor": "#050316",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -47,7 +47,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#fff7ed"
+      "backgroundColor": "#050316"
     }
   }
 }
