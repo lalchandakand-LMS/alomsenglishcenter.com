@@ -31,10 +31,10 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     active: true, order: current.length + 1,
   }]);
   const save = async () => {
-    if (slides.some((slide) => !slide.titleEn.trim() || !slide.imageUrl.trim())) {
+    if (slides.some((slide) => slide.active && (!slide.titleEn.trim() || !slide.imageUrl.trim()))) {
       onError('প্রতিটি active slide-এর English title ও image URL দিতে হবে।'); return;
     }
-    if (slides.some((slide) => slide.imageUrl && !(slide.imageUrl.startsWith('https://') || slide.imageUrl.startsWith('/')))) {
+    if (slides.some((slide) => slide.active && slide.imageUrl && !(slide.imageUrl.startsWith('https://') || slide.imageUrl.startsWith('/')))) {
       onError('Slider image URL HTTPS অথবা website-এর /uploads/... path হতে হবে।'); return;
     }
     setSaving(true);
