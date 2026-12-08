@@ -2344,3 +2344,53 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     await db.run('DELETE FROM course_batches WHERE id IN (?, ?)', [batchId, wrongBatchId]);
   }
 });
+
+test('lesson quiz endpoint hides answer keys from learners until submission', async () => {
+  const courseId = 'ielts-band-8-mastery';
+  const lessonId = 'lesson-quiz-answer-redaction-test';
+  await db.run(
+    'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, is_published, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      lessonId,
+      courseId,
+      'Quiz Answer Redaction Test',
+      'Module 1',
+      999,
+      5,
+      1,
+      '',
+      '',
+      1,
+      JSON.stringify([{
+        id: 'redaction-question-1',
+        question: 'Which option is correct?',
+        options: ['Option A', 'Option B'],
+        correctIndex: 1,
+        explanation: 'Option B is correct because this is a test fixture.',
+      }]),
+    ],
+  );
+
+  try {
+    const learnerResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`);
+    assert.equal(learnerResponse.status, 200);
+    const learnerQuestion = learnerResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(learnerQuestion, 'Expected the public free-preview quiz question');
+    assert.deepEqual(learnerQuestion.options, ['Option A', 'Option B']);
+    assert.equal(Object.hasOwn(learnerQuestion, 'correctIndex'), false);
+    assert.equal(Object.hasOwn(learnerQuestion, 'explanation'), false);
+
+    const staffResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`, { token: adminToken });
+    assert.equal(staffResponse.status, 200);
+    const staffQuestion = staffResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(staffQuestion, 'Expected Admin to retain the full quiz authoring payload');
+    assert.equal(staffQuestion.correctIndex, 1);
+    assert.equal(staffQuestion.explanation, 'Option B is correct because this is a test fixture.');
+  } finally {
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+  }
+});
