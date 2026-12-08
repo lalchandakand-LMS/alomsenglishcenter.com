@@ -506,7 +506,7 @@ export default function App() {
   };
 
   if (booting) {
-    return <LoadingScreen label="আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…" />;
+    return <LoadingScreen label={homeSettings?.loadingScreen?.textBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…'} logoUrl={homeSettings?.loadingScreen?.enabled === false ? undefined : (homeSettings?.loadingScreen?.logoUrl || homeSettings?.logoUrl)} backgroundColor={homeSettings?.loadingScreen?.backgroundColor} />;
   }
 
   if (!token || !user) {
@@ -878,10 +878,11 @@ function resolveImageUrl(path?: string) {
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-function LoadingScreen({ label }: { label: string }) {
+function LoadingScreen({ label, logoUrl, backgroundColor }: { label: string; logoUrl?: string; backgroundColor?: string }) {
   return (
-    <SafeAreaView style={[styles.safe, styles.loading]}>
+    <SafeAreaView style={[styles.safe, styles.loading, backgroundColor && /^#[0-9a-fA-F]{6}$/.test(backgroundColor) ? { backgroundColor } : null]}>
       <StatusBar barStyle="dark-content" />
+      {logoUrl ? <Image source={{ uri: resolveImageUrl(logoUrl) }} style={{ width: 112, height: 112, marginBottom: 18 }} resizeMode="contain" /> : null}
       <ActivityIndicator size="large" color="#ff7900" />
       <Text style={styles.loadingText}>{label}</Text>
     </SafeAreaView>
