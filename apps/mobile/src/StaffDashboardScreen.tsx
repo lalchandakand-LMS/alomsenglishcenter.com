@@ -10,6 +10,7 @@ import {
   deleteManagedLiveClass,
   getTeacherPortalOverview,
   getNativeAdminOverview,
+  reviewNativeAdminPayment,
   NativeAdminOverview,
   startAecClassroom,
 } from './api';
@@ -19,6 +20,7 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
+  const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -207,6 +209,45 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     }
   };
 
+  const reviewPayment = (paymentId: string, status: 'verified' | 'rejected') => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('Payment review করতে Admin PIN আবার যাচাই করুন।');
+      return;
+    }
+    const isVerify = status === 'verified';
+    Alert.alert(
+      isVerify ? 'পেমেন্ট অনুমোদন করবেন?' : 'পেমেন্ট বাতিল করবেন?',
+      isVerify
+        ? 'লেনদেনটি Verified হলে সংশ্লিষ্ট কোর্সে শিক্ষার্থীর ভর্তি সক্রিয় হবে।'
+        : 'লেনদেনটি Rejected হবে এবং সংশ্লিষ্ট pending enrollment স্থগিত হবে।',
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        {
+          text: isVerify ? 'অনুমোদন' : 'বাতিল নিশ্চিত করুন',
+          style: isVerify ? 'default' : 'destructive',
+          onPress: () => { void (async () => {
+            setReviewingPaymentId(paymentId);
+            setError('');
+            try {
+              await reviewNativeAdminPayment(
+                token,
+                adminPinToken,
+                paymentId,
+                status,
+                isVerify ? 'Verified from AEC mobile Admin Studio' : 'Rejected from AEC mobile Admin Studio',
+              );
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'পেমেন্ট যাচাই করা যায়নি।');
+            } finally {
+              setReviewingPaymentId(null);
+            }
+          })(); },
+        },
+      ],
+    );
+  };
+
   const logout = async () => {
     setSigningOut(true);
     try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
@@ -248,6 +289,35 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 </View>
               ))}
             </View>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#29425e', gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>পেমেন্ট যাচাই</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.payments.filter((payment) => payment.status === 'pending').length}টি Pending</Text>
+            </View>
+            {adminOverview.payments.filter((payment) => payment.status === 'pending').slice(0, 12).map((payment) => (
+              <View key={payment.id} style={{ padding: 12, borderRadius: 13, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 6 }}>
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{payment.studentName} · ৳{payment.amountBdt.toLocaleString()}</Text>
+                <Text style={{ color: '#c4d1e0', fontSize: 11 }}>{payment.courseTitle}</Text>
+                <Text style={{ color: '#91a5bd', fontSize: 10 }}>TrxID: {payment.txId} · {payment.gateway} · {payment.createdAt ? new Date(payment.createdAt).toLocaleString() : '—'}</Text>
+                {!!payment.studentPhone && <Text style={{ color: '#91a5bd', fontSize: 10 }}>ফোন: {payment.studentPhone}</Text>}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
+                  <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'verified')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{reviewingPaymentId === payment.id ? '...' : 'অনুমোদন'}</Text>
+                  </Pressable>
+                  <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'rejected')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>Reject</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+            {adminOverview.payments.every((payment) => payment.status !== 'pending') && (
+              <Text style={{ color: '#9eafc5', fontSize: 12, textAlign: 'center', padding: 12 }}>কোনো Pending Payment নেই।</Text>
+            )}
+            <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>অনুমোদনের আগে TrxID, শিক্ষার্থীর তথ্য ও পেমেন্টের প্রমাণ মিলিয়ে নিন। এই তালিকায় সর্বশেষ ১২টি Pending লেনদেন দেখানো হয়।</Text>
           </View>
         )}
 
