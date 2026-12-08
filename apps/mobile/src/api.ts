@@ -676,8 +676,10 @@ export type ClassroomSignal = { id: string; fromUserId: string; toUserId: string
 export async function startAecClassroom(token: string, classId: string) {
   return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' }>(`/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }, token);
 }
+export type ClassroomIceServer = { urls: string | string[]; username?: string; credential?: string };
+
 export async function joinAecClassroom(token: string, classId: string) {
-  return request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: ClassroomPeer[]; mode: 'p2p'; signaling: 'https-polling' }>(`/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }, token);
+  return request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: ClassroomPeer[]; mode: 'p2p'; signaling: 'https-polling'; iceServers?: ClassroomIceServer[] }>(`/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }, token);
 }
 export async function sendAecClassroomSignal(token: string, classId: string, input: { type: string; toUserId?: string; payload?: unknown }) {
   return request<{ accepted: boolean; createdAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals`, { method: 'POST', body: JSON.stringify(input) }, token);
