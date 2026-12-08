@@ -33,7 +33,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
 
   const save = async () => {
     const imageUrls = [logoUrl, ...Object.values(teacherImages)].filter(Boolean);
-    if (imageUrls.some((value) => !(value.startsWith('https://') || value.startsWith('/')))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
+    if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     setSaving(true);
     try {
       const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
