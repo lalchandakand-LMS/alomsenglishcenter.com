@@ -51,6 +51,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [courseInstructor, setCourseInstructor] = useState('Alomgir Hossain');
   const [coursePrice, setCoursePrice] = useState('0');
   const [courseOriginalPrice, setCourseOriginalPrice] = useState('0');
+  const [courseInitialStock, setCourseInitialStock] = useState('0');
+  const [courseLowStockThreshold, setCourseLowStockThreshold] = useState('5');
   const [courseDuration, setCourseDuration] = useState('12 Weeks');
   const [courseDescription, setCourseDescription] = useState('');
   const [courseThumbnail, setCourseThumbnail] = useState('');
@@ -403,6 +405,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setCourseInstructor('Alomgir Hossain');
     setCoursePrice('0');
     setCourseOriginalPrice('0');
+    setCourseInitialStock('0');
+    setCourseLowStockThreshold('5');
     setCourseDuration('12 Weeks');
     setCourseDescription('');
     setCourseThumbnail('');
@@ -420,6 +424,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setCourseInstructor(course.instructorName || 'Alomgir Hossain');
     setCoursePrice(String(course.priceBdt ?? course.price ?? 0));
     setCourseOriginalPrice(String(course.originalPriceBdt ?? 0));
+    setCourseInitialStock(String(course.stockQuantity ?? 0));
+    setCourseLowStockThreshold(String(course.lowStockThreshold ?? 5));
     setCourseDuration(course.durationLabel || '12 Weeks');
     setCourseDescription(course.description || '');
     setCourseThumbnail(course.thumbnailUrl || course.imageUrl || '');
@@ -455,6 +461,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       instructorName: courseInstructor.trim() || 'Alomgir Hossain',
       priceBdt: Math.round(price),
       originalPriceBdt: Math.round(originalPrice),
+      ...( ['Book Store', 'Apparel & T-Shirts', 'Stationery', 'Accessories', 'Other Store Products'].includes(courseCategory.trim()) ? { stockQuantity: Math.max(0, Math.floor(Number(courseInitialStock) || 0)), lowStockThreshold: Math.max(0, Math.floor(Number(courseLowStockThreshold) || 0)) } : {} ),
       durationLabel: courseDuration.trim() || '12 Weeks',
       thumbnailUrl: courseThumbnail.trim(),
       seoTitle: courseSeoTitle.trim(),
@@ -918,6 +925,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               <TextInput value={courseOriginalPrice} onChangeText={setCourseOriginalPrice} keyboardType="numeric" placeholder="Original price" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
             </View>
             <TextInput value={courseDuration} onChangeText={setCourseDuration} placeholder="Duration e.g. 12 Weeks" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            {['Book Store', 'Apparel & T-Shirts', 'Stationery', 'Accessories', 'Other Store Products'].includes(courseCategory.trim()) && (
+              <>
+                <TextInput value={courseInitialStock} onChangeText={setCourseInitialStock} keyboardType="number-pad" placeholder="Opening stock (new product only)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+                <TextInput value={courseLowStockThreshold} onChangeText={setCourseLowStockThreshold} keyboardType="number-pad" placeholder="Low stock alert threshold" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+              </>
+            )}
             <TextInput value={courseThumbnail} onChangeText={setCourseThumbnail} autoCapitalize="none" keyboardType="url" placeholder="Thumbnail image URL (optional)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseDescription} onChangeText={setCourseDescription} multiline placeholder="Course description" placeholderTextColor="#8792a5" style={{ minHeight: 76, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseSeoTitle} onChangeText={setCourseSeoTitle} placeholder="SEO title (optional)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
