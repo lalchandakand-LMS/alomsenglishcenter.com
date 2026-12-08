@@ -825,3 +825,7 @@ export async function updateNativeAdminInventory(token: string, adminPinToken: s
 export async function updateNativeAdminPaymentNote(token: string, adminPinToken: string, paymentId: string, note: string) {
   return request<{ id: string; note: string }>('/admin/payments/' + encodeURIComponent(paymentId) + '/note', { method: 'PATCH', body: JSON.stringify({ note }) }, token, adminPinToken);
 }
+
+export async function assignNativeAdminEnrollmentBatch(token: string, adminPinToken: string, enrollmentId: string, batchId: string | null) {
+  return request<{ enrollment: NativeAdminEnrollment }>('/admin/enrollments/' + encodeURIComponent(enrollmentId), { method: 'PATCH', body: JSON.stringify({ batchId }) }, token, adminPinToken);
+}
