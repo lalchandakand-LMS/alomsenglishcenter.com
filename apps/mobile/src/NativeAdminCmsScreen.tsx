@@ -4,8 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Slide = { id: string; imageUrl: string; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; heroSliders?: Slide[] };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; };
 
 const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 
@@ -19,7 +18,6 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [announcementTextBn, setAnnouncementTextBn] = useState(cms.announcementTextBn || '');
   const [announcementActive, setAnnouncementActive] = useState(cms.announcementActive !== false);
   const [teacherImages, setTeacherImages] = useState<Record<string, string>>({});
-  const [slideImage, setSlideImage] = useState(cms.heroSliders?.[0]?.imageUrl || '');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -30,7 +28,6 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setAnnouncementText(cms.announcementText || '');
     setAnnouncementTextBn(cms.announcementTextBn || '');
     setAnnouncementActive(cms.announcementActive !== false);
-    setSlideImage(cms.heroSliders?.[0]?.imageUrl || '');
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -38,11 +35,10 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setSaving(true);
     try {
       const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
-      const heroSliders = (cms.heroSliders || []).map((slide, index) => index === 0 ? { ...slide, imageUrl: slideImage.trim() } : slide);
       await saveNativeAdminSettings(token, adminPinToken, {
         brandName: brandName.trim(), logoUrl: logoUrl.trim(), heroHeadline: heroHeadline.trim(),
         heroHeadlineBn: heroHeadlineBn.trim(), announcementText: announcementText.trim(),
-        announcementTextBn: announcementTextBn.trim(), announcementActive, teachers, heroSliders,
+        announcementTextBn: announcementTextBn.trim(), announcementActive, teachers,
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -63,10 +59,6 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <Pressable onPress={() => setAnnouncementActive((value) => !value)} style={{ backgroundColor: announcementActive ? '#17633e' : '#7f2e35', padding: 9, borderRadius: 8, alignItems: 'center' }}>
         <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Announcement: {announcementActive ? 'Active' : 'Hidden'} · পরিবর্তন করুন</Text>
       </Pressable>
-      {!!cms.heroSliders?.length && <>
-        <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>প্রথম Hero Slider image</Text>
-        <TextInput value={slideImage} onChangeText={setSlideImage} autoCapitalize="none" placeholder="Hero slide image URL" placeholderTextColor="#8792a5" style={field} />
-      </>}
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
       {(cms.teachers || []).map((teacher) => <>
         <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
