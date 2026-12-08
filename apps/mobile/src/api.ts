@@ -413,6 +413,20 @@ export type NativeAdminOverview = {
   admissionApplications: NativeAdminAdmissionApplication[];
 };
 
+export async function grantNativeAdminEnrollment(
+  token: string,
+  adminPinToken: string,
+  userIdOrEmail: string,
+  courseId: string,
+) {
+  return request<{ id: string; userId: string; courseId: string; status: string }>(
+    '/admin/enrollments/grant',
+    { method: 'POST', body: JSON.stringify({ userIdOrEmail, courseId }) },
+    token,
+    adminPinToken,
+  );
+}
+
 export async function updateNativeAdminEnrollment(
   token: string,
   adminPinToken: string,
