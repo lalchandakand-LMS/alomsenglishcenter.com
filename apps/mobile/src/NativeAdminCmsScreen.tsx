@@ -189,7 +189,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         brandName: brandName.trim(), logoUrl: logoUrl.trim(), heroHeadline: heroHeadline.trim(),
         heroHeadlineBn: heroHeadlineBn.trim(), announcementText: announcementText.trim(),
         announcementTextBn: announcementTextBn.trim(), announcementActive, teachers,
-        seoMeta: { ...(cms.seoMeta || {}), ...advancedSeo, siteTitle: seoTitle.trim(), metaDescription: seoDescription.trim(), metaKeywords: seoKeywords.trim() },
+        seoMeta: { ...(cms.seoMeta || {}), ...advancedSeo, logoUrl: logoUrl.trim(), siteTitle: seoTitle.trim(), metaDescription: seoDescription.trim(), metaKeywords: seoKeywords.trim() },
         securitySettings: { ...(cms.securitySettings || {}), ...securitySettings },
         themeColors: { ...(cms.themeColors || {}), primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim() },
         homeSectionVisibility: sectionVisibility,
