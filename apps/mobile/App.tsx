@@ -292,12 +292,12 @@ export default function App() {
       const html = `<!doctype html><html><head><meta charset="utf-8"><style>
         @page { size: 85.6mm 54mm; margin: 0; }
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
-        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #102b4e; border: 1mm solid #ff7900; }
-        .head { display:flex; align-items:center; border-bottom:1px solid #45617f; padding-bottom:2mm; }
+        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #c45a12; border: 1mm solid #ff7900; }
+        .head { display:flex; align-items:center; border-bottom:1px solid #f6c59e; padding-bottom:2mm; }
         .logo { background:#ff7900; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
         .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
-        .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #45617f; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
+        .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #f6c59e; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
         </style></head><body><div class="card"><div class="head"><div class="logo">${logoUrl ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}"/>` : `AEC`}</div><div class="brand">${escapeHtml(homeSettings?.brandName || "ALOM'S ENGLISH CENTER")}<div class="sub">OFFICIAL STUDENT IDENTITY</div></div></div><div class="body">
         ${student.photoUrl ? `<img class="photo" src="${escapeHtml(resolveImageUrl(student.photoUrl))}"/>` : '<div class="photo"></div>'}
         <div class="details"><div class="name">${escapeHtml(student.name)}</div>
@@ -533,14 +533,14 @@ export default function App() {
             <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার AEC অ্যাকাউন্ট দিয়ে প্রবেশ করুন অথবা নতুন শিক্ষার্থী অ্যাকাউন্ট খুলুন।'}</Text>
             <View style={styles.form}>
               {authMode === 'register' && <>
-                <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#82939b" value={fullName} onChangeText={setFullName} style={styles.input} />
-                <Text style={styles.label}>মোবাইল (ঐচ্ছিক)</Text><TextInput keyboardType="phone-pad" placeholder="মোবাইল নম্বর" placeholderTextColor="#82939b" value={phone} onChangeText={setPhone} style={styles.input} />
+                <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} style={styles.input} />
+                <Text style={styles.label}>মোবাইল (ঐচ্ছিক)</Text><TextInput keyboardType="phone-pad" placeholder="মোবাইল নম্বর" placeholderTextColor="#64748b" value={phone} onChangeText={setPhone} style={styles.input} />
               </>}
               {authMode !== 'verify' && <>
-                <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#82939b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
-                <Text style={styles.label}>পাসওয়ার্ড</Text><TextInput accessibilityLabel="পাসওয়ার্ড" autoCapitalize="none" autoComplete={authMode === 'register' ? 'new-password' : 'password'} placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'} placeholderTextColor="#82939b" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={authMode === 'register' ? handleRegister : handleSignIn} style={styles.input} />
+                <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#64748b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
+                <Text style={styles.label}>পাসওয়ার্ড</Text><TextInput accessibilityLabel="পাসওয়ার্ড" autoCapitalize="none" autoComplete={authMode === 'register' ? 'new-password' : 'password'} placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'} placeholderTextColor="#64748b" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={authMode === 'register' ? handleRegister : handleSignIn} style={styles.input} />
               </>}
-              {authMode === 'verify' && <><Text style={styles.label}>৬ সংখ্যার কোড</Text><TextInput accessibilityLabel="ভেরিফিকেশন কোড" keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor="#82939b" value={verificationCode} onChangeText={setVerificationCode} style={styles.input} /></>}
+              {authMode === 'verify' && <><Text style={styles.label}>৬ সংখ্যার কোড</Text><TextInput accessibilityLabel="ভেরিফিকেশন কোড" keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor="#64748b" value={verificationCode} onChangeText={setVerificationCode} style={styles.input} /></>}
               {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
               <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : handleSignIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
                 {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'সাইন ইন করুন'}</Text>}
@@ -561,29 +561,29 @@ export default function App() {
 
   if (token && user && user.role === 'admin' && !adminPinToken) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#071426', justifyContent: 'center', padding: 24 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#fff7ed', justifyContent: 'center', padding: 24 }}>
         <ExpoStatusBar style="light" />
-        <View style={{ backgroundColor: '#10233b', borderColor: '#29425e', borderWidth: 1, borderRadius: 22, padding: 22, gap: 14 }}>
+        <View style={{ backgroundColor: '#ffffff', borderColor: '#fff1e5', borderWidth: 1, borderRadius: 22, padding: 22, gap: 14 }}>
           <Text style={{ color: '#ff9a3d', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }}>AEC ADMIN SECURITY</Text>
           <Text style={{ color: '#fff', fontSize: 23, fontWeight: '900' }}>Admin PIN যাচাই</Text>
-          <Text style={{ color: '#c2cede', fontSize: 13, lineHeight: 20 }}>Admin Studio-তে প্রবেশের আগে আপনার ৬–১২ সংখ্যার Security PIN দিন। এই যাচাইটি ওয়েবসাইটের একই নিরাপদ Backend ব্যবহার করে।</Text>
+          <Text style={{ color: '#64748b', fontSize: 13, lineHeight: 20 }}>Admin Studio-তে প্রবেশের আগে আপনার ৬–১২ সংখ্যার Security PIN দিন। এই যাচাইটি ওয়েবসাইটের একই নিরাপদ Backend ব্যবহার করে।</Text>
           <TextInput
             value={adminPin}
             onChangeText={(value) => { setAdminPin(value.replace(/\D/g, '').slice(0, 12)); setAdminPinError(''); }}
             placeholder="Security PIN"
-            placeholderTextColor="#8792a5"
+            placeholderTextColor="#64748b"
             keyboardType="number-pad"
             secureTextEntry
             maxLength={12}
             autoComplete="off"
-            style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#49627f', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
+            style={{ backgroundColor: '#fff7ed', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#49627f', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
           />
           {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#fca5a5', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
           <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>যাচাই করে প্রবেশ করুন</Text>}
           </Pressable>
           <Pressable onPress={() => void handleSignOut()} disabled={busy} style={{ paddingVertical: 10, alignItems: 'center' }}>
-            <Text style={{ color: '#c2cede', fontSize: 12, fontWeight: '800' }}>অ্যাকাউন্ট থেকে লগআউট</Text>
+            <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '800' }}>অ্যাকাউন্ট থেকে লগআউট</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -746,7 +746,7 @@ export default function App() {
                 </View>
               </View>
               <View style={styles.studentIdQrRow}>
-                <View style={styles.studentIdQr}><QRCode value={card.verifyUrl} size={84} backgroundColor="#ffffff" color="#102b4e" getRef={(node: any) => { if (node) idCardQrRefs.current[card.enrollmentId] = node; }} /></View>
+                <View style={styles.studentIdQr}><QRCode value={card.verifyUrl} size={84} backgroundColor="#ffffff" color="#c45a12" getRef={(node: any) => { if (node) idCardQrRefs.current[card.enrollmentId] = node; }} /></View>
                 <View style={styles.studentIdQrCopy}><Text style={styles.studentIdQrTitle}>QR দিয়ে যাচাই করুন</Text><Text style={styles.studentIdQrHint}>স্ক্যান করলে কার্ডের বর্তমান বৈধতা যাচাই হবে</Text></View>
               </View>
               <Pressable accessibilityRole="button" disabled={idCardExporting} onPress={() => void handleExportStudentIdCard(card)} style={[styles.studentIdDownload, idCardExporting && styles.disabled]}><Text style={styles.studentIdDownloadText}>{idCardExporting ? 'PDF তৈরি হচ্ছে…' : 'PDF সংরক্ষণ / শেয়ার করুন'}</Text></Pressable>
@@ -893,11 +893,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   loginWrap: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 26, paddingVertical: 32 },
   loginBrand: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
-  loginPromo: { backgroundColor: '#102b4e', borderRadius: 22, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: '#ff9a3d' },
+  loginPromo: { backgroundColor: '#c45a12', borderRadius: 22, padding: 16, marginBottom: 24, borderWidth: 1, borderColor: '#ff9a3d' },
   loginPromoTitle: { color: '#ffffff', fontSize: 19, fontWeight: '900', lineHeight: 26 },
   loginPromoText: { color: '#dbeafe', fontSize: 12, lineHeight: 18, marginTop: 7 },
-  loginPromoImage: { width: '100%', height: 112, borderRadius: 13, marginTop: 12, backgroundColor: '#173b63' },
-  loginTeacher: { flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: '#173b63', borderRadius: 13, padding: 8 },
+  loginPromoImage: { width: '100%', height: 112, borderRadius: 13, marginTop: 12, backgroundColor: '#fff1e5' },
+  loginTeacher: { flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: '#fff1e5', borderRadius: 13, padding: 8 },
   loginTeacherImage: { width: 56, height: 58, borderRadius: 10, backgroundColor: '#e2e8f0' },
   loginTeacherCopy: { flex: 1, paddingHorizontal: 11 },
   loginTeacherName: { color: '#ffffff', fontWeight: '900', fontSize: 13 },
@@ -908,11 +908,11 @@ const styles = StyleSheet.create({
   logoMark: { width: 62, height: 62, borderRadius: 20, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginBottom: 26 },
   logoText: { color: '#06252a', fontWeight: '900', fontSize: 19, letterSpacing: 1 },
   eyebrow: { color: '#ff7900', fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  title: { color: '#102b4e', fontSize: 36, lineHeight: 45, fontWeight: '900', marginTop: 12 },
+  title: { color: '#c45a12', fontSize: 36, lineHeight: 45, fontWeight: '900', marginTop: 12 },
   subtitle: { color: '#64748b', fontSize: 15, marginTop: 12, lineHeight: 23 },
   form: { marginTop: 34 },
-  label: { color: '#102b4e', fontSize: 13, fontWeight: '700', marginBottom: 9, marginTop: 16 },
-  input: { minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#ffffff', paddingHorizontal: 16, color: '#102b4e', fontSize: 15 },
+  label: { color: '#c45a12', fontSize: 13, fontWeight: '700', marginBottom: 9, marginTop: 16 },
+  input: { minHeight: 54, borderRadius: 15, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#ffffff', paddingHorizontal: 16, color: '#c45a12', fontSize: 15 },
   primaryButton: { minHeight: 54, borderRadius: 15, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   primaryButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '900' },
   authSwitch: { alignItems: 'center', paddingVertical: 13 },
@@ -922,9 +922,9 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e6ebf3' },
   brandRow: { flexDirection: 'row', alignItems: 'center' },
   headerLogo: { width: 48, height: 48, marginRight: 10 },
-  brandName: { color: '#102b4e', fontSize: 16, fontWeight: '900' },
+  brandName: { color: '#c45a12', fontSize: 16, fontWeight: '900' },
   brandCaption: { color: '#ff7900', fontSize: 11, fontWeight: '700', marginTop: 3 },
-  headerTitle: { color: '#102b4e', fontSize: 25, fontWeight: '900', marginTop: 5 },
+  headerTitle: { color: '#c45a12', fontSize: 25, fontWeight: '900', marginTop: 5 },
   logoutButton: { minHeight: 44, minWidth: 76, borderRadius: 13, borderWidth: 1, borderColor: '#ffd7b3', backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   logoutText: { color: '#d65b00', fontWeight: '700', fontSize: 12 },
   listContent: { paddingHorizontal: 16, paddingBottom: 22 },
@@ -934,10 +934,10 @@ const styles = StyleSheet.create({
   navLabel: { color: '#64748b', fontSize: 10, marginTop: 3, fontWeight: '700' },
   navActive: { color: '#ff7900' },
   pageEyebrow: { color: '#ff7900', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginTop: 12 },
-  pageTitle: { color: '#102b4e', fontSize: 27, fontWeight: '900', marginTop: 6 },
+  pageTitle: { color: '#c45a12', fontSize: 27, fontWeight: '900', marginTop: 6 },
   pageSubtitle: { color: '#64748b', fontSize: 13, lineHeight: 20, marginTop: 6, marginBottom: 18 },
-  studentIdCard: { backgroundColor: '#102b4e', borderRadius: 18, borderWidth: 2, borderColor: '#ff9a3d', padding: 14, marginTop: 12, marginBottom: 20, overflow: 'hidden' },
-  studentIdHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#45617f', paddingBottom: 12 },
+  studentIdCard: { backgroundColor: '#c45a12', borderRadius: 18, borderWidth: 2, borderColor: '#ff9a3d', padding: 14, marginTop: 12, marginBottom: 20, overflow: 'hidden' },
+  studentIdHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#f6c59e', paddingBottom: 12 },
   studentIdLogo: { width: 42, height: 42, borderRadius: 12, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center' },
   studentIdLogoText: { color: '#ffffff', fontWeight: '900', fontSize: 14 },
   studentIdLogoImage: { width: 36, height: 36, borderRadius: 8 },
@@ -947,22 +947,22 @@ const styles = StyleSheet.create({
   studentIdBody: { flexDirection: 'row', paddingVertical: 14 },
   studentIdPhoto: { width: 76, height: 92, borderRadius: 10, backgroundColor: '#e2e8f0' },
   studentIdPhotoFallback: { width: 76, height: 92, borderRadius: 10, backgroundColor: '#ffd1a8', alignItems: 'center', justifyContent: 'center' },
-  studentIdPhotoInitial: { color: '#102b4e', fontSize: 30, fontWeight: '900' },
+  studentIdPhotoInitial: { color: '#c45a12', fontSize: 30, fontWeight: '900' },
   studentIdDetails: { flex: 1, paddingLeft: 12, justifyContent: 'center' },
   studentIdName: { color: '#ffffff', fontWeight: '900', fontSize: 16, marginBottom: 6 },
   studentIdMeta: { color: '#dbeafe', fontSize: 9, marginTop: 3 },
   studentIdQrRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 12, padding: 9, marginTop: 2 },
   studentIdQr: { padding: 4, backgroundColor: '#ffffff' },
   studentIdQrCopy: { flex: 1, paddingLeft: 10 },
-  studentIdQrTitle: { color: '#102b4e', fontWeight: '900', fontSize: 12 },
+  studentIdQrTitle: { color: '#c45a12', fontWeight: '900', fontSize: 12 },
   studentIdQrHint: { color: '#475569', fontSize: 10, lineHeight: 15, marginTop: 4 },
   studentIdDownload: { minHeight: 42, borderRadius: 11, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   studentIdDownloadText: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
-  studentIdFooter: { borderTopWidth: 1, borderTopColor: '#45617f', paddingTop: 9, flexDirection: 'row', justifyContent: 'space-between' },
+  studentIdFooter: { borderTopWidth: 1, borderTopColor: '#f6c59e', paddingTop: 9, flexDirection: 'row', justifyContent: 'space-between' },
   studentIdFooterText: { color: '#ffd1a8', fontSize: 8, fontWeight: '900' },
   idCardPending: { borderRadius: 16, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', padding: 14, marginTop: 12, marginBottom: 20 },
   idCardPendingTitle: { color: '#9a3412', fontWeight: '900', fontSize: 14 },
-  profileHero: { alignItems: 'center', backgroundColor: '#102b4e', borderRadius: 22, padding: 24, marginBottom: 22 },
+  profileHero: { alignItems: 'center', backgroundColor: '#c45a12', borderRadius: 22, padding: 24, marginBottom: 22 },
   profileAvatar: { width: 82, height: 82, borderRadius: 41, backgroundColor: '#ff7900', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: '#ffd1a8' },
   profileAvatarText: { color: '#ffffff', fontSize: 34, fontWeight: '900' },
   profileAvatarImage: { width: 74, height: 74, borderRadius: 37 },
@@ -970,7 +970,7 @@ const styles = StyleSheet.create({
   profileRole: { color: '#ffd1a8', fontSize: 12, marginTop: 4 },
   profileCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 18, padding: 17, marginTop: 12 },
   profileLabel: { color: '#94a3b8', fontSize: 11, fontWeight: '800' },
-  profileValue: { color: '#102b4e', fontSize: 14, fontWeight: '700', marginTop: 4 },
+  profileValue: { color: '#c45a12', fontSize: 14, fontWeight: '700', marginTop: 4 },
   profileDivider: { height: 1, backgroundColor: '#edf1f6', marginVertical: 13 },
   profileHint: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 14 },
   profileLogout: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', alignItems: 'center', justifyContent: 'center', marginTop: 20 },
@@ -979,16 +979,16 @@ const styles = StyleSheet.create({
   livePageTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   livePill: { color: '#d65b00', backgroundColor: '#fff1e5', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, fontSize: 10, fontWeight: '900' },
   liveDuration: { color: '#64748b', fontSize: 11, fontWeight: '700' },
-  livePageTitle: { color: '#102b4e', fontSize: 17, fontWeight: '900', marginTop: 13 },
+  livePageTitle: { color: '#c45a12', fontSize: 17, fontWeight: '900', marginTop: 13 },
   livePageMeta: { color: '#64748b', fontSize: 12, marginTop: 6 },
-  welcomeCard: { backgroundColor: '#102b4e', borderColor: '#ff9a3d', borderWidth: 1, borderRadius: 24, padding: 18, marginTop: 18, marginBottom: 18, overflow: 'hidden' },
+  welcomeCard: { backgroundColor: '#c45a12', borderColor: '#ff9a3d', borderWidth: 1, borderRadius: 24, padding: 18, marginTop: 18, marginBottom: 18, overflow: 'hidden' },
   heroCopy: { zIndex: 1 },
   heroCarousel: { marginTop: 16, marginHorizontal: -2 },
   heroSlide: { width: 286, marginRight: 10 },
   heroImage: { width: '100%', height: 156, borderRadius: 16, backgroundColor: '#183d66' },
   heroSlideTitle: { color: '#ffffff', fontSize: 13, fontWeight: '900', marginTop: 8 },
   heroSlideSubtitle: { color: '#dbeafe', fontSize: 11, lineHeight: 16, marginTop: 3 },
-  teacherFeature: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#173b63', borderRadius: 16, padding: 10 },
+  teacherFeature: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: '#fff1e5', borderRadius: 16, padding: 10 },
   teacherImage: { width: 86, height: 96, borderRadius: 13, backgroundColor: '#e2e8f0' },
   teacherCopy: { flex: 1, paddingHorizontal: 14 },
   teacherName: { color: '#ffffff', fontSize: 17, fontWeight: '900' },
@@ -999,7 +999,7 @@ const styles = StyleSheet.create({
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 22 },
   quickCard: { width: '48.5%', backgroundColor: '#ffffff', borderRadius: 17, borderWidth: 1, borderColor: '#e5eaf2', padding: 14, marginBottom: 10, alignItems: 'center', elevation: 2 },
   quickIcon: { color: '#ff7900', fontSize: 25, fontWeight: '900' },
-  quickLabel: { color: '#102b4e', fontWeight: '800', fontSize: 13, marginTop: 7 },
+  quickLabel: { color: '#c45a12', fontWeight: '800', fontSize: 13, marginTop: 7 },
   quickCount: { color: '#64748b', fontSize: 11, marginTop: 4 },
   announcementCard: { backgroundColor: '#fff1e5', borderColor: '#ffd2ad', borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 22 },
   announcementTitle: { color: '#d65b00', fontWeight: '900', fontSize: 14 },
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
   admissionCard: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffd2ad', borderRadius: 18, padding: 15, marginBottom: 22, overflow: 'hidden' },
   admissionImage: { width: '100%', height: 118, borderRadius: 12, marginBottom: 12, backgroundColor: '#fff1e5' },
   admissionBadge: { alignSelf: 'flex-start', color: '#ffffff', backgroundColor: '#ff7900', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, fontSize: 10, fontWeight: '900' },
-  admissionTitle: { color: '#102b4e', fontSize: 18, fontWeight: '900', marginTop: 10 },
+  admissionTitle: { color: '#c45a12', fontSize: 18, fontWeight: '900', marginTop: 10 },
   admissionText: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 6 },
   admissionCta: { color: '#d65b00', fontSize: 12, fontWeight: '900', marginTop: 10 },
   courseThumb: { width: 92, height: 94, borderRadius: 13, marginRight: 13, backgroundColor: '#e2e8f0' },
@@ -1022,13 +1022,13 @@ const styles = StyleSheet.create({
   welcomeTitle: { color: '#ffffff', fontSize: 22, fontWeight: '900', marginTop: 12 },
   welcomeBody: { color: '#dbeafe', fontSize: 13, lineHeight: 20, marginTop: 8 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  sectionTitle: { color: '#102b4e', fontSize: 19, fontWeight: '900' },
+  sectionTitle: { color: '#c45a12', fontSize: 19, fontWeight: '900' },
   count: { color: '#ff7900', fontSize: 12, fontWeight: '800' },
   courseCard: { flexDirection: 'row', borderRadius: 18, backgroundColor: '#ffffff', borderColor: '#e5eaf2', borderWidth: 1, padding: 15, marginBottom: 13, minHeight: 116 },
   courseAccent: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 14 },
   courseAccentText: { color: '#ff7900', fontSize: 12, fontWeight: '900' },
   courseInfo: { flex: 1, justifyContent: 'center' },
-  courseCardTitle: { color: '#102b4e', fontSize: 15, fontWeight: '800' },
+  courseCardTitle: { color: '#c45a12', fontSize: 15, fontWeight: '800' },
   courseDescription: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 5 },
   openCourse: { color: '#ff7900', fontSize: 12, fontWeight: '800', marginTop: 9 },
   emptyText: { color: '#64748b', fontSize: 13, lineHeight: 21, textAlign: 'center', paddingHorizontal: 18, paddingVertical: 34 },
@@ -1036,16 +1036,16 @@ const styles = StyleSheet.create({
   backText: { color: '#ff7900', fontSize: 13, fontWeight: '800' },
   content: { paddingHorizontal: 20, paddingBottom: 36 },
   sectionEyebrow: { color: '#ff7900', fontSize: 10, fontWeight: '800', letterSpacing: 2, marginTop: 8 },
-  courseTitle: { color: '#102b4e', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
+  courseTitle: { color: '#c45a12', fontSize: 24, fontWeight: '900', marginTop: 8, marginBottom: 18 },
   checkoutCard: { backgroundColor: '#ffffff', borderRadius: 18, borderWidth: 1, borderColor: '#ffd2ad', padding: 16, marginBottom: 20 },
-  checkoutHeading: { color: '#102b4e', fontSize: 17, fontWeight: '900' },
+  checkoutHeading: { color: '#c45a12', fontSize: 17, fontWeight: '900' },
   checkoutPrice: { color: '#ff7900', fontSize: 25, fontWeight: '900', marginTop: 8 },
   checkoutHint: { color: '#64748b', fontSize: 11, lineHeight: 17, marginTop: 7, marginBottom: 8 },
   checkoutLabel: { color: '#334155', fontSize: 12, fontWeight: '800', marginTop: 12, marginBottom: 6 },
-  checkoutInput: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#f8fafc', paddingHorizontal: 13, color: '#102b4e' },
+  checkoutInput: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: '#dbe3ef', backgroundColor: '#f8fafc', paddingHorizontal: 13, color: '#c45a12' },
   gatewayOption: { borderWidth: 1, borderColor: '#e5eaf2', borderRadius: 12, padding: 12, marginTop: 7 },
   gatewaySelected: { borderColor: '#ff7900', backgroundColor: '#fff7ed' },
-  gatewayName: { color: '#102b4e', fontWeight: '900', fontSize: 13 },
+  gatewayName: { color: '#c45a12', fontWeight: '900', fontSize: 13 },
   gatewayInstructions: { color: '#64748b', fontSize: 11, marginTop: 4, lineHeight: 16 },
   gatewayAccount: { color: '#c2410c', fontWeight: '800', fontSize: 12, marginTop: 4 },
   checkoutWarning: { color: '#b45309', backgroundColor: '#fffbeb', borderRadius: 10, padding: 10, fontSize: 11, marginTop: 8 },
@@ -1060,16 +1060,16 @@ const styles = StyleSheet.create({
   progressCaption: { color: '#64748b', fontSize: 11, marginTop: 8 },
   examSection: { marginBottom: 22, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: '#ffd2ad', backgroundColor: '#fff7ed' },
   examCard: { marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: '#e5eaf2', backgroundColor: '#ffffff' },
-  examTitle: { color: '#102b4e', fontSize: 15, fontWeight: '800' },
+  examTitle: { color: '#c45a12', fontSize: 15, fontWeight: '800' },
   examHint: { color: '#64748b', fontSize: 12, lineHeight: 18, marginTop: 6 },
   examMeta: { color: '#475569', fontSize: 12, marginTop: 10 },
   examStatus: { color: '#ff7900', fontSize: 11, fontWeight: '800', marginTop: 8 },
   lessonDetail: { backgroundColor: '#ffffff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#e5eaf2' },
-  lessonDetailTitle: { color: '#102b4e', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
+  lessonDetailTitle: { color: '#c45a12', fontSize: 20, fontWeight: '900', paddingHorizontal: 8, marginTop: 8 },
   notesCard: { backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, marginTop: 18, marginBottom: 18 },
   notesText: { color: '#475569', fontSize: 13, lineHeight: 21, marginTop: 8 },
   questionCard: { backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, marginTop: 12 },
-  questionText: { color: '#102b4e', fontSize: 14, fontWeight: '800', lineHeight: 21, marginBottom: 10 },
+  questionText: { color: '#c45a12', fontSize: 14, fontWeight: '800', lineHeight: 21, marginBottom: 10 },
   answerOption: { borderWidth: 1, borderColor: '#dbe3ef', borderRadius: 11, padding: 12, marginTop: 8 },
   answerSelected: { borderColor: '#ff7900', backgroundColor: '#fff1e5' },
   answerText: { color: '#334155', fontSize: 13 },
@@ -1082,7 +1082,7 @@ const styles = StyleSheet.create({
   lessonNumber: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#fff1e5', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   lessonNumberText: { color: '#ff7900', fontWeight: '900' },
   lessonInfo: { flex: 1 },
-  lessonTitle: { color: '#102b4e', fontSize: 13, fontWeight: '800' },
+  lessonTitle: { color: '#c45a12', fontSize: 13, fontWeight: '800' },
   lessonMeta: { color: '#64748b', fontSize: 11, marginTop: 5 },
   lessonType: { color: '#ff7900', fontSize: 9, fontWeight: '900', marginLeft: 8 },
   loader: { marginTop: 24 },
