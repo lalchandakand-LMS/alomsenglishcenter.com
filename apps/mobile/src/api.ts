@@ -135,6 +135,17 @@ export async function resendStudentVerification(email: string) {
   });
 }
 
+export async function verifyAdminPin(token: string, pin: string) {
+  const result = await request<{ verified: boolean; pinToken: string }>('/admin/verify-pin', {
+    method: 'POST',
+    body: JSON.stringify({ pin: pin.trim() }),
+  }, token);
+  if (!result.verified || !result.pinToken) {
+    throw new Error('Admin PIN verification response is incomplete.');
+  }
+  return result.pinToken;
+}
+
 export async function getCurrentUser(token: string) {
   const result = await request<{ user: ApiUser }>('/auth/me', {}, token);
   return result.user;
