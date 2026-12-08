@@ -1842,3 +1842,68 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   );
   assert.ok(Number(auditCount?.total) >= 4);
 });
+
+
+test('Admin rejection of a previously verified payment decrements enrollment count exactly once', async () => {
+  assert.ok(createdPaymentId, 'the checkout integration test must create a payment first');
+  assert.ok(adminPinToken, 'the Admin PIN must be verified before payment review');
+
+  const payment = await db.get<{ tx_id: string; user_id: string; course_id: string; status: string }>(
+    'SELECT tx_id, user_id, course_id, status FROM payment_transactions WHERE id = ?',
+    [createdPaymentId],
+  );
+  assert.ok(payment);
+  assert.equal(payment.status, 'verified');
+
+  const enrollment = await db.get<{ id: string; status: string }>(
+    'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ? AND transaction_id = ?',
+    [payment.user_id, payment.course_id, payment.tx_id],
+  );
+  assert.ok(enrollment);
+  assert.ok(['active', 'completed'].includes(enrollment.status));
+
+  const before = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  const countBefore = Number(before?.enrolled_count || 0);
+
+  const rejected = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'rejected', note: 'Regression test: reverse verified enrollment' },
+  });
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.data.status, 'rejected');
+
+  const suspended = await db.get<{ status: string }>('SELECT status FROM enrollments WHERE id = ?', [enrollment.id]);
+  assert.equal(suspended?.status, 'suspended');
+  const afterReject = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterReject?.enrolled_count || 0), Math.max(0, countBefore - 1));
+
+  const repeatedReject = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'rejected', note: 'Repeated rejection must not decrement twice' },
+  });
+  assert.equal(repeatedReject.status, 200);
+  const afterRepeatedReject = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterRepeatedReject?.enrolled_count || 0), Math.max(0, countBefore - 1));
+
+  const reverified = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'verified', note: 'Restore enrollment after regression check' },
+  });
+  assert.equal(reverified.status, 200);
+  const restored = await db.get<{ status: string }>('SELECT status FROM enrollments WHERE id = ?', [enrollment.id]);
+  assert.equal(restored?.status, 'active');
+  const afterReverify = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterReverify?.enrolled_count || 0), countBefore);
+});
