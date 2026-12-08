@@ -561,7 +561,7 @@ export default function App() {
   }
 
   if (activeClassroom && token) {
-    return <LiveClassroomScreen token={token} liveClass={activeClassroom} onClose={() => setActiveClassroom(null)} />;
+    return <LiveClassroomScreen token={token} liveClass={activeClassroom} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
   }
 
   if (token && user && user.role === 'admin' && !adminPinToken) {
@@ -596,7 +596,7 @@ export default function App() {
   }
 
   if (token && user && (user.role === 'teacher' || user.role === 'admin')) {
-    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} adminPinToken={adminPinToken || undefined} />;
+    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} adminPinToken={adminPinToken || undefined} primaryColor={appPrimaryColor} accentColor={appAccentColor} />;
   }
 
   return (
