@@ -10,6 +10,7 @@ import {
 import {
   AppLiveClass,
   ClassroomPeer,
+  ClassroomIceServer,
   joinAecClassroom,
   leaveAecClassroom,
   endAecClassroom,
@@ -32,6 +33,7 @@ type ChatLine = { id: string; name: string; text: string; mine: boolean };
 const ICE_CONFIGURATION = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
 };
+type IceConfiguration = { iceServers: ClassroomIceServer[] };
 
 export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
   const styles = useMemo(() => createStyles(primaryColor, accentColor), [primaryColor, accentColor]);
@@ -60,6 +62,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
   useEffect(() => {
     disposedRef.current = false;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
+    let iceConfiguration: IceConfiguration = ICE_CONFIGURATION;
 
     const sendSignal = async (type: string, toUserId: string, payload: unknown) => {
       try {
@@ -90,7 +93,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
       const existing = peersRef.current.get(peerId);
       if (existing) return existing;
 
-      const pc = new RTCPeerConnection(ICE_CONFIGURATION);
+      const pc = new RTCPeerConnection(iceConfiguration);
       peersRef.current.set(peerId, pc);
       const localStream = localStreamRef.current;
       if (localStream) {
@@ -245,6 +248,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
       try {
         setConnecting(true);
         const joined = await joinAecClassroom(token, liveClass.id);
+        if (joined.iceServers?.length) iceConfiguration = { iceServers: joined.iceServers };
         joinedRef.current = true;
         selfIdRef.current = joined.self.userId;
         // The user can leave while the join request is still in flight. In that
