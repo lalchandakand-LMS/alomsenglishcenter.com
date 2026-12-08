@@ -6,6 +6,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 
 - Student sign-in, registration, email verification, session restore and sign-out.
 - Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
+- Lesson quiz API redacts answer keys and explanations from anonymous/enrolled learner responses; Admin/assigned Teacher retains authoring data. Regression test covers both learner states and staff access.
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
 - Role routing for Student, Teacher and Admin accounts.
 - Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title/schedule/duration editing, activation/deactivation and class start/end.
