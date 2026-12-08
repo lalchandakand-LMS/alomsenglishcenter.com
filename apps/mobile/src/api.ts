@@ -189,6 +189,8 @@ export type AppHomeSettings = {
   brandName?: string;
   brandTaglineBn?: string;
   logoUrl?: string;
+  mobileAppIconUrl?: string;
+  loadingScreen?: { enabled?: boolean; logoUrl?: string; textBn?: string; backgroundColor?: string; speedMs?: number; animation?: 'orbit' | 'pulse' | 'ring' };
   heroHeadlineBn?: string;
   heroSubheadlineBn?: string;
   announcementActive?: boolean;
