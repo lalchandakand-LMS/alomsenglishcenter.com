@@ -108,3 +108,11 @@ Staff Studio scheduling: staff can choose a future local start date/time and a c
 
 
 Classroom permissions: The AEC classroom attempts camera and microphone access; if permissions are denied or media devices are unavailable, attendees can still join in listen-only mode and receive remote media.
+
+
+## TURN relay configuration
+
+- The cPanel-compatible classroom continues to use HTTPS polling for signaling and the public STUN fallback when no relay is configured.
+- For mobile networks/NATs that block direct peer-to-peer media, configure `AEC_TURN_URLS` as a comma-separated list of `turn:`/`turns:` URLs and set `AEC_TURN_SHARED_SECRET` to the same strong (at least 32-character) secret configured for coturn's REST API.
+- Optional `AEC_STUN_URLS` overrides the default STUN URL list. These server variables belong in the private cPanel Node app environment, never in the mobile app's `.env` or source control.
+- The join endpoint issues user-scoped, one-hour coturn REST credentials using HMAC-SHA1 and returns them only to an authenticated, authorized classroom participant. The shared secret is never sent to the app. If TURN is not configured, the app keeps its STUN-only fallback; this does not guarantee connectivity through restrictive NAT/firewalls.
