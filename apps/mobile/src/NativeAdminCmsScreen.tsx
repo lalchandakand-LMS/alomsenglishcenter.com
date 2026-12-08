@@ -4,7 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; };
 
 const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 
@@ -18,6 +18,12 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [announcementTextBn, setAnnouncementTextBn] = useState(cms.announcementTextBn || '');
   const [announcementActive, setAnnouncementActive] = useState(cms.announcementActive !== false);
   const [teacherImages, setTeacherImages] = useState<Record<string, string>>({});
+  const [seoTitle, setSeoTitle] = useState(cms.seoMeta?.siteTitle || '');
+  const [seoDescription, setSeoDescription] = useState(cms.seoMeta?.metaDescription || '');
+  const [seoKeywords, setSeoKeywords] = useState(cms.seoMeta?.metaKeywords || '');
+  const [primaryAccent, setPrimaryAccent] = useState(cms.themeColors?.primaryAccent || '#ff7900');
+  const [pageBg, setPageBg] = useState(cms.themeColors?.pageBg || '#071426');
+  const [navbarBg, setNavbarBg] = useState(cms.themeColors?.navbarBg || '#10233b');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -28,11 +34,19 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setAnnouncementText(cms.announcementText || '');
     setAnnouncementTextBn(cms.announcementTextBn || '');
     setAnnouncementActive(cms.announcementActive !== false);
+    setSeoTitle(cms.seoMeta?.siteTitle || '');
+    setSeoDescription(cms.seoMeta?.metaDescription || '');
+    setSeoKeywords(cms.seoMeta?.metaKeywords || '');
+    setPrimaryAccent(cms.themeColors?.primaryAccent || '#ff7900');
+    setPageBg(cms.themeColors?.pageBg || '#071426');
+    setNavbarBg(cms.themeColors?.navbarBg || '#10233b');
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
   const save = async () => {
     const imageUrls = [logoUrl, ...Object.values(teacherImages)].filter(Boolean);
+    const colors = [primaryAccent, pageBg, navbarBg];
+    if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     setSaving(true);
     try {
@@ -41,6 +55,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         brandName: brandName.trim(), logoUrl: logoUrl.trim(), heroHeadline: heroHeadline.trim(),
         heroHeadlineBn: heroHeadlineBn.trim(), announcementText: announcementText.trim(),
         announcementTextBn: announcementTextBn.trim(), announcementActive, teachers,
+        seoMeta: { ...(cms.seoMeta || {}), siteTitle: seoTitle.trim(), metaDescription: seoDescription.trim(), metaKeywords: seoKeywords.trim() },
+        themeColors: { ...(cms.themeColors || {}), primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim() },
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -61,6 +77,14 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <Pressable onPress={() => setAnnouncementActive((value) => !value)} style={{ backgroundColor: announcementActive ? '#17633e' : '#7f2e35', padding: 9, borderRadius: 8, alignItems: 'center' }}>
         <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Announcement: {announcementActive ? 'Active' : 'Hidden'} · পরিবর্তন করুন</Text>
       </Pressable>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Website SEO</Text>
+      <TextInput value={seoTitle} onChangeText={setSeoTitle} placeholder="SEO site title" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={seoDescription} onChangeText={setSeoDescription} multiline placeholder="Meta description" placeholderTextColor="#8792a5" style={[field, { minHeight: 60, textAlignVertical: 'top' }]} />
+      <TextInput value={seoKeywords} onChangeText={setSeoKeywords} multiline placeholder="Meta keywords (comma separated)" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Global Theme Colors (#RRGGBB)</Text>
+      <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
+      <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
       {(cms.teachers || []).map((teacher) => <React.Fragment key={teacher.id}>
         <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
