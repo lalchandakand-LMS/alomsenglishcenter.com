@@ -65,8 +65,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   }, [overview.settings]);
 
   const save = async () => {
-    const imageUrls = [logoUrl, admissionBanner.imageUrl, storefront.heroImageUrl, ...Object.values(teacherImages)].filter(Boolean);
-    const colors = [primaryAccent, pageBg, navbarBg];
+    const imageUrls = [logoUrl, admissionBanner.imageUrl, storefront.heroImageUrl, ...Object.values(teacherImages), ...testimonials.map((item) => item.imageUrl || ''), ...Object.values(landingSeo).map((item) => item.ogImageUrl)].filter(Boolean);
+    const colors = [primaryAccent, pageBg, navbarBg, ...categories.flatMap((item) => [item.colorFrom, item.colorTo])];
     if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     if (menus.some((menu) => !allowedMenuViews.includes(menu.view))) { onError('Navigation menu-এর Target view অনুমোদিত view list থেকে দিন।'); return; }
