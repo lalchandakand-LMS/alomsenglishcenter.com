@@ -2141,7 +2141,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(studentJoin.status, 200);
     const turnServer = studentJoin.data.iceServers.find((server) => Array.isArray(server.urls) && server.urls.some((url) => url.startsWith('turn:')));
     assert.ok(turnServer, 'Configured TURN servers should be returned to an authenticated classroom participant');
-    assert.match(turnServer.username || '', /^\\d+:.*$/);
+    assert.match(turnServer.username || '', /^\d+:.+$/);
+    const turnExpiry = Number((turnServer.username || '').split(':', 1)[0]);
+    assert.ok(turnExpiry > Math.floor(Date.now() / 1000), 'TURN username expiry must be in the future');
+    assert.ok(turnExpiry <= Math.floor(Date.now() / 1000) + 60 * 60 + 5, 'TURN credentials must expire within one hour');
+    assert.ok(Array.isArray(turnServer.urls) && turnServer.urls.length === 2, 'Both configured TURN transports should be returned');
     assert.equal(
       turnServer.credential,
       crypto.createHmac('sha1', turnTestSecret).update(turnServer.username || '').digest('base64'),
