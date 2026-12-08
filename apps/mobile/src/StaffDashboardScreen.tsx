@@ -53,6 +53,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
   const [studentSearch, setStudentSearch] = useState('');
   const [updatingStudentUid, setUpdatingStudentUid] = useState<string | null>(null);
+  const [editingStudentUid, setEditingStudentUid] = useState<string | null>(null);
+  const [studentEditName, setStudentEditName] = useState('');
+  const [studentEditPhone, setStudentEditPhone] = useState('');
+  const [savingStudentProfile, setSavingStudentProfile] = useState(false);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -468,6 +472,39 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const beginStudentEdit = (student: NativeAdminOverview['users'][number]) => {
+    setEditingStudentUid(student.uid);
+    setStudentEditName(student.displayName || '');
+    setStudentEditPhone(student.phone || '');
+  };
+
+  const saveStudentProfile = async () => {
+    if (!adminPinToken || !editingStudentUid) {
+      setError('শিক্ষার্থীর তথ্য পরিবর্তন করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    if (studentEditName.trim().length < 2) {
+      setError('শিক্ষার্থীর নাম কমপক্ষে ২ অক্ষরের হতে হবে।');
+      return;
+    }
+    setSavingStudentProfile(true);
+    setError('');
+    try {
+      await updateNativeAdminUser(token, adminPinToken, editingStudentUid, {
+        displayName: studentEditName.trim(),
+        phone: studentEditPhone.trim(),
+      });
+      setEditingStudentUid(null);
+      setStudentEditName('');
+      setStudentEditPhone('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'শিক্ষার্থীর তথ্য সংরক্ষণ করা যায়নি।');
+    } finally {
+      setSavingStudentProfile(false);
+    }
+  };
+
   const createBatch = async () => {
     if (!adminPinToken || user.role !== 'admin') {
       setError('ব্যাচ তৈরি করতে Admin PIN যাচাই করুন।');
@@ -567,14 +604,32 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               .map((student) => (
                 <View key={student.uid} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 9 }}>
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{student.displayName || 'নাম দেওয়া হয়নি'}</Text>
-                    <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.email}</Text>
-                    {!!student.phone && <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.phone}</Text>}
+                    {editingStudentUid === student.uid ? (
+                      <View style={{ gap: 7 }}>
+                        <TextInput value={studentEditName} onChangeText={setStudentEditName} placeholder="শিক্ষার্থীর নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#45617d', paddingHorizontal: 9, paddingVertical: 8, fontSize: 11 }} />
+                        <TextInput value={studentEditPhone} onChangeText={setStudentEditPhone} keyboardType="phone-pad" placeholder="ফোন নম্বর" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#45617d', paddingHorizontal: 9, paddingVertical: 8, fontSize: 11 }} />
+                        <View style={{ flexDirection: 'row', gap: 7 }}>
+                          <Pressable disabled={savingStudentProfile} onPress={() => void saveStudentProfile()} style={{ backgroundColor: '#17633e', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, opacity: savingStudentProfile ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingStudentProfile ? '…' : 'Save'}</Text></Pressable>
+                          <Pressable disabled={savingStudentProfile} onPress={() => setEditingStudentUid(null)} style={{ backgroundColor: '#304861', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
+                        </View>
+                      </View>
+                    ) : (
+                      <>
+                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{student.displayName || 'নাম দেওয়া হয়নি'}</Text>
+                        <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.email}</Text>
+                        {!!student.phone && <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.phone}</Text>}
+                      </>
+                    )}
                     <Text style={{ color: student.active ? '#7ce0a6' : '#ff9b9b', fontSize: 10, fontWeight: '800' }}>{student.active ? 'অ্যাকাউন্ট সক্রিয়' : 'অ্যাকাউন্ট নিষ্ক্রিয়'}</Text>
                   </View>
-                  <Pressable disabled={!!updatingStudentUid} onPress={() => toggleStudentAccess(student.uid, student.active)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: student.active ? '#7f2e35' : '#17633e', opacity: updatingStudentUid ? 0.55 : 1 }}>
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingStudentUid === student.uid ? '…' : student.active ? 'নিষ্ক্রিয়' : 'সক্রিয়'}</Text>
-                  </Pressable>
+                  <View style={{ gap: 7 }}>
+                    <Pressable disabled={!!updatingStudentUid || savingStudentProfile} onPress={() => beginStudentEdit(student)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: '#1c5276', opacity: updatingStudentUid || savingStudentProfile ? 0.55 : 1 }}>
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Edit</Text>
+                    </Pressable>
+                    <Pressable disabled={!!updatingStudentUid || savingStudentProfile || editingStudentUid === student.uid} onPress={() => toggleStudentAccess(student.uid, student.active)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: student.active ? '#7f2e35' : '#17633e', opacity: updatingStudentUid || savingStudentProfile || editingStudentUid === student.uid ? 0.55 : 1 }}>
+                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingStudentUid === student.uid ? '…' : student.active ? 'নিষ্ক্রিয়' : 'সক্রিয়'}</Text>
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             {adminOverview.users.filter((item) => item.role === 'student').length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>কোনো শিক্ষার্থী অ্যাকাউন্ট পাওয়া যায়নি।</Text>}
