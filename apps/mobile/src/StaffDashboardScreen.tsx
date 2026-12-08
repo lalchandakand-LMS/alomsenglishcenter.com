@@ -24,6 +24,7 @@ import {
   updateNativeAdminEnrollment,
   updateNativeAdminAttendance,
   updateNativeAdminPaymentNote,
+  assignNativeAdminEnrollmentBatch,
   grantNativeAdminEnrollment,
   startAecClassroom,
 } from './api';
@@ -523,6 +524,14 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       })(); } },
     ]);
   };
+  const assignEnrollmentBatch = async (enrollmentId: string, batchId: string | null) => {
+    if (!adminPinToken || user.role !== 'admin') { setError('Batch assignment করতে Admin PIN যাচাই করুন।'); return; }
+    setUpdatingEnrollmentId(enrollmentId); setError('');
+    try { await assignNativeAdminEnrollmentBatch(token, adminPinToken, enrollmentId, batchId); await load(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'ভর্তির Batch পরিবর্তন করা যায়নি।'); }
+    finally { setUpdatingEnrollmentId(null); }
+  };
+
   const correctAttendance = async (record: NonNullable<TeacherPortalOverview['attendance']>[number], status: 'present' | 'late' | 'absent') => {
     if (!adminPinToken || user.role !== 'admin') { setError('উপস্থিতি সংশোধন করতে Admin PIN যাচাই করুন।'); return; }
     const labels = { present: 'উপস্থিত', late: 'বিলম্বে', absent: 'অনুপস্থিত' };
@@ -758,6 +767,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                     <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'active')} style={{ flex: 1, backgroundColor: '#17633e', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>সক্রিয়</Text></Pressable>
                     <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'suspended')} style={{ flex: 1, backgroundColor: '#7f2e35', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>স্থগিত</Text></Pressable>
                     <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'completed')} style={{ flex: 1, backgroundColor: '#1c5276', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>সম্পন্ন</Text></Pressable>
+                  </View>
+                  <Text style={{ color: '#91a5bd', fontSize: 9, fontWeight: '800' }}>Batch assignment</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, null)} style={{ backgroundColor: !enrollment.batchId ? '#c45a12' : '#263d59', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>No batch</Text></Pressable>
+                    {adminOverview.batches.filter((batch) => batch.courseId === enrollment.courseId && batch.active).slice(0, 8).map((batch) => <Pressable key={batch.id} disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, batch.id)} style={{ backgroundColor: enrollment.batchId === batch.id ? '#c45a12' : '#263d59', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>{batch.name}</Text></Pressable>)}
                   </View>
                 </View>
               );
