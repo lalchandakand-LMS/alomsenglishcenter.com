@@ -829,3 +829,7 @@ export async function updateNativeAdminPaymentNote(token: string, adminPinToken:
 export async function assignNativeAdminEnrollmentBatch(token: string, adminPinToken: string, enrollmentId: string, batchId: string | null) {
   return request<{ enrollment: NativeAdminEnrollment }>('/admin/enrollments/' + encodeURIComponent(enrollmentId), { method: 'PATCH', body: JSON.stringify({ batchId }) }, token, adminPinToken);
 }
+
+export async function saveNativeAdminCarousel(token: string, adminPinToken: string, heroSliders: Array<Record<string, unknown>>, carouselSettings?: Record<string, unknown>) {
+  return request<{ heroSliders: Array<Record<string, unknown>>; carouselSettings: Record<string, unknown> }>('/admin/carousel', { method: 'PUT', body: JSON.stringify({ heroSliders, carouselSettings }) }, token, adminPinToken);
+}
