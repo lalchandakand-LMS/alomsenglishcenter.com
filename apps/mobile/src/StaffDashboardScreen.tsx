@@ -17,6 +17,9 @@ import {
   reviewNativeAdminPayment,
   reviewNativeAdminAdmission,
   NativeAdminOverview,
+  NativeAdminCourseDraft,
+  saveNativeAdminCourse,
+  archiveNativeAdminCourse,
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
@@ -31,6 +34,20 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [admissionAccountLookup, setAdmissionAccountLookup] = useState<Record<string, string>>({});
   const [newBatchName, setNewBatchName] = useState('');
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseTitleBn, setCourseTitleBn] = useState('');
+  const [courseCategory, setCourseCategory] = useState('IELTS');
+  const [courseLevel, setCourseLevel] = useState('Intermediate');
+  const [courseInstructor, setCourseInstructor] = useState('Alomgir Hossain');
+  const [coursePrice, setCoursePrice] = useState('0');
+  const [courseOriginalPrice, setCourseOriginalPrice] = useState('0');
+  const [courseDuration, setCourseDuration] = useState('12 Weeks');
+  const [courseDescription, setCourseDescription] = useState('');
+  const [courseThumbnail, setCourseThumbnail] = useState('');
+  const [courseSeoTitle, setCourseSeoTitle] = useState('');
+  const [courseSeoDescription, setCourseSeoDescription] = useState('');
+  const [savingCourse, setSavingCourse] = useState(false);
   const [newBatchCourseId, setNewBatchCourseId] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
   const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
@@ -341,6 +358,116 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const resetCourseEditor = () => {
+    setEditingCourseId(null);
+    setCourseTitle('');
+    setCourseTitleBn('');
+    setCourseCategory('IELTS');
+    setCourseLevel('Intermediate');
+    setCourseInstructor('Alomgir Hossain');
+    setCoursePrice('0');
+    setCourseOriginalPrice('0');
+    setCourseDuration('12 Weeks');
+    setCourseDescription('');
+    setCourseThumbnail('');
+    setCourseSeoTitle('');
+    setCourseSeoDescription('');
+  };
+
+  const editCourse = (course: NativeAdminOverview['courses'][number]) => {
+    setEditingCourseId(course.id);
+    setCourseTitle(course.title || '');
+    setCourseTitleBn(course.titleBn || '');
+    setCourseCategory(course.category || 'IELTS');
+    setCourseLevel(course.level || 'Intermediate');
+    setCourseInstructor(course.instructorName || 'Alomgir Hossain');
+    setCoursePrice(String(course.priceBdt ?? course.price ?? 0));
+    setCourseOriginalPrice(String(course.originalPriceBdt ?? 0));
+    setCourseDuration(course.durationLabel || '12 Weeks');
+    setCourseDescription(course.description || '');
+    setCourseThumbnail(course.thumbnailUrl || course.imageUrl || '');
+    setCourseSeoTitle(course.seoTitle || '');
+    setCourseSeoDescription(course.seoDescription || '');
+  };
+
+  const saveCourse = async () => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('কোর্স সংরক্ষণ করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    const title = courseTitle.trim();
+    const price = Number(coursePrice);
+    const originalPrice = Number(courseOriginalPrice);
+    if (title.length < 3 || title.length > 191) {
+      setError('কোর্সের নাম কমপক্ষে ৩ অক্ষরের হতে হবে।');
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(originalPrice) || originalPrice < 0) {
+      setError('কোর্সের মূল্য সঠিকভাবে লিখুন।');
+      return;
+    }
+    const draft: NativeAdminCourseDraft = {
+      ...(editingCourseId ? { id: editingCourseId } : {}),
+      title,
+      titleBn: courseTitleBn.trim(),
+      subtitle: '',
+      description: courseDescription.trim(),
+      category: courseCategory.trim() || 'IELTS',
+      level: courseLevel.trim() || 'Intermediate',
+      instructorName: courseInstructor.trim() || 'Alomgir Hossain',
+      priceBdt: Math.round(price),
+      originalPriceBdt: Math.round(originalPrice),
+      durationLabel: courseDuration.trim() || '12 Weeks',
+      thumbnailUrl: courseThumbnail.trim(),
+      seoTitle: courseSeoTitle.trim(),
+      seoDescription: courseSeoDescription.trim(),
+      published: true,
+      trashed: false,
+    };
+    setSavingCourse(true);
+    setError('');
+    try {
+      await saveNativeAdminCourse(token, adminPinToken, draft);
+      resetCourseEditor();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'কোর্স সংরক্ষণ করা যায়নি।');
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
+  const confirmArchiveCourse = (courseId: string, courseTitleLabel: string) => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('কোর্স আর্কাইভ করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    Alert.alert(
+      'কোর্স আর্কাইভ করবেন?',
+      `“${courseTitleLabel}” কোর্সটি প্রকাশনা থেকে সরিয়ে Trash-এ পাঠানো হবে। বিদ্যমান ভর্তি ও শিক্ষার্থীর রেকর্ড মুছে যাবে না।`,
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        {
+          text: 'আর্কাইভ',
+          style: 'destructive',
+          onPress: () => { void (async () => {
+            setSavingCourse(true);
+            setError('');
+            try {
+              await archiveNativeAdminCourse(token, adminPinToken, courseId);
+              if (editingCourseId === courseId) resetCourseEditor();
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'কোর্স আর্কাইভ করা যায়নি।');
+            } finally {
+              setSavingCourse(false);
+            }
+          })(); },
+        },
+      ],
+    );
+  };
+
   const createBatch = async () => {
     if (!adminPinToken || user.role !== 'admin') {
       setError('ব্যাচ তৈরি করতে Admin PIN যাচাই করুন।');
@@ -481,6 +608,47 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               ))}
             {studentIdCards.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ID Card ইস্যু হয়নি।</Text>}
             <Text style={{ color: '#7f93ab', fontSize: 10 }}>কার্ড যাচাই চাপলে signed verification page খুলবে। প্রিন্টের জন্য ওয়েব Admin ID Card Register ব্যবহার করুন।</Text>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+            <Text style={{ color: '#ffb36f', fontSize: 15, fontWeight: '900' }}>কোর্স ম্যানেজমেন্ট</Text>
+            <Text style={{ color: '#91a5bd', fontSize: 10, lineHeight: 15 }}>বিদ্যমান ওয়েব Admin API ব্যবহার করে কোর্স তৈরি/সম্পাদনা/আর্কাইভ করুন। আর্কাইভ করলে ভর্তি বা শিক্ষার্থীর ইতিহাস মুছে যাবে না।</Text>
+            <TextInput value={courseTitle} onChangeText={setCourseTitle} placeholder="Course title (English)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseTitleBn} onChangeText={setCourseTitleBn} placeholder="কোর্সের বাংলা নাম" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput value={courseCategory} onChangeText={setCourseCategory} placeholder="Category" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
+              <TextInput value={courseLevel} onChangeText={setCourseLevel} placeholder="Level" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
+            </View>
+            <TextInput value={courseInstructor} onChangeText={setCourseInstructor} placeholder="Instructor name" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput value={coursePrice} onChangeText={setCoursePrice} keyboardType="numeric" placeholder="Price (BDT)" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
+              <TextInput value={courseOriginalPrice} onChangeText={setCourseOriginalPrice} keyboardType="numeric" placeholder="Original price" placeholderTextColor="#8792a5" style={{ flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 10 }} />
+            </View>
+            <TextInput value={courseDuration} onChangeText={setCourseDuration} placeholder="Duration e.g. 12 Weeks" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseThumbnail} onChangeText={setCourseThumbnail} autoCapitalize="none" keyboardType="url" placeholder="Thumbnail image URL (optional)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseDescription} onChangeText={setCourseDescription} multiline placeholder="Course description" placeholderTextColor="#8792a5" style={{ minHeight: 76, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseSeoTitle} onChangeText={setCourseSeoTitle} placeholder="SEO title (optional)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <TextInput value={courseSeoDescription} onChangeText={setCourseSeoDescription} multiline placeholder="SEO description (optional)" placeholderTextColor="#8792a5" style={{ minHeight: 60, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable disabled={savingCourse} onPress={() => void saveCourse()} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#c45a12', alignItems: 'center', opacity: savingCourse ? 0.55 : 1 }}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{savingCourse ? 'সংরক্ষণ হচ্ছে…' : editingCourseId ? 'কোর্স আপডেট করুন' : '+ নতুন কোর্স তৈরি করুন'}</Text>
+              </Pressable>
+              {!!editingCourseId && <Pressable disabled={savingCourse} onPress={resetCourseEditor} style={{ padding: 12, borderRadius: 10, backgroundColor: '#304861' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>বাতিল</Text></Pressable>}
+            </View>
+            <Text style={{ color: '#c8d4e4', fontSize: 11, fontWeight: '800' }}>বিদ্যমান কোর্স ({adminOverview.courses.length})</Text>
+            {adminOverview.courses.slice(0, 30).map((course) => (
+              <View key={course.id} style={{ padding: 10, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{course.title}</Text>
+                  <Text style={{ color: '#91a5bd', fontSize: 10 }}>{course.category || 'Course'} · ৳{Number(course.priceBdt ?? course.price ?? 0).toLocaleString()} · {course.published === false ? 'Draft' : 'Published'}</Text>
+                </View>
+                <Pressable disabled={savingCourse} onPress={() => editCourse(course)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#1c5276' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Edit</Text></Pressable>
+                <Pressable disabled={savingCourse} onPress={() => confirmArchiveCourse(course.id, course.title)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#7f2e35' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Archive</Text></Pressable>
+              </View>
+            ))}
+            {adminOverview.courses.length === 0 && <Text style={{ color: '#91a5bd', fontSize: 11 }}>এখনো কোনো কোর্স নেই।</Text>}
           </View>
         )}
 
