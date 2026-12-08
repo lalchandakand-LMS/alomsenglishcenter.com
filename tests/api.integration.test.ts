@@ -645,6 +645,11 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifiedCard.data.valid, true);
   assert.equal(verifiedCard.data.studentName, 'Nabila Rahman');
   assert.equal(verifiedCard.data.courseName, issuedCard.courseName, 'QR verification must identify the exact enrolled course');
+  assert.deepEqual(
+    Object.keys(verifiedCard.data).sort(),
+    ['courseName', 'institution', 'status', 'studentName', 'valid'].sort(),
+    'Public QR verification must expose only the minimal identity fields and must never leak email, phone, branch, or photo data'
+  );
   const tamperedVerification = await apiJson(verificationPath.replace(/sig=[^&]+/, 'sig=' + '0'.repeat(64)));
   assert.equal(tamperedVerification.status, 403);
 
