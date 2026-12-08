@@ -80,6 +80,16 @@ export type LessonQuizResult = {
 
 type ApiErrorPayload = { error?: string; message?: string };
 
+export class ApiRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+  }
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -101,7 +111,7 @@ async function request<T>(
   const payload = (await response.json().catch(() => ({}))) as T & ApiErrorPayload;
   if (!response.ok) {
     const message = payload.error || payload.message || `Request failed (${response.status}).`;
-    throw new Error(message);
+    throw new ApiRequestError(message, response.status);
   }
   return payload;
 }
