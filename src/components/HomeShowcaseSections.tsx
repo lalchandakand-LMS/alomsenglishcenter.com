@@ -517,6 +517,11 @@ export function HomeShowcaseSections({
                   aria-pressed={selected}
                   className={`aec-glass-card aec-glass-sweep min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
                 >
+                  {camp.imageUrl && isSafeImageSrc(camp.imageUrl) && (
+                    <span className="relative z-10 mb-3 block aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                      <img src={resolveCdnImageUrl(camp.imageUrl, cdnBaseUrl)} alt={branchName} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                    </span>
+                  )}
                   <span className="relative z-10 flex items-center gap-2 text-sm sm:text-base font-bold text-white">
                     <MapPin className={`h-4 w-4 shrink-0 ${selected ? 'text-[#1CAB55]' : 'text-rose-300'}`} />
                     <span className="truncate">{branchName}</span>
@@ -529,7 +534,7 @@ export function HomeShowcaseSections({
           </div>
 
           <div className="relative z-10 mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {offlinePrograms.filter((prog) => prog.active !== false).slice(0, 6).map((prog, idx) => (
+            {offlinePrograms.filter((prog) => prog.active !== false).map((prog, idx) => (
               <button
                 key={prog.id}
                 type="button"
