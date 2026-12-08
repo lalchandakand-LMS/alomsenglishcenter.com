@@ -88,6 +88,11 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     if (menus.some((menu) => !allowedMenuViews.includes(menu.view))) { onError('Navigation menu-এর Target view অনুমোদিত view list থেকে দিন।'); return; }
     if (socialLinks.some((link) => !allowedSocialPlatforms.includes(link.platform))) { onError('Social platform list থেকে একটি platform নির্বাচন করুন।'); return; }
+    if (socialLinks.some((link) => link.url && !link.url.startsWith('https://'))) { onError('Social profile URL অবশ্যই HTTPS হতে হবে।'); return; }
+    if (photoStory.images.some((photo) => photo.active && !photo.url.trim())) { onError('সক্রিয় Photo Story image-এর URL দিতে হবে।'); return; }
+    if (photoStory.speedSeconds < 15 || photoStory.speedSeconds > 120) { onError('Photo Story speed ১৫–১২০ সেকেন্ডের মধ্যে দিন।'); return; }
+    if (sunriseScenes.some((scene) => scene.sunSize < 20 || scene.sunSize > 500 || scene.sunPositionX < 0 || scene.sunPositionX > 100 || scene.durationSeconds < 1 || scene.durationSeconds > 120 || scene.delaySeconds < 0 || scene.delaySeconds > 120 || scene.glowIntensity < 0 || scene.glowIntensity > 2 || scene.horizonHeight < 0 || scene.horizonHeight > 100)) { onError('Sunrise scene-এর size, position, duration, delay ও glow মান নির্ধারিত সীমার মধ্যে দিন।'); return; }
+    if (sunriseScenes.some((scene) => ![scene.glowColor, scene.skyTopColor, scene.skyBottomColor, scene.horizonColor].every((value) => /^#[0-9a-fA-F]{6}$/.test(value)))) { onError('Sunrise scene color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     const stars = Number(heroStarCount);
     if (!Number.isInteger(stars) || stars < 0 || stars > 500) { onError('Hero star count ০ থেকে ৫০০-এর মধ্যে দিন।'); return; }
     if (activeSunriseSceneId && !sunriseScenes.some((scene) => scene.id === activeSunriseSceneId && scene.active)) { onError('Active sunrise scene তালিকা থেকে সক্রিয় একটি scene নির্বাচন করুন।'); return; }
