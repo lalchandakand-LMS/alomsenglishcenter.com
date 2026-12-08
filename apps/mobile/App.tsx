@@ -49,6 +49,7 @@ import {
   submitCheckout,
   getStudentIdCard,
   StudentIdCardResponse,
+  verifyAdminPin,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -93,6 +94,9 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState('');
+  const [adminPin, setAdminPin] = useState('');
+  const [adminPinToken, setAdminPinToken] = useState<string | null>(null);
+  const [adminPinError, setAdminPinError] = useState('');
   const [studentIdCard, setStudentIdCard] = useState<StudentIdCardResponse | null>(null);
   const [idCardLoading, setIdCardLoading] = useState(false);
   const [idCardExporting, setIdCardExporting] = useState(false);
@@ -209,6 +213,25 @@ export default function App() {
     try { const result = await resendStudentVerification(email); setError(result.message); }
     catch (err) { setError(err instanceof Error ? err.message : 'কোড পাঠানো যায়নি।'); }
     finally { setBusy(false); }
+  };
+
+  const handleVerifyAdminPin = async () => {
+    if (!token || user?.role !== 'admin') return;
+    if (!/^\d{6,12}$/.test(adminPin)) {
+      setAdminPinError('৬ থেকে ১২ সংখ্যার Admin Security PIN লিখুন।');
+      return;
+    }
+    setBusy(true);
+    setAdminPinError('');
+    try {
+      const grant = await verifyAdminPin(token, adminPin);
+      setAdminPinToken(grant);
+      setAdminPin('');
+    } catch (err) {
+      setAdminPinError(err instanceof Error ? err.message : 'Admin PIN যাচাই করা যায়নি।');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSignIn = async () => {
@@ -387,6 +410,9 @@ export default function App() {
     } finally {
       setToken(null);
       setUser(null);
+      setAdminPinToken(null);
+      setAdminPin('');
+      setAdminPinError('');
       setCourses([]);
       setSelectedCourse(null);
       setLessons([]);
@@ -508,8 +534,39 @@ export default function App() {
     return <LiveClassroomScreen token={token} liveClass={activeClassroom} onClose={() => setActiveClassroom(null)} />;
   }
 
+  if (token && user && user.role === 'admin' && !adminPinToken) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#071426', justifyContent: 'center', padding: 24 }}>
+        <ExpoStatusBar style="light" />
+        <View style={{ backgroundColor: '#10233b', borderColor: '#29425e', borderWidth: 1, borderRadius: 22, padding: 22, gap: 14 }}>
+          <Text style={{ color: '#ff9a3d', fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }}>AEC ADMIN SECURITY</Text>
+          <Text style={{ color: '#fff', fontSize: 23, fontWeight: '900' }}>Admin PIN যাচাই</Text>
+          <Text style={{ color: '#c2cede', fontSize: 13, lineHeight: 20 }}>Admin Studio-তে প্রবেশের আগে আপনার ৬–১২ সংখ্যার Security PIN দিন। এই যাচাইটি ওয়েবসাইটের একই নিরাপদ Backend ব্যবহার করে।</Text>
+          <TextInput
+            value={adminPin}
+            onChangeText={(value) => { setAdminPin(value.replace(/\D/g, '').slice(0, 12)); setAdminPinError(''); }}
+            placeholder="Security PIN"
+            placeholderTextColor="#8792a5"
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={12}
+            autoComplete="off"
+            style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#49627f', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
+          />
+          {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#fca5a5', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
+          <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>যাচাই করে প্রবেশ করুন</Text>}
+          </Pressable>
+          <Pressable onPress={() => void handleSignOut()} disabled={busy} style={{ paddingVertical: 10, alignItems: 'center' }}>
+            <Text style={{ color: '#c2cede', fontSize: 12, fontWeight: '800' }}>অ্যাকাউন্ট থেকে লগআউট</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (token && user && (user.role === 'teacher' || user.role === 'admin')) {
-    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} />;
+    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} adminPinToken={adminPinToken || undefined} />;
   }
 
   return (
