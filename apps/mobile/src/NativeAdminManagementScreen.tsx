@@ -219,6 +219,16 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
           </View>
         ))}
       </View>
+      <View style={card}>
+        <Text style={title}>Admin Activity Log</Text>
+        <Text style={muted}>সর্বশেষ ৩০টি Admin activity দেখানো হচ্ছে।</Text>
+        {overview.logs.slice(0, 30).map((entry) => <View key={entry.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 3 }}>
+          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{entry.actionType} · {entry.actorRole}</Text>
+          <Text style={muted}>{entry.summary}</Text>
+          <Text style={muted}>{entry.actorEmail} · {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ''}</Text>
+        </View>)}
+        {!overview.logs.length && <Text style={muted}>কোনো activity log পাওয়া যায়নি।</Text>}
+      </View>
     </View>
   );
 }
