@@ -4,7 +4,7 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
 const homepageSections = ['learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'notices', 'admission', 'store', 'photoStoryCarousel', 'footer'];
@@ -28,6 +28,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [navbarBg, setNavbarBg] = useState(cms.themeColors?.navbarBg || '#10233b');
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(() => Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
   const [landingSeo, setLandingSeo] = useState<Record<string, { title: string; description: string; canonicalUrl: string; ogImageUrl: string; robots: 'index, follow' | 'noindex, nofollow' }>>(() => Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
+  const [menus, setMenus] = useState(cms.navigationMenus || []);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setNavbarBg(cms.themeColors?.navbarBg || '#10233b');
     setSectionVisibility(Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
     setLandingSeo(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
+    setMenus(cms.navigationMenus || []);
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -66,6 +68,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         homeSectionVisibility: sectionVisibility,
         homeSectionVisibilityEdited: homepageSections,
         landingPageSeo: landingSeo,
+        navigationMenus: menus.map((menu, index) => ({ ...menu, order: index + 1 })),
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -94,6 +97,20 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Navigation Menu Management</Text>
+      {menus.map((menu, index) => <View key={menu.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+        <TextInput value={menu.labelBn} onChangeText={(value) => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, labelBn: value } : item))} placeholder="Menu label (Bangla)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={menu.labelEn} onChangeText={(value) => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, labelEn: value } : item))} placeholder="Menu label (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={menu.view} onChangeText={(value) => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, view: value } : item))} placeholder="Target view e.g. home, landing-english" placeholderTextColor="#8792a5" style={field} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {(['primary', 'class', 'english'] as const).map((group) => <Pressable key={group} onPress={() => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, group } : item))} style={{ backgroundColor: menu.group === group ? '#c45a12' : '#263d59', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{group}</Text></Pressable>)}
+          <Pressable onPress={() => setMenus((current) => current.map((item) => item.id === menu.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: menu.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{menu.active ? 'Visible' : 'Hidden'}</Text></Pressable>
+          <Pressable disabled={index === 0} onPress={() => setMenus((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === 0 ? 0.4 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↑</Text></Pressable>
+          <Pressable disabled={index === menus.length - 1} onPress={() => setMenus((current) => { const next = [...current]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === menus.length - 1 ? 0.4 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↓</Text></Pressable>
+          <Pressable onPress={() => setMenus((current) => current.filter((item) => item.id !== menu.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable>
+        </View>
+      </View>)}
+      <Pressable onPress={() => setMenus((current) => [...current, { id: 'mobile-menu-' + Date.now(), group: 'primary', view: 'home', labelBn: 'নতুন মেনু', labelEn: 'New Menu', active: true, order: current.length + 1 }])} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Navigation Menu</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Landing Page SEO</Text>
       {landingPages.map(([key, label]) => {
         const item = landingSeo[key] || { title: '', description: '', canonicalUrl: '', ogImageUrl: '', robots: 'index, follow' as const };
