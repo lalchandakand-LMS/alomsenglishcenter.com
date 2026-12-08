@@ -35,7 +35,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [splashLogoUrl, setSplashLogoUrl] = useState(saved.splashLogoUrl || saved.logoUrl || '');
   const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
-  const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#fff7ed');
+  const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#050316');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -52,7 +52,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setSplashLogoUrl(current.splashLogoUrl || current.logoUrl || '');
     setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
-    setSplashBackgroundColor(current.splashBackgroundColor || '#fff7ed');
+    setSplashBackgroundColor(current.splashBackgroundColor || '#050316');
   }, [overview.settings]);
 
   const uploadImage = async (target: 'logo' | 'icon' | 'splash') => {
@@ -137,7 +137,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <Text style={label}>Splash Screen Text (English)</Text>
       <TextInput value={splashTextEn} onChangeText={setSplashTextEn} placeholder="English Splash text" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>Loading Screen Background Color</Text>
-      <TextInput value={splashBackgroundColor} onChangeText={setSplashBackgroundColor} autoCapitalize="none" placeholder="#fff7ed" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={splashBackgroundColor} onChangeText={setSplashBackgroundColor} autoCapitalize="none" placeholder="#050316" placeholderTextColor="#64748b" style={field} />
       <Pressable disabled={saving || uploading} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 12, borderRadius: 9, alignItems: 'center', opacity: saving || uploading ? 0.5 : 1 }}>
         <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Save Apps Settings'}</Text>
       </Pressable>
