@@ -4,8 +4,9 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; };
 
+const homepageSections = ['learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'notices', 'admission', 'store', 'photoStoryCarousel', 'footer'];
 const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 
 export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
@@ -24,6 +25,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [primaryAccent, setPrimaryAccent] = useState(cms.themeColors?.primaryAccent || '#ff7900');
   const [pageBg, setPageBg] = useState(cms.themeColors?.pageBg || '#071426');
   const [navbarBg, setNavbarBg] = useState(cms.themeColors?.navbarBg || '#10233b');
+  const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(() => Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setPrimaryAccent(cms.themeColors?.primaryAccent || '#ff7900');
     setPageBg(cms.themeColors?.pageBg || '#071426');
     setNavbarBg(cms.themeColors?.navbarBg || '#10233b');
+    setSectionVisibility(Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -57,6 +60,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         announcementTextBn: announcementTextBn.trim(), announcementActive, teachers,
         seoMeta: { ...(cms.seoMeta || {}), siteTitle: seoTitle.trim(), metaDescription: seoDescription.trim(), metaKeywords: seoKeywords.trim() },
         themeColors: { ...(cms.themeColors || {}), primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim() },
+        homeSectionVisibility: sectionVisibility,
+        homeSectionVisibilityEdited: homepageSections,
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -85,6 +90,10 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Homepage Section Visibility</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {homepageSections.map((key) => <Pressable key={key} onPress={() => setSectionVisibility((current) => ({ ...current, [key]: !(current[key] ?? true) }))} style={{ backgroundColor: (sectionVisibility[key] ?? true) ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>{key}: {(sectionVisibility[key] ?? true) ? 'Visible' : 'Hidden'}</Text></Pressable>)}
+      </View>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
       {(cms.teachers || []).map((teacher) => <React.Fragment key={teacher.id}>
         <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
