@@ -324,7 +324,19 @@ export type NativeAdminAdmissionApplication = {
   updatedAt: string;
 };
 
+export type NativeAdminBatch = {
+  id: string;
+  courseId: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  createdAt: string;
+};
+
 export type NativeAdminOverview = {
+  courses: Course[];
+  batches: NativeAdminBatch[];
   analytics: {
     studentCount: number;
     teacherCount: number;
@@ -341,6 +353,36 @@ export type NativeAdminOverview = {
 
 export async function getNativeAdminOverview(token: string, adminPinToken: string) {
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
+}
+
+export async function createNativeAdminBatch(
+  token: string,
+  adminPinToken: string,
+  courseId: string,
+  name: string,
+  startsAt = '',
+  endsAt = '',
+) {
+  return request<{ batch: NativeAdminBatch }>(
+    '/admin/batches',
+    { method: 'POST', body: JSON.stringify({ courseId, name, startsAt, endsAt }) },
+    token,
+    adminPinToken,
+  );
+}
+
+export async function updateNativeAdminBatch(
+  token: string,
+  adminPinToken: string,
+  batchId: string,
+  updates: { name?: string; active?: boolean; startsAt?: string; endsAt?: string },
+) {
+  return request<{ id: string; name: string; active: boolean }>(
+    `/admin/batches/${encodeURIComponent(batchId)}`,
+    { method: 'PATCH', body: JSON.stringify(updates) },
+    token,
+    adminPinToken,
+  );
 }
 
 export async function reviewNativeAdminPayment(
