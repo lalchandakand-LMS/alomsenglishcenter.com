@@ -2122,17 +2122,22 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     const turnTestSecret = 'aec-test-turn-shared-secret-that-is-long-enough';
     process.env.AEC_TURN_URLS = 'turn:turn.example.test:3478?transport=udp,turns:turn.example.test:5349?transport=tcp';
     process.env.AEC_TURN_SHARED_SECRET = turnTestSecret;
-    const studentJoin = await apiJson<{
-      peers: Array<{ user_id: string }>;
-      iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
-    }>(
-      '/api/live-classroom/' + actualClassId + '/join',
-      { method: 'POST', token: studentToken }
-    );
-    if (previousTurnUrls === undefined) delete process.env.AEC_TURN_URLS;
-    else process.env.AEC_TURN_URLS = previousTurnUrls;
-    if (previousTurnSecret === undefined) delete process.env.AEC_TURN_SHARED_SECRET;
-    else process.env.AEC_TURN_SHARED_SECRET = previousTurnSecret;
+    const studentJoin = await (async () => {
+      try {
+        return await apiJson<{
+          peers: Array<{ user_id: string }>;
+          iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+        }>(
+          '/api/live-classroom/' + actualClassId + '/join',
+          { method: 'POST', token: studentToken }
+        );
+      } finally {
+        if (previousTurnUrls === undefined) delete process.env.AEC_TURN_URLS;
+        else process.env.AEC_TURN_URLS = previousTurnUrls;
+        if (previousTurnSecret === undefined) delete process.env.AEC_TURN_SHARED_SECRET;
+        else process.env.AEC_TURN_SHARED_SECRET = previousTurnSecret;
+      }
+    })();
     assert.equal(studentJoin.status, 200);
     const turnServer = studentJoin.data.iceServers.find((server) => Array.isArray(server.urls) && server.urls.some((url) => url.startsWith('turn:')));
     assert.ok(turnServer, 'Configured TURN servers should be returned to an authenticated classroom participant');
