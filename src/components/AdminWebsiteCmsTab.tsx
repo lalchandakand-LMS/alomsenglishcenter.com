@@ -2867,6 +2867,14 @@ export function AdminWebsiteCmsTab({
                 folder="branding"
               />
               <ImagePickerField
+                label="Android App Launcher Icon (Next Release)"
+                value={draft.mobileAppIconUrl || ''}
+                onChange={(url) => setDraft({ ...draft, mobileAppIconUrl: url })}
+                isDark={isDark}
+                compactIconMode
+                folder="branding"
+              />
+              <ImagePickerField
                 label="Favicon / OG Share Card"
                 value={seo.ogImageUrl}
                 onChange={(url) =>
