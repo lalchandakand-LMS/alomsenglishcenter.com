@@ -32,9 +32,9 @@ import { LiveClassroomScreen } from './LiveClassroomScreen';
 import { NativeAdminManagementScreen } from './NativeAdminManagementScreen';
 import { NativeAdminAppsSettingsScreen } from './NativeAdminAppsSettingsScreen';
 
-type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string };
+type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string; primaryColor?: string; accentColor?: string };
 
-export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: Props) {
+export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = primaryColor, accentColor = accentColor }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [showAppsSettings, setShowAppsSettings] = useState(false);
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
@@ -690,7 +690,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   };
 
   if (activeRoom) {
-    return <LiveClassroomScreen token={token} liveClass={activeRoom} canEnd onClose={() => { setActiveRoom(null); void load(); }} />;
+    return <LiveClassroomScreen token={token} liveClass={activeRoom} canEnd primaryColor={primaryColor} accentColor={accentColor} onClose={() => { setActiveRoom(null); void load(); }} />;
   }
 
   return (
@@ -808,7 +808,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             <Text style={{ color: '#475569', fontSize: 10 }}>কোর্স নির্বাচন করুন</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
               {adminOverview.courses.filter((course) => course.published !== false && !course.trashed).slice(0, 20).map((course) => (
-                <Pressable key={course.id} onPress={() => setGrantCourseId(course.id)} style={{ backgroundColor: grantCourseId === course.id ? '#c45a12' : '#c45a12', borderWidth: 1, borderColor: grantCourseId === course.id ? '#ffb36f' : '#fff1e5', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{course.title}</Text></Pressable>
+                <Pressable key={course.id} onPress={() => setGrantCourseId(course.id)} style={{ backgroundColor: grantCourseId === course.id ? primaryColor : primaryColor, borderWidth: 1, borderColor: grantCourseId === course.id ? '#ffb36f' : '#fff1e5', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{course.title}</Text></Pressable>
               ))}
             </View>
             <Pressable disabled={grantingEnrollment} onPress={() => void grantEnrollment()} style={{ backgroundColor: '#17633e', padding: 11, borderRadius: 9, alignItems: 'center', opacity: grantingEnrollment ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{grantingEnrollment ? 'ভর্তি দেওয়া হচ্ছে…' : 'নির্বাচিত কোর্সে ভর্তি করুন'}</Text></Pressable>
@@ -833,8 +833,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                   </View>
                   <Text style={{ color: '#475569', fontSize: 9, fontWeight: '800' }}>Batch assignment</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, null)} style={{ backgroundColor: !enrollment.batchId ? '#c45a12' : '#ffead8', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>No batch</Text></Pressable>
-                    {adminOverview.batches.filter((batch) => batch.courseId === enrollment.courseId && batch.active).slice(0, 8).map((batch) => <Pressable key={batch.id} disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, batch.id)} style={{ backgroundColor: enrollment.batchId === batch.id ? '#c45a12' : '#ffead8', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>{batch.name}</Text></Pressable>)}
+                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, null)} style={{ backgroundColor: !enrollment.batchId ? primaryColor : '#ffead8', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>No batch</Text></Pressable>
+                    {adminOverview.batches.filter((batch) => batch.courseId === enrollment.courseId && batch.active).slice(0, 8).map((batch) => <Pressable key={batch.id} disabled={!!updatingEnrollmentId} onPress={() => void assignEnrollmentBatch(enrollment.id, batch.id)} style={{ backgroundColor: enrollment.batchId === batch.id ? primaryColor : '#ffead8', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>{batch.name}</Text></Pressable>)}
                   </View>
                 </View>
               );
@@ -932,7 +932,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                     <Text style={{ color: '#475569', fontSize: 10 }}>{card.courseName}{card.batchName ? ` · ${card.batchName}` : ''}</Text>
                     <Text style={{ color: card.status === 'active' ? '#7ce0a6' : '#9ec9ff', fontSize: 10 }}>{card.status === 'active' ? 'Active' : 'Completed'}</Text>
                   </View>
-                  <Pressable onPress={() => void Linking.openURL(card.verifyUrl)} style={{ paddingHorizontal: 10, paddingVertical: 9, borderRadius: 9, backgroundColor: '#c45a12' }}>
+                  <Pressable onPress={() => void Linking.openURL(card.verifyUrl)} style={{ paddingHorizontal: 10, paddingVertical: 9, borderRadius: 9, backgroundColor: primaryColor }}>
                     <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>কার্ড যাচাই</Text>
                   </Pressable>
                 </View>
@@ -987,7 +987,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>প্রকাশনার অবস্থা: {coursePublished ? 'Published' : 'Draft'} · পরিবর্তন করুন</Text>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Pressable disabled={savingCourse} onPress={() => void saveCourse()} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#c45a12', alignItems: 'center', opacity: savingCourse ? 0.55 : 1 }}>
+              <Pressable disabled={savingCourse} onPress={() => void saveCourse()} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: primaryColor, alignItems: 'center', opacity: savingCourse ? 0.55 : 1 }}>
                 <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{savingCourse ? 'সংরক্ষণ হচ্ছে…' : editingCourseId ? 'কোর্স আপডেট করুন' : '+ নতুন কোর্স তৈরি করুন'}</Text>
               </Pressable>
               {!!editingCourseId && <Pressable disabled={savingCourse} onPress={resetCourseEditor} style={{ padding: 12, borderRadius: 10, backgroundColor: '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '800' }}>বাতিল</Text></Pressable>}
@@ -1017,12 +1017,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
               {adminOverview.courses.filter((course) => course.published !== false).map((course) => (
-                <Pressable key={course.id} onPress={() => setNewBatchCourseId(course.id)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: (newBatchCourseId || adminOverview.courses.find((item) => item.published !== false)?.id) === course.id ? '#c45a12' : '#fff1e5', borderWidth: 1, borderColor: '#fff1e5' }}>
+                <Pressable key={course.id} onPress={() => setNewBatchCourseId(course.id)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: (newBatchCourseId || adminOverview.courses.find((item) => item.published !== false)?.id) === course.id ? primaryColor : '#fff1e5', borderWidth: 1, borderColor: '#fff1e5' }}>
                   <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{course.title}</Text>
                 </Pressable>
               ))}
             </View>
-            <Pressable disabled={savingBatch} onPress={() => void createBatch()} style={{ padding: 12, borderRadius: 10, backgroundColor: '#c45a12', alignItems: 'center', opacity: savingBatch ? 0.55 : 1 }}>
+            <Pressable disabled={savingBatch} onPress={() => void createBatch()} style={{ padding: 12, borderRadius: 10, backgroundColor: primaryColor, alignItems: 'center', opacity: savingBatch ? 0.55 : 1 }}>
               <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{savingBatch ? 'তৈরি হচ্ছে…' : '+ নতুন ব্যাচ তৈরি করুন'}</Text>
             </Pressable>
             {adminOverview.batches.slice(0, 30).map((batch) => (
@@ -1033,7 +1033,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                     <TextInput value={batchEditStartsAt} onChangeText={setBatchEditStartsAt} placeholder="Start date (YYYY-MM-DD)" placeholderTextColor="#64748b" style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 8, padding: 9, fontSize: 11 }} />
                     <TextInput value={batchEditEndsAt} onChangeText={setBatchEditEndsAt} placeholder="End date (YYYY-MM-DD)" placeholderTextColor="#64748b" style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 8, padding: 9, fontSize: 11 }} />
                     <View style={{ flexDirection: 'row', gap: 7 }}>
-                      <Pressable disabled={!!updatingBatchId} onPress={() => void saveBatchDetails(batch.id)} style={{ backgroundColor: '#c45a12', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>Save</Text></Pressable>
+                      <Pressable disabled={!!updatingBatchId} onPress={() => void saveBatchDetails(batch.id)} style={{ backgroundColor: primaryColor, padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>Save</Text></Pressable>
                       <Pressable onPress={() => setEditingBatchId(null)} style={{ backgroundColor: '#fff1e5', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10 }}>Cancel</Text></Pressable>
                     </View>
                   </>
@@ -1146,11 +1146,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
           <TextInput value={durationInput} onChangeText={setDurationInput} keyboardType="number-pad" maxLength={3} placeholder="60" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 11, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
           <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {(overview?.courses || []).map((course) => <Pressable key={course.id} onPress={() => setSelectedCourseId(course.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedCourseId === course.id ? '#c45a12' : '#fff1e5', borderWidth: 1, borderColor: selectedCourseId === course.id ? '#ff9a3d' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '800' }}>{course.title}</Text></Pressable>)}
+            {(overview?.courses || []).map((course) => <Pressable key={course.id} onPress={() => setSelectedCourseId(course.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedCourseId === course.id ? primaryColor : '#fff1e5', borderWidth: 1, borderColor: selectedCourseId === course.id ? '#ff9a3d' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '800' }}>{course.title}</Text></Pressable>)}
           </View>
           <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>ব্যাচ নির্বাচন</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-            {activeBatches.map((batch) => <Pressable key={batch.id} onPress={() => setSelectedBatchId(batch.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedBatchId === batch.id ? '#c45a12' : '#fff1e5', borderWidth: 1, borderColor: selectedBatchId === batch.id ? '#ff9a3d' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '800' }}>{batch.name}</Text></Pressable>)}
+            {activeBatches.map((batch) => <Pressable key={batch.id} onPress={() => setSelectedBatchId(batch.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedBatchId === batch.id ? primaryColor : '#fff1e5', borderWidth: 1, borderColor: selectedBatchId === batch.id ? '#ff9a3d' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '800' }}>{batch.name}</Text></Pressable>)}
             {!activeBatches.length && <Text style={{ color: '#fbbf24', fontSize: 11 }}>এই কোর্সে কোনো Active batch নেই। আগে ব্যাচ তৈরি করুন।</Text>}
           </View>
           <Pressable onPress={() => void scheduleClass()} disabled={saving || loading || !activeBatches.length} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: saving || loading || !activeBatches.length ? 0.5 : 1 }}>
@@ -1173,7 +1173,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                   <Text style={{ color: '#475569', fontSize: 10, fontWeight: '800' }}>ক্লাসের দৈর্ঘ্য (১৫–২৪০ মিনিট)</Text>
                   <TextInput value={editingDuration} onChangeText={setEditingDuration} keyboardType="number-pad" maxLength={3} placeholder="60" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 11, paddingVertical: 9, fontSize: 12 }} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: '#c45a12', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'পরিবর্তন সংরক্ষণ'}</Text></Pressable>
+                    <Pressable onPress={() => void saveClassTitle(liveClass)} disabled={saving} style={{ backgroundColor: primaryColor, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{saving ? '...' : 'পরিবর্তন সংরক্ষণ'}</Text></Pressable>
                     <Pressable onPress={() => { setEditingClassId(null); setEditingClassTitle(''); setEditingScheduledAt(''); setEditingDuration('60'); }} style={{ backgroundColor: '#34445b', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>Cancel</Text></Pressable>
                   </View>
                 </View>
@@ -1224,7 +1224,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                     ['late', 'বিলম্বে'],
                     ['absent', 'অনুপস্থিত'],
                   ] as const).map(([status, label]) => (
-                    <Pressable key={status} disabled={!!updatingAttendanceId} onPress={() => void correctAttendance(record, status)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: record.status === status ? '#c45a12' : '#ffead8', opacity: updatingAttendanceId ? 0.55 : 1 }}>
+                    <Pressable key={status} disabled={!!updatingAttendanceId} onPress={() => void correctAttendance(record, status)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: record.status === status ? primaryColor : '#ffead8', opacity: updatingAttendanceId ? 0.55 : 1 }}>
                       <Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>{updatingAttendanceId === record.id ? '…' : label}</Text>
                     </Pressable>
                   ))}
