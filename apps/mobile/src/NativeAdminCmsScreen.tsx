@@ -4,8 +4,9 @@ import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
-type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; };
+type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; };
 
+const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
 const homepageSections = ['learning-path', 'branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'notices', 'admission', 'store', 'photoStoryCarousel', 'footer'];
 const field = { backgroundColor: '#071426', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 
@@ -26,6 +27,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [pageBg, setPageBg] = useState(cms.themeColors?.pageBg || '#071426');
   const [navbarBg, setNavbarBg] = useState(cms.themeColors?.navbarBg || '#10233b');
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(() => Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
+  const [landingSeo, setLandingSeo] = useState<Record<string, { title: string; description: string; canonicalUrl: string; ogImageUrl: string; robots: 'index, follow' | 'noindex, nofollow' }>>(() => Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setPageBg(cms.themeColors?.pageBg || '#071426');
     setNavbarBg(cms.themeColors?.navbarBg || '#10233b');
     setSectionVisibility(Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
+    setLandingSeo(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
   }, [overview.settings]);
 
@@ -62,6 +65,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         themeColors: { ...(cms.themeColors || {}), primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim() },
         homeSectionVisibility: sectionVisibility,
         homeSectionVisibilityEdited: homepageSections,
+        landingPageSeo: landingSeo,
       });
       await onRefresh();
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
@@ -90,6 +94,19 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #071426" placeholderTextColor="#8792a5" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #10233b" placeholderTextColor="#8792a5" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Landing Page SEO</Text>
+      {landingPages.map(([key, label]) => {
+        const item = landingSeo[key] || { title: '', description: '', canonicalUrl: '', ogImageUrl: '', robots: 'index, follow' as const };
+        const patch = (value: Partial<typeof item>) => setLandingSeo((current) => ({ ...current, [key]: { ...item, ...value } }));
+        return <View key={key} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{label}</Text>
+          <TextInput value={item.title} onChangeText={(value) => patch({ title: value })} placeholder={label + ' SEO title'} placeholderTextColor="#8792a5" style={field} />
+          <TextInput value={item.description} onChangeText={(value) => patch({ description: value })} multiline placeholder="Meta description" placeholderTextColor="#8792a5" style={[field, { minHeight: 50, textAlignVertical: 'top' }]} />
+          <TextInput value={item.canonicalUrl} onChangeText={(value) => patch({ canonicalUrl: value })} autoCapitalize="none" placeholder="Canonical URL (optional)" placeholderTextColor="#8792a5" style={field} />
+          <TextInput value={item.ogImageUrl} onChangeText={(value) => patch({ ogImageUrl: value })} autoCapitalize="none" placeholder="Open Graph image URL (optional)" placeholderTextColor="#8792a5" style={field} />
+          <Pressable onPress={() => patch({ robots: item.robots === 'index, follow' ? 'noindex, nofollow' : 'index, follow' })} style={{ backgroundColor: item.robots === 'index, follow' ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 9 }}>{item.robots}</Text></Pressable>
+        </View>;
+      })}
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Homepage Section Visibility</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {homepageSections.map((key) => <Pressable key={key} onPress={() => setSectionVisibility((current) => ({ ...current, [key]: !(current[key] ?? true) }))} style={{ backgroundColor: (sectionVisibility[key] ?? true) ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>{key}: {(sectionVisibility[key] ?? true) ? 'Visible' : 'Hidden'}</Text></Pressable>)}
