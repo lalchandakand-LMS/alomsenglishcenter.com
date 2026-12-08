@@ -186,6 +186,7 @@ export async function signOut(token: string) {
 }
 
 export type AppHomeSettings = {
+  appSettings?: { appName?: string; appTaglineBn?: string; appTaglineEn?: string; primaryColor?: string; accentColor?: string; logoUrl?: string; launcherIconUrl?: string; splashLogoUrl?: string; splashTextBn?: string; splashTextEn?: string; splashBackgroundColor?: string };
   brandName?: string;
   brandTaglineBn?: string;
   logoUrl?: string;
