@@ -12,6 +12,7 @@ import {
   getNativeAdminOverview,
   createNativeAdminBatch,
   updateNativeAdminBatch,
+  updateNativeAdminUser,
   reviewNativeAdminPayment,
   reviewNativeAdminAdmission,
   NativeAdminOverview,
@@ -29,6 +30,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [newBatchCourseId, setNewBatchCourseId] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
   const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [updatingStudentUid, setUpdatingStudentUid] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -295,6 +298,39 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const toggleStudentAccess = async (uid: string, active: boolean) => {
+    if (!adminPinToken || user.role !== 'admin') {
+      setError('শিক্ষার্থীর অ্যাকাউন্ট পরিবর্তন করতে Admin PIN যাচাই করুন।');
+      return;
+    }
+    const action = active ? 'নিষ্ক্রিয়' : 'সক্রিয়';
+    Alert.alert(
+      `শিক্ষার্থী অ্যাকাউন্ট ${action} করবেন?`,
+      active
+        ? 'অ্যাকাউন্ট নিষ্ক্রিয় হলে শিক্ষার্থী নতুন করে লগইন করতে পারবে না।'
+        : 'অ্যাকাউন্ট আবার সক্রিয় হবে এবং শিক্ষার্থী লগইন করতে পারবে।',
+      [
+        { text: 'ফিরে যান', style: 'cancel' },
+        {
+          text: action,
+          style: active ? 'destructive' : 'default',
+          onPress: () => { void (async () => {
+            setUpdatingStudentUid(uid);
+            setError('');
+            try {
+              await updateNativeAdminUser(token, adminPinToken, uid, { active: !active });
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'শিক্ষার্থীর অ্যাকাউন্ট আপডেট করা যায়নি।');
+            } finally {
+              setUpdatingStudentUid(null);
+            }
+          })(); },
+        },
+      ],
+    );
+  };
+
   const createBatch = async () => {
     if (!adminPinToken || user.role !== 'admin') {
       setError('ব্যাচ তৈরি করতে Admin PIN যাচাই করুন।');
@@ -377,6 +413,35 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
                 </View>
               ))}
             </View>
+          </View>
+        )}
+
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>শিক্ষার্থী ম্যানেজমেন্ট</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'student').length} জন</Text>
+            </View>
+            <TextInput value={studentSearch} onChangeText={setStudentSearch} placeholder="নাম, ইমেইল বা ফোন দিয়ে খুঁজুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 11, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 11, fontSize: 12 }} />
+            {adminOverview.users
+              .filter((item) => item.role === 'student')
+              .filter((item) => `${item.displayName} ${item.email} ${item.phone}`.toLowerCase().includes(studentSearch.trim().toLowerCase()))
+              .slice(0, 40)
+              .map((student) => (
+                <View key={student.uid} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{student.displayName || 'নাম দেওয়া হয়নি'}</Text>
+                    <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.email}</Text>
+                    {!!student.phone && <Text style={{ color: '#91a5bd', fontSize: 10 }}>{student.phone}</Text>}
+                    <Text style={{ color: student.active ? '#7ce0a6' : '#ff9b9b', fontSize: 10, fontWeight: '800' }}>{student.active ? 'অ্যাকাউন্ট সক্রিয়' : 'অ্যাকাউন্ট নিষ্ক্রিয়'}</Text>
+                  </View>
+                  <Pressable disabled={!!updatingStudentUid} onPress={() => toggleStudentAccess(student.uid, student.active)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: student.active ? '#7f2e35' : '#17633e', opacity: updatingStudentUid ? 0.55 : 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingStudentUid === student.uid ? '…' : student.active ? 'নিষ্ক্রিয়' : 'সক্রিয়'}</Text>
+                  </Pressable>
+                </View>
+              ))}
+            {adminOverview.users.filter((item) => item.role === 'student').length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>কোনো শিক্ষার্থী অ্যাকাউন্ট পাওয়া যায়নি।</Text>}
+            <Text style={{ color: '#7f93ab', fontSize: 10, lineHeight: 15 }}>নিরাপত্তার জন্য এখানে শুধু Student role-এর অ্যাকাউন্ট দেখানো হয়। একসাথে সর্বোচ্চ ৪০টি ফলাফল দেখাবে।</Text>
           </View>
         )}
 
