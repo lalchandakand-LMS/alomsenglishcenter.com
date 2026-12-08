@@ -341,6 +341,16 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
   const endRoom = async () => {
     try {
       await endAecClassroom(token, liveClass.id);
+      // The teacher's own class-ended signal is intentionally not returned to
+      // its sender. Leave immediately after ending so the teacher does not keep
+      // polling/refreshing the membership heartbeat behind the completed screen.
+      if (joinedRef.current) {
+        try {
+          await leaveAecClassroom(token, liveClass.id);
+        } finally {
+          joinedRef.current = false;
+        }
+      }
       setClassEnded(true);
       setRoomState('ক্লাস শেষ হয়েছে');
       localStreamRef.current?.getTracks?.().forEach((track: any) => track.stop());
