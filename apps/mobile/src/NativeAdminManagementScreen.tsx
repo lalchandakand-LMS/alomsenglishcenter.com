@@ -55,6 +55,7 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
   const [reportPeriod, setReportPeriod] = useState('');
   const [reportNote, setReportNote] = useState('');
   const [savingReport, setSavingReport] = useState(false);
+  const [editingReportId, setEditingReportId] = useState('');
 
   const saveRole = async (uid: string, currentRole: string) => {
     const role = roleEdits[uid] || currentRole;
@@ -114,10 +115,10 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
     setSavingReport(true);
     try {
       await saveNativeAdminGuardianReport(token, adminPinToken, {
-        guardianEmail: guardianEmail.trim(), studentEmail: studentEmail.trim(),
+        ...(editingReportId ? { id: editingReportId } : {}), guardianEmail: guardianEmail.trim(), studentEmail: studentEmail.trim(),
         reportPeriod: reportPeriod.trim(), summaryNote: reportNote.trim(),
       });
-      setGuardianEmail(''); setStudentEmail(''); setReportPeriod(''); setReportNote('');
+      setGuardianEmail(''); setStudentEmail(''); setReportPeriod(''); setReportNote(''); setEditingReportId('');
       await onRefresh();
     } catch (error) { onError(error instanceof Error ? error.message : 'Guardian report তৈরি করা যায়নি।'); }
     finally { setSavingReport(false); }
@@ -205,14 +206,14 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={studentEmail} onChangeText={setStudentEmail} autoCapitalize="none" placeholder="Student account email" placeholderTextColor="#8792a5" style={input} />
         <TextInput value={reportPeriod} onChangeText={setReportPeriod} placeholder="Report period (e.g. December 2026)" placeholderTextColor="#8792a5" style={input} />
         <TextInput value={reportNote} onChangeText={setReportNote} multiline placeholder="Summary note" placeholderTextColor="#8792a5" style={[input, { minHeight: 70, textAlignVertical: 'top' }]} />
-        <Pressable disabled={savingReport} onPress={() => void createReport()} style={{ backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingReport ? 'তৈরি হচ্ছে…' : 'Guardian Report তৈরি'}</Text></Pressable>
+        <Pressable disabled={savingReport} onPress={() => void createReport()} style={{ backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingReport ? 'সংরক্ষণ হচ্ছে…' : editingReportId ? 'Guardian Report আপডেট' : 'Guardian Report তৈরি'}</Text></Pressable>
         {overview.guardianReports.map((report) => (
           <View key={report.id} style={{ backgroundColor: '#071426', borderRadius: 10, padding: 10, gap: 4 }}>
             <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{report.studentName} · {report.reportPeriod}</Text>
             <Text style={muted}>Guardian: {report.guardianEmail} · Student: {report.studentEmail}</Text>
             <Text style={muted}>Attendance {report.attendancePercent}% · Exam average {report.examAverage}%</Text>
             {!!report.summaryNote && <Text style={muted}>{report.summaryNote}</Text>}
-            <Pressable onPress={() => confirmDelete(report.studentName, async () => { await deleteNativeAdminGuardianReport(token, adminPinToken, report.id); await onRefresh(); })} style={{ alignSelf: 'flex-end', backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete report</Text></Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}><Pressable onPress={() => { setEditingReportId(report.id); setGuardianEmail(report.guardianEmail); setStudentEmail(report.studentEmail); setReportPeriod(report.reportPeriod); setReportNote(report.summaryNote); }} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Edit</Text></Pressable><Pressable onPress={() => confirmDelete(report.studentName, async () => { await deleteNativeAdminGuardianReport(token, adminPinToken, report.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete report</Text></Pressable></View>
           </View>
         ))}
       </View>
