@@ -124,9 +124,9 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={launcherIconUrl} onChangeText={setLauncherIconUrl} autoCapitalize="none" placeholder="Launcher icon image URL" placeholderTextColor="#64748b" style={field} />
       {uploadButton('icon', 'Gallery থেকে Launcher Icon Upload / Replace')}
       {launcherIconUrl ? <Image source={{ uri: resolveAsset(launcherIconUrl) }} style={{ width: 76, height: 76, alignSelf: 'center', borderRadius: 16 }} resizeMode="contain" /> : null}
-      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Splash Screen Settings</Text>
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Loading Screen Branding Settings</Text>
       <Pressable onPress={() => setSplashEnabled((value) => !value)} style={{ backgroundColor: splashEnabled ? '#ffead8' : '#e5e7eb', padding: 10, borderRadius: 9 }}>
-        <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>Splash Screen: {splashEnabled ? 'Enabled' : 'Disabled'} · Tap to change</Text>
+        <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>Loading Screen Branding: {splashEnabled ? 'Enabled' : 'Disabled'} · Tap to change</Text>
       </Pressable>
       <Text style={label}>Splash Screen Logo</Text>
       <TextInput value={splashLogoUrl} onChangeText={setSplashLogoUrl} autoCapitalize="none" placeholder="Splash logo URL" placeholderTextColor="#64748b" style={field} />
@@ -136,7 +136,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={splashTextBn} onChangeText={setSplashTextBn} placeholder="বাংলা Splash text" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>Splash Screen Text (English)</Text>
       <TextInput value={splashTextEn} onChangeText={setSplashTextEn} placeholder="English Splash text" placeholderTextColor="#64748b" style={field} />
-      <Text style={label}>Splash Background Color</Text>
+      <Text style={label}>Loading Screen Background Color</Text>
       <TextInput value={splashBackgroundColor} onChangeText={setSplashBackgroundColor} autoCapitalize="none" placeholder="#fff7ed" placeholderTextColor="#64748b" style={field} />
       <Pressable disabled={saving || uploading} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 12, borderRadius: 9, alignItems: 'center', opacity: saving || uploading ? 0.5 : 1 }}>
         <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Save Apps Settings'}</Text>
