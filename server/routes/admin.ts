@@ -655,10 +655,21 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
           ]);
         }
       } else if (body.status === 'rejected') {
+        const linkedEnrollment = await tx.get<{ id: string; status: string }>(
+          'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ? AND transaction_id = ?',
+          [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
+        );
         await tx.run(
           "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
           [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
         );
+        // A previously verified enrollment contributed to the course count; undo it once on rejection.
+        if (String(txRow.status) === 'verified' && linkedEnrollment && ['active', 'completed'].includes(linkedEnrollment.status)) {
+          await tx.run(
+            'UPDATE courses SET enrolled_count = CASE WHEN enrolled_count > 0 THEN enrolled_count - 1 ELSE 0 END WHERE id = ?',
+            [String(txRow.course_id)]
+          );
+        }
         // Return the reserved physical unit exactly once when a Store payment is rejected.
         if (String(txRow.status) === 'pending') {
           const reservation = await tx.get<{ id: string }>(
