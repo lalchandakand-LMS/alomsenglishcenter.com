@@ -31,8 +31,8 @@ const roles = [
 ] as const;
 
 const card = { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fff1e5', borderRadius: 16, padding: 14, gap: 10 } as const;
-const input = { backgroundColor: '#fff7ed', color: '#fff', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
-const title = { color: '#fff', fontSize: 15, fontWeight: '900' as const };
+const input = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
+const title = { color: '#1f2937', fontSize: 15, fontWeight: '900' as const };
 const muted = { color: '#475569', fontSize: 10, lineHeight: 15 } as const;
 
 export function NativeAdminManagementScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
@@ -142,18 +142,18 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={roleSearch} onChangeText={setRoleSearch} placeholder="নাম, Email বা UID দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={input} />
         {overview.users.filter((item) => item.role !== 'admin' && (item.displayName + ' ' + item.email + ' ' + item.uid).toLowerCase().includes(roleSearch.trim().toLowerCase())).slice(0, 50).map((account) => (
           <View key={account.uid} style={{ backgroundColor: '#fff7ed', borderRadius: 11, padding: 11, gap: 8 }}>
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
+            <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
             <Text style={muted}>{account.email} · {account.role} · {account.active ? 'Active' : 'Inactive'}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {roles.map((role) => (
                 <Pressable key={role.value} onPress={() => setRoleEdits((current) => ({ ...current, [account.uid]: role.value }))} style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: (roleEdits[account.uid] || account.role) === role.value ? '#c45a12' : '#ffead8' }}>
-                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>{role.label}</Text>
+                  <Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '800' }}>{role.label}</Text>
                 </Pressable>
               ))}
             </View>
             <TextInput value={branchEdits[account.uid] ?? account.branchId ?? ''} onChangeText={(value) => setBranchEdits((current) => ({ ...current, [account.uid]: value }))} placeholder="Branch ID (প্রযোজ্য হলে)" placeholderTextColor="#64748b" style={input} />
             <Pressable disabled={savingUid === account.uid} onPress={() => void saveRole(account.uid, account.role)} style={{ backgroundColor: '#17633e', padding: 9, borderRadius: 8, alignItems: 'center', opacity: savingUid === account.uid ? 0.5 : 1 }}>
-              <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingUid === account.uid ? 'সংরক্ষণ হচ্ছে…' : 'Role ও Branch সংরক্ষণ'}</Text>
+              <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{savingUid === account.uid ? 'সংরক্ষণ হচ্ছে…' : 'Role ও Branch সংরক্ষণ'}</Text>
             </Pressable>
           </View>
         ))}
@@ -164,14 +164,14 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={couponCode} onChangeText={setCouponCode} autoCapitalize="characters" placeholder="Coupon code" placeholderTextColor="#64748b" style={input} />
         <TextInput value={couponDiscount} onChangeText={setCouponDiscount} keyboardType="number-pad" placeholder="Discount percent" placeholderTextColor="#64748b" style={input} />
         <TextInput value={couponExpiry} onChangeText={setCouponExpiry} placeholder="Expiry date (optional)" placeholderTextColor="#64748b" style={input} />
-        <Pressable disabled={savingCoupon} onPress={() => void createCoupon()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{savingCoupon ? 'তৈরি হচ্ছে…' : 'Coupon তৈরি / আপডেট'}</Text></Pressable>
+        <Pressable disabled={savingCoupon} onPress={() => void createCoupon()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{savingCoupon ? 'তৈরি হচ্ছে…' : 'Coupon তৈরি / আপডেট'}</Text></Pressable>
         {overview.coupons.map((coupon) => (
           <View key={coupon.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>{coupon.code} · {coupon.discountPercent}%</Text>
+              <Text style={{ color: '#1f2937', fontWeight: '900', fontSize: 12 }}>{coupon.code} · {coupon.discountPercent}%</Text>
               <Text style={muted}>{coupon.active ? 'Active' : 'Inactive'}{coupon.expiresAt ? ' · ' + coupon.expiresAt : ''}</Text>
             </View>
-            <Pressable onPress={() => confirmDelete(coupon.code, async () => { await deleteNativeAdminCoupon(token, adminPinToken, coupon.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>Delete</Text></Pressable>
+            <Pressable onPress={() => confirmDelete(coupon.code, async () => { await deleteNativeAdminCoupon(token, adminPinToken, coupon.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>Delete</Text></Pressable>
           </View>
         ))}
         {!overview.coupons.length && <Text style={muted}>কোনো Coupon নেই।</Text>}
@@ -185,17 +185,17 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={managerCity} onChangeText={setManagerCity} placeholder="City" placeholderTextColor="#64748b" style={input} />
         <TextInput value={managerPhone} onChangeText={setManagerPhone} keyboardType="phone-pad" placeholder="Phone" placeholderTextColor="#64748b" style={input} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable disabled={savingManager} onPress={() => void saveManager()} style={{ flex: 1, backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingManager ? 'সংরক্ষণ হচ্ছে…' : managerId ? 'Update Manager' : 'Add Manager'}</Text></Pressable>
-          {!!managerId && <Pressable onPress={resetManager} style={{ backgroundColor: '#fff1e5', padding: 10, borderRadius: 9 }}><Text style={{ color: '#fff', fontSize: 10 }}>Cancel</Text></Pressable>}
+          <Pressable disabled={savingManager} onPress={() => void saveManager()} style={{ flex: 1, backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{savingManager ? 'সংরক্ষণ হচ্ছে…' : managerId ? 'Update Manager' : 'Add Manager'}</Text></Pressable>
+          {!!managerId && <Pressable onPress={resetManager} style={{ backgroundColor: '#fff1e5', padding: 10, borderRadius: 9 }}><Text style={{ color: '#1f2937', fontSize: 10 }}>Cancel</Text></Pressable>}
         </View>
         {overview.branchManagers.map((manager) => (
           <View key={manager.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{manager.name}</Text>
+              <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{manager.name}</Text>
               <Text style={muted}>{manager.email} · {manager.branchName} · {manager.city}</Text>
             </View>
-            <Pressable onPress={() => editManager(manager)} style={{ backgroundColor: '#e66d0b', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Edit</Text></Pressable>
-            <Pressable onPress={() => confirmDelete(manager.name, async () => { await deleteNativeAdminBranchManager(token, adminPinToken, manager.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable>
+            <Pressable onPress={() => editManager(manager)} style={{ backgroundColor: '#e66d0b', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Edit</Text></Pressable>
+            <Pressable onPress={() => confirmDelete(manager.name, async () => { await deleteNativeAdminBranchManager(token, adminPinToken, manager.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete</Text></Pressable>
           </View>
         ))}
       </View>
@@ -208,14 +208,14 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={studentEmail} onChangeText={setStudentEmail} autoCapitalize="none" placeholder="Student account email" placeholderTextColor="#64748b" style={input} />
         <TextInput value={reportPeriod} onChangeText={setReportPeriod} placeholder="Report period (e.g. December 2026)" placeholderTextColor="#64748b" style={input} />
         <TextInput value={reportNote} onChangeText={setReportNote} multiline placeholder="Summary note" placeholderTextColor="#64748b" style={[input, { minHeight: 70, textAlignVertical: 'top' }]} />
-        <Pressable disabled={savingReport} onPress={() => void createReport()} style={{ backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{savingReport ? 'সংরক্ষণ হচ্ছে…' : editingReportId ? 'Guardian Report আপডেট' : 'Guardian Report তৈরি'}</Text></Pressable>
+        <Pressable disabled={savingReport} onPress={() => void createReport()} style={{ backgroundColor: '#c45a12', padding: 10, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{savingReport ? 'সংরক্ষণ হচ্ছে…' : editingReportId ? 'Guardian Report আপডেট' : 'Guardian Report তৈরি'}</Text></Pressable>
         {overview.guardianReports.map((report) => (
           <View key={report.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, gap: 4 }}>
-            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{report.studentName} · {report.reportPeriod}</Text>
+            <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{report.studentName} · {report.reportPeriod}</Text>
             <Text style={muted}>Guardian: {report.guardianEmail} · Student: {report.studentEmail}</Text>
             <Text style={muted}>Attendance {report.attendancePercent}% · Exam average {report.examAverage}%</Text>
             {!!report.summaryNote && <Text style={muted}>{report.summaryNote}</Text>}
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}><Pressable onPress={() => { setEditingReportId(report.id); setGuardianEmail(report.guardianEmail); setStudentEmail(report.studentEmail); setReportPeriod(report.reportPeriod); setReportNote(report.summaryNote); }} style={{ backgroundColor: '#e66d0b', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Edit</Text></Pressable><Pressable onPress={() => confirmDelete(report.studentName, async () => { await deleteNativeAdminGuardianReport(token, adminPinToken, report.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete report</Text></Pressable></View>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}><Pressable onPress={() => { setEditingReportId(report.id); setGuardianEmail(report.guardianEmail); setStudentEmail(report.studentEmail); setReportPeriod(report.reportPeriod); setReportNote(report.summaryNote); }} style={{ backgroundColor: '#e66d0b', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Edit</Text></Pressable><Pressable onPress={() => confirmDelete(report.studentName, async () => { await deleteNativeAdminGuardianReport(token, adminPinToken, report.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete report</Text></Pressable></View>
           </View>
         ))}
       </View>
@@ -223,7 +223,7 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <Text style={title}>Admin Activity Log</Text>
         <Text style={muted}>সর্বশেষ ৩০টি Admin activity দেখানো হচ্ছে।</Text>
         {overview.logs.slice(0, 30).map((entry) => <View key={entry.id} style={{ backgroundColor: '#fff7ed', borderRadius: 9, padding: 9, gap: 3 }}>
-          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{entry.actionType} · {entry.actorRole}</Text>
+          <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{entry.actionType} · {entry.actorRole}</Text>
           <Text style={muted}>{entry.summary}</Text>
           <Text style={muted}>{entry.actorEmail} · {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ''}</Text>
         </View>)}
