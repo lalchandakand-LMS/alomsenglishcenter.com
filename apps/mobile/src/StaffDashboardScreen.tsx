@@ -21,6 +21,7 @@ import {
   saveNativeAdminCourse,
   archiveNativeAdminCourse,
   reviewNativeAdminTeacherVerification,
+  updateNativeAdminEnrollment,
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
@@ -62,6 +63,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [teacherReviewUid, setTeacherReviewUid] = useState<string | null>(null);
   const [teacherReviewNote, setTeacherReviewNote] = useState('');
   const [reviewingTeacherUid, setReviewingTeacherUid] = useState<string | null>(null);
+  const [enrollmentSearch, setEnrollmentSearch] = useState('');
+  const [updatingEnrollmentId, setUpdatingEnrollmentId] = useState<string | null>(null);
   const [overview, setOverview] = useState<TeacherPortalOverview | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -479,6 +482,19 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     );
   };
 
+  const updateEnrollmentStatus = (enrollmentId: string, status: 'active' | 'suspended' | 'completed') => {
+    if (!adminPinToken || user.role !== 'admin') { setError('ভর্তি ব্যবস্থাপনায় Admin PIN যাচাই করুন।'); return; }
+    const labels = { active: 'সক্রিয়', suspended: 'স্থগিত', completed: 'সম্পন্ন' };
+    Alert.alert('ভর্তির অবস্থা পরিবর্তন করবেন?', 'নতুন অবস্থা: ' + labels[status], [
+      { text: 'বাতিল', style: 'cancel' },
+      { text: 'নিশ্চিত করুন', onPress: () => { void (async () => {
+        setUpdatingEnrollmentId(enrollmentId); setError('');
+        try { await updateNativeAdminEnrollment(token, adminPinToken, enrollmentId, status); await load(); }
+        catch (err) { setError(err instanceof Error ? err.message : 'ভর্তির অবস্থা পরিবর্তন করা যায়নি।'); }
+        finally { setUpdatingEnrollmentId(null); }
+      })(); } },
+    ]);
+  };
   const reviewTeacherVerification = async (uid: string, status: 'approved' | 'rejected') => {
     if (!adminPinToken || user.role !== 'admin') { setError('শিক্ষক যাচাই করতে Admin PIN যাচাই করুন।'); return; }
     const note = teacherReviewNote.trim();
@@ -658,6 +674,38 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
           </View>
         )}
 
+        {user.role === 'admin' && adminOverview && (
+          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>Enrollment Management</Text>
+              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.enrollments.length}টি</Text>
+            </View>
+            <TextInput value={enrollmentSearch} onChangeText={setEnrollmentSearch} placeholder="শিক্ষার্থী, ইমেইল বা কোর্স দিয়ে খুঁজুন" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 11, paddingVertical: 10, fontSize: 11 }} />
+            {adminOverview.enrollments.filter((enrollment) => {
+              const student = adminOverview.users.find((item) => item.uid === enrollment.userId);
+              const course = adminOverview.courses.find((item) => item.id === enrollment.courseId);
+              return (String(student?.displayName || '') + ' ' + String(student?.email || '') + ' ' + String(course?.title || '')).toLowerCase().includes(enrollmentSearch.trim().toLowerCase());
+            }).slice(0, 40).map((enrollment) => {
+              const student = adminOverview.users.find((item) => item.uid === enrollment.userId);
+              const course = adminOverview.courses.find((item) => item.id === enrollment.courseId);
+              const statusColor = enrollment.status === 'active' ? '#7ce0a6' : enrollment.status === 'completed' ? '#9ecbff' : '#ff9b9b';
+              return (
+                <View key={enrollment.id} style={{ padding: 10, borderRadius: 10, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 6 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{student?.displayName || student?.email || enrollment.userId}</Text>
+                  <Text style={{ color: '#c5d3e5', fontSize: 10 }}>{course?.title || enrollment.courseId}</Text>
+                  <Text style={{ color: statusColor, fontSize: 10, fontWeight: '900' }}>Status: {enrollment.status} · Progress: {Math.max(0, Math.min(100, enrollment.progressPercent || 0))}% · ৳{Number(enrollment.amountPaidBdt || 0).toLocaleString()}</Text>
+                  <View style={{ flexDirection: 'row', gap: 7 }}>
+                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'active')} style={{ flex: 1, backgroundColor: '#17633e', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>সক্রিয়</Text></Pressable>
+                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'suspended')} style={{ flex: 1, backgroundColor: '#7f2e35', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>স্থগিত</Text></Pressable>
+                    <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'completed')} style={{ flex: 1, backgroundColor: '#1c5276', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>সম্পন্ন</Text></Pressable>
+                  </View>
+                </View>
+              );
+            })}
+            {adminOverview.enrollments.length === 0 && <Text style={{ color: '#91a5bd', fontSize: 11 }}>কোনো ভর্তি রেকর্ড পাওয়া যায়নি।</Text>}
+            <Text style={{ color: '#7f93ab', fontSize: 10 }}>সর্বোচ্চ ৪০টি ফলাফল দেখানো হয়। এখানে অবস্থা পরিবর্তন করলে একই ওয়েবসাইটের ভর্তি রেকর্ড আপডেট হবে।</Text>
+          </View>
+        )}
         {user.role === 'admin' && adminOverview && (
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#10233b', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
