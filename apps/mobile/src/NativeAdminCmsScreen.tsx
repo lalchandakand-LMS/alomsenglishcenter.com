@@ -3,7 +3,7 @@ import { Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { NativeAdminOverview, saveNativeAdminSettings } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
-type Teacher = { id: string; name: string; nameBn?: string; imageUrl: string; active: boolean; [key: string]: unknown };
+type Teacher = { id: string; name: string; nameBn?: string; title?: string; titleBn?: string; specialty?: string; specialtyBn?: string; bioBn?: string; bioEn?: string; qualifications?: string; experienceYears?: string; subjects?: string; subjectsBn?: string; email?: string; phone?: string; location?: string; imageUrl: string; active: boolean; [key: string]: unknown };
 type Cms = { brandName?: string; logoUrl?: string; heroHeadline?: string; heroHeadlineBn?: string; announcementText?: string; announcementTextBn?: string; announcementActive?: boolean; teachers?: Teacher[]; seoMeta?: { siteTitle?: string; metaDescription?: string; metaKeywords?: string; [key: string]: unknown }; themeColors?: { primaryAccent?: string; pageBg?: string; navbarBg?: string; [key: string]: unknown }; homeSectionVisibility?: Record<string, boolean>; landingPageSeo?: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }>; navigationMenus?: Array<{ id: string; group: 'primary' | 'class' | 'english'; view: string; labelBn: string; labelEn: string; active: boolean; order: number }>; categories?: Array<{ id: string; slug: string; nameBn: string; nameEn: string; badge: string; icon: string; colorFrom: string; colorTo: string; active: boolean; order: number }>; testimonials?: Array<{ id: string; active?: boolean; quoteBn: string; quoteEn: string; nameBn: string; nameEn: string; roleBn: string; roleEn: string; imageUrl?: string }>; faqItems?: Array<{ id: string; questionBn: string; questionEn: string; answerBn: string; answerEn: string; order: number; active: boolean }>; paymentGateways?: Array<{ id: string; label: string; enabled: boolean; accountInfo: string; instructionsBn: string; instructionsEn?: string }>; admissionBanner?: { badgeBn: string; badgeEn: string; headlineBn: string; headlineEn: string; subBn: string; subEn: string; ctaBn: string; ctaEn: string; imageUrl: string }; storefrontSettings?: { heroBadgeBn: string; heroBadgeEn: string; heroTitleBn: string; heroTitleEn: string; heroSubtitleBn: string; heroSubtitleEn: string; heroImageUrl: string; showHeroBooks: boolean }; mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }>; customHomepageSections?: Array<{ id: string; titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string; imageUrl?: string; backgroundColor: string; borderColor?: string; glowEnabled?: boolean; hoverLightEnabled?: boolean; active: boolean; order: number }>; };
 
 const landingPages = [['landing-class', 'Class'], ['landing-ssc', 'SSC'], ['landing-hsc', 'HSC'], ['landing-english', 'English'], ['landing-skills', 'Skills'], ['landing-free', 'Free Lessons'], ['landing-store', 'Store'], ['landing-teachers', 'Teachers']] as const;
@@ -21,6 +21,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [announcementTextBn, setAnnouncementTextBn] = useState(cms.announcementTextBn || '');
   const [announcementActive, setAnnouncementActive] = useState(cms.announcementActive !== false);
   const [teacherImages, setTeacherImages] = useState<Record<string, string>>({});
+  const [teacherProfiles, setTeacherProfiles] = useState<Teacher[]>(cms.teachers || []);
   const [seoTitle, setSeoTitle] = useState(cms.seoMeta?.siteTitle || '');
   const [seoDescription, setSeoDescription] = useState(cms.seoMeta?.metaDescription || '');
   const [seoKeywords, setSeoKeywords] = useState(cms.seoMeta?.metaKeywords || '');
@@ -66,6 +67,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setMediaLibrary(cms.mediaLibrary || []);
     setCustomSections(cms.customHomepageSections || []);
     setTeacherImages(Object.fromEntries((cms.teachers || []).map((teacher) => [teacher.id, teacher.imageUrl || ''])));
+    setTeacherProfiles(cms.teachers || []);
   }, [overview.settings]);
 
   const save = async () => {
@@ -76,7 +78,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     if (menus.some((menu) => !allowedMenuViews.includes(menu.view))) { onError('Navigation menu-এর Target view অনুমোদিত view list থেকে দিন।'); return; }
     setSaving(true);
     try {
-      const teachers = (cms.teachers || []).map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
+      const teachers = teacherProfiles.map((teacher) => ({ ...teacher, imageUrl: teacherImages[teacher.id] ?? teacher.imageUrl }));
       await saveNativeAdminSettings(token, adminPinToken, {
         brandName: brandName.trim(), logoUrl: logoUrl.trim(), heroHeadline: heroHeadline.trim(),
         heroHeadlineBn: heroHeadlineBn.trim(), announcementText: announcementText.trim(),
@@ -231,7 +233,27 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {homepageSections.map((key) => <Pressable key={key} onPress={() => setSectionVisibility((current) => ({ ...current, [key]: !(current[key] ?? true) }))} style={{ backgroundColor: (sectionVisibility[key] ?? true) ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>{key}: {(sectionVisibility[key] ?? true) ? 'Visible' : 'Hidden'}</Text></Pressable>)}
       </View>
-      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher profile images</Text>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher Profile Management</Text>
+      {teacherProfiles.map((teacher) => <View key={teacher.id} style={{ backgroundColor: '#071426', borderRadius: 9, padding: 9, gap: 6 }}>
+        <TextInput value={teacher.name} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, name: value } : item))} placeholder="Teacher name (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.nameBn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, nameBn: value } : item))} placeholder="শিক্ষকের নাম (বাংলা)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.title || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, title: value } : item))} placeholder="Professional title" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.titleBn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, titleBn: value } : item))} placeholder="পদবি (বাংলা)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.specialty || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, specialty: value } : item))} placeholder="Specialty" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.specialtyBn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, specialtyBn: value } : item))} placeholder="বিশেষ দক্ষতা" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.bioBn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, bioBn: value } : item))} multiline placeholder="Bio (Bangla)" placeholderTextColor="#8792a5" style={[field, { minHeight: 50, textAlignVertical: 'top' }]} />
+        <TextInput value={teacher.bioEn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, bioEn: value } : item))} multiline placeholder="Bio (English)" placeholderTextColor="#8792a5" style={[field, { minHeight: 50, textAlignVertical: 'top' }]} />
+        <TextInput value={teacher.qualifications || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, qualifications: value } : item))} placeholder="Qualifications" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.experienceYears || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, experienceYears: value } : item))} placeholder="Experience years" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.subjects || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, subjects: value } : item))} placeholder="Subjects (English)" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.subjectsBn || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, subjectsBn: value } : item))} placeholder="বিষয়সমূহ" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.email || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, email: value } : item))} placeholder="Email" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.phone || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, phone: value } : item))} placeholder="Phone" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacher.location || ''} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, location: value } : item))} placeholder="Location" placeholderTextColor="#8792a5" style={field} />
+        <TextInput value={teacherImages[teacher.id] ?? teacher.imageUrl} onChangeText={(value) => setTeacherImages((current) => ({ ...current, [teacher.id]: value }))} autoCapitalize="none" placeholder="Teacher image URL" placeholderTextColor="#8792a5" style={field} />
+        <View style={{ flexDirection: 'row', gap: 6 }}><Pressable onPress={() => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: teacher.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{teacher.active ? 'Visible' : 'Hidden'}</Text></Pressable><Pressable onPress={() => { setTeacherProfiles((current) => current.filter((item) => item.id !== teacher.id)); setTeacherImages((current) => { const next = { ...current }; delete next[teacher.id]; return next; }); }} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Delete</Text></Pressable></View>
+      </View>)}
+      <Pressable onPress={() => { const id = 'mobile-teacher-' + Date.now(); setTeacherProfiles((current) => [...current, { id, name: '', nameBn: '', title: '', specialty: '', imageUrl: '', active: true }]); setTeacherImages((current) => ({ ...current, [id]: '' })); }} style={{ backgroundColor: '#1c5276', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>+ Add Teacher Profile</Text></Pressable>
       {(cms.teachers || []).map((teacher) => <React.Fragment key={teacher.id}>
         <Text key={teacher.id + '-label'} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{teacher.nameBn || teacher.name}</Text>
         <TextInput key={teacher.id} value={teacherImages[teacher.id] ?? teacher.imageUrl} onChangeText={(value) => setTeacherImages((current) => ({ ...current, [teacher.id]: value }))} autoCapitalize="none" placeholder="Teacher image URL" placeholderTextColor="#8792a5" style={field} />
