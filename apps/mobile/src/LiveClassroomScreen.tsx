@@ -397,7 +397,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
               {!chatLines.length && <Text style={styles.waiting}>এখনো কোনো মেসেজ নেই।</Text>}
             </View>
             <View style={styles.chatComposer}>
-              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="মেসেজ লিখুন…" placeholderTextColor="#8792a5" style={styles.chatInput} maxLength={1000} />
+              <TextInput value={chatDraft} onChangeText={setChatDraft} placeholder="মেসেজ লিখুন…" placeholderTextColor="#64748b" style={styles.chatInput} maxLength={1000} />
               <Pressable onPress={() => void sendChat()} style={styles.sendButton}><Text style={styles.sendText}>পাঠান</Text></Pressable>
             </View>
           </View>
@@ -409,12 +409,12 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false 
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#071426' },
-  header: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, backgroundColor: '#10233b', borderBottomWidth: 1, borderBottomColor: '#263d59', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  root: { flex: 1, backgroundColor: '#fff7ed' },
+  header: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerCopy: { flex: 1 },
   brand: { color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
   title: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 4 },
-  state: { color: '#b7c5d8', fontSize: 11, marginTop: 4 },
+  state: { color: '#475569', fontSize: 11, marginTop: 4 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   endButton: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: '#e66d0b' },
   leaveButton: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a82b2b' },
@@ -423,23 +423,23 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   error: { color: '#fecaca', backgroundColor: '#7f1d1d55', padding: 12, borderRadius: 10, overflow: 'hidden' },
   videoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  videoTile: { width: '48%', minHeight: 150, backgroundColor: '#132943', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#28425e' },
-  video: { width: '100%', height: 150, backgroundColor: '#0b1728' },
+  videoTile: { width: '48%', minHeight: 150, backgroundColor: '#fff1e5', borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: '#28425e' },
+  video: { width: '100%', height: 150, backgroundColor: '#fff7ed' },
   videoLabel: { color: '#fff', fontSize: 11, fontWeight: '800', paddingHorizontal: 9, paddingVertical: 8 },
-  waiting: { color: '#9eafc5', fontSize: 12, textAlign: 'center', paddingVertical: 10 },
+  waiting: { color: '#475569', fontSize: 12, textAlign: 'center', paddingVertical: 10 },
   controls: { flexDirection: 'row', gap: 10 },
   controlButton: { flex: 1, backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   controlOff: { backgroundColor: '#34445b' },
   controlText: { color: '#fff', fontWeight: '900', fontSize: 12 },
-  chatPanel: { backgroundColor: '#10233b', borderWidth: 1, borderColor: '#263d59', borderRadius: 15, padding: 13, gap: 10 },
+  chatPanel: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', borderRadius: 15, padding: 13, gap: 10 },
   chatTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
   chatList: { gap: 8, maxHeight: 220 },
-  chatBubble: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#203a57', borderRadius: 10, padding: 9 },
+  chatBubble: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: '#fff1e5', borderRadius: 10, padding: 9 },
   chatMine: { alignSelf: 'flex-end', backgroundColor: '#7b3c14' },
   chatName: { color: '#ffb36d', fontSize: 10, fontWeight: '900', marginBottom: 3 },
   chatText: { color: '#fff', fontSize: 12 },
   chatComposer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chatInput: { flex: 1, backgroundColor: '#071426', color: '#fff', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12 },
+  chatInput: { flex: 1, backgroundColor: '#fff7ed', color: '#fff', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12 },
   sendButton: { backgroundColor: '#e66d0b', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11 },
   sendText: { color: '#fff', fontWeight: '900', fontSize: 12 },
   note: { color: '#8da0b9', fontSize: 10, lineHeight: 16 },
