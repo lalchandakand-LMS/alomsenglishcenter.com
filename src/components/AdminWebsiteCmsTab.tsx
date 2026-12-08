@@ -1830,9 +1830,6 @@ export function AdminWebsiteCmsTab({
                 <span>Add Branch</span>
               </button>
             </div>
-            {(draft.campuses || []).map((c) => (
-              <div key={c.id} className="sr-only" aria-hidden="true">{c.nameBn}</div>
-            ))}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(draft.campuses || []).map((c) => (
                 <div key={c.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
