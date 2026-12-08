@@ -505,9 +505,13 @@ export default function App() {
     } finally { setBusy(false); }
   };
 
+  const appPrimaryColor = homeSettings?.appSettings?.primaryColor || '#c45a12';
+  const appAccentColor = homeSettings?.appSettings?.accentColor || '#ff7900';
+  const primaryButtonStyle = [primaryButtonStyle, { backgroundColor: appPrimaryColor }];
+
   if (booting) {
     const brandedLoading = homeSettings?.appSettings?.splashEnabled !== false;
-    return <LoadingScreen label={brandedLoading ? (homeSettings?.appSettings?.splashTextBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…') : 'লোড হচ্ছে…'} subLabel={brandedLoading ? homeSettings?.appSettings?.splashTextEn : undefined} logoUrl={brandedLoading ? (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || '/aec-logo.png') : undefined} backgroundColor={brandedLoading ? homeSettings?.appSettings?.splashBackgroundColor : undefined} indicatorColor={homeSettings?.appSettings?.accentColor} />;
+    return <LoadingScreen label={brandedLoading ? (homeSettings?.appSettings?.splashTextBn || 'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে…') : 'লোড হচ্ছে…'} subLabel={brandedLoading ? homeSettings?.appSettings?.splashTextEn : undefined} logoUrl={brandedLoading ? (homeSettings?.appSettings?.splashLogoUrl || homeSettings?.appSettings?.logoUrl || '/aec-logo.png') : undefined} backgroundColor={brandedLoading ? homeSettings?.appSettings?.splashBackgroundColor : undefined} indicatorColor={appAccentColor} />;
   }
 
   if (!token || !user) {
@@ -543,7 +547,7 @@ export default function App() {
               </>}
               {authMode === 'verify' && <><Text style={styles.label}>৬ সংখ্যার কোড</Text><TextInput accessibilityLabel="ভেরিফিকেশন কোড" keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor="#64748b" value={verificationCode} onChangeText={setVerificationCode} style={styles.input} /></>}
               {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-              <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : handleSignIn} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : handleSignIn} style={({ pressed }) => [primaryButtonStyle, pressed && styles.pressed, busy && styles.disabled]}>
                 {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'সাইন ইন করুন'}</Text>}
               </Pressable>
               {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
@@ -626,7 +630,7 @@ export default function App() {
               <Text style={styles.checkoutPrice}>৳{Math.max(0, Number(selectedCourse.priceBdt ?? selectedCourse.price ?? 0)).toLocaleString('en-BD')}</Text>
               <Text style={styles.checkoutHint}>কোর্সের বর্তমান মূল্য সার্ভার থেকে যাচাই করে ভর্তি সম্পন্ন হবে।</Text>
               {checkoutResult ? <View style={styles.checkoutResult}><Text style={styles.checkoutResultTitle}>{checkoutResult.status === 'verified' ? 'ভর্তি নিশ্চিত হয়েছে' : 'পেমেন্ট যাচাইয়ের অপেক্ষায়'}</Text><Text style={styles.checkoutHint}>রেফারেন্স: {checkoutResult.txReference} · ৳{checkoutResult.payableBdt}</Text></View> : null}
-              {!checkoutOpen ? <Pressable onPress={() => setCheckoutOpen(true)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>ভর্তি / কোর্স কিনুন</Text></Pressable> : <>
+              {!checkoutOpen ? <Pressable onPress={() => setCheckoutOpen(true)} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>ভর্তি / কোর্স কিনুন</Text></Pressable> : <>
                 <Text style={styles.checkoutLabel}>কুপন কোড (ঐচ্ছিক)</Text>
                 <TextInput value={checkoutCoupon} onChangeText={setCheckoutCoupon} placeholder="কুপন কোড" placeholderTextColor="#94a3b8" autoCapitalize="characters" style={styles.checkoutInput} editable={!busy} />
                 <Text style={styles.checkoutLabel}>পেমেন্ট মাধ্যম</Text>
@@ -636,7 +640,7 @@ export default function App() {
                 <TextInput value={checkoutPhone} onChangeText={setCheckoutPhone} placeholder="01XXXXXXXXX" placeholderTextColor="#94a3b8" keyboardType="phone-pad" style={styles.checkoutInput} editable={!busy} />
                 <Text style={styles.checkoutLabel}>Transaction ID</Text>
                 <TextInput value={checkoutTxId} onChangeText={setCheckoutTxId} placeholder="পেমেন্টের Transaction ID" placeholderTextColor="#94a3b8" autoCapitalize="characters" style={styles.checkoutInput} editable={!busy} />
-                <Pressable disabled={busy} onPress={() => void handleCourseCheckout()} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'যাচাই হচ্ছে…' : 'ভর্তি নিশ্চিত করুন'}</Text></Pressable>
+                <Pressable disabled={busy} onPress={() => void handleCourseCheckout()} style={[primaryButtonStyle, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'যাচাই হচ্ছে…' : 'ভর্তি নিশ্চিত করুন'}</Text></Pressable>
                 <Text style={styles.checkoutHint}>আপনার দেওয়া মূল্য নয়—সার্ভার থেকে হিসাব করা মূল্যই গ্রহণ করা হবে। পেইড কোর্স Admin payment verification-এর পর চালু হবে।</Text>
               </>}
             </View> : null}
@@ -661,10 +665,10 @@ export default function App() {
                   <View style={styles.resultCard}>
                     <Text style={styles.resultTitle}>{examAttempt.passed ? 'অভিনন্দন! পরীক্ষায় উত্তীর্ণ' : 'আরও অনুশীলন করুন'}</Text>
                     <Text style={styles.resultText}>স্কোর: {examAttempt.scorePercent}% · নম্বর: {examAttempt.earnedMarks}/{examAttempt.totalMarks}</Text>
-                    <Pressable onPress={leaveExam} style={styles.primaryButton}><Text style={styles.primaryButtonText}>পরীক্ষার তালিকায় ফিরুন</Text></Pressable>
+                    <Pressable onPress={leaveExam} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>পরীক্ষার তালিকায় ফিরুন</Text></Pressable>
                   </View>
                 ) : (
-                  <Pressable disabled={busy} onPress={() => void handleSubmitExam(false)} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'জমা হচ্ছে…' : 'পরীক্ষা জমা দিন'}</Text></Pressable>
+                  <Pressable disabled={busy} onPress={() => void handleSubmitExam(false)} style={[primaryButtonStyle, busy && styles.disabled]}><Text style={styles.primaryButtonText}>{busy ? 'জমা হচ্ছে…' : 'পরীক্ষা জমা দিন'}</Text></Pressable>
                 )}
               </View>
             ) : (
@@ -679,7 +683,7 @@ export default function App() {
                     {!!exam.description && <Text style={styles.examHint}>{exam.description}</Text>}
                     <Text style={styles.examMeta}>{exam.questionCount || 0}টি প্রশ্ন · {exam.durationMinutes} মিনিট · পাস নম্বর {exam.passMarkPercent}%</Text>
                     <Text style={styles.examStatus}>{exam.active ? 'প্রকাশিত' : 'বন্ধ'}</Text>
-                    <Pressable disabled={!exam.active || busy} onPress={() => void openExam(exam.id)} style={[styles.primaryButton, (!exam.active || busy) && styles.disabled]}>
+                    <Pressable disabled={!exam.active || busy} onPress={() => void openExam(exam.id)} style={[primaryButtonStyle, (!exam.active || busy) && styles.disabled]}>
                       <Text style={styles.primaryButtonText}>পরীক্ষা শুরু করুন</Text>
                     </Pressable>
                   </View>
@@ -691,7 +695,7 @@ export default function App() {
                 <Pressable onPress={() => { setSelectedLesson(null); setError(''); }} style={styles.backButton}><Text style={styles.backText}>‹  লেসন তালিকায় ফিরুন</Text></Pressable>
                 <Text style={styles.lessonDetailTitle}>{selectedLesson.title}</Text>
                 <Text style={styles.lessonMeta}>{selectedLesson.moduleTitle || 'Lesson'} · {selectedLesson.durationMinutes || 10} মিনিট</Text>
-                {!!(selectedLesson.videoUrl || '').trim() && <Pressable onPress={openLessonVideo} style={styles.primaryButton}><Text style={styles.primaryButtonText}>▶  ভিডিও ক্লাস চালু করুন</Text></Pressable>}
+                {!!(selectedLesson.videoUrl || '').trim() && <Pressable onPress={openLessonVideo} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>▶  ভিডিও ক্লাস চালু করুন</Text></Pressable>}
                 {!!(selectedLesson.lectureNotes || selectedLesson.notesMarkdown) && <View style={styles.notesCard}><Text style={styles.sectionTitle}>ক্লাস নোট</Text><Text style={styles.notesText}>{selectedLesson.lectureNotes || selectedLesson.notesMarkdown}</Text></View>}
                 {(selectedLesson.quizQuestions || []).length > 0 && <>
                   <Text style={styles.sectionTitle}>লেসন কুইজ</Text>
@@ -701,7 +705,7 @@ export default function App() {
                       <Text style={styles.answerText}>{String.fromCharCode(65 + optionIndex)}. {option}</Text>
                     </Pressable>)}
                   </View>)}
-                  <Pressable disabled={busy} onPress={submitQuiz} style={[styles.primaryButton, busy && styles.disabled]}><Text style={styles.primaryButtonText}>কুইজ জমা দিন</Text></Pressable>
+                  <Pressable disabled={busy} onPress={submitQuiz} style={[primaryButtonStyle, busy && styles.disabled]}><Text style={styles.primaryButtonText}>কুইজ জমা দিন</Text></Pressable>
                   {quizResult && <View style={styles.resultCard}><Text style={styles.resultTitle}>{quizResult.passed ? 'অভিনন্দন! কুইজে উত্তীর্ণ' : 'আবার চেষ্টা করুন'}</Text><Text style={styles.resultText}>স্কোর: {quizResult.scorePercent}% · সঠিক: {quizResult.correctCount}/{quizResult.totalCount}</Text></View>}
                 </>}
                 <Pressable disabled={busy || completedLessonIds.includes(selectedLesson.id)} onPress={completeSelectedLesson} style={[styles.completeButton, (busy || completedLessonIds.includes(selectedLesson.id)) && styles.disabled]}>
@@ -780,7 +784,7 @@ export default function App() {
               <Text style={styles.livePageTitle}>{item.title}</Text>
               <Text style={styles.livePageMeta}>শিক্ষক: {item.instructorName}</Text>
               <Text style={styles.livePageMeta}>সময়: {item.scheduledAtLabel || 'সময় নির্ধারিত হয়নি'}</Text>
-              <Pressable accessibilityRole="button" onPress={() => openLiveClass(item)} style={styles.primaryButton}><Text style={styles.primaryButtonText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => openLiveClass(item)} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable>
             </View>
           )) : <Text style={styles.emptyText}>এখনো কোনো সক্রিয় লাইভ ক্লাস প্রকাশিত হয়নি।</Text>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
