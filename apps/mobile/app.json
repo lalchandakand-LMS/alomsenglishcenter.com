@@ -26,6 +26,13 @@
       ]
     },
     "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Alom's English Center needs photo library access so an Admin can upload website images.",
+          "cameraPermission": false
+        }
+      ],
       "expo-secure-store",
       "expo-dev-client",
       [
