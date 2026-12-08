@@ -61,6 +61,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [newBatchCourseId, setNewBatchCourseId] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
   const [updatingBatchId, setUpdatingBatchId] = useState<string | null>(null);
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [batchEditName, setBatchEditName] = useState('');
+  const [batchEditStartsAt, setBatchEditStartsAt] = useState('');
+  const [batchEditEndsAt, setBatchEditEndsAt] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
   const [managedAccountSearch, setManagedAccountSearch] = useState('');
   const [updatingStudentUid, setUpdatingStudentUid] = useState<string | null>(null);
@@ -643,6 +647,15 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     }
   };
 
+  const saveBatchDetails = async (batchId: string) => {
+    if (!adminPinToken || user.role !== 'admin') { setError('Batch সম্পাদনা করতে Admin PIN যাচাই করুন।'); return; }
+    if (batchEditName.trim().length < 2) { setError('Batch name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
+    setUpdatingBatchId(batchId); setError('');
+    try { await updateNativeAdminBatch(token, adminPinToken, batchId, { name: batchEditName.trim(), startsAt: batchEditStartsAt.trim(), endsAt: batchEditEndsAt.trim() }); setEditingBatchId(null); await load(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Batch details সংরক্ষণ করা যায়নি।'); }
+    finally { setUpdatingBatchId(null); }
+  };
+
   const logout = async () => {
     setSigningOut(true);
     try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
@@ -952,14 +965,27 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
               <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{savingBatch ? 'তৈরি হচ্ছে…' : '+ নতুন ব্যাচ তৈরি করুন'}</Text>
             </Pressable>
             {adminOverview.batches.slice(0, 30).map((batch) => (
-              <View key={batch.id} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{batch.name}</Text>
-                  <Text style={{ color: '#91a5bd', fontSize: 10 }}>{adminOverview.courses.find((course) => course.id === batch.courseId)?.title || batch.courseId}</Text>
-                </View>
-                <Pressable disabled={!!updatingBatchId} onPress={() => void toggleBatch(batch.id, batch.active)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: batch.active ? '#17633e' : '#7f2e35', opacity: updatingBatchId ? 0.55 : 1 }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{updatingBatchId === batch.id ? '…' : batch.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
-                </Pressable>
+              <View key={batch.id} style={{ padding: 11, borderRadius: 11, backgroundColor: '#071426', borderWidth: 1, borderColor: '#304861', gap: 8 }}>
+                {editingBatchId === batch.id ? (
+                  <>
+                    <TextInput value={batchEditName} onChangeText={setBatchEditName} placeholder="Batch name" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, padding: 9, fontSize: 11 }} />
+                    <TextInput value={batchEditStartsAt} onChangeText={setBatchEditStartsAt} placeholder="Start date (YYYY-MM-DD)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, padding: 9, fontSize: 11 }} />
+                    <TextInput value={batchEditEndsAt} onChangeText={setBatchEditEndsAt} placeholder="End date (YYYY-MM-DD)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#10233b', color: '#fff', borderRadius: 8, padding: 9, fontSize: 11 }} />
+                    <View style={{ flexDirection: 'row', gap: 7 }}>
+                      <Pressable disabled={!!updatingBatchId} onPress={() => void saveBatchDetails(batch.id)} style={{ backgroundColor: '#c45a12', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Save</Text></Pressable>
+                      <Pressable onPress={() => setEditingBatchId(null)} style={{ backgroundColor: '#304861', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 10 }}>Cancel</Text></Pressable>
+                    </View>
+                  </>
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{batch.name}</Text>
+                      <Text style={{ color: '#91a5bd', fontSize: 10 }}>{adminOverview.courses.find((course) => course.id === batch.courseId)?.title || batch.courseId} · {batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'}</Text>
+                    </View>
+                    <Pressable onPress={() => { setEditingBatchId(batch.id); setBatchEditName(batch.name); setBatchEditStartsAt(batch.startsAt || ''); setBatchEditEndsAt(batch.endsAt || ''); }} style={{ paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: '#1c5276' }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>Edit</Text></Pressable>
+                    <Pressable disabled={!!updatingBatchId} onPress={() => void toggleBatch(batch.id, batch.active)} style={{ paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: batch.active ? '#17633e' : '#7f2e35', opacity: updatingBatchId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>{updatingBatchId === batch.id ? '…' : batch.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text></Pressable>
+                  </View>
+                )}
               </View>
             ))}
             {adminOverview.batches.length === 0 && <Text style={{ color: '#9eafc5', fontSize: 11, textAlign: 'center' }}>এখনো কোনো ব্যাচ তৈরি হয়নি।</Text>}
