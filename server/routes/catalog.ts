@@ -316,7 +316,9 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       [courseId]
     );
 
-    const lessons: Lesson[] = rows.map((r) => {
+    // Learner quiz payloads intentionally omit answer keys, so this response DTO
+    // is narrower than the internal Lesson authoring type.
+    const lessons = rows.map((r) => {
       const freePreview = Number(r.is_free_preview ?? 0) === 1;
       const lessonBatchId = r.batch_id ? String(r.batch_id) : null;
       const canAccess = isPrivileged ||
