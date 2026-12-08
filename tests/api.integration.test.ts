@@ -1868,12 +1868,18 @@ test('Admin rejection of a previously verified payment decrements enrollment cou
   );
   const countBefore = Number(before?.enrolled_count || 0);
 
-  const rejected = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
-    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
-    body: { status: 'rejected', note: 'Regression test: reverse verified enrollment' },
-  });
-  assert.equal(rejected.status, 200);
-  assert.equal(rejected.data.status, 'rejected');
+  const concurrentRejections = await Promise.all([
+    apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { status: 'rejected', note: 'Regression test: concurrent rejection A' },
+    }),
+    apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { status: 'rejected', note: 'Regression test: concurrent rejection B' },
+    }),
+  ]);
+  assert.ok(concurrentRejections.every((response) => response.status === 200));
+  assert.ok(concurrentRejections.every((response) => response.data.status === 'rejected'));
 
   const suspended = await db.get<{ status: string }>('SELECT status FROM enrollments WHERE id = ?', [enrollment.id]);
   assert.equal(suspended?.status, 'suspended');
