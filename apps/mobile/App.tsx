@@ -520,7 +520,7 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.loginBrand}>
               <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.brandLogo} resizeMode="contain" />
-              <View style={styles.loginBrandCopy}><Text style={styles.eyebrow}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text></View>
+              <View style={styles.loginBrandCopy}><Text style={[styles.eyebrow, homeSettings?.appSettings?.primaryColor ? { color: homeSettings.appSettings.primaryColor } : null]}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text><Text style={{ color: '#64748b', fontSize: 9, marginTop: 2 }}>{homeSettings?.appSettings?.appTaglineEn || 'Learn. Practice. Achieve.'}</Text></View>
             </View>
             <View style={styles.loginPromo}>
               <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
@@ -600,7 +600,7 @@ export default function App() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={{ uri: resolveImageUrl(homeSettings?.logoUrl || '/aec-logo.png') }} style={styles.headerLogo} resizeMode="contain" />
-          <View><Text style={styles.brandName}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.appSettings?.appTaglineBn || homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
+          <View><Text style={[styles.brandName, homeSettings?.appSettings?.primaryColor ? { color: homeSettings.appSettings.primaryColor } : null]}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || 'Alom’s English Center'}</Text><Text style={styles.brandCaption}>{homeSettings?.appSettings?.appTaglineBn || homeSettings?.brandTaglineBn || 'শেখা শুরু হোক আজ থেকেই'}</Text></View>
         </View>
         <Pressable accessibilityRole="button" onPress={handleSignOut} style={styles.logoutButton}>
           <Text style={styles.logoutText}>লগআউট</Text>
