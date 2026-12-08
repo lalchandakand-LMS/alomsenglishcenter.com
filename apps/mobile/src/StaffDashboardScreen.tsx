@@ -47,6 +47,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
   const [courseThumbnail, setCourseThumbnail] = useState('');
   const [courseSeoTitle, setCourseSeoTitle] = useState('');
   const [courseSeoDescription, setCourseSeoDescription] = useState('');
+  const [coursePublished, setCoursePublished] = useState(true);
   const [savingCourse, setSavingCourse] = useState(false);
   const [newBatchCourseId, setNewBatchCourseId] = useState('');
   const [savingBatch, setSavingBatch] = useState(false);
@@ -376,6 +377,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setCourseThumbnail('');
     setCourseSeoTitle('');
     setCourseSeoDescription('');
+    setCoursePublished(true);
   };
 
   const editCourse = (course: NativeAdminOverview['courses'][number]) => {
@@ -392,6 +394,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
     setCourseThumbnail(course.thumbnailUrl || course.imageUrl || '');
     setCourseSeoTitle(course.seoTitle || '');
     setCourseSeoDescription(course.seoDescription || '');
+    setCoursePublished(course.published !== false);
   };
 
   const saveCourse = async () => {
@@ -425,7 +428,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
       thumbnailUrl: courseThumbnail.trim(),
       seoTitle: courseSeoTitle.trim(),
       seoDescription: courseSeoDescription.trim(),
-      published: true,
+      published: coursePublished,
       trashed: false,
     };
     setSavingCourse(true);
@@ -686,6 +689,9 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken }: 
             <TextInput value={courseDescription} onChangeText={setCourseDescription} multiline placeholder="Course description" placeholderTextColor="#8792a5" style={{ minHeight: 76, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseSeoTitle} onChangeText={setCourseSeoTitle} placeholder="SEO title (optional)" placeholderTextColor="#8792a5" style={{ backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseSeoDescription} onChangeText={setCourseSeoDescription} multiline placeholder="SEO description (optional)" placeholderTextColor="#8792a5" style={{ minHeight: 60, textAlignVertical: 'top', backgroundColor: '#071426', color: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 12, paddingVertical: 10 }} />
+            <Pressable onPress={() => setCoursePublished((value) => !value)} style={{ padding: 11, borderRadius: 9, backgroundColor: coursePublished ? '#17633e' : '#7f2e35', alignItems: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>প্রকাশনার অবস্থা: {coursePublished ? 'Published' : 'Draft'} · পরিবর্তন করুন</Text>
+            </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable disabled={savingCourse} onPress={() => void saveCourse()} style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#c45a12', alignItems: 'center', opacity: savingCourse ? 0.55 : 1 }}>
                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{savingCourse ? 'সংরক্ষণ হচ্ছে…' : editingCourseId ? 'কোর্স আপডেট করুন' : '+ নতুন কোর্স তৈরি করুন'}</Text>
