@@ -11,7 +11,6 @@ import {
   updateNativeAdminUser,
 } from './api';
 import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
-import { NativeAdminAppsSettingsScreen } from './NativeAdminAppsSettingsScreen';
 import { NativeAdminSliderBuilderScreen } from './NativeAdminSliderBuilderScreen';
 import { NativeAdminInventoryScreen } from './NativeAdminInventoryScreen';
 import { NativeAdminCertificatesScreen } from './NativeAdminCertificatesScreen';
@@ -133,7 +132,6 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
 
   return (
     <View style={{ gap: 14 }}>
-      <NativeAdminAppsSettingsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
       <NativeAdminCmsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
       <NativeAdminSliderBuilderScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
       <NativeAdminInventoryScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
