@@ -7,16 +7,16 @@ type HeroSlide = {
   id: string; badgeBn: string; badgeEn: string; titleBn: string; titleEn: string;
   subtitleBn: string; subtitleEn: string; ctaBn: string; ctaEn: string;
   linkUrl?: string; imageUrl: string; mobileImageUrl?: string; targetCategory: string;
-  active: boolean; order: number; elements?: HeroSlideElement[]; [key: string]: unknown;
+  active: boolean; order: number; elements?: HeroSlideElement[]; overlayOpacity?: number; contentPosition?: 'bottom-left' | 'center' | 'bottom-right'; imagePosition?: 'top' | 'center' | 'bottom'; titleScale?: 'small' | 'medium' | 'large'; titleColor?: string; subtitleColor?: string; badgeBgColor?: string; ctaBgColor?: string; ctaTextColor?: string; [key: string]: unknown;
 };
-type CarouselConfig = { autoplay: boolean; intervalMs: number; animationType: 'fade' | 'slide'; imageFit: 'contain' | 'cover'; showArrows: boolean; showDots: boolean; [key: string]: unknown };
+type CarouselConfig = { autoplay: boolean; intervalMs: number; animationType: 'fade' | 'slide'; imageFit: 'contain' | 'cover'; showArrows: boolean; showDots: boolean; transitionDurationMs?: number; sidePreviewsEnabled?: boolean; referenceLayoutVersion?: number; [key: string]: unknown };
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onError: (message: string) => void };
 const input = { backgroundColor: '#071426', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 9, paddingVertical: 8, fontSize: 11 } as const;
 
 export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview, onError }: Props) {
   const settings = overview.settings as { heroSliders?: HeroSlide[]; carouselSettings?: CarouselConfig };
   const [slides, setSlides] = useState<HeroSlide[]>(settings.heroSliders || []);
-  const [config, setConfig] = useState<CarouselConfig>(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true });
+  const [config, setConfig] = useState<CarouselConfig>(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     setSlides(settings.heroSliders || []);
@@ -44,12 +44,20 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     [layers[layerIndex], layers[target]] = [layers[target], layers[layerIndex]];
     patchSlide(slideIndex, { elements: layers });
   };
+  const duplicateSlide = (index: number) => {
+    const original = slides[index];
+    const duplicate: HeroSlide = { ...original, id: 'mobile-slide-copy-' + Date.now(), elements: (original.elements || []).map((layer) => ({ ...layer, id: 'mobile-layer-copy-' + Date.now() + '-' + layer.id })) };
+    setSlides((current) => [...current.slice(0, index + 1), duplicate, ...current.slice(index + 1)]);
+  };
   const save = async () => {
     if (slides.some((slide) => slide.active && (!slide.titleEn.trim() || !slide.imageUrl.trim()))) {
       onError('প্রতিটি active slide-এর English title ও image URL দিতে হবে।'); return;
     }
     if (slides.some((slide) => slide.active && slide.imageUrl && !(slide.imageUrl.startsWith('https://') || (slide.imageUrl.startsWith('/') && !slide.imageUrl.startsWith('//'))))) {
       onError('Slider image URL HTTPS অথবা website-এর /uploads/... path হতে হবে।'); return;
+    }
+    if (slides.some((slide) => (slide.overlayOpacity !== undefined && (slide.overlayOpacity < 15 || slide.overlayOpacity > 90)) || (slide.titleColor && !/^#[0-9a-fA-F]{6}$/.test(slide.titleColor)) || (slide.subtitleColor && !/^#[0-9a-fA-F]{6}$/.test(slide.subtitleColor)) || (slide.badgeBgColor && !/^#[0-9a-fA-F]{6}$/.test(slide.badgeBgColor)) || (slide.ctaBgColor && !/^#[0-9a-fA-F]{6}$/.test(slide.ctaBgColor)) || (slide.ctaTextColor && !/^#[0-9a-fA-F]{6}$/.test(slide.ctaTextColor)))) {
+      onError('Slide design color ও overlay মান সঠিক format-এ দিন।'); return;
     }
     if (slides.some((slide) => (slide.elements || []).some((layer) => layer.x < 0 || layer.x > 100 || layer.y < 0 || layer.y > 100 || layer.width < 1 || layer.width > 100 || layer.height < 1 || layer.height > 100 || layer.fontSize < 8 || layer.fontSize > 96 || !/^#[0-9a-fA-F]{6}$/.test(layer.color) || !(layer.backgroundColor === 'transparent' || /^#[0-9a-fA-F]{6}$/.test(layer.backgroundColor))))) {
       onError('Slider layer-এর position, size, font ও color সঠিক format-এ দিন।'); return;
@@ -78,8 +86,10 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
         <Pressable onPress={() => setConfig((current) => ({ ...current, showDots: !current.showDots }))} style={{ backgroundColor: config.showDots ? '#17633e' : '#263d59', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Dots: {config.showDots ? 'On' : 'Off'}</Text></Pressable>
         <Pressable onPress={() => setConfig((current) => ({ ...current, animationType: current.animationType === 'fade' ? 'slide' : 'fade' }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Transition: {config.animationType}</Text></Pressable>
         <Pressable onPress={() => setConfig((current) => ({ ...current, imageFit: current.imageFit === 'contain' ? 'cover' : 'contain' }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Image Fit: {config.imageFit}</Text></Pressable>
+        <Pressable onPress={() => setConfig((current) => ({ ...current, sidePreviewsEnabled: current.sidePreviewsEnabled === false }))} style={{ backgroundColor: config.sidePreviewsEnabled === false ? '#263d59' : '#17633e', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9 }}>Side Previews: {config.sidePreviewsEnabled === false ? 'Off' : 'On'}</Text></Pressable>
       </View>
       <TextInput value={String(config.intervalMs)} onChangeText={(value) => setConfig((current) => ({ ...current, intervalMs: Number(value) || 4500 }))} keyboardType="number-pad" placeholder="Autoplay interval in milliseconds" placeholderTextColor="#8792a5" style={input} />
+      <TextInput value={String(config.transitionDurationMs ?? 900)} onChangeText={(value) => setConfig((current) => ({ ...current, transitionDurationMs: Number(value) || 900, referenceLayoutVersion: 2 }))} keyboardType="number-pad" placeholder="Transition duration (550–1600 ms)" placeholderTextColor="#8792a5" style={input} />
       {slides.map((slide, index) => (
         <View key={slide.id} style={{ backgroundColor: '#071426', borderRadius: 11, padding: 10, gap: 7 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -87,6 +97,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
             <Pressable disabled={index === 0} onPress={() => setSlides((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === 0 ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↑</Text></Pressable>
             <Pressable disabled={index === slides.length - 1} onPress={() => setSlides((current) => { const next = [...current]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })} style={{ backgroundColor: '#263d59', padding: 7, borderRadius: 7, opacity: index === slides.length - 1 ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↓</Text></Pressable>
             <Pressable onPress={() => patchSlide(index, { active: !slide.active }) style={{ backgroundColor: slide.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{slide.active ? 'Active' : 'Hidden'}</Text></Pressable>
+            <Pressable onPress={() => duplicateSlide(index)} style={{ backgroundColor: '#1c5276', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Copy</Text></Pressable>
             <Pressable onPress={() => setSlides((current) => current.filter((_, i) => i !== index))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Remove</Text></Pressable>
           </View>
           {([
@@ -102,12 +113,27 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
           <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '900' }}>Slide Layer Builder</Text>
           <View style={{ height: 176, borderRadius: 9, overflow: 'hidden', backgroundColor: '#0b1728', borderWidth: 1, borderColor: '#304861' }}>
             {!!slide.imageUrl && <Image source={{ uri: slide.imageUrl.startsWith('/') ? API_BASE_URL + slide.imageUrl : slide.imageUrl }} resizeMode={config.imageFit === 'cover' ? 'cover' : 'contain'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,' + ((slide.overlayOpacity ?? 58) / 100) + ')' }} />
+            {(slide.elements || []).length === 0 && <View style={{ position: 'absolute', left: 8, right: 8, bottom: 8, alignItems: slide.contentPosition === 'center' ? 'center' : slide.contentPosition === 'bottom-right' ? 'flex-end' : 'flex-start' }}>
+              {!!(slide.badgeEn || slide.badgeBn) && <Text style={{ color: '#fff', backgroundColor: slide.badgeBgColor || '#EA580C', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8, fontSize: 8 }}>{slide.badgeEn || slide.badgeBn}</Text>}
+              <Text numberOfLines={2} style={{ color: slide.titleColor || '#FFFFFF', fontWeight: '900', fontSize: slide.titleScale === 'large' ? 18 : slide.titleScale === 'small' ? 11 : 14, textAlign: slide.contentPosition === 'center' ? 'center' : slide.contentPosition === 'bottom-right' ? 'right' : 'left' }}>{slide.titleEn || slide.titleBn}</Text>
+              <Text numberOfLines={2} style={{ color: slide.subtitleColor || '#E2E8F0', fontSize: 9, textAlign: slide.contentPosition === 'center' ? 'center' : slide.contentPosition === 'bottom-right' ? 'right' : 'left' }}>{slide.subtitleEn || slide.subtitleBn}</Text>
+              <Text style={{ color: slide.ctaTextColor || '#FFFFFF', backgroundColor: slide.ctaBgColor || '#EA580C', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6, fontSize: 8 }}>{slide.ctaEn || slide.ctaBn}</Text>
+            </View>}
             {(slide.elements || []).filter((layer) => layer.visible).map((layer) => <View key={layer.id} style={{ position: 'absolute', left: layer.x + '%', top: layer.y + '%', width: layer.width + '%', height: layer.height + '%', alignItems: 'center', justifyContent: 'center', backgroundColor: layer.backgroundColor, borderRadius: layer.type === 'button' || layer.type === 'shape' ? 8 : 0, overflow: 'hidden', borderWidth: 1, borderColor: '#ffffff55' }}>
               {layer.type === 'image' && layer.imageUrl ? <Image source={{ uri: layer.imageUrl.startsWith('/') ? API_BASE_URL + layer.imageUrl : layer.imageUrl }} resizeMode="contain" style={{ width: '100%', height: '100%' }} /> : <Text numberOfLines={2} style={{ color: layer.color, fontSize: Math.max(8, Math.min(18, layer.fontSize * 0.55)), fontWeight: layer.type === 'heading' ? '900' : '700', textAlign: 'center' }}>{layer.textEn || layer.textBn}</Text>}
             </View>)}
             {!slide.imageUrl && <Text style={{ color: '#91a5bd', textAlign: 'center', marginTop: 72, fontSize: 10 }}>Slide preview · add a background image URL</Text>}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{(['heading', 'text', 'image', 'button', 'shape'] as const).map((type) => <Pressable key={type} onPress={() => addLayer(index, type)} style={{ backgroundColor: '#1c5276', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>+ {type}</Text></Pressable>)}</View>
+          <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '900' }}>Slide Design Studio</Text>
+          <TextInput value={String(slide.overlayOpacity ?? 58)} onChangeText={(value) => patchSlide(index, { overlayOpacity: Math.min(90, Math.max(15, Number(value) || 58)) })} keyboardType="number-pad" placeholder="Dark overlay opacity (15–90%)" placeholderTextColor="#8792a5" style={input} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            {(['bottom-left', 'center', 'bottom-right'] as const).map((position) => <Pressable key={position} onPress={() => patchSlide(index, { contentPosition: position })} style={{ backgroundColor: (slide.contentPosition || 'bottom-left') === position ? '#c45a12' : '#263d59', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{position}</Text></Pressable>)}
+            {(['top', 'center', 'bottom'] as const).map((position) => <Pressable key={position} onPress={() => patchSlide(index, { imagePosition: position })} style={{ backgroundColor: (slide.imagePosition || 'center') === position ? '#c45a12' : '#263d59', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Image {position}</Text></Pressable>)}
+            {(['small', 'medium', 'large'] as const).map((scale) => <Pressable key={scale} onPress={() => patchSlide(index, { titleScale: scale })} style={{ backgroundColor: (slide.titleScale || 'medium') === scale ? '#c45a12' : '#263d59', padding: 7, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Title {scale}</Text></Pressable>)}
+          </View>
+          {([['titleColor', 'Heading color'], ['subtitleColor', 'Description color'], ['badgeBgColor', 'Badge background'], ['ctaBgColor', 'Button background'], ['ctaTextColor', 'Button text color']] as const).map(([key, label]) => <TextInput key={key} value={String(slide[key] || '')} onChangeText={(value) => patchSlide(index, { [key]: value })} placeholder={label + ' (#RRGGBB)'} placeholderTextColor="#8792a5" style={input} />)}
           {(slide.elements || []).map((layer, layerIndex) => <View key={layer.id} style={{ backgroundColor: '#10233b', borderRadius: 8, padding: 8, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900', flex: 1 }}>{layer.type.toUpperCase()} · {layerIndex + 1}</Text>
               <Pressable disabled={layerIndex === 0 || layer.locked} onPress={() => moveLayer(index, layerIndex, -1)} style={{ backgroundColor: '#263d59', padding: 6, borderRadius: 6, opacity: layerIndex === 0 || layer.locked ? 0.35 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>↑</Text></Pressable>
