@@ -30,6 +30,7 @@ import {
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
 import { NativeAdminManagementScreen } from './NativeAdminManagementScreen';
+import { NativeAdminAssignmentsScreen } from './NativeAdminAssignmentsScreen';
 import { NativeAdminAppsSettingsScreen } from './NativeAdminAppsSettingsScreen';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string; primaryColor?: string; accentColor?: string };
@@ -947,6 +948,16 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             token={token}
             adminPinToken={adminPinToken}
             overview={adminOverview}
+            onRefresh={load}
+            onError={setError}
+          />
+        )}
+
+        {user.role === 'admin' && adminPinToken && overview && (
+          <NativeAdminAssignmentsScreen
+            token={token}
+            adminPinToken={adminPinToken}
+            overview={overview}
             onRefresh={load}
             onError={setError}
           />
