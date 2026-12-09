@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
 import {
   checkPersistentRateLimit,
@@ -111,6 +112,25 @@ authRouter.post('/register', async (req, res) => {
       await db.run('DELETE FROM users WHERE uid = ? AND email_verified = 0', [uid]);
       res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
       return;
+    }
+
+    // Store privacy-preserving registration signals only. Raw IP and user-agent are never persisted.
+    try {
+      const ip = String(req.ip || '').trim();
+      const userAgent = String(req.headers['user-agent'] || '').slice(0, 512);
+      const fingerprint = (value: string) => value
+        ? crypto.createHmac('sha256', ENV.sessionSecret).update(value).digest('hex')
+        : '';
+      const signal = {
+        ipFingerprint: fingerprint(ip),
+        deviceFingerprint: fingerprint(userAgent),
+      };
+      await db.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, email, 'student', 'student_registration', JSON.stringify(signal), now]
+      );
+    } catch {
+      // Risk signals are best-effort and must never block a legitimate registration.
     }
 
     res.status(201).json({
