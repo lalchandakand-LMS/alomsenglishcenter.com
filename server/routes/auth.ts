@@ -22,7 +22,8 @@ const DEFAULT_VERIFICATION_SETTINGS = {
 };
 type VerificationSettings = typeof DEFAULT_VERIFICATION_SETTINGS;
 async function getVerificationSettings(): Promise<VerificationSettings> {
-  const row = await getDb().get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+  let row: { setting_json: string } | undefined;
+  try { row = await getDb().get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'"); } catch { row = undefined; }
   let saved: Record<string, unknown> = {};
   try { saved = JSON.parse(String(row?.setting_json || '{}')) as Record<string, unknown>; } catch { saved = {}; }
   const value = (saved.verificationSettings || {}) as Record<string, unknown>;
@@ -259,7 +260,7 @@ authRouter.post('/resend-verification', async (req, res) => {
       [codeId, user.uid, email, hashVerificationCode(code), Date.now() + verificationSettings.otpExpiryMinutes * 60 * 1000, now]
     );
     try {
-      await sendVerificationCode(email, code);
+      await sendVerificationCode(email, code, verificationSettings.otpExpiryMinutes);
     } catch {
       await db.run('DELETE FROM email_verification_codes WHERE id = ?', [codeId]);
       res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
