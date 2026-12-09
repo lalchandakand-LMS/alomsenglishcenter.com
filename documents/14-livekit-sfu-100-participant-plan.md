@@ -1,0 +1,66 @@
+# AEC Live Classroom: 100-Participant SFU Plan
+
+## Decision
+
+The target is **100 concurrent participants per room, including the teacher**. This is a design and load-test target, not a claim that the current cPanel deployment can already support 100 people.
+
+Keep the LMS as the system of record for users, roles, enrollment, batches, schedules, attendance, payments and class administration. Move real-time audio/video distribution from the current browser-to-browser mesh (P2P) to an AEC-controlled Selective Forwarding Unit (SFU).
+
+## Why the current six-person ceiling exists
+
+The current `server/routes/liveClassroom.ts` implementation uses one peer connection per participant pair and explicitly rejects a seventh active member. With a mesh, each participant must upload media to multiple peers; CPU, uplink and connection count grow rapidly. Raising the database check from 6 to 100 would be unsafe and would not make the media topology scalable.
+
+## Target architecture
+
+- **LMS / cPanel:** remains authoritative for login, class access, course/batch enrollment, teacher assignment, attendance and Admin/Teacher controls.
+- **AEC-owned LiveKit SFU:** handles WebRTC media forwarding. Deploy on a separate VPS or dedicated server with public UDP/TCP reachability; shared cPanel is not an SFU host.
+- **Short-lived room credentials:** the authenticated LMS join API validates the existing class access rules, then mints a room-scoped LiveKit access token. The API key and secret remain server-side. Never expose them in Vite/Expo public variables, client bundles, Git, or logs.
+- **Web client:** replace mesh peer creation/signaling with LiveKit's browser SDK and room participant events.
+- **Android client:** replace mesh peer creation/signaling with LiveKit's React Native SDK and native audio/video track handling. Validate Expo development-build/native config compatibility before choosing the final package versions.
+- **Class lifecycle:** Admin/assigned teacher can start/end; the LMS continues to own scheduling and attendance. On end, the LMS marks the class inactive and the SFU room is closed or its participants are removed.
+- **Fallback:** retain the existing P2P path only as a temporary legacy mode for small rooms during migration. Do not silently route a large room into P2P.
+
+## Classroom behavior for the 100-person target
+
+Use a teacher-first classroom layout: teacher video is the primary stream; students join with microphones muted by default and cameras off by default; teacher can grant speaking permission to selected students. Show a participant list and active-speaker state. This is substantially more bandwidth-efficient than asking all 100 students to publish continuous video.
+
+The initial release target is one teacher video stream plus controlled student audio / selected-speaker video. A 100-tile always-on video gallery is explicitly out of scope for the first capacity target and would need a materially larger bandwidth budget.
+
+## Infrastructure and sizing
+
+Provision an AEC-controlled VPS/dedicated host for LiveKit, with:
+- A dedicated hostname such as `live.alomsenglishcenter.com`, DNS A/AAAA record, valid TLS, and a supported LiveKit deployment.
+- Public UDP media reachability and the required TCP/TLS fallback ports, opened in both host and provider firewalls according to the selected LiveKit deployment guide.
+- A stable public IP and adequate dedicated network bandwidth. Prefer a 1 Gbps network port as an initial planning baseline for teacher-first 100-person rooms; actual bandwidth must be calculated from configured bitrates and concurrent rooms.
+- Start planning around 8 vCPU / 16 GB RAM for a single-node pilot, but treat this only as a starting estimate, not a capacity guarantee. Benchmark the actual instance, network and media profile. Multiple simultaneous 100-person rooms require separate capacity tests and likely horizontal scaling.
+- Monitoring for CPU, memory, packet loss, RTT, jitter, outgoing/incoming bitrate, participant count and room failures. Configure alerts and log retention without recording classroom media by default.
+
+Do not expose a production room as “100 capacity” until the load test below passes. For production beyond a single node, plan LiveKit distributed deployment with Redis and multiple media nodes; do not add Redis complexity to the first single-node pilot unless the chosen deployment requires it.
+
+## Required private server configuration
+
+The LMS server will need private environment variables for the LiveKit endpoint and signing credentials (for example `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`). Use the exact variable names supported by the implemented server SDK. Store them only in the cPanel Node application's private environment settings. Never commit real values. The browser/mobile clients receive only a short-lived participant token and the public WSS endpoint.
+
+## Migration sequence
+
+1. Provision and secure the AEC LiveKit host; verify DNS, TLS, UDP media reachability and TCP/TLS fallback.
+2. Add server-side token minting behind the existing `requireAuth` and `getClassAccess` checks. Enforce a 100-participant room limit at the server boundary and ensure tokens are room-scoped, identity-scoped, short-lived and permission-scoped.
+3. Add an explicit room mode (legacy P2P / SFU) and migrate new classes to SFU only after credentials and health checks are present. Do not silently mark a room SFU-ready when the media server is unavailable.
+4. Migrate the website classroom to the LiveKit browser SDK; preserve teacher controls, chat, mute/camera, leave/end and attendance.
+5. Migrate the Android app to the supported LiveKit React Native SDK; verify native build configuration and physical-device behavior.
+6. Add Admin diagnostics for SFU status, room participants, connection quality and configured capacity. Keep provider secrets hidden.
+7. Run automated tests for authorization, token claims, expiry, room isolation and seat limits; then run browser/Android device tests on different networks.
+8. Load-test 100 concurrent participants with the intended teacher-first profile. Verify CPU, bandwidth, packet loss, jitter, join success and recovery after reconnects. Test at least one real mobile-data cohort.
+9. Only after passing these checks, enable the 100-person limit in production. Keep a rollback switch to the previous small-room mode.
+
+## Acceptance criteria
+
+- A student cannot join a room unless enrolled in its active course batch; only the assigned teacher or Admin can manage the room.
+- A token cannot access another room, impersonate another user, publish unauthorized media or outlive its expiry.
+- 100 total participants (teacher included) can join one room in the defined teacher-first media profile under the agreed load-test network conditions.
+- Teacher mute/speaking permissions, participant removal, chat, class end and LMS attendance work in both web and Android clients.
+- If SFU is unconfigured or unhealthy, the UI clearly reports that the room is unavailable; it must not claim 100-person support or fall back to a 100-peer mesh.
+
+## Current status and external prerequisites
+
+The current code remains P2P and caps each room at six active members. This plan does not itself provision a VPS, DNS, firewall rules, TLS certificate or private credentials. Those infrastructure resources and real-device/load testing are mandatory before production enablement.
