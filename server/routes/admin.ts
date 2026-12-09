@@ -937,6 +937,27 @@ adminRouter.get('/courses/:courseId/inventory', requireAdminPin, async (req, res
   }
 });
 
+adminRouter.patch('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { lowStockThreshold?: number };
+    const threshold = Number(body.lowStockThreshold);
+    if (!Number.isSafeInteger(threshold) || threshold < 0 || threshold > 100000) {
+      res.status(400).json({ error: 'Low-stock threshold must be a whole number from 0 to 100000.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string }>('SELECT id, category FROM courses WHERE id = ?', [req.params.courseId]);
+    if (!course || !isStoreProductCategory(course.category)) {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    await db.run('UPDATE courses SET low_stock_threshold = ?, updated_at = ? WHERE id = ?', [threshold, new Date().toISOString(), course.id]);
+    res.json({ courseId: course.id, lowStockThreshold: threshold });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update low-stock threshold.' });
+  }
+});
+
 adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { action?: 'stock_in' | 'stock_out' | 'set'; quantity?: number; note?: string };
