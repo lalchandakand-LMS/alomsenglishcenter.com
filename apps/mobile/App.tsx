@@ -36,6 +36,8 @@ import {
   registerStudent,
   verifyStudentEmail,
   resendStudentVerification,
+  requestPasswordReset,
+  resetPassword,
   ApiUser,
   ApiRequestError,
   markLessonComplete,
@@ -95,7 +97,9 @@ export default function App() {
   const [profileAvatarDraft, setProfileAvatarDraft] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify' | 'forgot' | 'reset'>('login');
   const [verificationSource, setVerificationSource] = useState<'login' | 'register'>('register');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -244,6 +248,22 @@ export default function App() {
     setBusy(true); setError('');
     try { const result = await resendStudentVerification(email); setError(result.message); }
     catch (err) { setError(err instanceof Error ? err.message : 'কোড পাঠানো যায়নি।'); }
+    finally { setBusy(false); }
+  };
+
+  const handleRequestPasswordReset = async () => {
+    if (!email.trim()) { setError('আপনার অ্যাকাউন্টের ইমেইল লিখুন।'); return; }
+    setBusy(true); setError('');
+    try { const result = await requestPasswordReset(email); setAuthMode('reset'); setError(result.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'রিকভারি কোড পাঠানো যায়নি।'); }
+    finally { setBusy(false); }
+  };
+
+  const handleResetPassword = async () => {
+    if (!/^\\d{6}$/.test(recoveryCode) || newPassword.length < 8) { setError('৬ সংখ্যার কোড ও কমপক্ষে ৮ অক্ষরের নতুন পাসওয়ার্ড লিখুন।'); return; }
+    setBusy(true); setError('');
+    try { const result = await resetPassword(email, recoveryCode, newPassword); setAuthMode('login'); setPassword(''); setRecoveryCode(''); setNewPassword(''); setError(result.message); }
+    catch (err) { setError(err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।'); }
     finally { setBusy(false); }
   };
 
@@ -548,7 +568,7 @@ export default function App() {
               {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? <View style={styles.loginTeacher}><Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.loginTeacherImage} resizeMode="cover" /><View style={styles.loginTeacherCopy}><Text style={styles.loginTeacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.loginTeacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View></View> : null}
             </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
-            {authMode === 'verify' ? <Text style={styles.title}>ইমেইল যাচাই করুন।</Text> : authMode === 'register' ? <Text style={styles.title}>নতুন অ্যাকাউন্ট খুলুন।</Text> : <View style={{ marginTop: 12 }}><Text style={[styles.title, { marginTop: 0 }]}>শেখা শুরু হোক</Text><Text style={[styles.title, { marginTop: 0 }]}>আজ থেকেই।</Text></View>}
+            {authMode === 'forgot' || authMode === 'reset' ? <Text style={styles.title}>পাসওয়ার্ড পুনরুদ্ধার</Text> : authMode === 'verify' ? <Text style={styles.title}>ইমেইল যাচাই করুন।</Text> : authMode === 'register' ? <Text style={styles.title}>নতুন অ্যাকাউন্ট খুলুন।</Text> : <View style={{ marginTop: 12 }}><Text style={[styles.title, { marginTop: 0 }]}>শেখা শুরু হোক</Text><Text style={[styles.title, { marginTop: 0 }]}>আজ থেকেই।</Text></View>}
             <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার AEC অ্যাকাউন্ট দিয়ে প্রবেশ করুন অথবা নতুন শিক্ষার্থী অ্যাকাউন্ট খুলুন।'}</Text>
             <View style={styles.form}>
               {authMode === 'register' && <>
@@ -557,13 +577,16 @@ export default function App() {
               </>}
               {authMode !== 'verify' && <>
                 <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#64748b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
-                <Text style={styles.label}>পাসওয়ার্ড</Text><TextInput accessibilityLabel="পাসওয়ার্ড" autoCapitalize="none" autoComplete={authMode === 'register' ? 'new-password' : 'password'} placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'} placeholderTextColor="#64748b" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={authMode === 'register' ? handleRegister : handleSignIn} style={styles.input} />
+                {(authMode === 'login' || authMode === 'register') && <><Text style={styles.label}>পাসওয়ার্ড</Text><TextInput accessibilityLabel="পাসওয়ার্ড" autoCapitalize="none" autoComplete={authMode === 'register' ? 'new-password' : 'password'} placeholder={authMode === 'register' ? 'কমপক্ষে ৮ অক্ষর' : 'আপনার পাসওয়ার্ড'} placeholderTextColor="#64748b" secureTextEntry value={password} onChangeText={setPassword} onSubmitEditing={authMode === 'register' ? handleRegister : handleSignIn} style={styles.input} /></>}
+                {authMode === 'reset' && <><Text style={styles.label}>৬ সংখ্যার রিকভারি কোড</Text><TextInput keyboardType="number-pad" maxLength={6} value={recoveryCode} onChangeText={setRecoveryCode} placeholder="000000" placeholderTextColor="#64748b" style={styles.input} /><Text style={styles.label}>নতুন পাসওয়ার্ড</Text><TextInput secureTextEntry value={newPassword} onChangeText={setNewPassword} placeholder="কমপক্ষে ৮ অক্ষর" placeholderTextColor="#64748b" style={styles.input} /></>}
               </>}
               {authMode === 'verify' && <><Text style={styles.label}>৬ সংখ্যার কোড</Text><TextInput accessibilityLabel="ভেরিফিকেশন কোড" keyboardType="number-pad" maxLength={6} placeholder="000000" placeholderTextColor="#64748b" value={verificationCode} onChangeText={setVerificationCode} style={styles.input} /></>}
               {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-              <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : handleSignIn} style={({ pressed }) => [primaryButtonStyle, pressed && styles.pressed, busy && styles.disabled]}>
-                {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'সাইন ইন করুন'}</Text>}
+              <Pressable accessibilityRole="button" disabled={busy} onPress={authMode === 'verify' ? handleVerify : authMode === 'register' ? handleRegister : authMode === 'forgot' ? handleRequestPasswordReset : authMode === 'reset' ? handleResetPassword : handleSignIn} style={({ pressed }) => [primaryButtonStyle, pressed && styles.pressed, busy && styles.disabled]}>
+                {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : authMode === 'forgot' ? 'রিকভারি কোড পাঠান' : authMode === 'reset' ? 'নতুন পাসওয়ার্ড সংরক্ষণ করুন' : 'সাইন ইন করুন'}</Text>}
               </Pressable>
+              {authMode === 'login' && <Pressable disabled={busy} onPress={() => { setAuthMode('forgot'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>পাসওয়ার্ড ভুলে গেছেন?</Text></Pressable>}
+              {(authMode === 'forgot' || authMode === 'reset') && <Pressable onPress={() => { setAuthMode('login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>লগইনে ফিরে যান</Text></Pressable>}
               {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
               {authMode === 'verify' && <Pressable onPress={() => { setAuthMode(verificationSource); setError(''); setVerificationCode(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{verificationSource === 'login' ? 'সাইন ইন-এ ফিরে যান' : 'রেজিস্ট্রেশনে ফিরে যান'}</Text></Pressable>}
             </View>
