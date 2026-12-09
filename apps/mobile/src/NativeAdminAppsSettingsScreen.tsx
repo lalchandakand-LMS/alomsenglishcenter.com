@@ -17,6 +17,10 @@ type AppSettings = {
   splashTextEn?: string;
   splashBackgroundColor?: string;
 };
+type VerificationSettings = {
+  emailEnabled?: boolean; smsEnabled?: boolean; smsRouteConfigured?: boolean;
+  otpExpiryMinutes?: number; maxAttempts?: number; resendCooldownSeconds?: number; resendLimitPerWindow?: number;
+};
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 const field = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 const label = { color: '#7c2d12', fontSize: 11, fontWeight: '900' as const };
@@ -36,6 +40,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
   const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#FF7900');
+  const verificationSaved = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
+  const [emailOtpEnabled, setEmailOtpEnabled] = useState(verificationSaved.emailEnabled !== false);
+  const [otpExpiryMinutes, setOtpExpiryMinutes] = useState(String(verificationSaved.otpExpiryMinutes ?? 10));
+  const [maxOtpAttempts, setMaxOtpAttempts] = useState(String(verificationSaved.maxAttempts ?? 5));
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(String(verificationSaved.resendCooldownSeconds ?? 60));
+  const [resendLimitPerWindow, setResendLimitPerWindow] = useState(String(verificationSaved.resendLimitPerWindow ?? 3));
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -53,6 +63,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
     setSplashBackgroundColor(current.splashBackgroundColor || '#FF7900');
+    const verification = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
+    setEmailOtpEnabled(verification.emailEnabled !== false);
+    setOtpExpiryMinutes(String(verification.otpExpiryMinutes ?? 10));
+    setMaxOtpAttempts(String(verification.maxAttempts ?? 5));
+    setResendCooldownSeconds(String(verification.resendCooldownSeconds ?? 60));
+    setResendLimitPerWindow(String(verification.resendLimitPerWindow ?? 3));
   }, [overview.settings]);
 
   const uploadImage = async (target: 'logo' | 'icon' | 'splash') => {
@@ -80,9 +96,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const save = async () => {
     if (appName.trim().length < 2) { onError('App name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
     if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(primaryColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim())) { onError('সব Color #RRGGBB format-এ দিন।'); return; }
+    const otpExpiry = Number(otpExpiryMinutes), otpAttempts = Number(maxOtpAttempts), cooldown = Number(resendCooldownSeconds), resendLimit = Number(resendLimitPerWindow);
+    if (!Number.isInteger(otpExpiry) || otpExpiry < 2 || otpExpiry > 30 || !Number.isInteger(otpAttempts) || otpAttempts < 3 || otpAttempts > 10 || !Number.isInteger(cooldown) || cooldown < 30 || cooldown > 600 || !Number.isInteger(resendLimit) || resendLimit < 1 || resendLimit > 10) { onError('OTP expiry 2–30 মিনিট, ভুল চেষ্টার সীমা 3–10, resend cooldown 30–600 সেকেন্ড এবং resend limit 1–10 দিন।'); return; }
     setSaving(true);
     try {
-      await saveNativeAdminSettings(token, adminPinToken, { appSettings: {
+      await saveNativeAdminSettings(token, adminPinToken, { verificationSettings: { emailEnabled: emailOtpEnabled, smsEnabled: false, smsRouteConfigured: false, otpExpiryMinutes: otpExpiry, maxAttempts: otpAttempts, resendCooldownSeconds: cooldown, resendLimitPerWindow: resendLimit }, appSettings: {
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
         splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(),
@@ -138,6 +156,14 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={splashTextEn} onChangeText={setSplashTextEn} placeholder="English Splash text" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>Loading Screen Background Color</Text>
       <TextInput value={splashBackgroundColor} onChangeText={setSplashBackgroundColor} autoCapitalize="none" placeholder="#FF7900" placeholderTextColor="#64748b" style={field} />
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 10 }}>Account Verification & OTP Security</Text>
+      <Text style={{ color: '#64748b', fontSize: 9, lineHeight: 14 }}>Email OTP এখন চালু আছে। SMS পাঠানোর অনুমোদিত route যুক্ত না হওয়া পর্যন্ত SMS delivery বন্ধ থাকবে; শুধু toggle দিয়ে SMS চালু হবে না।</Text>
+      <Pressable onPress={() => setEmailOtpEnabled(value => !value)} style={{ backgroundColor: emailOtpEnabled ? '#ffead8' : '#e5e7eb', padding: 10, borderRadius: 9 }}><Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>Email OTP: {emailOtpEnabled ? 'Enabled' : 'Disabled'} · Tap to change</Text></Pressable>
+      <Text style={label}>OTP Expiry · 2–30 minutes</Text><TextInput value={otpExpiryMinutes} onChangeText={setOtpExpiryMinutes} keyboardType="number-pad" style={field} />
+      <Text style={label}>Maximum Wrong Attempts · 3–10</Text><TextInput value={maxOtpAttempts} onChangeText={setMaxOtpAttempts} keyboardType="number-pad" style={field} />
+      <Text style={label}>Resend Cooldown · 30–600 seconds</Text><TextInput value={resendCooldownSeconds} onChangeText={setResendCooldownSeconds} keyboardType="number-pad" style={field} />
+      <Text style={label}>Resend Limit per 15 minutes · 1–10</Text><TextInput value={resendLimitPerWindow} onChangeText={setResendLimitPerWindow} keyboardType="number-pad" style={field} />
+      <View style={{ backgroundColor: '#fff7ed', borderRadius: 9, padding: 10, gap: 4 }}><Text style={{ color: '#9a3412', fontSize: 10, fontWeight: '900' }}>SMS OTP · Not connected</Text><Text style={{ color: '#64748b', fontSize: 9 }}>নিজস্ব OTP engine প্রস্তুত করা হচ্ছে। মোবাইলে SMS পাঠাতে অনুমোদিত SMS gateway/operator route ও server credentials লাগবে।</Text></View>
       <Pressable disabled={saving || uploading} onPress={() => void save()} style={{ backgroundColor: '#c45a12', padding: 12, borderRadius: 9, alignItems: 'center', opacity: saving || uploading ? 0.5 : 1 }}>
         <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '900' }}>{saving ? 'সংরক্ষণ হচ্ছে…' : 'Save Apps Settings'}</Text>
       </Pressable>
