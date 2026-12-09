@@ -96,6 +96,7 @@ export default function App() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [verificationSource, setVerificationSource] = useState<'login' | 'register'>('register');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -226,7 +227,7 @@ export default function App() {
       setError('নাম, ইমেইল এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড লিখুন।'); return;
     }
     setBusy(true); setError('');
-    try { await registerStudent(fullName, email, password, ''); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
+    try { await registerStudent(fullName, email, password, ''); setVerificationSource('register'); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
     catch (err) { setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন করা যায়নি।'); }
     finally { setBusy(false); }
   };
@@ -276,7 +277,14 @@ export default function App() {
       const signedInUser = await signIn(email, password);
       await finishAuthentication(signedInUser);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'সাইন ইন করা যায়নি। আবার চেষ্টা করুন।');
+      if (err instanceof ApiRequestError && err.status === 403 && /verify your email/i.test(err.message)) {
+        setVerificationSource('login');
+        setVerificationCode('');
+        setAuthMode('verify');
+        setError('আপনার অ্যাকাউন্টের ইমেইল এখনো যাচাই হয়নি। ইমেইলে পাওয়া ৬ সংখ্যার কোড দিন অথবা নতুন কোড পাঠান।');
+      } else {
+        setError(err instanceof Error ? err.message : 'সাইন ইন করা যায়নি। আবার চেষ্টা করুন।');
+      }
     } finally {
       setBusy(false);
     }
@@ -557,7 +565,7 @@ export default function App() {
                 {busy ? <ActivityIndicator color="#06252a" /> : <Text style={styles.primaryButtonText}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন' : authMode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'সাইন ইন করুন'}</Text>}
               </Pressable>
               {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
-              {authMode === 'verify' && <Pressable onPress={() => { setAuthMode('register'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>ইমেইল পরিবর্তন করুন</Text></Pressable>}
+              {authMode === 'verify' && <Pressable onPress={() => { setAuthMode(verificationSource); setError(''); setVerificationCode(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{verificationSource === 'login' ? 'সাইন ইন-এ ফিরে যান' : 'রেজিস্ট্রেশনে ফিরে যান'}</Text></Pressable>}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
