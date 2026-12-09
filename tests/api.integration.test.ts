@@ -365,6 +365,53 @@ test('2b1. Concurrent verification requests can consume a correct OTP only once'
   assert.equal(remainingCode, undefined, 'successful verification must consume the OTP');
 });
 
+test('2b1a. Password recovery sends a one-time email OTP, changes password, and revokes old sessions', async () => {
+  const email = 'password.recovery@example.com';
+  const registered = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+    method: 'POST', body: { displayName: 'Password Recovery', email, password: 'OldPassword!2026' },
+  });
+  assert.equal(registered.status, 201);
+  const oldToken = registered.data.token;
+  const requested = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email: email.toUpperCase() },
+  });
+  assert.equal(requested.status, 200);
+  assert.equal(requested.data.sent, true);
+  const code = latestVerificationCode;
+  assert.match(code, /^\\d{6}$/);
+  const reset = await apiJsonRaw<{ reset: boolean }>('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'NewPassword!2026' },
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.data.reset, true);
+  const oldLogin = await apiJsonRaw('/api/auth/login', {
+    method: 'POST', body: { email, password: 'OldPassword!2026' },
+  });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await apiJsonRaw('/api/auth/login', {
+    method: 'POST', body: { email, password: 'NewPassword!2026' },
+  });
+  assert.equal(newLogin.status, 200);
+  const revokedSession = await apiJsonRaw('/api/auth/me', { token: oldToken });
+  assert.equal(revokedSession.status, 401);
+  const reused = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'AnotherPassword!2026' },
+  });
+  assert.equal(reused.status, 400, 'a recovery code must be single-use');
+});
+
+test('2b1b. Password recovery does not reveal whether an email account exists', async () => {
+  const known = await apiJsonRaw('/api/auth/forgot-password', {
+    method: 'POST', body: { email: 'nabila.student@example.com' },
+  });
+  const unknown = await apiJsonRaw('/api/auth/forgot-password', {
+    method: 'POST', body: { email: 'no.account@example.com' },
+  });
+  assert.equal(known.status, 200);
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(known.data, unknown.data);
+});
+
 test('2b2. OTP consumption rolls back if account activation audit logging fails', async () => {
   const email = 'otp.rollback@example.com';
   const registered = await apiJsonRaw<{ verificationRequired: boolean }>('/api/auth/register', {
