@@ -1151,7 +1151,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>ব্যাচ নির্বাচন</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
             {activeBatches.map((batch) => <Pressable key={batch.id} onPress={() => setSelectedBatchId(batch.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: selectedBatchId === batch.id ? primaryColor : '#fff1e5', borderWidth: 1, borderColor: selectedBatchId === batch.id ? '#ff9a3d' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '800' }}>{batch.name}</Text></Pressable>)}
-            {!activeBatches.length && <Text style={{ color: '#fbbf24', fontSize: 11 }}>এই কোর্সে কোনো Active batch নেই। আগে ব্যাচ তৈরি করুন।</Text>}
+            {!activeBatches.length && <Text style={{ color: '#92400e', fontSize: 11 }}>এই কোর্সে কোনো Active batch নেই। আগে ব্যাচ তৈরি করুন।</Text>}
           </View>
           <Pressable onPress={() => void scheduleClass()} disabled={saving || loading || !activeBatches.length} style={{ backgroundColor: '#e66d0b', borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: saving || loading || !activeBatches.length ? 0.5 : 1 }}>
             {saving ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#1f2937', fontWeight: '900', fontSize: 12 }}>AEC Classroom Schedule করুন</Text>}
@@ -1187,13 +1187,13 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                     setEditingClassTitle(liveClass.title);
                     setEditingScheduledAt(Number.isNaN(currentDate.getTime()) ? '' : `${currentDate.getFullYear()}-${pad(currentDate.getMonth() + 1)}-${pad(currentDate.getDate())}T${pad(currentDate.getHours())}:${pad(currentDate.getMinutes())}`);
                     setEditingDuration(String(liveClass.durationMinutes || 60));
-                  }} style={{ borderRadius: 8, backgroundColor: '#ffead8', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#dce8f6', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
+                  }} style={{ borderRadius: 8, backgroundColor: '#ffead8', paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '800' }}>Edit</Text></Pressable>
                   <Pressable onPress={() => void toggleClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: liveClass.active ? '#7f1d1d' : '#14532d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{liveClass.active ? 'Deactivate' : 'Activate'}</Text></Pressable>
                   {!liveClass.active && <Pressable onPress={() => confirmDeleteClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: '#7f1d1d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>Delete</Text></Pressable>}
                 </View>
               )}
               <Text style={{ color: '#475569', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
-              <Text style={{ color: liveClass.active ? '#86efac' : '#fbbf24', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
+              <Text style={{ color: liveClass.active ? '#166534' : '#92400e', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
               <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
                 <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{liveClass.classMode === 'p2p' ? (liveClass.active ? 'AEC Classroom-এ প্রবেশ করুন' : 'লাইভ ক্লাস শুরু করুন') : 'মিটিংয়ে যোগ দিন ↗'}</Text>
               </Pressable>
@@ -1211,7 +1211,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             <View key={record.id} style={{ borderRadius: 13, padding: 12, backgroundColor: '#fff1e5', borderWidth: 1, borderColor: '#fff1e5', gap: 5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900', flex: 1 }}>{record.studentName || 'শিক্ষার্থী'}</Text>
-                <Text style={{ color: record.status === 'present' ? '#86efac' : record.status === 'late' ? '#fbbf24' : '#fca5a5', fontSize: 10, fontWeight: '900' }}>
+                <Text style={{ color: record.status === 'present' ? '#166534' : record.status === 'late' ? '#92400e' : '#991b1b', fontSize: 10, fontWeight: '900' }}>
                   {record.status === 'present' ? 'উপস্থিত' : record.status === 'late' ? 'বিলম্বে' : 'অনুপস্থিত'}
                 </Text>
               </View>
@@ -1251,7 +1251,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             </View>
             <View style={{ flex: 1, borderRadius: 13, padding: 13, backgroundColor: '#fff1e5', borderWidth: 1, borderColor: '#fff1e5' }}>
               <Text style={{ color: '#475569', fontSize: 10 }}>জমা পড়েছে</Text>
-              <Text style={{ color: '#86efac', fontSize: 22, fontWeight: '900', marginTop: 4 }}>{overview?.submissions?.length ?? 0}</Text>
+              <Text style={{ color: '#166534', fontSize: 22, fontWeight: '900', marginTop: 4 }}>{overview?.submissions?.length ?? 0}</Text>
             </View>
           </View>
           {(overview?.exams || []).slice(0, 5).map((exam) => (
@@ -1270,7 +1270,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             <View key={submission.id} style={{ borderRadius: 12, padding: 12, backgroundColor: '#fff1e5', borderWidth: 1, borderColor: '#fff1e5', gap: 4 }}>
               <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '800' }}>{submission.studentName || 'শিক্ষার্থী'} · {submission.assignmentTitle}</Text>
               <Text style={{ color: '#475569', fontSize: 10 }}>{submission.status} · {new Date(submission.submittedAt).toLocaleString()}</Text>
-              {submission.grade !== null && <Text style={{ color: '#86efac', fontSize: 10 }}>প্রাপ্ত নম্বর: {submission.grade}</Text>}
+              {submission.grade !== null && <Text style={{ color: '#166534', fontSize: 10 }}>প্রাপ্ত নম্বর: {submission.grade}</Text>}
             </View>
           ))}
           {!loading && !(overview?.exams.length || overview?.assignments.length || overview?.submissions?.length) && (
