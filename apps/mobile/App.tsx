@@ -89,7 +89,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileNameDraft, setProfileNameDraft] = useState('');
   const [profilePhoneDraft, setProfilePhoneDraft] = useState('');
