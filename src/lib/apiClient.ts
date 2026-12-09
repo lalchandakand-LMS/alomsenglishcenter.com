@@ -73,6 +73,24 @@ export class ApiError extends Error {
   }
 }
 
+function normalizeEscapedNewlines<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeEscapedNewlines(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        normalizeEscapedNewlines(item),
+      ])
+    ) as T;
+  }
+  return value;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers || {});
   if (!headers.has('Content-Type') && init.body && typeof init.body === 'string') {
@@ -99,9 +117,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let parsed: Record<string, unknown> = {};
   if (text) {
     try {
-      parsed = JSON.parse(text) as Record<string, unknown>;
+      parsed = normalizeEscapedNewlines(JSON.parse(text) as Record<string, unknown>);
     } catch {
-      parsed = { error: text };
+      parsed = { error: normalizeEscapedNewlines(text) };
     }
   }
 
