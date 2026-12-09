@@ -751,7 +751,8 @@ portalsRouter.put(
       const body = req.body as {
         title?: string; instructorName?: string; instructorId?: string; track?: string; branchName?: string;
         scheduledAtLabel?: string; scheduledIso?: string; durationMinutes?: number;
-        seatsTotal?: number; meetingLink?: string;
+        seatsTotal?: number; meetingLink?: string; classMode?: 'external' | 'p2p';
+        courseId?: string; batchId?: string;
       };
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
@@ -765,11 +766,9 @@ portalsRouter.put(
         res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
         return;
       }
-      const isP2pClass = String(current.class_mode || 'external') === 'p2p';
-      if (!title || (!isP2pClass && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
-        res.status(400).json({ error: isP2pClass
-          ? 'Provide a class title and a valid meeting link when one is supplied.'
-          : 'A class title and valid http(s) meeting link are required.' });
+      const nextClassMode = body.classMode ?? (String(current.class_mode || 'external') === 'p2p' ? 'p2p' : 'external');
+      if (Number(current.active || 0) === 1 && nextClassMode !== String(current.class_mode || 'external')) {
+        res.status(409).json({ error: 'End the active classroom before changing its classroom type.' });
         return;
       }
       let nextInstructorId = String(current.instructor_id || '');
@@ -786,9 +785,35 @@ portalsRouter.put(
         nextInstructorId = selectedTeacher.uid;
         nextInstructorName = selectedTeacher.display_name;
       }
+      const nextCourseId = nextClassMode === 'p2p'
+        ? String(body.courseId ?? current.course_id ?? '').trim()
+        : '';
+      const nextBatchId = nextClassMode === 'p2p'
+        ? String(body.batchId ?? current.batch_id ?? '').trim()
+        : '';
+      if (nextClassMode === 'p2p') {
+        if (!nextCourseId || !nextBatchId) {
+          res.status(400).json({ error: 'Select a course and active batch for an AEC classroom.' });
+          return;
+        }
+        const assignedBatch = await db.get<{ id: string }>(
+          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
+          [nextBatchId, nextCourseId, nextInstructorId]
+        );
+        if (!assignedBatch) {
+          res.status(403).json({ error: 'The selected teacher must be assigned to the selected course and active batch.' });
+          return;
+        }
+      }
+      if (!title || (nextClassMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\\/\\//i.test(meetingLink))) {
+        res.status(400).json({ error: nextClassMode === 'p2p'
+          ? 'Provide a valid class title.'
+          : 'A class title and valid http(s) meeting link are required.' });
+        return;
+      }
       const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
       await db.run(
-        'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
+        'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ?',
         [
           title,
           req.user!.role === 'admin' ? nextInstructorName : (body.instructorName ?? nextInstructorName).trim(),
@@ -800,6 +825,9 @@ portalsRouter.put(
           Number(body.durationMinutes ?? current.duration_minutes ?? 60),
           seatsTotal,
           meetingLink,
+          nextCourseId || null,
+          nextBatchId || null,
+          nextClassMode,
           req.params.classId,
         ]
       );
