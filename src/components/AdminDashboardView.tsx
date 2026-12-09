@@ -1147,7 +1147,8 @@ function AdminOperationsPanels({
           event.preventDefault();
           const form = event.currentTarget;
           const data = new FormData(form);
-          const scheduledIso = String(data.get('scheduledIso') || '');
+          const scheduledInput = String(data.get('scheduledIso') || '');
+          const scheduledIso = scheduledInput ? new Date(scheduledInput).toISOString() : '';
           try {
             const payload = {
               title: String(data.get('title') || '').trim(),
