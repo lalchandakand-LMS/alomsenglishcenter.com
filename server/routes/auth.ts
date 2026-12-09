@@ -123,7 +123,7 @@ authRouter.post('/register', async (req, res) => {
         : '';
       const signal = {
         ipFingerprint: fingerprint(ip),
-        deviceFingerprint: fingerprint(userAgent),
+        clientSignature: fingerprint(ip && userAgent ? `${ip}|${userAgent}` : ''),
       };
       await db.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
