@@ -1190,8 +1190,8 @@ function AdminOperationsPanels({
             </select>
             <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="scheduledIso" type="datetime-local" defaultValue={editingLiveClass?.scheduledIso ? new Date(editingLiveClass.scheduledIso).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="durationMinutes" type="number" min="10" max="600" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="scheduledIso" type="datetime-local" required defaultValue={editingLiveClass?.scheduledIso ? new Date(new Date(editingLiveClass.scheduledIso).getTime() - new Date(editingLiveClass.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="durationMinutes" type="number" min="15" max="240" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
           <label className="block text-xs font-semibold">Classroom type</label>
