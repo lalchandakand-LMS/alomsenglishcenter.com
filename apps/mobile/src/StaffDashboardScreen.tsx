@@ -801,14 +801,14 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>Enrollment Management</Text>
-              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.enrollments.length}টি</Text>
+              <Text style={{ color: '#9a4a0a', fontSize: 11, fontWeight: '800' }}>{adminOverview.enrollments.length}টি</Text>
             </View>
-            <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>নতুন ভর্তি / কোর্স অ্যাক্সেস দিন</Text>
+            <Text style={{ color: '#9a4a0a', fontSize: 11, fontWeight: '900' }}>নতুন ভর্তি / কোর্স অ্যাক্সেস দিন</Text>
             <TextInput value={grantStudentLookup} onChangeText={setGrantStudentLookup} autoCapitalize="none" placeholder="Student email অথবা User ID" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 11, paddingVertical: 10, fontSize: 11 }} />
             <Text style={{ color: '#475569', fontSize: 10 }}>কোর্স নির্বাচন করুন</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
               {adminOverview.courses.filter((course) => course.published !== false && !course.trashed).slice(0, 20).map((course) => (
-                <Pressable key={course.id} onPress={() => setGrantCourseId(course.id)} style={{ backgroundColor: grantCourseId === course.id ? primaryColor : primaryColor, borderWidth: 1, borderColor: grantCourseId === course.id ? '#ffb36f' : '#fff1e5', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{course.title}</Text></Pressable>
+                <Pressable key={course.id} onPress={() => setGrantCourseId(course.id)} style={{ backgroundColor: grantCourseId === course.id ? primaryColor : '#fff1e5', borderWidth: 1, borderColor: grantCourseId === course.id ? '#ffb36f' : '#fff1e5', paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>{course.title}</Text></Pressable>
               ))}
             </View>
             <Pressable disabled={grantingEnrollment} onPress={() => void grantEnrollment()} style={{ backgroundColor: '#17633e', padding: 11, borderRadius: 9, alignItems: 'center', opacity: grantingEnrollment ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{grantingEnrollment ? 'ভর্তি দেওয়া হচ্ছে…' : 'নির্বাচিত কোর্সে ভর্তি করুন'}</Text></Pressable>
@@ -824,8 +824,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               return (
                 <View key={enrollment.id} style={{ padding: 10, borderRadius: 10, backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fff1e5', gap: 6 }}>
                   <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{student?.displayName || student?.email || enrollment.userId}</Text>
-                  <Text style={{ color: '#c5d3e5', fontSize: 10 }}>{course?.title || enrollment.courseId}</Text>
-                  <Text style={{ color: statusColor, fontSize: 10, fontWeight: '900' }}>Status: {enrollment.status} · Progress: {Math.max(0, Math.min(100, enrollment.progressPercent || 0))}% · ৳{Number(enrollment.amountPaidBdt || 0).toLocaleString()}</Text>
+                  <Text style={{ color: '#475569', fontSize: 10 }}>{course?.title || enrollment.courseId}</Text>
+                  <Text style={{ color: enrollment.status === 'active' ? '#17633e' : enrollment.status === 'completed' ? '#245a91' : '#9b3540', fontSize: 10, fontWeight: '900' }}>Status: {enrollment.status} · Progress: {Math.max(0, Math.min(100, enrollment.progressPercent || 0))}% · ৳{Number(enrollment.amountPaidBdt || 0).toLocaleString()}</Text>
                   <View style={{ flexDirection: 'row', gap: 7 }}>
                     <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'active')} style={{ flex: 1, backgroundColor: '#17633e', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>সক্রিয়</Text></Pressable>
                     <Pressable disabled={!!updatingEnrollmentId} onPress={() => updateEnrollmentStatus(enrollment.id, 'suspended')} style={{ flex: 1, backgroundColor: '#7f2e35', padding: 8, borderRadius: 8, alignItems: 'center', opacity: updatingEnrollmentId ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>স্থগিত</Text></Pressable>
@@ -884,7 +884,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>শিক্ষক যাচাই ও ব্যবস্থাপনা</Text>
-              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'teacher').length} জন</Text>
+              <Text style={{ color: '#9a4a0a', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'teacher').length} জন</Text>
             </View>
             <Text style={{ color: '#475569', fontSize: 10 }}>শিক্ষকের জমা দেওয়া ডকুমেন্ট খুলে যাচাই করুন। অনুমোদন বা প্রত্যাখ্যানের সিদ্ধান্ত সার্ভারে সংরক্ষিত হবে।</Text>
             {adminOverview.users.filter((item) => item.role === 'teacher').slice(0, 40).map((teacher) => (
@@ -893,11 +893,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   <View style={{ flex: 1, gap: 3 }}>
                     <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{teacher.displayName || 'শিক্ষক'}</Text>
                     <Text style={{ color: '#475569', fontSize: 10 }}>{teacher.email}{teacher.phone ? ' · ' + teacher.phone : ''}</Text>
-                    <Text style={{ color: teacher.teacherVerificationStatus === 'approved' ? '#7ce0a6' : teacher.teacherVerificationStatus === 'rejected' ? '#ff9b9b' : '#ffca83', fontSize: 10, fontWeight: '800' }}>যাচাই: {teacher.teacherVerificationStatus || 'not_submitted'} · {teacher.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
+                    <Text style={{ color: teacher.teacherVerificationStatus === 'approved' ? '#17633e' : teacher.teacherVerificationStatus === 'rejected' ? '#9b3540' : '#9a4a0a', fontSize: 10, fontWeight: '800' }}>যাচাই: {teacher.teacherVerificationStatus || 'not_submitted'} · {teacher.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text>
                   </View>
                   {!!teacher.teacherDocumentUrl && <Pressable onPress={() => void Linking.openURL(teacher.teacherDocumentUrl!).catch(() => setError('ডকুমেন্ট লিংক খোলা যায়নি।'))} style={{ backgroundColor: '#e66d0b', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>ডকুমেন্ট</Text></Pressable>}
                 </View>
-                {!!teacher.teacherVerificationNote && <Text style={{ color: '#c4d1e2', fontSize: 10 }}>আগের নোট: {teacher.teacherVerificationNote}</Text>}
+                {!!teacher.teacherVerificationNote && <Text style={{ color: '#475569', fontSize: 10 }}>আগের নোট: {teacher.teacherVerificationNote}</Text>}
                 {teacher.teacherDocumentUrl ? (
                   <>
                     {teacherReviewUid === teacher.uid && <TextInput value={teacherReviewNote} onChangeText={setTeacherReviewNote} multiline placeholder="প্রত্যাখ্যানের কারণ (প্রত্যাখ্যানের জন্য আবশ্যক)" placeholderTextColor="#64748b" style={{ minHeight: 58, textAlignVertical: 'top', backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 8, borderWidth: 1, borderColor: '#f6c59e', padding: 9, fontSize: 11 }} />}
@@ -917,7 +917,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>Student ID Card Register</Text>
-              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{studentIdCards.length}টি কার্ড</Text>
+              <Text style={{ color: '#9a4a0a', fontSize: 11, fontWeight: '800' }}>{studentIdCards.length}টি কার্ড</Text>
             </View>
             <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>শুধু Active/Completed enrollment-এর শিক্ষার্থীদের ID card এখানে পাওয়া যাবে। QR verification link নিরাপদে সার্ভার থেকে তৈরি হয়।</Text>
             <TextInput value={idCardSearch} onChangeText={setIdCardSearch} placeholder="শিক্ষার্থী, ID, ফোন, কোর্স বা ব্যাচ খুঁজুন" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 11, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 11, fontSize: 12 }} />
@@ -928,9 +928,9 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 <View key={card.enrollmentId} style={{ padding: 11, borderRadius: 11, backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fff1e5', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{card.studentName || 'AEC Student'}</Text>
-                    <Text style={{ color: '#ffb36f', fontSize: 10 }}>ID: {card.studentId}</Text>
+                    <Text style={{ color: '#9a4a0a', fontSize: 10 }}>ID: {card.studentId}</Text>
                     <Text style={{ color: '#475569', fontSize: 10 }}>{card.courseName}{card.batchName ? ` · ${card.batchName}` : ''}</Text>
-                    <Text style={{ color: card.status === 'active' ? '#7ce0a6' : '#9ec9ff', fontSize: 10 }}>{card.status === 'active' ? 'Active' : 'Completed'}</Text>
+                    <Text style={{ color: card.status === 'active' ? '#17633e' : '#245a91', fontSize: 10 }}>{card.status === 'active' ? 'Active' : 'Completed'}</Text>
                   </View>
                   <Pressable onPress={() => void Linking.openURL(card.verifyUrl)} style={{ paddingHorizontal: 10, paddingVertical: 9, borderRadius: 9, backgroundColor: primaryColor }}>
                     <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>কার্ড যাচাই</Text>
@@ -954,7 +954,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
 
         {user.role === 'admin' && adminOverview && (
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
-            <Text style={{ color: '#ffb36f', fontSize: 15, fontWeight: '900' }}>কোর্স ম্যানেজমেন্ট</Text>
+            <Text style={{ color: '#9a4a0a', fontSize: 15, fontWeight: '900' }}>কোর্স ম্যানেজমেন্ট</Text>
             <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>বিদ্যমান ওয়েব Admin API ব্যবহার করে কোর্স তৈরি/সম্পাদনা/আর্কাইভ করুন। আর্কাইভ করলে ভর্তি বা শিক্ষার্থীর ইতিহাস মুছে যাবে না।</Text>
             <TextInput value={courseTitle} onChangeText={setCourseTitle} placeholder="Course title (English)" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 10 }} />
             <TextInput value={courseTitleBn} onChangeText={setCourseTitleBn} placeholder="কোর্সের বাংলা নাম" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 10 }} />
@@ -1011,7 +1011,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>কোর্স ও ব্যাচ ম্যানেজমেন্ট</Text>
-              <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.batches.length}টি ব্যাচ</Text>
+              <Text style={{ color: '#9a4a0a', fontSize: 11, fontWeight: '800' }}>{adminOverview.batches.length}টি ব্যাচ</Text>
             </View>
             <TextInput value={newBatchName} onChangeText={setNewBatchName} placeholder="নতুন ব্যাচের নাম" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 11, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
             <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>কোর্স নির্বাচন</Text>
