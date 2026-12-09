@@ -528,13 +528,13 @@ export default function App() {
               <View style={styles.loginBrandCopy}><Text style={[styles.eyebrow, homeSettings?.appSettings?.primaryColor ? { color: homeSettings.appSettings.primaryColor } : null]}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.loginBrandTag}>{homeSettings?.appSettings?.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান'}</Text><Text style={{ color: '#64748b', fontSize: 9, marginTop: 2 }}>{homeSettings?.appSettings?.appTaglineEn || 'Learn. Practice. Achieve.'}</Text></View>
             </View>
             <View style={styles.loginPromo}>
-              <Text style={styles.loginPromoTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
-              <Text style={styles.loginPromoText}>{homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।'}</Text>
+              <Text style={styles.loginPromoTitle}>{formatDisplayText(homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!')}</Text>
+              <Text style={styles.loginPromoText}>{formatDisplayText(homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।')}</Text>
               {homeSettings?.heroSliders?.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)) ? <Image source={{ uri: resolveImageUrl((homeSettings.heroSliders.find((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl))?.mobileImageUrl || homeSettings.heroSliders.find((slide) => slide.active && slide.imageUrl)?.imageUrl) as string) }} style={styles.loginPromoImage} resizeMode="cover" /> : null}
               {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? <View style={styles.loginTeacher}><Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.loginTeacherImage} resizeMode="cover" /><View style={styles.loginTeacherCopy}><Text style={styles.loginTeacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.loginTeacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View></View> : null}
             </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
-            <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\\n'}আজ থেকেই।</>}</Text>
+            <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\n'}আজ থেকেই।</>}</Text>
             <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার AEC অ্যাকাউন্ট দিয়ে প্রবেশ করুন অথবা নতুন শিক্ষার্থী অ্যাকাউন্ট খুলুন।'}</Text>
             <View style={styles.form}>
               {authMode === 'register' && <>
@@ -815,8 +815,8 @@ export default function App() {
                 {homeSettings.heroSliders.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).sort((a, b) => (a.order || 0) - (b.order || 0)).map((slide) => (
                   <View key={slide.id} style={styles.heroSlide}>
                     <Image source={{ uri: resolveImageUrl(slide.mobileImageUrl || slide.imageUrl) }} style={styles.heroImage} resizeMode="cover" />
-                    {!!slide.titleBn && <Text style={styles.heroSlideTitle}>{slide.titleBn}</Text>}
-                    {!!slide.subtitleBn && <Text style={styles.heroSlideSubtitle}>{slide.subtitleBn}</Text>}
+                    {!!slide.titleBn && <Text style={styles.heroSlideTitle}>{formatDisplayText(slide.titleBn)}</Text>}
+                    {!!slide.subtitleBn && <Text style={styles.heroSlideSubtitle}>{formatDisplayText(slide.subtitleBn)}</Text>}
                   </View>
                 ))}
               </ScrollView>
@@ -837,13 +837,13 @@ export default function App() {
               { label: 'সার্টিফিকেট', icon: '★', count: 0 },
             ].map((item) => <View key={item.label} style={styles.quickCard}><Text style={styles.quickIcon}>{item.icon}</Text><Text style={styles.quickLabel}>{item.label}</Text><Text style={styles.quickCount}>{item.count ? item.count + ' টি' : 'দেখুন'}</Text></View>)}
           </View>
-          {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>বিশেষ ঘোষণা</Text><Text style={styles.announcementText}>{homeSettings.announcementTextBn}</Text><Text style={styles.announcementCta}>{homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন'}  →</Text></View>}
+          {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>বিশেষ ঘোষণা</Text><Text style={styles.announcementText}>{formatDisplayText(homeSettings.announcementTextBn)}</Text><Text style={styles.announcementCta}>{homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন'}  →</Text></View>}
           {homeSettings?.admissionBanner?.headlineBn ? <View style={styles.admissionCard}>
             {homeSettings.admissionBanner.imageUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.admissionBanner.imageUrl) }} style={styles.admissionImage} resizeMode="cover" /> : null}
             <Text style={styles.admissionBadge}>{homeSettings.admissionBanner.badgeBn || 'ভর্তি চলছে'}</Text>
-            <Text style={styles.admissionTitle}>{homeSettings.admissionBanner.headlineBn}</Text>
-            {!!homeSettings.admissionBanner.subBn && <Text style={styles.admissionText}>{homeSettings.admissionBanner.subBn}</Text>}
-            {!!homeSettings.admissionBanner.ctaBn && <Text style={styles.admissionCta}>{homeSettings.admissionBanner.ctaBn}  →</Text>}
+            <Text style={styles.admissionTitle}>{formatDisplayText(homeSettings.admissionBanner.headlineBn)}</Text>
+            {!!homeSettings.admissionBanner.subBn && <Text style={styles.admissionText}>{formatDisplayText(homeSettings.admissionBanner.subBn)}</Text>}
+            {!!homeSettings.admissionBanner.ctaBn && <Text style={styles.admissionCta}>{formatDisplayText(homeSettings.admissionBanner.ctaBn)}  →</Text>}
           </View> : null}
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>জনপ্রিয় কোর্স</Text><Text style={styles.count}>{courses.length} টি</Text></View>
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -875,6 +875,10 @@ export default function App() {
       {busy && screen === 'catalog' ? <View style={styles.busyOverlay}><ActivityIndicator color="#ff7900" /></View> : null}
     </SafeAreaView>
   );
+}
+
+function formatDisplayText(value?: string | null) {
+  return typeof value === 'string' ? value.replace(/\\\\n/g, '\n').replace(/\\r\\n?/g, '\n') : '';
 }
 
 function resolveImageUrl(path?: string) {
