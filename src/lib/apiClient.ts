@@ -636,7 +636,7 @@ export const apiClient = {
     }).then((r) => r.liveClass),
 
   deleteLiveClass: (id: string) =>
-    request<{ id: string; deleted: boolean }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    request<{ deleted: string }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   toggleLiveClass: (id: string) =>
     request<{ id: string; active: boolean }>(
