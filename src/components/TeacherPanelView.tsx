@@ -94,6 +94,7 @@ function TeacherTabContent({
   const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
+  const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const q = searchQuery.trim().toLowerCase();
 
   // Course creation
@@ -146,6 +147,7 @@ function TeacherTabContent({
     track: 'IELTS',
     branchName: 'Online Studio',
     scheduledAtLabel: 'Friday · 8:00 PM',
+    scheduledIso: new Date(Date.now() + 24 * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
     durationMinutes: 60,
     seatsTotal: 6,
     classMode: 'p2p' as 'external' | 'p2p',
@@ -349,30 +351,52 @@ function TeacherTabContent({
     e.preventDefault();
     setNotice(null);
     setErrMsg(null);
+    if (!liveForm.scheduledIso || !Number.isFinite(Date.parse(liveForm.scheduledIso)) || Date.parse(liveForm.scheduledIso) <= Date.now()) {
+      setErrMsg('Please choose a future date and time for this class.');
+      return;
+    }
     try {
-      await apiClient.createLiveClass({
+      const payload = {
         ...liveForm,
+        scheduledIso: new Date(liveForm.scheduledIso).toISOString(),
+        scheduledAtLabel: new Date(liveForm.scheduledIso).toLocaleString(),
         meetingLink: liveForm.classMode === 'external' ? liveForm.meetingLink : undefined,
         courseId: liveForm.classMode === 'p2p' ? liveForm.courseId : undefined,
         batchId: liveForm.classMode === 'p2p' ? liveForm.batchId : undefined,
         instructorName: user.displayName,
-      });
+      };
+      if (editingLiveClass) {
+        await apiClient.updateLiveClass(editingLiveClass.id, payload);
+        setNotice('Live class updated successfully.');
+        setEditingLiveClass(null);
+      } else {
+        await apiClient.createLiveClass(payload);
+        setNotice('Live session scheduled!');
+      }
       setLiveForm({
-        title: '',
-        track: 'IELTS',
-        branchName: 'Online Studio',
-        scheduledAtLabel: 'Friday · 8:00 PM',
-        durationMinutes: 60,
-        seatsTotal: 6,
-        classMode: 'p2p',
-        courseId: courses[0]?.id || '',
-        batchId: '',
-        meetingLink: '',
+        title: '', track: 'IELTS', branchName: 'Online Studio',
+        scheduledAtLabel: '',
+        scheduledIso: new Date(Date.now() + 24 * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
+        durationMinutes: 60, seatsTotal: 6, classMode: 'p2p',
+        courseId: courses[0]?.id || '', batchId: '', meetingLink: '',
       });
-      setNotice('Live session scheduled!');
       await onReload();
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : 'Unable to create live session.');
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save live session.');
+    }
+  };
+
+  const handleDeleteLive = async (liveClass: LiveClass) => {
+    if (!window.confirm('Delete ' + liveClass.title + '? Classes with bookings or classroom history cannot be deleted.')) return;
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.deleteLiveClass(liveClass.id);
+      setNotice('Live class deleted.');
+      if (editingLiveClass?.id === liveClass.id) setEditingLiveClass(null);
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to delete live class. Deactivate it first if required.');
     }
   };
 
