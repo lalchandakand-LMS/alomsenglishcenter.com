@@ -357,6 +357,44 @@ test('2b1. Concurrent verification requests can consume a correct OTP only once'
   assert.equal(remainingCode, undefined, 'successful verification must consume the OTP');
 });
 
+test('2b2. OTP consumption rolls back if account activation audit logging fails', async () => {
+  const email = 'otp.rollback@example.com';
+  const registered = await apiJsonRaw<{ verificationRequired: boolean }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'OTP Rollback', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  const code = latestVerificationCode;
+
+  await db.exec(`CREATE TRIGGER fail_otp_activation_audit
+    BEFORE INSERT ON activity_logs
+    WHEN NEW.actor_email = '${email}'
+    BEGIN SELECT RAISE(ABORT, 'simulated audit insert failure'); END`);
+  try {
+    const failed = await apiJsonRaw('/api/auth/verify-email', {
+      method: 'POST', body: { email, code },
+    });
+    assert.equal(failed.status, 500);
+
+    const pending = await db.get<{ email_verified: number }>(
+      'SELECT email_verified FROM users WHERE email = ?', [email]
+    );
+    const retainedCode = await db.get<{ id: string }>(
+      'SELECT id FROM email_verification_codes WHERE email = ?', [email]
+    );
+    assert.equal(Number(pending?.email_verified), 0, 'failed activation must not verify the account');
+    assert.ok(retainedCode, 'failed activation must roll back OTP consumption');
+  } finally {
+    await db.exec('DROP TRIGGER IF EXISTS fail_otp_activation_audit');
+  }
+
+  const retried = await apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', {
+    method: 'POST', body: { email, code },
+  });
+  assert.equal(retried.status, 200, 'the same unconsumed OTP should work after the transient failure');
+  assert.equal(retried.data.verified, true);
+});
+
 test('2c. Registration throttles repeated attempts for the same email before account creation', async () => {
   const email = 'otp.throttle@example.com';
   const first = await apiJsonRaw('/api/auth/register', {
