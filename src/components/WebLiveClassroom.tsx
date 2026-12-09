@@ -6,10 +6,6 @@ type Peer = { user_id: string; display_name: string; role: string };
 type Tile = { userId: string; displayName: string; stream: MediaStream };
 type ChatLine = { id: string; name: string; text: string; mine: boolean };
 
-const rtcConfig: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-};
-
 export function WebLiveClassroom({ liveClass, onClose }: Props) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteTiles, setRemoteTiles] = useState<Tile[]>([]);
@@ -36,6 +32,9 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
   useEffect(() => {
     disposedRef.current = false;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
+    // The backend issues short-lived per-user TURN credentials when coturn is configured.
+    // Keep the public STUN fallback for installations that have not configured a relay yet.
+    let rtcConfig: RTCConfiguration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
     const refreshTiles = () => setRemoteTiles(Array.from(remoteStreamsRef.current.entries()).map(([userId, stream]) => ({
       userId, displayName: peerNamesRef.current.get(userId) || 'AEC Participant', stream,
@@ -167,6 +166,9 @@ export function WebLiveClassroom({ liveClass, onClose }: Props) {
         setConnecting(true);
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera and microphone require a secure HTTPS connection in a supported browser.');
         const joined = await apiClient.joinLiveClassroom(liveClass.id);
+        if (Array.isArray(joined.iceServers) && joined.iceServers.length > 0) {
+          rtcConfig = { iceServers: joined.iceServers };
+        }
         joinedRef.current = true;
         selfIdRef.current = joined.self.userId;
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 640, height: 480, frameRate: 20 } });
