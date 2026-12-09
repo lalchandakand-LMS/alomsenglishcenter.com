@@ -407,6 +407,16 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         ...current.securitySettings!,
         ...(incoming.securitySettings || {}),
       },
+      verificationSettings: {
+        emailEnabled: incoming.verificationSettings?.emailEnabled ?? current.verificationSettings?.emailEnabled ?? true,
+        // SMS is deliberately locked off until an authorized SMS route has been configured server-side.
+        smsEnabled: false,
+        smsRouteConfigured: false,
+        otpExpiryMinutes: Math.min(30, Math.max(2, Number(incoming.verificationSettings?.otpExpiryMinutes ?? current.verificationSettings?.otpExpiryMinutes ?? 10))),
+        maxAttempts: Math.min(10, Math.max(3, Number(incoming.verificationSettings?.maxAttempts ?? current.verificationSettings?.maxAttempts ?? 5))),
+        resendCooldownSeconds: Math.min(600, Math.max(30, Number(incoming.verificationSettings?.resendCooldownSeconds ?? current.verificationSettings?.resendCooldownSeconds ?? 60))),
+        resendLimitPerWindow: Math.min(10, Math.max(1, Number(incoming.verificationSettings?.resendLimitPerWindow ?? current.verificationSettings?.resendLimitPerWindow ?? 3))),
+      },
     };
 
     const now = new Date().toISOString();
