@@ -558,7 +558,6 @@ export default function App() {
               </Pressable>
               {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
               {authMode === 'verify' && <Pressable onPress={() => { setAuthMode('register'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>ইমেইল পরিবর্তন করুন</Text></Pressable>}
-              <Text style={styles.helper}>Student, Teacher ও Admin account দিয়ে সাইন ইন করুন। নতুন রেজিস্ট্রেশন শিক্ষার্থীদের জন্য; ইমেইল যাচাই ছাড়া সাইন ইন সম্ভব নয়।</Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
