@@ -623,6 +623,22 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     });
     assert.equal(invalidThreshold.status, 400);
 
+    const thresholdAboveMaximum = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 100001 },
+    });
+    assert.equal(thresholdAboveMaximum.status, 400);
+    const fractionalThreshold = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 8.5 },
+    });
+    assert.equal(fractionalThreshold.status, 400);
+
+    const maximumThreshold = await apiJson<{ courseId: string; lowStockThreshold: number }>(
+      '/api/admin/courses/' + inventoryCourseId + '/inventory',
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 100000 } }
+    );
+    assert.equal(maximumThreshold.status, 200);
+    assert.equal(maximumThreshold.data.lowStockThreshold, 100000);
+
     const savedThreshold = await apiJson<{ courseId: string; lowStockThreshold: number }>(
       '/api/admin/courses/' + inventoryCourseId + '/inventory',
       { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 8 } }
