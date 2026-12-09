@@ -142,9 +142,41 @@ adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();
-    const users = (await db.all<Record<string, unknown>>('SELECT * FROM users ORDER BY created_at DESC')).map(
-      mapDbUserToProfile
+    const userRows = await db.all<Record<string, unknown>>('SELECT * FROM users ORDER BY created_at DESC');
+    const registrationSignals = await db.all<{ actor_email: string; summary: string; created_at: string }>(
+      "SELECT actor_email, summary, created_at FROM activity_logs WHERE action_type = 'student_registration' AND created_at >= ? ORDER BY created_at DESC LIMIT 2000",
+      [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()]
     );
+    const ipCounts = new Map<string, number>();
+    const deviceCounts = new Map<string, number>();
+    const parsedSignals = registrationSignals.map((signal) => {
+      try { return { email: String(signal.actor_email || '').toLowerCase(), ...(JSON.parse(signal.summary) as { ipFingerprint?: string; deviceFingerprint?: string }) }; }
+      catch { return { email: String(signal.actor_email || '').toLowerCase(), ipFingerprint: '', deviceFingerprint: '' }; }
+    });
+    for (const signal of parsedSignals) {
+      if (signal.ipFingerprint) ipCounts.set(signal.ipFingerprint, (ipCounts.get(signal.ipFingerprint) || 0) + 1);
+      if (signal.deviceFingerprint) deviceCounts.set(signal.deviceFingerprint, (deviceCounts.get(signal.deviceFingerprint) || 0) + 1);
+    }
+    const signalsByEmail = new Map(parsedSignals.map((signal) => [signal.email, signal]));
+    const users = userRows.map((row) => {
+      const profile = mapDbUserToProfile(row);
+      const signal = signalsByEmail.get(profile.email.toLowerCase());
+      const sharedIpCount = signal?.ipFingerprint ? ipCounts.get(signal.ipFingerprint) || 0 : 0;
+      const sharedDeviceCount = signal?.deviceFingerprint ? deviceCounts.get(signal.deviceFingerprint) || 0 : 0;
+      const riskReasons: string[] = [];
+      if (sharedIpCount >= 4) riskReasons.push(`একই নেটওয়ার্ক থেকে ২৪ ঘণ্টায় ${sharedIpCount}টি অ্যাকাউন্ট`);
+      if (sharedDeviceCount >= 3) riskReasons.push(`একই ডিভাইস/ব্রাউজার fingerprint থেকে ২৪ ঘণ্টায় ${sharedDeviceCount}টি অ্যাকাউন্ট`);
+      const riskLevel = sharedIpCount >= 4 && sharedDeviceCount >= 3 ? 'high'
+        : sharedIpCount >= 4 || sharedDeviceCount >= 3 ? 'medium' : 'low';
+      return {
+        ...profile,
+        emailVerified: Number(row.email_verified ?? 0) === 1,
+        fraudRiskLevel: riskLevel,
+        fraudRiskReasons: riskReasons,
+        sharedIpAccountCount: sharedIpCount,
+        sharedDeviceAccountCount: sharedDeviceCount,
+      };
+    });
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
       mapCourseRow
     );
