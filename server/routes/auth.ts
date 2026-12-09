@@ -71,8 +71,8 @@ authRouter.post('/register', async (req, res) => {
   // Throttle both network source and normalized email before any account write or mail send.
   const ipLimit = await checkPersistentRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
   const emailLimit = await checkPersistentRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
-  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
-    const wait = Math.max(cooldownLimit.retryAfterSeconds, ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+  if (!ipLimit.allowed || !emailLimit.allowed) {
+    const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
     res.status(429).json({ error: `Too many registration attempts. Please wait ${wait}s and try again.` });
     return;
   }
@@ -104,7 +104,7 @@ authRouter.post('/register', async (req, res) => {
       [codeId, uid, email, hashVerificationCode(code), Date.now() + verificationSettings.otpExpiryMinutes * 60 * 1000, now]
     );
     try {
-      await sendVerificationCode(email, code);
+      await sendVerificationCode(email, code, verificationSettings.otpExpiryMinutes);
     } catch {
       await db.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [uid]);
       await db.run('DELETE FROM users WHERE uid = ? AND email_verified = 0', [uid]);
@@ -236,8 +236,8 @@ authRouter.post('/resend-verification', async (req, res) => {
   const cooldownLimit = await checkPersistentRateLimit(`resend-email-cooldown:${email}`, 1, verificationSettings.resendCooldownSeconds * 1000);
   const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
   const emailLimit = await checkPersistentRateLimit(`resend-email:${email}`, verificationSettings.resendLimitPerWindow, 15 * 60 * 1000);
-  if (!ipLimit.allowed || !emailLimit.allowed) {
-    const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
+    const wait = Math.max(cooldownLimit.retryAfterSeconds, ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
     res.status(429).json({ error: `Please wait ${wait}s before requesting another code.` }); return;
   }
 
