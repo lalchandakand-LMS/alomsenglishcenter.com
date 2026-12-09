@@ -825,6 +825,7 @@ export function AdminWebsiteCmsTab({
         </section>
       )}
 
+      {cmsTab === 'homepage' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
