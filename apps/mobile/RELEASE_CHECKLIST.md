@@ -74,3 +74,13 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - LMS CI and Android workspace CI must both pass on the exact final PR head.
 - Android JavaScript bundle export is a CI check only; it is not a signed APK/AAB and does not replace device QA.
 - PR #206 must not be marked production-ready or deployed until the outstanding gates above are completed.
+
+
+## Authentication provider release gate
+
+- Email/password sign-in and email OTP are the currently implemented authentication paths.
+- Phone number entered during registration is profile/contact data only; it is not proof of phone ownership and must not be labelled as verified.
+- Firebase Phone Authentication is not integrated yet. Before enabling it, register the AEC Android package in an owner-controlled Firebase project, configure authorized SMS regions and billing, add the native SDK, verify Firebase ID tokens on the AEC server, implement safe account linking and rate limits, and pass physical-device tests.
+- Google Sign-In and other social providers are not integrated yet. Each provider requires owner-controlled OAuth client configuration, verified server-side identity tokens, account-linking rules, and device testing. Do not add client secrets or service-account credentials to the app bundle or Git.
+- Until these gates pass, keep Email OTP as the working registration verification path and keep SMS/social sign-in unavailable in the UI.
+- EAS build profiles are already present in `apps/mobile/eas.json`. The project is not yet linked to an owner-controlled Expo/EAS project in `app.json`; linking requires the owner's Expo account and generated project ID. Never place account passwords or signing secrets in chat.
