@@ -1018,7 +1018,7 @@ function TeacherTabContent({
       {tab === 'live' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleCreateLive} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Schedule Live Session</h2>
+            <h2 className="text-sm font-extrabold">{editingLiveClass ? "Edit Live Session" : "Schedule Live Session"}</h2>
             <input
               required
               placeholder="Live Class Title *"
@@ -1073,15 +1073,18 @@ function TeacherTabContent({
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
               <input
-                placeholder="Schedule Label"
-                value={liveForm.scheduledAtLabel}
-                onChange={(e) => setLiveForm({ ...liveForm, scheduledAtLabel: e.target.value })}
+                type="datetime-local"
+                required
+                aria-label="Schedule date and time"
+                value={liveForm.scheduledIso}
+                onChange={(e) => setLiveForm({ ...liveForm, scheduledIso: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
-              Publish Live Class
+              {editingLiveClass ? "Update Live Class" : "Publish Live Class"}
             </button>
+            {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full py-2 rounded-xl border border-slate-500/30 font-bold">Cancel Edit</button>
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
@@ -1090,7 +1093,7 @@ function TeacherTabContent({
               <div key={lc.id} className={`rounded-xl p-3.5 flex items-center justify-between text-xs ${subPanelCls}`}>
                 <div>
                   <p className="font-bold">{lc.title}</p>
-                  <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName}</p>
+                  <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName} · {lc.durationMinutes} min · {lc.seatsBooked}/{lc.seatsTotal} seats</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {lc.classMode === 'p2p' && (
@@ -1111,7 +1114,7 @@ function TeacherTabContent({
                       {lc.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
                     </button>
                   )}
-                  {lc.classMode !== 'p2p' && (
+                  {(
                     <button
                       type="button"
                       onClick={async () => {
@@ -1128,6 +1131,18 @@ function TeacherTabContent({
                       {lc.active ? 'Active' : 'Paused'}
                     </button>
                   )}
+                  <button type="button" onClick={() => {
+                    setEditingLiveClass(lc);
+                    setLiveForm({
+                      title: lc.title, track: lc.track, branchName: lc.branchName,
+                      scheduledAtLabel: lc.scheduledAtLabel,
+                      scheduledIso: lc.scheduledIso ? new Date(new Date(lc.scheduledIso).getTime() - new Date(lc.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '',
+                      durationMinutes: lc.durationMinutes, seatsTotal: lc.seatsTotal,
+                      classMode: lc.classMode || 'external', courseId: lc.courseId || '',
+                      batchId: lc.batchId || '', meetingLink: lc.meetingLink || '',
+                    });
+                  }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 font-bold text-sky-300">Edit</button>
+                  <button type="button" onClick={() => void handleDeleteLive(lc)} className="rounded-lg bg-rose-500/15 px-3 py-1.5 font-bold text-rose-300">Delete</button>
                 </div>
               </div>
             ))}
