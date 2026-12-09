@@ -11,6 +11,8 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
 - Native Admin Store Inventory low-stock threshold editing is Admin-PIN protected, validates the 0–100000 range, records an Admin activity-log entry, and has API integration coverage for missing PIN, negative/over-maximum/fractional values, maximum-bound acceptance, persistence and audit logging.
 - Native Admin Certificate Management and Staff Studio classroom/attendance cards use the app's orange/cream palette with improved readable input, card, status and action contrast; certificate edit/revoke/restore and attendance correction continue to use existing Admin APIs.
+- Native Admin assignment review now lists existing assignments and student submissions, saves marks and teacher feedback through the existing grading endpoint, and refreshes the shared portal data.
+- Native Admin exam management now creates exams with an initial question, toggles active state, edits exam settings, and adds/edits/deletes question-bank entries through the existing exam endpoints; the API prevents deleting the last remaining question.
 - Admin attendance corrections are now written together with an `attendance_record_corrected` activity-log entry in one database transaction; integration coverage checks PIN enforcement, input validation, saved status and audit logging.
 - Role routing for Student, Teacher and Admin accounts.
 - Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title/schedule/duration editing, activation/deactivation and class start/end.
@@ -42,6 +44,8 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Verify a student already in one active live class receives HTTP 409 when trying to join another; after leaving, joining the other class succeeds.
 - Verify a suspended enrollment cannot use its old student ID QR verification URL.
 - Verify ID card PDF export/share on a physical device.
+- In Native Admin, create an exam with a question, edit its settings, add/edit a question, verify the last-question deletion guard, toggle the exam active state, and confirm it appears in the website Admin after refresh.
+- In Native Admin, review a student assignment submission, save marks and feedback, and confirm the graded result is visible in the website Teacher/Admin portal.
 - Admin web ID-card register renders a local SVG QR for each signed verification URL; print sample cards and scan the QR from paper to confirm the verification page opens.
 - Edit the existing Offline Learning homepage highlight cards (Bangla/English headings and descriptions plus image URLs) in native Admin CMS; save and verify the same cards persist on the website after refresh.
 - Test app background/foreground, screen lock, incoming phone call, network loss and reconnection.
