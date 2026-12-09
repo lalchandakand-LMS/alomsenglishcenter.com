@@ -195,6 +195,18 @@ export async function getCurrentUser(token: string) {
   return result.user;
 }
 
+export async function updateStudentProfile(
+  token: string,
+  input: { displayName: string; phone: string; avatarUrl: string },
+) {
+  const result = await request<{ user: ApiUser }>('/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, token);
+  if (!result.user) throw new Error('The server returned an incomplete profile response.');
+  return result.user;
+}
+
 export async function signOut(token: string) {
   try {
     await request<{ ok: boolean }>('/auth/logout', { method: 'POST' }, token);
