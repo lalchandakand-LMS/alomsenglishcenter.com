@@ -92,7 +92,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [storefront, setStorefront] = useState(cms.storefrontSettings || { heroBadgeBn: '', heroBadgeEn: '', heroTitleBn: '', heroTitleEn: '', heroSubtitleBn: '', heroSubtitleEn: '', heroImageUrl: '', showHeroBooks: true });
   const [mediaLibrary, setMediaLibrary] = useState(cms.mediaLibrary || []);
   const [uploadingMedia, setUploadingMedia] = useState(false);
-  const [customSections, setCustomSections] = useState(cms.customHomepageSections || []);
+  const [customSections, setCustomSections] = useState([...(cms.customHomepageSections || [])].sort((a, b) => a.order - b.order));
   const [socialLinks, setSocialLinks] = useState(cms.socialLinks || []);
   const [sunriseScenes, setSunriseScenes] = useState(cms.sunriseScenes || []);
   const [activeSunriseSceneId, setActiveSunriseSceneId] = useState(cms.activeSunriseSceneId || '');
@@ -135,6 +135,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setSectionCopy(cms.sectionCopy || {});
     setLandingSeo(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageSeo?.[key] || {}; return [key, { title: item.title || '', description: item.description || '', canonicalUrl: item.canonicalUrl || '', ogImageUrl: item.ogImageUrl || '', robots: item.robots || 'index, follow' }]; })));
     setLandingCopy(Object.fromEntries(landingPages.map(([key]) => { const item = cms.landingPageCopy?.[key] || {}; return [key, { titleBn: item.titleBn || '', titleEn: item.titleEn || '', descriptionBn: item.descriptionBn || '', descriptionEn: item.descriptionEn || '' }]; })));
+    setCustomSections([...(cms.customHomepageSections || [])].sort((a, b) => a.order - b.order));
     setMenus(cms.navigationMenus || []);
     setCategories(cms.categories || []);
     setCourseLevels(cms.courseLevels || []);
@@ -421,6 +422,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <TextInput value={section.descriptionBn} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, descriptionBn: value } : item))} multiline placeholder="Description (Bangla)" placeholderTextColor="#64748b" style={[field, { minHeight: 45, textAlignVertical: 'top' }]} />
         <TextInput value={section.descriptionEn} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, descriptionEn: value } : item))} multiline placeholder="Description (English)" placeholderTextColor="#64748b" style={[field, { minHeight: 45, textAlignVertical: 'top' }]} />
         <TextInput value={section.imageUrl || ''} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, imageUrl: value } : item))} autoCapitalize="none" placeholder="Image URL (optional)" placeholderTextColor="#64748b" style={field} />
+        {section.imageUrl ? <Image source={{ uri: section.imageUrl.startsWith('http') ? section.imageUrl : 'https://alomsenglishcenter.com' + (section.imageUrl.startsWith('/') ? section.imageUrl : '/' + section.imageUrl) }} style={{ width: '100%', height: 130, borderRadius: 9, backgroundColor: '#e2e8f0' }} resizeMode="cover" /> : null}
         {mediaLibrary.filter((asset) => asset.url).slice(0, 8).map((asset) => <Pressable key={asset.id} onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, imageUrl: asset.url } : item))} style={{ backgroundColor: section.imageUrl === asset.url ? '#ffedd5' : '#f1f5f9', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Use Media: {asset.name || asset.url}</Text></Pressable>)}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <TextInput value={section.backgroundColor} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, backgroundColor: value } : item))} placeholder="Background #RRGGBB" placeholderTextColor="#64748b" style={[field, { flex: 1 }]} />
@@ -432,7 +434,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
           <Pressable onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, hoverLightEnabled: !item.hoverLightEnabled } : item))} style={{ backgroundColor: section.hoverLightEnabled ? '#ffedd5' : '#f1f5f9', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Hover light: {section.hoverLightEnabled ? 'On' : 'Off'}</Text></Pressable>
           <Pressable disabled={customSections[0]?.id === section.id} onPress={() => moveCustomSection(section.id, -1)} style={{ backgroundColor: '#e2e8f0', padding: 7, borderRadius: 7, opacity: customSections[0]?.id === section.id ? 0.4 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Move up</Text></Pressable>
           <Pressable disabled={customSections[customSections.length - 1]?.id === section.id} onPress={() => moveCustomSection(section.id, 1)} style={{ backgroundColor: '#e2e8f0', padding: 7, borderRadius: 7, opacity: customSections[customSections.length - 1]?.id === section.id ? 0.4 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Move down</Text></Pressable>
-          <Pressable onPress={() => setCustomSections((current) => current.filter((item) => item.id !== section.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete</Text></Pressable>
+          <Pressable onPress={() => setCustomSections((current) => { const copy = { ...section, id: 'mobile-section-' + Date.now(), titleBn: section.titleBn + ' (কপি)', titleEn: section.titleEn + ' (Copy)', order: current.length + 1 }; const next = [...current, copy]; return next.map((item, order) => ({ ...item, order: order + 1 })); })} style={{ backgroundColor: '#ffedd5', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Duplicate</Text></Pressable>
+          <Pressable onPress={() => setCustomSections((current) => current.filter((item) => item.id !== section.id).map((item, order) => ({ ...item, order: order + 1 })))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete</Text></Pressable>
         </View>
       </View>)}
       <Pressable onPress={() => setCustomSections((current) => [...current, { id: 'mobile-section-' + Date.now(), titleBn: 'নতুন সেকশন', titleEn: 'New Section', descriptionBn: '', descriptionEn: '', imageUrl: '', backgroundColor: '#ffffff', borderColor: '#ff7900', active: true, order: current.length + 1 }])} style={{ backgroundColor: '#e66d0b', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>+ Add Homepage Section</Text></Pressable>
