@@ -487,6 +487,15 @@ export async function getNativeAdminOverview(token: string, adminPinToken: strin
   return request<NativeAdminOverview>('/admin/overview', {}, token, adminPinToken);
 }
 
+export async function gradeNativeAdminSubmission(token: string, adminPinToken: string, submissionId: string, grade: number, feedback: string) {
+  return request<{ id: string; grade: number; status: 'graded'; gradedAt: string }>(
+    `/submissions/${encodeURIComponent(submissionId)}/grade`,
+    { method: 'PATCH', body: JSON.stringify({ grade, feedback }) },
+    token,
+    adminPinToken,
+  );
+}
+
 export async function updateNativeAdminAttendance(
   token: string,
   adminPinToken: string,
