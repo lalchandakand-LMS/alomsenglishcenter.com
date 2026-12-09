@@ -677,8 +677,8 @@ portalsRouter.post(
           return;
         }
         const assignedBatch = await getDb().get<{ id: string }>(
-          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND (? = 1 OR c.instructor_id = ?)',
-          [batchId, courseId, req.user!.role === 'admin' ? 1 : 0, req.user!.uid]
+          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
+          [batchId, courseId, req.user!.role === 'teacher' ? req.user!.uid : (body.instructorId || req.user!.uid)]
         );
         if (!assignedBatch) {
           res.status(403).json({ error: 'Select an active batch from a course you are allowed to manage.' });
