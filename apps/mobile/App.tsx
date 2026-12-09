@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
@@ -888,12 +889,30 @@ function resolveImageUrl(path?: string) {
 }
 
 function LoadingScreen({ label, subLabel, logoUrl, backgroundColor, indicatorColor }: { label: string; subLabel?: string; logoUrl?: string; backgroundColor?: string; indicatorColor?: string }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 850, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 850, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse]);
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.08] });
+  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.78, 1] });
+  const splashColor = backgroundColor && /^#[0-9a-fA-F]{6}$/.test(backgroundColor) ? backgroundColor : '#ff7900';
+  const logo = logoUrl || '/aec-logo.png';
   return (
-    <SafeAreaView style={[styles.safe, styles.loading, backgroundColor && /^#[0-9a-fA-F]{6}$/.test(backgroundColor) ? { backgroundColor } : null]}>
-      <StatusBar barStyle="dark-content" />
-      {logoUrl ? <Image source={{ uri: resolveImageUrl(logoUrl) }} style={{ width: 112, height: 112, marginBottom: 18 }} resizeMode="contain" /> : null}
-      <ActivityIndicator size="large" color={indicatorColor && /^#[0-9a-fA-F]{6}$/.test(indicatorColor) ? indicatorColor : "#ff7900"} />
-      <Text style={styles.loadingText}>{label}</Text>{subLabel ? <Text style={{ color: "#94a3b8", fontSize: 11, marginTop: 5 }}>{subLabel}</Text> : null}
+    <SafeAreaView style={[styles.safe, styles.loading, { backgroundColor: splashColor }]}>
+      <StatusBar barStyle="light-content" backgroundColor={splashColor} />
+      <Animated.View style={{ width: 156, height: 156, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 22, backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.34)', transform: [{ scale }], opacity, shadowColor: '#7c2d12', shadowOpacity: 0.28, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 12 }}>
+        <Image source={{ uri: resolveImageUrl(logo) }} style={{ width: 112, height: 112 }} resizeMode="contain" />
+      </Animated.View>
+      <ActivityIndicator size="large" color={indicatorColor && /^#[0-9a-fA-F]{6}$/.test(indicatorColor) ? indicatorColor : '#ffffff'} />
+      <Text style={[styles.loadingText, { color: '#ffffff', fontWeight: '800' }]}>{label}</Text>
+      {subLabel ? <Text style={{ color: 'rgba(255,255,255,0.86)', fontSize: 11, marginTop: 5 }}>{subLabel}</Text> : null}
     </SafeAreaView>
   );
 }
