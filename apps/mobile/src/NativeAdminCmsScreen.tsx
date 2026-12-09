@@ -224,7 +224,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
 
   const save = async () => {
     const imageUrls = [logoUrl, admissionBanner.imageUrl, storefront.heroImageUrl, ...Object.values(teacherImages), ...testimonials.map((item) => item.imageUrl || ''), ...Object.values(landingSeo).map((item) => item.ogImageUrl), ...mediaLibrary.map((item) => item.url), ...campuses.map((campus) => campus.imageUrl || ''), ...offlineHighlights.map((item) => item.imageUrl || ''), ...customSections.map((item) => item.imageUrl || ''), ...socialLinks.map((item) => item.url), ...photoStory.images.map((item) => item.url), loadingScreen.logoUrl, advancedSeo.ogImageUrl, advancedSeo.faviconUrl].filter(Boolean);
-    const colors = [primaryAccent, pageBg, navbarBg, loadingScreen.backgroundColor, heroTypographyAnimation.headlineColorStart, heroTypographyAnimation.headlineColorMiddle, heroTypographyAnimation.headlineColorEnd, heroTypographyAnimation.subheadlineColorStart, heroTypographyAnimation.subheadlineColorEnd, heroTypographyAnimation.glowColor, ...categories.flatMap((item) => [item.colorFrom, item.colorTo])];
+    const colors = [primaryAccent, pageBg, navbarBg, loadingScreen.backgroundColor, heroTypographyAnimation.headlineColorStart, heroTypographyAnimation.headlineColorMiddle, heroTypographyAnimation.headlineColorEnd, heroTypographyAnimation.subheadlineColorStart, heroTypographyAnimation.subheadlineColorEnd, heroTypographyAnimation.glowColor, ...categories.flatMap((item) => [item.colorFrom, item.colorTo]), ...customSections.flatMap((item) => [item.backgroundColor, item.borderColor || '#000000'])];
     if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     if ([advancedSeo.canonicalUrl, advancedSeo.cdnBaseUrl].some((value) => value && !value.startsWith('https://'))) { onError('Canonical URL ও CDN Base URL অবশ্যই HTTPS হতে হবে।'); return; }
@@ -280,6 +280,17 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       Alert.alert('CMS আপডেট হয়েছে', 'ওয়েবসাইট ও অ্যাপের বিদ্যমান Homepage CMS সেটিংস সংরক্ষণ হয়েছে।');
     } catch (error) { onError(error instanceof Error ? error.message : 'Homepage CMS সংরক্ষণ করা যায়নি।'); }
     finally { setSaving(false); }
+  };
+
+  const moveCustomSection = (sectionId: string, direction: -1 | 1) => {
+    setCustomSections((current) => {
+      const next = [...current];
+      const index = next.findIndex((item) => item.id === sectionId);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next.map((item, order) => ({ ...item, order: order + 1 }));
+    });
   };
 
   return (
@@ -410,12 +421,17 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <TextInput value={section.descriptionBn} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, descriptionBn: value } : item))} multiline placeholder="Description (Bangla)" placeholderTextColor="#64748b" style={[field, { minHeight: 45, textAlignVertical: 'top' }]} />
         <TextInput value={section.descriptionEn} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, descriptionEn: value } : item))} multiline placeholder="Description (English)" placeholderTextColor="#64748b" style={[field, { minHeight: 45, textAlignVertical: 'top' }]} />
         <TextInput value={section.imageUrl || ''} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, imageUrl: value } : item))} autoCapitalize="none" placeholder="Image URL (optional)" placeholderTextColor="#64748b" style={field} />
+        {mediaLibrary.filter((asset) => asset.url).slice(0, 8).map((asset) => <Pressable key={asset.id} onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, imageUrl: asset.url } : item))} style={{ backgroundColor: section.imageUrl === asset.url ? '#ffedd5' : '#f1f5f9', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Use Media: {asset.name || asset.url}</Text></Pressable>)}
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <TextInput value={section.backgroundColor} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, backgroundColor: value } : item))} placeholder="Background color" placeholderTextColor="#64748b" style={[field, { flex: 1 }]} />
-          <TextInput value={section.borderColor || ''} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, borderColor: value } : item))} placeholder="Border color" placeholderTextColor="#64748b" style={[field, { flex: 1 }]} />
+          <TextInput value={section.backgroundColor} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, backgroundColor: value } : item))} placeholder="Background #RRGGBB" placeholderTextColor="#64748b" style={[field, { flex: 1 }]} />
+          <TextInput value={section.borderColor || ''} onChangeText={(value) => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, borderColor: value } : item))} placeholder="Border #RRGGBB" placeholderTextColor="#64748b" style={[field, { flex: 1 }]} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Pressable onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: section.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>{section.active ? 'Visible' : 'Hidden'}</Text></Pressable>
+          <Pressable onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, glowEnabled: !item.glowEnabled } : item))} style={{ backgroundColor: section.glowEnabled ? '#ffedd5' : '#f1f5f9', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Glow: {section.glowEnabled ? 'On' : 'Off'}</Text></Pressable>
+          <Pressable onPress={() => setCustomSections((current) => current.map((item) => item.id === section.id ? { ...item, hoverLightEnabled: !item.hoverLightEnabled } : item))} style={{ backgroundColor: section.hoverLightEnabled ? '#ffedd5' : '#f1f5f9', padding: 7, borderRadius: 7 }}><Text style={{ color: '#7c2d12', fontSize: 9 }}>Hover light: {section.hoverLightEnabled ? 'On' : 'Off'}</Text></Pressable>
+          <Pressable disabled={customSections[0]?.id === section.id} onPress={() => moveCustomSection(section.id, -1)} style={{ backgroundColor: '#e2e8f0', padding: 7, borderRadius: 7, opacity: customSections[0]?.id === section.id ? 0.4 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Move up</Text></Pressable>
+          <Pressable disabled={customSections[customSections.length - 1]?.id === section.id} onPress={() => moveCustomSection(section.id, 1)} style={{ backgroundColor: '#e2e8f0', padding: 7, borderRadius: 7, opacity: customSections[customSections.length - 1]?.id === section.id ? 0.4 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Move down</Text></Pressable>
           <Pressable onPress={() => setCustomSections((current) => current.filter((item) => item.id !== section.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete</Text></Pressable>
         </View>
       </View>)}
