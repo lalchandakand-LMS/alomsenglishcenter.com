@@ -31,6 +31,9 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [verificationPending, setVerificationPending] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'reset' | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +43,7 @@ export function AuthModal({
     setNotice(null);
     setVerificationPending(false);
     setVerificationCode('');
+    setRecoveryStep(null); setRecoveryCode(''); setNewPassword('');
   }, [initialMode, open]);
 
   if (!open) return null;
@@ -50,7 +54,13 @@ export function AuthModal({
     setNotice(null);
     setBusy(true);
     try {
-      if (verificationPending) {
+      if (recoveryStep === 'request') {
+        await apiClient.requestPasswordReset(email.trim()); setRecoveryStep('reset');
+        setNotice(bn ? 'অ্যাকাউন্ট থাকলে ইমেইলে রিকভারি কোড পাঠানো হয়েছে।' : 'If an account exists, a recovery code has been sent.');
+      } else if (recoveryStep === 'reset') {
+        const result = await apiClient.resetPassword(email.trim(), recoveryCode.trim(), newPassword);
+        setRecoveryStep(null); setPassword(''); setNotice(result.message);
+      } else if (verificationPending) {
         const user = await apiClient.verifyEmail(email.trim(), verificationCode.trim());
         onAuthenticated(user);
         onClose();
@@ -184,17 +194,17 @@ export function AuthModal({
 
             <div className="mb-7">
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
-                {verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
+                {recoveryStep ? (bn ? 'পাসওয়ার্ড রিকভারি' : 'PASSWORD RECOVERY') : verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
               </p>
               <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-slate-900">
-                {verificationPending
+                {recoveryStep ? (bn ? 'পাসওয়ার্ড পুনরুদ্ধার করুন' : 'Recover your password') : verificationPending
                   ? (bn ? 'ইমেইল যাচাই করুন' : 'Verify your email')
                   : mode === 'login'
                     ? (bn ? 'আবার ফিরে আসায় স্বাগতম!' : 'Welcome back!')
                     : (bn ? 'আপনার অ্যাকাউন্ট তৈরি করুন' : 'Create your account')}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                {verificationPending
+                {recoveryStep ? (bn ? 'ইমেইলে পাঠানো কোড ও নতুন পাসওয়ার্ড লিখুন।' : 'Enter your recovery code and choose a new password.') : verificationPending
                   ? (bn ? 'আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।' : 'Enter the 6-digit code we sent to your email address.')
                   : mode === 'login'
                     ? (bn ? 'আপনার শেখা চালিয়ে যেতে অ্যাকাউন্টে প্রবেশ করুন।' : 'Sign in to continue your learning journey.')
@@ -224,7 +234,7 @@ export function AuthModal({
                 </div>
               )}
 
-              {!verificationPending && (
+              {(!verificationPending || recoveryStep) && (
                 <div>
                   <label className={labelClass}>{bn ? 'ইমেইল ঠিকানা' : 'Email address'}</label>
                   <div className="relative">
@@ -253,7 +263,7 @@ export function AuthModal({
                 </div>
               )}
 
-              {!verificationPending && (
+              {!verificationPending && !recoveryStep && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <label className={labelClass + ' mb-0'}>{bn ? 'পাসওয়ার্ড' : 'Password'}</label>
@@ -265,6 +275,8 @@ export function AuthModal({
                   </div>
                 </div>
               )}
+
+              {recoveryStep && recoveryStep === 'reset' && <div className="space-y-3"><label className={labelClass}>{bn ? '৬ সংখ্যার রিকভারি কোড' : '6-digit recovery code'}</label><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className={inputClass} /><label className={labelClass}>{bn ? 'নতুন পাসওয়ার্ড' : 'New password'}</label><input required type="password" minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClass} /></div>}
 
               {verificationPending && (
                 <div className="space-y-4">
@@ -282,9 +294,10 @@ export function AuthModal({
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
               <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#079653] px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-[#067d46] hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
-                {verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
+                {recoveryStep || verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
                 {busy
                   ? (bn ? 'অপেক্ষা করুন...' : 'Please wait...')
+                  : recoveryStep ? (recoveryStep === 'request' ? (bn ? 'রিকভারি কোড পাঠান' : 'Send recovery code') : (bn ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Reset password'))
                   : verificationPending
                     ? (bn ? 'ইমেইল যাচাই সম্পন্ন করুন' : 'Verify email & continue')
                     : mode === 'login'
@@ -293,6 +306,8 @@ export function AuthModal({
               </button>
             </form>
 
+            {!verificationPending && !recoveryStep && mode === 'login' && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
+            {recoveryStep && <button type="button" onClick={() => { setRecoveryStep(null); setError(null); setNotice(null); }} className="mt-3 w-full text-center text-sm font-bold text-slate-500">{bn ? 'লগইনে ফিরে যান' : 'Back to sign in'}</button>}
             <div className="mt-7 flex items-center justify-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
