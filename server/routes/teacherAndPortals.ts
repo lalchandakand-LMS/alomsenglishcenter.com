@@ -772,17 +772,27 @@ portalsRouter.put(
           : 'A class title and valid http(s) meeting link are required.' });
         return;
       }
+      let nextInstructorId = String(current.instructor_id || '');
+      let nextInstructorName = String(current.instructor_name || '');
+      if (req.user!.role === 'admin' && body.instructorId) {
+        const selectedTeacher = await db.get<{ uid: string; display_name: string }>(
+          "SELECT uid, display_name FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+          [body.instructorId]
+        );
+        if (!selectedTeacher) {
+          res.status(400).json({ error: 'Select an active teacher account for this live class.' });
+          return;
+        }
+        nextInstructorId = selectedTeacher.uid;
+        nextInstructorName = selectedTeacher.display_name;
+      }
       const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
       await db.run(
         'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
         [
           title,
-          req.user!.role === 'admin' && body.instructorId
-            ? (await db.get<{ display_name: string }>("SELECT display_name FROM users WHERE uid = ? AND role = 'teacher' AND active = 1", [body.instructorId]))?.display_name || String(current.instructor_name || '')
-            : (body.instructorName ?? String(current.instructor_name || '')).trim(),
-          req.user!.role === 'admin' && body.instructorId
-            ? body.instructorId
-            : String(current.instructor_id || ''),
+          req.user!.role === 'admin' ? nextInstructorName : (body.instructorName ?? nextInstructorName).trim(),
+          nextInstructorId,
           (body.track ?? String(current.track || '')).trim(),
           (body.branchName ?? String(current.branch_name || '')).trim(),
           (body.scheduledAtLabel ?? String(current.scheduled_at_label || '')).trim(),
