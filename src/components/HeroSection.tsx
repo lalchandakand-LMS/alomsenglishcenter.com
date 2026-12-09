@@ -105,15 +105,20 @@ export function HeroSection({
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
   const slideTransitionDuration = Math.min(1.6, Math.max(0.55, (carouselCfg.transitionDurationMs ?? 900) / 1000));
 
-  const headline =
+  const normalizeHeroText = (value: string) =>
+    value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n?/g, '\n');
+
+  const headline = normalizeHeroText(
     lang === 'bn'
       ? settings.heroHeadlineBn?.trim() || t.defaultHeadline
-      : settings.heroHeadline?.trim() || t.defaultHeadline;
+      : settings.heroHeadline?.trim() || t.defaultHeadline
+  );
 
-  const subheadline =
+  const subheadline = normalizeHeroText(
     lang === 'bn'
       ? settings.heroSubheadlineBn?.trim() || t.defaultSubheadline
-      : settings.heroSubheadline?.trim() || t.defaultSubheadline;
+      : settings.heroSubheadline?.trim() || t.defaultSubheadline
+  );
 
   const exploreCta =
     lang === 'bn'
@@ -193,6 +198,7 @@ export function HeroSection({
             const renderLetterRise = (copy: string, active: boolean, className: string, gradient: string, glow: boolean) => {
               const textStyle = {
                 display: 'inline',
+                whiteSpace: 'pre-line' as const,
                 backgroundImage: gradient,
                 backgroundClip: 'text',
                 WebkitBackgroundClip: 'text',
@@ -208,7 +214,9 @@ export function HeroSection({
               return (
                 <span className={className} style={textStyle}>
                   <span className="sr-only">{copy}</span>
-                  {Array.from(copy).map((character, index) => (
+                  {Array.from(copy).map((character, index) => character === '\n' ? (
+                    <br key={`line-${index}`} />
+                  ) : (
                     <motion.span
                       key={`${index}-${character}`}
                       aria-hidden="true"
