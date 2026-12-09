@@ -807,8 +807,8 @@ export default function App() {
           <View style={styles.welcomeCard}>
             <View style={styles.heroCopy}>
               <Text style={styles.welcomeEyebrow}>WELCOME TO AEC</Text>
-              <Text style={styles.welcomeTitle}>{homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!'}</Text>
-              <Text style={styles.welcomeBody}>{homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।'}</Text>
+              <Text style={styles.welcomeTitle}>{formatDisplayText(homeSettings?.heroHeadlineBn || 'ইংরেজি শেখা হোক আনন্দে!')}</Text>
+              <Text style={styles.welcomeBody}>{formatDisplayText(homeSettings?.heroSubheadlineBn || 'IELTS, Spoken English ও Grammar শেখার সম্পূর্ণ প্রস্তুতি এক জায়গায়।')}</Text>
             </View>
             {!!homeSettings?.heroSliders?.filter((slide) => slide.active && (slide.mobileImageUrl || slide.imageUrl)).length ? (
               <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={styles.heroCarousel}>
@@ -824,7 +824,7 @@ export default function App() {
             {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? (
               <View style={styles.teacherFeature}>
                 <Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.teacherImage} resizeMode="cover" />
-                <View style={styles.teacherCopy}><Text style={styles.teacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.teacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View>
+                <View style={styles.teacherCopy}><Text style={styles.teacherName}>{formatDisplayText(homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক')}</Text><Text style={styles.teacherTitle}>{formatDisplayText(homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী')}</Text></View>
               </View>
             ) : null}
             <View style={styles.heroBottom}><Text style={styles.heroBottomText}>Learn • Practice • Excel</Text><Text style={styles.heroBadge}>AEC</Text></View>
@@ -837,10 +837,10 @@ export default function App() {
               { label: 'সার্টিফিকেট', icon: '★', count: 0 },
             ].map((item) => <View key={item.label} style={styles.quickCard}><Text style={styles.quickIcon}>{item.icon}</Text><Text style={styles.quickLabel}>{item.label}</Text><Text style={styles.quickCount}>{item.count ? item.count + ' টি' : 'দেখুন'}</Text></View>)}
           </View>
-          {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>বিশেষ ঘোষণা</Text><Text style={styles.announcementText}>{formatDisplayText(homeSettings.announcementTextBn)}</Text><Text style={styles.announcementCta}>{homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন'}  →</Text></View>}
+          {homeSettings?.announcementActive && !!homeSettings.announcementTextBn && <View style={styles.announcementCard}><Text style={styles.announcementTitle}>{formatDisplayText('বিশেষ ঘোষণা')}</Text><Text style={styles.announcementText}>{formatDisplayText(homeSettings.announcementTextBn)}</Text><Text style={styles.announcementCta}>{formatDisplayText(homeSettings.announcementCtaBn || 'বিস্তারিত দেখুন')}  →</Text></View>}
           {homeSettings?.admissionBanner?.headlineBn ? <View style={styles.admissionCard}>
             {homeSettings.admissionBanner.imageUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.admissionBanner.imageUrl) }} style={styles.admissionImage} resizeMode="cover" /> : null}
-            <Text style={styles.admissionBadge}>{homeSettings.admissionBanner.badgeBn || 'ভর্তি চলছে'}</Text>
+            <Text style={styles.admissionBadge}>{formatDisplayText(homeSettings.admissionBanner.badgeBn || 'ভর্তি চলছে')}</Text>
             <Text style={styles.admissionTitle}>{formatDisplayText(homeSettings.admissionBanner.headlineBn)}</Text>
             {!!homeSettings.admissionBanner.subBn && <Text style={styles.admissionText}>{formatDisplayText(homeSettings.admissionBanner.subBn)}</Text>}
             {!!homeSettings.admissionBanner.ctaBn && <Text style={styles.admissionCta}>{formatDisplayText(homeSettings.admissionBanner.ctaBn)}  →</Text>}
