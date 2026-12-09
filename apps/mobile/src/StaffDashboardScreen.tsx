@@ -34,7 +34,7 @@ import { NativeAdminAppsSettingsScreen } from './NativeAdminAppsSettingsScreen';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string; primaryColor?: string; accentColor?: string };
 
-export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = primaryColor, accentColor = accentColor }: Props) {
+export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [showAppsSettings, setShowAppsSettings] = useState(false);
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
