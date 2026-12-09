@@ -140,6 +140,17 @@ export const sessionStore = {
   clear: () => SecureStore.deleteItemAsync(TOKEN_KEY),
 };
 
+export async function requestPasswordReset(email: string) {
+  return request<{ sent: boolean; message: string }>('/auth/forgot-password', {
+    method: 'POST', body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+export async function resetPassword(email: string, code: string, password: string) {
+  return request<{ reset: boolean; message: string }>('/auth/reset-password', {
+    method: 'POST', body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim(), password }),
+  });
+}
+
 export async function signIn(email: string, password: string) {
   const result = await request<{ token: string; user: ApiUser }>('/auth/login', {
     method: 'POST',
