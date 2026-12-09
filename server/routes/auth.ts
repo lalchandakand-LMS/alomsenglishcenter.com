@@ -178,24 +178,22 @@ authRouter.post('/verify-email', async (req, res) => {
       return;
     }
 
-    // Atomically consume the correct code before activating the account. Two
-    // concurrent requests may both read the digest, but only one conditional
-    // DELETE can succeed. SQLite and MySQL both report affected rows here.
-    const consumed = await db.run(
-      'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < ?',
-      [record.id, String(userRow.uid), submittedHash, Date.now(), verificationSettings.maxAttempts]
-    );
-    if (consumed.changes !== 1) {
-      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
-      return;
-    }
+    // Consume the OTP and activate the account in one transaction. If the
+    // account update or activity log fails, the OTP deletion is rolled back.
+    // The conditional DELETE also guarantees only one concurrent request wins.
+    const activation = await db.transaction(async (tx) => {
+      const consumed = await tx.run(
+        'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < ?',
+        [record.id, String(userRow.uid), submittedHash, Date.now(), verificationSettings.maxAttempts]
+      );
+      if (consumed.changes !== 1) return 'invalid' as const;
 
-    const activated = await db.transaction(async (tx) => {
       const updated = await tx.run(
         'UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0',
         [String(userRow.uid)]
       );
-      if (updated.changes !== 1) return false;
+      if (updated.changes !== 1) throw new Error('EMAIL_ALREADY_VERIFIED');
+
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [
@@ -207,9 +205,16 @@ authRouter.post('/verify-email', async (req, res) => {
           new Date().toISOString(),
         ]
       );
-      return true;
+      return 'activated' as const;
+    }).catch((error: unknown) => {
+      if (error instanceof Error && error.message === 'EMAIL_ALREADY_VERIFIED') return 'already-verified' as const;
+      throw error;
     });
-    if (!activated) {
+    if (activation === 'invalid') {
+      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
+      return;
+    }
+    if (activation === 'already-verified') {
       res.status(409).json({ error: 'This email is already verified. Please sign in.' });
       return;
     }
