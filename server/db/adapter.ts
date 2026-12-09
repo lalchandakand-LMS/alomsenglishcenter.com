@@ -263,6 +263,7 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       '017_auth_rate_limits.sql',
       '019_live_classroom_signaling.sql',
       '020_live_classroom_student_lock.sql',
+      '021_password_reset_codes.sql',
     ]);
 
     // Existing pre-ledger installations are baselined only when the complete known
