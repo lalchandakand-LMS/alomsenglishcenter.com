@@ -879,7 +879,7 @@ export default function App() {
 }
 
 function formatDisplayText(value?: string | null) {
-  return typeof value === 'string' ? value.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n') : '';
+  return typeof value === 'string' ? value.replace(/\\+r\\+n/g, '\n').replace(/\\+n/g, '\n').replace(/\r\n?/g, '\n') : '';
 }
 
 function resolveImageUrl(path?: string) {
