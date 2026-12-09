@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
-import { API_BASE_URL, NativeAdminOverview, saveNativeAdminCarousel } from './api';
+import * as ImagePicker from 'expo-image-picker';
+import { API_BASE_URL, NativeAdminOverview, saveNativeAdminCarousel, uploadNativeAdminMedia } from './api';
 
 type HeroSlideElement = { id: string; type: 'heading' | 'text' | 'image' | 'button' | 'shape'; textBn?: string; textEn?: string; imageUrl?: string; linkUrl?: string; x: number; y: number; width: number; height: number; fontSize: number; color: string; backgroundColor: string; visible: boolean; locked: boolean };
 type HeroSlide = {
@@ -18,12 +19,32 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
   const [slides, setSlides] = useState<HeroSlide[]>(settings.heroSliders || []);
   const [config, setConfig] = useState<CarouselConfig>(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   useEffect(() => {
     setSlides(settings.heroSliders || []);
     setConfig(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
   }, [overview.settings]);
 
   const patchSlide = (index: number, patch: Partial<HeroSlide>) => setSlides((current) => current.map((slide, i) => i === index ? { ...slide, ...patch } : slide));
+  const uploadSlideImage = async (apply: (url: string) => void) => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) { onError('ছবি আপলোড করতে Gallery permission দিতে হবে।'); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.85, base64: true });
+      if (result.canceled || !result.assets[0]) return;
+      const selected = result.assets[0];
+      if (!selected.base64) { onError('নির্বাচিত ছবির data পড়া যায়নি। আবার চেষ্টা করুন।'); return; }
+      const mime = (selected.mimeType || 'image/jpeg').toLowerCase();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) { onError('শুধু PNG, JPG অথবা WebP ছবি আপলোড করা যাবে।'); return; }
+      const estimatedBytes = Math.floor(selected.base64.length * 3 / 4);
+      if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
+      setUploadingImage(true);
+      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, selected.fileName || 'aec-slider-image', 'hero-sliders');
+      apply(uploaded.url);
+      Alert.alert('ছবি আপলোড হয়েছে', 'ছবিটি বিদ্যমান Website Media Library-তে যুক্ত হয়েছে এবং Slider field-এ বসানো হয়েছে।');
+    } catch (error) { onError(error instanceof Error ? error.message : 'Slider image আপলোড করা যায়নি।'); }
+    finally { setUploadingImage(false); }
+  };
   const addSlide = () => setSlides((current) => [...current, {
     id: 'mobile-slide-' + Date.now(), badgeBn: 'নতুন কোর্স', badgeEn: 'NEW COURSE',
     titleBn: 'নতুন স্লাইডের শিরোনাম', titleEn: 'New slide headline',
@@ -110,6 +131,10 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
           ] as const).map(([key, placeholder]) => (
             <TextInput key={key} value={String(slide[key] || '')} onChangeText={(value) => patchSlide(index, { [key]: value })} autoCapitalize="none" placeholder={placeholder} placeholderTextColor="#8792a5" style={input} />
           ))}
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable disabled={uploadingImage} onPress={() => void uploadSlideImage((url) => patchSlide(index, { imageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>{uploadingImage ? 'Uploading…' : 'Gallery → Desktop Image'}</Text></Pressable>
+            <Pressable disabled={uploadingImage} onPress={() => void uploadSlideImage((url) => patchSlide(index, { mobileImageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>Gallery → Mobile Image</Text></Pressable>
+          </View>
           <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '900' }}>Slide Layer Builder</Text>
           <View style={{ height: 176, borderRadius: 9, overflow: 'hidden', backgroundColor: '#0b1728', borderWidth: 1, borderColor: '#304861' }}>
             {!!slide.imageUrl && <Image source={{ uri: slide.imageUrl.startsWith('/') ? API_BASE_URL + slide.imageUrl : slide.imageUrl }} resizeMode={config.imageFit === 'cover' ? 'cover' : 'contain'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />}
@@ -145,6 +170,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
             <TextInput editable={!layer.locked} value={layer.textEn || ''} onChangeText={(value) => patchLayer(index, layer.id, { textEn: value })} placeholder="Layer text (English)" placeholderTextColor="#8792a5" style={[input, { opacity: layer.locked ? 0.5 : 1 }]} />
             <TextInput editable={!layer.locked} value={layer.textBn || ''} onChangeText={(value) => patchLayer(index, layer.id, { textBn: value })} placeholder="Layer text (Bangla)" placeholderTextColor="#8792a5" style={[input, { opacity: layer.locked ? 0.5 : 1 }]} />
             {layer.type === 'image' && <TextInput editable={!layer.locked} value={layer.imageUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { imageUrl: value })} autoCapitalize="none" placeholder="Layer image URL" placeholderTextColor="#8792a5" style={input} />}
+             {layer.type === 'image' && <Pressable disabled={uploadingImage || layer.locked} onPress={() => void uploadSlideImage((url) => patchLayer(index, layer.id, { imageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage || layer.locked ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>Gallery → Layer Image</Text></Pressable>}
             {layer.type === 'button' && <TextInput editable={!layer.locked} value={layer.linkUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { linkUrl: value })} autoCapitalize="none" placeholder="Button destination URL" placeholderTextColor="#8792a5" style={input} />}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{(['x', 'y', 'width', 'height', 'fontSize'] as const).map((key) => <View key={key} style={{ width: '31%', gap: 3 }}><Text style={{ color: '#91a5bd', fontSize: 8 }}>{key.toUpperCase()}</Text><TextInput editable={!layer.locked} value={String(layer[key])} onChangeText={(value) => patchLayer(index, layer.id, { [key]: Number(value) || 0 })} keyboardType="decimal-pad" style={input} /></View>)}</View>
             <TextInput editable={!layer.locked} value={layer.color} onChangeText={(value) => patchLayer(index, layer.id, { color: value })} placeholder="Text color #RRGGBB" placeholderTextColor="#8792a5" style={input} />
