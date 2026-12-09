@@ -660,6 +660,39 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     ]);
   }
 
+  // Attendance corrections require Admin PIN and create an auditable activity entry.
+  const correctionId = 'admin-attendance-correction-regression';
+  const correctionDate = new Date().toISOString().slice(0, 10);
+  await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
+  await db.run(
+    'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [correctionId, studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', correctionDate, 'online', 'late', 'test-fixture', new Date().toISOString()]
+  );
+  try {
+    const correctionWithoutPin = await apiJson('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+    });
+    assert.equal(correctionWithoutPin.status, 403);
+    const invalidCorrection = await apiJson('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: 'not-a-date', mode: 'online', status: 'present' },
+    });
+    assert.equal(invalidCorrection.status, 400);
+    const corrected = await apiJson<{ id: string; status: string }>('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+    });
+    assert.equal(corrected.status, 200);
+    assert.equal(corrected.data.status, 'present');
+    const correctionLog = await db.get<{ action_type: string; summary: string }>(
+      "SELECT action_type, summary FROM activity_logs WHERE action_type = 'attendance_record_corrected' ORDER BY created_at DESC LIMIT 1"
+    );
+    assert.equal(correctionLog?.action_type, 'attendance_record_corrected');
+    assert.match(correctionLog?.summary || '', new RegExp(correctionId));
+  } finally {
+    await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
+  }
+
   // Admin verifies pending student payment
   const approveRes = await apiJson<{ id: string; status: string }>(
     `/api/admin/payments/${createdPaymentId}/verify`,
