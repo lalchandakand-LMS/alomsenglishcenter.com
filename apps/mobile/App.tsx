@@ -28,6 +28,7 @@ import {
   getCatalog,
   getCourseLessons,
   getCurrentUser,
+  updateStudentProfile,
   Lesson,
   sessionStore,
   signIn,
@@ -89,6 +90,11 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [profilePhoneDraft, setProfilePhoneDraft] = useState('');
+  const [profileAvatarDraft, setProfileAvatarDraft] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify'>('login');
   const [password, setPassword] = useState('');
@@ -221,7 +227,7 @@ export default function App() {
       setError('নাম, ইমেইল এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড লিখুন।'); return;
     }
     setBusy(true); setError('');
-    try { await registerStudent(fullName, email, password, phone); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
+    try { await registerStudent(fullName, email, password, ''); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
     catch (err) { setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন করা যায়নি।'); }
     finally { setBusy(false); }
   };
@@ -540,7 +546,7 @@ export default function App() {
             <View style={styles.form}>
               {authMode === 'register' && <>
                 <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} style={styles.input} />
-                <Text style={styles.label}>মোবাইল (ঐচ্ছিক)</Text><TextInput keyboardType="phone-pad" placeholder="মোবাইল নম্বর" placeholderTextColor="#64748b" value={phone} onChangeText={setPhone} style={styles.input} />
+                <Text style={styles.helper}>এখন শুধু প্রয়োজনীয় তথ্য দিন। মোবাইল নম্বর ও প্রোফাইলের বাকি তথ্য পরে যোগ করতে পারবেন।</Text>
               </>}
               {authMode !== 'verify' && <>
                 <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#64748b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
@@ -733,6 +739,41 @@ export default function App() {
             <Text style={styles.profileName}>{user.displayName || 'শিক্ষার্থী'}</Text>
             <Text style={styles.profileRole}>AEC Student Account</Text>
           </View>
+          {(() => {
+            const completed = [Boolean(user.displayName?.trim()), Boolean(user.email?.trim()), Boolean(typeof user.phone === 'string' && user.phone.trim()), Boolean(typeof user.avatarUrl === 'string' && user.avatarUrl.trim())].filter(Boolean).length;
+            const percent = Math.round(completed / 4 * 100);
+            return <View style={{ backgroundColor: '#fff7ed', borderColor: '#fed7aa', borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 16, gap: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: '#7c2d12', fontSize: 15, fontWeight: '900' }}>আপনার প্রোফাইল</Text>
+                <Text style={{ color: '#c45a12', fontSize: 12, fontWeight: '900' }}>{percent}% সম্পন্ন</Text>
+              </View>
+              <View style={{ height: 7, borderRadius: 8, backgroundColor: '#ffedd5', overflow: 'hidden' }}><View style={{ height: 7, width: percent + '%', backgroundColor: '#ff7900', borderRadius: 8 }} /></View>
+              <Text style={{ color: '#7c2d12', fontSize: 11 }}>নাম ও ইমেইল তৈরি আছে। মোবাইল ও প্রোফাইল ছবি পরে যোগ করতে পারবেন।</Text>
+              <Pressable onPress={() => { setProfileNameDraft(user.displayName || ''); setProfilePhoneDraft(typeof user.phone === 'string' ? user.phone : ''); setProfileAvatarDraft(typeof user.avatarUrl === 'string' ? user.avatarUrl : ''); setProfileEditing((value) => !value); }} style={{ alignSelf: 'flex-start', backgroundColor: '#ff7900', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 9 }}>
+                <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>{profileEditing ? 'এডিট বন্ধ করুন' : 'প্রোফাইল সম্পূর্ণ করুন / Edit'}</Text>
+              </Pressable>
+              {profileEditing && <View style={{ gap: 7, marginTop: 4 }}>
+                <Text style={styles.profileLabel}>আপনার নাম</Text>
+                <TextInput value={profileNameDraft} onChangeText={setProfileNameDraft} placeholder="পূর্ণ নাম" placeholderTextColor="#94a3b8" style={styles.input} maxLength={100} />
+                <Text style={styles.profileLabel}>মোবাইল নম্বর (ঐচ্ছিক)</Text>
+                <TextInput value={profilePhoneDraft} onChangeText={setProfilePhoneDraft} placeholder="01XXXXXXXXX" placeholderTextColor="#94a3b8" keyboardType="phone-pad" style={styles.input} maxLength={24} />
+                <Text style={styles.profileLabel}>প্রোফাইল ছবির URL (ঐচ্ছিক)</Text>
+                <TextInput value={profileAvatarDraft} onChangeText={setProfileAvatarDraft} placeholder="https://..." placeholderTextColor="#94a3b8" autoCapitalize="none" keyboardType="url" style={styles.input} />
+                <Text style={{ color: '#64748b', fontSize: 10 }}>মোবাইল নম্বর যোগ করলেই সেটি যাচাইকৃত হবে না। ভবিষ্যতে OTP যাচাই চালু হলে আলাদাভাবে যাচাই করা যাবে।</Text>
+                <Pressable disabled={profileSaving} onPress={async () => {
+                  if (profileNameDraft.trim().length < 2) { setError('নাম কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
+                  setProfileSaving(true); setError('');
+                  try {
+                    const updated = await updateStudentProfile(token!, { displayName: profileNameDraft.trim(), phone: profilePhoneDraft.trim(), avatarUrl: profileAvatarDraft.trim() });
+                    setUser(updated); setProfileEditing(false);
+                  } catch (profileError) { setError(profileError instanceof Error ? profileError.message : 'প্রোফাইল সংরক্ষণ করা যায়নি।'); }
+                  finally { setProfileSaving(false); }
+                }} style={{ backgroundColor: '#c45a12', borderRadius: 10, padding: 12, alignItems: 'center', opacity: profileSaving ? 0.6 : 1 }}>
+                  <Text style={{ color: '#ffffff', fontWeight: '900' }}>{profileSaving ? 'সংরক্ষণ হচ্ছে…' : 'প্রোফাইল সংরক্ষণ করুন'}</Text>
+                </Pressable>
+              </View>}
+            </View>;
+          })()}
           <Text style={styles.sectionTitle}>আমার Student ID Card</Text>
           {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
             <View key={card.enrollmentId} style={styles.studentIdCard}>
@@ -771,7 +812,7 @@ export default function App() {
             <View style={styles.profileDivider} />
             <Text style={styles.profileLabel}>অ্যাকাউন্টের ধরন</Text><Text style={styles.profileValue}>শিক্ষার্থী</Text>
           </View>
-          <Text style={styles.profileHint}>প্রোফাইলের তথ্য পরিবর্তনের জন্য ওয়েবসাইটের Student Portal ব্যবহার করুন।</Text>
+          <Text style={styles.profileHint}>অ্যাকাউন্ট তৈরির পরও যেকোনো সময় এখানে প্রোফাইলের তথ্য যোগ বা পরিবর্তন করতে পারবেন।</Text>
           <Pressable accessibilityRole="button" disabled={busy} onPress={() => void handleSignOut()} style={[styles.profileLogout, busy && styles.disabled]}><Text style={styles.profileLogoutText}>{busy ? 'অপেক্ষা করুন…' : 'লগআউট করুন'}</Text></Pressable>
         </ScrollView>
       ) : activeTab === 'live' ? (
