@@ -421,6 +421,11 @@ export type NativeAdminUser = {
   branchId: string;
   active: boolean;
   createdAt: string;
+  emailVerified?: boolean;
+  fraudRiskLevel?: 'low' | 'medium' | 'high';
+  fraudRiskReasons?: string[];
+  sharedIpAccountCount?: number;
+  sharedDeviceAccountCount?: number;
   teacherVerificationStatus?: string;
   teacherDocumentUrl?: string;
   teacherVerificationNote?: string;
