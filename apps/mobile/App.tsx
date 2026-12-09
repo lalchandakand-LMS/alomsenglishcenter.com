@@ -534,7 +534,7 @@ export default function App() {
               {homeSettings?.teachers?.find((teacher) => teacher.active && teacher.imageUrl) ? <View style={styles.loginTeacher}><Image source={{ uri: resolveImageUrl(homeSettings.teachers.find((teacher) => teacher.active && teacher.imageUrl)?.imageUrl as string) }} style={styles.loginTeacherImage} resizeMode="cover" /><View style={styles.loginTeacherCopy}><Text style={styles.loginTeacherName}>{homeSettings.teachers.find((teacher) => teacher.active)?.nameBn || homeSettings.teachers.find((teacher) => teacher.active)?.name || 'আপনার শিক্ষক'}</Text><Text style={styles.loginTeacherTitle}>{homeSettings.teachers.find((teacher) => teacher.active)?.titleBn || 'আপনার শেখার সঙ্গী'}</Text></View></View> : null}
             </View>
             <Text style={styles.eyebrow}>ALOM'S ENGLISH CENTER</Text>
-            <Text style={styles.title}>{authMode === 'verify' ? 'ইমেইল যাচাই করুন।' : authMode === 'register' ? 'নতুন অ্যাকাউন্ট খুলুন।' : <>শেখা শুরু হোক{'\n'}আজ থেকেই।</>}</Text>
+            {authMode === 'verify' ? <Text style={styles.title}>ইমেইল যাচাই করুন।</Text> : authMode === 'register' ? <Text style={styles.title}>নতুন অ্যাকাউন্ট খুলুন।</Text> : <View style={{ marginTop: 12 }}><Text style={[styles.title, { marginTop: 0 }]}>শেখা শুরু হোক</Text><Text style={[styles.title, { marginTop: 0 }]}>আজ থেকেই।</Text></View>}
             <Text style={styles.subtitle}>{authMode === 'verify' ? email + ' ঠিকানায় পাঠানো কোডটি দিন।' : 'আপনার AEC অ্যাকাউন্ট দিয়ে প্রবেশ করুন অথবা নতুন শিক্ষার্থী অ্যাকাউন্ট খুলুন।'}</Text>
             <View style={styles.form}>
               {authMode === 'register' && <>
