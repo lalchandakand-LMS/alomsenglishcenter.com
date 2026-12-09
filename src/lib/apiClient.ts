@@ -599,6 +599,7 @@ export const apiClient = {
   updateLiveClass: (id: string, payload: {
     title: string;
     instructorName?: string;
+    instructorId?: string;
     track?: string;
     branchName?: string;
     scheduledAtLabel?: string;
