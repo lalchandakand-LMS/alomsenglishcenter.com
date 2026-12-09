@@ -1119,6 +1119,29 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(createdLiveClass.status, 201);
   assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
 
+  const adminAssignedClass = await apiJson<{ liveClass: { id: string; instructorId: string; instructorName: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      title: 'Admin assigned teacher live class',
+      instructorId: login.data.user.uid,
+      meetingLink: 'https://meet.example/admin-assigned-teacher',
+      classMode: 'external',
+    },
+  });
+  assert.equal(adminAssignedClass.status, 201);
+  assert.equal(adminAssignedClass.data.liveClass.instructorId, login.data.user.uid);
+  assert.equal(adminAssignedClass.data.liveClass.instructorName, login.data.user.displayName);
+  const teacherSeesAdminAssignedClass = await apiJson<{ liveClasses: Array<{ id: string }> }>('/api/teacher/overview', {
+    token: login.data.token,
+  });
+  assert.ok(teacherSeesAdminAssignedClass.data.liveClasses.some((item) => item.id === adminAssignedClass.data.liveClass.id));
+  const deleteAdminAssignedClass = await apiJson('/api/teacher/live-classes/' + adminAssignedClass.data.liveClass.id, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(deleteAdminAssignedClass.status, 200);
+
   const updatedLiveClass = await apiJson<{ liveClass: { title: string; scheduledIso: string; durationMinutes: number } }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
     method: 'PUT',
     token: login.data.token,
