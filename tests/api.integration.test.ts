@@ -604,6 +604,46 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
+  // Low-stock threshold changes are Admin-PIN protected, range-validated and audited.
+  const inventoryCourseId = 'ielts-band-8-mastery';
+  const inventoryCourseBefore = await db.get<{ category: string; low_stock_threshold: number }>(
+    'SELECT category, low_stock_threshold FROM courses WHERE id = ?',
+    [inventoryCourseId]
+  );
+  assert.ok(inventoryCourseBefore, 'seed course must exist for the inventory API regression test');
+  await db.run("UPDATE courses SET category = 'Book Store' WHERE id = ?", [inventoryCourseId]);
+  try {
+    const thresholdWithoutPin = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, body: { lowStockThreshold: 8 },
+    });
+    assert.equal(thresholdWithoutPin.status, 403);
+
+    const invalidThreshold = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: -1 },
+    });
+    assert.equal(invalidThreshold.status, 400);
+
+    const savedThreshold = await apiJson<{ courseId: string; lowStockThreshold: number }>(
+      '/api/admin/courses/' + inventoryCourseId + '/inventory',
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 8 } }
+    );
+    assert.equal(savedThreshold.status, 200);
+    assert.equal(savedThreshold.data.lowStockThreshold, 8);
+    const storedThreshold = await db.get<{ low_stock_threshold: number }>(
+      'SELECT low_stock_threshold FROM courses WHERE id = ?', [inventoryCourseId]
+    );
+    assert.equal(Number(storedThreshold?.low_stock_threshold), 8);
+    const thresholdLog = await db.get<{ action_type: string; summary: string }>(
+      "SELECT action_type, summary FROM activity_logs WHERE action_type = 'store_low_stock_threshold_updated' ORDER BY created_at DESC LIMIT 1"
+    );
+    assert.equal(thresholdLog?.action_type, 'store_low_stock_threshold_updated');
+    assert.match(thresholdLog?.summary || '', /low-stock threshold set to 8/);
+  } finally {
+    await db.run('UPDATE courses SET category = ?, low_stock_threshold = ? WHERE id = ?', [
+      inventoryCourseBefore.category, inventoryCourseBefore.low_stock_threshold, inventoryCourseId,
+    ]);
+  }
+
   // Admin verifies pending student payment
   const approveRes = await apiJson<{ id: string; status: string }>(
     `/api/admin/payments/${createdPaymentId}/verify`,
