@@ -148,33 +148,33 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()]
     );
     const ipCounts = new Map<string, number>();
-    const deviceCounts = new Map<string, number>();
+    const clientSignatureCounts = new Map<string, number>();
     const parsedSignals = registrationSignals.map((signal) => {
-      try { return { email: String(signal.actor_email || '').toLowerCase(), ...(JSON.parse(signal.summary) as { ipFingerprint?: string; deviceFingerprint?: string }) }; }
-      catch { return { email: String(signal.actor_email || '').toLowerCase(), ipFingerprint: '', deviceFingerprint: '' }; }
+      try { return { email: String(signal.actor_email || '').toLowerCase(), ...(JSON.parse(signal.summary) as { ipFingerprint?: string; clientSignature?: string }) }; }
+      catch { return { email: String(signal.actor_email || '').toLowerCase(), ipFingerprint: '', clientSignature: '' }; }
     });
     for (const signal of parsedSignals) {
       if (signal.ipFingerprint) ipCounts.set(signal.ipFingerprint, (ipCounts.get(signal.ipFingerprint) || 0) + 1);
-      if (signal.deviceFingerprint) deviceCounts.set(signal.deviceFingerprint, (deviceCounts.get(signal.deviceFingerprint) || 0) + 1);
+      if (signal.clientSignature) clientSignatureCounts.set(signal.clientSignature, (clientSignatureCounts.get(signal.clientSignature) || 0) + 1);
     }
     const signalsByEmail = new Map(parsedSignals.map((signal) => [signal.email, signal]));
     const users = userRows.map((row) => {
       const profile = mapDbUserToProfile(row);
       const signal = signalsByEmail.get(profile.email.toLowerCase());
       const sharedIpCount = signal?.ipFingerprint ? ipCounts.get(signal.ipFingerprint) || 0 : 0;
-      const sharedDeviceCount = signal?.deviceFingerprint ? deviceCounts.get(signal.deviceFingerprint) || 0 : 0;
+      const sharedClientCount = signal?.clientSignature ? clientSignatureCounts.get(signal.clientSignature) || 0 : 0;
       const riskReasons: string[] = [];
       if (sharedIpCount >= 4) riskReasons.push(`একই নেটওয়ার্ক থেকে ২৪ ঘণ্টায় ${sharedIpCount}টি অ্যাকাউন্ট`);
-      if (sharedDeviceCount >= 3) riskReasons.push(`একই ডিভাইস/ব্রাউজার fingerprint থেকে ২৪ ঘণ্টায় ${sharedDeviceCount}টি অ্যাকাউন্ট`);
-      const riskLevel = sharedIpCount >= 4 && sharedDeviceCount >= 3 ? 'high'
-        : sharedIpCount >= 4 || sharedDeviceCount >= 3 ? 'medium' : 'low';
+      if (sharedClientCount >= 3) riskReasons.push(`একই ডিভাইস/ব্রাউজার fingerprint থেকে ২৪ ঘণ্টায় ${sharedClientCount}টি অ্যাকাউন্ট`);
+      const riskLevel = sharedIpCount >= 4 && sharedClientCount >= 3 ? 'high'
+        : sharedIpCount >= 4 || sharedClientCount >= 3 ? 'medium' : 'low';
       return {
         ...profile,
         emailVerified: Number(row.email_verified ?? 0) === 1,
         fraudRiskLevel: riskLevel,
         fraudRiskReasons: riskReasons,
         sharedIpAccountCount: sharedIpCount,
-        sharedDeviceAccountCount: sharedDeviceCount,
+        sharedDeviceAccountCount: sharedClientCount,
       };
     });
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
