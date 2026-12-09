@@ -280,6 +280,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         categories: categories.map((category, index) => ({ ...category, order: index + 1 })),
         courseLevels: courseLevels.map((level, index) => ({ ...level, order: index + 1 })),
         campuses,
+        offlineHighlights,
         offlinePrograms: offlinePrograms.map((item, index) => ({ ...item, order: index + 1 })),
         studyResources,
         onlineFeatures,
@@ -494,8 +495,10 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <TextInput value={item.descBn || ''} onChangeText={(value) => setOfflineHighlights((current) => current.map((card) => card.id === item.id ? { ...card, descBn: value } : card))} multiline placeholder="বর্ণনা (বাংলা)" placeholderTextColor="#64748b" style={[field, { minHeight: 48, textAlignVertical: 'top' }]} />
         <TextInput value={item.descEn || ''} onChangeText={(value) => setOfflineHighlights((current) => current.map((card) => card.id === item.id ? { ...card, descEn: value } : card))} multiline placeholder="Description (English)" placeholderTextColor="#64748b" style={[field, { minHeight: 48, textAlignVertical: 'top' }]} />
         <TextInput value={item.imageUrl || ''} onChangeText={(value) => setOfflineHighlights((current) => current.map((card) => card.id === item.id ? { ...card, imageUrl: value } : card))} autoCapitalize="none" placeholder="Image URL (Media Library /uploads/... or HTTPS)" placeholderTextColor="#64748b" style={field} />
+        <Pressable onPress={() => setOfflineHighlights((current) => current.filter((card) => card.id !== item.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7, alignSelf: 'flex-start' }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete card</Text></Pressable>
       </View>)}
-      {offlineHighlights.length === 0 && <Text style={{ color: '#475569', fontSize: 9 }}>বর্তমানে কোনো Offline Learning card CMS-এ পাওয়া যায়নি। Website CMS-এ card যোগ/seed হলে এখানে সম্পাদনা করা যাবে।</Text>}
+      {offlineHighlights.length === 0 && <Text style={{ color: '#475569', fontSize: 9 }}>বর্তমানে কোনো Offline Learning card CMS-এ পাওয়া যায়নি।</Text>}
+      <Pressable onPress={() => setOfflineHighlights((current) => [...current, { id: 'mobile-offline-highlight-' + Date.now(), titleBn: 'নতুন কার্ড', titleEn: 'New Card', descBn: '', descEn: '', imageUrl: '' }])} style={{ backgroundColor: '#e66d0b', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>+ Add Offline Learning Card</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Classroom Programme Cards</Text>
       <Text style={{ color: '#475569', fontSize: 9, lineHeight: 14 }}>Website CMS-এর একই offlinePrograms ডেটা থেকে শাখা/ক্লাসরুম প্রোগ্রাম যোগ, সম্পাদনা, ছবি, Featured ও Active অবস্থা নিয়ন্ত্রণ করুন।</Text>
       {offlinePrograms.map((item) => <View key={item.id} style={{ backgroundColor: '#fff7ed', borderRadius: 9, padding: 9, gap: 6 }}>
