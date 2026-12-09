@@ -90,6 +90,24 @@ export class ApiRequestError extends Error {
   }
 }
 
+function normalizeEscapedNewlines<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeEscapedNewlines(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        normalizeEscapedNewlines(item),
+      ])
+    ) as T;
+  }
+  return value;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -108,7 +126,7 @@ async function request<T>(
     credentials: 'omit',
   });
 
-  const payload = (await response.json().catch(() => ({}))) as T & ApiErrorPayload;
+  const payload = normalizeEscapedNewlines((await response.json().catch(() => ({}))) as T & ApiErrorPayload);
   if (!response.ok) {
     const message = payload.error || payload.message || `Request failed (${response.status}).`;
     throw new ApiRequestError(message, response.status);
