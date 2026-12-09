@@ -43,6 +43,8 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState('10');
   const [couponExpiry, setCouponExpiry] = useState('');
+  const [couponActive, setCouponActive] = useState(true);
+  const [editingCouponCode, setEditingCouponCode] = useState('');
   const [savingCoupon, setSavingCoupon] = useState(false);
   const [managerId, setManagerId] = useState('');
   const [managerName, setManagerName] = useState('');
@@ -80,8 +82,8 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
     }
     setSavingCoupon(true);
     try {
-      await saveNativeAdminCoupon(token, adminPinToken, { code, discountPercent, expiresAt: couponExpiry.trim(), active: true });
-      setCouponCode(''); setCouponDiscount('10'); setCouponExpiry('');
+      await saveNativeAdminCoupon(token, adminPinToken, { code, discountPercent, expiresAt: couponExpiry.trim(), active: couponActive });
+      setCouponCode(''); setCouponDiscount('10'); setCouponExpiry(''); setCouponActive(true); setEditingCouponCode('');
       await onRefresh();
     } catch (error) { onError(error instanceof Error ? error.message : 'Coupon তৈরি করা যায়নি।'); }
     finally { setSavingCoupon(false); }
@@ -166,12 +168,16 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
         <TextInput value={couponExpiry} onChangeText={setCouponExpiry} placeholder="Expiry date (optional)" placeholderTextColor="#64748b" style={input} />
         <Pressable disabled={savingCoupon} onPress={() => void createCoupon()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{savingCoupon ? 'তৈরি হচ্ছে…' : 'Coupon তৈরি / আপডেট'}</Text></Pressable>
         {overview.coupons.map((coupon) => (
-          <View key={coupon.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ color: '#1f2937', fontWeight: '900', fontSize: 12 }}>{coupon.code} · {coupon.discountPercent}%</Text>
-              <Text style={muted}>{coupon.active ? 'Active' : 'Inactive'}{coupon.expiresAt ? ' · ' + coupon.expiresAt : ''}</Text>
+          <View key={coupon.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: '#1f2937', fontWeight: '900', fontSize: 12 }}>{coupon.code} · {coupon.discountPercent}%</Text>
+                <Text style={muted}>{coupon.active ? 'Active' : 'Inactive'}{coupon.expiresAt ? ' · ' + coupon.expiresAt : ''}</Text>
+              </View>
+              <Pressable onPress={() => { setEditingCouponCode(coupon.code); setCouponCode(coupon.code); setCouponDiscount(String(coupon.discountPercent)); setCouponExpiry(coupon.expiresAt || ''); setCouponActive(coupon.active); }} style={{ backgroundColor: '#ffead8', padding: 8, borderRadius: 8 }}><Text style={{ color: '#7c2d12', fontSize: 9, fontWeight: '900' }}>Edit</Text></Pressable>
+              <Pressable onPress={() => confirmDelete(coupon.code, async () => { await deleteNativeAdminCoupon(token, adminPinToken, coupon.id); if (editingCouponCode === coupon.code) { setEditingCouponCode(''); setCouponCode(''); } await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>Delete</Text></Pressable>
             </View>
-            <Pressable onPress={() => confirmDelete(coupon.code, async () => { await deleteNativeAdminCoupon(token, adminPinToken, coupon.id); await onRefresh(); })} style={{ backgroundColor: '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>Delete</Text></Pressable>
+            <Pressable onPress={() => void saveNativeAdminCoupon(token, adminPinToken, { code: coupon.code, discountPercent: coupon.discountPercent, expiresAt: coupon.expiresAt, active: !coupon.active }).then(onRefresh).catch((error) => onError(error instanceof Error ? error.message : 'Coupon status পরিবর্তন করা যায়নি।'))} style={{ backgroundColor: coupon.active ? '#fee2e2' : '#dcfce7', padding: 8, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>{coupon.active ? 'Deactivate Coupon' : 'Activate Coupon'}</Text></Pressable>
           </View>
         ))}
         {!overview.coupons.length && <Text style={muted}>কোনো Coupon নেই।</Text>}
