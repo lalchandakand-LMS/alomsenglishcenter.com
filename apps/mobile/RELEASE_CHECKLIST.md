@@ -5,6 +5,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 ## Implemented in the current PR
 
 - Student sign-in, registration, email verification, session restore and sign-out.
+- Native classroom now disables local microphone/camera tracks whenever the app is backgrounded or the device is locked, and restores only the tracks the user had enabled when returning to the foreground; cleanup removes the lifecycle listener. Physical-device lifecycle QA remains required.
 - Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
 - Lesson quiz API redacts answer keys and explanations from anonymous/enrolled learner responses; Admin/assigned Teacher retains authoring data. Regression test covers both learner states and staff access.
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
