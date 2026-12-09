@@ -8,8 +8,8 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Student course/lesson experience, server-graded lesson quizzes, checkout quote/submission and student ID card.
 - Lesson quiz API redacts answer keys and explanations from anonymous/enrolled learner responses; Admin/assigned Teacher retains authoring data. Regression test covers both learner states and staff access.
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
-- Native Admin Store Inventory low-stock threshold editing is Admin-PIN protected, validates the 0–100000 range, records an Admin activity-log entry, and has API integration coverage for authorization, invalid input, persistence and audit logging.
-- Native Admin Certificate Management uses the app's orange/cream palette with readable input, card and status contrast; edit, revoke and restore actions continue to use the existing Admin APIs.
+- Native Admin Store Inventory low-stock threshold editing is Admin-PIN protected, validates the 0–100000 range, records an Admin activity-log entry, and has API integration coverage for missing PIN, negative/over-maximum/fractional values, maximum-bound acceptance, persistence and audit logging.
+- Native Admin Certificate Management and Staff Studio classroom/attendance cards use the app's orange/cream palette with improved readable input, card, status and action contrast; certificate edit/revoke/restore and attendance correction continue to use existing Admin APIs.
 - Role routing for Student, Teacher and Admin accounts.
 - Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title/schedule/duration editing, activation/deactivation and class start/end.
 - Admin/Teacher web portal can also schedule and run AEC live classrooms.
@@ -53,7 +53,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Keep classes small (maximum six participants in the current UI). P2P upload bandwidth and CPU load increase on every participant.
 - Some NAT/firewall combinations will fail without TURN. This is a known limitation, not a guaranteed connectivity mode.
 - For reliable larger classes, deploy an institution-controlled TURN server and later an SFU/media server on a VPS or dedicated server. Keep the current AEC API/signaling contract so the app UI can remain unchanged.
-- Automatic attendance, moderation/recording, full native Admin CRUD parity and production load testing are not release-complete.
+- Automatic attendance is implemented server-side after five continuous minutes of authenticated heartbeats and has integration coverage for duplicate suppression and stale-heartbeat reset; physical-device validation remains outstanding. Moderation/recording, full native Admin parity for advanced web-only page-builder/layout workflows and production load testing are not release-complete.
 
 ## Google Play submission gate
 
