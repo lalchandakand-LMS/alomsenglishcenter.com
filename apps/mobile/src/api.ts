@@ -92,7 +92,7 @@ export class ApiRequestError extends Error {
 
 function normalizeEscapedNewlines<T>(value: T): T {
   if (typeof value === 'string') {
-    return value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n') as T;
+    return value.replace(/\\+r\\+n/g, '\n').replace(/\\+n/g, '\n') as T;
   }
   if (Array.isArray(value)) {
     return value.map((item) => normalizeEscapedNewlines(item)) as T;
