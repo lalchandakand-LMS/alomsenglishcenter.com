@@ -785,7 +785,6 @@ export function AdminWebsiteCmsTab({
         )}
 
       {cmsTab === 'homepage' && (
-      {cmsTab === 'homepage' && (
         <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-offline-highlights-editor">
           <div>
             <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
