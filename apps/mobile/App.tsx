@@ -260,7 +260,7 @@ export default function App() {
   };
 
   const handleResetPassword = async () => {
-    if (!/^\\d{6}$/.test(recoveryCode) || newPassword.length < 8) { setError('৬ সংখ্যার কোড ও কমপক্ষে ৮ অক্ষরের নতুন পাসওয়ার্ড লিখুন।'); return; }
+    if (!/^\d{6}$/.test(recoveryCode) || newPassword.length < 8) { setError('৬ সংখ্যার কোড ও কমপক্ষে ৮ অক্ষরের নতুন পাসওয়ার্ড লিখুন।'); return; }
     setBusy(true); setError('');
     try { const result = await resetPassword(email, recoveryCode, newPassword); setAuthMode('login'); setPassword(''); setRecoveryCode(''); setNewPassword(''); setError(result.message); }
     catch (err) { setError(err instanceof Error ? err.message : 'পাসওয়ার্ড পরিবর্তন করা যায়নি।'); }
