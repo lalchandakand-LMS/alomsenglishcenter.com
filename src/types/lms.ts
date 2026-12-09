@@ -897,6 +897,16 @@ export interface SiteSettings {
     requirePinAndOtp: boolean;
     adminContactEmail: string;
   };
+  /** Admin-controlled verification policy. SMS remains disabled until an approved delivery route is configured. */
+  verificationSettings?: {
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    smsRouteConfigured: boolean;
+    otpExpiryMinutes: number;
+    maxAttempts: number;
+    resendCooldownSeconds: number;
+    resendLimitPerWindow: number;
+  };
   homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'photoStoryCarousel' | 'footer', boolean>>;
   /** Keys explicitly changed in the Admin homepage visibility panel. */
   homeSectionVisibilityEdited?: string[];
