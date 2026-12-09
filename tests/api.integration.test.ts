@@ -276,6 +276,14 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(registered.status, 201);
   assert.equal(registered.data.verificationRequired, true);
   assert.equal(registered.data.token, undefined, 'pending registration must not receive a session');
+  const registrationSignal = await db.get<{ action_type: string; actor_email: string; summary: string }>(
+    "SELECT action_type, actor_email, summary FROM activity_logs WHERE actor_email = ? AND action_type = 'student_registration' ORDER BY created_at DESC LIMIT 1",
+    [email],
+  );
+  assert.equal(registrationSignal?.action_type, 'student_registration');
+  assert.equal(registrationSignal?.actor_email, email);
+  assert.equal(JSON.parse(String(registrationSignal?.summary || '{}')).ipFingerprint !== undefined, true);
+  assert.equal(JSON.parse(String(registrationSignal?.summary || '{}')).clientSignature !== undefined, true);
   const pendingLogin = await apiJsonRaw<{ verificationRequired?: boolean }>('/api/auth/login', {
     method: 'POST', body: { email, password: 'SecureOtpPass!2026' },
   });
