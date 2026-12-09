@@ -174,7 +174,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         fraudRiskLevel: riskLevel,
         fraudRiskReasons: riskReasons,
         sharedIpAccountCount: sharedIpCount,
-        sharedDeviceAccountCount: sharedClientCount,
+        sharedClientSignatureCount: sharedClientCount,
       };
     });
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
