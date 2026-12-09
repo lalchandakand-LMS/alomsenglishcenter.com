@@ -626,6 +626,7 @@ portalsRouter.post(
       const body = req.body as {
         title?: string;
         instructorName?: string;
+        instructorId?: string;
         track?: string;
         branchName?: string;
         scheduledAtLabel?: string;
@@ -685,6 +686,22 @@ portalsRouter.post(
         }
       }
 
+      let assignedInstructorId = req.user!.uid;
+      let assignedInstructorName = req.user!.displayName;
+      let assignedBranchId = req.user!.branchId || '';
+      if (req.user!.role === 'admin' && body.instructorId) {
+        const selectedTeacher = await getDb().get<{ uid: string; display_name: string; branch_id: string }>(
+          "SELECT uid, display_name, branch_id FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+          [body.instructorId]
+        );
+        if (!selectedTeacher) {
+          res.status(400).json({ error: 'Select an active teacher account for this live class.' });
+          return;
+        }
+        assignedInstructorId = selectedTeacher.uid;
+        assignedInstructorName = selectedTeacher.display_name;
+        assignedBranchId = selectedTeacher.branch_id || '';
+      }
       const id = `lc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
       await getDb().run(
@@ -692,10 +709,10 @@ portalsRouter.post(
         [
           id,
           body.title.trim(),
-          (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
-          req.user!.uid,
+          assignedInstructorName.trim(),
+          assignedInstructorId,
           (body.track || 'IELTS').trim(),
-          req.user!.branchId || '',
+          assignedBranchId,
           (body.branchName || 'Online Live Studio').trim(),
           (body.scheduledAtLabel || 'Tomorrow 8:00 PM').trim(),
           scheduledIso,
@@ -732,7 +749,7 @@ portalsRouter.put(
         return;
       }
       const body = req.body as {
-        title?: string; instructorName?: string; track?: string; branchName?: string;
+        title?: string; instructorName?: string; instructorId?: string; track?: string; branchName?: string;
         scheduledAtLabel?: string; scheduledIso?: string; durationMinutes?: number;
         seatsTotal?: number; meetingLink?: string;
       };
@@ -757,10 +774,15 @@ portalsRouter.put(
       }
       const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
       await db.run(
-        'UPDATE live_classes SET title = ?, instructor_name = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
+        'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
         [
           title,
-          (body.instructorName ?? String(current.instructor_name || '')).trim(),
+          req.user!.role === 'admin' && body.instructorId
+            ? (await db.get<{ display_name: string }>("SELECT display_name FROM users WHERE uid = ? AND role = 'teacher' AND active = 1", [body.instructorId]))?.display_name || String(current.instructor_name || '')
+            : (body.instructorName ?? String(current.instructor_name || '')).trim(),
+          req.user!.role === 'admin' && body.instructorId
+            ? body.instructorId
+            : String(current.instructor_id || ''),
           (body.track ?? String(current.track || '')).trim(),
           (body.branchName ?? String(current.branch_name || '')).trim(),
           (body.scheduledAtLabel ?? String(current.scheduled_at_label || '')).trim(),
