@@ -10,6 +10,7 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Student ID card PDF export and signed QR verification; verification must reject suspended or otherwise ineligible enrollment.
 - Native Admin Store Inventory low-stock threshold editing is Admin-PIN protected, validates the 0–100000 range, records an Admin activity-log entry, and has API integration coverage for missing PIN, negative/over-maximum/fractional values, maximum-bound acceptance, persistence and audit logging.
 - Native Admin Certificate Management and Staff Studio classroom/attendance cards use the app's orange/cream palette with improved readable input, card, status and action contrast; certificate edit/revoke/restore and attendance correction continue to use existing Admin APIs.
+- Admin attendance corrections are now written together with an `attendance_record_corrected` activity-log entry in one database transaction; integration coverage checks PIN enforcement, input validation, saved status and audit logging.
 - Role routing for Student, Teacher and Admin accounts.
 - Native Teacher/Admin Staff Studio for assigned courses, active batches, AEC live-class scheduling, title/schedule/duration editing, activation/deactivation and class start/end.
 - Admin/Teacher web portal can also schedule and run AEC live classrooms.
