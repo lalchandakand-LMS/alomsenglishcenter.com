@@ -1028,7 +1028,7 @@ function TeacherTabContent({
             />
             <select
               value={liveForm.classMode}
-              onChange={(e) => setLiveForm({ ...liveForm, classMode: e.target.value as 'external' | 'p2p', meetingLink: '' })}
+              onChange={(e) => setLiveForm({ ...liveForm, classMode: e.target.value as 'external' | 'p2p', meetingLink: '', seatsTotal: e.target.value === 'external' ? 30 : 6 })}
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             >
               <option value="p2p">AEC In-App Classroom (No external meeting app)</option>
