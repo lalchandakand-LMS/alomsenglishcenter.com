@@ -149,8 +149,8 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
             <Text style={{ color: account.fraudRiskLevel === 'high' ? '#b91c1c' : account.fraudRiskLevel === 'medium' ? '#9a3412' : '#64748b', fontSize: 10, fontWeight: '900' }}>Risk: {(account.fraudRiskLevel || 'low').toUpperCase()}</Text>
             {(account.fraudRiskReasons || []).map((reason, index) => <Text key={index} style={muted}>• {reason}</Text>)}
             {!account.emailVerified ? <Text style={muted}>ইমেইল OTP সম্পন্ন না হওয়া পর্যন্ত এই অ্যাকাউন্টে Login অনুমোদিত নয়।</Text> : null}
-            <Pressable disabled={!account.active} onPress={() => Alert.alert('অ্যাকাউন্ট সাময়িক বন্ধ করবেন?', account.email, [{ text: 'Cancel', style: 'cancel' }, { text: 'Suspend', style: 'destructive', onPress: () => void updateNativeAdminUser(token, adminPinToken, account.uid, { active: false }).then(onRefresh).catch((error) => onError(error instanceof Error ? error.message : 'অ্যাকাউন্ট Suspend করা যায়নি।')) }])} style={{ backgroundColor: account.active ? '#fee2e2' : '#e5e7eb', padding: 8, borderRadius: 8, alignItems: 'center' }}>
-              <Text style={{ color: '#991b1b', fontSize: 10, fontWeight: '900' }}>{account.active ? 'Suspend Account' : 'Already Suspended'}</Text>
+            <Pressable onPress={() => Alert.alert(account.active ? 'অ্যাকাউন্ট সাময়িক বন্ধ করবেন?' : 'অ্যাকাউন্ট পুনরায় চালু করবেন?', account.email, [{ text: 'Cancel', style: 'cancel' }, { text: account.active ? 'Suspend' : 'Reactivate', style: account.active ? 'destructive' : 'default', onPress: () => void updateNativeAdminUser(token, adminPinToken, account.uid, { active: !account.active }).then(onRefresh).catch((error) => onError(error instanceof Error ? error.message : 'অ্যাকাউন্টের অবস্থা পরিবর্তন করা যায়নি।')) }])} style={{ backgroundColor: account.active ? '#fee2e2' : '#dcfce7', padding: 8, borderRadius: 8, alignItems: 'center' }}>
+              <Text style={{ color: account.active ? '#991b1b' : '#166534', fontSize: 10, fontWeight: '900' }}>{account.active ? 'Suspend Account' : 'Reactivate Account'}</Text>
             </Pressable>
           </View>
         ))}
