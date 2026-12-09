@@ -646,7 +646,7 @@ export const apiClient = {
     ),
 
   joinLiveClassroom: (classId: string) =>
-    request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: Array<{ user_id: string; display_name: string; role: string }> }>(
+    request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: Array<{ user_id: string; display_name: string; role: string }>; iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }> }>(
       `/api/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }
     ),
 
