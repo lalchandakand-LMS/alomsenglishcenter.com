@@ -140,7 +140,7 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
 
       <View style={card}>
         <Text style={title}>User Verification & Fraud Review</Text>
-        <Text style={muted}>এটি স্বয়ংক্রিয় সিদ্ধান্ত নয়। Email verification ও গত ২৪ ঘণ্টার privacy-safe IP/device signal দেখে সন্দেহজনক অ্যাকাউন্ট Admin Review-এর জন্য দেখানো হয়। একই Wi-Fi ব্যবহার করলেই কাউকে Fake ধরা হবে না।</Text>
+        <Text style={muted}>এটি স্বয়ংক্রিয় সিদ্ধান্ত নয়। Email verification ও গত ২৪ ঘণ্টার privacy-safe network/browser signal দেখে সন্দেহজনক অ্যাকাউন্ট Admin Review-এর জন্য দেখানো হয়। একই Wi-Fi ব্যবহার করলেই কাউকে Fake ধরা হবে না।</Text>
         {overview.users.filter((item) => !item.emailVerified || (item.fraudRiskLevel && item.fraudRiskLevel !== 'low')).slice(0, 50).map((account) => (
           <View key={account.uid} style={{ backgroundColor: '#fff7ed', borderRadius: 11, padding: 11, gap: 6 }}>
             <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
