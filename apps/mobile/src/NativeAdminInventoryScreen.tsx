@@ -59,8 +59,8 @@ export function NativeAdminInventoryScreen({ token, adminPinToken, overview, onE
       {!products.length && <Text style={{ color: '#91a5bd', fontSize: 10 }}>Store Product category-তে কোনো পণ্য নেই। আগে Course Management থেকে Store Product তৈরি করুন।</Text>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {products.map((product) => (
-          <Pressable key={product.id} onPress={() => setSelectedId(product.id)} style={{ padding: 8, borderRadius: 8, backgroundColor: selectedId === product.id ? '#c45a12' : '#263d59' }}>
-            <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>{product.title}</Text>
+          <Pressable key={product.id} onPress={() => setSelectedId(product.id)} style={{ padding: 8, borderRadius: 8, backgroundColor: selectedId === product.id ? '#c45a12' : '#ffead8' }}>
+            <Text style={{ color: selectedId === product.id ? '#ffffff' : '#7c2d12', fontSize: 9, fontWeight: '800' }}>{product.title}</Text>
           </Pressable>
         ))}
       </View>
@@ -69,13 +69,13 @@ export function NativeAdminInventoryScreen({ token, adminPinToken, overview, onE
           <>
             <View style={{ backgroundColor: '#fff1e5', borderRadius: 10, padding: 12 }}>
               <Text style={{ color: '#7c2d12', fontSize: 10 }}>Current stock</Text>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{inventory.stockQuantity === null ? 'Not set' : inventory.stockQuantity}</Text>
+              <Text style={{ color: '#1f2937', fontSize: 24, fontWeight: '900' }}>{inventory.stockQuantity === null ? 'Not set' : inventory.stockQuantity}</Text>
               <Text style={{ color: '#475569', fontSize: 10 }}>Low-stock threshold: {inventory.lowStockThreshold}</Text>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {(['set', 'stock_in', 'stock_out'] as const).map((item) => (
-                <Pressable key={item} disabled={inventory.stockQuantity === null && item !== 'set'} onPress={() => setAction(item)} style={{ backgroundColor: action === item ? '#c45a12' : '#263d59', padding: 9, borderRadius: 8, opacity: inventory.stockQuantity === null && item !== 'set' ? 0.4 : 1 }}>
-                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>{item === 'set' ? 'Set Opening Stock' : item === 'stock_in' ? 'Stock In' : 'Stock Out'}</Text>
+                <Pressable key={item} disabled={inventory.stockQuantity === null && item !== 'set'} onPress={() => setAction(item)} style={{ backgroundColor: action === item ? '#c45a12' : '#ffead8', padding: 9, borderRadius: 8, opacity: inventory.stockQuantity === null && item !== 'set' ? 0.4 : 1 }}>
+                  <Text style={{ color: action === item ? '#ffffff' : '#7c2d12', fontSize: 9, fontWeight: '900' }}>{item === 'set' ? 'Set Opening Stock' : item === 'stock_in' ? 'Stock In' : 'Stock Out'}</Text>
                 </Pressable>
               ))}
             </View>
@@ -92,7 +92,7 @@ export function NativeAdminInventoryScreen({ token, adminPinToken, overview, onE
             <Text style={{ color: '#9a3412', fontSize: 11, fontWeight: '900' }}>Recent Stock Movements</Text>
             {inventory.movements.slice(0, 15).map((movement) => (
               <View key={movement.id} style={{ backgroundColor: '#fff1e5', borderRadius: 9, padding: 9, gap: 3 }}>
-                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{movement.action} · {movement.quantity} · {movement.before} → {movement.after}</Text>
+                <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{movement.action} · {movement.quantity} · {movement.before} → {movement.after}</Text>
                 <Text style={{ color: '#475569', fontSize: 9 }}>{movement.note || movement.actorEmail} · {new Date(movement.createdAt).toLocaleString()}</Text>
               </View>
             ))}
