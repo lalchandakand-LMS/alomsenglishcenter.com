@@ -496,6 +496,30 @@ export async function gradeNativeAdminSubmission(token: string, adminPinToken: s
   );
 }
 
+export type NativeAdminExamQuestion = { id: string; examId: string; prompt: string; options: string[]; correctIndex: number; explanation: string; marks: number; orderIndex: number };
+export type NativeAdminExamDetail = { id: string; courseId: string; title: string; titleBn: string; description: string; durationMinutes: number; passMarkPercent: number; active: boolean; questions: NativeAdminExamQuestion[] };
+export async function getNativeAdminExam(token: string, adminPinToken: string, examId: string) {
+  return request<{ exam: NativeAdminExamDetail; attempts: Array<{ id: string; scorePercent: number; passed: boolean; submittedAt: string }> }>(`/exams/${encodeURIComponent(examId)}`, {}, token, adminPinToken);
+}
+export async function createNativeAdminExam(token: string, adminPinToken: string, payload: { courseId: string; title: string; titleBn: string; description: string; durationMinutes: number; passMarkPercent: number; questions: Array<{ prompt: string; options: string[]; correctIndex: number; explanation: string; marks: number }> }) {
+  return request<{ id: string; title: string; courseId: string }>('/exams', { method: 'POST', body: JSON.stringify(payload) }, token, adminPinToken);
+}
+export async function updateNativeAdminExam(token: string, adminPinToken: string, examId: string, payload: { title: string; titleBn: string; description: string; durationMinutes: number; passMarkPercent: number }) {
+  return request<{ id: string; title: string }>(`/exams/${encodeURIComponent(examId)}`, { method: 'PUT', body: JSON.stringify(payload) }, token, adminPinToken);
+}
+export async function toggleNativeAdminExam(token: string, adminPinToken: string, examId: string) {
+  return request<{ id: string; active: boolean }>(`/exams/${encodeURIComponent(examId)}/toggle`, { method: 'PATCH' }, token, adminPinToken);
+}
+export async function addNativeAdminExamQuestion(token: string, adminPinToken: string, examId: string, payload: { prompt: string; options: string[]; correctIndex: number; explanation: string; marks: number }) {
+  return request<{ id: string; examId: string }>(`/exams/${encodeURIComponent(examId)}/questions`, { method: 'POST', body: JSON.stringify(payload) }, token, adminPinToken);
+}
+export async function updateNativeAdminExamQuestion(token: string, adminPinToken: string, examId: string, questionId: string, payload: { prompt: string; options: string[]; correctIndex: number; explanation: string; marks: number }) {
+  return request<{ id: string; examId: string }>(`/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`, { method: 'PUT', body: JSON.stringify(payload) }, token, adminPinToken);
+}
+export async function deleteNativeAdminExamQuestion(token: string, adminPinToken: string, examId: string, questionId: string) {
+  return request<{ id: string; examId: string; deleted: boolean }>(`/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`, { method: 'DELETE' }, token, adminPinToken);
+}
+
 export async function updateNativeAdminAttendance(
   token: string,
   adminPinToken: string,
