@@ -1120,7 +1120,8 @@ function TeacherTabContent({
                       onClick={async () => {
                         setErrMsg(null);
                         try {
-                          await apiClient.toggleLiveClass(lc.id);
+                          if (lc.classMode === 'p2p' && lc.active) await apiClient.endLiveClassroom(lc.id);
+                          else await apiClient.toggleLiveClass(lc.id);
                           await onReload();
                         } catch (err) {
                           setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
