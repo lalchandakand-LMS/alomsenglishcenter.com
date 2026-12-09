@@ -1067,9 +1067,15 @@ function TeacherTabContent({
             )}
             <div className="grid grid-cols-2 gap-2">
               <input
-                placeholder="Track"
+                placeholder="Course / track"
                 value={liveForm.track}
                 onChange={(e) => setLiveForm({ ...liveForm, track: e.target.value })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <input
+                placeholder="Branch / Online"
+                value={liveForm.branchName}
+                onChange={(e) => setLiveForm({ ...liveForm, branchName: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
               <input
@@ -1080,6 +1086,25 @@ function TeacherTabContent({
                 onChange={(e) => setLiveForm({ ...liveForm, scheduledIso: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
+              <input
+                type="number"
+                min={15}
+                max={240}
+                required
+                aria-label="Duration in minutes"
+                value={liveForm.durationMinutes}
+                onChange={(e) => setLiveForm({ ...liveForm, durationMinutes: Number(e.target.value) })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              {liveForm.classMode === 'external' && <input
+                type="number"
+                min={10}
+                max={10000}
+                aria-label="Available seats"
+                value={liveForm.seatsTotal}
+                onChange={(e) => setLiveForm({ ...liveForm, seatsTotal: Number(e.target.value) })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />}
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
               {editingLiveClass ? "Update Live Class" : "Publish Live Class"}
