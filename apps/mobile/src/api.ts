@@ -425,7 +425,7 @@ export type NativeAdminUser = {
   fraudRiskLevel?: 'low' | 'medium' | 'high';
   fraudRiskReasons?: string[];
   sharedIpAccountCount?: number;
-  sharedDeviceAccountCount?: number;
+  sharedClientSignatureCount?: number;
   teacherVerificationStatus?: string;
   teacherDocumentUrl?: string;
   teacherVerificationNote?: string;
