@@ -220,6 +220,16 @@ export const apiClient = {
       body: JSON.stringify({ email }),
     }),
 
+  requestPasswordReset: (email: string) =>
+    request<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+      method: 'POST', body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (email: string, code: string, password: string) =>
+    request<{ reset: boolean; message: string }>('/api/auth/reset-password', {
+      method: 'POST', body: JSON.stringify({ email, code, password }),
+    }),
+
   login: async (email: string, password: string) => {
     const res = await request<{ token: string; user: UserProfile }>('/api/auth/login', {
       method: 'POST',
