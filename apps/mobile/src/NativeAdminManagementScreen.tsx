@@ -139,6 +139,25 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
       <NativeAdminInventoryScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
 
       <View style={card}>
+        <Text style={title}>User Verification & Fraud Review</Text>
+        <Text style={muted}>এটি স্বয়ংক্রিয় সিদ্ধান্ত নয়। Email verification ও গত ২৪ ঘণ্টার privacy-safe IP/device signal দেখে সন্দেহজনক অ্যাকাউন্ট Admin Review-এর জন্য দেখানো হয়। একই Wi-Fi ব্যবহার করলেই কাউকে Fake ধরা হবে না।</Text>
+        {overview.users.filter((item) => !item.emailVerified || (item.fraudRiskLevel && item.fraudRiskLevel !== 'low')).slice(0, 50).map((account) => (
+          <View key={account.uid} style={{ backgroundColor: '#fff7ed', borderRadius: 11, padding: 11, gap: 6 }}>
+            <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
+            <Text style={muted}>{account.email} · {account.active ? 'Active' : 'Suspended'}</Text>
+            <Text style={{ color: account.emailVerified ? '#166534' : '#9a3412', fontSize: 10, fontWeight: '900' }}>Email: {account.emailVerified ? 'Verified' : 'Pending verification'}</Text>
+            <Text style={{ color: account.fraudRiskLevel === 'high' ? '#b91c1c' : account.fraudRiskLevel === 'medium' ? '#9a3412' : '#64748b', fontSize: 10, fontWeight: '900' }}>Risk: {(account.fraudRiskLevel || 'low').toUpperCase()}</Text>
+            {(account.fraudRiskReasons || []).map((reason, index) => <Text key={index} style={muted}>• {reason}</Text>)}
+            {!account.emailVerified ? <Text style={muted}>ইমেইল OTP সম্পন্ন না হওয়া পর্যন্ত এই অ্যাকাউন্টে Login অনুমোদিত নয়।</Text> : null}
+            <Pressable disabled={!account.active} onPress={() => Alert.alert('অ্যাকাউন্ট সাময়িক বন্ধ করবেন?', account.email, [{ text: 'Cancel', style: 'cancel' }, { text: 'Suspend', style: 'destructive', onPress: () => void updateNativeAdminUser(token, adminPinToken, account.uid, { active: false }).then(onRefresh).catch((error) => onError(error instanceof Error ? error.message : 'অ্যাকাউন্ট Suspend করা যায়নি।')) }])} style={{ backgroundColor: account.active ? '#fee2e2' : '#e5e7eb', padding: 8, borderRadius: 8, alignItems: 'center' }}>
+              <Text style={{ color: '#991b1b', fontSize: 10, fontWeight: '900' }}>{account.active ? 'Suspend Account' : 'Already Suspended'}</Text>
+            </Pressable>
+          </View>
+        ))}
+        {!overview.users.some((item) => !item.emailVerified || (item.fraudRiskLevel && item.fraudRiskLevel !== 'low')) ? <Text style={muted}>এখন কোনো Pending বা suspicious account নেই।</Text> : null}
+      </View>
+
+      <View style={card}>
         <Text style={title}>Role ও Branch Access Management</Text>
         <Text style={muted}>বিদ্যমান User account-এর Role এবং Branch assignment পরিবর্তন করুন। নিজের Admin account-কে এই তালিকায় পরিবর্তন করা যাবে না।</Text>
         <TextInput value={roleSearch} onChangeText={setRoleSearch} placeholder="নাম, Email বা UID দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={input} />
