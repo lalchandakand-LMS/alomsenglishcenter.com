@@ -15,7 +15,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
-import { hashVerificationCode, sendVerificationCode } from '../services/emailVerification.js';
+import { hashVerificationCode, sendPasswordResetCode, sendVerificationCode } from '../services/emailVerification.js';
 
 const DEFAULT_VERIFICATION_SETTINGS = {
   emailEnabled: true, smsEnabled: false, smsRouteConfigured: false,
