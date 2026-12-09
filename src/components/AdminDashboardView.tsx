@@ -1255,7 +1255,8 @@ function AdminOperationsPanels({
                 {(
                   <button type="button" onClick={async () => {
                     try {
-                      await apiClient.toggleLiveClass(item.id);
+                      if (item.classMode === 'p2p' && item.active) await apiClient.endLiveClassroom(item.id);
+                      else await apiClient.toggleLiveClass(item.id);
                       onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
                       await onReload();
                     } catch (error) {
