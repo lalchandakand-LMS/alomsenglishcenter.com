@@ -951,7 +951,14 @@ adminRouter.patch('/courses/:courseId/inventory', requireAdminPin, async (req: A
       res.status(404).json({ error: 'Store product not found.' });
       return;
     }
-    await db.run('UPDATE courses SET low_stock_threshold = ?, updated_at = ? WHERE id = ?', [threshold, new Date().toISOString(), course.id]);
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE courses SET low_stock_threshold = ?, updated_at = ? WHERE id = ?', [threshold, now, course.id]);
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'store_low_stock_threshold_updated', `${course.id}: low-stock threshold set to ${threshold}`, now]
+      );
+    });
     res.json({ courseId: course.id, lowStockThreshold: threshold });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update low-stock threshold.' });
