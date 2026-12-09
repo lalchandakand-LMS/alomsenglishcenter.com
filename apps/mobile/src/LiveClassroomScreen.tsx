@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   mediaDevices,
   RTCPeerConnection,
@@ -43,6 +43,8 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
   const [chatDraft, setChatDraft] = useState('');
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const mutedRef = useRef(false);
+  const cameraOffRef = useRef(false);
   const [classEnded, setClassEnded] = useState(false);
   const [connecting, setConnecting] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +65,17 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
     disposedRef.current = false;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let iceConfiguration: IceConfiguration = ICE_CONFIGURATION;
+    // Never leave the learner's camera or microphone transmitting while the app is
+    // backgrounded or the device is locked. Preserve the user's mute/camera choices.
+    const appStateSubscription = AppState.addEventListener('change', (nextState) => {
+      const foreground = nextState === 'active';
+      localStreamRef.current?.getAudioTracks?.().forEach((track: any) => {
+        track.enabled = foreground && !mutedRef.current;
+      });
+      localStreamRef.current?.getVideoTracks?.().forEach((track: any) => {
+        track.enabled = foreground && !cameraOffRef.current;
+      });
+    });
 
     const sendSignal = async (type: string, toUserId: string, payload: unknown) => {
       try {
@@ -275,6 +288,10 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
             return;
           }
           localStreamRef.current = stream;
+          // getUserMedia may resolve after the app has already gone to the background.
+          const foreground = AppState.currentState === 'active';
+          stream.getAudioTracks().forEach((track: any) => { track.enabled = foreground && !mutedRef.current; });
+          stream.getVideoTracks().forEach((track: any) => { track.enabled = foreground && !cameraOffRef.current; });
           setLocalStreamURL(stream.toURL());
         } catch {
           // Keep the learner in the room as a listen-only participant when media permission
@@ -303,6 +320,7 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
     void connect();
     return () => {
       disposedRef.current = true;
+      appStateSubscription.remove();
       if (pollTimer) clearInterval(pollTimer);
       if (joinedRef.current) void leaveAecClassroom(token, liveClass.id).catch(() => undefined);
       joinedRef.current = false;
@@ -317,13 +335,15 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
 
   const toggleMicrophone = () => {
     const next = !muted;
-    localStreamRef.current?.getAudioTracks?.().forEach((track: any) => { track.enabled = !next; });
+    mutedRef.current = next;
+    localStreamRef.current?.getAudioTracks?.().forEach((track: any) => { track.enabled = !next && AppState.currentState === 'active'; });
     setMuted(next);
   };
 
   const toggleCamera = () => {
     const next = !cameraOff;
-    localStreamRef.current?.getVideoTracks?.().forEach((track: any) => { track.enabled = !next; });
+    cameraOffRef.current = next;
+    localStreamRef.current?.getVideoTracks?.().forEach((track: any) => { track.enabled = !next && AppState.currentState === 'active'; });
     setCameraOff(next);
   };
 
