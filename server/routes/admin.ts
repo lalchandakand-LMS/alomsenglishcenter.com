@@ -591,7 +591,7 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
   }
 });
 
-adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res) => {
+adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
     const sessionDate = String(body.sessionDate || '');
