@@ -605,7 +605,24 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res)
       res.status(404).json({ error: 'Attendance record not found.' });
       return;
     }
-    await db.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?',
+        [sessionDate, body.mode, body.status, req.params.attendanceId]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          req.user!.role,
+          'attendance_record_corrected',
+          `Corrected attendance ${req.params.attendanceId}: ${sessionDate} / ${body.mode} / ${body.status}`,
+          now,
+        ]
+      );
+    });
     res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update attendance.' });
