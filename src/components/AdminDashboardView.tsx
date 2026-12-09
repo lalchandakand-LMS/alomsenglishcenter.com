@@ -589,6 +589,7 @@ function AdminOperationsPanels({
   const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p'>('p2p');
   const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
   const [liveBatchId, setLiveBatchId] = useState('');
+  const [liveInstructorId, setLiveInstructorId] = useState('');
   const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
   const [assignmentLessonId, setAssignmentLessonId] = useState('');
   const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
@@ -1150,7 +1151,7 @@ function AdminOperationsPanels({
           try {
             const payload = {
               title: String(data.get('title') || '').trim(),
-              instructorName: String(data.get('instructorName') || '').trim(),
+              instructorId: String(data.get('instructorId') || ''),
               track: String(data.get('track') || '').trim(),
               branchName: String(data.get('branchName') || '').trim(),
               scheduledIso,
@@ -1183,7 +1184,10 @@ function AdminOperationsPanels({
           <label className="block text-xs font-semibold">Class title</label>
           <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input name="instructorName" defaultValue={editingLiveClass?.instructorName || ''} placeholder="Instructor name" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => setLiveInstructorId(event.target.value)} className={`h-10 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Assign active teacher</option>
+              {users.filter((person) => person.role === 'teacher' && person.active).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
+            </select>
             <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="scheduledIso" type="datetime-local" defaultValue={editingLiveClass?.scheduledIso ? new Date(editingLiveClass.scheduledIso).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
@@ -1247,8 +1251,8 @@ function AdminOperationsPanels({
                     {item.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
                   </button>
                 )}
-                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
-                {item.classMode !== 'p2p' && (
+                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                {(
                   <button type="button" onClick={async () => {
                     try {
                       await apiClient.toggleLiveClass(item.id);
@@ -1261,6 +1265,16 @@ function AdminOperationsPanels({
                     {item.active ? 'Published · Disable' : 'Disabled · Enable'}
                   </button>
                 )}
+                <button type="button" onClick={async () => {
+                  try {
+                    await apiClient.deleteLiveClass(item.id);
+                    onNotify('Live class deleted.');
+                    if (editingLiveClass?.id === item.id) setEditingLiveClass(null);
+                    await onReload();
+                  } catch (error) {
+                    onNotify(error instanceof Error ? error.message : 'Cannot delete a class with bookings or classroom history. Pause it first.');
+                  }
+                }} className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">Delete</button>
               </div>
             ))}
             {liveClasses.every((item) => item.trashed) && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No live classes have been scheduled yet.</p>}
