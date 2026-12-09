@@ -718,8 +718,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 ['শিক্ষক', adminOverview.analytics.teacherCount],
                 ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount],
                 ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments],
+                ['খসড়া কোর্স', adminOverview.analytics.draftCoursesCount],
                 ['Pending Payment', adminOverview.analytics.pendingPaymentCount],
                 ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`],
+                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`],
               ].map(([label, value]) => (
                 <View key={String(label)} style={{ minWidth: '30%', flexGrow: 1, backgroundColor: '#fff1e5', borderRadius: 11, padding: 10 }}>
                   <Text style={{ color: '#475569', fontSize: 10 }}>{label}</Text>
