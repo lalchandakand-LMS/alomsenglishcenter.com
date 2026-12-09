@@ -81,6 +81,24 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [primaryAccent, setPrimaryAccent] = useState(cms.themeColors?.primaryAccent || '#ff7900');
   const [pageBg, setPageBg] = useState(cms.themeColors?.pageBg || '#fff7ed');
   const [navbarBg, setNavbarBg] = useState(cms.themeColors?.navbarBg || '#ffffff');
+  const [bengaliFont, setBengaliFont] = useState(String(cms.themeColors?.bengaliFont || 'anek'));
+  const [portalGlass, setPortalGlass] = useState({
+    opacity: Number(cms.themeColors?.portalGlassOpacity ?? 0.48),
+    blurPx: Number(cms.themeColors?.portalGlassBlurPx ?? 20),
+    glowIntensity: Number(cms.themeColors?.portalGlassGlowIntensity ?? 0.55),
+    motionIntensity: Number(cms.themeColors?.portalGlassMotionIntensity ?? 0.65),
+    mouseFollowEnabled: cms.themeColors?.portalGlassMouseFollowEnabled !== false,
+  });
+  const [themeEffects, setThemeEffects] = useState({
+    spotlightEnabled: cms.themeColors?.spotlightEnabled !== false,
+    animationsEnabled: cms.themeColors?.animationsEnabled !== false,
+    colorfulBorderEnabled: cms.themeColors?.colorfulBorderEnabled !== false,
+    heroLightSweepEnabled: cms.themeColors?.heroLightSweepEnabled !== false,
+    cardHoverLiftEnabled: cms.themeColors?.cardHoverLiftEnabled !== false,
+    sectionBorderGlowEnabled: cms.themeColors?.sectionBorderGlowEnabled !== false,
+    hoverScaleEnabled: cms.themeColors?.hoverScaleEnabled !== false,
+    specialOfferAnimationEnabled: cms.themeColors?.specialOfferAnimationEnabled !== false,
+  });
   const [sectionVisibility, setSectionVisibility] = useState<Record<string, boolean>>(() => Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
   const [homeSectionOrder, setHomeSectionOrder] = useState<string[]>(() => normalizeHomeOrder(cms.homeSectionOrder));
   const [sectionCopy, setSectionCopy] = useState<Record<string, string>>(cms.sectionCopy || {});
@@ -144,6 +162,24 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setPrimaryAccent(cms.themeColors?.primaryAccent || '#ff7900');
     setPageBg(cms.themeColors?.pageBg || '#fff7ed');
     setNavbarBg(cms.themeColors?.navbarBg || '#ffffff');
+    setBengaliFont(String(cms.themeColors?.bengaliFont || 'anek'));
+    setPortalGlass({
+      opacity: Number(cms.themeColors?.portalGlassOpacity ?? 0.48),
+      blurPx: Number(cms.themeColors?.portalGlassBlurPx ?? 20),
+      glowIntensity: Number(cms.themeColors?.portalGlassGlowIntensity ?? 0.55),
+      motionIntensity: Number(cms.themeColors?.portalGlassMotionIntensity ?? 0.65),
+      mouseFollowEnabled: cms.themeColors?.portalGlassMouseFollowEnabled !== false,
+    });
+    setThemeEffects({
+      spotlightEnabled: cms.themeColors?.spotlightEnabled !== false,
+      animationsEnabled: cms.themeColors?.animationsEnabled !== false,
+      colorfulBorderEnabled: cms.themeColors?.colorfulBorderEnabled !== false,
+      heroLightSweepEnabled: cms.themeColors?.heroLightSweepEnabled !== false,
+      cardHoverLiftEnabled: cms.themeColors?.cardHoverLiftEnabled !== false,
+      sectionBorderGlowEnabled: cms.themeColors?.sectionBorderGlowEnabled !== false,
+      hoverScaleEnabled: cms.themeColors?.hoverScaleEnabled !== false,
+      specialOfferAnimationEnabled: cms.themeColors?.specialOfferAnimationEnabled !== false,
+    });
     setSectionVisibility(Object.fromEntries(homepageSections.map((key) => [key, cms.homeSectionVisibility?.[key] ?? true])));
     setHomeSectionOrder(normalizeHomeOrder(cms.homeSectionOrder));
     setSectionCopy(cms.sectionCopy || {});
@@ -245,6 +281,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     const imageUrls = [logoUrl, admissionBanner.imageUrl, storefront.heroImageUrl, ...Object.values(teacherImages), ...testimonials.map((item) => item.imageUrl || ''), ...Object.values(landingSeo).map((item) => item.ogImageUrl), ...mediaLibrary.map((item) => item.url), ...campuses.map((campus) => campus.imageUrl || ''), ...offlineHighlights.map((item) => item.imageUrl || ''), ...customSections.map((item) => item.imageUrl || ''), ...socialLinks.map((item) => item.url), ...photoStory.images.map((item) => item.url), loadingScreen.logoUrl, advancedSeo.ogImageUrl, advancedSeo.faviconUrl].filter(Boolean);
     const colors = [primaryAccent, pageBg, navbarBg, loadingScreen.backgroundColor, heroTypographyAnimation.headlineColorStart, heroTypographyAnimation.headlineColorMiddle, heroTypographyAnimation.headlineColorEnd, heroTypographyAnimation.subheadlineColorStart, heroTypographyAnimation.subheadlineColorEnd, heroTypographyAnimation.glowColor, ...categories.flatMap((item) => [item.colorFrom, item.colorTo]), ...customSections.flatMap((item) => [item.backgroundColor, item.borderColor || '#000000'])];
     if (colors.some((value) => !/^#[0-9a-fA-F]{6}$/.test(value))) { onError('Theme color অবশ্যই #RRGGBB format-এ দিন।'); return; }
+    if (!['anek', 'noto', 'hind', 'tiro'].includes(bengaliFont)) { onError('বাংলা font preset তালিকা থেকে নির্বাচন করুন।'); return; }
+    if (portalGlass.opacity < 0.18 || portalGlass.opacity > 0.82 || portalGlass.blurPx < 8 || portalGlass.blurPx > 36 || portalGlass.glowIntensity < 0 || portalGlass.glowIntensity > 1 || portalGlass.motionIntensity < 0 || portalGlass.motionIntensity > 1) { onError('Portal glass opacity, blur, glow ও motion নির্ধারিত সীমার মধ্যে দিন।'); return; }
     if (imageUrls.some((value) => !(value.startsWith('https://') || (value.startsWith('/') && !value.startsWith('//'))))) { onError('ছবির URL HTTPS link অথবা website-এর /uploads/... path হতে হবে।'); return; }
     if ([advancedSeo.canonicalUrl, advancedSeo.cdnBaseUrl].some((value) => value && !value.startsWith('https://'))) { onError('Canonical URL ও CDN Base URL অবশ্যই HTTPS হতে হবে।'); return; }
     if (menus.some((menu) => !allowedMenuViews.includes(menu.view))) { onError('Navigation menu-এর Target view অনুমোদিত view list থেকে দিন।'); return; }
@@ -269,7 +307,17 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         hotline: hotline.trim(), supportEmail: supportEmail.trim(), floatingEnrollActive, floatingEnrollEn: floatingEnrollEn.trim(), floatingEnrollBn: floatingEnrollBn.trim(), statsCounters, heroTypographyAnimation, teachers,
         seoMeta: { ...(cms.seoMeta || {}), ...advancedSeo, logoUrl: logoUrl.trim(), siteTitle: seoTitle.trim(), metaDescription: seoDescription.trim(), metaKeywords: seoKeywords.trim() },
         securitySettings: { ...(cms.securitySettings || {}), ...securitySettings },
-        themeColors: { ...(cms.themeColors || {}), primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim() },
+        themeColors: {
+          ...(cms.themeColors || {}),
+          primaryAccent: primaryAccent.trim(), pageBg: pageBg.trim(), navbarBg: navbarBg.trim(),
+          bengaliFont,
+          portalGlassOpacity: portalGlass.opacity,
+          portalGlassBlurPx: portalGlass.blurPx,
+          portalGlassGlowIntensity: portalGlass.glowIntensity,
+          portalGlassMotionIntensity: portalGlass.motionIntensity,
+          portalGlassMouseFollowEnabled: portalGlass.mouseFollowEnabled,
+          ...themeEffects,
+        },
         homeSectionVisibility: sectionVisibility,
         homeSectionVisibilityEdited: homepageSections,
         homeSectionOrder,
@@ -359,6 +407,21 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <TextInput value={primaryAccent} onChangeText={setPrimaryAccent} placeholder="Primary accent e.g. #ff7900" placeholderTextColor="#64748b" style={field} />
       <TextInput value={pageBg} onChangeText={setPageBg} placeholder="Page background e.g. #fff7ed" placeholderTextColor="#64748b" style={field} />
       <TextInput value={navbarBg} onChangeText={setNavbarBg} placeholder="Navbar background e.g. #ffffff" placeholderTextColor="#64748b" style={field} />
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>বাংলা Font Preset</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {([{ value: 'anek', label: 'Anek Bangla' }, { value: 'noto', label: 'Noto Sans Bengali' }, { value: 'hind', label: 'Hind Siliguri' }, { value: 'tiro', label: 'Tiro Bangla' }] as const).map((font) => <Pressable key={font.value} onPress={() => setBengaliFont(font.value)} style={{ backgroundColor: bengaliFont === font.value ? '#c45a12' : '#263d59', padding: 8, borderRadius: 8 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>{font.label}{bengaliFont === font.value ? ' ✓' : ''}</Text></Pressable>)}
+      </View>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>All Portal Glass Controls</Text>
+      <Text style={{ color: '#94a3b8', fontSize: 9 }}>Admin, Teacher, Student, Guardian ও Branch Manager panel-এর shared glass settings।</Text>
+      {([{ key: 'opacity', label: 'Glass transparency (0.18–0.82)' }, { key: 'blurPx', label: 'Background blur (8–36 px)' }, { key: 'glowIntensity', label: 'Glass glow (0–1)' }, { key: 'motionIntensity', label: 'Hover motion (0–1)' }] as const).map((item) => <TextInput key={item.key} value={String(portalGlass[item.key])} onChangeText={(value) => setPortalGlass((current) => ({ ...current, [item.key]: value.trim() === '' ? 0 : Number(value) }))} keyboardType="decimal-pad" placeholder={item.label} placeholderTextColor="#64748b" style={field} />)}
+      <Pressable onPress={() => setPortalGlass((current) => ({ ...current, mouseFollowEnabled: !current.mouseFollowEnabled }))} style={{ backgroundColor: portalGlass.mouseFollowEnabled ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>Desktop mouse-follow spotlight: {portalGlass.mouseFollowEnabled ? 'On' : 'Off'}</Text></Pressable>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Homepage & Portal Motion Effects</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {([
+          ['spotlightEnabled', 'Cursor spotlight'], ['animationsEnabled', 'Cosmic motion'], ['colorfulBorderEnabled', 'Colorful borders'], ['heroLightSweepEnabled', 'Hero light sweep'],
+          ['cardHoverLiftEnabled', 'Card hover lift'], ['sectionBorderGlowEnabled', 'Section border glow'], ['hoverScaleEnabled', 'Hover scale'], ['specialOfferAnimationEnabled', 'Offer animation'],
+        ] as const).map(([key, label]) => <Pressable key={key} onPress={() => setThemeEffects((current) => ({ ...current, [key]: !current[key] }))} style={{ backgroundColor: themeEffects[key] ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 7 }}><Text style={{ color: '#fff', fontSize: 9 }}>{label}: {themeEffects[key] ? 'On' : 'Off'}</Text></Pressable>)}
+      </View>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Hero Typography Motion</Text>
       <Pressable onPress={() => setHeroTypographyAnimation((current) => ({ ...current, enabled: !current.enabled }))} style={{ backgroundColor: heroTypographyAnimation.enabled ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Hero text animation: {heroTypographyAnimation.enabled ? 'On' : 'Off'}</Text></Pressable>
       <View style={{ flexDirection: 'row', gap: 6 }}>
