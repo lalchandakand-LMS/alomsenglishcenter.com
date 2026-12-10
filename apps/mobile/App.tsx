@@ -776,7 +776,7 @@ export default function App() {
                 <Text style={{ color: '#7c2d12', fontSize: 15, fontWeight: '900' }}>আপনার প্রোফাইল</Text>
                 <Text style={{ color: '#c45a12', fontSize: 12, fontWeight: '900' }}>{percent}% সম্পন্ন</Text>
               </View>
-              <View style={{ height: 7, borderRadius: 8, backgroundColor: '#ffedd5', overflow: 'hidden' }}><View style={{ height: 7, width: percent + '%', backgroundColor: '#ff7900', borderRadius: 8 }} /></View>
+              <View style={{ height: 7, borderRadius: 8, backgroundColor: '#ffedd5', overflow: 'hidden' }}><View style={{ height: 7, width: `${percent}%` as `${number}%`, backgroundColor: '#ff7900', borderRadius: 8 }} /></View>
               <Text style={{ color: '#7c2d12', fontSize: 11 }}>নাম ও ইমেইল তৈরি আছে। মোবাইল ও প্রোফাইল ছবি পরে যোগ করতে পারবেন।</Text>
               <Pressable onPress={() => { setProfileNameDraft(user.displayName || ''); setProfilePhoneDraft(typeof user.phone === 'string' ? user.phone : ''); setProfileAvatarDraft(typeof user.avatarUrl === 'string' ? user.avatarUrl : ''); setProfileEditing((value) => !value); }} style={{ alignSelf: 'flex-start', backgroundColor: '#ff7900', borderRadius: 9, paddingHorizontal: 14, paddingVertical: 9 }}>
                 <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>{profileEditing ? 'এডিট বন্ধ করুন' : 'প্রোফাইল সম্পূর্ণ করুন / Edit'}</Text>
