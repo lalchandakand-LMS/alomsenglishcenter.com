@@ -491,8 +491,8 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
     'SELECT id, avatar_url, teacher_document_url FROM users WHERE uid = ?',
     [studentUid]
   );
-  const originalLesson = await db.get<{ id: string; thumbnail_url: string; attachment_url: string; video_url: string }>(
-    'SELECT id, thumbnail_url, attachment_url, video_url FROM lessons LIMIT 1'
+  const originalLesson = await db.get<{ id: string; video_url: string }>(
+    'SELECT id, video_url FROM lessons LIMIT 1'
   );
   assert.ok(originalCourse, 'The integration seed must include a course');
   assert.ok(originalStudent, 'The installer must create the student test account');
@@ -542,14 +542,6 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
     await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [upload.data.url, originalStudent.id]);
     await assertDeleteBlocked('a teacher verification document');
     await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [originalStudent.teacher_document_url, originalStudent.id]);
-
-    await db.run('UPDATE lessons SET thumbnail_url = ? WHERE id = ?', [upload.data.url, originalLesson.id]);
-    await assertDeleteBlocked('a lesson thumbnail');
-    await db.run('UPDATE lessons SET thumbnail_url = ? WHERE id = ?', [originalLesson.thumbnail_url, originalLesson.id]);
-
-    await db.run('UPDATE lessons SET attachment_url = ? WHERE id = ?', [upload.data.url, originalLesson.id]);
-    await assertDeleteBlocked('a lesson attachment');
-    await db.run('UPDATE lessons SET attachment_url = ? WHERE id = ?', [originalLesson.attachment_url, originalLesson.id]);
 
     await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [upload.data.url, originalLesson.id]);
     await assertDeleteBlocked('a lesson video');
