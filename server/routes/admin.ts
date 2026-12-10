@@ -556,6 +556,50 @@ adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, 
   }
 });
 
+adminRouter.get('/teacher-verification/history', requireAdminPin, async (req, res) => {
+  try {
+    const requestedLimit = Number(req.query.limit);
+    const requestedOffset = Number(req.query.offset);
+    const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.floor(requestedLimit))) : 50;
+    const offset = Number.isFinite(requestedOffset) ? Math.max(0, Math.floor(requestedOffset)) : 0;
+    const teacherUid = String(req.query.teacherUid || '').trim().slice(0, 128);
+    const db = getDb();
+    const filter = teacherUid
+      ? " AND ((l.action_type = 'teacher_verification_submitted' AND (LOWER(l.actor_email) = LOWER((SELECT email FROM users WHERE uid = ? AND role = 'teacher')) OR l.summary LIKE ?)) OR (l.action_type = 'teacher_verification_reviewed' AND l.summary LIKE ?))"
+      : '';
+    const params: Array<string | number> = teacherUid
+      ? [teacherUid, `%Teacher ${teacherUid} submitted a verification document link:%`, `%Teacher ${teacherUid} verification%`, limit, offset]
+      : [limit, offset];
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT l.id, l.actor_email, l.actor_role, l.action_type, l.summary, l.created_at,
+        CASE WHEN l.action_type = 'teacher_verification_submitted'
+          THEN (SELECT uid FROM users WHERE LOWER(email) = LOWER(l.actor_email) AND role = 'teacher' LIMIT 1)
+          ELSE NULL END AS submitted_teacher_uid
+       FROM activity_logs l
+       WHERE l.action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')${filter}
+       ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`,
+      params
+    );
+    const events = rows.map((row) => {
+      const summary = String(row.summary || '');
+      const submittedUid = summary.match(/^Teacher ([^ ]+) submitted a verification document link/)?.[1] || '';
+      const reviewUid = summary.match(/^Teacher ([^ ]+) verification /)?.[1] || '';
+      return {
+        id: String(row.id),
+        teacherUid: String(submittedUid || row.submitted_teacher_uid || reviewUid),
+        actorEmail: String(row.actor_email || ''),
+        actorRole: String(row.actor_role || ''),
+        actionType: String(row.action_type || ''),
+        summary,
+        createdAt: String(row.created_at || ''),
+      };
+    });
+    res.json({ events, limit, offset, hasMore: events.length === limit });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load teacher verification history.' });
+  }
+});
+
 adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { status?: string; note?: string };
@@ -576,19 +620,60 @@ adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: Authe
       res.status(400).json({ error: 'The teacher has not submitted a verification document link.' });
       return;
     }
+    if (String(target.teacher_verification_status || 'not_submitted') !== 'pending') {
+      res.status(409).json({ error: 'This teacher verification is not pending review. The teacher must submit or resubmit a document before another decision.' });
+      return;
+    }
     const now = new Date().toISOString();
-    await db.run(
-      'UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ?',
-      [body.status, note, req.user!.email, now, req.params.uid]
-    );
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'teacher_verification_reviewed', `Teacher ${req.params.uid} verification ${body.status}: ${note}`, now]
-    );
+    const reviewed = await db.transaction(async (tx) => {
+      const changed = await tx.run(
+        "UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ? AND role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> '' AND teacher_document_url = ?",
+        [body.status, note, req.user!.email, now, req.params.uid, String(target.teacher_document_url)]
+      );
+      if (changed.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'teacher_verification_reviewed', `Teacher ${req.params.uid} verification ${body.status}: ${note}`, now]
+      );
+      return true;
+    });
+    if (!reviewed) {
+      res.status(409).json({ error: 'This teacher verification was already reviewed. Refresh the user record before trying again.' });
+      return;
+    }
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [req.params.uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to review teacher verification.' });
+  }
+});
+
+adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    if (!uid || uid === req.user!.uid) {
+      res.status(400).json({ error: 'For safety, you cannot revoke your own active Admin session here.' });
+      return;
+    }
+    const db = getDb();
+    const target = await db.get<Record<string, unknown>>('SELECT uid, email, role FROM users WHERE uid = ?', [uid]);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const changed = await tx.run('UPDATE users SET session_version = session_version + 1 WHERE uid = ?', [uid]);
+      if (changed.changes !== 1) throw new Error('Unable to revoke the user sessions.');
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'user_sessions_revoked',
+          `Admin revoked all active sessions for user ${uid} (${String(target.email || '')}, role ${String(target.role || '')}).`, now]
+      );
+    });
+    res.json({ revoked: true, uid });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to revoke user sessions.' });
   }
 });
 
@@ -621,10 +706,30 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
     const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
 
-    await db.run(
-      'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
-      [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
-    );
+    const accessChanged = nextRole !== currentRole || nextActive !== Number(target.active ?? 1);
+    await db.transaction(async (tx) => {
+      await tx.run(
+        accessChanged
+          ? 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ?, session_version = session_version + 1 WHERE uid = ?'
+          : 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
+        [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
+      );
+
+      if (accessChanged) {
+        const now = new Date().toISOString();
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+            req.user!.email,
+            'admin',
+            'user_access_changed',
+            `Updated access for user ${uid}: role ${currentRole} → ${nextRole}; active ${Number(target.active ?? 1)} → ${nextActive}. Existing sessions revoked.`,
+            now,
+          ]
+        );
+      }
+    });
 
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
@@ -763,10 +868,18 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
           ]);
         }
       } else if (body.status === 'rejected') {
-        await tx.run(
-          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
+        // Make the enrollment transition itself the idempotency guard. This remains safe
+        // when two Admin requests reject the same verified payment concurrently.
+        const suspendedEnrollment = await tx.run(
+          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ? AND status IN ('active', 'completed')",
           [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
         );
+        if (suspendedEnrollment.changes > 0) {
+          await tx.run(
+            'UPDATE courses SET enrolled_count = CASE WHEN enrolled_count > 0 THEN enrolled_count - 1 ELSE 0 END WHERE id = ?',
+            [String(txRow.course_id)]
+          );
+        }
         // Return the reserved physical unit exactly once when a Store payment is rejected.
         if (String(txRow.status) === 'pending') {
           const reservation = await tx.get<{ id: string }>(
@@ -1487,6 +1600,10 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
       'SELECT * FROM admission_applications WHERE id = ?', [req.params.applicationId]
     );
     if (!application) { res.status(404).json({ error: 'Admission application not found.' }); return; }
+    if (String(application.status) === 'approved' && body.status !== 'approved') {
+      res.status(409).json({ error: 'An approved application cannot be moved back to pending or rejected. Manage the linked enrollment separately.' });
+      return;
+    }
     const reviewNote = String(body.reviewNote || '').trim();
     if (reviewNote.length > 2000) { res.status(400).json({ error: 'Review note is too long.' }); return; }
     const now = new Date().toISOString();
@@ -1498,19 +1615,30 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
         if (!lookup || !String(application.course_id || '').trim()) {
           throw new Error('Approval requires a linked student account and a selected course.');
         }
-        const student = await tx.get<{ uid: string; role: string }>(
-          'SELECT uid, role FROM users WHERE uid = ? OR LOWER(email) = ? OR phone = ?',
+        const student = await tx.get<{ uid: string; role: string; active: number }>(
+          'SELECT uid, role, active FROM users WHERE (uid = ? OR LOWER(email) = ? OR phone = ?) AND active = 1',
           [lookup, lookup.toLowerCase(), lookup]
         );
-        if (!student || student.role !== 'student') throw new Error('No matching student account was found. Link an existing Student account before approval.');
+        if (!student || Number(student.active) !== 1) {
+          throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
+        }
+        if (String(application.status) === 'approved' && String(application.linked_user_id || '') !== student.uid) {
+          throw new Error('APPROVED_APPLICATION_RELINK_FORBIDDEN: an approved application cannot be linked to a different student. Manage the existing enrollment separately.');
+        }
+        if (student.role !== 'student') {
+          throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
+        }
         linkedUserId = student.uid;
         const courseId = String(application.course_id);
-        const existing = await tx.get<{ id: string }>(
-          'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ?', [student.uid, courseId]
+        const existing = await tx.get<{ id: string; status: string }>(
+          'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?', [student.uid, courseId]
         );
         if (existing) {
           enrollmentId = existing.id;
-          await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+          // Re-approval must not erase a learner's completed course state.
+          if (existing.status !== 'completed') {
+            await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+          }
         } else {
           enrollmentId = `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
           await tx.run(
@@ -1536,7 +1664,9 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
     res.json({ id: req.params.applicationId, status: body.status, linkedUserId, enrollmentId, reviewedAt: now });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to review admission application.';
-    res.status(message.includes('requires') || message.includes('No matching') ? 400 : 500).json({ error: message });
+    const status = message.includes('APPROVED_APPLICATION_RELINK_FORBIDDEN') ? 409
+      : message.includes('requires') || message.includes('No matching') ? 400 : 500;
+    res.status(status).json({ error: message.replace('APPROVED_APPLICATION_RELINK_FORBIDDEN: ', '') });
   }
 });
 
