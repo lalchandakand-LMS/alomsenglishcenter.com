@@ -805,7 +805,7 @@ portalsRouter.put(
           return;
         }
       }
-      if (!title || (nextClassMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\\/\\//i.test(meetingLink))) {
+      if (!title || (nextClassMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
         res.status(400).json({ error: nextClassMode === 'p2p'
           ? 'Provide a valid class title.'
           : 'A class title and valid http(s) meeting link are required.' });
