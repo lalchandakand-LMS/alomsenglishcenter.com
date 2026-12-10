@@ -49,7 +49,7 @@ for bin in node mysql gzip sha256sum realpath; do
   command -v "$bin" >/dev/null 2>&1 || { echo "Missing required command: $bin" >&2; exit 1; }
 done
 
-MYSQL_CNF="$BACKUP_DIR/.$APP_NAME-restore-$.cnf"
+MYSQL_CNF="$BACKUP_DIR/.$APP_NAME-restore-$$.cnf"
 [ ! -e "$MYSQL_CNF" ] || { echo "Temporary MySQL config path already exists; refusing restore." >&2; exit 1; }
 RESTORE_SQL_TMP="$(mktemp "$BACKUP_DIR/.$APP_NAME-restore-XXXXXX")"
 cleanup() { rm -f -- "$MYSQL_CNF" "$RESTORE_SQL_TMP"; }
