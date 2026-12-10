@@ -1370,11 +1370,14 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
           'SELECT uid, role, active FROM users WHERE (uid = ? OR LOWER(email) = ? OR phone = ?) AND active = 1',
           [lookup, lookup.toLowerCase(), lookup]
         );
-        if (!student || student.role !== 'student' || Number(student.active) !== 1) {
+        if (!student || Number(student.active) !== 1) {
           throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
         }
         if (String(application.status) === 'approved' && String(application.linked_user_id || '') !== student.uid) {
           throw new Error('APPROVED_APPLICATION_RELINK_FORBIDDEN: an approved application cannot be linked to a different student. Manage the existing enrollment separately.');
+        }
+        if (student.role !== 'student') {
+          throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
         }
         linkedUserId = student.uid;
         const courseId = String(application.course_id);
