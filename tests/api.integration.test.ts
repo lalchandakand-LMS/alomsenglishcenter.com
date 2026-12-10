@@ -1648,6 +1648,16 @@ test('10. Admin admission review links approved applications to existing unique 
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
   );
   assert.equal(duplicateApproval.status, 200);
+  const adminUidRow = await db.get<{ uid: string }>(
+    "SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1"
+  );
+  assert.ok(adminUidRow?.uid);
+  const relinkAttempt = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: adminUidRow.uid } }
+  );
+  assert.equal(relinkAttempt.status, 409, 'an approved application must not be relinked to another account');
+  assert.match(relinkAttempt.data.error, /cannot be linked to a different student/i);
   const count = await db.get<{ total: number }>(
     'SELECT COUNT(*) AS total FROM enrollments WHERE user_id = ? AND course_id = ?',
     [studentUid, 'spoken-english-fluency-pro']
