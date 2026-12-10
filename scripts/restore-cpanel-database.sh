@@ -4,6 +4,11 @@
 set -Eeuo pipefail
 umask 077
 
+APP_PATH="$(printenv APP_PATH 2>/dev/null || true)"
+BACKUP_PATH="$(printenv BACKUP_PATH 2>/dev/null || true)"
+BACKUP_SHA256="$(printenv BACKUP_SHA256 2>/dev/null || true)"
+CONFIRM_DATABASE_RESTORE="$(printenv CONFIRM_DATABASE_RESTORE 2>/dev/null || true)"
+
 [ -n "$APP_PATH" ] || { echo "APP_PATH is required." >&2; exit 1; }
 [ -n "$BACKUP_PATH" ] || { echo "BACKUP_PATH is required." >&2; exit 1; }
 [ -n "$BACKUP_SHA256" ] || { echo "BACKUP_SHA256 is required." >&2; exit 1; }
