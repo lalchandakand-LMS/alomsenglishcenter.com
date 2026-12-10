@@ -1379,11 +1379,53 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   });
   assert.equal(statusAfterRollback.data.currentVersion, '2.0.0');
 
+  // A checksum mismatch must be rejected before creating a pre-restore snapshot or mutating data.
+  const checksumBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { label: 'Checksum rejection regression' },
+  });
+  assert.equal(checksumBackup.status, 201);
+  const usersBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const backupsBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0);
+  await db.run('UPDATE system_backups SET checksum_sha256 = ? WHERE id = ?', ['invalid-checksum', checksumBackup.data.backup.id]);
+  const checksumRestore = await apiJson<{ error: string }>(`/api/admin/updates/backups/${checksumBackup.data.backup.id}/restore`, {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(checksumRestore.status, 400);
+  assert.match(checksumRestore.data.error, /integrity check failed/i);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0), usersBeforeChecksumReject);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0), backupsBeforeChecksumReject,
+    'invalid checksums must not create an automatic pre-restore snapshot');
+
+  // Force a SQL error after restore has started. The transaction must roll back all table changes.
+  const atomicBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { label: 'Atomic restore rollback regression' },
+  });
+  assert.equal(atomicBackup.status, 201);
+  const atomicRow = await db.get<{ payload_json: string }>('SELECT payload_json FROM system_backups WHERE id = ?', [atomicBackup.data.backup.id]);
+  assert.ok(atomicRow?.payload_json);
+  const atomicPayload = JSON.parse(atomicRow.payload_json) as { tables: Record<string, Record<string, unknown>[]> };
+  atomicPayload.tables.users.push({ definitely_invalid_restore_column: 'trigger transaction failure' });
+  const invalidPayloadJson = JSON.stringify(atomicPayload);
+  const invalidPayloadChecksum = crypto.createHash('sha256').update(invalidPayloadJson).digest('hex');
+  await db.run('UPDATE system_backups SET payload_json = ?, checksum_sha256 = ? WHERE id = ?', [
+    invalidPayloadJson, invalidPayloadChecksum, atomicBackup.data.backup.id,
+  ]);
+  const usersBeforeAtomicRestore = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const atomicRestore = await apiJson<{ error: string }>(`/api/admin/updates/backups/${atomicBackup.data.backup.id}/restore`, {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(atomicRestore.status, 400);
+  assert.match(atomicRestore.data.error, /column|insert/i);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0), usersBeforeAtomicRestore,
+    'failed restore transactions must leave the original users table intact');
+  assert.ok(await db.get('SELECT id FROM system_backups WHERE label = ?', [`Auto-safety before restoring ${atomicBackup.data.backup.id}`]),
+    'the automatic pre-restore safety snapshot must survive a failed restore');
+
   // Explicit backup snapshot restore
   const restoreRes = await apiJson<{ restored: boolean }>(`/api/admin/updates/backups/${createdBackupId}/restore`, {
-    method: 'POST',
-    token: adminToken,
-    pinToken: adminPinToken,
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
   });
   assert.equal(restoreRes.status, 200);
   assert.equal(restoreRes.data.restored, true);
