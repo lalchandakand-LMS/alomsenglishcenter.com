@@ -1853,6 +1853,13 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.equal(rejected.data.user.teacherVerificationStatus, 'rejected');
   assert.equal(rejected.data.user.teacherVerificationNote, 'Please upload a clearer certificate.');
 
+  const submissionAudit = await db.get<{ summary: string; actor_email: string }>(
+    "SELECT summary, actor_email FROM activity_logs WHERE action_type = 'teacher_verification_submitted' AND actor_email = ? ORDER BY created_at DESC LIMIT 1",
+    ['verification.teacher@example.com'],
+  );
+  assert.match(submissionAudit?.summary || '', new RegExp(registration.data.user.uid));
+  assert.equal(submissionAudit?.actor_email, 'verification.teacher@example.com');
+
   const auditCount = await db.get<{ total: number }>(
     "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')",
   );
