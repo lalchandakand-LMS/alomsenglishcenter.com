@@ -362,7 +362,10 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 20);
+    assert.equal(Number(total?.count), 21, 'the legacy repair should apply every migration, including password recovery');
+    await runMigrations(legacyDb);
+    const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
+    assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
   } finally {
     await db.close();
   }
