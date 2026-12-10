@@ -26,7 +26,7 @@ portalsRouter.post('/teacher/verification', requireRole('teacher'), async (req: 
     );
     await db.run(
       'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'teacher', 'teacher_verification_submitted', `Teacher ${req.user!.uid} submitted a verification document link`, now]
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'teacher', 'teacher_verification_submitted', `Teacher ${req.user!.uid} submitted a verification document link: ${documentUrl}`, now]
     );
     res.json({ status: 'pending', documentUrl });
   } catch (err) {
