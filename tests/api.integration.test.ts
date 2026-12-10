@@ -2319,7 +2319,7 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.equal(submitted.data.status, 'pending');
 
   const noPin = await apiJson('/api/admin/users/' + registration.data.user.uid + '/verification', {
-    method: 'PATCH', token: adminToken, body: { status: 'approved' },
+    method: 'PATCH', token: adminToken, skipPinToken: true, body: { status: 'approved' },
   });
   assert.equal(noPin.status, 403);
 
@@ -2421,7 +2421,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   const branchManagerEmail = `qa-manager-${suffix}@example.com`;
 
   const couponWithoutPin = await apiJson('/api/admin/coupons', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { code: couponCode, discountPercent: 15 },
   });
   assert.equal(couponWithoutPin.status, 403);
@@ -2559,7 +2559,7 @@ test('Admin can revoke every other user session with PIN protection and an audit
   });
   assert.equal(login.status, 200);
   const noPin = await apiJson('/api/admin/users/' + login.data.user.uid + '/revoke-sessions', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
   });
   assert.equal(noPin.status, 403, 'session revocation must require Admin PIN');
   const adminUser = await db.get<{ uid: string }>("SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1");
@@ -3179,7 +3179,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   const branchManagerEmail = `qa-manager-${suffix}@example.com`;
 
   const couponWithoutPin = await apiJson('/api/admin/coupons', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { code: couponCode, discountPercent: 15 },
   });
   assert.equal(couponWithoutPin.status, 403);
