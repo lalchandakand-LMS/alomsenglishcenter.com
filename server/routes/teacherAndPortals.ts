@@ -213,7 +213,7 @@ portalsRouter.get(
             [teacherId]
           );
       const submissions = await db.all<Record<string, unknown>>(
-        `SELECT s.*, a.title AS assignment_title, u.display_name AS student_name, u.email AS student_email
+        `SELECT s.*, a.title AS assignment_title, a.max_marks AS assignment_max_marks, u.display_name AS student_name, u.email AS student_email
          FROM assignment_submissions s
          INNER JOIN assignments a ON s.assignment_id = a.id
          INNER JOIN courses c ON a.course_id = c.id
@@ -280,6 +280,7 @@ portalsRouter.get(
           id: String(s.id),
           assignmentId: String(s.assignment_id),
           assignmentTitle: String(s.assignment_title || ''),
+          maxMarks: Number(s.assignment_max_marks ?? 100),
           userId: String(s.user_id),
           studentName: String(s.student_name || 'Student'),
           studentEmail: String(s.student_email || ''),
