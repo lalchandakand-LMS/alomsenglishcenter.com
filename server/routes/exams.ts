@@ -310,6 +310,24 @@ async function ensureTeacherOwnsCourse(
   return true;
 }
 
+async function ensureExamQuestionsEditable(
+  res: { status: (code: number) => { json: (body: unknown) => void } },
+  examId: string
+): Promise<boolean> {
+  const attempts = await getDb().get<{ total: number | string }>(
+    'SELECT COUNT(*) AS total FROM exam_attempts WHERE exam_id = ?',
+    [examId]
+  );
+  if (Number(attempts?.total || 0) > 0) {
+    res.status(409).json({
+      error: 'এই পরীক্ষায় শিক্ষার্থীর submission রয়েছে। ফলাফলের নির্ভরযোগ্যতা বজায় রাখতে প্রশ্ন যোগ, সম্পাদনা বা মুছে ফেলা বন্ধ। নতুন সংস্করণের জন্য আলাদা পরীক্ষা তৈরি করুন।',
+      code: 'EXAM_QUESTIONS_LOCKED_AFTER_ATTEMPTS',
+    });
+    return false;
+  }
+  return true;
+}
+
 // Teacher/Admin exam CRUD
 examsRouter.post(
   '/exams',
@@ -491,6 +509,7 @@ examsRouter.post(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, examRow.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
 
 
       const countRow = await db.get<{ cnt: number }>(
@@ -548,6 +567,7 @@ examsRouter.put(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
       const question = await db.get<{ id: string }>(
         'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
         [questionId, examId]
@@ -580,6 +600,7 @@ examsRouter.delete(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
       const question = await db.get<{ id: string }>(
         'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
         [questionId, examId]
