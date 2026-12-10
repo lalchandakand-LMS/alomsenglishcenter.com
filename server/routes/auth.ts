@@ -235,7 +235,7 @@ authRouter.post('/resend-verification', async (req, res) => {
 
 authRouter.post('/forgot-password', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
   const ipLimit = await checkPersistentRateLimit(`password-reset-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
@@ -275,7 +275,7 @@ authRouter.post('/reset-password', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(code) || password.length < 8 || password.length > 128) {
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code) || password.length < 8 || password.length > 128) {
     res.status(400).json({ error: 'Enter a valid email, 6-digit code, and password of at least 8 characters.' }); return;
   }
   const ipLimit = await checkPersistentRateLimit(`password-reset-verify-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
