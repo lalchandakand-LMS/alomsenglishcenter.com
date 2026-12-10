@@ -1938,13 +1938,29 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   });
   assert.equal(rejectWithoutReason.status, 400);
 
-  const approved = await apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
-    '/api/admin/users/' + registration.data.user.uid + '/verification',
-    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
-  );
-  assert.equal(approved.status, 200);
+  const reviewPath = '/api/admin/users/' + registration.data.user.uid + '/verification';
+  const concurrentReviews = await Promise.all([
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+  ]);
+  assert.equal(concurrentReviews.filter((result) => result.status === 200).length, 1,
+    'only one concurrent Admin decision may consume a pending verification');
+  assert.equal(concurrentReviews.filter((result) => result.status === 409).length, 1,
+    'the second concurrent decision must be rejected as already reviewed');
+  const approved = concurrentReviews.find((result) => result.status === 200)!;
   assert.equal(approved.data.user.teacherVerificationStatus, 'approved');
   assert.equal(approved.data.user.teacherVerifiedBy, 'owner@alomsenglishcenter.com');
+
+  const duplicateReview = await apiJson(reviewPath, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' },
+  });
+  assert.equal(duplicateReview.status, 409, 'a completed decision cannot be repeated without a fresh teacher submission');
 
   const teacherRow = await db.get<{ teacher_verification_status: string; teacher_document_url: string }>(
     'SELECT teacher_verification_status, teacher_document_url FROM users WHERE uid = ?',
@@ -1965,10 +1981,47 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.equal(rejected.data.user.teacherVerificationStatus, 'rejected');
   assert.equal(rejected.data.user.teacherVerificationNote, 'Please upload a clearer certificate.');
 
+  const submissionAudit = await db.get<{ summary: string; actor_email: string }>(
+    "SELECT summary, actor_email FROM activity_logs WHERE action_type = 'teacher_verification_submitted' AND actor_email = ? ORDER BY created_at DESC LIMIT 1",
+    ['verification.teacher@example.com'],
+  );
+  assert.ok((submissionAudit?.summary || '').includes(registration.data.user.uid));
+  assert.equal(submissionAudit?.actor_email, 'verification.teacher@example.com');
+
   const auditCount = await db.get<{ total: number }>(
     "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')",
   );
   assert.ok(Number(auditCount?.total) >= 4);
+
+  const historyWithoutPin = await apiJson('/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid, {
+    token: adminToken,
+  });
+  assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
+
+  const teacherEmailBeforeHistoryCheck = 'verification.teacher@example.com';
+  await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+    'verification.teacher.renamed@example.com',
+    registration.data.user.uid,
+  ]);
+  let history: { status: number; data: { events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> } };
+  try {
+    history = await apiJson<{ events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> }>(
+      '/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid + '&limit=10',
+      { token: adminToken, pinToken: adminPinToken },
+    );
+  } finally {
+    await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+      teacherEmailBeforeHistoryCheck,
+      registration.data.user.uid,
+    ]);
+  }
+  assert.equal(history!.status, 200);
+  assert.ok(history!.data.events.length >= 3, 'history includes the initial submission, resubmission, and Admin decisions after an email change');
+  assert.ok(history!.data.events.every((event) => event.teacherUid === registration.data.user.uid));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_submitted' && event.summary.includes('updated-certificate')));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_reviewed' && event.summary.includes('Please upload a clearer certificate.')));
+  assert.ok(history!.data.events.some((event) => event.actorEmail === 'owner@alomsenglishcenter.com'));
+
 });
 
 test('Admin coupon and branch-manager CRUD requires PIN and persists create/update/delete', async () => {

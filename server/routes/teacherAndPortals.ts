@@ -20,14 +20,17 @@ portalsRouter.post('/teacher/verification', requireRole('teacher'), async (req: 
     }
     const db = getDb();
     const now = new Date().toISOString();
-    await db.run(
-      "UPDATE users SET teacher_verification_status = 'pending', teacher_document_url = ?, teacher_verification_note = '', teacher_verified_by = '', teacher_verified_at = '' WHERE uid = ? AND role = 'teacher'",
-      [documentUrl, req.user!.uid]
-    );
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'teacher', 'teacher_verification_submitted', 'Submitted teacher verification document link', now]
-    );
+    await db.transaction(async (tx) => {
+      const changed = await tx.run(
+        "UPDATE users SET teacher_verification_status = 'pending', teacher_document_url = ?, teacher_verification_note = '', teacher_verified_by = '', teacher_verified_at = '' WHERE uid = ? AND role = 'teacher'",
+        [documentUrl, req.user!.uid]
+      );
+      if (changed.changes !== 1) throw new Error('Teacher account was not found or is no longer eligible to submit verification.');
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'teacher', 'teacher_verification_submitted', `Teacher ${req.user!.uid} submitted a verification document link: ${documentUrl}`, now]
+      );
+    });
     res.json({ status: 'pending', documentUrl });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit teacher verification.' });
