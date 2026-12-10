@@ -2293,6 +2293,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       body: {
         title: 'AEC Unassigned Batch Access Test',
         classMode: 'p2p',
+        instructorId: course.instructor_id,
         courseId: course.id,
         batchId: wrongBatchId,
         scheduledAtLabel: 'Now',
