@@ -65,6 +65,11 @@ authRouter.post('/register', async (req, res) => {
     res.status(400).json({ error: 'Password must be at least 8 characters.' }); return;
   }
 
+  const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
+  if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
+  }
+
   const verificationSettings = await getVerificationSettings();
   if (!verificationSettings.emailEnabled) {
     res.status(503).json({ error: 'Email verification is currently disabled. Please contact the site administrator.' }); return;
@@ -89,6 +94,18 @@ authRouter.post('/register', async (req, res) => {
         error: 'An account with this email already exists or is awaiting verification. Please sign in or request a verification code.',
       });
       return;
+    }
+    if (normalizedPhone) {
+      const existingPhone = await db.get<{ uid: string }>(
+        `SELECT uid FROM users
+         WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ?
+         LIMIT 1`,
+        [normalizedPhone],
+      );
+      if (existingPhone) {
+        res.status(409).json({ error: 'This mobile number is already linked to an account. Please sign in with it or use another number.' });
+        return;
+      }
     }
 
     const uid = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
