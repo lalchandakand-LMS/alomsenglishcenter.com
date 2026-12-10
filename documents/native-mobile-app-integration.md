@@ -67,6 +67,7 @@ The Expo workspace already exists at `apps/mobile/`; Phase 1 is no longer a futu
 
 Implemented in the current mobile PR (not yet merged or released):
 - Student, Teacher and Admin authentication using the existing API; role-based learner and Staff Studio navigation.
+- Optional mobile number capture during registration is contact data only. Email/password and email OTP remain the enabled authentication path; phone sign-in is deliberately disabled until a real phone-ownership verification flow is configured and tested. Google/Facebook/Apple sign-in also remains pending owner-controlled OAuth configuration and server-side token verification.
 - SecureStore-backed bearer-token persistence, email registration/verification, session restoration and server-side logout.
 - CMS-driven login/home content, AEC logo and teacher imagery, orange-first Orange / Cream / White / Charcoal styling, course and lesson discovery, lesson notes/video handoff, lesson completion and server-graded quizzes.
 - Checkout quote/submission using the existing server-calculated price and payment settings; paid enrollments remain pending verification.
@@ -83,17 +84,17 @@ Important limits:
 - The native classroom is a peer-to-peer WebRTC implementation with signaling through the existing API; it is not an SFU/TURN-backed guarantee. Keep class size conservative and do not advertise production readiness until NAT/network, device and capacity testing passes.
 - Admin functionality is broader but still not full parity with the website Admin Panel. Remaining review includes any web-only content modules or settings not yet represented in native CMS, plus complete CI/device verification.
 - The attendance correction UI uses the existing Admin PIN-protected `PATCH /api/admin/attendance/:attendanceId` route. Learner self-attendance remains prohibited by `POST /api/attendance/online`.
-- The current CI workflow is configured for TypeScript typecheck and Android JS bundle export. The latest PR #206 head has both LMS CI and Native Android workflow runs, but neither has executed a step: the Actions job records show `runner_id: 0`, empty `runner_name`, `steps: []`, and a 1–3 second job lifetime. The same runner-allocation signature is present on the other open website PRs. This is an Actions runner provisioning/availability blocker, not a test/build result; the available GitHub connection can inspect and retry runs but cannot administer hosted runners or inspect account billing.
+- The PR #206 source has previously passed LMS CI and the Native Android workspace checks (TypeScript typecheck and Android JavaScript bundle export). These checks do not replace a fresh CI run after subsequent branch changes, a native APK installation, or physical-device QA. The app PR remains Draft and unmerged; do not describe the app as production-released.
 
 ## Android-first delivery sequence
 
-### Phase 1 — safe foundation (implemented, pending CI verification)
+### Phase 1 — safe foundation (source implemented; revalidation pending after latest branch changes)
 - Maintain the existing isolated Expo React Native workspace; do not recreate it or change the website deployment pipeline.
 - Continue hardening the typed API client, secure session lifecycle, API error handling and expiry/logout behavior. The current PR #206 implementation preserves a saved SecureStore token through network/timeout/5xx errors and clears it only for explicit HTTP 401/403 rejection; physical offline/reconnect testing remains pending.
 - Keep the API base URL environment-configurable and avoid embedding production secrets.
 - Add focused automated tests for API error handling, expired sessions and secure logout behavior.
 
-### Phase 2 — learning and staff MVP (implemented in the open PR, pending device QA)
+### Phase 2 — learning and staff MVP (implemented in the open PR, pending fresh CI and device QA)
 - Course discovery, lessons, quizzes, progress, exams and checkout through existing endpoints.
 - Student ID card, QR verification and PDF sharing.
 - Teacher/Admin Staff Studio, live classes and native Admin management/CMS functions described above.
@@ -107,7 +108,7 @@ Important limits:
 ## Current blockers / items requiring source verification
 
 - Re-verify API response shapes and authorization checks against the live deployed release before each new feature; source compatibility alone is not a production integration test.
-- Run the mobile CI workflow successfully and investigate the existing early-failing workflow runs before calling the workspace build-verified.
+- Re-run the mobile CI workflow against the latest PR #206 head after the recent authentication and Admin-control updates.
 - Complete physical Android testing for sign-in, SecureStore restoration, checkout, QR/PDF sharing, WebRTC permissions, reconnects and classroom lifecycle.
 - Confirm the live production API health response and API compatibility against the deployed release.
 - Decide push provider and add a secure, authenticated device registration/unregistration API before enabling push.
