@@ -48,6 +48,12 @@
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#FF7900"
+    },
+    "owner": "aloms-english-center",
+    "extra": {
+      "eas": {
+        "projectId": "28636ac6-1690-47a0-bca8-ff97ebca1d0c"
+      }
     }
   }
 }
