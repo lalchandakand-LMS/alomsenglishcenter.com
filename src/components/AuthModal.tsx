@@ -236,10 +236,10 @@ export function AuthModal({
 
               {(!verificationPending || recoveryStep) && (
                 <div>
-                  <label className={labelClass}>{bn ? 'ইমেইল ঠিকানা' : 'Email address'}</label>
+                  <label className={labelClass}>{mode === 'login' ? (bn ? 'ইমেইল বা মোবাইল নম্বর' : 'Email or mobile number') : (bn ? 'ইমেইল ঠিকানা' : 'Email address')}</label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={inputClass} />
+                    <input type={mode === 'login' ? 'text' : 'email'} required autoComplete={mode === 'login' ? 'username' : 'email'} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={mode === 'login' ? (bn ? 'ইমেইল অথবা মোবাইল নম্বর' : 'Email or mobile number') : 'name@example.com'} className={inputClass} />
                   </div>
                 </div>
               )}
