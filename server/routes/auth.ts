@@ -379,15 +379,22 @@ authRouter.post('/reset-password', async (req, res) => {
 authRouter.post('/login', async (req, res) => {
   try {
     const body = (req.body || {}) as { email?: unknown; password?: unknown };
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const identifier = typeof body.email === 'string' ? body.email.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const email = identifier.toLowerCase();
+    const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
+    const normalizedPhone = identifier.replace(/[\\s()+-]/g, '');
 
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required.' });
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Email or mobile number and password are required.' });
+      return;
+    }
+    if (!isEmail && !/^\\d{8,15}$/.test(normalizedPhone)) {
+      res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
 
-    const rateKey = `login:${req.ip || 'local'}:${email}`;
+    const rateKey = `login:${req.ip || 'local'}:${isEmail ? email : normalizedPhone}`;
     const limit = await checkPersistentRateLimit(rateKey, 10, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
@@ -397,18 +404,24 @@ authRouter.post('/login', async (req, res) => {
     }
 
     const db = getDb();
-    const row = await db.get<Record<string, unknown>>(
-      'SELECT * FROM users WHERE email = ?',
-      [email]
-    );
+    const matches = isEmail
+      ? await db.all<Record<string, unknown>>('SELECT * FROM users WHERE email = ? LIMIT 2', [email])
+      : await db.all<Record<string, unknown>>(
+          `SELECT * FROM users
+           WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ?
+           LIMIT 2`,
+          [normalizedPhone],
+        );
+    // A duplicated phone number must never select an arbitrary account.
+    const row = matches.length === 1 ? matches[0] : undefined;
     if (!row || Number(row.active ?? 1) !== 1) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      res.status(401).json({ error: 'Invalid email/mobile number or password.' });
       return;
     }
 
     const valid = await verifySecret(password, String(row.password_hash || ''));
     if (!valid) {
-      res.status(401).json({ error: 'Invalid email or password.' });
+      res.status(401).json({ error: 'Invalid email/mobile number or password.' });
       return;
     }
 
