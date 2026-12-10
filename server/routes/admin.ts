@@ -19,6 +19,51 @@ import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lms
 
 export const adminRouter = Router();
 
+// PIN verification must remain reachable before any PIN-protected Admin route.
+adminRouter.post('/verify-pin', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = req.user!;
+    const body = req.body as { pin?: string };
+    const pin = (body.pin || '').trim();
+    if (!pin) {
+      res.status(400).json({ error: 'Security PIN is required.' });
+      return;
+    }
+
+    const rateKey = `admin-pin:${req.ip || 'local'}:${user.uid}`;
+    const limit = await checkPersistentRateLimit(rateKey, 5, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: `Too many invalid PIN attempts. Locked for ${limit.retryAfterSeconds}s.`,
+      });
+      return;
+    }
+
+    const db = getDb();
+    const row = await db.get<{ secret_hash: string }>(
+      "SELECT secret_hash FROM system_secrets WHERE secret_key = 'admin_pin'"
+    );
+    if (!row?.secret_hash) {
+      res.status(403).json({
+        error: 'No Admin PIN configured in database. Run installer or set ADMIN_INITIAL_PIN.',
+      });
+      return;
+    }
+
+    const valid = await verifySecret(pin, row.secret_hash);
+    if (!valid) {
+      res.status(403).json({ error: 'Incorrect Admin Security PIN.' });
+      return;
+    }
+
+    await resetPersistentRateLimit(rateKey);
+    const pinToken = issueAdminPinGrant(user.uid);
+    res.json({ verified: true, pinToken });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'PIN verification failed.' });
+  }
+});
+
 // One Admin role receives the complete administrator workspace and management permissions.
 adminRouter.use(requireRole('admin'));
 
@@ -95,49 +140,7 @@ export async function requireAdminPin(
   }
 }
 
-adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
-  try {
-    const user = req.user!;
-    const body = req.body as { pin?: string };
-    const pin = (body.pin || '').trim();
-    if (!pin) {
-      res.status(400).json({ error: 'Security PIN is required.' });
-      return;
-    }
 
-    const rateKey = `admin-pin:${req.ip || 'local'}:${user.uid}`;
-    const limit = await checkPersistentRateLimit(rateKey, 5, 15 * 60 * 1000);
-    if (!limit.allowed) {
-      res.status(429).json({
-        error: `Too many invalid PIN attempts. Locked for ${limit.retryAfterSeconds}s.`,
-      });
-      return;
-    }
-
-    const db = getDb();
-    const row = await db.get<{ secret_hash: string }>(
-      "SELECT secret_hash FROM system_secrets WHERE secret_key = 'admin_pin'"
-    );
-    if (!row?.secret_hash) {
-      res.status(403).json({
-        error: 'No Admin PIN configured in database. Run installer or set ADMIN_INITIAL_PIN.',
-      });
-      return;
-    }
-
-    const valid = await verifySecret(pin, row.secret_hash);
-    if (!valid) {
-      res.status(403).json({ error: 'Incorrect Admin Security PIN.' });
-      return;
-    }
-
-    await resetPersistentRateLimit(rateKey);
-    const pinToken = issueAdminPinGrant(user.uid);
-    res.json({ verified: true, pinToken });
-  } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'PIN verification failed.' });
-  }
-});
 
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
