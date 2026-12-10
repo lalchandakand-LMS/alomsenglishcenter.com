@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
+import { requireAdminPin } from './admin.js';
 
 export const examsRouter = Router();
 
@@ -816,22 +817,29 @@ examsRouter.put(
   }
 );
 
+const requireTeacherOrAdminPin = (req: AuthenticatedRequest, res: Parameters<typeof requireAdminPin>[1], next: Parameters<typeof requireAdminPin>[2]) => {
+  if (req.user?.role === 'admin') return requireAdminPin(req, res, next);
+  return next();
+};
+
 examsRouter.patch(
   '/submissions/:submissionId/grade',
   requireRole('teacher', 'admin'),
+  requireTeacherOrAdminPin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { submissionId } = req.params;
       const body = req.body as { grade?: number; feedback?: string };
       const grade = Number(body.grade ?? 0);
-      if (!Number.isFinite(grade) || grade < 0 || grade > 1000) {
+      const feedback = String(body.feedback || '').trim();
+      if (!Number.isFinite(grade) || grade < 0 || grade > 1000 || feedback.length > 5000) {
         res.status(400).json({ error: 'Invalid numeric grade.' });
         return;
       }
 
       const db = getDb();
-      const subRow = await db.get<{ course_id: string }>(
-        `SELECT a.course_id
+      const subRow = await db.get<{ course_id: string; max_marks: number }>(
+        `SELECT a.course_id, a.max_marks
          FROM assignment_submissions s
          INNER JOIN assignments a ON s.assignment_id = a.id
          WHERE s.id = ?`,
@@ -841,12 +849,16 @@ examsRouter.patch(
         res.status(404).json({ error: 'Submission not found.' });
         return;
       }
+      if (grade > Number(subRow.max_marks ?? 100)) {
+        res.status(400).json({ error: `Grade cannot exceed the assignment maximum of ${Number(subRow.max_marks ?? 100)}.` });
+        return;
+      }
       if (!(await ensureTeacherOwnsCourse(req, res, subRow.course_id))) return;
 
       const now = new Date().toISOString();
       await db.run(
         "UPDATE assignment_submissions SET grade = ?, feedback = ?, status = 'graded', graded_at = ? WHERE id = ?",
-        [grade, (body.feedback || '').trim(), now, submissionId]
+        [grade, feedback, now, submissionId]
       );
       res.json({ id: submissionId, grade, status: 'graded', gradedAt: now });
     } catch (err) {
