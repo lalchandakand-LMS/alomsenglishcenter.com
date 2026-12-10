@@ -1842,3 +1842,37 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   );
   assert.ok(Number(auditCount?.total) >= 4);
 });
+
+
+test('admin role or active-state changes revoke previously issued user sessions', async () => {
+  assert.ok(adminToken, 'Admin session must be available for the access-control regression test.');
+  assert.ok(adminPinToken, 'Admin PIN grant must be available for the access-control regression test.');
+  assert.ok(studentToken && studentUid, 'Student session must be available for the access-control regression test.');
+
+  const disabled = await apiJson<{ user: { uid: string; active: boolean } }>(
+    `/api/admin/users/${studentUid}/role`,
+    {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { active: false },
+    }
+  );
+  assert.equal(disabled.status, 200);
+  assert.equal(disabled.data.user.active, false);
+
+  const revokedSession = await apiJson<{ error: string }>('/api/auth/me', { token: studentToken });
+  assert.equal(revokedSession.status, 401, 'the previously issued student token must be rejected immediately');
+
+  const reenabled = await apiJson<{ user: { uid: string; active: boolean } }>(
+    `/api/admin/users/${studentUid}/role`,
+    {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { active: true },
+    }
+  );
+  assert.equal(reenabled.status, 200);
+  assert.equal(reenabled.data.user.active, true);
+});
