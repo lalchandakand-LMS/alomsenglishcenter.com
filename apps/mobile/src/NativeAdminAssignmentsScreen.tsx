@@ -80,7 +80,15 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
       </View>
       <View style={{ borderTopWidth: 1, borderColor: '#fed7aa', paddingTop: 12, gap: 8 }}>
         <Text style={{ color: '#9a3412', fontWeight: '900', fontSize: 13 }}>{editingId ? 'অ্যাসাইনমেন্ট সম্পাদনা' : 'নতুন অ্যাসাইনমেন্ট তৈরি'}</Text>
-        <TextInput value={courseId} onChangeText={setCourseId} placeholder="Course ID" placeholderTextColor="#64748b" style={field} />
+        <Text style={muted}>কোর্স নির্বাচন করুন</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>
+          {overview.courses.map((course) => (
+            <Pressable key={course.id} onPress={() => setCourseId(course.id)} style={{backgroundColor:courseId===course.id?'#c45a12':'#ffedd5',paddingHorizontal:10,paddingVertical:8,borderRadius:8,borderWidth:1,borderColor:courseId===course.id?'#9a3412':'#fed7aa'}}>
+              <Text style={{color:courseId===course.id?'#ffffff':'#9a3412',fontSize:10,fontWeight:'800'}}>{course.title}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {overview.courses.length===0 ? <Text style={muted}>কোনো কোর্স পাওয়া যায়নি। আগে Admin থেকে কোর্স তৈরি করুন।</Text> : null}
         <TextInput value={lessonId} onChangeText={setLessonId} placeholder="Lesson ID (ঐচ্ছিক)" placeholderTextColor="#64748b" style={field} />
         <TextInput value={title} onChangeText={setTitle} placeholder="অ্যাসাইনমেন্টের শিরোনাম" placeholderTextColor="#64748b" style={field} />
         <TextInput value={instructions} onChangeText={setInstructions} placeholder="নির্দেশনা" placeholderTextColor="#64748b" multiline style={[field,{minHeight:70,textAlignVertical:'top'}]} />
