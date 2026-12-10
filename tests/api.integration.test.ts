@@ -2453,7 +2453,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   assert.equal(await db.get('SELECT id FROM coupons WHERE id = ?', [createdCoupon.data.id]), undefined);
 
   const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
   });
   assert.equal(managerWithoutPin.status, 403);
@@ -3211,7 +3211,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   assert.equal(await db.get('SELECT id FROM coupons WHERE id = ?', [createdCoupon.data.id]), undefined);
 
   const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
   });
   assert.equal(managerWithoutPin.status, 403);
