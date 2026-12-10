@@ -655,10 +655,18 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
           ]);
         }
       } else if (body.status === 'rejected') {
-        await tx.run(
-          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ?",
+        // Make the enrollment transition itself the idempotency guard. This remains safe
+        // when two Admin requests reject the same verified payment concurrently.
+        const suspendedEnrollment = await tx.run(
+          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ? AND status IN ('active', 'completed')",
           [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
         );
+        if (suspendedEnrollment.changes > 0) {
+          await tx.run(
+            'UPDATE courses SET enrolled_count = CASE WHEN enrolled_count > 0 THEN enrolled_count - 1 ELSE 0 END WHERE id = ?',
+            [String(txRow.course_id)]
+          );
+        }
         // Return the reserved physical unit exactly once when a Store payment is rejected.
         if (String(txRow.status) === 'pending') {
           const reservation = await tx.get<{ id: string }>(
