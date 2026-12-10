@@ -2735,7 +2735,58 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     );
     assert.equal(started.status, 200);
     assert.equal(started.data.status, 'live');
+
     assert.equal(started.data.mode, 'p2p');
+
+    // The LiveKit token route is fail-closed until the AEC-owned SFU is configured.
+    await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
+    const previousLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    try {
+      delete process.env.LIVEKIT_URL;
+      delete process.env.LIVEKIT_API_KEY;
+      delete process.env.LIVEKIT_API_SECRET;
+      const unconfigured = await apiJson<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/livekit-token',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(unconfigured.status, 503, 'LiveKit token issuance must fail closed without private SFU credentials');
+
+      process.env.LIVEKIT_URL = 'wss://live.example.test';
+      process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+      process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      const issued = await apiJson<{ url: string; roomName: string; token: string; expiresAt: string }>(
+        '/api/live-classroom/' + actualClassId + '/livekit-token',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(issued.status, 200);
+      assert.equal(issued.data.url, 'wss://live.example.test');
+      assert.equal(issued.data.roomName, 'aec-' + actualClassId);
+      const [jwtHeader, jwtPayload, jwtSignature] = issued.data.token.split('.');
+      assert.ok(jwtHeader && jwtPayload && jwtSignature, 'LiveKit token must be a compact JWT');
+      const unsigned = jwtHeader + '.' + jwtPayload;
+      const expectedSignature = crypto.createHmac('sha256', process.env.LIVEKIT_API_SECRET)
+        .update(unsigned).digest('base64url');
+      assert.equal(jwtSignature, expectedSignature, 'LiveKit JWT signature must use the private server secret');
+      const claims = JSON.parse(Buffer.from(jwtPayload, 'base64url').toString('utf8')) as {
+        iss: string; sub: string; exp: number; video: { roomJoin: boolean; room: string; canPublish: boolean; canSubscribe: boolean };
+      };
+      assert.equal(claims.iss, 'aec-test-api-key');
+      assert.equal(claims.sub, studentUid);
+      assert.equal(claims.video.roomJoin, true);
+      assert.equal(claims.video.room, 'aec-' + actualClassId);
+      assert.equal(claims.video.canPublish, true);
+      assert.equal(claims.video.canSubscribe, true);
+      assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
+    } finally {
+      await db.run("UPDATE live_classes SET class_mode = 'p2p' WHERE id = ?", [actualClassId]);
+      if (previousLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousLiveKitEnv.url;
+      if (previousLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousLiveKitEnv.key;
+      if (previousLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousLiveKitEnv.secret;
+    }
 
     const wrongBatchClass = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
       method: 'POST',
