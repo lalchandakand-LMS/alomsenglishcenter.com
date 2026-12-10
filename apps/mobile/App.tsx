@@ -90,6 +90,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('catalog');
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [email, setEmail] = useState('');
+  const [registrationPhone, setRegistrationPhone] = useState('');
   const [fullName, setFullName] = useState('');
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileNameDraft, setProfileNameDraft] = useState('');
@@ -227,11 +228,15 @@ export default function App() {
   };
 
   const handleRegister = async () => {
+    const normalizedPhone = registrationPhone.replace(/[\\s()+-]/g, '');
     if (fullName.trim().length < 2 || !email.trim() || password.length < 8) {
       setError('নাম, ইমেইল এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড লিখুন।'); return;
     }
+    if (registrationPhone.trim() && !/^\\d{8,15}$/.test(normalizedPhone)) {
+      setError('সঠিক মোবাইল নম্বর লিখুন অথবা ঘরটি খালি রাখুন।'); return;
+    }
     setBusy(true); setError('');
-    try { await registerStudent(fullName, email, password, ''); setVerificationSource('register'); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
+    try { await registerStudent(fullName, email, password, registrationPhone.trim()); setVerificationSource('register'); setAuthMode('verify'); setVerificationCode(''); setError('আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।'); }
     catch (err) { setError(err instanceof Error ? err.message : 'রেজিস্ট্রেশন করা যায়নি।'); }
     finally { setBusy(false); }
   };
@@ -573,7 +578,8 @@ export default function App() {
             <View style={styles.form}>
               {authMode === 'register' && <>
                 <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} style={styles.input} />
-                <Text style={styles.helper}>এখন শুধু প্রয়োজনীয় তথ্য দিন। মোবাইল নম্বর ও প্রোফাইলের বাকি তথ্য পরে যোগ করতে পারবেন।</Text>
+                <Text style={styles.label}>মোবাইল নম্বর (ঐচ্ছিক)</Text><TextInput accessibilityLabel="মোবাইল নম্বর" keyboardType="phone-pad" autoComplete="tel" placeholder="01XXXXXXXXX" placeholderTextColor="#64748b" value={registrationPhone} onChangeText={setRegistrationPhone} editable={!busy} style={styles.input} />
+                <Text style={styles.helper}>মোবাইল নম্বরটি অ্যাকাউন্টে যুক্ত থাকবে এবং পরে নম্বর দিয়ে সাইন ইন করতে পারবেন। অ্যাকাউন্ট সক্রিয় করতে এখনো ইমেইল OTP যাচাই প্রয়োজন; SMS OTP এখনো সংযুক্ত নয়।</Text>
               </>}
               {authMode !== 'verify' && <>
                 <Text style={styles.label}>{authMode === 'login' ? 'ইমেইল বা মোবাইল নম্বর' : 'ইমেইল'}</Text><TextInput accessibilityLabel={authMode === 'login' ? 'ইমেইল বা মোবাইল নম্বর' : 'ইমেইল'} autoCapitalize="none" autoComplete={authMode === 'login' ? 'off' : 'email'} keyboardType={authMode === 'login' ? 'default' : 'email-address'} placeholder={authMode === 'login' ? 'ইমেইল অথবা মোবাইল নম্বর' : 'আপনার ইমেইল'} placeholderTextColor="#64748b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
