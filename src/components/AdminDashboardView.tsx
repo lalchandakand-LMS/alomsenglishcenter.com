@@ -2326,7 +2326,18 @@ function AdminOperationsPanels({
                                 {' · '}{event.actionType === 'teacher_verification_reviewed' && event.summary.includes(' rejected:') ? 'Rejected' : event.actionType === 'teacher_verification_reviewed' ? 'Approved' : 'Pending review'}
                               </p>
                               <p className={mutedText}>{new Date(event.createdAt).toLocaleString()} · {event.actorRole} · {event.actorEmail}</p>
-                              <p className="whitespace-pre-wrap break-words">{event.summary}</p>
+                              {event.actionType === 'teacher_verification_submitted' && event.summary.match(/https:\/\/\S+/)?.[0] ? (
+                                <a
+                                  href={event.summary.match(/https:\/\/\S+/)![0]}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sky-400 underline font-bold break-all"
+                                >
+                                  Open submitted document
+                                </a>
+                              ) : (
+                                <p className="whitespace-pre-wrap break-words">{event.summary}</p>
+                              )}
                             </div>
                           ))
                         )}
