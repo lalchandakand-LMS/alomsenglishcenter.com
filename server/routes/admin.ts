@@ -530,10 +530,28 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
     const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
 
+    const accessChanged = nextRole !== currentRole || nextActive !== Number(target.active ?? 1);
     await db.run(
-      'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
+      accessChanged
+        ? 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ?, session_version = session_version + 1 WHERE uid = ?'
+        : 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
       [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
     );
+
+    if (accessChanged) {
+      const now = new Date().toISOString();
+      await db.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          'admin',
+          'user_access_changed',
+          `Updated access for user ${uid}: role ${currentRole} → ${nextRole}; active ${Number(target.active ?? 1)} → ${nextActive}. Existing sessions revoked.`,
+          now,
+        ]
+      );
+    }
 
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
