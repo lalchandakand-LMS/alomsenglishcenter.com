@@ -9,7 +9,7 @@ export const examsRouter = Router();
 // Every Admin mutation in the exam/assignment API requires a fresh Admin PIN grant.
 // Teacher mutations remain governed by course ownership checks below.
 examsRouter.use((req, res, next) => {
-  if (req.user?.role !== 'admin' || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) return next();
+  if ((req as AuthenticatedRequest).user?.role !== 'admin' || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) return next();
   return requireAdminPin(req as AuthenticatedRequest, res, next);
 });
 
