@@ -2757,7 +2757,8 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
 
       process.env.LIVEKIT_URL = 'wss://live.example.test';
       process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
-      process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      const testLiveKitSecret = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      process.env.LIVEKIT_API_SECRET = testLiveKitSecret;
       const issued = await apiJson<{ url: string; roomName: string; token: string; expiresAt: string }>(
         '/api/live-classroom/' + actualClassId + '/livekit-token',
         { method: 'POST', token: studentToken }
@@ -2768,7 +2769,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       const [jwtHeader, jwtPayload, jwtSignature] = issued.data.token.split('.');
       assert.ok(jwtHeader && jwtPayload && jwtSignature, 'LiveKit token must be a compact JWT');
       const unsigned = jwtHeader + '.' + jwtPayload;
-      const expectedSignature = crypto.createHmac('sha256', process.env.LIVEKIT_API_SECRET)
+      const expectedSignature = crypto.createHmac('sha256', testLiveKitSecret)
         .update(unsigned).digest('base64url');
       assert.equal(jwtSignature, expectedSignature, 'LiveKit JWT signature must use the private server secret');
       const claims = JSON.parse(Buffer.from(jwtPayload, 'base64url').toString('utf8')) as {
