@@ -28,6 +28,30 @@ Before deployment, the workflow:
 
 The encrypted artifact is retained for 30 days. The unencrypted dump remains on the cPanel host in `$HOME/.aec-deploy-backups/` with owner-only permissions. Keep an additional copy of important backups in your own secure storage; do not rely on the 30-day artifact retention as your only long-term backup.
 
+## Manual database recovery after a failed migration
+
+MySQL DDL statements can implicitly commit. A failed migration may therefore leave some schema changes in place even though the previous application code remains active. The deployment does not automatically restore the database: doing so could discard legitimate writes made during or after the failed deployment. Stop further deployment attempts and review the migration error and schema state first.
+
+The repository includes `scripts/restore-cpanel-database.sh` for an explicitly approved, manual restore. Run it from a trusted cPanel Terminal only after selecting the correct backup and confirming the production database target. It:
+
+1. Requires `CONFIRM_DATABASE_RESTORE=YES`, an exact backup path, and its SHA-256 checksum.
+2. Refuses backups outside the private `.aec-deploy-backups` directory, invalid checksums, invalid gzip streams, and non-MySQL configurations.
+3. Creates and verifies a fresh backup of the database as it exists immediately before restoration. If this safety backup cannot be created, the restore stops.
+4. Restores the selected dump using the database credentials in the existing application `.env`, without printing credentials.
+5. Checks that a database connection still works and reports both the restored backup and the pre-restore safety backup.
+
+Example command (replace every placeholder with values you have independently verified; do not paste passwords or secrets):
+
+```bash
+APP_PATH="/home/CPANEL_USER/lms-app" \
+BACKUP_PATH="/home/CPANEL_USER/.aec-deploy-backups/lms-app-db-TIMESTAMP.sql.gz" \
+BACKUP_SHA256="64_CHARACTER_SHA256_FROM_BACKUP_RECORD" \
+CONFIRM_DATABASE_RESTORE=YES \
+bash "/home/CPANEL_USER/lms-source/scripts/restore-cpanel-database.sh"
+```
+
+The helper is destructive by design. Do not run it as a routine deployment step, against a guessed backup, or without an independently checked target database. A successful `SELECT 1` confirms connectivity only; complete application smoke tests are still required. The helper does not reverse application code changes or automatically rerun migrations.
+
 ## Decrypting a downloaded backup
 
 On a trusted computer with GnuPG and gzip installed, save the passphrase in a local file whose permissions are restricted to your account (for example, `chmod 600 backup-passphrase.txt`). Then run:
