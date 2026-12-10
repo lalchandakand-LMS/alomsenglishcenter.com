@@ -766,7 +766,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   await db.run("UPDATE courses SET category = 'Book Store' WHERE id = ?", [inventoryCourseId]);
   try {
     const thresholdWithoutPin = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
-      method: 'PATCH', token: adminToken, body: { lowStockThreshold: 8 },
+      method: 'PATCH', token: adminToken, skipPinToken: true, body: { lowStockThreshold: 8 },
     });
     assert.equal(thresholdWithoutPin.status, 403);
 
@@ -822,7 +822,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   );
   try {
     const correctionWithoutPin = await apiJson('/api/admin/attendance/' + correctionId, {
-      method: 'PATCH', token: adminToken, body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+      method: 'PATCH', token: adminToken, skipPinToken: true, body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
     });
     assert.equal(correctionWithoutPin.status, 403);
     const invalidCorrection = await apiJson('/api/admin/attendance/' + correctionId, {
