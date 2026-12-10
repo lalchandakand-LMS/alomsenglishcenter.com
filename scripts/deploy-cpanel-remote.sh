@@ -135,7 +135,7 @@ NODE
   echo "Do not blindly rerun deployment or assume the database was rolled back." >&2
   echo "Verified pre-deployment database backup: $DB_BACKUP_PATH" >&2
   echo "Inspect schema_migrations and the failing migration before choosing recovery." >&2
-  echo "Manual restore helper: $APP_PATH/scripts/restore-cpanel-database.sh (requires an explicit confirmation and creates a fresh pre-restore backup)." >&2
+  echo "Manual restore helper: scripts/restore-cpanel-database.sh from the verified release source (requires explicit confirmation and creates a fresh pre-restore backup)." >&2
   exit 1
 fi
 
