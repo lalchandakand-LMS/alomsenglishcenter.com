@@ -65,8 +65,8 @@ authRouter.post('/register', async (req, res) => {
     res.status(400).json({ error: 'Password must be at least 8 characters.' }); return;
   }
 
-  const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
-  if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) {
+  const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+  if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
     res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
   }
 
