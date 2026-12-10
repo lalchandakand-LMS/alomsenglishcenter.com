@@ -474,10 +474,10 @@ adminRouter.get('/teacher-verification/history', requireAdminPin, async (req, re
     const teacherUid = String(req.query.teacherUid || '').trim().slice(0, 128);
     const db = getDb();
     const filter = teacherUid
-      ? " AND ((l.action_type = 'teacher_verification_submitted' AND LOWER(l.actor_email) = LOWER((SELECT email FROM users WHERE uid = ? AND role = 'teacher'))) OR (l.action_type = 'teacher_verification_reviewed' AND l.summary LIKE ?))"
+      ? " AND ((l.action_type = 'teacher_verification_submitted' AND (LOWER(l.actor_email) = LOWER((SELECT email FROM users WHERE uid = ? AND role = 'teacher')) OR l.summary LIKE ?)) OR (l.action_type = 'teacher_verification_reviewed' AND l.summary LIKE ?))"
       : '';
     const params: Array<string | number> = teacherUid
-      ? [teacherUid, `%Teacher ${teacherUid} verification%`, limit, offset]
+      ? [teacherUid, `%Teacher ${teacherUid} submitted a verification document link:%`, `%Teacher ${teacherUid} verification%`, limit, offset]
       : [limit, offset];
     const rows = await db.all<Record<string, unknown>>(
       `SELECT l.id, l.actor_email, l.actor_role, l.action_type, l.summary, l.created_at,
@@ -491,10 +491,11 @@ adminRouter.get('/teacher-verification/history', requireAdminPin, async (req, re
     );
     const events = rows.map((row) => {
       const summary = String(row.summary || '');
+      const submittedUid = summary.match(/^Teacher ([^ ]+) submitted a verification document link/)?.[1] || '';
       const reviewUid = summary.match(/^Teacher ([^ ]+) verification /)?.[1] || '';
       return {
         id: String(row.id),
-        teacherUid: String(row.submitted_teacher_uid || reviewUid),
+        teacherUid: String(submittedUid || row.submitted_teacher_uid || reviewUid),
         actorEmail: String(row.actor_email || ''),
         actorRole: String(row.actor_role || ''),
         actionType: String(row.action_type || ''),
