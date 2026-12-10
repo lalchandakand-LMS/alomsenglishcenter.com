@@ -1855,7 +1855,9 @@ test('Admin can revoke every other user session with PIN protection and an audit
     method: 'POST', token: adminToken,
   });
   assert.equal(noPin.status, 403, 'session revocation must require Admin PIN');
-  const selfRevoke = await apiJson('/api/admin/users/' + adminUid + '/revoke-sessions', {
+  const adminUser = await db.get<{ uid: string }>("SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1");
+  assert.ok(adminUser?.uid);
+  const selfRevoke = await apiJson('/api/admin/users/' + adminUser.uid + '/revoke-sessions', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
   });
   assert.equal(selfRevoke.status, 400, 'Admin cannot revoke their own active session');
