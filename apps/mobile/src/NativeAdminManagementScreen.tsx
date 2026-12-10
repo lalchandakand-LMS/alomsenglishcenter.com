@@ -9,6 +9,7 @@ import {
   saveNativeAdminCoupon,
   saveNativeAdminGuardianReport,
   updateNativeAdminUser,
+  revokeNativeAdminUserSessions,
 } from './api';
 import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
 import { NativeAdminSliderBuilderScreen } from './NativeAdminSliderBuilderScreen';
@@ -17,6 +18,7 @@ import { NativeAdminCertificatesScreen } from './NativeAdminCertificatesScreen';
 
 type Props = {
   token: string;
+  currentAdminUid: string;
   adminPinToken: string;
   overview: NativeAdminOverview;
   onRefresh: () => Promise<void>;
@@ -176,6 +178,17 @@ export function NativeAdminManagementScreen({ token, adminPinToken, overview, on
             <Pressable disabled={savingUid === account.uid} onPress={() => void saveRole(account.uid, account.role)} style={{ backgroundColor: '#17633e', padding: 9, borderRadius: 8, alignItems: 'center', opacity: savingUid === account.uid ? 0.5 : 1 }}>
               <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{savingUid === account.uid ? 'সংরক্ষণ হচ্ছে…' : 'Role ও Branch সংরক্ষণ'}</Text>
             </Pressable>
+            {account.uid !== currentAdminUid && (
+              <Pressable
+                onPress={() => Alert.alert('সব ডিভাইস থেকে লগআউট করাবেন?', `${account.displayName || account.email} - সব সক্রিয় session বাতিল হবে।`, [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Revoke All Sessions', style: 'destructive', onPress: () => void revokeNativeAdminUserSessions(token, adminPinToken, account.uid).then(() => { Alert.alert('সম্পন্ন', 'ব্যবহারকারীর সব সক্রিয় session বাতিল হয়েছে।'); return onRefresh(); }).catch((error) => onError(error instanceof Error ? error.message : 'Sessions বাতিল করা যায়নি।')) },
+                ])}
+                style={{ backgroundColor: '#fee2e2', padding: 9, borderRadius: 8, alignItems: 'center' }}
+              >
+                <Text style={{ color: '#991b1b', fontSize: 10, fontWeight: '900' }}>সব ডিভাইস থেকে লগআউট (Revoke Sessions)</Text>
+              </Pressable>
+            )}
           </View>
         ))}
       </View>
