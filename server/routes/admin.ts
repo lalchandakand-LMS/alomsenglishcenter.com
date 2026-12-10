@@ -1351,6 +1351,10 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
       'SELECT * FROM admission_applications WHERE id = ?', [req.params.applicationId]
     );
     if (!application) { res.status(404).json({ error: 'Admission application not found.' }); return; }
+    if (String(application.status) === 'approved' && body.status !== 'approved') {
+      res.status(409).json({ error: 'An approved application cannot be moved back to pending or rejected. Manage the linked enrollment separately.' });
+      return;
+    }
     const reviewNote = String(body.reviewNote || '').trim();
     if (reviewNote.length > 2000) { res.status(400).json({ error: 'Review note is too long.' }); return; }
     const now = new Date().toISOString();
@@ -1362,19 +1366,24 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
         if (!lookup || !String(application.course_id || '').trim()) {
           throw new Error('Approval requires a linked student account and a selected course.');
         }
-        const student = await tx.get<{ uid: string; role: string }>(
-          'SELECT uid, role FROM users WHERE uid = ? OR LOWER(email) = ? OR phone = ?',
+        const student = await tx.get<{ uid: string; role: string; active: number }>(
+          'SELECT uid, role, active FROM users WHERE (uid = ? OR LOWER(email) = ? OR phone = ?) AND active = 1',
           [lookup, lookup.toLowerCase(), lookup]
         );
-        if (!student || student.role !== 'student') throw new Error('No matching student account was found. Link an existing Student account before approval.');
+        if (!student || student.role !== 'student' || Number(student.active) !== 1) {
+          throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
+        }
         linkedUserId = student.uid;
         const courseId = String(application.course_id);
-        const existing = await tx.get<{ id: string }>(
-          'SELECT id FROM enrollments WHERE user_id = ? AND course_id = ?', [student.uid, courseId]
+        const existing = await tx.get<{ id: string; status: string }>(
+          'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?', [student.uid, courseId]
         );
         if (existing) {
           enrollmentId = existing.id;
-          await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+          // Re-approval must not erase a learner's completed course state.
+          if (existing.status !== 'completed') {
+            await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [existing.id]);
+          }
         } else {
           enrollmentId = `enr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
           await tx.run(
