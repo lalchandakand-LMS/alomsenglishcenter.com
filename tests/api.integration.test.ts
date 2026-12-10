@@ -269,9 +269,10 @@ test('2a1. Auth endpoints reject non-string email and OTP fields safely', async 
 
 test('2b. Email OTP is required, expires, locks after five failures, and resend replaces the old code', async () => {
   const email = 'otp.security@example.com';
+  const phone = `017${String(Date.now()).slice(-8)}`;
   const registered = await apiJsonRaw<{ verificationRequired: boolean; email: string; token?: string }>('/api/auth/register', {
     method: 'POST',
-    body: { displayName: 'OTP Security', email, password: 'SecureOtpPass!2026' },
+    body: { displayName: 'OTP Security', email, phone, password: 'SecureOtpPass!2026' },
   });
   assert.equal(registered.status, 201);
   assert.equal(registered.data.verificationRequired, true);
@@ -324,6 +325,17 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(verified.data.verified, true);
   assert.equal(verified.data.user.email, email);
   assert.ok(verified.data.token);
+  const phoneLogin = await apiJsonRaw<{ token?: string; user?: { email: string } }>('/api/auth/login', {
+    method: 'POST', body: { email: phone, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(phoneLogin.status, 200, JSON.stringify(phoneLogin.data));
+  assert.equal(phoneLogin.data.user?.email, email);
+  assert.ok(phoneLogin.data.token);
+  const duplicatePhoneRegistration = await apiJsonRaw('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Duplicate Phone', email: 'otp.duplicate-phone@example.com', phone, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(duplicatePhoneRegistration.status, 409);
 
   const expiredEmail = 'otp.expired@example.com';
   const expiredRegistration = await apiJsonRaw('/api/auth/register', {
