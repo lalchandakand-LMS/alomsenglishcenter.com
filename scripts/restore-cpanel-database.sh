@@ -51,7 +51,7 @@ done
 
 MYSQL_CNF="$BACKUP_DIR/.$APP_NAME-restore-$.cnf"
 [ ! -e "$MYSQL_CNF" ] || { echo "Temporary MySQL config path already exists; refusing restore." >&2; exit 1; }
-RESTORE_SQL_TMP="$(mktemp "$BACKUP_DIR/.$APP_NAME-restore-XXXXXX.sql")"
+RESTORE_SQL_TMP="$(mktemp "$BACKUP_DIR/.$APP_NAME-restore-XXXXXX")"
 cleanup() { rm -f -- "$MYSQL_CNF" "$RESTORE_SQL_TMP"; }
 trap cleanup EXIT
 
