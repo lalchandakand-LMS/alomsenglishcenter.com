@@ -50,7 +50,9 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
   const pending = useMemo(() => submissions.filter((item) => item.status === 'submitted'), [submissions]);
   const saveGrade = async (submissionId: string) => {
     const grade = Number(grades[submissionId]);
-    if (!Number.isFinite(grade) || grade < 0 || grade > 1000) { onError('নম্বর ০ থেকে ১০০০-এর মধ্যে লিখুন।'); return; }
+    const submission = submissions.find((item) => item.id === submissionId);
+    const maxAllowed = Number(submission?.maxMarks || 100);
+    if (!Number.isFinite(grade) || grade < 0 || grade > maxAllowed) { onError(`প্রাপ্ত নম্বর ০ থেকে ${maxAllowed}-এর মধ্যে লিখুন।`); return; }
     setSavingId(submissionId);
     try {
       await gradeNativeAdminSubmission(token, adminPinToken, submissionId, grade, feedback[submissionId] || '');
@@ -105,7 +107,7 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
         <View key={item.id} style={{ backgroundColor: '#fffaf5', borderWidth: 1, borderColor: '#f3c59f', borderRadius: 11, padding: 10, gap: 7 }}>
           <View style={{ gap: 3 }}>
             <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{item.studentName} · {item.assignmentTitle}</Text>
-            <Text style={muted}>{item.studentEmail} · {item.status} · {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : ''}</Text>
+            <Text style={muted}>{item.studentEmail} · {item.status} · পূর্ণ নম্বর: {item.maxMarks || 100} · {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : ''}</Text>
           </View>
           <Text style={{ color: '#334155', fontSize: 11, lineHeight: 17 }}>{item.submissionText || 'লিখিত উত্তর দেওয়া হয়নি।'}</Text>
           {item.attachmentUrl ? <Text style={{ color: '#9a3412', fontSize: 10 }}>সংযুক্তি: {item.attachmentUrl}</Text> : null}
