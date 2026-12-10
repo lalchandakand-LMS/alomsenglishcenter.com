@@ -53,3 +53,26 @@ export async function sendVerificationCode(email: string, code: string): Promise
     throw new Error(`Unable to send verification email (HTTP ${response.status}).`);
   }
 }
+
+export async function sendPasswordResetCode(email: string, code: string): Promise<void> {
+  if (testMailer) {
+    await testMailer(email, code);
+    return;
+  }
+  if (!ENV.resendApiKey || !ENV.emailFrom) {
+    throw new Error('Password recovery email is not configured.');
+  }
+  const response = await (verificationFetch ?? fetch)('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ENV.resendApiKey}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(verificationTimeoutMs),
+    body: JSON.stringify({
+      from: ENV.emailFrom,
+      to: [email],
+      subject: 'Reset your Alom’s English Center password',
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#172033"><h2>Password recovery</h2><p>Use this one-time code to reset your Alom’s English Center password:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#fff7ed;text-align:center">${code}</div><p>This code expires in 10 minutes and can be used once. If you did not request this, ignore this email.</p></div>`,
+    }),
+  });
+  if (!response.ok) throw new Error(`Unable to send password recovery email (HTTP ${response.status}).`);
+}
+
