@@ -64,3 +64,15 @@ The LMS server will need private environment variables for the LiveKit endpoint 
 ## Current status and external prerequisites
 
 The current code remains P2P and caps each room at six active members. This plan does not itself provision a VPS, DNS, firewall rules, TLS certificate or private credentials. Those infrastructure resources and real-device/load testing are mandatory before production enablement.
+
+
+## Implementation progress (10 Dec 2026)
+
+The LMS backend now has the first server-side LiveKit credential endpoint:
+
+- `POST /api/live-classroom/:classId/livekit-token` requires an authenticated LMS session and reuses the existing `getClassAccess` rules. A student must still have an active enrollment in the class's active course batch; only the assigned teacher or an Admin receives staff access.
+- The endpoint issues a five-minute HS256 JWT scoped to the exact `aec-<classId>` room and the authenticated account UID. The LiveKit API secret stays on the server; responses are marked `Cache-Control: no-store`.
+- Token issuance fails closed unless the class is active, explicitly marked `livekit`, and `LIVEKIT_URL`, `LIVEKIT_API_KEY` and a 32-character-or-longer `LIVEKIT_API_SECRET` are configured. The URL must use `wss://`.
+- The JWT signature, identity, room grant, expiry and missing-configuration response have API integration assertions. The private settings are documented in `.env.example`.
+
+This is only the server credential foundation. Existing Admin/Teacher class creation and start flows still select P2P; neither web nor Android clients have been migrated to LiveKit yet. Do not set classes to `livekit` or advertise the SFU until the room-mode controls, client SDK integration, VPS deployment, health checks and end-to-end/load tests are complete.
