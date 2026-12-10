@@ -730,6 +730,9 @@ export const apiClient = {
       }
     ),
 
+  revokeUserSessions: (uid: string) =>
+    request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
+
   updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
       method: 'PATCH',
