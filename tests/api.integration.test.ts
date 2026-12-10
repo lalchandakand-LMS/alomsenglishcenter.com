@@ -2224,3 +2224,53 @@ test('admin role or active-state changes revoke previously issued user sessions'
   assert.equal(reenabled.status, 200);
   assert.equal(reenabled.data.user.active, true);
 });
+
+test('website password recovery sends a generic response, consumes the code once and revokes existing sessions', async () => {
+  const email = `password-recovery-${Date.now()}@example.com`;
+  const initial = await apiJson<{ token: string; user: { email: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Password Recovery', email, password: 'OldSecurePass!2026' },
+  });
+  assert.equal(initial.status, 201);
+  assert.ok(initial.data.token);
+
+  const requested = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email },
+  });
+  assert.equal(requested.status, 200);
+  assert.equal(requested.data.sent, true);
+  assert.match(requested.data.message, /if an active account exists/i);
+  const code = latestVerificationCode;
+  assert.match(code, /^\d{6}$/);
+
+  const wrong = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code: '000000', password: 'NewSecurePass!2026' },
+  });
+  assert.equal(wrong.status, 400);
+
+  const reset = await apiJsonRaw<{ reset: boolean }>('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'NewSecurePass!2026' },
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.data.reset, true);
+
+  const oldSession = await apiJsonRaw('/api/auth/me', { token: initial.data.token });
+  assert.equal(oldSession.status, 401, 'password recovery must revoke all previously issued sessions');
+
+  const newLogin = await apiJsonRaw<{ token?: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'NewSecurePass!2026' },
+  });
+  assert.equal(newLogin.status, 200);
+  assert.ok(newLogin.data.token);
+
+  const reused = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'AnotherSecurePass!2026' },
+  });
+  assert.equal(reused.status, 400, 'a recovery code can only be used once');
+
+  const unknown = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email: `unknown-${Date.now()}@example.com` },
+  });
+  assert.equal(unknown.status, 200);
+  assert.equal(unknown.data.message, requested.data.message, 'unknown and known accounts must receive the same public response');
+});

@@ -14,7 +14,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
-import { hashVerificationCode, sendVerificationCode } from '../services/emailVerification.js';
+import { hashVerificationCode, sendPasswordResetCode, sendVerificationCode } from '../services/emailVerification.js';
 
 export const authRouter = Router();
 
@@ -230,6 +230,94 @@ authRouter.post('/resend-verification', async (req, res) => {
     res.json({ sent: true, message: 'If the account needs verification, a new code has been sent.' });
   } catch {
     res.status(500).json({ error: 'Unable to resend verification code. Please try again.' });
+  }
+});
+
+authRouter.post('/forgot-password', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: 'Enter a valid email address.' }); return;
+  }
+  const cooldownLimit = await checkPersistentRateLimit(`password-reset-cooldown:${email}`, 1, 60 * 1000);
+  const ipLimit = await checkPersistentRateLimit(`password-reset-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`password-reset-email:${email}`, 3, 15 * 60 * 1000);
+  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
+    res.status(429).json({ error: 'Too many requests. Please try again later.' }); return;
+  }
+  try {
+    const db = getDb();
+    const user = await db.get<{ uid: string; active?: number }>(
+      'SELECT uid, active FROM users WHERE email = ?', [email]
+    );
+    // Keep the response identical for unknown, inactive and active accounts.
+    if (user && Number(user.active ?? 1) === 1) {
+      const code = String(crypto.randomInt(100000, 1000000));
+      const now = new Date().toISOString();
+      const id = `pw-${crypto.randomBytes(12).toString('hex')}`;
+      await db.run('DELETE FROM password_reset_codes WHERE user_uid = ?', [user.uid]);
+      await db.run(
+        'INSERT INTO password_reset_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+        [id, user.uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
+      );
+      try {
+        await sendPasswordResetCode(email, code);
+      } catch {
+        // Do not reveal whether an account exists through provider-failure responses.
+        await db.run('DELETE FROM password_reset_codes WHERE id = ?', [id]);
+      }
+    }
+    res.json({ sent: true, message: 'If an active account exists for this email, a recovery code has been sent. It expires in 10 minutes.' });
+  } catch {
+    res.status(500).json({ error: 'Unable to process the recovery request. Please try again.' });
+  }
+});
+
+authRouter.post('/reset-password', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code) || password.length < 8 || password.length > 128) {
+    res.status(400).json({ error: 'Enter a valid email, 6-digit code, and password of at least 8 characters.' }); return;
+  }
+  const ipLimit = await checkPersistentRateLimit(`password-reset-verify-ip:${req.ip || 'local'}`, 20, 15 * 60 * 1000);
+  const emailLimit = await checkPersistentRateLimit(`password-reset-verify-email:${email}`, 10, 15 * 60 * 1000);
+  if (!ipLimit.allowed || !emailLimit.allowed) {
+    res.status(429).json({ error: 'Too many attempts. Please try again later.' }); return;
+  }
+  try {
+    const db = getDb();
+    const record = await db.get<{ id: string; user_uid: string; code_hash: string; expires_at: number; attempts: number }>(
+      'SELECT id, user_uid, code_hash, expires_at, attempts FROM password_reset_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1',
+      [email]
+    );
+    if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= 5) {
+      res.status(400).json({ error: 'The recovery code is invalid, expired, or locked. Request a new code.' }); return;
+    }
+    const digest = Buffer.from(hashVerificationCode(code), 'hex');
+    const saved = Buffer.from(record.code_hash, 'hex');
+    if (digest.length !== saved.length || !digest.length || !crypto.timingSafeEqual(digest, saved)) {
+      await db.run('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE id = ? AND expires_at > ? AND attempts < 5', [record.id, Date.now()]);
+      res.status(400).json({ error: 'The recovery code is incorrect.' }); return;
+    }
+    const passwordHash = await hashSecret(password);
+    const changed = await db.transaction(async (tx) => {
+      const consumed = await tx.run(
+        'DELETE FROM password_reset_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5',
+        [record.id, record.user_uid, hashVerificationCode(code), Date.now()]
+      );
+      if (consumed.changes !== 1) return false;
+      const updated = await tx.run(
+        'UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE uid = ? AND active = 1',
+        [passwordHash, record.user_uid]
+      );
+      return updated.changes === 1;
+    });
+    if (!changed) { res.status(400).json({ error: 'The recovery code is invalid, expired, or already used.' }); return; }
+    await resetPersistentRateLimit(`password-reset-verify-email:${email}`);
+    clearSessionCookie(res);
+    res.json({ reset: true, message: 'Password updated. Please sign in with your new password.' });
+  } catch {
+    res.status(500).json({ error: 'Unable to reset password. Please try again.' });
   }
 });
 
