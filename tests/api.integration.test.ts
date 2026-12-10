@@ -1844,6 +1844,35 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
 });
 
 
+test('Admin can revoke every other user session with PIN protection and an audit record', async () => {
+  assert.ok(adminToken && adminPinToken);
+  const login = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(login.status, 200);
+  const noPin = await apiJson('/api/admin/users/' + login.data.user.uid + '/revoke-sessions', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(noPin.status, 403, 'session revocation must require Admin PIN');
+  const selfRevoke = await apiJson('/api/admin/users/' + adminUid + '/revoke-sessions', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(selfRevoke.status, 400, 'Admin cannot revoke their own active session');
+  const revoked = await apiJson<{ revoked: boolean; uid: string }>(
+    '/api/admin/users/' + login.data.user.uid + '/revoke-sessions',
+    { method: 'POST', token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(revoked.status, 200);
+  assert.equal(revoked.data.revoked, true);
+  const rejected = await apiJson('/api/auth/me', { token: login.data.token });
+  assert.equal(rejected.status, 401, 'previously issued token must be rejected after Admin revocation');
+  const audit = await db.get<{ summary: string }>(
+    "SELECT summary FROM activity_logs WHERE action_type = 'user_sessions_revoked' ORDER BY created_at DESC LIMIT 1"
+  );
+  assert.ok(audit?.summary.includes(login.data.user.uid));
+});
+
 test('admin role or active-state changes revoke previously issued user sessions', async () => {
   assert.ok(adminToken, 'Admin session must be available for the access-control regression test.');
   assert.ok(adminPinToken, 'Admin PIN grant must be available for the access-control regression test.');
