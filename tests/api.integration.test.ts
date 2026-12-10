@@ -2360,6 +2360,8 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       crypto.createHmac('sha1', turnTestSecret).update(turnServer.username || '').digest('base64'),
       'TURN credentials must be short-lived coturn REST HMAC credentials, not the shared secret',
     );
+    assert.ok((turnServer.username || '').endsWith(`:${studentUid}`), 'TURN credentials must be scoped to the authenticated user');
+    assert.equal(JSON.stringify(studentJoin.data).includes(turnTestSecret), false, 'the private TURN shared secret must never be returned to clients');
     const fallbackJoin = await apiJson<{
       iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
     }>(
