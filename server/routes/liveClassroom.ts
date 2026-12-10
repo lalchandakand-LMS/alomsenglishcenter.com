@@ -158,6 +158,80 @@ async function getClassAccess(classId: string, req: AuthenticatedRequest) {
   return { liveClass, staff: false as const };
 }
 
+
+function encodeJwtPart(value: Record<string, unknown>) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+/** Mint a short-lived, room-scoped LiveKit token without exposing the API secret. */
+export function createLiveKitAccessToken(input: {
+  apiKey: string;
+  apiSecret: string;
+  roomName: string;
+  identity: string;
+  displayName: string;
+  role: string;
+  nowSeconds?: number;
+}) {
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const header = encodeJwtPart({ alg: 'HS256', typ: 'JWT' });
+  const payload = encodeJwtPart({
+    iss: input.apiKey,
+    sub: input.identity,
+    name: input.displayName.slice(0, 120),
+    nbf: now - 5,
+    exp: now + 5 * 60,
+    video: {
+      roomJoin: true,
+      room: input.roomName,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: true,
+    },
+    metadata: JSON.stringify({ role: input.role }),
+  });
+  const unsigned = `${header}.${payload}`;
+  const signature = crypto.createHmac('sha256', input.apiSecret).update(unsigned).digest('base64url');
+  return { token: `${unsigned}.${signature}`, expiresAt: new Date((now + 5 * 60) * 1000).toISOString() };
+}
+
+liveClassroomRouter.post('/:classId/livekit-token', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const access = await getClassAccess(req.params.classId, req);
+    if ('error' in access) {
+      const status = access.error === 'not_found' ? 404 : access.error === 'not_assigned' ? 409 : 403;
+      res.status(status).json({ error: 'You are not allowed to join this classroom.' });
+      return;
+    }
+    if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'livekit') {
+      res.status(409).json({ error: 'This classroom is not configured for LiveKit.' });
+      return;
+    }
+
+    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+      res.status(503).json({ error: 'AEC LiveKit service is not configured. Contact the administrator.' });
+      return;
+    }
+
+    const roomName = `aec-${req.params.classId}`;
+    const issued = createLiveKitAccessToken({
+      apiKey,
+      apiSecret,
+      roomName,
+      identity: req.user!.uid,
+      displayName: req.user!.displayName,
+      role: req.user!.role,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ url: liveKitUrl, roomName, token: issued.token, expiresAt: issued.expiresAt });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to issue LiveKit room credentials.' });
+  }
+});
+
 liveClassroomRouter.post('/:classId/start', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const access = await getClassAccess(req.params.classId, req);
