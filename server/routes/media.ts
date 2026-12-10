@@ -192,8 +192,8 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
       [`%${safeName}%`]
     );
     const lessonReference = await db.get<{ id: string }>(
-      'SELECT id FROM lessons WHERE video_url LIKE ? LIMIT 1',
-      [`%${safeName}%`]
+      'SELECT id FROM lessons WHERE thumbnail_url LIKE ? OR attachment_url LIKE ? OR video_url LIKE ? LIMIT 1',
+      [`%${safeName}%`, `%${safeName}%`, `%${safeName}%`]
     );
     const userReference = await db.get<{ id: string }>(
       'SELECT id FROM users WHERE avatar_url LIKE ? OR teacher_document_url LIKE ? LIMIT 1',
