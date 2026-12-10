@@ -1,10 +1,17 @@
 import crypto from 'node:crypto';
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireAdminPin } from './admin.js';
 
 export const examsRouter = Router();
+
+// Every Admin mutation in the exam/assignment API requires a fresh Admin PIN grant.
+// Teacher mutations remain governed by course ownership checks below.
+examsRouter.use((req, res, next) => {
+  if (req.user?.role !== 'admin' || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) return next();
+  return requireAdminPin(req as AuthenticatedRequest, res, next);
+});
 
 function isStaff(req: AuthenticatedRequest): boolean {
   return (
@@ -817,15 +824,9 @@ examsRouter.put(
   }
 );
 
-const requireTeacherOrAdminPin: RequestHandler = (req, res, next) => {
-  if ((req as AuthenticatedRequest).user?.role === 'admin') return requireAdminPin(req as AuthenticatedRequest, res, next);
-  return next();
-};
-
 examsRouter.patch(
   '/submissions/:submissionId/grade',
   requireRole('teacher', 'admin'),
-  requireTeacherOrAdminPin,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { submissionId } = req.params;
