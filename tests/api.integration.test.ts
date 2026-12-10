@@ -325,12 +325,10 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(verified.data.verified, true);
   assert.equal(verified.data.user.email, email);
   assert.ok(verified.data.token);
-  const phoneLogin = await apiJsonRaw<{ token?: string; user?: { email: string } }>('/api/auth/login', {
+  const unverifiedPhoneLogin = await apiJsonRaw('/api/auth/login', {
     method: 'POST', body: { email: phone, password: 'SecureOtpPass!2026' },
   });
-  assert.equal(phoneLogin.status, 200, JSON.stringify(phoneLogin.data));
-  assert.equal(phoneLogin.data.user?.email, email);
-  assert.ok(phoneLogin.data.token);
+  assert.equal(unverifiedPhoneLogin.status, 401, 'an unverified contact number must not be accepted as a login identifier');
   const duplicatePhoneRegistration = await apiJsonRaw('/api/auth/register', {
     method: 'POST',
     body: { displayName: 'Duplicate Phone', email: 'otp.duplicate-phone@example.com', phone, password: 'SecureOtpPass!2026' },
@@ -1086,26 +1084,6 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   });
   assert.equal(login.status, 200);
   assert.equal(login.data.user.role, 'teacher');
-
-  const teacherAccount = await db.get<{ uid: string; phone: string | null }>(
-    'SELECT uid, phone FROM users WHERE email = ?',
-    ['teacher@alomsenglishcenter.com'],
-  );
-  assert.ok(teacherAccount, 'Expected the seeded teacher account');
-  const originalPhone = teacherAccount.phone || '';
-  const testPhone = `019${String(Date.now()).slice(-8)}`;
-  try {
-    await db.run('UPDATE users SET phone = ? WHERE uid = ?', [testPhone, teacherAccount.uid]);
-    const phoneLogin = await apiJsonRaw<{ token?: string; user?: { role: string } }>('/api/auth/login', {
-      method: 'POST',
-      body: { email: testPhone, password: 'OwnerSecure!2026' },
-    });
-    assert.equal(phoneLogin.status, 200, JSON.stringify(phoneLogin.data));
-    assert.equal(phoneLogin.data.user?.role, 'teacher');
-    assert.ok(phoneLogin.data.token);
-  } finally {
-    await db.run('UPDATE users SET phone = ? WHERE uid = ?', [originalPhone, teacherAccount.uid]);
-  }
 
   const foreignCourseId = 'teacher-rbac-foreign-course';
   const nowForForeign = new Date().toISOString();
