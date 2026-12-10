@@ -2664,6 +2664,14 @@ test('website password recovery sends a generic response, consumes the code once
 
 
 test('AEC cPanel classroom enforces batch enrollment and relays authenticated signaling', async () => {
+  // The preceding session-revocation regression test intentionally invalidates the shared student token.
+  // Re-authenticate here so this test exercises batch authorization rather than a stale-session 401.
+  const freshStudentLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(freshStudentLogin.status, 200);
+  studentToken = freshStudentLogin.data.token;
   const course = await db.get<{ id: string }>(
     'SELECT c.id, c.instructor_id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
     [studentUid]
