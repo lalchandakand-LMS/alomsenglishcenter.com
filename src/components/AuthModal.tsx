@@ -252,6 +252,7 @@ export function AuthModal({
                       <Phone className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                       <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={inputClass} />
                     </div>
+                    <p className="mt-1 text-xs text-slate-500">{bn ? 'ফোন নম্বর যাচাই (SMS OTP) চালু না হওয়া পর্যন্ত ইমেইল দিয়েই সাইন ইন করতে হবে।' : 'Sign in with email until phone-number verification (SMS OTP) is enabled.'}</p>
                   </div>
                   <div>
                     <label className={labelClass}>{bn ? 'ব্রাঞ্চ' : 'Preferred branch'}</label>
