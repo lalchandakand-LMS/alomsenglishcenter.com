@@ -60,10 +60,13 @@ async function apiJson<T = Record<string, unknown>>(
   pathname: string,
   options?: {
     method?: string; body?: unknown; token?: string; pinToken?: string;
-    cookie?: string; origin?: string; fetchSite?: string;
+    cookie?: string; origin?: string; fetchSite?: string; skipPinToken?: boolean;
   }
 ): Promise<{ status: number; data: T }> {
-  const result = await apiJsonRaw<Record<string, unknown>>(pathname, options);
+  const requestOptions = options?.token === adminToken && !options?.pinToken && !options?.skipPinToken && pathname !== '/api/admin/verify-pin'
+    ? { ...options, pinToken: adminPinToken }
+    : options;
+  const result = await apiJsonRaw<Record<string, unknown>>(pathname, requestOptions);
   if (pathname === '/api/auth/register' && result.status === 201 && result.data.verificationRequired === true) {
     const email = String(result.data.email || '');
     const verified = await apiJsonRaw<T>('/api/auth/verify-email', {
@@ -733,7 +736,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(blockedBefore.status, 403);
 
   // Admin overview requires valid x-admin-pin-token
-  const adminNoPin = await apiJson('/api/admin/overview', { token: adminToken });
+  const adminNoPin = await apiJson('/api/admin/overview', { token: adminToken, skipPinToken: true });
   assert.equal(adminNoPin.status, 403);
 
   // Wrong PIN fails, valid PIN succeeds
