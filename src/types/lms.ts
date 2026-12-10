@@ -552,6 +552,16 @@ export interface AttendanceRecord {
   createdAt: string;
 }
 
+export interface TeacherVerificationAuditEvent {
+  id: string;
+  teacherUid: string;
+  actorEmail: string;
+  actorRole: string;
+  actionType: 'teacher_verification_submitted' | 'teacher_verification_reviewed';
+  summary: string;
+  createdAt: string;
+}
+
 export interface ActivityLog {
   id: string;
   actorEmail: string;
