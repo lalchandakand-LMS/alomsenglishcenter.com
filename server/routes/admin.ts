@@ -557,6 +557,35 @@ adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: Authe
   }
 });
 
+adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    if (!uid || uid === req.user!.uid) {
+      res.status(400).json({ error: 'For safety, you cannot revoke your own active Admin session here.' });
+      return;
+    }
+    const db = getDb();
+    const target = await db.get<Record<string, unknown>>('SELECT uid, email, role FROM users WHERE uid = ?', [uid]);
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const changed = await tx.run('UPDATE users SET session_version = session_version + 1 WHERE uid = ?', [uid]);
+      if (changed.changes !== 1) throw new Error('Unable to revoke the user sessions.');
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'user_sessions_revoked',
+          `Admin revoked all active sessions for user ${uid} (${String(target.email || '')}, role ${String(target.role || '')}).`, now]
+      );
+    });
+    res.json({ revoked: true, uid });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to revoke user sessions.' });
+  }
+});
+
 adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const { uid } = req.params;
@@ -586,10 +615,30 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
     const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
 
-    await db.run(
-      'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
-      [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
-    );
+    const accessChanged = nextRole !== currentRole || nextActive !== Number(target.active ?? 1);
+    await db.transaction(async (tx) => {
+      await tx.run(
+        accessChanged
+          ? 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ?, session_version = session_version + 1 WHERE uid = ?'
+          : 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ? WHERE uid = ?',
+        [nextRole, nextActive, nextBranch, nextDisplayName, nextPhone, uid]
+      );
+
+      if (accessChanged) {
+        const now = new Date().toISOString();
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+            req.user!.email,
+            'admin',
+            'user_access_changed',
+            `Updated access for user ${uid}: role ${currentRole} → ${nextRole}; active ${Number(target.active ?? 1)} → ${nextActive}. Existing sessions revoked.`,
+            now,
+          ]
+        );
+      }
+    });
 
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
