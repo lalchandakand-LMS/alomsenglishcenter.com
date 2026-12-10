@@ -42,6 +42,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '019_live_classroom_signaling.sql',
         '020_live_classroom_student_lock.sql',
         '021_password_reset_codes.sql',
+        '022_password_reset_codes.sql',
       ]
     );
 
