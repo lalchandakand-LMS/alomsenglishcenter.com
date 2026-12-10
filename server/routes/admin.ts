@@ -465,6 +465,49 @@ adminRouter.put('/carousel', requireAdminPin, async (req: AuthenticatedRequest, 
   }
 });
 
+adminRouter.get('/teacher-verification/history', requireAdminPin, async (req, res) => {
+  try {
+    const requestedLimit = Number(req.query.limit);
+    const requestedOffset = Number(req.query.offset);
+    const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.floor(requestedLimit))) : 50;
+    const offset = Number.isFinite(requestedOffset) ? Math.max(0, Math.floor(requestedOffset)) : 0;
+    const teacherUid = String(req.query.teacherUid || '').trim().slice(0, 128);
+    const db = getDb();
+    const filter = teacherUid
+      ? " AND ((l.action_type = 'teacher_verification_submitted' AND LOWER(l.actor_email) = LOWER((SELECT email FROM users WHERE uid = ? AND role = 'teacher'))) OR (l.action_type = 'teacher_verification_reviewed' AND l.summary LIKE ?))"
+      : '';
+    const params: Array<string | number> = teacherUid
+      ? [teacherUid, `%Teacher ${teacherUid} verification%`, limit, offset]
+      : [limit, offset];
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT l.id, l.actor_email, l.actor_role, l.action_type, l.summary, l.created_at,
+        CASE WHEN l.action_type = 'teacher_verification_submitted'
+          THEN (SELECT uid FROM users WHERE LOWER(email) = LOWER(l.actor_email) AND role = 'teacher' LIMIT 1)
+          ELSE NULL END AS submitted_teacher_uid
+       FROM activity_logs l
+       WHERE l.action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')${filter}
+       ORDER BY l.created_at DESC, l.id DESC LIMIT ? OFFSET ?`,
+      params
+    );
+    const events = rows.map((row) => {
+      const summary = String(row.summary || '');
+      const reviewUid = summary.match(/^Teacher ([^ ]+) verification /)?.[1] || '';
+      return {
+        id: String(row.id),
+        teacherUid: String(row.submitted_teacher_uid || reviewUid),
+        actorEmail: String(row.actor_email || ''),
+        actorRole: String(row.actor_role || ''),
+        actionType: String(row.action_type || ''),
+        summary,
+        createdAt: String(row.created_at || ''),
+      };
+    });
+    res.json({ events, limit, offset, hasMore: events.length === limit });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load teacher verification history.' });
+  }
+});
+
 adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { status?: string; note?: string };
