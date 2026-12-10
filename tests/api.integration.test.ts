@@ -1702,6 +1702,16 @@ test('10. Admin admission review links approved applications to existing unique 
   assert.equal(created.status, 201);
   assert.equal(created.data.status, 'pending');
 
+  // Approval must not create access for a disabled account.
+  await db.run('UPDATE users SET active = 0 WHERE uid = ?', [studentUid]);
+  const inactiveApproval = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+  );
+  assert.equal(inactiveApproval.status, 400);
+  assert.match(inactiveApproval.data.error, /active Student account/i);
+  await db.run('UPDATE users SET active = 1 WHERE uid = ?', [studentUid]);
+
   const approved = await apiJson<{ status: string; linkedUserId: string; enrollmentId: string }>(
     `/api/admin/admission-applications/${created.data.id}`,
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid, reviewNote: 'Documents reviewed' } }
@@ -1724,11 +1734,43 @@ test('10. Admin admission review links approved applications to existing unique 
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
   );
   assert.equal(duplicateApproval.status, 200);
+  const adminUidRow = await db.get<{ uid: string }>(
+    "SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1"
+  );
+  assert.ok(adminUidRow?.uid);
+  const relinkAttempt = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: adminUidRow.uid } }
+  );
+  assert.equal(relinkAttempt.status, 409, 'an approved application must not be relinked to another account');
+  assert.match(relinkAttempt.data.error, /cannot be linked to a different student/i);
   const count = await db.get<{ total: number }>(
     'SELECT COUNT(*) AS total FROM enrollments WHERE user_id = ? AND course_id = ?',
     [studentUid, 'spoken-english-fluency-pro']
   );
   assert.equal(Number(count?.total), 1, 'approving the same application must not duplicate the enrollment');
+
+  const approvedCannotBeReversed = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'rejected', reviewNote: 'Invalid reversal' } }
+  );
+  assert.equal(approvedCannotBeReversed.status, 409);
+  assert.match(approvedCannotBeReversed.data.error, /linked enrollment separately/i);
+
+  const priorEnrollment = await db.get<{ status: string }>(
+    'SELECT status FROM enrollments WHERE id = ?', [approved.data.enrollmentId]
+  );
+  await db.run("UPDATE enrollments SET status = 'completed' WHERE id = ?", [approved.data.enrollmentId]);
+  const repeatedApproval = await apiJson(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+  );
+  assert.equal(repeatedApproval.status, 200);
+  const preservedEnrollment = await db.get<{ status: string }>(
+    'SELECT status FROM enrollments WHERE id = ?', [approved.data.enrollmentId]
+  );
+  assert.equal(preservedEnrollment?.status, 'completed', 're-approval must preserve completed learning progress');
+  await db.run('UPDATE enrollments SET status = ? WHERE id = ?', [priorEnrollment?.status || 'active', approved.data.enrollmentId]);
 });
 
 
