@@ -505,7 +505,7 @@ export function HomeShowcaseSections({
           </div>
 
           <div className="relative z-10 mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {campuses.slice(0, 5).map((camp, idx) => {
+            {campuses.map((camp, idx) => {
               const branchName = lang === 'bn' ? camp.nameBn : camp.nameEn;
               const branchAddress = lang === 'bn' ? camp.addressBn : camp.addressEn;
               const selected = trialForm.branch === camp.nameEn;
@@ -517,6 +517,11 @@ export function HomeShowcaseSections({
                   aria-pressed={selected}
                   className={`aec-glass-card aec-glass-sweep min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
                 >
+                  {camp.imageUrl && isSafeImageSrc(camp.imageUrl) && (
+                    <span className="relative z-10 mb-3 block aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                      <img src={resolveCdnImageUrl(camp.imageUrl, cdnBaseUrl)} alt={branchName} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                    </span>
+                  )}
                   <span className="relative z-10 flex items-center gap-2 text-sm sm:text-base font-bold text-white">
                     <MapPin className={`h-4 w-4 shrink-0 ${selected ? 'text-[#1CAB55]' : 'text-rose-300'}`} />
                     <span className="truncate">{branchName}</span>
@@ -529,7 +534,7 @@ export function HomeShowcaseSections({
           </div>
 
           <div className="relative z-10 mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {offlinePrograms.filter((prog) => prog.active !== false).slice(0, 6).map((prog, idx) => (
+            {offlinePrograms.filter((prog) => prog.active !== false).map((prog, idx) => (
               <button
                 key={prog.id}
                 type="button"
@@ -537,7 +542,7 @@ export function HomeShowcaseSections({
                   setTrialForm((prev) => ({ ...prev, track: prog.category }));
                   openTrial();
                 }}
-                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted || idx < 2 ? 'aec-program-card--featured' : 'border border-white/20'}`}
+                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
               >
                 <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3 text-center" style={{ background: ['linear-gradient(135deg,#EF4444,#B91C1C)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#DC2626,#991B1B)','linear-gradient(135deg,#EA580C,#9A3412)','linear-gradient(135deg,#991B1B,#450A0A)','linear-gradient(135deg,#1E293B,#0F172A)'][idx % 6] }}>
                   {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity" />}

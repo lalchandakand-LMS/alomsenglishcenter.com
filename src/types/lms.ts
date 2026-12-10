@@ -400,6 +400,8 @@ export interface CampusItem {
   nameEn: string;
   addressBn: string;
   addressEn: string;
+  /** Optional CMS-managed photo shown on the classroom branch card. */
+  imageUrl?: string;
   city?: string;
   phone?: string;
   active?: boolean;
