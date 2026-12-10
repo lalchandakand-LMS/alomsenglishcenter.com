@@ -4,11 +4,9 @@
 set -Eeuo pipefail
 umask 077
 
-: "${APP_PATH:?APP_PATH is required}"
-: "${BACKUP_PATH:?BACKUP_PATH is required}"
-: "${BACKUP_SHA256:?BACKUP_SHA256 is required}"
-: "${CONFIRM_DATABASE_RESTORE:?Set CONFIRM_DATABASE_RESTORE=YES after checking the target database}"
-
+[ -n "$APP_PATH" ] || { echo "APP_PATH is required." >&2; exit 1; }
+[ -n "$BACKUP_PATH" ] || { echo "BACKUP_PATH is required." >&2; exit 1; }
+[ -n "$BACKUP_SHA256" ] || { echo "BACKUP_SHA256 is required." >&2; exit 1; }
 [ "$CONFIRM_DATABASE_RESTORE" = "YES" ] || {
   echo "Refusing database restore: set CONFIRM_DATABASE_RESTORE=YES only after verifying the target." >&2
   exit 1
@@ -46,8 +44,8 @@ for bin in node mysql gzip sha256sum realpath; do
   command -v "$bin" >/dev/null 2>&1 || { echo "Missing required command: $bin" >&2; exit 1; }
 done
 
-MYSQL_CNF="$(mktemp "$BACKUP_DIR/.${APP_NAME}-restore-XXXXXX.cnf")"
-RESTORE_SQL_TMP="$(mktemp "$BACKUP_DIR/.${APP_NAME}-restore-XXXXXX.sql")"
+MYSQL_CNF="$(mktemp "$BACKUP_DIR/.$APP_NAME-restore-XXXXXX.cnf")"
+RESTORE_SQL_TMP="$(mktemp "$BACKUP_DIR/.$APP_NAME-restore-XXXXXX.sql")"
 cleanup() { rm -f -- "$MYSQL_CNF" "$RESTORE_SQL_TMP"; }
 trap cleanup EXIT
 
@@ -65,21 +63,25 @@ const port = String(env.DB_PORT || '3306').trim();
 const user = String(env.DB_USER || '').trim();
 const password = String(env.DB_PASSWORD || '');
 if (!database || !/^[A-Za-z0-9_$-]+$/.test(database)) throw new Error('DB_NAME is missing or invalid.');
-if (!host || /[\\r\\n]/.test(host)) throw new Error('DB_HOST is invalid.');
-if (!/^\\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('DB_PORT is invalid.');
-if (!user || /[\\r\\n]/.test(user)) throw new Error('DB_USER is missing or invalid.');
+if (!host || /[\r\n]/.test(host)) throw new Error('DB_HOST is invalid.');
+if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('DB_PORT is invalid.');
+if (!user || /[\r\n]/.test(user)) throw new Error('DB_USER is missing or invalid.');
 if (!password) throw new Error('DB_PASSWORD is empty; refusing restore.');
 
 const quote = (value) => '"' + String(value)
-  .replace(/\\\\/g, '\\\\\\\\')
+  .replace(/\\/g, '\\\\')
   .replace(/"/g, '\\"')
-  .replace(/\\r/g, '\\\\r')
-  .replace(/\\n/g, '\\\\n') + '"';
+  .replace(/\r/g, '\\r')
+  .replace(/\n/g, '\\n') + '"';
 const content = [
-  '[client]', 'host=' + quote(host), 'port=' + port,
-  'user=' + quote(user), 'password=' + quote(password),
-  'default-character-set=utf8mb4', ''
-].join('\\n');
+  '[client]',
+  'host=' + quote(host),
+  'port=' + port,
+  'user=' + quote(user),
+  'password=' + quote(password),
+  'default-character-set=utf8mb4',
+  ''
+].join('\n');
 fs.writeFileSync(process.argv[3], content, { mode: 0o600, flag: 'wx' });
 fs.chmodSync(process.argv[3], 0o600);
 process.stdout.write(database);
@@ -89,8 +91,8 @@ NODE
 
 echo "Creating a fresh pre-restore database backup..."
 PRE_RESTORE_OUTPUT="$(APP_PATH="$APP_PATH" bash "$(dirname "$0")/backup-cpanel-database.sh")"
-PRE_RESTORE_PATH="$(printf '%s\\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
-PRE_RESTORE_SHA="$(printf '%s\\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
+PRE_RESTORE_PATH="$(printf '%s\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
+PRE_RESTORE_SHA="$(printf '%s\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
 [[ "$PRE_RESTORE_PATH" == "$BACKUP_DIR"/*.sql.gz ]] || { echo "Fresh pre-restore backup was not created; refusing restore." >&2; exit 1; }
 [[ "$PRE_RESTORE_SHA" =~ ^[a-f0-9]{64}$ ]] || { echo "Fresh pre-restore backup checksum is invalid; refusing restore." >&2; exit 1; }
 echo "Pre-restore backup retained at: $PRE_RESTORE_PATH"
@@ -102,7 +104,7 @@ gzip -dc "$BACKUP_PATH" > "$RESTORE_SQL_TMP"
   echo "Selected backup has no table definitions; refusing restore." >&2
   exit 1
 }
-grep -Fq "`$DB_NAME`" "$RESTORE_SQL_TMP" || {
+grep -Fq "$DB_NAME" "$RESTORE_SQL_TMP" || {
   echo "Selected backup does not appear to target the configured database $DB_NAME; refusing restore." >&2
   exit 1
 }
