@@ -207,8 +207,9 @@ jobs:
           chmod 700 "$RUNNER_TEMP/aec-db-backup"
           PLAINTEXT="$RUNNER_TEMP/aec-db-backup/production.sql.gz"
           ENCRYPTED="$RUNNER_TEMP/aec-db-backup/production.sql.gz.gpg"
+          DECRYPTED="$RUNNER_TEMP/aec-db-backup/roundtrip.sql.gz"
           PASSPHRASE_FILE="$RUNNER_TEMP/aec-db-backup/passphrase"
-          trap 'rm -f "$PLAINTEXT" "$PASSPHRASE_FILE"' EXIT
+          trap 'rm -f "$PLAINTEXT" "$DECRYPTED" "$PASSPHRASE_FILE"' EXIT
           scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$HOST_INPUT:$DB_BACKUP_PATH" "$PLAINTEXT"
           ACTUAL_SHA256="$(sha256sum "$PLAINTEXT" | awk '{print $1}')"
           [ "$ACTUAL_SHA256" = "$DB_BACKUP_SHA256" ] || { echo "Downloaded backup checksum mismatch; refusing deployment."; exit 1; }
@@ -218,8 +219,10 @@ jobs:
           unset BACKUP_ENCRYPTION_PASSPHRASE
           gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSPHRASE_FILE" --symmetric --cipher-algo AES256 --output "$ENCRYPTED" "$PLAINTEXT"
           test -s "$ENCRYPTED"
-          gpg --list-packets "$ENCRYPTED" >/dev/null
-          rm -f "$PLAINTEXT" "$PASSPHRASE_FILE"
+          gpg --batch --pinentry-mode loopback --passphrase-file "$PASSPHRASE_FILE" --decrypt "$ENCRYPTED" > "$DECRYPTED"
+          cmp -s "$PLAINTEXT" "$DECRYPTED" || { echo "Encrypted backup round-trip verification failed."; exit 1; }
+          gzip -t "$DECRYPTED"
+          rm -f "$PLAINTEXT" "$DECRYPTED" "$PASSPHRASE_FILE"
           echo "Encrypted off-host backup prepared and verified for artifact upload."
       - name: Retain encrypted database backup artifact
         uses: actions/upload-artifact@v4
