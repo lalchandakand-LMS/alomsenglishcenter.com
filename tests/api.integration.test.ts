@@ -2449,6 +2449,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         body: {
           title,
           classMode: 'p2p',
+          instructorId: course.instructor_id,
           courseId: course.id,
           batchId,
           scheduledAtLabel: 'Now',
