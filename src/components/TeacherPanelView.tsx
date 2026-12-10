@@ -1109,7 +1109,7 @@ function TeacherTabContent({
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
               {editingLiveClass ? "Update Live Class" : "Publish Live Class"}
             </button>
-            {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full py-2 rounded-xl border border-slate-500/30 font-bold">Cancel Edit</button>
+            {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full py-2 rounded-xl border border-slate-500/30 font-bold">Cancel Edit</button>}
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
