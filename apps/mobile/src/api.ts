@@ -321,7 +321,7 @@ export type TeacherPortalOverview = {
   batches: Array<{ id: string; courseId: string; name: string; active: boolean; startsAt?: string; endsAt?: string }>;
   liveClasses: Array<AppLiveClass & { scheduledIso?: string; track?: string; seatsTotal?: number; seatsBooked?: number; instructorId?: string }>;
   exams: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean; questionCount: number }>;
-  assignments: Array<{ id: string; courseId: string; courseTitle: string; title: string; active: boolean }>;
+  assignments: Array<{ id: string; courseId: string; courseTitle: string; lessonId?: string | null; lessonTitle?: string; title: string; instructions?: string; dueDate?: string; maxMarks?: number; active: boolean }>;
   attendance?: TeacherPortalAttendance[];
   submissions?: TeacherPortalSubmission[];
 };
@@ -339,6 +339,21 @@ export type LiveClassDraft = {
   batchId?: string;
   classMode?: 'external' | 'p2p';
 };
+
+
+export type NativeAdminAssignmentDraft = { courseId: string; lessonId?: string | null; title: string; instructions: string; dueDate?: string; maxMarks: number; active?: boolean };
+export async function createNativeAdminAssignment(token: string, pin: string, draft: NativeAdminAssignmentDraft) {
+  return request<{ id: string }>('/admin/assignments', { method: 'POST', body: JSON.stringify(draft) }, token, pin);
+}
+export async function updateNativeAdminAssignment(token: string, pin: string, id: string, draft: NativeAdminAssignmentDraft) {
+  return request<{ id: string }>('/admin/assignments/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(draft) }, token, pin);
+}
+export async function setNativeAdminAssignmentActive(token: string, pin: string, id: string, active: boolean) {
+  return request<{ id: string; active: boolean }>('/admin/assignments/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ active }) }, token, pin);
+}
+export async function deleteNativeAdminAssignment(token: string, pin: string, id: string) {
+  return request<{ deleted: string }>('/admin/assignments/' + encodeURIComponent(id), { method: 'DELETE' }, token, pin);
+}
 
 export async function getTeacherPortalOverview(token: string) {
   return request<TeacherPortalOverview>('/teacher/overview', {}, token);
