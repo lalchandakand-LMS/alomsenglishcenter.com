@@ -7,6 +7,7 @@ This Expo React Native workspace is deliberately isolated from the existing web 
 - Student, Teacher and Admin sign-in using the existing `POST /api/auth/login` endpoint; the app routes staff roles to the native Staff Studio and students to the learner dashboard.
 - In-app student registration using the existing `POST /api/auth/register` endpoint.
 - Six-digit email verification, resend-code flow, and automatic sign-in using the existing `POST /api/auth/verify-email` endpoint.
+- Email/password is the only enabled sign-in method. An optional registration phone number is stored as contact data only; phone login stays disabled until a real phone-ownership verification route is configured and tested. Google/social sign-in is also pending owner-controlled OAuth setup.
 - Bearer token stored with Expo SecureStore (not AsyncStorage or plain preferences).
 - Session restoration through `GET /api/auth/me`.
 - Course catalog, live-class schedule and the existing Admin-managed public homepage settings from `GET /api/bootstrap`.
