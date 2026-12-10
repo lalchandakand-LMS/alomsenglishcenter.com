@@ -238,9 +238,10 @@ authRouter.post('/forgot-password', async (req, res) => {
   if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
+  const cooldownLimit = await checkPersistentRateLimit(`password-reset-cooldown:${email}`, 1, 60 * 1000);
   const ipLimit = await checkPersistentRateLimit(`password-reset-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
-  const emailLimit = await checkPersistentRateLimit(`password-reset-email:${email}`, 3, 15 * 60 * 60 * 1000);
-  if (!ipLimit.allowed || !emailLimit.allowed) {
+  const emailLimit = await checkPersistentRateLimit(`password-reset-email:${email}`, 3, 15 * 60 * 1000);
+  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
     res.status(429).json({ error: 'Too many requests. Please try again later.' }); return;
   }
   try {
