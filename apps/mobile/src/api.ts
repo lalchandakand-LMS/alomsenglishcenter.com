@@ -304,6 +304,7 @@ export type TeacherPortalSubmission = {
   id: string;
   assignmentId: string;
   assignmentTitle: string;
+  maxMarks?: number;
   userId: string;
   studentName: string;
   studentEmail: string;
