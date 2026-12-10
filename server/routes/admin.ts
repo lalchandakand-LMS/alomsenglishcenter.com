@@ -485,15 +485,27 @@ adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: Authe
       res.status(400).json({ error: 'The teacher has not submitted a verification document link.' });
       return;
     }
+    if (String(target.teacher_verification_status || 'not_submitted') !== 'pending') {
+      res.status(409).json({ error: 'This teacher verification is not pending review. The teacher must submit or resubmit a document before another decision.' });
+      return;
+    }
     const now = new Date().toISOString();
-    await db.run(
-      'UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ?',
-      [body.status, note, req.user!.email, now, req.params.uid]
-    );
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'teacher_verification_reviewed', `Teacher ${req.params.uid} verification ${body.status}: ${note}`, now]
-    );
+    const reviewed = await db.transaction(async (tx) => {
+      const changed = await tx.run(
+        "UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ? AND role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> ''",
+        [body.status, note, req.user!.email, now, req.params.uid]
+      );
+      if (changed.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'teacher_verification_reviewed', `Teacher ${req.params.uid} verification ${body.status}: ${note}`, now]
+      );
+      return true;
+    });
+    if (!reviewed) {
+      res.status(409).json({ error: 'This teacher verification was already reviewed. Refresh the user record before trying again.' });
+      return;
+    }
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [req.params.uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
   } catch (err) {
