@@ -2241,7 +2241,7 @@ test('website password recovery sends a generic response, consumes the code once
   assert.equal(requested.data.sent, true);
   assert.match(requested.data.message, /if an active account exists/i);
   const code = latestVerificationCode;
-  assert.match(code, /^\\d{6}$/);
+  assert.match(code, /^\d{6}$/);
 
   const wrong = await apiJsonRaw('/api/auth/reset-password', {
     method: 'POST', body: { email, code: '000000', password: 'NewSecurePass!2026' },
