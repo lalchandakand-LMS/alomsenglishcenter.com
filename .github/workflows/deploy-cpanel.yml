@@ -172,6 +172,62 @@ jobs:
           echo "DB_BACKUP_PATH=$DB_BACKUP_PATH" >> "$GITHUB_ENV"
           echo "DB_BACKUP_SHA256=$DB_BACKUP_SHA256" >> "$GITHUB_ENV"
           echo "Production database backup retained outside public_html; gzip and SHA-256 verified on cPanel."
+      - name: Encrypt verified database backup for off-host retention
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          DB_BACKUP_PATH: ${{ env.DB_BACKUP_PATH }}
+          DB_BACKUP_SHA256: ${{ env.DB_BACKUP_SHA256 }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.CPANEL_BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$DB_BACKUP_PATH" && test -n "$DB_BACKUP_SHA256"
+          test -n "$BACKUP_ENCRYPTION_PASSPHRASE" || { echo "Missing CPANEL_BACKUP_ENCRYPTION_PASSPHRASE secret; refusing deployment without an off-host encrypted backup."; exit 1; }
+          [[ "$BACKUP_ENCRYPTION_PASSPHRASE" =~ .{32,} ]] || { echo "Backup encryption passphrase must contain at least 32 characters."; exit 1; }
+          command -v gpg >/dev/null 2>&1 || { echo "GnuPG is required on the runner."; exit 1; }
+          HOST_INPUT="$SSH_HOST"
+          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            EMBEDDED_PORT="${BASH_REMATCH[2]}"
+            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
+              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
+              exit 1
+            fi
+            SSH_PORT="$EMBEDDED_PORT"
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Invalid CPANEL_SSH_HOST."; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "Invalid CPANEL_SSH_PORT."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/aec-db-backup"
+          chmod 700 "$RUNNER_TEMP/aec-db-backup"
+          PLAINTEXT="$RUNNER_TEMP/aec-db-backup/production.sql.gz"
+          ENCRYPTED="$RUNNER_TEMP/aec-db-backup/production.sql.gz.gpg"
+          PASSPHRASE_FILE="$RUNNER_TEMP/aec-db-backup/passphrase"
+          trap 'rm -f "$PLAINTEXT" "$PASSPHRASE_FILE"' EXIT
+          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$HOST_INPUT:$DB_BACKUP_PATH" "$PLAINTEXT"
+          ACTUAL_SHA256="$(sha256sum "$PLAINTEXT" | awk '{print $1}')"
+          [ "$ACTUAL_SHA256" = "$DB_BACKUP_SHA256" ] || { echo "Downloaded backup checksum mismatch; refusing deployment."; exit 1; }
+          gzip -t "$PLAINTEXT"
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" > "$PASSPHRASE_FILE"
+          chmod 600 "$PASSPHRASE_FILE"
+          unset BACKUP_ENCRYPTION_PASSPHRASE
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file "$PASSPHRASE_FILE" --symmetric --cipher-algo AES256 --output "$ENCRYPTED" "$PLAINTEXT"
+          test -s "$ENCRYPTED"
+          gpg --list-packets "$ENCRYPTED" >/dev/null
+          rm -f "$PLAINTEXT" "$PASSPHRASE_FILE"
+          echo "Encrypted off-host backup prepared and verified for artifact upload."
+      - name: Retain encrypted database backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/aec-db-backup/production.sql.gz.gpg
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload release and deploy with verified backup and rollback
         env:
           SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
