@@ -1373,6 +1373,9 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
         if (!student || student.role !== 'student' || Number(student.active) !== 1) {
           throw new Error('No matching active Student account was found. Activate or link an existing Student account before approval.');
         }
+        if (String(application.status) === 'approved' && String(application.linked_user_id || '') !== student.uid) {
+          throw new Error('APPROVED_APPLICATION_RELINK_FORBIDDEN: an approved application cannot be linked to a different student. Manage the existing enrollment separately.');
+        }
         linkedUserId = student.uid;
         const courseId = String(application.course_id);
         const existing = await tx.get<{ id: string; status: string }>(
@@ -1409,7 +1412,9 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
     res.json({ id: req.params.applicationId, status: body.status, linkedUserId, enrollmentId, reviewedAt: now });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to review admission application.';
-    res.status(message.includes('requires') || message.includes('No matching') ? 400 : 500).json({ error: message });
+    const status = message.includes('APPROVED_APPLICATION_RELINK_FORBIDDEN') ? 409
+      : message.includes('requires') || message.includes('No matching') ? 400 : 500;
+    res.status(status).json({ error: message.replace('APPROVED_APPLICATION_RELINK_FORBIDDEN: ', '') });
   }
 });
 
