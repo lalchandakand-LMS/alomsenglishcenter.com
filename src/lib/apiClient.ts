@@ -1,4 +1,4 @@
-import type { AdmissionApplication, AttendanceRecord,
+import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEvent,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
@@ -743,7 +743,7 @@ export const apiClient = {
     }),
 
   getTeacherVerificationHistory: (teacherUid: string, limit = 50, offset = 0) =>
-    request<{ events: Array<{ id: string; teacherUid: string; actorEmail: string; actorRole: string; actionType: string; summary: string; createdAt: string }>; limit: number; offset: number; hasMore: boolean }>(
+    request<{ events: TeacherVerificationAuditEvent[]; limit: number; offset: number; hasMore: boolean }>(
       `/api/admin/teacher-verification/history?teacherUid=${encodeURIComponent(teacherUid)}&limit=${limit}&offset=${offset}`
     ),
 
