@@ -752,7 +752,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     token: adminToken,
     body: { pin: '492817' },
   });
-  assert.equal(verifyPinRes.status, 200);
+  assert.equal(verifyPinRes.status, 200, 'Valid installer PIN should verify: ' + JSON.stringify(verifyPinRes.data));
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
@@ -1055,13 +1055,23 @@ test('4a. Lesson completion rejects a lesson ID that belongs to another course',
   if (!foreignLesson) {
     assert.fail('Integration seed must include lessons from at least two courses.');
   }
-  const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
-    method: 'POST',
-    token: studentToken,
-    body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
-  });
-  assert.equal(result.status, 404);
-  assert.match(result.data.error, /not found in this course/i);
+  const enrollment = await db.get<{ status: string }>(
+    "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?",
+    [studentUid, 'ielts-band-8-mastery']
+  );
+  assert.ok(enrollment, 'checkout fixture must create the student course enrollment');
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+  try {
+    const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
+      method: 'POST',
+      token: studentToken,
+      body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
+    });
+    assert.equal(result.status, 404, 'An enrolled student using a foreign lesson must receive 404: ' + JSON.stringify(result.data));
+    assert.match(result.data.error, /not found in this course/i);
+  } finally {
+    await db.run("UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?", [enrollment.status, studentUid, 'ielts-band-8-mastery']);
+  }
 });
 
 test('4b. Students cannot self-mark attendance; staff attendance is registered and duplicate-safe', async () => {
@@ -1086,6 +1096,12 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   assert.ok(course?.title, 'Expected the seeded IELTS course');
 
   const sessionDate = new Date().toISOString().slice(0, 10);
+  const enrollment = await db.get<{ status: string }>(
+    "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?",
+    [studentUid, 'ielts-band-8-mastery']
+  );
+  assert.ok(enrollment, 'checkout fixture must create the student course enrollment');
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
   const first = await apiJson<{ id: string; recorded: boolean; updated: boolean }>('/api/branch/attendance', {
     method: 'POST',
     token: adminToken,
@@ -1122,6 +1138,8 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   );
   assert.equal(Number(saved?.count ?? 0), 1);
   assert.equal(saved?.status, 'late');
+  // Preserve attendance evidence while restoring pending checkout until payment is verified.
+  await db.run("UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?", [enrollment.status, studentUid, 'ielts-band-8-mastery']);
 });
 
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
