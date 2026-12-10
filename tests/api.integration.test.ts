@@ -1864,4 +1864,21 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
     "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')",
   );
   assert.ok(Number(auditCount?.total) >= 4);
+
+  const historyWithoutPin = await apiJson('/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid, {
+    token: adminToken,
+  });
+  assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
+
+  const history = await apiJson<{ events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> }>(
+    '/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid + '&limit=10',
+    { token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(history.status, 200);
+  assert.ok(history.data.events.length >= 3, 'history includes the initial submission, resubmission, and Admin decisions');
+  assert.ok(history.data.events.every((event) => event.teacherUid === registration.data.user.uid));
+  assert.ok(history.data.events.some((event) => event.actionType === 'teacher_verification_submitted' && event.summary.includes('updated-certificate')));
+  assert.ok(history.data.events.some((event) => event.actionType === 'teacher_verification_reviewed' && event.summary.includes('Please upload a clearer certificate.')));
+  assert.ok(history.data.events.some((event) => event.actorEmail === 'owner@alomsenglishcenter.com'));
+
 });
