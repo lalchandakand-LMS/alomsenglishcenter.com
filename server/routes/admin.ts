@@ -1830,6 +1830,12 @@ adminRouter.put('/assignments/:assignmentId', requireAdminPin, async (req: Authe
     if (lessonId && !(await db.get('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, courseId]))) {
       res.status(400).json({ error: 'Selected lesson does not belong to this course.' }); return;
     }
+    const highestGrade = await db.get<{ highest: number | null }>(
+      'SELECT MAX(grade) AS highest FROM assignment_submissions WHERE assignment_id = ?', [req.params.assignmentId]
+    );
+    if (highestGrade?.highest !== null && highestGrade?.highest !== undefined && maxMarks < Number(highestGrade.highest)) {
+      res.status(409).json({ error: 'পূর্ণ নম্বর ইতিমধ্যে দেওয়া সর্বোচ্চ নম্বরের চেয়ে কম হতে পারবে না।' }); return;
+    }
     await db.run('UPDATE assignments SET course_id = ?, lesson_id = ?, title = ?, instructions = ?, due_date = ?, max_marks = ?, active = ? WHERE id = ?',
       [courseId, lessonId || null, title, instructions, dueDate, maxMarks, body.active === false ? 0 : 1, req.params.assignmentId]);
     res.json({ id: req.params.assignmentId });
