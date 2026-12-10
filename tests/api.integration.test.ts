@@ -1870,15 +1870,28 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   });
   assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
 
-  const history = await apiJson<{ events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> }>(
-    '/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid + '&limit=10',
-    { token: adminToken, pinToken: adminPinToken },
-  );
-  assert.equal(history.status, 200);
-  assert.ok(history.data.events.length >= 3, 'history includes the initial submission, resubmission, and Admin decisions');
-  assert.ok(history.data.events.every((event) => event.teacherUid === registration.data.user.uid));
-  assert.ok(history.data.events.some((event) => event.actionType === 'teacher_verification_submitted' && event.summary.includes('updated-certificate')));
-  assert.ok(history.data.events.some((event) => event.actionType === 'teacher_verification_reviewed' && event.summary.includes('Please upload a clearer certificate.')));
-  assert.ok(history.data.events.some((event) => event.actorEmail === 'owner@alomsenglishcenter.com'));
+  const teacherEmailBeforeHistoryCheck = 'verification.teacher@example.com';
+  await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+    'verification.teacher.renamed@example.com',
+    registration.data.user.uid,
+  ]);
+  let history: { status: number; data: { events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> } };
+  try {
+    history = await apiJson<{ events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> }>(
+      '/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid + '&limit=10',
+      { token: adminToken, pinToken: adminPinToken },
+    );
+  } finally {
+    await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+      teacherEmailBeforeHistoryCheck,
+      registration.data.user.uid,
+    ]);
+  }
+  assert.equal(history!.status, 200);
+  assert.ok(history!.data.events.length >= 3, 'history includes the initial submission, resubmission, and Admin decisions after an email change');
+  assert.ok(history!.data.events.every((event) => event.teacherUid === registration.data.user.uid));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_submitted' && event.summary.includes('updated-certificate')));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_reviewed' && event.summary.includes('Please upload a clearer certificate.')));
+  assert.ok(history!.data.events.some((event) => event.actorEmail === 'owner@alomsenglishcenter.com'));
 
 });
