@@ -633,6 +633,19 @@ export async function archiveNativeAdminCourse(
   );
 }
 
+export async function revokeNativeAdminUserSessions(
+  token: string,
+  adminPinToken: string,
+  uid: string,
+) {
+  return request<{ revoked: boolean; uid: string }>(
+    `/admin/users/${encodeURIComponent(uid)}/revoke-sessions`,
+    { method: 'POST' },
+    token,
+    adminPinToken,
+  );
+}
+
 export async function updateNativeAdminUser(
   token: string,
   adminPinToken: string,
