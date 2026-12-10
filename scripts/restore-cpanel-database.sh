@@ -101,6 +101,8 @@ PRE_RESTORE_PATH="$(printf '%s\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BA
 PRE_RESTORE_SHA="$(printf '%s\n' "$PRE_RESTORE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
 [[ "$PRE_RESTORE_PATH" == "$BACKUP_DIR"/*.sql.gz ]] || { echo "Fresh pre-restore backup was not created; refusing restore." >&2; exit 1; }
 [[ "$PRE_RESTORE_SHA" =~ ^[a-f0-9]{64}$ ]] || { echo "Fresh pre-restore backup checksum is invalid; refusing restore." >&2; exit 1; }
+[ -s "$PRE_RESTORE_PATH" ] && gzip -t "$PRE_RESTORE_PATH" || { echo "Fresh pre-restore backup failed integrity validation; refusing restore." >&2; exit 1; }
+[ "$(sha256sum "$PRE_RESTORE_PATH" | awk '{print $1}')" = "$PRE_RESTORE_SHA" ] || { echo "Fresh pre-restore backup checksum verification failed; refusing restore." >&2; exit 1; }
 echo "Pre-restore backup retained at: $PRE_RESTORE_PATH"
 echo "Pre-restore backup SHA-256: $PRE_RESTORE_SHA"
 
@@ -110,8 +112,9 @@ gzip -dc "$BACKUP_PATH" > "$RESTORE_SQL_TMP"
   echo "Selected backup has no table definitions; refusing restore." >&2
   exit 1
 }
-grep -Fq "$DB_NAME" "$RESTORE_SQL_TMP" || {
-  echo "Selected backup does not appear to target the configured database $DB_NAME; refusing restore." >&2
+DB_USE_LINE="USE \`$DB_NAME\`;"
+grep -Fq "$DB_USE_LINE" "$RESTORE_SQL_TMP" || {
+  echo "Selected backup does not contain a USE statement for configured database $DB_NAME; refusing restore." >&2
   exit 1
 }
 
