@@ -314,6 +314,7 @@ authRouter.post('/reset-password', async (req, res) => {
     });
     if (!changed) { res.status(400).json({ error: 'The recovery code is invalid, expired, or already used.' }); return; }
     await resetPersistentRateLimit(`password-reset-verify-email:${email}`);
+    clearSessionCookie(res);
     res.json({ reset: true, message: 'Password updated. Please sign in with your new password.' });
   } catch {
     res.status(500).json({ error: 'Unable to reset password. Please try again.' });
