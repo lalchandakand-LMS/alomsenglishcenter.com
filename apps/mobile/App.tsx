@@ -228,11 +228,11 @@ export default function App() {
   };
 
   const handleRegister = async () => {
-    const normalizedPhone = registrationPhone.replace(/[\\s()+-]/g, '');
+    const normalizedPhone = registrationPhone.replace(/[\s()+-]/g, '');
     if (fullName.trim().length < 2 || !email.trim() || password.length < 8) {
       setError('নাম, ইমেইল এবং কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড লিখুন।'); return;
     }
-    if (registrationPhone.trim() && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    if (registrationPhone.trim() && !/^\d{8,15}$/.test(normalizedPhone)) {
       setError('সঠিক মোবাইল নম্বর লিখুন অথবা ঘরটি খালি রাখুন।'); return;
     }
     setBusy(true); setError('');
