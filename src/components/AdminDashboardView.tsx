@@ -32,6 +32,7 @@ import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
   ActivityLog,
+  TeacherVerificationAuditEvent,
   AdmissionApplication,
   AdminAnalyticsSummary,
   AppNotification,
@@ -486,6 +487,7 @@ export function AdminDashboardView({
         />
       ) : (
         <AdminOperationsPanels
+          currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
@@ -524,6 +526,7 @@ export function AdminDashboardView({
 }
 
 function AdminOperationsPanels({
+  currentAdminUid,
   analyticsSummary,
   tab,
   onSelectTab,
@@ -553,6 +556,7 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
+  currentAdminUid: string;
   analyticsSummary: AdminAnalyticsSummary | null;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
@@ -594,6 +598,10 @@ function AdminOperationsPanels({
   const [assignmentLessonId, setAssignmentLessonId] = useState('');
   const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [verificationHistory, setVerificationHistory] = useState<Record<string, TeacherVerificationAuditEvent[]>>({});
+  const [verificationHistoryLoading, setVerificationHistoryLoading] = useState<string | null>(null);
+  const [verificationHistoryHasMore, setVerificationHistoryHasMore] = useState<Record<string, boolean>>({});
+  const [verificationHistoryOpen, setVerificationHistoryOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!assignmentCourseId) { setAssignmentLessons([]); return; }
     apiClient.getCourseLessons(assignmentCourseId)
@@ -2354,6 +2362,78 @@ function AdminOperationsPanels({
                       )}
                     </div>
                     {u.teacherVerificationNote && <p className={mutedText}>Review note: {u.teacherVerificationNote}</p>}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (verificationHistoryOpen === u.uid) {
+                          setVerificationHistoryOpen(null);
+                          return;
+                        }
+                        setVerificationHistoryOpen(u.uid);
+                        setVerificationHistoryLoading(u.uid);
+                        try {
+                          const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, 0);
+                          setVerificationHistory((current) => ({ ...current, [u.uid]: result.events }));
+                          setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'Unable to load verification history.');
+                        } finally {
+                          setVerificationHistoryLoading(null);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-orange-500/15 text-orange-300 font-bold"
+                    >
+                      {verificationHistoryOpen === u.uid ? 'Hide History' : 'View Verification History'}
+                    </button>
+                    {verificationHistoryOpen === u.uid && (
+                      <div className="rounded-xl border border-orange-400/20 p-3 space-y-2">
+                        <p className="font-bold">Submission &amp; Review History</p>
+                        {verificationHistoryLoading === u.uid ? (
+                          <p className={mutedText}>Loading history…</p>
+                        ) : (verificationHistory[u.uid] || []).length === 0 ? (
+                          <p className={mutedText}>No recorded verification events found.</p>
+                        ) : (
+                          (verificationHistory[u.uid] || []).map((event) => (
+                            <div key={event.id} className="rounded-lg bg-black/10 p-2.5 space-y-1">
+                              <p className="font-bold">
+                                {event.actionType === 'teacher_verification_submitted' ? 'Document submitted' : 'Admin decision'}
+                                {' · '}{event.actionType === 'teacher_verification_reviewed' && event.summary.includes(' rejected:') ? 'Rejected' : event.actionType === 'teacher_verification_reviewed' ? 'Approved' : 'Pending review'}
+                              </p>
+                              <p className={mutedText}>{new Date(event.createdAt).toLocaleString()} · {event.actorRole} · {event.actorEmail}</p>
+                              {event.actionType === 'teacher_verification_submitted' && event.summary.match(/https:\/\/\S+/)?.[0] ? (
+                                <a href={event.summary.match(/https:\/\/\S+/)![0]} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-bold break-all">
+                                  Open submitted document
+                                </a>
+                              ) : (
+                                <p className="whitespace-pre-wrap break-words">{event.summary}</p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                        {verificationHistoryHasMore[u.uid] && (
+                          <button
+                            type="button"
+                            disabled={verificationHistoryLoading === u.uid}
+                            onClick={async () => {
+                              setVerificationHistoryLoading(u.uid);
+                              try {
+                                const currentEvents = verificationHistory[u.uid] || [];
+                                const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, currentEvents.length);
+                                setVerificationHistory((current) => ({ ...current, [u.uid]: [...currentEvents, ...result.events] }));
+                                setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'Unable to load older verification events.');
+                              } finally {
+                                setVerificationHistoryLoading(null);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-white/10 font-bold disabled:opacity-50"
+                          >
+                            {verificationHistoryLoading === u.uid ? 'Loading…' : 'Load Older History'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     {u.teacherVerificationStatus === 'pending' && (
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={async () => {
@@ -2427,6 +2507,24 @@ function AdminOperationsPanels({
                 >
                   Edit Profile
                 </button>
+                {u.uid !== currentAdminUid && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Revoke every active session for ${u.email}? They will need to sign in again.`)) return;
+                      try {
+                        await apiClient.revokeUserSessions(u.uid);
+                        onNotify(`All active sessions for ${u.email} were revoked.`);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to revoke user sessions.');
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                    title="Sign this user out on all devices"
+                  >
+                    Revoke All Sessions
+                  </button>
+                )}
                 <select
                   aria-label={`Branch for ${u.email}`}
                   value={u.branchId || 'online'}
