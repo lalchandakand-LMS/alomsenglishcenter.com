@@ -1810,13 +1810,29 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   });
   assert.equal(rejectWithoutReason.status, 400);
 
-  const approved = await apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
-    '/api/admin/users/' + registration.data.user.uid + '/verification',
-    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
-  );
-  assert.equal(approved.status, 200);
+  const reviewPath = '/api/admin/users/' + registration.data.user.uid + '/verification';
+  const concurrentReviews = await Promise.all([
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+  ]);
+  assert.equal(concurrentReviews.filter((result) => result.status === 200).length, 1,
+    'only one concurrent Admin decision may consume a pending verification');
+  assert.equal(concurrentReviews.filter((result) => result.status === 409).length, 1,
+    'the second concurrent decision must be rejected as already reviewed');
+  const approved = concurrentReviews.find((result) => result.status === 200)!;
   assert.equal(approved.data.user.teacherVerificationStatus, 'approved');
   assert.equal(approved.data.user.teacherVerifiedBy, 'owner@alomsenglishcenter.com');
+
+  const duplicateReview = await apiJson(reviewPath, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' },
+  });
+  assert.equal(duplicateReview.status, 409, 'a completed decision cannot be repeated without a fresh teacher submission');
 
   const teacherRow = await db.get<{ teacher_verification_status: string; teacher_document_url: string }>(
     'SELECT teacher_verification_status, teacher_document_url FROM users WHERE uid = ?',
