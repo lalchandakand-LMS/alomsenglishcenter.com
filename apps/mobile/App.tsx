@@ -579,7 +579,7 @@ export default function App() {
               {authMode === 'register' && <>
                 <Text style={styles.label}>পূর্ণ নাম</Text><TextInput placeholder="আপনার নাম" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} style={styles.input} />
                 <Text style={styles.label}>মোবাইল নম্বর (ঐচ্ছিক)</Text><TextInput accessibilityLabel="মোবাইল নম্বর" keyboardType="phone-pad" autoComplete="tel" placeholder="01XXXXXXXXX" placeholderTextColor="#64748b" value={registrationPhone} onChangeText={setRegistrationPhone} editable={!busy} style={styles.input} />
-                <Text style={styles.helper}>মোবাইল নম্বরটি অ্যাকাউন্টে যুক্ত থাকবে এবং পরে নম্বর দিয়ে সাইন ইন করতে পারবেন। অ্যাকাউন্ট সক্রিয় করতে এখনো ইমেইল OTP যাচাই প্রয়োজন; SMS OTP এখনো সংযুক্ত নয়।</Text>
+                <Text style={styles.helper}>মোবাইল নম্বরটি আপাতত যোগাযোগের তথ্য হিসেবে সংরক্ষিত হবে। ফোন নম্বর যাচাই (SMS OTP) চালু না হওয়া পর্যন্ত ইমেইল দিয়েই সাইন ইন করতে হবে।</Text>
               </>}
               {authMode !== 'verify' && <>
                 <Text style={styles.label}>ইমেইল</Text><TextInput accessibilityLabel="ইমেইল" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="আপনার ইমেইল" placeholderTextColor="#64748b" value={email} onChangeText={setEmail} editable={!busy} style={styles.input} />
