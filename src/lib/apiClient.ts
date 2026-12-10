@@ -1,4 +1,4 @@
-import type { AdmissionApplication, AttendanceRecord,
+import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEvent,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
@@ -761,6 +761,9 @@ export const apiClient = {
     return res;
   },
 
+  revokeUserSessions: (uid: string) =>
+    request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
+
   getStudentIdCards: () =>
     request<{ cards: Array<{
       enrollmentId: string;
@@ -827,6 +830,11 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ documentUrl }),
     }),
+
+  getTeacherVerificationHistory: (teacherUid: string, limit = 50, offset = 0) =>
+    request<{ events: TeacherVerificationAuditEvent[]; limit: number; offset: number; hasMore: boolean }>(
+      `/api/admin/teacher-verification/history?teacherUid=${encodeURIComponent(teacherUid)}&limit=${limit}&offset=${offset}`
+    ),
 
   reviewTeacherVerification: (uid: string, status: 'approved' | 'rejected', note?: string) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/verification`, {
