@@ -169,8 +169,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 21);
-    assert.equal(Number(b?.count), 21);
+    assert.equal(Number(a?.count), 22);
+    assert.equal(Number(b?.count), 22);
   } finally {
     await first.close();
     await second.close();
@@ -236,7 +236,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 21);
+    assert.equal(migrations.length, 22);
   } finally {
     await db.close();
   }
