@@ -695,9 +695,27 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
 
     const currentRole = String(target.role) as UserRole;
+    const currentActive = Number(target.active ?? 1);
     const nextRole = body.role ?? currentRole;
-    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
+    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : currentActive;
     const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
+
+    // UI restrictions are not a security boundary: enforce Admin safety on the API too.
+    // An Admin may update their own profile fields, but cannot demote or deactivate themselves.
+    if (uid === req.user!.uid && (nextRole !== currentRole || nextActive !== currentActive)) {
+      res.status(403).json({ error: 'For safety, you cannot change your own Admin role or account status.' });
+      return;
+    }
+    // Never allow the final active Admin account to be demoted or deactivated.
+    if (currentRole === 'admin' && currentActive === 1 && (nextRole !== 'admin' || nextActive !== 1)) {
+      const activeAdmins = await db.get<{ total: number | string }>(
+        "SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1"
+      );
+      if (Number(activeAdmins?.total || 0) <= 1) {
+        res.status(409).json({ error: 'The last active Admin account cannot be demoted or deactivated. Create and activate another Admin first.' });
+        return;
+      }
+    }
 
     const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : String(target.display_name || '');
     if (body.displayName !== undefined && !nextDisplayName) {
