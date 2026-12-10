@@ -38,6 +38,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '015_store_inventory.sql',
         '016_email_verification_codes.sql',
         '017_auth_rate_limits.sql',
+        '022_password_reset_codes.sql',
       ]
     );
 
@@ -156,8 +157,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 17);
-    assert.equal(Number(b?.count), 17);
+    assert.equal(Number(a?.count), 18);
+    assert.equal(Number(b?.count), 18);
   } finally {
     await first.close();
     await second.close();
@@ -223,7 +224,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 17);
+    assert.equal(migrations.length, 18);
   } finally {
     await db.close();
   }
@@ -346,7 +347,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
       assert.ok(names.has(column), `legacy users table should contain ${column}`);
     }
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 17);
+    assert.equal(Number(total?.count), 18);
   } finally {
     await db.close();
   }
