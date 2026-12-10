@@ -41,10 +41,11 @@ export function LiveClassroomScreen({ token, liveClass, onClose, canEnd = false,
   const [remoteTiles, setRemoteTiles] = useState<RemoteTile[]>([]);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [chatDraft, setChatDraft] = useState('');
-  const [muted, setMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
-  const mutedRef = useRef(false);
-  const cameraOffRef = useRef(false);
+  // Join with microphone and camera disabled; participants explicitly opt in.
+  const [muted, setMuted] = useState(true);
+  const [cameraOff, setCameraOff] = useState(true);
+  const mutedRef = useRef(true);
+  const cameraOffRef = useRef(true);
   const [classEnded, setClassEnded] = useState(false);
   const [connecting, setConnecting] = useState(true);
   const [error, setError] = useState('');
