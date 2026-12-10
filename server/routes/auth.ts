@@ -382,14 +382,14 @@ authRouter.post('/login', async (req, res) => {
     const identifier = typeof body.email === 'string' ? body.email.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const email = identifier.toLowerCase();
-    const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
-    const normalizedPhone = identifier.replace(/[\\s()+-]/g, '');
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const normalizedPhone = identifier.replace(/[\s()+-]/g, '');
 
     if (!identifier || !password) {
       res.status(400).json({ error: 'Email or mobile number and password are required.' });
       return;
     }
-    if (!isEmail && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    if (!isEmail && !/^\d{8,15}$/.test(normalizedPhone)) {
       res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
