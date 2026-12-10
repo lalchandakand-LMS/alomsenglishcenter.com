@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireAdminPin } from './admin.js';
@@ -817,8 +817,8 @@ examsRouter.put(
   }
 );
 
-const requireTeacherOrAdminPin = (req: AuthenticatedRequest, res: Parameters<typeof requireAdminPin>[1], next: Parameters<typeof requireAdminPin>[2]) => {
-  if (req.user?.role === 'admin') return requireAdminPin(req, res, next);
+const requireTeacherOrAdminPin: RequestHandler = (req, res, next) => {
+  if ((req as AuthenticatedRequest).user?.role === 'admin') return requireAdminPin(req as AuthenticatedRequest, res, next);
   return next();
 };
 
