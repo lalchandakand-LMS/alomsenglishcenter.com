@@ -2302,7 +2302,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         seatsTotal: 6,
       },
     });
-    assert.equal(wrongBatchClass.status, 201);
+    assert.equal(wrongBatchClass.status, 201, JSON.stringify(wrongBatchClass.data));
     wrongBatchClassId = wrongBatchClass.data.liveClass.id;
     const wrongBatchStarted = await apiJson('/api/live-classroom/' + wrongBatchClassId + '/start', {
       method: 'POST', token: adminToken,
