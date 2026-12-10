@@ -470,7 +470,7 @@ test('2a. Media uploads reject declared MIME types that do not match the image s
   uploadedFilenames.push(path.basename(validAvatar.data.url));
 });
 
-test('2b. Admin can edit media metadata and cannot delete an image still referenced by a course', async () => {
+test('2b. Admin can edit media metadata and cannot delete media referenced by any persisted content', async () => {
   const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
   const upload = await apiJson<{ url: string; asset: { name: string; folder: string } }>('/api/media/upload', {
     method: 'POST',
@@ -487,8 +487,29 @@ test('2b. Admin can edit media metadata and cannot delete an image still referen
   const originalCourse = await db.get<{ id: string; thumbnail_url: string }>(
     'SELECT id, thumbnail_url FROM courses LIMIT 1'
   );
+  const originalStudent = await db.get<{ id: string; avatar_url: string; teacher_document_url: string }>(
+    'SELECT id, avatar_url, teacher_document_url FROM users WHERE uid = ?',
+    [studentUid]
+  );
+  const originalLesson = await db.get<{ id: string; video_url: string }>(
+    'SELECT id, video_url FROM lessons LIMIT 1'
+  );
   assert.ok(originalCourse, 'The integration seed must include a course');
+  assert.ok(originalStudent, 'The installer must create the student test account');
+  assert.ok(originalLesson, 'The integration seed must include a lesson');
 
+  const assertDeleteBlocked = async (reference: string) => {
+    const blocked = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename), {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(blocked.status, 409, `Delete must be blocked while media is referenced by ${reference}`);
+    assert.match(blocked.data.error, /still used by website content/i);
+    assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'Referenced media file must remain on disk');
+  };
+
+  const admissionId = `media-ref-admission-${Date.now()}`;
+  const submissionId = `media-ref-submission-${Date.now()}`;
   try {
     const studentEdit = await apiJson('/api/media/' + encodeURIComponent(filename), {
       method: 'PATCH',
@@ -511,15 +532,38 @@ test('2b. Admin can edit media metadata and cannot delete an image still referen
     assert.equal(edit.data.asset.url, upload.data.url, 'Editing metadata must preserve the stored URL');
 
     await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [upload.data.url, originalCourse.id]);
-    const blockedDelete = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename), {
-      method: 'DELETE',
-      token: adminToken,
-    });
-    assert.equal(blockedDelete.status, 409);
-    assert.match(blockedDelete.data.error, /still used by website content/i);
-    assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'Referenced media file must remain on disk');
+    await assertDeleteBlocked('a course thumbnail');
+    await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [originalCourse.thumbnail_url, originalCourse.id]);
+
+    await db.run('UPDATE users SET avatar_url = ? WHERE id = ?', [upload.data.url, originalStudent.id]);
+    await assertDeleteBlocked('a user avatar');
+    await db.run('UPDATE users SET avatar_url = ? WHERE id = ?', [originalStudent.avatar_url, originalStudent.id]);
+
+    await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [upload.data.url, originalStudent.id]);
+    await assertDeleteBlocked('a teacher verification document');
+    await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [originalStudent.teacher_document_url, originalStudent.id]);
+
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [upload.data.url, originalLesson.id]);
+    await assertDeleteBlocked('a lesson video');
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [originalLesson.video_url, originalLesson.id]);
+
+    await db.run(
+      'INSERT INTO admission_applications (id, applicant_name, phone, photo_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [admissionId, 'Media Reference Applicant', '+8801700000000', upload.data.url, new Date().toISOString(), new Date().toISOString()]
+    );
+    await assertDeleteBlocked('an admission application photo');
+
+    await db.run(
+      'INSERT INTO assignment_submissions (id, assignment_id, user_id, submission_text, attachment_url, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [submissionId, 'media-reference-assignment', originalStudent.id, 'Media reference regression test', upload.data.url, 'submitted', new Date().toISOString()]
+    );
+    await assertDeleteBlocked('an assignment attachment');
   } finally {
     await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [originalCourse.thumbnail_url, originalCourse.id]);
+    await db.run('UPDATE users SET avatar_url = ?, teacher_document_url = ? WHERE id = ?', [originalStudent.avatar_url, originalStudent.teacher_document_url, originalStudent.id]);
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [originalLesson.video_url, originalLesson.id]);
+    await db.run('DELETE FROM admission_applications WHERE id = ?', [admissionId]);
+    await db.run('DELETE FROM assignment_submissions WHERE id = ?', [submissionId]);
   }
 
   const deleted = await apiJson('/api/media/' + encodeURIComponent(filename), {
