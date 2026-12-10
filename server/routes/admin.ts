@@ -536,8 +536,8 @@ adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: Authe
     const now = new Date().toISOString();
     const reviewed = await db.transaction(async (tx) => {
       const changed = await tx.run(
-        "UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ? AND role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> ''",
-        [body.status, note, req.user!.email, now, req.params.uid]
+        "UPDATE users SET teacher_verification_status = ?, teacher_verification_note = ?, teacher_verified_by = ?, teacher_verified_at = ? WHERE uid = ? AND role = 'teacher' AND teacher_verification_status = 'pending' AND TRIM(COALESCE(teacher_document_url, '')) <> '' AND teacher_document_url = ?",
+        [body.status, note, req.user!.email, now, req.params.uid, String(target.teacher_document_url)]
       );
       if (changed.changes !== 1) return false;
       await tx.run(
