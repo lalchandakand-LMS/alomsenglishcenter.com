@@ -480,6 +480,7 @@ export function AdminDashboardView({
         />
       ) : (
         <AdminOperationsPanels
+          currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
@@ -518,6 +519,7 @@ export function AdminDashboardView({
 }
 
 function AdminOperationsPanels({
+  currentAdminUid,
   analyticsSummary,
   tab,
   onSelectTab,
@@ -547,6 +549,7 @@ function AdminOperationsPanels({
   onNotify,
   lang,
 }: {
+  currentAdminUid: string;
   analyticsSummary: AdminAnalyticsSummary | null;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories'>;
   onSelectTab: (tab: AdminTab) => void;
@@ -2438,6 +2441,24 @@ function AdminOperationsPanels({
                 >
                   Edit Profile
                 </button>
+                {u.uid !== currentAdminUid && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Revoke every active session for ${u.email}? They will need to sign in again.`)) return;
+                      try {
+                        await apiClient.revokeUserSessions(u.uid);
+                        onNotify(`All active sessions for ${u.email} were revoked.`);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to revoke user sessions.');
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                    title="Sign this user out on all devices"
+                  >
+                    Revoke All Sessions
+                  </button>
+                )}
                 <select
                   aria-label={`Branch for ${u.email}`}
                   value={u.branchId || 'online'}
