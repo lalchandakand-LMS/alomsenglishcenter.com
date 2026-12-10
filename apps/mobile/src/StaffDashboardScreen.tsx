@@ -949,6 +949,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         {user.role === 'admin' && adminOverview && adminPinToken && (
           <NativeAdminManagementScreen
             token={token}
+            currentAdminUid={user.uid}
             adminPinToken={adminPinToken}
             overview={adminOverview}
             onRefresh={load}
