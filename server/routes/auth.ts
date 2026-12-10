@@ -319,9 +319,10 @@ authRouter.post('/forgot-password', async (req, res) => {
   if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
+  const cooldownLimit = await checkPersistentRateLimit(`password-reset-cooldown:${email}`, 1, 60 * 1000);
   const ipLimit = await checkPersistentRateLimit(`password-reset-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
-  const emailLimit = await checkPersistentRateLimit(`password-reset-email:${email}`, 3, 15 * 60 * 60 * 1000);
-  if (!ipLimit.allowed || !emailLimit.allowed) {
+  const emailLimit = await checkPersistentRateLimit(`password-reset-email:${email}`, 3, 15 * 60 * 1000);
+  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
     res.status(429).json({ error: 'Too many requests. Please try again later.' }); return;
   }
   try {
@@ -339,10 +340,11 @@ authRouter.post('/forgot-password', async (req, res) => {
         'INSERT INTO password_reset_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
         [id, user.uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
       );
-      try { await sendPasswordResetCode(email, code); }
-      catch {
+      try {
+        await sendPasswordResetCode(email, code);
+      } catch {
+        // Keep provider failures indistinguishable from unknown accounts.
         await db.run('DELETE FROM password_reset_codes WHERE id = ?', [id]);
-        res.status(503).json({ error: 'We could not send the recovery email. Please try again later.' }); return;
       }
     }
     res.json({ sent: true, message: 'If an active account exists for this email, a recovery code has been sent. It expires in 10 minutes.' });
