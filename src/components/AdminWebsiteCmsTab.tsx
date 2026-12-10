@@ -662,7 +662,7 @@ export function AdminWebsiteCmsTab({
                 ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'],
                 ['testimonials', 'Student Testimonials'],
-                ['photoStoryCarousel', '10MS-style Photo Story Carousel'],
+                ['photoStoryCarousel', 'Story Carousel'],
                 ['notices', 'Notice Board'],
                 ['admission', 'Admission Banner & PWA Install'],
                 ['store', 'Book Store Landing CTA'],
@@ -715,7 +715,7 @@ export function AdminWebsiteCmsTab({
                 ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
-                ['photoStoryCarousel', '10MS-style Photo Story Carousel'], ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
+                ['photoStoryCarousel', 'Story Carousel'], ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
                 ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
               ] as const;
               const currentOrder: string[] = [];
