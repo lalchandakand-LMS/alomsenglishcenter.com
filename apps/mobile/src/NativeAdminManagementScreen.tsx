@@ -37,7 +37,7 @@ const input = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, b
 const title = { color: '#1f2937', fontSize: 15, fontWeight: '900' as const };
 const muted = { color: '#475569', fontSize: 10, lineHeight: 15 } as const;
 
-export function NativeAdminManagementScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
+export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinToken, overview, onRefresh, onError }: Props) {
   const [roleSearch, setRoleSearch] = useState('');
   const [roleEdits, setRoleEdits] = useState<Record<string, string>>({});
   const [branchEdits, setBranchEdits] = useState<Record<string, string>>({});
