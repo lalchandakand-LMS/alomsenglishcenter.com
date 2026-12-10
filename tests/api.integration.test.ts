@@ -2402,7 +2402,7 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.ok(Number(auditCount?.total) >= 4);
 
   const historyWithoutPin = await apiJson('/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid, {
-    token: adminToken,
+    token: adminToken, skipPinToken: true,
   });
   assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
 
