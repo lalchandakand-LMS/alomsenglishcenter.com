@@ -575,7 +575,7 @@ test('2a. Media uploads reject declared MIME types that do not match the image s
   uploadedFilenames.push(path.basename(validAvatar.data.url));
 });
 
-test('2b. Admin can edit media metadata and cannot delete an image still referenced by a course', async () => {
+test('2b. Admin can edit media metadata and cannot delete media referenced by any persisted content', async () => {
   const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
   const upload = await apiJson<{ url: string; asset: { name: string; folder: string } }>('/api/media/upload', {
     method: 'POST',
@@ -592,8 +592,29 @@ test('2b. Admin can edit media metadata and cannot delete an image still referen
   const originalCourse = await db.get<{ id: string; thumbnail_url: string }>(
     'SELECT id, thumbnail_url FROM courses LIMIT 1'
   );
+  const originalStudent = await db.get<{ id: string; avatar_url: string; teacher_document_url: string }>(
+    'SELECT id, avatar_url, teacher_document_url FROM users WHERE uid = ?',
+    [studentUid]
+  );
+  const originalLesson = await db.get<{ id: string; video_url: string }>(
+    'SELECT id, video_url FROM lessons LIMIT 1'
+  );
   assert.ok(originalCourse, 'The integration seed must include a course');
+  assert.ok(originalStudent, 'The installer must create the student test account');
+  assert.ok(originalLesson, 'The integration seed must include a lesson');
 
+  const assertDeleteBlocked = async (reference: string) => {
+    const blocked = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename), {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(blocked.status, 409, `Delete must be blocked while media is referenced by ${reference}`);
+    assert.match(blocked.data.error, /still used by website content/i);
+    assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'Referenced media file must remain on disk');
+  };
+
+  const admissionId = `media-ref-admission-${Date.now()}`;
+  const submissionId = `media-ref-submission-${Date.now()}`;
   try {
     const studentEdit = await apiJson('/api/media/' + encodeURIComponent(filename), {
       method: 'PATCH',
@@ -616,15 +637,38 @@ test('2b. Admin can edit media metadata and cannot delete an image still referen
     assert.equal(edit.data.asset.url, upload.data.url, 'Editing metadata must preserve the stored URL');
 
     await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [upload.data.url, originalCourse.id]);
-    const blockedDelete = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename), {
-      method: 'DELETE',
-      token: adminToken,
-    });
-    assert.equal(blockedDelete.status, 409);
-    assert.match(blockedDelete.data.error, /still used by website content/i);
-    assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'Referenced media file must remain on disk');
+    await assertDeleteBlocked('a course thumbnail');
+    await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [originalCourse.thumbnail_url, originalCourse.id]);
+
+    await db.run('UPDATE users SET avatar_url = ? WHERE id = ?', [upload.data.url, originalStudent.id]);
+    await assertDeleteBlocked('a user avatar');
+    await db.run('UPDATE users SET avatar_url = ? WHERE id = ?', [originalStudent.avatar_url, originalStudent.id]);
+
+    await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [upload.data.url, originalStudent.id]);
+    await assertDeleteBlocked('a teacher verification document');
+    await db.run('UPDATE users SET teacher_document_url = ? WHERE id = ?', [originalStudent.teacher_document_url, originalStudent.id]);
+
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [upload.data.url, originalLesson.id]);
+    await assertDeleteBlocked('a lesson video');
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [originalLesson.video_url, originalLesson.id]);
+
+    await db.run(
+      'INSERT INTO admission_applications (id, applicant_name, phone, photo_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [admissionId, 'Media Reference Applicant', '+8801700000000', upload.data.url, new Date().toISOString(), new Date().toISOString()]
+    );
+    await assertDeleteBlocked('an admission application photo');
+
+    await db.run(
+      'INSERT INTO assignment_submissions (id, assignment_id, user_id, submission_text, attachment_url, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [submissionId, 'media-reference-assignment', originalStudent.id, 'Media reference regression test', upload.data.url, 'submitted', new Date().toISOString()]
+    );
+    await assertDeleteBlocked('an assignment attachment');
   } finally {
     await db.run('UPDATE courses SET thumbnail_url = ? WHERE id = ?', [originalCourse.thumbnail_url, originalCourse.id]);
+    await db.run('UPDATE users SET avatar_url = ?, teacher_document_url = ? WHERE id = ?', [originalStudent.avatar_url, originalStudent.teacher_document_url, originalStudent.id]);
+    await db.run('UPDATE lessons SET video_url = ? WHERE id = ?', [originalLesson.video_url, originalLesson.id]);
+    await db.run('DELETE FROM admission_applications WHERE id = ?', [admissionId]);
+    await db.run('DELETE FROM assignment_submissions WHERE id = ?', [submissionId]);
   }
 
   const deleted = await apiJson('/api/media/' + encodeURIComponent(filename), {
@@ -1756,11 +1800,53 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   });
   assert.equal(statusAfterRollback.data.currentVersion, '2.0.0');
 
+  // A checksum mismatch must be rejected before creating a pre-restore snapshot or mutating data.
+  const checksumBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { label: 'Checksum rejection regression' },
+  });
+  assert.equal(checksumBackup.status, 201);
+  const usersBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const backupsBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0);
+  await db.run('UPDATE system_backups SET checksum_sha256 = ? WHERE id = ?', ['invalid-checksum', checksumBackup.data.backup.id]);
+  const checksumRestore = await apiJson<{ error: string }>(`/api/admin/updates/backups/${checksumBackup.data.backup.id}/restore`, {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(checksumRestore.status, 400);
+  assert.match(checksumRestore.data.error, /integrity check failed/i);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0), usersBeforeChecksumReject);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0), backupsBeforeChecksumReject,
+    'invalid checksums must not create an automatic pre-restore snapshot');
+
+  // Force a SQL error after restore has started. The transaction must roll back all table changes.
+  const atomicBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { label: 'Atomic restore rollback regression' },
+  });
+  assert.equal(atomicBackup.status, 201);
+  const atomicRow = await db.get<{ payload_json: string }>('SELECT payload_json FROM system_backups WHERE id = ?', [atomicBackup.data.backup.id]);
+  assert.ok(atomicRow?.payload_json);
+  const atomicPayload = JSON.parse(atomicRow.payload_json) as { tables: Record<string, Record<string, unknown>[]> };
+  atomicPayload.tables.users.push({ definitely_invalid_restore_column: 'trigger transaction failure' });
+  const invalidPayloadJson = JSON.stringify(atomicPayload);
+  const invalidPayloadChecksum = crypto.createHash('sha256').update(invalidPayloadJson).digest('hex');
+  await db.run('UPDATE system_backups SET payload_json = ?, checksum_sha256 = ? WHERE id = ?', [
+    invalidPayloadJson, invalidPayloadChecksum, atomicBackup.data.backup.id,
+  ]);
+  const usersBeforeAtomicRestore = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const atomicRestore = await apiJson<{ error: string }>(`/api/admin/updates/backups/${atomicBackup.data.backup.id}/restore`, {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(atomicRestore.status, 400);
+  assert.match(atomicRestore.data.error, /column|insert/i);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0), usersBeforeAtomicRestore,
+    'failed restore transactions must leave the original users table intact');
+  assert.ok(await db.get('SELECT id FROM system_backups WHERE label = ?', [`Auto-safety before restoring ${atomicBackup.data.backup.id}`]),
+    'the automatic pre-restore safety snapshot must survive a failed restore');
+
   // Explicit backup snapshot restore
   const restoreRes = await apiJson<{ restored: boolean }>(`/api/admin/updates/backups/${createdBackupId}/restore`, {
-    method: 'POST',
-    token: adminToken,
-    pinToken: adminPinToken,
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
   });
   assert.equal(restoreRes.status, 200);
   assert.equal(restoreRes.data.restored, true);
@@ -1993,6 +2079,16 @@ test('10. Admin admission review links approved applications to existing unique 
   assert.equal(created.status, 201);
   assert.equal(created.data.status, 'pending');
 
+  // Approval must not create access for a disabled account.
+  await db.run('UPDATE users SET active = 0 WHERE uid = ?', [studentUid]);
+  const inactiveApproval = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+  );
+  assert.equal(inactiveApproval.status, 400);
+  assert.match(inactiveApproval.data.error, /active Student account/i);
+  await db.run('UPDATE users SET active = 1 WHERE uid = ?', [studentUid]);
+
   const approved = await apiJson<{ status: string; linkedUserId: string; enrollmentId: string }>(
     `/api/admin/admission-applications/${created.data.id}`,
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid, reviewNote: 'Documents reviewed' } }
@@ -2025,11 +2121,43 @@ test('10. Admin admission review links approved applications to existing unique 
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
   );
   assert.equal(duplicateApproval.status, 200);
+  const adminUidRow = await db.get<{ uid: string }>(
+    "SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1"
+  );
+  assert.ok(adminUidRow?.uid);
+  const relinkAttempt = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: adminUidRow.uid } }
+  );
+  assert.equal(relinkAttempt.status, 409, 'an approved application must not be relinked to another account');
+  assert.match(relinkAttempt.data.error, /cannot be linked to a different student/i);
   const count = await db.get<{ total: number }>(
     'SELECT COUNT(*) AS total FROM enrollments WHERE user_id = ? AND course_id = ?',
     [studentUid, 'spoken-english-fluency-pro']
   );
   assert.equal(Number(count?.total), 1, 'approving the same application must not duplicate the enrollment');
+
+  const approvedCannotBeReversed = await apiJson<{ error: string }>(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'rejected', reviewNote: 'Invalid reversal' } }
+  );
+  assert.equal(approvedCannotBeReversed.status, 409);
+  assert.match(approvedCannotBeReversed.data.error, /linked enrollment separately/i);
+
+  const priorEnrollment = await db.get<{ status: string }>(
+    'SELECT status FROM enrollments WHERE id = ?', [approved.data.enrollmentId]
+  );
+  await db.run("UPDATE enrollments SET status = 'completed' WHERE id = ?", [approved.data.enrollmentId]);
+  const repeatedApproval = await apiJson(
+    `/api/admin/admission-applications/${created.data.id}`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+  );
+  assert.equal(repeatedApproval.status, 200);
+  const preservedEnrollment = await db.get<{ status: string }>(
+    'SELECT status FROM enrollments WHERE id = ?', [approved.data.enrollmentId]
+  );
+  assert.equal(preservedEnrollment?.status, 'completed', 're-approval must preserve completed learning progress');
+  await db.run('UPDATE enrollments SET status = ? WHERE id = ?', [priorEnrollment?.status || 'active', approved.data.enrollmentId]);
 });
 
 
@@ -2197,13 +2325,29 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   });
   assert.equal(rejectWithoutReason.status, 400);
 
-  const approved = await apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
-    '/api/admin/users/' + registration.data.user.uid + '/verification',
-    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
-  );
-  assert.equal(approved.status, 200);
+  const reviewPath = '/api/admin/users/' + registration.data.user.uid + '/verification';
+  const concurrentReviews = await Promise.all([
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+    apiJson<{ user: { teacherVerificationStatus: string; teacherVerifiedBy: string } }>(
+      reviewPath,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' } },
+    ),
+  ]);
+  assert.equal(concurrentReviews.filter((result) => result.status === 200).length, 1,
+    'only one concurrent Admin decision may consume a pending verification');
+  assert.equal(concurrentReviews.filter((result) => result.status === 409).length, 1,
+    'the second concurrent decision must be rejected as already reviewed');
+  const approved = concurrentReviews.find((result) => result.status === 200)!;
   assert.equal(approved.data.user.teacherVerificationStatus, 'approved');
   assert.equal(approved.data.user.teacherVerifiedBy, 'owner@alomsenglishcenter.com');
+
+  const duplicateReview = await apiJson(reviewPath, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved' },
+  });
+  assert.equal(duplicateReview.status, 409, 'a completed decision cannot be repeated without a fresh teacher submission');
 
   const teacherRow = await db.get<{ teacher_verification_status: string; teacher_document_url: string }>(
     'SELECT teacher_verification_status, teacher_document_url FROM users WHERE uid = ?',
@@ -2224,10 +2368,298 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.equal(rejected.data.user.teacherVerificationStatus, 'rejected');
   assert.equal(rejected.data.user.teacherVerificationNote, 'Please upload a clearer certificate.');
 
+  const submissionAudit = await db.get<{ summary: string; actor_email: string }>(
+    "SELECT summary, actor_email FROM activity_logs WHERE action_type = 'teacher_verification_submitted' AND actor_email = ? ORDER BY created_at DESC LIMIT 1",
+    ['verification.teacher@example.com'],
+  );
+  assert.ok((submissionAudit?.summary || '').includes(registration.data.user.uid));
+  assert.equal(submissionAudit?.actor_email, 'verification.teacher@example.com');
+
   const auditCount = await db.get<{ total: number }>(
     "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type IN ('teacher_verification_submitted', 'teacher_verification_reviewed')",
   );
   assert.ok(Number(auditCount?.total) >= 4);
+
+  const historyWithoutPin = await apiJson('/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid, {
+    token: adminToken,
+  });
+  assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
+
+  const teacherEmailBeforeHistoryCheck = 'verification.teacher@example.com';
+  await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+    'verification.teacher.renamed@example.com',
+    registration.data.user.uid,
+  ]);
+  let history: { status: number; data: { events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> } };
+  try {
+    history = await apiJson<{ events: Array<{ teacherUid: string; actionType: string; summary: string; actorEmail: string }> }>(
+      '/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid + '&limit=10',
+      { token: adminToken, pinToken: adminPinToken },
+    );
+  } finally {
+    await db.run('UPDATE users SET email = ? WHERE uid = ?', [
+      teacherEmailBeforeHistoryCheck,
+      registration.data.user.uid,
+    ]);
+  }
+  assert.equal(history!.status, 200);
+  assert.ok(history!.data.events.length >= 3, 'history includes the initial submission, resubmission, and Admin decisions after an email change');
+  assert.ok(history!.data.events.every((event) => event.teacherUid === registration.data.user.uid));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_submitted' && event.summary.includes('updated-certificate')));
+  assert.ok(history!.data.events.some((event) => event.actionType === 'teacher_verification_reviewed' && event.summary.includes('Please upload a clearer certificate.')));
+  assert.ok(history!.data.events.some((event) => event.actorEmail === 'owner@alomsenglishcenter.com'));
+
+});
+
+test('Admin coupon and branch-manager CRUD requires PIN and persists create/update/delete', async () => {
+  const suffix = String(Date.now());
+  const couponCode = `QA${suffix.slice(-8)}`;
+  const branchManagerId = `qa-branch-manager-${suffix}`;
+  const branchManagerEmail = `qa-manager-${suffix}@example.com`;
+
+  const couponWithoutPin = await apiJson('/api/admin/coupons', {
+    method: 'POST', token: adminToken,
+    body: { code: couponCode, discountPercent: 15 },
+  });
+  assert.equal(couponWithoutPin.status, 403);
+
+  const createdCoupon = await apiJson<{ id: string; code: string; discountPercent: number }>('/api/admin/coupons', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { code: couponCode.toLowerCase(), discountPercent: 15, active: true },
+  });
+  assert.equal(createdCoupon.status, 201);
+  assert.equal(createdCoupon.data.code, couponCode);
+  assert.equal(createdCoupon.data.discountPercent, 15);
+
+  const updatedCoupon = await apiJson<{ id: string; code: string; discountPercent: number }>('/api/admin/coupons', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { code: couponCode, discountPercent: 25, active: false },
+  });
+  assert.equal(updatedCoupon.status, 200);
+  assert.equal(updatedCoupon.data.id, createdCoupon.data.id);
+  const couponRow = await db.get<{ discount_percent: number; active: number }>(
+    'SELECT discount_percent, active FROM coupons WHERE id = ?', [createdCoupon.data.id],
+  );
+  assert.equal(Number(couponRow?.discount_percent), 25);
+  assert.equal(Number(couponRow?.active), 0);
+
+  const deletedCoupon = await apiJson('/api/admin/coupons/' + encodeURIComponent(createdCoupon.data.id), {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(deletedCoupon.status, 200);
+  assert.equal(await db.get('SELECT id FROM coupons WHERE id = ?', [createdCoupon.data.id]), undefined);
+
+  const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken,
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
+  });
+  assert.equal(managerWithoutPin.status, 403);
+
+  const createdManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail.toUpperCase(), branchName: 'QA Campus', city: 'Chattogram', phone: '01700000000' },
+  });
+  assert.equal(createdManager.status, 201);
+  assert.equal(createdManager.data.id, branchManagerId);
+
+  const updatedManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { id: branchManagerId, name: 'QA Manager Updated', email: branchManagerEmail, branchName: 'QA Campus 2', city: 'Dhaka', phone: '01800000000' },
+  });
+  assert.equal(updatedManager.status, 200);
+  const managerRow = await db.get<{ name: string; email: string; branch_name: string; city: string }>(
+    'SELECT name, email, branch_name, city FROM branch_managers WHERE id = ?', [branchManagerId],
+  );
+  assert.equal(managerRow?.name, 'QA Manager Updated');
+  assert.equal(managerRow?.email, branchManagerEmail);
+  assert.equal(managerRow?.branch_name, 'QA Campus 2');
+  assert.equal(managerRow?.city, 'Dhaka');
+
+  const deletedManager = await apiJson('/api/admin/branch-managers/' + encodeURIComponent(branchManagerId), {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(deletedManager.status, 200);
+  assert.equal(await db.get('SELECT id FROM branch_managers WHERE id = ?', [branchManagerId]), undefined);
+});
+
+test('Admin rejection of a previously verified payment decrements enrollment count exactly once', async () => {
+  assert.ok(createdPaymentId, 'the checkout integration test must create a payment first');
+  assert.ok(adminPinToken, 'the Admin PIN must be verified before payment review');
+
+  const payment = await db.get<{ tx_id: string; user_id: string; course_id: string; status: string }>(
+    'SELECT tx_id, user_id, course_id, status FROM payment_transactions WHERE id = ?',
+    [createdPaymentId],
+  );
+  assert.ok(payment);
+  assert.equal(payment.status, 'verified');
+
+  const enrollment = await db.get<{ id: string; status: string }>(
+    'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ? AND transaction_id = ?',
+    [payment.user_id, payment.course_id, payment.tx_id],
+  );
+  assert.ok(enrollment);
+  assert.ok(['active', 'completed'].includes(enrollment.status));
+
+  const before = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  const countBefore = Number(before?.enrolled_count || 0);
+
+  // The SQLite integration adapter uses one connection, so exercise repeat rejection
+  // sequentially here; the production transition is an atomic conditional UPDATE.
+  const rejected = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'rejected', note: 'Regression test: reverse verified enrollment' },
+  });
+  assert.equal(rejected.status, 200);
+  assert.equal(rejected.data.status, 'rejected');
+
+  const suspended = await db.get<{ status: string }>('SELECT status FROM enrollments WHERE id = ?', [enrollment.id]);
+  assert.equal(suspended?.status, 'suspended');
+  const afterReject = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterReject?.enrolled_count || 0), Math.max(0, countBefore - 1));
+
+  const repeatedReject = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'rejected', note: 'Repeated rejection must not decrement twice' },
+  });
+  assert.equal(repeatedReject.status, 200);
+  const afterRepeatedReject = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterRepeatedReject?.enrolled_count || 0), Math.max(0, countBefore - 1));
+
+  const reverified = await apiJson<{ status: string }>(`/api/admin/payments/${createdPaymentId}/verify`, {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+    body: { status: 'verified', note: 'Restore enrollment after regression check' },
+  });
+  assert.equal(reverified.status, 200);
+  const restored = await db.get<{ status: string }>('SELECT status FROM enrollments WHERE id = ?', [enrollment.id]);
+  assert.equal(restored?.status, 'active');
+  const afterReverify = await db.get<{ enrolled_count: number }>(
+    'SELECT enrolled_count FROM courses WHERE id = ?',
+    [payment.course_id],
+  );
+  assert.equal(Number(afterReverify?.enrolled_count || 0), countBefore);
+});
+
+test('Admin can revoke every other user session with PIN protection and an audit record', async () => {
+  assert.ok(adminToken && adminPinToken);
+  const login = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(login.status, 200);
+  const noPin = await apiJson('/api/admin/users/' + login.data.user.uid + '/revoke-sessions', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(noPin.status, 403, 'session revocation must require Admin PIN');
+  const adminUser = await db.get<{ uid: string }>("SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1");
+  assert.ok(adminUser?.uid);
+  const selfRevoke = await apiJson('/api/admin/users/' + adminUser.uid + '/revoke-sessions', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(selfRevoke.status, 400, 'Admin cannot revoke their own active session');
+  const revoked = await apiJson<{ revoked: boolean; uid: string }>(
+    '/api/admin/users/' + login.data.user.uid + '/revoke-sessions',
+    { method: 'POST', token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(revoked.status, 200);
+  assert.equal(revoked.data.revoked, true);
+  const rejected = await apiJson('/api/auth/me', { token: login.data.token });
+  assert.equal(rejected.status, 401, 'previously issued token must be rejected after Admin revocation');
+  const audit = await db.get<{ summary: string }>(
+    "SELECT summary FROM activity_logs WHERE action_type = 'user_sessions_revoked' ORDER BY created_at DESC LIMIT 1"
+  );
+  assert.ok(audit?.summary.includes(login.data.user.uid));
+});
+
+test('admin role or active-state changes revoke previously issued user sessions', async () => {
+  assert.ok(adminToken, 'Admin session must be available for the access-control regression test.');
+  assert.ok(adminPinToken, 'Admin PIN grant must be available for the access-control regression test.');
+  assert.ok(studentToken && studentUid, 'Student session must be available for the access-control regression test.');
+
+  const disabled = await apiJson<{ user: { uid: string; active: boolean } }>(
+    `/api/admin/users/${studentUid}/role`,
+    {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { active: false },
+    }
+  );
+  assert.equal(disabled.status, 200);
+  assert.equal(disabled.data.user.active, false);
+
+  const revokedSession = await apiJson<{ error: string }>('/api/auth/me', { token: studentToken });
+  assert.equal(revokedSession.status, 401, 'the previously issued student token must be rejected immediately');
+
+  const reenabled = await apiJson<{ user: { uid: string; active: boolean } }>(
+    `/api/admin/users/${studentUid}/role`,
+    {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { active: true },
+    }
+  );
+  assert.equal(reenabled.status, 200);
+  assert.equal(reenabled.data.user.active, true);
+});
+
+test('website password recovery sends a generic response, consumes the code once and revokes existing sessions', async () => {
+  const email = `password-recovery-${Date.now()}@example.com`;
+  const initial = await apiJson<{ token: string; user: { email: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Password Recovery', email, password: 'OldSecurePass!2026' },
+  });
+  assert.equal(initial.status, 201);
+  assert.ok(initial.data.token);
+
+  const requested = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email },
+  });
+  assert.equal(requested.status, 200);
+  assert.equal(requested.data.sent, true);
+  assert.match(requested.data.message, /if an active account exists/i);
+  const code = latestVerificationCode;
+  assert.match(code, /^\d{6}$/);
+
+  const wrong = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code: '000000', password: 'NewSecurePass!2026' },
+  });
+  assert.equal(wrong.status, 400);
+
+  const reset = await apiJsonRaw<{ reset: boolean }>('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'NewSecurePass!2026' },
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.data.reset, true);
+
+  const oldSession = await apiJsonRaw('/api/auth/me', { token: initial.data.token });
+  assert.equal(oldSession.status, 401, 'password recovery must revoke all previously issued sessions');
+
+  const newLogin = await apiJsonRaw<{ token?: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'NewSecurePass!2026' },
+  });
+  assert.equal(newLogin.status, 200);
+  assert.ok(newLogin.data.token);
+
+  const reused = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'AnotherSecurePass!2026' },
+  });
+  assert.equal(reused.status, 400, 'a recovery code can only be used once');
+
+  const unknown = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email: `unknown-${Date.now()}@example.com` },
+  });
+  assert.equal(unknown.status, 200);
+  assert.equal(unknown.data.message, requested.data.message, 'unknown and known accounts must receive the same public response');
 });
 
 
