@@ -585,6 +585,7 @@ function AdminOperationsPanels({
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [verificationHistory, setVerificationHistory] = useState<Record<string, TeacherVerificationAuditEvent[]>>({});
   const [verificationHistoryLoading, setVerificationHistoryLoading] = useState<string | null>(null);
+  const [verificationHistoryHasMore, setVerificationHistoryHasMore] = useState<Record<string, boolean>>({});
   const [verificationHistoryOpen, setVerificationHistoryOpen] = useState<string | null>(null);
 
   useEffect(() => {
@@ -2295,11 +2296,11 @@ function AdminOperationsPanels({
                           return;
                         }
                         setVerificationHistoryOpen(u.uid);
-                        if (verificationHistory[u.uid]) return;
                         setVerificationHistoryLoading(u.uid);
                         try {
-                          const result = await apiClient.getTeacherVerificationHistory(u.uid);
+                          const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, 0);
                           setVerificationHistory((current) => ({ ...current, [u.uid]: result.events }));
+                          setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
                         } catch (err) {
                           onNotify(err instanceof Error ? err.message : 'Unable to load verification history.');
                         } finally {
@@ -2328,6 +2329,28 @@ function AdminOperationsPanels({
                               <p className="whitespace-pre-wrap break-words">{event.summary}</p>
                             </div>
                           ))
+                        )}
+                        {verificationHistoryHasMore[u.uid] && (
+                          <button
+                            type="button"
+                            disabled={verificationHistoryLoading === u.uid}
+                            onClick={async () => {
+                              setVerificationHistoryLoading(u.uid);
+                              try {
+                                const currentEvents = verificationHistory[u.uid] || [];
+                                const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, currentEvents.length);
+                                setVerificationHistory((current) => ({ ...current, [u.uid]: [...currentEvents, ...result.events] }));
+                                setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'Unable to load older verification events.');
+                              } finally {
+                                setVerificationHistoryLoading(null);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-white/10 font-bold disabled:opacity-50"
+                          >
+                            {verificationHistoryLoading === u.uid ? 'Loading…' : 'Load Older History'}
+                          </button>
                         )}
                       </div>
                     )}
