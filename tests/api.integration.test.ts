@@ -378,7 +378,7 @@ test('2b1a. Password recovery sends a one-time email OTP, changes password, and 
   assert.equal(requested.status, 200);
   assert.equal(requested.data.sent, true);
   const code = latestVerificationCode;
-  assert.match(code, /^\\d{6}$/);
+  assert.match(code, /^\d{6}$/);
   const reset = await apiJsonRaw<{ reset: boolean }>('/api/auth/reset-password', {
     method: 'POST', body: { email, code, password: 'NewPassword!2026' },
   });
