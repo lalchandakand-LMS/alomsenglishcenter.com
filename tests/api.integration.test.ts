@@ -497,6 +497,8 @@ test('2f. Resend endpoint enforces its per-email limit', async () => {
   for (let i = 0; i < 3; i += 1) {
     const resent = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
     assert.equal(resent.status, 200);
+    // Clear only the short cooldown so this test isolates the rolling per-email limit.
+    await resetPersistentRateLimit(`resend-email-cooldown:${email}`);
   }
   const limited = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
   assert.equal(limited.status, 429);
@@ -2221,7 +2223,7 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
 
 test('AEC cPanel classroom enforces batch enrollment and relays authenticated signaling', async () => {
   const course = await db.get<{ id: string }>(
-    'SELECT c.id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    'SELECT c.id, c.instructor_id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
     [studentUid]
   );
   assert.ok(course, 'A published course without an existing student enrollment is required');
@@ -2252,6 +2254,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         body: {
           title: 'AEC In-App Classroom Test',
           classMode: 'p2p',
+          instructorId: course.instructor_id,
           courseId: course.id,
           batchId,
           scheduledAtLabel: 'Now',
