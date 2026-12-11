@@ -155,8 +155,12 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
         room.on(RoomEvent.TrackUnsubscribed, (track) => {
           setRemoteTracks((previous) => previous.filter((entry) => entry.sid !== track.sid));
         });
+        room.on(RoomEvent.ParticipantConnected, () => {
+          if (!disposedRef.current) setRoomCount(room.numParticipants);
+        });
         room.on(RoomEvent.ParticipantDisconnected, (participant) => {
           setRemoteTracks((previous) => previous.filter((entry) => entry.identity !== participant.identity));
+          if (!disposedRef.current) setRoomCount(room.numParticipants);
         });
         room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           if (!disposedRef.current) setRoomCount(Math.max(room.numParticipants, speakers.length));

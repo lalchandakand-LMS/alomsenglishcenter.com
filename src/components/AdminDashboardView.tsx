@@ -1204,7 +1204,13 @@ function AdminOperationsPanels({
             <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="scheduledIso" type="datetime-local" required defaultValue={editingLiveClass?.scheduledIso ? new Date(new Date(editingLiveClass.scheduledIso).getTime() - new Date(editingLiveClass.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="durationMinutes" type="number" min="15" max="240" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
-            <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            {liveClassMode === 'external' ? (
+              <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            ) : (
+              <p className={`col-span-full rounded-lg border border-orange-500/20 bg-orange-500/5 px-3 py-2 text-[11px] ${mutedText}`}>
+                {liveClassMode === 'livekit' ? 'Large SFU room: 100 total participants, including the teacher (99 learner seats).' : 'Small P2P room: maximum 6 total participants.'}
+              </p>
+            )}
           </div>
           <label className="block text-xs font-semibold">Classroom type</label>
           <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p' | 'livekit')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
