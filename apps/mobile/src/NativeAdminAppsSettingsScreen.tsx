@@ -16,6 +16,7 @@ type AppSettings = {
   splashTextBn?: string;
   splashTextEn?: string;
   splashBackgroundColor?: string;
+  dashboardBackgroundImage?: string;
 };
 type MediaAsset = { id: string; name: string; url: string; folder: string; addedAtIso: string };
 type VerificationSettings = {
@@ -41,6 +42,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
   const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#FF7900');
+  const [dashboardBackgroundImage, setDashboardBackgroundImage] = useState(saved.dashboardBackgroundImage || '');
   const verificationSaved = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
   const [emailOtpEnabled, setEmailOtpEnabled] = useState(verificationSaved.emailEnabled !== false);
   const [otpExpiryMinutes, setOtpExpiryMinutes] = useState(String(verificationSaved.otpExpiryMinutes ?? 10));
@@ -65,6 +67,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
     setSplashBackgroundColor(current.splashBackgroundColor || '#FF7900');
+    setDashboardBackgroundImage(current.dashboardBackgroundImage || '');
     setMediaLibrary(((overview.settings as { mediaLibrary?: MediaAsset[] }).mediaLibrary || []));
     const verification = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
     setEmailOtpEnabled(verification.emailEnabled !== false);
@@ -74,11 +77,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setResendLimitPerWindow(String(verification.resendLimitPerWindow ?? 3));
   }, [overview.settings]);
 
-  const uploadImage = async (target: 'logo' | 'icon' | 'splash') => {
+  const uploadImage = async (target: 'logo' | 'icon' | 'splash' | 'dashboard') => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) { onError('ছবি আপলোড করতে Gallery permission দিতে হবে।'); return; }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9, base64: true });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: target === 'dashboard' ? [16, 9] : [1, 1], quality: 0.9, base64: true });
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];
       if (!asset.base64) { onError('নির্বাচিত ছবির data পাওয়া যায়নি।'); return; }
@@ -86,10 +89,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) { onError('শুধু PNG, JPG অথবা WebP ছবি ব্যবহার করুন।'); return; }
       if (Math.floor(asset.base64.length * 3 / 4) > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploading(true);
-      const filename = target === 'icon' ? 'aec-app-launcher-icon' : target === 'splash' ? 'aec-app-splash-logo' : 'aec-app-brand-logo';
+      const filename = target === 'dashboard' ? 'aec-admin-dashboard-background' : target === 'icon' ? 'aec-app-launcher-icon' : target === 'splash' ? 'aec-app-splash-logo' : 'aec-app-brand-logo';
       const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + asset.base64, filename, 'branding');
       setMediaLibrary((current) => [uploaded.asset, ...current.filter((item) => item.id !== uploaded.asset.id)].slice(0, 80));
-      if (target === 'icon') setLauncherIconUrl(uploaded.url);
+      if (target === 'dashboard') setDashboardBackgroundImage(uploaded.url);
+      else if (target === 'icon') setLauncherIconUrl(uploaded.url);
       else if (target === 'splash') setSplashLogoUrl(uploaded.url);
       else { setLogoUrl(uploaded.url); setSplashLogoUrl(uploaded.url); }
       Alert.alert('Upload সম্পন্ন', 'ছবিটি Apps Settings-এ যুক্ত হয়েছে। পরিবর্তন কার্যকর করতে Save Apps Settings চাপুন।');
@@ -107,7 +111,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       await saveNativeAdminSettings(token, adminPinToken, { verificationSettings: { emailEnabled: emailOtpEnabled, smsEnabled: false, smsRouteConfigured: false, otpExpiryMinutes: otpExpiry, maxAttempts: otpAttempts, resendCooldownSeconds: cooldown, resendLimitPerWindow: resendLimit }, appSettings: {
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
         splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
-        splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(),
+        splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(), dashboardBackgroundImage: dashboardBackgroundImage.trim(),
       }, mediaLibrary });
       await onRefresh();
       Alert.alert('Apps Settings সংরক্ষিত', 'App branding ও splash screen settings আপডেট হয়েছে। Launcher icon নতুন APK/AAB build ও Play Store release-এর পর ডিভাইসে পরিবর্তন হবে।');
@@ -115,7 +119,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     finally { setSaving(false); }
   };
 
-  const mediaChoices = (target: 'logo' | 'icon' | 'splash', currentUrl: string, apply: (url: string) => void) => (
+  const mediaChoices = (target: 'logo' | 'icon' | 'splash' | 'dashboard', currentUrl: string, apply: (url: string) => void) => (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {mediaLibrary.filter((item) => item.url).slice(0, 12).map((item) => (
         <Pressable key={item.id} onPress={() => apply(item.url)} style={{ backgroundColor: currentUrl === item.url ? '#ffedd5' : '#f1f5f9', borderRadius: 7, padding: 7 }}>
@@ -125,7 +129,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     </View>
   );
 
-  const uploadButton = (target: 'logo' | 'icon' | 'splash', title: string) => (
+  const uploadButton = (target: 'logo' | 'icon' | 'splash' | 'dashboard', title: string) => (
     <Pressable disabled={uploading} onPress={() => void uploadImage(target)} style={{ backgroundColor: '#ffead8', padding: 10, borderRadius: 9, alignItems: 'center', opacity: uploading ? 0.5 : 1 }}>
       <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>{uploading ? 'Uploading…' : title}</Text>
     </Pressable>
@@ -146,6 +150,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       <TextInput value={primaryColor} onChangeText={setPrimaryColor} autoCapitalize="none" placeholder="#c45a12" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>App Theme · Accent Color (#RRGGBB)</Text>
       <TextInput value={accentColor} onChangeText={setAccentColor} autoCapitalize="none" placeholder="#ff7900" placeholderTextColor="#64748b" style={field} />
+      <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Admin Dashboard Appearance</Text>
+      <Text style={{ color: '#64748b', fontSize: 9, lineHeight: 14 }}>AEC dashboard reference background image. Upload a wide 16:9 building/background image; choose the primary and accent colors below to match the supplied navy, orange and neon dashboard style.</Text>
+      <TextInput value={dashboardBackgroundImage} onChangeText={setDashboardBackgroundImage} autoCapitalize="none" placeholder="Admin dashboard background image URL" placeholderTextColor="#64748b" style={field} />
+      {uploadButton('dashboard', 'Gallery থেকে Admin Dashboard Image Upload / Replace')}
+      {mediaChoices('dashboard', dashboardBackgroundImage, setDashboardBackgroundImage)}
+      {dashboardBackgroundImage ? <Image source={{ uri: resolveAsset(dashboardBackgroundImage) }} style={{ width: '100%', height: 130, borderRadius: 10 }} resizeMode="cover" /> : null}
       <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Branding</Text>
       <Text style={label}>In-App Brand Logo</Text>
       <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="App logo URL" placeholderTextColor="#64748b" style={field} />
