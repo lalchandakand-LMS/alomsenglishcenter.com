@@ -5,7 +5,7 @@ import { NativeAdminOverview, NativeAdminCourseDraft, archiveNativeAdminCourse, 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 const card = { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fff1e5', borderRadius: 16, padding: 14, gap: 9 } as const;
 const field = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
-const emptyDraft = (): NativeAdminCourseDraft => ({ title: '', titleBn: '', subtitle: '', subtitleBn: '', category: 'IELTS', level: 'Beginner', priceBdt: 0, originalPriceBdt: 0, stockQuantity: null, lowStockThreshold: 5, durationLabel: '', thumbnailUrl: '', description: '', seoTitle: '', seoDescription: '', published: false, trashed: false });
+const emptyDraft = (): NativeAdminCourseDraft => ({ title: '', titleBn: '', subtitle: '', subtitleBn: '', category: 'IELTS', level: 'Intermediate', instructorName: 'Zahangir Alom', priceBdt: 0, originalPriceBdt: 0, stockQuantity: null, lowStockThreshold: 5, durationLabel: '', thumbnailUrl: '', description: '', seoTitle: '', seoDescription: '', published: false, trashed: false });
 
 export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
   const [draft, setDraft] = useState<NativeAdminCourseDraft>(emptyDraft);
