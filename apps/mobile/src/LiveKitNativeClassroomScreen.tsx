@@ -296,7 +296,6 @@ export function LiveKitNativeClassroomScreen({
         setConnectionStatus('reconnecting');
         setError('নতুন LiveKit সংযোগ তৈরি করা হচ্ছে…');
         mediaConnectedRef.current = false;
-        setCredentials(null);
         try {
           const access = await getAecLiveKitToken(token, liveClass.id);
           if (disposedRef.current || classEnded) return;
@@ -330,7 +329,9 @@ export function LiveKitNativeClassroomScreen({
         }}
         onError={(connectionError) => {
           mediaConnectedRef.current = false;
-          if (!classEnded && !retryingRef.current) {
+          retryingRef.current = false;
+          setRetrying(false);
+          if (!classEnded) {
             setConnectionStatus('disconnected');
             setError(connectionError.message || 'Live Class সংযোগে সমস্যা হয়েছে।');
           }
