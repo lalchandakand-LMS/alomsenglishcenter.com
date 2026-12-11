@@ -263,6 +263,17 @@ export function createLiveKitRoomAdminToken(input: {
  */
 liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    // Re-check the actor's current database role; never trust a stale or
+    // mis-scoped JWT role claim for privileged room-management operations.
+    const db = getDb();
+    const actor = await db.get<{ role: string; active: number }>(
+      'SELECT role, active FROM users WHERE uid = ?',
+      [req.user!.uid]
+    );
+    if (!actor || Number(actor.active) !== 1 || !['admin', 'teacher'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only an active teacher or admin can manage speaking permissions.' });
+      return;
+    }
     const access = await getClassAccess(req.params.classId, req);
     if ('error' in access || !access.staff) {
       res.status(access && 'error' in access && access.error === 'not_found' ? 404 : 403)
@@ -278,7 +289,6 @@ liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', r
       res.status(400).json({ error: 'canPublish must be true or false.' });
       return;
     }
-    const db = getDb();
     const target = await db.get<{ uid: string }>(
       "SELECT uid FROM users WHERE uid = ? AND role = 'student' AND active = 1",
       [req.params.userId]
