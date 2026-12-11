@@ -8,6 +8,14 @@ export const liveClassroomRouter = Router();
 const SIGNAL_TYPES = new Set(['offer', 'answer', 'ice-candidate', 'chat', 'mute-state', 'leave']);
 const MAX_SIGNAL_BYTES = 16 * 1024;
 
+/** Reject stale JWT role claims before issuing media credentials or starting a room. */
+export function isActiveRoleClaimCurrent(
+  claimedRole: string,
+  actor: { role: string; active: number } | undefined
+) {
+  return Boolean(actor && Number(actor.active) === 1 && actor.role === claimedRole);
+}
+
 const DEFAULT_STUN_URLS = ['stun:stun.l.google.com:19302'];
 
 function getClassroomIceServers(userId: string) {
@@ -199,6 +207,14 @@ export function createLiveKitAccessToken(input: {
 
 liveClassroomRouter.post('/:classId/livekit-token', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    const actor = await getDb().get<{ role: string; active: number }>(
+      'SELECT role, active FROM users WHERE uid = ?',
+      [req.user!.uid]
+    );
+    if (!isActiveRoleClaimCurrent(req.user!.role, actor)) {
+      res.status(403).json({ error: 'Your account role or active status has changed. Sign in again.' });
+      return;
+    }
     const access = await getClassAccess(req.params.classId, req);
     if ('error' in access) {
       const status = access.error === 'not_found' ? 404 : access.error === 'not_assigned' ? 409 : 403;
@@ -623,6 +639,14 @@ liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', r
 
 liveClassroomRouter.post('/:classId/start', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    const actor = await getDb().get<{ role: string; active: number }>(
+      'SELECT role, active FROM users WHERE uid = ?',
+      [req.user!.uid]
+    );
+    if (!isActiveRoleClaimCurrent(req.user!.role, actor)) {
+      res.status(403).json({ error: 'Your account role or active status has changed. Sign in again.' });
+      return;
+    }
     const access = await getClassAccess(req.params.classId, req);
     if ('error' in access) {
       res.status(access.error === 'not_found' ? 404 : 403).json({ error: 'You cannot start this classroom.' });
