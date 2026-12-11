@@ -137,7 +137,7 @@ export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinTo
   return (
     <View style={{ gap: 14 }}>
       <NativeAdminCmsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
-      <NativeAdminSliderBuilderScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
+      <NativeAdminSliderBuilderScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
       <NativeAdminInventoryScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
 
       <View style={card}>
