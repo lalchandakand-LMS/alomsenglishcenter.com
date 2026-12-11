@@ -338,7 +338,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
     <section className="fixed inset-0 z-[110] flex flex-col overflow-y-auto bg-[#071426] text-white">
       <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#10233b] px-4 py-3 sm:px-6">
         <div className="min-w-0">
-          <p className="text-[10px] font-black tracking-[.2em] text-orange-300">AEC LIVEKIT SFU · LARGE CLASS</p>
+          <p className="text-[10px] font-black tracking-[.2em] text-orange-300">AEC LIVEKIT SFU · CAPACITY NOT YET VERIFIED</p>
           <h2 className="truncate text-base font-extrabold">{liveClass.title}</h2>
           <p className="text-[11px] text-slate-300">{connecting ? 'Connecting…' : classEnded ? 'Class ended' : connected ? `Connected · ${roomCount || 1} participants` : 'Disconnected'}</p>
         </div>
@@ -363,7 +363,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
             {isStaff && <button type="button" disabled={classEnded || !connected} onClick={() => void toggleCamera()} className="rounded-xl bg-slate-700 px-4 py-2.5 text-xs font-extrabold disabled:opacity-40">{localCameraOn ? 'ক্যামেরা বন্ধ করুন' : 'ক্যামেরা চালু করুন'}</button>}
             <button type="button" disabled={!connected} onClick={() => { const room = roomRef.current; if (room) void room.startAudio().then(() => setAudioReady(true)).catch(() => setError('ব্রাউজার অডিও চালু করতে পারেনি।')); }} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-bold disabled:opacity-40">{audioReady ? 'Audio enabled' : 'Enable class audio'}</button>
           </div>
-          <p className="text-[11px] leading-5 text-slate-400">AEC LiveKit SFU · ১০০ জন পর্যন্ত লক্ষ্যক্ষমতা (শিক্ষকসহ)। শিক্ষার্থীরা শুরুতে listen-only থাকে; শিক্ষক অনুমতি দিলে মাইক চালু করতে পারে।</p>
+          <p className="text-[11px] leading-5 text-slate-400">AEC LiveKit SFU সংযোগ সক্রিয়। বাস্তব সর্বোচ্চ অংশগ্রহণকারী সংখ্যা সার্ভার, নেটওয়ার্ক ও লোড টেস্টের পর নিশ্চিত হবে। শিক্ষার্থীরা শুরুতে listen-only থাকে; শিক্ষক অনুমতি দিলে মাইক চালু করতে পারে।</p>
         </div>
 
         <aside className="flex min-h-[420px] flex-col rounded-2xl border border-white/10 bg-[#10233b] p-3">
