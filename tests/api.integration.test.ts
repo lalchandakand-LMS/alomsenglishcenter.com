@@ -3018,6 +3018,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       const liveKitRoomCalls: Array<{ method: string; body: Record<string, unknown> }> = [];
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (!url.startsWith('https://live.example.test/')) return originalFetch(input, init);
         const method = url.endsWith('/CreateRoom') ? 'CreateRoom' : 'ListRooms';
         const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
         liveKitRoomCalls.push({ method, body });
