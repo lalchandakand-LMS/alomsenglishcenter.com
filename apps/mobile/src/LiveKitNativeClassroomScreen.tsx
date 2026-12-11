@@ -232,9 +232,16 @@ export function LiveKitNativeClassroomScreen({
       permissionPollingRef.current = true;
       try {
         const result = await getAecLiveKitSelfPermission(token, liveClass.id);
-        if (!disposedRef.current) setStudentCanPublish(result.connected && result.canPublish);
+        if (!disposedRef.current) {
+          const canPublish = result.connected && result.canPublish;
+          setStudentCanPublish(canPublish);
+          if (!canPublish) setAudioEnabled(false);
+        }
       } catch {
-        if (!disposedRef.current) setStudentCanPublish(false);
+        if (!disposedRef.current) {
+          setStudentCanPublish(false);
+          setAudioEnabled(false);
+        }
       } finally {
         permissionPollingRef.current = false;
       }
