@@ -265,6 +265,14 @@ export function PortalWorkspaceShell({
         '--aec-glass-blur': `${Math.max(8, Math.min(36, glassSettings?.portalGlassBlurPx ?? 20))}px`,
         '--aec-glass-glow': String(Math.max(0, Math.min(1, glassSettings?.portalGlassGlowIntensity ?? 0.55))),
         '--aec-glass-motion': String(Math.max(0, Math.min(1, glassSettings?.portalGlassMotionIntensity ?? 0.65))),
+        '--aec-admin-primary': glassSettings?.adminDashboardPrimaryColor || '#ff7900',
+        '--aec-admin-accent': glassSettings?.adminDashboardAccentColor || '#168bff',
+        backgroundImage: role === 'admin' && glassSettings?.adminDashboardBackgroundImage
+          ? `linear-gradient(rgba(3, 9, 27, ${Math.max(0.35, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))}), rgba(3, 9, 27, ${Math.max(0.35, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))})), url("${glassSettings.adminDashboardBackgroundImage.replace(/["\\\\]/g, '')}")`
+          : undefined,
+        backgroundSize: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'cover' : undefined,
+        backgroundPosition: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'center' : undefined,
+        backgroundAttachment: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'fixed' : undefined,
       } as React.CSSProperties}
       onPointerMove={glassSettings?.portalGlassMouseFollowEnabled === false || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) ? undefined : (event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
