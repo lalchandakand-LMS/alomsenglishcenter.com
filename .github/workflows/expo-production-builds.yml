@@ -2,6 +2,16 @@ name: Expo Production Builds
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Which production app to build
+        required: true
+        default: android
+        type: choice
+        options:
+          - android
+          - ios
+          - both
 
 permissions:
   contents: read
@@ -19,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, ios]
+        platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
     defaults:
       run:
         working-directory: apps/mobile
