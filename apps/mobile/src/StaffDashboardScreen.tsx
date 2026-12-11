@@ -113,12 +113,18 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const [activeRoom, setActiveRoom] = useState<AppLiveClass | null>(null);
-  const adminDashboardSettings = (adminOverview?.settings as { appSettings?: { dashboardBackgroundImage?: string; dashboardPrimaryColor?: string; dashboardAccentColor?: string; dashboardOverlayOpacity?: number; dashboardAnimationsEnabled?: boolean } } | undefined)?.appSettings;
-  const adminDashboardImage = adminDashboardSettings?.dashboardBackgroundImage;
-  const dashboardPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(adminDashboardSettings?.dashboardPrimaryColor || '') ? adminDashboardSettings!.dashboardPrimaryColor! : '#f97316';
-  const dashboardAccentColor = /^#[0-9a-fA-F]{6}$/.test(adminDashboardSettings?.dashboardAccentColor || '') ? adminDashboardSettings!.dashboardAccentColor! : '#168bff';
-  const dashboardImageOpacity = Math.min(0.8, Math.max(0, (adminDashboardSettings?.dashboardOverlayOpacity ?? 22) / 100));
-  const dashboardAnimationsEnabled = adminDashboardSettings?.dashboardAnimationsEnabled !== false;
+  const adminDashboardSettings = (adminOverview?.settings as { appSettings?: { dashboardBackgroundImage?: string; dashboardPrimaryColor?: string; dashboardAccentColor?: string; dashboardOverlayOpacity?: number; dashboardAnimationsEnabled?: boolean }; themeColors?: { adminDashboardBackgroundImage?: string; adminDashboardOverlayOpacity?: number; adminDashboardPrimaryColor?: string; adminDashboardAccentColor?: string; adminDashboardAnimationsEnabled?: boolean } } | undefined);
+  const sharedDashboardTheme = adminDashboardSettings?.themeColors;
+  const legacyDashboardSettings = adminDashboardSettings?.appSettings;
+  const adminDashboardImage = sharedDashboardTheme?.adminDashboardBackgroundImage || legacyDashboardSettings?.dashboardBackgroundImage;
+  const savedDashboardPrimary = sharedDashboardTheme?.adminDashboardPrimaryColor || legacyDashboardSettings?.dashboardPrimaryColor;
+  const savedDashboardAccent = sharedDashboardTheme?.adminDashboardAccentColor || legacyDashboardSettings?.dashboardAccentColor;
+  const dashboardPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(savedDashboardPrimary || '') ? savedDashboardPrimary! : '#f97316';
+  const dashboardAccentColor = /^#[0-9a-fA-F]{6}$/.test(savedDashboardAccent || '') ? savedDashboardAccent! : '#168bff';
+  const dashboardImageOpacity = sharedDashboardTheme?.adminDashboardOverlayOpacity !== undefined
+    ? Math.min(0.8, Math.max(0, 1 - sharedDashboardTheme.adminDashboardOverlayOpacity))
+    : Math.min(0.8, Math.max(0, (legacyDashboardSettings?.dashboardOverlayOpacity ?? 22) / 100));
+  const dashboardAnimationsEnabled = (sharedDashboardTheme?.adminDashboardAnimationsEnabled ?? legacyDashboardSettings?.dashboardAnimationsEnabled) !== false;
 
   const load = async () => {
     setLoading(true);
