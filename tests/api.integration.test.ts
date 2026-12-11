@@ -3788,3 +3788,154 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   assert.equal(deletedManager.status, 200);
   assert.equal(await db.get('SELECT id FROM branch_managers WHERE id = ?', [branchManagerId]), undefined);
 });
+
+test('6h. Website and Native Admin share homepage Page Builder, teacher, testimonial, navigation, SEO and Media Library settings', async () => {
+  type SharedCmsSettings = {
+    settings: {
+      logoUrl?: string;
+      announcementText?: string;
+      homeSectionOrder?: string[];
+      homeSectionVisibility?: Record<string, boolean>;
+      homeSectionVisibilityEdited?: string[];
+      landingPageCopy?: Record<string, Record<string, string>>;
+      landingPageSeo?: Record<string, Record<string, string>>;
+      customHomepageSections?: Array<Record<string, unknown>>;
+      teachers?: Array<Record<string, unknown>>;
+      testimonials?: Array<Record<string, unknown>>;
+      navigationMenus?: Array<Record<string, unknown>>;
+      mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }>;
+    };
+  };
+  const before = await apiJson<SharedCmsSettings>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const original = before.data.settings;
+  const marker = 'native-admin-page-builder-' + Date.now();
+  const asset = {
+    id: marker + '-asset',
+    name: 'Native Admin Page Builder QA image',
+    url: '/uploads/native-admin-page-builder-qa.png',
+    folder: 'page-builder',
+    addedAtIso: new Date().toISOString(),
+  };
+  const section = {
+    id: marker + '-section',
+    titleBn: 'পরীক্ষামূলক হোমপেজ সেকশন',
+    titleEn: 'Native Admin Page Builder QA Section',
+    descriptionBn: 'বাংলা বিবরণ',
+    descriptionEn: 'Shared website and app preview test',
+    imageUrl: asset.url,
+    backgroundColor: '#111827',
+    borderColor: '#f97316',
+    glowEnabled: true,
+    hoverLightEnabled: true,
+    active: true,
+    order: 1,
+  };
+  const teacher = {
+    id: marker + '-teacher',
+    name: 'AEC QA Teacher',
+    nameBn: 'এ ই সি শিক্ষক',
+    title: 'English Mentor',
+    titleBn: 'ইংরেজি মেন্টর',
+    imageUrl: asset.url,
+    active: true,
+  };
+  const testimonial = {
+    id: marker + '-testimonial',
+    quoteBn: 'চমৎকার শেখার অভিজ্ঞতা।',
+    quoteEn: 'A shared CMS testimonial.',
+    nameBn: 'পরীক্ষার্থী',
+    nameEn: 'QA Learner',
+    roleBn: 'শিক্ষার্থী',
+    roleEn: 'Student',
+    imageUrl: asset.url,
+    active: true,
+  };
+  const menu = {
+    id: marker + '-menu',
+    group: 'primary',
+    view: 'landing-english',
+    labelBn: 'ইংরেজি কোর্স',
+    labelEn: 'English Courses',
+    active: true,
+    order: 1,
+  };
+  const nextOrder = ['catalog', 'teachers', 'testimonials', 'footer'];
+  try {
+    const saved = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        logoUrl: asset.url,
+        announcementText: 'Native Admin shared announcement QA',
+        homeSectionOrder: nextOrder,
+        homeSectionVisibility: { ...(original.homeSectionVisibility || {}), teachers: false, catalog: true },
+        homeSectionVisibilityEdited: ['teachers', 'catalog'],
+        landingPageCopy: {
+          ...(original.landingPageCopy || {}),
+          'landing-english': {
+            titleBn: 'ইংরেজি শিখুন',
+            titleEn: 'QA English Landing Page',
+            descriptionBn: 'বাংলা পেজ বিবরণ',
+            descriptionEn: 'Shared landing page copy',
+          },
+        },
+        landingPageSeo: {
+          ...(original.landingPageSeo || {}),
+          'landing-english': {
+            title: 'QA English SEO title',
+            description: 'Shared website and app SEO metadata',
+            canonicalUrl: 'https://alomsenglishcenter.com/?view=landing-english',
+            ogImageUrl: asset.url,
+            robots: 'index, follow',
+          },
+        },
+        customHomepageSections: [section],
+        teachers: [teacher],
+        testimonials: [testimonial],
+        navigationMenus: [menu],
+        mediaLibrary: [asset, ...(original.mediaLibrary || []).filter((item) => item.id !== asset.id)].slice(0, 80),
+      },
+    });
+    assert.equal(saved.status, 200);
+
+    const shared = await apiJson<SharedCmsSettings>('/api/bootstrap');
+    assert.equal(shared.status, 200);
+    assert.equal(shared.data.settings.logoUrl, asset.url);
+    assert.equal(shared.data.settings.announcementText, 'Native Admin shared announcement QA');
+    assert.deepEqual(shared.data.settings.homeSectionOrder, nextOrder);
+    assert.equal(shared.data.settings.homeSectionVisibility?.teachers, false);
+    assert.equal(shared.data.settings.landingPageCopy?.['landing-english']?.titleEn, 'QA English Landing Page');
+    assert.equal(shared.data.settings.landingPageSeo?.['landing-english']?.canonicalUrl, 'https://alomsenglishcenter.com/?view=landing-english');
+    assert.equal(shared.data.settings.customHomepageSections?.[0]?.id, section.id);
+    assert.equal(shared.data.settings.customHomepageSections?.[0]?.imageUrl, asset.url);
+    assert.equal(shared.data.settings.teachers?.[0]?.id, teacher.id);
+    assert.equal(shared.data.settings.teachers?.[0]?.imageUrl, asset.url);
+    assert.equal(shared.data.settings.testimonials?.[0]?.id, testimonial.id);
+    assert.equal(shared.data.settings.navigationMenus?.[0]?.view, 'landing-english');
+    assert.ok(shared.data.settings.mediaLibrary?.some((item) => item.id === asset.id && item.url === asset.url));
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        logoUrl: original.logoUrl || '',
+        announcementText: original.announcementText || '',
+        homeSectionOrder: original.homeSectionOrder || [],
+        homeSectionVisibility: original.homeSectionVisibility || {},
+        homeSectionVisibilityEdited: original.homeSectionVisibilityEdited || [],
+        landingPageCopy: original.landingPageCopy || {},
+        landingPageSeo: original.landingPageSeo || {},
+        customHomepageSections: original.customHomepageSections || [],
+        teachers: original.teachers || [],
+        testimonials: original.testimonials || [],
+        navigationMenus: original.navigationMenus || [],
+        mediaLibrary: (original.mediaLibrary || []).filter((item) => item.id !== asset.id),
+      },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+
