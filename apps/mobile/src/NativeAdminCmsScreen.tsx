@@ -202,7 +202,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
     setAdmissionBanner(cms.admissionBanner || { badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
     setStorefront(cms.storefrontSettings || { heroBadgeBn: '', heroBadgeEn: '', heroTitleBn: '', heroTitleEn: '', heroSubtitleBn: '', heroSubtitleEn: '', heroImageUrl: '', showHeroBooks: true });
     setMediaLibrary(cms.mediaLibrary || []);
-    setCustomSections(cms.customHomepageSections || []);
+    setCustomSections([...(cms.customHomepageSections || [])].sort((a, b) => a.order - b.order));
     setSocialLinks(cms.socialLinks || []);
     setSunriseScenes(cms.sunriseScenes || []);
     setActiveSunriseSceneId(cms.activeSunriseSceneId || '');
