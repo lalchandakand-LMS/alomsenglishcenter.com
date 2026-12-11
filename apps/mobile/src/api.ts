@@ -721,6 +721,15 @@ export async function updateNativeAdminBatch(
   );
 }
 
+export async function deleteNativeAdminBatch(token: string, adminPinToken: string, batchId: string) {
+  return request<{ deleted: string }>(
+    `/admin/batches/${encodeURIComponent(batchId)}`,
+    { method: 'DELETE' },
+    token,
+    adminPinToken,
+  );
+}
+
 export async function reviewNativeAdminPayment(
   token: string,
   adminPinToken: string,
