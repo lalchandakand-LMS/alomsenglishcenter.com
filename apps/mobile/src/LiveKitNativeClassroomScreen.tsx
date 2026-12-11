@@ -70,6 +70,7 @@ export function LiveKitNativeClassroomScreen({
   const isStaff = userRole === 'teacher' || userRole === 'admin';
 
   useEffect(() => {
+    if (classEnded) return;
     disposedRef.current = false;
     let signalTimer: ReturnType<typeof setInterval> | undefined;
     let rosterTimer: ReturnType<typeof setInterval> | undefined;
