@@ -113,7 +113,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const [activeRoom, setActiveRoom] = useState<AppLiveClass | null>(null);
-  const adminDashboardImage = (adminOverview?.settings as { appSettings?: { dashboardBackgroundImage?: string } } | undefined)?.appSettings?.dashboardBackgroundImage;
+  const adminDashboardSettings = (adminOverview?.settings as { appSettings?: { dashboardBackgroundImage?: string; dashboardPrimaryColor?: string; dashboardAccentColor?: string; dashboardOverlayOpacity?: number; dashboardAnimationsEnabled?: boolean } } | undefined)?.appSettings;
+  const adminDashboardImage = adminDashboardSettings?.dashboardBackgroundImage;
+  const dashboardPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(adminDashboardSettings?.dashboardPrimaryColor || '') ? adminDashboardSettings!.dashboardPrimaryColor! : '#f97316';
+  const dashboardAccentColor = /^#[0-9a-fA-F]{6}$/.test(adminDashboardSettings?.dashboardAccentColor || '') ? adminDashboardSettings!.dashboardAccentColor! : '#168bff';
+  const dashboardImageOpacity = Math.min(0.8, Math.max(0, (adminDashboardSettings?.dashboardOverlayOpacity ?? 22) / 100));
+  const dashboardAnimationsEnabled = adminDashboardSettings?.dashboardAnimationsEnabled !== false;
 
   const load = async () => {
     setLoading(true);
@@ -757,8 +762,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
 
   return (
     <View style={{ flex: 1, backgroundColor: '#07132f' }}>
-      {user.role === 'admin' && adminDashboardImage ? <Image source={{ uri: adminDashboardImage.startsWith('http') ? adminDashboardImage : 'https://alomsenglishcenter.com' + (adminDashboardImage.startsWith('/') ? adminDashboardImage : '/' + adminDashboardImage) }} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.22 }} /> : null}
-      <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: user.role === 'admin' ? 'rgba(4,14,38,0.96)' : '#ffffff', borderBottomWidth: 1, borderBottomColor: user.role === 'admin' ? 'rgba(255,145,45,0.45)' : '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {user.role === 'admin' && adminDashboardImage ? <Image source={{ uri: adminDashboardImage.startsWith('http') ? adminDashboardImage : 'https://alomsenglishcenter.com' + (adminDashboardImage.startsWith('/') ? adminDashboardImage : '/' + adminDashboardImage) }} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: dashboardImageOpacity }} /> : null}
+      <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: user.role === 'admin' ? 'rgba(4,14,38,0.96)' : '#ffffff', borderBottomWidth: 1, borderBottomColor: user.role === 'admin' ? dashboardPrimaryColor + '88' : '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }}>{user.role === 'admin' ? 'AEC ADMIN STUDIO' : 'AEC TEACHER STUDIO'}</Text>
           <Text style={{ color: user.role === 'admin' ? '#f8fafc' : '#1f2937', fontSize: 19, fontWeight: '900', marginTop: 4 }}>{user.displayName || 'Welcome'}</Text>
@@ -771,7 +776,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 20, padding: 15, backgroundColor: 'rgba(5,17,45,0.94)', borderWidth: 1, borderColor: 'rgba(255,145,45,0.55)', gap: 12, shadowColor: '#168bff', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+          <View style={{ borderRadius: 20, padding: 15, backgroundColor: 'rgba(5,17,45,0.94)', borderWidth: 1, borderColor: dashboardPrimaryColor + '99', gap: 12, shadowColor: dashboardAccentColor, shadowOpacity: dashboardAnimationsEnabled ? 0.22 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <View style={{ gap: 3 }}>
                 <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 }}>ALOM'S ENGLISH CENTER</Text>
@@ -786,13 +791,13 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 ['শিক্ষার্থী', adminOverview.analytics.studentCount, '#168bff'],
                 ['শিক্ষক', adminOverview.analytics.teacherCount, '#16a36a'],
                 ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount, '#9333ea'],
-                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`, '#f97316'],
-                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments, '#0ea5e9'],
+                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`, dashboardPrimaryColor],
+                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments, dashboardAccentColor],
                 ['খসড়া কোর্স', adminOverview.analytics.draftCoursesCount, '#a855f7'],
                 ['Pending Payment', adminOverview.analytics.pendingPaymentCount, '#eab308'],
                 ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`, '#f97316'],
               ].map(([label, value, accent]) => (
-                <View key={String(label)} style={{ minWidth: '47%', flexGrow: 1, backgroundColor: 'rgba(15,31,65,0.92)', borderRadius: 13, padding: 11, borderWidth: 1, borderColor: String(accent) + '88', shadowColor: String(accent), shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+                <View key={String(label)} style={{ minWidth: '47%', flexGrow: 1, backgroundColor: 'rgba(15,31,65,0.92)', borderRadius: 13, padding: 11, borderWidth: 1, borderColor: String(accent) + '88', shadowColor: String(accent), shadowOpacity: dashboardAnimationsEnabled ? 0.16 : 0, shadowRadius: 9, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
                   <View style={{ width: 24, height: 3, borderRadius: 9, backgroundColor: String(accent), marginBottom: 8 }} />
                   <Text style={{ color: '#cbd5e1', fontSize: 10, fontWeight: '700' }}>{label}</Text>
                   <Text style={{ color: '#ffffff', fontSize: 19, fontWeight: '900', marginTop: 5 }}>{value}</Text>
