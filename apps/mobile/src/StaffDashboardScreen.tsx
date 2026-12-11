@@ -556,7 +556,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               seoDescription: course.seoDescription || '', category: course.category || 'IELTS',
               level: course.level || 'Intermediate', instructorName: course.instructorName || 'Alomgir Hossain',
               priceBdt: Number(course.priceBdt ?? course.price ?? 0), originalPriceBdt: Number(course.originalPriceBdt ?? 0),
-              stockQuantity: course.stockQuantity, lowStockThreshold: Number(course.lowStockThreshold ?? 5),
+              stockQuantity: course.stockQuantity === null || typeof course.stockQuantity === 'number' ? course.stockQuantity : null, lowStockThreshold: Number(course.lowStockThreshold ?? 5),
               durationLabel: course.durationLabel || '12 Weeks', thumbnailUrl: course.thumbnailUrl || course.imageUrl || '',
               published: false, trashed: false,
             });
