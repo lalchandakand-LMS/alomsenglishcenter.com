@@ -1855,6 +1855,46 @@ test('6e. Admin batch CRUD supports create/update and blocks deletion while refe
   }
 });
 
+test('6g. Admin certificate edit and revoke/restore actions persist', async () => {
+  const certId = 'AEC-NATIVE-ADMIN-' + Date.now();
+  const rowId = 'native-admin-cert-row-' + Date.now();
+  await db.run(
+    'INSERT INTO certificates (id, cert_id, user_id, student_name, course_id, course_title, score_percent, issued_at_label, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [rowId, certId, studentUid, 'Original QA Student', 'spoken-english-fluency-pro', 'Original QA Course', 92, '01 Dec 2026', 0],
+  );
+  try {
+    const updated = await apiJson<{ certId: string }>('/api/admin/certificates/' + encodeURIComponent(certId), {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { studentName: 'Updated QA Student', courseTitle: 'Updated QA Course', issuedAtLabel: '11 Dec 2026' },
+    });
+    assert.equal(updated.status, 200);
+    const edited = await db.get<{ student_name: string; course_title: string; issued_at_label: string }>(
+      'SELECT student_name, course_title, issued_at_label FROM certificates WHERE cert_id = ?', [certId]
+    );
+    assert.equal(edited?.student_name, 'Updated QA Student');
+    assert.equal(edited?.course_title, 'Updated QA Course');
+    assert.equal(edited?.issued_at_label, '11 Dec 2026');
+
+    const revoked = await apiJson<{ revoked: boolean }>('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: true },
+    });
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.data.revoked, true);
+    let status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
+    assert.equal(Number(status?.revoked), 1);
+
+    const restored = await apiJson<{ revoked: boolean }>('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: false },
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.revoked, false);
+    status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
+    assert.equal(Number(status?.revoked), 0);
+  } finally {
+    await db.run('DELETE FROM certificates WHERE cert_id = ?', [certId]);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
