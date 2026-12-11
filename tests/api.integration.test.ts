@@ -3209,6 +3209,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
       globalThis.fetch = (async (input: any, init?: any) => {
         const requestUrl = String(input);
+        if (requestUrl.endsWith('/twirp/livekit.RoomService/ListRooms')) {
+          return new Response(JSON.stringify({
+            rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')
           && !requestUrl.endsWith('/twirp/livekit.RoomService/ListParticipants')) {
           return originalFetch(input, init);
@@ -3247,6 +3252,26 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(roster.data.participants[0].userId, studentUid);
         assert.equal(roster.data.participants[0].displayName, 'AEC Test Student');
         assert.equal(roster.data.participants[0].canPublish, false);
+
+        const studentHealth = await apiJsonRaw<{ error: string }>(
+          '/api/live-classroom/admin-status',
+          { token: studentToken }
+        );
+        assert.equal(studentHealth.status, 403, 'students must not access infrastructure monitoring');
+
+        const health = await apiJson<{
+          configured: boolean; reachable: boolean; activeRooms: number; connectedParticipants: number;
+          participantCapacity: number; classes: Array<{ state: string; capacityVerified: boolean; connectedParticipants: number }>;
+        }>('/api/live-classroom/admin-status', { token: adminToken });
+        assert.equal(health.status, 200);
+        assert.equal(health.data.configured, true);
+        assert.equal(health.data.reachable, true);
+        assert.equal(health.data.activeRooms, 1);
+        assert.equal(health.data.connectedParticipants, 12);
+        assert.equal(health.data.participantCapacity, 100);
+        assert.equal(health.data.classes[0].state, 'connected');
+        assert.equal(health.data.classes[0].capacityVerified, true);
+        assert.equal(JSON.stringify(health.data).includes(testLiveKitSecret), false, 'monitoring response must never expose private SFU credentials');
 
         const grant = await apiJson<{ updated: boolean; canPublish: boolean }>(
           '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
