@@ -3014,13 +3014,37 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       process.env.LIVEKIT_URL = 'wss://live.example.test';
       process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
       process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
-      const startedLiveKit = await apiJson<{ status: string; mode: string }>(
-        '/api/live-classroom/' + actualClassId + '/start',
-        { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
-      );
-      assert.equal(startedLiveKit.status, 200);
-      assert.equal(startedLiveKit.data.status, 'live');
-      assert.equal(startedLiveKit.data.mode, 'livekit');
+      const originalFetch = globalThis.fetch;
+      const liveKitRoomCalls: Array<{ method: string; body: Record<string, unknown> }> = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = url.endsWith('/CreateRoom') ? 'CreateRoom' : 'ListRooms';
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        liveKitRoomCalls.push({ method, body });
+        if (method === 'ListRooms') {
+          const created = liveKitRoomCalls.some((call) => call.method === 'CreateRoom');
+          return new Response(JSON.stringify({
+            rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ name: `aec-${actualClassId}`, maxParticipants: 100 }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }) as typeof fetch;
+      try {
+        const startedLiveKit = await apiJson<{ status: string; mode: string; room: { maxParticipants: number } }>(
+          '/api/live-classroom/' + actualClassId + '/start',
+          { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
+        );
+        assert.equal(startedLiveKit.status, 200);
+        assert.equal(startedLiveKit.data.status, 'live');
+        assert.equal(startedLiveKit.data.mode, 'livekit');
+        assert.equal(startedLiveKit.data.room.maxParticipants, 100);
+        assert.deepEqual(liveKitRoomCalls.map((call) => call.method), ['ListRooms', 'CreateRoom', 'ListRooms']);
+        assert.equal(liveKitRoomCalls[1].body.maxParticipants, 100);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     } finally {
       if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
       if (previousStartLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousStartLiveKitEnv.key;

@@ -256,6 +256,84 @@ export function createLiveKitRoomAdminToken(input: {
   return `${unsigned}.${signature}`;
 }
 
+/** Mint a short-lived token for server-side room listing and creation. */
+export function createLiveKitRoomCreateToken(input: {
+  apiKey: string;
+  apiSecret: string;
+  nowSeconds?: number;
+}) {
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const header = encodeJwtPart({ alg: 'HS256', typ: 'JWT' });
+  const payload = encodeJwtPart({
+    iss: input.apiKey,
+    sub: 'aec-live-classroom-service',
+    nbf: now - 5,
+    exp: now + 60,
+    video: { roomCreate: true, roomList: true },
+  });
+  const unsigned = `${header}.${payload}`;
+  const signature = crypto.createHmac('sha256', input.apiSecret).update(unsigned).digest('base64url');
+  return `${unsigned}.${signature}`;
+}
+
+/**
+ * Ensure the SFU room has a hard server-enforced 100-seat ceiling.
+ * Existing rooms with no explicit cap or a smaller cap are rejected rather
+ * than silently treated as 100-seat rooms.
+ */
+export async function ensureLiveKitRoom(input: {
+  liveKitUrl: string;
+  apiKey: string;
+  apiSecret: string;
+  roomName: string;
+}) {
+  const serviceUrl = input.liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+  const token = createLiveKitRoomCreateToken({ apiKey: input.apiKey, apiSecret: input.apiSecret });
+  const call = async (method: 'ListRooms' | 'CreateRoom', body: Record<string, unknown>) => {
+    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/${method}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`LiveKit ${method} request failed (HTTP ${response.status}).`);
+    return response.json() as Promise<{ rooms?: Array<{ name?: string; maxParticipants?: number; max_participants?: number }> }>;
+  };
+  const verifyRoom = (rooms: Array<{ name?: string; maxParticipants?: number; max_participants?: number }> = []) => {
+    const room = rooms.find((item) => item.name === input.roomName);
+    if (!room) return false;
+    const cap = Number(room.maxParticipants ?? room.max_participants ?? 0);
+    return cap >= 100;
+  };
+
+  const listed = await call('ListRooms', { names: [input.roomName] });
+  if (verifyRoom(listed.rooms)) return { roomName: input.roomName, maxParticipants: 100, created: false };
+
+  const existing = (listed.rooms || []).find((item) => item.name === input.roomName);
+  if (existing) {
+    throw new Error('The existing LiveKit room does not have the required 100-participant limit. End and recreate this room after clearing its old SFU room.');
+  }
+
+  try {
+    await call('CreateRoom', {
+      name: input.roomName,
+      emptyTimeout: 300,
+      departureTimeout: 20,
+      maxParticipants: 100,
+    });
+  } catch (createError) {
+    // A simultaneous start may have created the same room. Re-read and only
+    // accept it if the server confirms the required explicit participant cap.
+    const retry = await call('ListRooms', { names: [input.roomName] });
+    if (!verifyRoom(retry.rooms)) throw createError;
+  }
+  const verified = await call('ListRooms', { names: [input.roomName] });
+  if (!verifyRoom(verified.rooms)) {
+    throw new Error('LiveKit did not confirm the required 100-participant room limit.');
+  }
+  return { roomName: input.roomName, maxParticipants: 100, created: true };
+}
+
 /**
  * Teacher/Admin can grant or revoke a learner's microphone permission.
  * The student JWT remains listen-only; the authoritative permission is changed
@@ -362,6 +440,7 @@ liveClassroomRouter.post('/:classId/start', requireAuth, async (req: Authenticat
       res.status(400).json({ error: 'mode must be p2p or livekit.' });
       return;
     }
+    let liveKitRoom: { roomName: string; maxParticipants: number; created: boolean } | undefined;
     if (requestedMode === 'livekit') {
       const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
       const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
@@ -370,13 +449,26 @@ liveClassroomRouter.post('/:classId/start', requireAuth, async (req: Authenticat
         res.status(503).json({ error: 'AEC LiveKit service is not configured. Configure the institution-controlled SFU before starting a large class.' });
         return;
       }
+      try {
+        liveKitRoom = await ensureLiveKitRoom({
+          liveKitUrl,
+          apiKey,
+          apiSecret,
+          roomName: `aec-${req.params.classId}`,
+        });
+      } catch (error) {
+        res.status(503).json({
+          error: error instanceof Error ? error.message : 'AEC LiveKit room could not be prepared.',
+        });
+        return;
+      }
     }
     const now = new Date().toISOString();
     await getDb().run(
       'UPDATE live_classes SET active = 1, class_mode = ? WHERE id = ?',
       [requestedMode, req.params.classId]
     );
-    res.json({ classId: req.params.classId, status: 'live', startedAt: now, mode: requestedMode });
+    res.json({ classId: req.params.classId, status: 'live', startedAt: now, mode: requestedMode, ...(liveKitRoom ? { room: liveKitRoom } : {}) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to start classroom.' });
   }
