@@ -46,6 +46,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [paymentNoteDrafts, setPaymentNoteDrafts] = useState<Record<string, string>>({});
+  const [paymentSearch, setPaymentSearch] = useState('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
   const [savingPaymentNoteId, setSavingPaymentNoteId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [admissionAccountLookup, setAdmissionAccountLookup] = useState<Record<string, string>>({});
@@ -1171,10 +1173,14 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         {user.role === 'admin' && adminOverview && (
           <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fff1e5', gap: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>পেমেন্ট যাচাই</Text>
+              <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>পেমেন্ট ব্যবস্থাপনা ও ইতিহাস</Text>
               <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.payments.filter((payment) => payment.status === 'pending').length}টি Pending</Text>
             </View>
-            {adminOverview.payments.filter((payment) => payment.status === 'pending').slice(0, 12).map((payment) => (
+            <TextInput value={paymentSearch} onChangeText={setPaymentSearch} placeholder="নাম, ফোন, TrxID, কোর্স বা Gateway দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 11 }} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {([{ value: 'all', label: 'সব' }, { value: 'pending', label: 'Pending' }, { value: 'verified', label: 'Verified' }, { value: 'rejected', label: 'Rejected' }] as const).map((filter) => <Pressable key={filter.value} onPress={() => setPaymentStatusFilter(filter.value)} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: paymentStatusFilter === filter.value ? '#c45a12' : '#fff1e5' }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>{filter.label}</Text></Pressable>)}
+            </View>
+            {adminOverview.payments.filter((payment) => paymentStatusFilter === 'all' || payment.status === paymentStatusFilter).filter((payment) => [payment.studentName, payment.studentPhone, payment.txId, payment.courseTitle, payment.gateway, payment.status].join(' ').toLowerCase().includes(paymentSearch.trim().toLowerCase())).slice(0, 50).map((payment) => (
               <View key={payment.id} style={{ padding: 12, borderRadius: 13, backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fff1e5', gap: 6 }}>
                 <Text style={{ color: '#1f2937', fontSize: 13, fontWeight: '900' }}>{payment.studentName} · ৳{payment.amountBdt.toLocaleString()}</Text>
                 <Text style={{ color: '#c4d1e0', fontSize: 11 }}>{payment.courseTitle}</Text>
@@ -1182,20 +1188,22 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 {!!payment.studentPhone && <Text style={{ color: '#475569', fontSize: 10 }}>ফোন: {payment.studentPhone}</Text>}
                 <TextInput value={paymentNoteDrafts[payment.id] ?? payment.verificationNote ?? ''} onChangeText={(value) => setPaymentNoteDrafts((current) => ({ ...current, [payment.id]: value }))} placeholder="Payment verification note" placeholderTextColor="#64748b" style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 8, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 9, paddingVertical: 8, fontSize: 10 }} />
                 <Pressable disabled={savingPaymentNoteId === payment.id} onPress={() => void savePaymentNote(payment.id, payment.verificationNote || '')} style={{ alignSelf: 'flex-end', backgroundColor: '#e66d0b', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>{savingPaymentNoteId === payment.id ? '…' : 'নোট সংরক্ষণ'}</Text></Pressable>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
-                  <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'verified')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
-                    <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{reviewingPaymentId === payment.id ? '...' : 'অনুমোদন'}</Text>
-                  </Pressable>
-                  <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'rejected')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
-                    <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>Reject</Text>
-                  </Pressable>
-                </View>
+                {payment.status === 'pending' ? (
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
+                    <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'verified')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
+                      <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{reviewingPaymentId === payment.id ? '...' : 'অনুমোদন'}</Text>
+                    </Pressable>
+                    <Pressable disabled={!!reviewingPaymentId} onPress={() => reviewPayment(payment.id, 'rejected')} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingPaymentId ? 0.5 : 1 }}>
+                      <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>Reject</Text>
+                    </Pressable>
+                  </View>
+                ) : <Text style={{ color: payment.status === 'verified' ? '#166534' : '#991b1b', fontSize: 10, fontWeight: '900' }}>Status: {payment.status.toUpperCase()}</Text>}
               </View>
             ))}
-            {adminOverview.payments.every((payment) => payment.status !== 'pending') && (
-              <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 12 }}>কোনো Pending Payment নেই।</Text>
+            {adminOverview.payments.filter((payment) => paymentStatusFilter === 'all' || payment.status === paymentStatusFilter).filter((payment) => [payment.studentName, payment.studentPhone, payment.txId, payment.courseTitle, payment.gateway, payment.status].join(' ').toLowerCase().includes(paymentSearch.trim().toLowerCase())).length === 0 && (
+              <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 12 }}>এই Filter বা Search-এ কোনো Payment পাওয়া যায়নি।</Text>
             )}
-            <Text style={{ color: '#64748b', fontSize: 10, lineHeight: 15 }}>অনুমোদনের আগে TrxID, শিক্ষার্থীর তথ্য ও পেমেন্টের প্রমাণ মিলিয়ে নিন। এই তালিকায় সর্বশেষ ১২টি Pending লেনদেন দেখানো হয়।</Text>
+            <Text style={{ color: '#64748b', fontSize: 10, lineHeight: 15 }}>সর্বশেষ ২০০টি Payment থেকে Status Filter ও Search করা যাবে। পুরোনো লেনদেনের নোট সম্পাদনা করা যায়; Verified/Rejected লেনদেনের আর্থিক ইতিহাস মুছে ফেলা হয় না।</Text>
           </View>
         )}
 
