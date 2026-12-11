@@ -108,6 +108,11 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     try {
       await saveNativeAdminCarousel(token, adminPinToken, slides.map((slide, index) => ({ ...slide, order: index + 1 })), config);
       Alert.alert('Slider Builder সংরক্ষিত', 'বিদ্যমান Homepage slider ও transition settings আপডেট হয়েছে।');
+      try {
+        await onRefresh();
+      } catch {
+        onError('Slider সংরক্ষিত হয়েছে, তবে সর্বশেষ server data refresh করা যায়নি।');
+      }
     } catch (error) { onError(error instanceof Error ? error.message : 'Slider settings সংরক্ষণ করা যায়নি।'); }
     finally { setSaving(false); }
   };
