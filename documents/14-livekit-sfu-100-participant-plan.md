@@ -120,3 +120,11 @@ The backend now has additional guarded building blocks on the feature branch:
 - The end-class route attempts to delete the SFU room, and typed Website/Android API clients expose the roster, self-permission and speaking-permission endpoints.
 
 **Not yet production-ready:** the website classroom is still P2P; the Android screen has not yet been built into an installable native APK/AAB or tested on a physical device; the LiveKit VPS, DNS/TLS, firewall and private credentials are not provisioned; and 100-participant load testing has not happened. CI and native build validation must pass on the final branch head before this work is considered verified. Do not advertise or enable 100-person production classes until those external checks pass.
+
+
+## Implementation progress (11 Dec 2026 — teacher large-class launch)
+
+- The Android Staff Dashboard now offers two launch paths for a scheduled internal class: legacy P2P (six total participants) or LiveKit SFU (100 total participants, teacher included).
+- The SFU start path updates the LMS booking capacity to 99 learner seats, preserving the teacher as the 100th room participant. The server still independently enforces the exact 100-participant LiveKit room cap.
+- An already-active P2P class is not silently converted to SFU from the join button; end/deactivate and relaunch using the large-class option to avoid splitting an existing room across two media transports.
+- The Android staff classroom routes into the LiveKit screen when the class is started in SFU mode. Production enablement still depends on the AEC LiveKit VPS and real-device/load-test gates.
