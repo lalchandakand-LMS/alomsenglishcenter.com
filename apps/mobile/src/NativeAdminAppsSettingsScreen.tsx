@@ -17,6 +17,10 @@ type AppSettings = {
   splashTextEn?: string;
   splashBackgroundColor?: string;
   dashboardBackgroundImage?: string;
+  dashboardPrimaryColor?: string;
+  dashboardAccentColor?: string;
+  dashboardOverlayOpacity?: number;
+  dashboardAnimationsEnabled?: boolean;
 };
 type MediaAsset = { id: string; name: string; url: string; folder: string; addedAtIso: string };
 type VerificationSettings = {
@@ -43,6 +47,10 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
   const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#FF7900');
   const [dashboardBackgroundImage, setDashboardBackgroundImage] = useState(saved.dashboardBackgroundImage || '');
+  const [dashboardPrimaryColor, setDashboardPrimaryColor] = useState(saved.dashboardPrimaryColor || '#f97316');
+  const [dashboardAccentColor, setDashboardAccentColor] = useState(saved.dashboardAccentColor || '#168bff');
+  const [dashboardOverlayOpacity, setDashboardOverlayOpacity] = useState(String(saved.dashboardOverlayOpacity ?? 22));
+  const [dashboardAnimationsEnabled, setDashboardAnimationsEnabled] = useState(saved.dashboardAnimationsEnabled !== false);
   const verificationSaved = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
   const [emailOtpEnabled, setEmailOtpEnabled] = useState(verificationSaved.emailEnabled !== false);
   const [otpExpiryMinutes, setOtpExpiryMinutes] = useState(String(verificationSaved.otpExpiryMinutes ?? 10));
@@ -68,6 +76,10 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
     setSplashBackgroundColor(current.splashBackgroundColor || '#FF7900');
     setDashboardBackgroundImage(current.dashboardBackgroundImage || '');
+    setDashboardPrimaryColor(current.dashboardPrimaryColor || '#f97316');
+    setDashboardAccentColor(current.dashboardAccentColor || '#168bff');
+    setDashboardOverlayOpacity(String(current.dashboardOverlayOpacity ?? 22));
+    setDashboardAnimationsEnabled(current.dashboardAnimationsEnabled !== false);
     setMediaLibrary(((overview.settings as { mediaLibrary?: MediaAsset[] }).mediaLibrary || []));
     const verification = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
     setEmailOtpEnabled(verification.emailEnabled !== false);
@@ -103,7 +115,9 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
 
   const save = async () => {
     if (appName.trim().length < 2) { onError('App name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
-    if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(primaryColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim())) { onError('সব Color #RRGGBB format-এ দিন।'); return; }
+    if (!/^#[0-9a-fA-F]{6}$/.test(splashBackgroundColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(primaryColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(dashboardPrimaryColor.trim()) || !/^#[0-9a-fA-F]{6}$/.test(dashboardAccentColor.trim())) { onError('সব Color #RRGGBB format-এ দিন।'); return; }
+    const overlayOpacity = Number(dashboardOverlayOpacity);
+    if (!Number.isInteger(overlayOpacity) || overlayOpacity < 0 || overlayOpacity > 80) { onError('Dashboard background opacity 0–80 এর মধ্যে দিন।'); return; }
     const otpExpiry = Number(otpExpiryMinutes), otpAttempts = Number(maxOtpAttempts), cooldown = Number(resendCooldownSeconds), resendLimit = Number(resendLimitPerWindow);
     if (!Number.isInteger(otpExpiry) || otpExpiry < 2 || otpExpiry > 30 || !Number.isInteger(otpAttempts) || otpAttempts < 3 || otpAttempts > 10 || !Number.isInteger(cooldown) || cooldown < 30 || cooldown > 600 || !Number.isInteger(resendLimit) || resendLimit < 1 || resendLimit > 10) { onError('OTP expiry 2–30 মিনিট, ভুল চেষ্টার সীমা 3–10, resend cooldown 30–600 সেকেন্ড এবং resend limit 1–10 দিন।'); return; }
     setSaving(true);
@@ -112,6 +126,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
         splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(), dashboardBackgroundImage: dashboardBackgroundImage.trim(),
+        dashboardPrimaryColor: dashboardPrimaryColor.trim(), dashboardAccentColor: dashboardAccentColor.trim(), dashboardOverlayOpacity: overlayOpacity, dashboardAnimationsEnabled,
       }, mediaLibrary });
       await onRefresh();
       Alert.alert('Apps Settings সংরক্ষিত', 'App branding ও splash screen settings আপডেট হয়েছে। Launcher icon নতুন APK/AAB build ও Play Store release-এর পর ডিভাইসে পরিবর্তন হবে।');
@@ -156,6 +171,15 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       {uploadButton('dashboard', 'Gallery থেকে Admin Dashboard Image Upload / Replace')}
       {mediaChoices('dashboard', dashboardBackgroundImage, setDashboardBackgroundImage)}
       {dashboardBackgroundImage ? <Image source={{ uri: resolveAsset(dashboardBackgroundImage) }} style={{ width: '100%', height: 130, borderRadius: 10 }} resizeMode="cover" /> : null}
+      <Text style={label}>Dashboard Primary Color (#RRGGBB)</Text>
+      <TextInput value={dashboardPrimaryColor} onChangeText={setDashboardPrimaryColor} autoCapitalize="none" placeholder="#f97316" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>Dashboard Accent Color (#RRGGBB)</Text>
+      <TextInput value={dashboardAccentColor} onChangeText={setDashboardAccentColor} autoCapitalize="none" placeholder="#168bff" placeholderTextColor="#64748b" style={field} />
+      <Text style={label}>Background Image Opacity · 0–80%</Text>
+      <TextInput value={dashboardOverlayOpacity} onChangeText={setDashboardOverlayOpacity} keyboardType="number-pad" placeholder="22" placeholderTextColor="#64748b" style={field} />
+      <Pressable onPress={() => setDashboardAnimationsEnabled(value => !value)} style={{ backgroundColor: dashboardAnimationsEnabled ? '#ffead8' : '#e5e7eb', padding: 10, borderRadius: 9 }}>
+        <Text style={{ color: '#7c2d12', fontSize: 10, fontWeight: '900' }}>Dashboard Glow / Animation Effects: {dashboardAnimationsEnabled ? 'Enabled' : 'Disabled'} · Tap to change</Text>
+      </Pressable>
       <Text style={{ color: '#9a3412', fontSize: 13, fontWeight: '900', marginTop: 8 }}>Branding</Text>
       <Text style={label}>In-App Brand Logo</Text>
       <TextInput value={logoUrl} onChangeText={setLogoUrl} autoCapitalize="none" placeholder="App logo URL" placeholderTextColor="#64748b" style={field} />
