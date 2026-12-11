@@ -303,7 +303,7 @@ export async function ensureLiveKitRoom(input: {
     const room = rooms.find((item) => item.name === input.roomName);
     if (!room) return false;
     const cap = Number(room.maxParticipants ?? room.max_participants ?? 0);
-    return cap >= 100;
+    return cap === 100;
   };
 
   const listed = await call('ListRooms', { names: [input.roomName] });
@@ -314,6 +314,7 @@ export async function ensureLiveKitRoom(input: {
     throw new Error('The existing LiveKit room does not have the required 100-participant limit. End and recreate this room after clearing its old SFU room.');
   }
 
+  let created = false;
   try {
     await call('CreateRoom', {
       name: input.roomName,
@@ -321,6 +322,7 @@ export async function ensureLiveKitRoom(input: {
       departureTimeout: 20,
       maxParticipants: 100,
     });
+    created = true;
   } catch (createError) {
     // A simultaneous start may have created the same room. Re-read and only
     // accept it if the server confirms the required explicit participant cap.
@@ -331,7 +333,7 @@ export async function ensureLiveKitRoom(input: {
   if (!verifyRoom(verified.rooms)) {
     throw new Error('LiveKit did not confirm the required 100-participant room limit.');
   }
-  return { roomName: input.roomName, maxParticipants: 100, created: true };
+  return { roomName: input.roomName, maxParticipants: 100, created };
 }
 
 /**
