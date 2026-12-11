@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom } from '../server/routes/liveClassroom.js';
+import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveRoleClaimCurrent } from '../server/routes/liveClassroom.js';
 
 function decodePayload(token: string) {
   const payload = token.split('.')[1];
@@ -121,4 +121,12 @@ test('LiveKit room creation rejects an existing room without the exact 100-seat 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test('LiveClassroom privileged actions reject stale or inactive role claims', () => {
+  assert.equal(isActiveRoleClaimCurrent('admin', { role: 'admin', active: 1 }), true);
+  assert.equal(isActiveRoleClaimCurrent('teacher', { role: 'student', active: 1 }), false);
+  assert.equal(isActiveRoleClaimCurrent('admin', { role: 'admin', active: 0 }), false);
+  assert.equal(isActiveRoleClaimCurrent('admin', undefined), false);
 });
