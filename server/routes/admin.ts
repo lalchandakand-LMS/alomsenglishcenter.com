@@ -709,13 +709,26 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       res.status(403).json({ error: 'For safety, you cannot change your own Admin role or account status.' });
       return;
     }
+    // Enforce the single-Admin policy on the server, not only in the Web/Native UI.
+    // Count legacy super_admin rows too: the auth boundary normalizes them to Admin.
+    if (nextRole === 'admin' && currentRole !== 'admin') {
+      const existingAdmins = await db.get<{ total: number | string }>(
+        "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin') AND uid <> ?",
+        [uid]
+      );
+      if (Number(existingAdmins?.total || 0) > 0) {
+        res.status(409).json({ error: 'Only one Admin account is allowed. This user cannot be promoted to Admin.' });
+        return;
+      }
+    }
+
     // Never allow the final active Admin account to be demoted or deactivated.
     if (currentRole === 'admin' && currentActive === 1 && (nextRole !== 'admin' || nextActive !== 1)) {
       const activeAdmins = await db.get<{ total: number | string }>(
         "SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1"
       );
       if (Number(activeAdmins?.total || 0) <= 1) {
-        res.status(409).json({ error: 'The last active Admin account cannot be demoted or deactivated. Create and activate another Admin first.' });
+        res.status(409).json({ error: 'The only active Admin account cannot be demoted or deactivated.' });
         return;
       }
     }
