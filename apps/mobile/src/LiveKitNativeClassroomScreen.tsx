@@ -70,6 +70,7 @@ export function LiveKitNativeClassroomScreen({
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [chatDraft, setChatDraft] = useState('');
   const [participants, setParticipants] = useState<LiveKitParticipant[]>([]);
+  const [updatingPermissionUserId, setUpdatingPermissionUserId] = useState<string | null>(null);
   const [studentCanPublish, setStudentCanPublish] = useState(false);
   const [selfUserId, setSelfUserId] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(userRole === 'teacher' || userRole === 'admin');
@@ -244,15 +245,20 @@ export function LiveKitNativeClassroomScreen({
   }, [chatDraft, classEnded, token, liveClass.id]);
 
   const changeSpeakingPermission = useCallback(async (participant: LiveKitParticipant) => {
+    if (updatingPermissionUserId) return;
+    setUpdatingPermissionUserId(participant.userId);
     try {
       const result = await setAecLiveKitSpeakingPermission(token, liveClass.id, participant.userId, !participant.canPublish);
       setParticipants((previous) => previous.map((item) => item.userId === participant.userId
         ? { ...item, canPublish: result.canPublish }
         : item));
+      setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'মাইক্রোফোন অনুমতি পরিবর্তন করা যায়নি।');
+    } finally {
+      setUpdatingPermissionUserId(null);
     }
-  }, [token, liveClass.id]);
+  }, [token, liveClass.id, updatingPermissionUserId]);
 
   if (joining) {
     return <View style={styles.root}><ActivityIndicator size="large" color={accentColor} /><Text style={styles.status}>AEC LiveKit SFU-তে সংযুক্ত হচ্ছে…</Text></View>;
@@ -310,8 +316,8 @@ export function LiveKitNativeClassroomScreen({
                   <Text style={styles.participantMeta}>{participant.canPublish ? 'মাইক্রোফোন অনুমোদিত' : 'শুধু শুনতে পারবেন'}</Text>
                 </View>
                 {participant.userId !== selfUserId && isStudentParticipant(participant) && (
-                  <Pressable disabled={classEnded} onPress={() => void changeSpeakingPermission(participant)} style={styles.smallAction}>
-                    <Text style={styles.smallActionText}>{participant.canPublish ? 'Mic revoke' : 'Mic allow'}</Text>
+                  <Pressable disabled={classEnded || updatingPermissionUserId !== null} onPress={() => void changeSpeakingPermission(participant)} style={[styles.smallAction, (classEnded || updatingPermissionUserId !== null) && { opacity: 0.5 }]}>
+                    <Text style={styles.smallActionText}>{updatingPermissionUserId === participant.userId ? 'Updating…' : participant.canPublish ? 'Mic revoke' : 'Mic allow'}</Text>
                   </Pressable>
                 )}
               </View>
