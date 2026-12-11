@@ -3097,6 +3097,21 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(claims.video.canSubscribe, true);
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
+      const liveKitJoin = await apiJson<{ mode: string; peers: unknown[]; iceServers: unknown[] }>(
+        '/api/live-classroom/' + actualClassId + '/join',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(liveKitJoin.status, 200);
+      assert.equal(liveKitJoin.data.mode, 'livekit');
+      assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
+      assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
+      const liveKitLeave = await apiJson<{ left: boolean }>(
+        '/api/live-classroom/' + actualClassId + '/leave',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(liveKitLeave.status, 200);
+      assert.equal(liveKitLeave.data.left, true);
+
       // Verify staff-only speaking permission changes and both grant/revoke calls.
       // Use the fresh login token from this test; it carries the current sessionVersion.
       // Perform this HTTP request before mocking fetch, because fetch also carries the test API request.
