@@ -92,6 +92,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const micRef = useRef(false);
   const classEndedRef = useRef(false);
   const mediaConnectedRef = useRef(false);
+  const retryingRef = useRef(false);
 
   const disconnectRoom = useCallback(async () => {
     const room = roomRef.current;
@@ -119,6 +120,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
 
   useEffect(() => {
     disposedRef.current = false;
+    retryingRef.current = false;
     classEndedRef.current = false;
     mediaConnectedRef.current = false;
     pollingRef.current = false;
@@ -278,7 +280,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
       const room = roomRef.current;
       roomRef.current = null;
       if (room) void room.disconnect();
-      if (joinedRef.current) void apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
+      if (joinedRef.current && !retryingRef.current) void apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
       joinedRef.current = false;
     };
   }, [connectionAttempt, disconnectRoom, isStaff, liveClass.id, refreshRoster]);
@@ -381,7 +383,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
       <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
           {error && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}
-          {!connected && !connecting && !reconnecting && !classEnded && <button type="button" onClick={() => { setError(''); setLocalMicOn(false); setLocalCameraOn(false); micRef.current = false; setConnectionAttempt((value) => value + 1); }} className="rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold hover:bg-orange-500">পুনরায় Live Class-এ সংযোগ করুন</button>}
+          {!connected && !connecting && !reconnecting && !classEnded && <button type="button" onClick={() => { retryingRef.current = true; setError(''); setLocalMicOn(false); setLocalCameraOn(false); micRef.current = false; setConnectionAttempt((value) => value + 1); }} className="rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold hover:bg-orange-500">পুনরায় Live Class-এ সংযোগ করুন</button>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {localVideoTrack && <div className="overflow-hidden rounded-2xl border border-orange-400/30 bg-[#10233b]"><TrackMount track={localVideoTrack} /><p className="px-3 py-2 text-xs font-bold">You · Teacher</p></div>}
             {remoteVideoTracks.map((item) => <div key={item.sid} className="overflow-hidden rounded-2xl border border-white/10 bg-[#10233b]"><TrackMount track={item.track} /><p className="truncate px-3 py-2 text-xs font-bold">{item.name}</p></div>)}
