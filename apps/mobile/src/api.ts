@@ -1057,4 +1057,3 @@ export async function uploadNativeAdminMedia(token: string, adminPinToken: strin
 export async function deleteNativeAdminMedia(token: string, adminPinToken: string, filename: string) {
   return request<{ deleted: string }>('/media/' + encodeURIComponent(filename), { method: 'DELETE' }, token, adminPinToken);
 }
-}
