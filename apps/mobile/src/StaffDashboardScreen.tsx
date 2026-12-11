@@ -13,6 +13,7 @@ import {
   getNativeAdminStudentIdCards,
   createNativeAdminBatch,
   updateNativeAdminBatch,
+  deleteNativeAdminBatch,
   updateNativeAdminUser,
   reviewNativeAdminPayment,
   reviewNativeAdminAdmission,
@@ -677,6 +678,26 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
     }
   };
 
+  const confirmDeleteBatch = (batchId: string, batchName: string) => {
+    if (!adminPinToken || user.role !== 'admin') { setError('Batch মুছতে Admin PIN যাচাই করুন।'); return; }
+    Alert.alert(
+      'Batch মুছে ফেলবেন?',
+      `“${batchName}” ব্যাচে ভর্তি, lesson বা scheduled live class থাকলে server deletion আটকে দেবে।`,
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        { text: 'মুছে ফেলুন', style: 'destructive', onPress: () => {
+          void (async () => {
+            setUpdatingBatchId(batchId);
+            setError('');
+            try { await deleteNativeAdminBatch(token, adminPinToken, batchId); await load(); }
+            catch (err) { setError(err instanceof Error ? err.message : 'Batch মুছে ফেলা যায়নি।'); }
+            finally { setUpdatingBatchId(null); }
+          })();
+        } },
+      ],
+    );
+  };
+
   const saveBatchDetails = async (batchId: string) => {
     if (!adminPinToken || user.role !== 'admin') { setError('Batch সম্পাদনা করতে Admin PIN যাচাই করুন।'); return; }
     if (batchEditName.trim().length < 2) { setError('Batch name কমপক্ষে ২ অক্ষরের হতে হবে।'); return; }
@@ -1070,6 +1091,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                     </View>
                     <Pressable onPress={() => { setEditingBatchId(batch.id); setBatchEditName(batch.name); setBatchEditStartsAt(batch.startsAt || ''); setBatchEditEndsAt(batch.endsAt || ''); }} style={{ paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: '#e66d0b' }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>Edit</Text></Pressable>
                     <Pressable disabled={!!updatingBatchId} onPress={() => void toggleBatch(batch.id, batch.active)} style={{ paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: batch.active ? '#17633e' : '#7f2e35', opacity: updatingBatchId ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 9, fontWeight: '900' }}>{updatingBatchId === batch.id ? '…' : batch.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Text></Pressable>
+                    <Pressable disabled={!!updatingBatchId} onPress={() => confirmDeleteBatch(batch.id, batch.name)} style={{ paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: '#7f2e35', opacity: updatingBatchId ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>Delete</Text></Pressable>
                   </View>
                 )}
               </View>
