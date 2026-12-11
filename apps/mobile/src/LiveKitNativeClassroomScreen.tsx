@@ -44,6 +44,14 @@ type Props = {
 
 type ChatLine = { id: string; name: string; text: string; mine: boolean };
 
+function isStudentParticipant(participant: LiveKitParticipant) {
+  try {
+    return JSON.parse(participant.metadata || '{}').role === 'student';
+  } catch {
+    return false;
+  }
+}
+
 export function LiveKitNativeClassroomScreen({
   token,
   liveClass,
@@ -271,7 +279,7 @@ export function LiveKitNativeClassroomScreen({
                   <Text style={styles.participantName}>{participant.displayName}</Text>
                   <Text style={styles.participantMeta}>{participant.canPublish ? 'মাইক্রোফোন অনুমোদিত' : 'শুধু শুনতে পারবেন'}</Text>
                 </View>
-                {participant.userId !== '' && participant.userId !== selfUserId && participant.displayName && (
+                {participant.userId !== selfUserId && isStudentParticipant(participant) && (
                   <Pressable disabled={classEnded} onPress={() => void changeSpeakingPermission(participant)} style={styles.smallAction}>
                     <Text style={styles.smallActionText}>{participant.canPublish ? 'Mic revoke' : 'Mic allow'}</Text>
                   </Pressable>
