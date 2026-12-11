@@ -644,9 +644,21 @@ export const apiClient = {
       { method: 'PATCH' }
     ),
 
-  startLiveClassroom: (classId: string) =>
+  startLiveClassroom: (classId: string, mode: 'p2p' | 'livekit' = 'p2p') =>
     request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(
-      `/api/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }
+      `/api/live-classroom/${encodeURIComponent(classId)}/start`,
+      { method: 'POST', body: JSON.stringify({ mode }) }
+    ),
+
+  getLiveKitToken: (classId: string) =>
+    request<{ url: string; roomName: string; token: string; expiresAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-token`,
+      { method: 'POST' }
+    ),
+
+  getLiveKitSelfPermission: (classId: string) =>
+    request<{ classId: string; connected: boolean; canPublish: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-self-permission`
     ),
 
   joinLiveClassroom: (classId: string) =>
