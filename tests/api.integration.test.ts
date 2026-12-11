@@ -1761,6 +1761,58 @@ test('6d. Admin branch CMS supports create, update and delete with database sync
   }
 });
 
+test('6f. Admin course CRUD supports create, update and recoverable archive', async () => {
+  const courseId = 'native-admin-crud-course-' + Date.now();
+  const draft = {
+    id: courseId,
+    title: 'Native Admin CRUD Course',
+    titleBn: 'পরীক্ষামূলক কোর্স',
+    subtitle: 'Initial course description',
+    subtitleBn: 'প্রাথমিক বিবরণ',
+    category: 'IELTS',
+    level: 'Intermediate',
+    instructorName: 'AEC QA Teacher',
+    priceBdt: 1200,
+    originalPriceBdt: 1500,
+    durationLabel: '8 Weeks',
+    thumbnailUrl: '',
+    published: true,
+  };
+  const created = await apiJson<{ course: { id: string; title: string; published: boolean; trashed: boolean } }>('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken, body: draft,
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.course.id, courseId);
+  assert.equal(created.data.course.title, draft.title);
+
+  const updated = await apiJson<{ course: { id: string; title: string; priceBdt: number } }>('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { ...draft, title: 'Updated Native Admin CRUD Course', priceBdt: 1350, published: false },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.course.title, 'Updated Native Admin CRUD Course');
+  assert.equal(Number(updated.data.course.priceBdt), 1350);
+
+  const archived = await apiJson<{ id: string; permanent: boolean }>(`/api/admin/courses/${courseId}`, {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(archived.status, 200);
+  assert.equal(archived.data.permanent, false);
+  let row = await db.get<{ published: number; trashed: number }>('SELECT published, trashed FROM courses WHERE id = ?', [courseId]);
+  assert.equal(Number(row?.published), 0);
+  assert.equal(Number(row?.trashed), 1);
+
+  const restored = await apiJson('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { ...draft, title: 'Restored Native Admin CRUD Course', published: true, trashed: false },
+  });
+  assert.equal(restored.status, 200);
+  row = await db.get<{ published: number; trashed: number }>('SELECT published, trashed FROM courses WHERE id = ?', [courseId]);
+  assert.equal(Number(row?.published), 1);
+  assert.equal(Number(row?.trashed), 0);
+  await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+});
+
 test('6e. Admin batch CRUD supports create/update and blocks deletion while referenced', async () => {
   const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE trashed = 0 ORDER BY id LIMIT 1');
   assert.ok(course, 'The integration seed must include a course');
