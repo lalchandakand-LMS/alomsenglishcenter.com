@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveRoleClaimCurrent } from '../server/routes/liveClassroom.js';
+import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveRoleClaimCurrent, isEligibleForLiveClassAttendance } from '../server/routes/liveClassroom.js';
 
 function decodePayload(token: string) {
   const payload = token.split('.')[1];
@@ -129,4 +129,30 @@ test('LiveClassroom privileged actions reject stale or inactive role claims', ()
   assert.equal(isActiveRoleClaimCurrent('teacher', { role: 'student', active: 1 }), false);
   assert.equal(isActiveRoleClaimCurrent('admin', { role: 'admin', active: 0 }), false);
   assert.equal(isActiveRoleClaimCurrent('admin', undefined), false);
+});
+
+test('Live Class attendance requires five continuous minutes and a recent heartbeat', () => {
+  const now = Date.parse('2026-12-11T12:10:00.000Z');
+  const recent = {
+    joined_at: new Date(now - 5 * 60 * 1000).toISOString(),
+    last_seen_at: new Date(now - 5_000).toISOString(),
+    left_at: null,
+  };
+  assert.equal(isEligibleForLiveClassAttendance(recent, now), true);
+  assert.equal(isEligibleForLiveClassAttendance({
+    ...recent,
+    joined_at: new Date(now - 5 * 60 * 1000 + 1).toISOString(),
+  }, now), false, 'less than five minutes must not count');
+  assert.equal(isEligibleForLiveClassAttendance({
+    ...recent,
+    last_seen_at: new Date(now - 2 * 60 * 1000 - 1).toISOString(),
+  }, now), false, 'stale heartbeat must not count');
+  assert.equal(isEligibleForLiveClassAttendance({
+    ...recent,
+    left_at: new Date(now - 1_000).toISOString(),
+  }, now), false, 'a participant who has left must not count');
+  assert.equal(isEligibleForLiveClassAttendance({
+    ...recent,
+    last_seen_at: new Date(now + 1_000).toISOString(),
+  }, now), false, 'future heartbeat timestamps must not count');
 });
