@@ -28,6 +28,8 @@ import {
   assignNativeAdminEnrollmentBatch,
   grantNativeAdminEnrollment,
   startAecClassroom,
+  getAecLiveKitAdminStatus,
+  AecLiveKitAdminStatus,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
 import { LiveKitNativeClassroomScreen } from './LiveKitNativeClassroomScreen';
@@ -40,7 +42,33 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
+  const [liveKitStatus, setLiveKitStatus] = useState<AecLiveKitAdminStatus | null>(null);
+  const [liveKitStatusError, setLiveKitStatusError] = useState('');
+  const [liveKitStatusLoading, setLiveKitStatusLoading] = useState(false);
   const [showAppsSettings, setShowAppsSettings] = useState(false);
+  useEffect(() => {
+    if (user.role !== 'admin') return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        setLiveKitStatusLoading(true);
+        const status = await getAecLiveKitAdminStatus(token);
+        if (active) {
+          setLiveKitStatus(status);
+          setLiveKitStatusError(status.error || '');
+        }
+      } catch (err) {
+        if (active) setLiveKitStatusError(err instanceof Error ? err.message : 'LiveKit status পাওয়া যায়নি।');
+      } finally {
+        if (active) setLiveKitStatusLoading(false);
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => { void refresh(); }, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, user.role]);
+
+
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
@@ -810,6 +838,50 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 </View>
               ))}
             </View>
+          </View>
+        )}
+
+        {user.role === 'admin' && (
+          <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,17,45,0.96)', borderWidth: 1, borderColor: dashboardPrimaryColor + '88', gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1 }}>AEC LIVE CLASS INFRASTRUCTURE</Text>
+                <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '900' }}>LiveKit SFU Health</Text>
+                <Text style={{ color: '#94a3b8', fontSize: 10 }}>৩০ সেকেন্ড পরপর স্বয়ংক্রিয়ভাবে আপডেট হয়</Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => {
+                void getAecLiveKitAdminStatus(token).then(setLiveKitStatus).catch((err) => setLiveKitStatusError(err instanceof Error ? err.message : 'Status পাওয়া যায়নি।'));
+              }} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: dashboardPrimaryColor }}>
+                <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '900' }}>Refresh</Text>
+              </Pressable>
+            </View>
+            {liveKitStatusError ? <Text accessibilityRole="alert" style={{ color: '#fca5a5', fontSize: 11 }}>{liveKitStatusError}</Text> : null}
+            {liveKitStatus ? (
+              <>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                  {[
+                    ['সার্ভার', liveKitStatus.status === 'healthy' ? 'Reachable' : liveKitStatus.status === 'unreachable' ? 'Unreachable' : 'Not configured'],
+                    ['Active Rooms', String(liveKitStatus.activeRooms)],
+                    ['Participants', String(liveKitStatus.connectedParticipants)],
+                    ['Room Capacity', String(liveKitStatus.participantCapacity)],
+                  ].map(([label, value]) => (
+                    <View key={label} style={{ minWidth: '47%', flexGrow: 1, padding: 10, borderRadius: 11, backgroundColor: 'rgba(15,31,65,0.9)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.2)' }}>
+                      <Text style={{ color: '#94a3b8', fontSize: 9, fontWeight: '700' }}>{label}</Text>
+                      <Text style={{ color: label === 'সার্ভার' && liveKitStatus.status !== 'healthy' ? '#fbbf24' : '#f8fafc', fontSize: 14, fontWeight: '900', marginTop: 4 }}>{value}</Text>
+                    </View>
+                  ))}
+                </View>
+                {!liveKitStatus.configured ? <Text style={{ color: '#fbbf24', fontSize: 11 }}>LiveKit VPS credentials এখনো configure করা হয়নি। বড় ক্লাস production-এ চালু নয়।</Text> : null}
+                {liveKitStatus.classes?.map((item) => (
+                  <View key={item.classId} style={{ padding: 10, borderRadius: 10, backgroundColor: 'rgba(15,31,65,0.8)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.16)', gap: 4 }}>
+                    <Text numberOfLines={1} style={{ color: '#f8fafc', fontSize: 11, fontWeight: '800' }}>{item.title}</Text>
+                    <Text style={{ color: '#cbd5e1', fontSize: 10 }}>{item.connectedParticipants}/100 participants · {item.learnerSeatsBooked}/{item.learnerSeatsTotal} learner seats</Text>
+                    <Text style={{ color: item.state === 'connected' ? '#86efac' : '#fbbf24', fontSize: 9, fontWeight: '800' }}>{item.state === 'connected' ? '100-seat room verified' : item.state === 'waiting_for_service' ? 'Waiting for SFU setup' : item.state === 'room_not_found' ? 'Room not found' : 'Capacity mismatch'}</Text>
+                  </View>
+                ))}
+                {liveKitStatus.sampledAt ? <Text style={{ color: '#64748b', fontSize: 9 }}>Last checked: {new Date(liveKitStatus.sampledAt).toLocaleString()}</Text> : null}
+              </>
+            ) : <Text style={{ color: '#cbd5e1', fontSize: 11 }}>{liveKitStatusLoading ? 'LiveKit server পরীক্ষা হচ্ছে…' : 'LiveKit status এখনো পাওয়া যায়নি।'}</Text>}
           </View>
         )}
 
