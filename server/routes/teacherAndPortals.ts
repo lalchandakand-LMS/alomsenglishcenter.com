@@ -810,10 +810,13 @@ portalsRouter.put(
           return;
         }
       }
-      if (!title || (nextClassMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
-        res.status(400).json({ error: nextClassMode === 'p2p'
-          ? 'Provide a valid class title.'
-          : 'A class title and valid http(s) meeting link are required.' });
+      if (!['external', 'p2p', 'livekit'].includes(String(nextClassMode))
+        || !title
+        || (nextClassMode === 'external' && !meetingLink)
+        || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
+        res.status(400).json({ error: nextClassMode === 'external'
+          ? 'A class title and valid http(s) meeting link are required.'
+          : 'Provide a valid class title and an assigned course batch.' });
         return;
       }
       const requestedSeats = nextClassMode === 'p2p' ? 6 : nextClassMode === 'livekit' ? 99 : Number(body.seatsTotal ?? current.seats_total ?? 30);
