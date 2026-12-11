@@ -2836,13 +2836,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
       // Verify staff-only speaking permission changes and both grant/revoke calls.
-      // Use a fresh, explicit student-role session for the authorization boundary test;
-      // other test cases intentionally rotate shared login tokens. Perform this HTTP
-      // request before mocking fetch, because fetch also carries the test API request.
-      const explicitStudentToken = signSessionToken(studentUid, 'student');
+      // Use the fresh login token from this test; it carries the current sessionVersion.
+      // Perform this HTTP request before mocking fetch, because fetch also carries the test API request.
       const studentGrant = await apiJsonRaw<{ error: string }>(
         '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
-        { method: 'POST', token: explicitStudentToken, body: { canPublish: true } }
+        { method: 'POST', token: studentToken, body: { canPublish: true } }
       );
       assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
 
