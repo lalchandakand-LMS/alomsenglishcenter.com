@@ -117,7 +117,7 @@ cp -p "$APP_PATH/.env" "$RELEASE_DIR/.env"
 # switching the live app. If a migration fails, the old application remains in
 # place and the verified database backup is available for recovery.
 echo "Applying production database migrations before release promotion..."
-(
+if ! (
   cd "$RELEASE_DIR"
   node --input-type=module <<'NODE'
 import { getDb, runMigrations } from './dist-server/server/db/adapter.js';
@@ -130,7 +130,14 @@ try {
   await db.close();
 }
 NODE
-)
+); then
+  echo "MIGRATION FAILED: the previous application is still in place, but MySQL DDL may have partially committed." >&2
+  echo "Do not blindly rerun deployment or assume the database was rolled back." >&2
+  echo "Verified pre-deployment database backup: $DB_BACKUP_PATH" >&2
+  echo "Inspect schema_migrations and the failing migration before choosing recovery." >&2
+  echo "Manual restore helper: scripts/restore-cpanel-database.sh from the verified release source (requires explicit confirmation and creates a fresh pre-restore backup)." >&2
+  exit 1
+fi
 
 # Retain the two newest code-only rollback archives before creating the next one.
 # Database backups and persistent storage are separate and are never pruned here.

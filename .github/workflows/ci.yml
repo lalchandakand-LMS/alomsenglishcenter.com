@@ -37,6 +37,7 @@ jobs:
         run: |
           bash -n scripts/backup-cpanel-database.sh
           bash -n scripts/deploy-cpanel-remote.sh
+          bash -n scripts/restore-cpanel-database.sh
       - name: TypeScript lint
         run: npm run lint
       - name: Automated tests
