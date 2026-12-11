@@ -260,6 +260,7 @@ export function PortalWorkspaceShell({
     <div
       className={`aec-portal-glass aec-admin-motion min-h-screen flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
+      data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
         '--aec-glass-opacity': String(Math.max(0.18, Math.min(0.82, glassSettings?.portalGlassOpacity ?? 0.48))),
         '--aec-glass-blur': `${Math.max(8, Math.min(36, glassSettings?.portalGlassBlurPx ?? 20))}px`,
