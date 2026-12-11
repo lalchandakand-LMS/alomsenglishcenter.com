@@ -68,6 +68,7 @@ export function LiveKitNativeClassroomScreen({
   const [joining, setJoining] = useState(true);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'reconnecting'>('connecting');
   const [retrying, setRetrying] = useState(false);
+  const [retryScheduleVersion, setRetryScheduleVersion] = useState(0);
   const [error, setError] = useState('');
   const [classEnded, setClassEnded] = useState(false);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
@@ -105,6 +106,7 @@ export function LiveKitNativeClassroomScreen({
       retryingRef.current = false;
       setRetrying(false);
       setConnectionStatus('disconnected');
+      setRetryScheduleVersion((version) => version + 1);
       setError(retryError instanceof Error ? retryError.message : 'পুনরায় সংযোগ করা যায়নি। আবার চেষ্টা করা হবে।');
     }
   }, [token, liveClass.id, classEnded]);
@@ -116,7 +118,7 @@ export function LiveKitNativeClassroomScreen({
     const backoffMs = getLiveKitReconnectDelay(retryAttemptRef.current);
     const timer = setTimeout(() => { void retryConnection(); }, backoffMs);
     return () => clearTimeout(timer);
-  }, [appIsActive, classEnded, connectionStatus, retryConnection]);
+  }, [appIsActive, classEnded, connectionStatus, retryConnection, retryScheduleVersion]);
 
   // Keep the user's preferred mic/camera toggles, but never publish while the app is backgrounded or locked.
   useEffect(() => {
