@@ -1,1 +1,0 @@
-ALTER TABLE assignments ADD COLUMN lesson_id TEXT DEFAULT NULL;

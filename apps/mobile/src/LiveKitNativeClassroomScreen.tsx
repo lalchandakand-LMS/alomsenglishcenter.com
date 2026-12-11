@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Pressable,
   ScrollView,
@@ -73,11 +74,20 @@ export function LiveKitNativeClassroomScreen({
   const [selfUserId, setSelfUserId] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(userRole === 'teacher' || userRole === 'admin');
   const [videoEnabled, setVideoEnabled] = useState(false);
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
   const joinedRef = useRef(false);
   const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
   const pollingRef = useRef(false);
   const disposedRef = useRef(false);
   const isStaff = userRole === 'teacher' || userRole === 'admin';
+
+  // Keep the user's preferred mic/camera toggles, but never publish while the app is backgrounded or locked.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      setAppIsActive(nextState === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (classEnded) return;
@@ -269,8 +279,8 @@ export function LiveKitNativeClassroomScreen({
         serverUrl={credentials.url}
         token={credentials.token}
         connect={!classEnded}
-        audio={audioEnabled && !classEnded}
-        video={videoEnabled && !classEnded}
+        audio={audioEnabled && appIsActive && !classEnded}
+        video={videoEnabled && appIsActive && !classEnded}
         options={{ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true }}
       >
         <View style={styles.videoPanel}>
