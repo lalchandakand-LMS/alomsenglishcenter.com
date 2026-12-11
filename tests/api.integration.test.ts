@@ -1769,7 +1769,7 @@ test('6c. App branding settings and shared Media Library metadata persist to pub
   }
 });
 
-test('6d. Admin branch CMS supports create, update and delete with database synchronization', async () => {
+test('6d. Admin branch CMS supports create, update and safe archive with database synchronization', async () => {
   const before = await apiJson<{ settings: { campuses?: Array<Record<string, unknown>> } }>('/api/bootstrap');
   assert.equal(before.status, 200);
   const originalCampuses = before.data.settings.campuses || [];
@@ -1811,7 +1811,20 @@ test('6d. Admin branch CMS supports create, update and delete with database sync
       body: { campuses: originalCampuses },
     });
     assert.equal(deleted.status, 200);
-    assert.equal(await db.get('SELECT id FROM branches WHERE id = ?', [branchId]), undefined);
+    row = await db.get<{ name_en: string; active: number }>(
+      'SELECT name_en, active FROM branches WHERE id = ?', [branchId]
+    );
+    assert.equal(row?.name_en, 'Updated QA Branch', 'archiving must preserve branch history and identity');
+    assert.equal(Number(row?.active), 0, 'a branch removed from the CMS must be inactive, not deleted');
+
+    const cleared = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: [] },
+    });
+    assert.equal(cleared.status, 200);
+    const remaining = await db.all<{ id: string; active: number }>('SELECT id, active FROM branches');
+    assert.ok(remaining.length > 0, 'clearing CMS branches must preserve branch records');
+    assert.ok(remaining.every((item) => Number(item.active) === 0), 'clearing CMS branches must archive all records');
   } finally {
     const restored = await apiJson('/api/admin/settings', {
       method: 'PUT', token: adminToken, pinToken: adminPinToken,
