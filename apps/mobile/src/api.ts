@@ -839,6 +839,33 @@ export type LiveKitParticipant = {
   canPublish: boolean;
   canSubscribe: boolean;
 };
+export type LiveKitAdminStatus = {
+  configured: boolean;
+  reachable: boolean;
+  status: 'not_configured' | 'unreachable' | 'healthy';
+  activeRooms: number;
+  connectedParticipants: number;
+  participantCapacity: number;
+  sampledAt?: string;
+  error?: string;
+  classes?: Array<{
+    classId: string;
+    title: string;
+    roomName: string;
+    state: 'waiting_for_service' | 'connected' | 'capacity_mismatch' | 'room_not_found';
+    connectedParticipants: number;
+    maxParticipants: number;
+    capacityVerified?: boolean;
+    learnerSeatsBooked: number;
+    learnerSeatsTotal: number;
+    scheduledAt: string | null;
+  }>;
+};
+
+export async function getAecLiveKitAdminStatus(token: string) {
+  return request<LiveKitAdminStatus>('/live-classroom/admin-status', {}, token);
+}
+
 export async function getAecLiveKitParticipants(token: string, classId: string) {
   return request<{ classId: string; roomName: string; participants: LiveKitParticipant[] }>(
     `/live-classroom/${encodeURIComponent(classId)}/livekit-participants`, {}, token
