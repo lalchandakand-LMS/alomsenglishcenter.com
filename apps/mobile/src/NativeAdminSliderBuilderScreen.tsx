@@ -50,7 +50,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
       const estimatedBytes = Math.floor(selected.base64.length * 3 / 4);
       if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploadingImage(true);
-      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, selected.fileName || 'aec-slider-image', 'hero-sliders');
+      const uploaded = await uploadNativeAdminMedia(token, adminPinToken, 'data:' + mime + ';base64,' + selected.base64, selected.fileName || 'aec-slider-image', 'hero-sliders');
       const currentMedia = ((overview.settings as { mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }> }).mediaLibrary || []);
       const nextMedia = [uploaded.asset, ...currentMedia.filter((asset) => asset.id !== uploaded.asset.id)].slice(0, 80);
       await saveNativeAdminSettings(token, adminPinToken, { mediaLibrary: nextMedia });
