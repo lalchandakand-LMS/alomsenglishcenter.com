@@ -3422,6 +3422,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       }
     }
 
+    await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
     const previousEndLiveKitEnv = {
       url: process.env.LIVEKIT_URL,
       key: process.env.LIVEKIT_API_KEY,
