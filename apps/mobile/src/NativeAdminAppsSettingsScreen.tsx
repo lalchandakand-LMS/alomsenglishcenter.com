@@ -22,6 +22,7 @@ type AppSettings = {
   dashboardOverlayOpacity?: number;
   dashboardAnimationsEnabled?: boolean;
 };
+type DashboardThemeSettings = { adminDashboardBackgroundImage?: string; adminDashboardOverlayOpacity?: number; adminDashboardPrimaryColor?: string; adminDashboardAccentColor?: string; adminDashboardAnimationsEnabled?: boolean };
 type MediaAsset = { id: string; name: string; url: string; folder: string; addedAtIso: string };
 type VerificationSettings = {
   emailEnabled?: boolean; smsEnabled?: boolean; smsRouteConfigured?: boolean;
@@ -33,7 +34,12 @@ const label = { color: '#7c2d12', fontSize: 11, fontWeight: '900' as const };
 const resolveAsset = (url: string) => /^https?:\/\//i.test(url) ? url : 'https://alomsenglishcenter.com' + (url.startsWith('/') ? url : '/' + url);
 
 export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
-  const saved = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
+  const settings = overview.settings as { appSettings?: AppSettings; themeColors?: DashboardThemeSettings };
+  const saved = settings.appSettings || {};
+  const sharedDashboard = settings.themeColors || {};
+  const savedImageOpacity = sharedDashboard.adminDashboardOverlayOpacity !== undefined
+    ? Math.round((1 - sharedDashboard.adminDashboardOverlayOpacity) * 100)
+    : (saved.dashboardOverlayOpacity ?? 22);
   const [appName, setAppName] = useState(saved.appName || "Alom's English Center");
   const [appTaglineBn, setAppTaglineBn] = useState(saved.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [appTaglineEn, setAppTaglineEn] = useState(saved.appTaglineEn || 'Learn. Practice. Achieve.');
@@ -46,11 +52,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [splashTextBn, setSplashTextBn] = useState(saved.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
   const [splashTextEn, setSplashTextEn] = useState(saved.splashTextEn || 'Learn. Practice. Achieve.');
   const [splashBackgroundColor, setSplashBackgroundColor] = useState(saved.splashBackgroundColor || '#FF7900');
-  const [dashboardBackgroundImage, setDashboardBackgroundImage] = useState(saved.dashboardBackgroundImage || '');
-  const [dashboardPrimaryColor, setDashboardPrimaryColor] = useState(saved.dashboardPrimaryColor || '#f97316');
-  const [dashboardAccentColor, setDashboardAccentColor] = useState(saved.dashboardAccentColor || '#168bff');
-  const [dashboardOverlayOpacity, setDashboardOverlayOpacity] = useState(String(saved.dashboardOverlayOpacity ?? 22));
-  const [dashboardAnimationsEnabled, setDashboardAnimationsEnabled] = useState(saved.dashboardAnimationsEnabled !== false);
+  const [dashboardBackgroundImage, setDashboardBackgroundImage] = useState(sharedDashboard.adminDashboardBackgroundImage || saved.dashboardBackgroundImage || '');
+  const [dashboardPrimaryColor, setDashboardPrimaryColor] = useState(sharedDashboard.adminDashboardPrimaryColor || saved.dashboardPrimaryColor || '#f97316');
+  const [dashboardAccentColor, setDashboardAccentColor] = useState(sharedDashboard.adminDashboardAccentColor || saved.dashboardAccentColor || '#168bff');
+  const [dashboardOverlayOpacity, setDashboardOverlayOpacity] = useState(String(Math.max(0, Math.min(80, savedImageOpacity))));
+  const [dashboardAnimationsEnabled, setDashboardAnimationsEnabled] = useState((sharedDashboard.adminDashboardAnimationsEnabled ?? saved.dashboardAnimationsEnabled) !== false);
   const verificationSaved = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
   const [emailOtpEnabled, setEmailOtpEnabled] = useState(verificationSaved.emailEnabled !== false);
   const [otpExpiryMinutes, setOtpExpiryMinutes] = useState(String(verificationSaved.otpExpiryMinutes ?? 10));
@@ -62,7 +68,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const current = (overview.settings as { appSettings?: AppSettings }).appSettings || {};
+    const currentSettings = overview.settings as { appSettings?: AppSettings; themeColors?: DashboardThemeSettings };
+    const current = currentSettings.appSettings || {};
+    const sharedDashboard = currentSettings.themeColors || {};
+    const currentImageOpacity = sharedDashboard.adminDashboardOverlayOpacity !== undefined
+      ? Math.round((1 - sharedDashboard.adminDashboardOverlayOpacity) * 100)
+      : (current.dashboardOverlayOpacity ?? 22);
     setAppName(current.appName || "Alom's English Center");
     setAppTaglineBn(current.appTaglineBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setAppTaglineEn(current.appTaglineEn || 'Learn. Practice. Achieve.');
@@ -75,11 +86,11 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setSplashTextBn(current.splashTextBn || 'শিখুন • অনুশীলন করুন • এগিয়ে যান');
     setSplashTextEn(current.splashTextEn || 'Learn. Practice. Achieve.');
     setSplashBackgroundColor(current.splashBackgroundColor || '#FF7900');
-    setDashboardBackgroundImage(current.dashboardBackgroundImage || '');
-    setDashboardPrimaryColor(current.dashboardPrimaryColor || '#f97316');
-    setDashboardAccentColor(current.dashboardAccentColor || '#168bff');
-    setDashboardOverlayOpacity(String(current.dashboardOverlayOpacity ?? 22));
-    setDashboardAnimationsEnabled(current.dashboardAnimationsEnabled !== false);
+    setDashboardBackgroundImage(sharedDashboard.adminDashboardBackgroundImage || current.dashboardBackgroundImage || '');
+    setDashboardPrimaryColor(sharedDashboard.adminDashboardPrimaryColor || current.dashboardPrimaryColor || '#f97316');
+    setDashboardAccentColor(sharedDashboard.adminDashboardAccentColor || current.dashboardAccentColor || '#168bff');
+    setDashboardOverlayOpacity(String(Math.max(0, Math.min(80, currentImageOpacity))));
+    setDashboardAnimationsEnabled((sharedDashboard.adminDashboardAnimationsEnabled ?? current.dashboardAnimationsEnabled) !== false);
     setMediaLibrary(((overview.settings as { mediaLibrary?: MediaAsset[] }).mediaLibrary || []));
     const verification = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
     setEmailOtpEnabled(verification.emailEnabled !== false);
@@ -122,7 +133,16 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     if (!Number.isInteger(otpExpiry) || otpExpiry < 2 || otpExpiry > 30 || !Number.isInteger(otpAttempts) || otpAttempts < 3 || otpAttempts > 10 || !Number.isInteger(cooldown) || cooldown < 30 || cooldown > 600 || !Number.isInteger(resendLimit) || resendLimit < 1 || resendLimit > 10) { onError('OTP expiry 2–30 মিনিট, ভুল চেষ্টার সীমা 3–10, resend cooldown 30–600 সেকেন্ড এবং resend limit 1–10 দিন।'); return; }
     setSaving(true);
     try {
-      await saveNativeAdminSettings(token, adminPinToken, { verificationSettings: { emailEnabled: emailOtpEnabled, smsEnabled: false, smsRouteConfigured: false, otpExpiryMinutes: otpExpiry, maxAttempts: otpAttempts, resendCooldownSeconds: cooldown, resendLimitPerWindow: resendLimit }, appSettings: {
+      const dashboardImageOpacity = overlayOpacity / 100;
+      const themeColors = {
+        ...((overview.settings as { themeColors?: Record<string, unknown> }).themeColors || {}),
+        adminDashboardBackgroundImage: dashboardBackgroundImage.trim(),
+        adminDashboardPrimaryColor: dashboardPrimaryColor.trim(),
+        adminDashboardAccentColor: dashboardAccentColor.trim(),
+        adminDashboardOverlayOpacity: 1 - dashboardImageOpacity,
+        adminDashboardAnimationsEnabled: dashboardAnimationsEnabled,
+      };
+      await saveNativeAdminSettings(token, adminPinToken, { themeColors, verificationSettings: { emailEnabled: emailOtpEnabled, smsEnabled: false, smsRouteConfigured: false, otpExpiryMinutes: otpExpiry, maxAttempts: otpAttempts, resendCooldownSeconds: cooldown, resendLimitPerWindow: resendLimit }, appSettings: {
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
         splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(), dashboardBackgroundImage: dashboardBackgroundImage.trim(),

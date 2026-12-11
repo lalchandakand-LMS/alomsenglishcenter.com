@@ -269,7 +269,7 @@ export function PortalWorkspaceShell({
         '--aec-admin-primary': glassSettings?.adminDashboardPrimaryColor || '#ff7900',
         '--aec-admin-accent': glassSettings?.adminDashboardAccentColor || '#168bff',
         backgroundImage: role === 'admin' && glassSettings?.adminDashboardBackgroundImage
-          ? `linear-gradient(rgba(3, 9, 27, ${Math.max(0.35, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))}), rgba(3, 9, 27, ${Math.max(0.35, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))})), url("${glassSettings.adminDashboardBackgroundImage.replace(/["\\\\]/g, '')}")`
+          ? `linear-gradient(rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))}), rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))})), url("${glassSettings.adminDashboardBackgroundImage.replace(/["\\\\]/g, '')}")`
           : undefined,
         backgroundSize: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'cover' : undefined,
         backgroundPosition: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'center' : undefined,
