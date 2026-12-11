@@ -108,3 +108,15 @@ The backend now has additional guarded building blocks on the feature branch:
 - Integration tests cover roster authorization and the returned listen-only participant permission state.
 
 **UI and media transport remain incomplete:** neither client currently consumes these new roster methods in a LiveKit classroom screen, and the existing web/Android screens still use P2P. This API foundation is not a claim that the client migration is finished.
+
+
+## Implementation progress (11 Dec 2026 — Android LiveKit client foundation)
+
+- Added the official LiveKit React Native SDK, matching WebRTC native fork and Expo config plugin versions. The existing P2P WebRTC package is retained during the transition; the LiveKit fork version is pinned to the matching SDK release.
+- Registered the LiveKit Expo plugin and `registerGlobals()`. The project already uses `expo-dev-client`; a native development build (not Expo Go) is required to run the SDK.
+- The Android app now routes classes marked `livekit` into a separate native LiveKit classroom screen. It obtains the authenticated LMS room token, joins the LMS membership/attendance lease, connects to the SFU, and polls LMS signals for class-end and chat events.
+- Teacher/Admin controls include mic/camera toggles, a staff-only participant roster and per-student speaking-permission grant/revoke. Students poll their own server-verified publish permission and only see the microphone toggle after staff approval.
+- The LMS join path now distinguishes P2P (six seats) from LiveKit (100 seats), does not create a P2P peer mesh for SFU participants, and keeps the existing attendance heartbeat flow. A rejoining member is checked against the room cap again, preventing a stale membership row from bypassing the 100-seat ceiling.
+- The end-class route attempts to delete the SFU room, and typed Website/Android API clients expose the roster, self-permission and speaking-permission endpoints.
+
+**Not yet production-ready:** the website classroom is still P2P; the Android screen has not yet been built into an installable native APK/AAB or tested on a physical device; the LiveKit VPS, DNS/TLS, firewall and private credentials are not provisioned; and 100-participant load testing has not happened. CI and native build validation must pass on the final branch head before this work is considered verified. Do not advertise or enable 100-person production classes until those external checks pass.
