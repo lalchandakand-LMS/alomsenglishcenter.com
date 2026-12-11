@@ -118,6 +118,18 @@ grep -Fq "$DB_USE_LINE" "$RESTORE_SQL_TMP" || {
   exit 1
 }
 
+# cPanel database users commonly have privileges on the assigned database
+# but not CREATE DATABASE. A --databases dump includes a CREATE DATABASE
+# statement even though the target database already exists. Verify that any
+# such statement names the configured database, then omit it from the import.
+if grep -q '^CREATE DATABASE ' "$RESTORE_SQL_TMP"; then
+  grep '^CREATE DATABASE ' "$RESTORE_SQL_TMP" | grep -Fq "\`$DB_NAME\`" || {
+    echo "Backup CREATE DATABASE target does not match configured DB_NAME; refusing restore." >&2
+    exit 1
+  }
+  sed -i '/^CREATE DATABASE /d' "$RESTORE_SQL_TMP"
+fi
+
 echo "Restoring database $DB_NAME. Do not interrupt this command..."
 mysql --defaults-extra-file="$MYSQL_CNF" --default-character-set=utf8mb4 "$DB_NAME" < "$RESTORE_SQL_TMP"
 [ "$(mysql --defaults-extra-file="$MYSQL_CNF" --default-character-set=utf8mb4 --batch --skip-column-names "$DB_NAME" -e 'SELECT 1')" = "1" ] || {
