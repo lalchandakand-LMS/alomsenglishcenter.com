@@ -712,6 +712,35 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
   assert.equal(fs.existsSync(path.join(ENV.uploadDir, filename)), false);
 });
 
+test('2b1. Admin media replacement preserves the existing URL and requires an Admin PIN', async () => {
+  const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
+  const uploaded = await apiJson<{ url: string }>('/api/media/upload', {
+    method: 'POST', token: adminToken,
+    body: { folder: 'general', filename: 'media-replace-regression.png', dataUrl: 'data:image/png;base64,' + pngData },
+  });
+  assert.equal(uploaded.status, 201);
+  const filename = path.basename(uploaded.data.url);
+  uploadedFilenames.push(filename);
+  const withoutPin = await apiJson('/api/media/' + encodeURIComponent(filename) + '/replace', {
+    method: 'PUT', token: adminToken, skipPinToken: true,
+    body: { dataUrl: 'data:image/png;base64,' + pngData },
+  });
+  assert.equal(withoutPin.status, 403, 'Replacing an Admin media asset must require an Admin PIN grant');
+  assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'PIN-rejected replacement must preserve the original file');
+  const replaced = await apiJson<{ url: string; asset: { url: string } }>('/api/media/' + encodeURIComponent(filename) + '/replace', {
+    method: 'PUT', token: adminToken,
+    body: { dataUrl: 'data:image/png;base64,' + pngData },
+  });
+  assert.equal(replaced.status, 200);
+  assert.equal(replaced.data.url, uploaded.data.url, 'Replacement must retain the original public URL');
+  assert.equal(replaced.data.asset.url, uploaded.data.url, 'Replacement must retain the original Media Library entry');
+  const invalidFormat = await apiJson<{ error: string }>('/api/media/' + encodeURIComponent(filename) + '/replace', {
+    method: 'PUT', token: adminToken,
+    body: { dataUrl: 'data:image/jpeg;base64,' + pngData },
+  });
+  assert.equal(invalidFormat.status, 400, 'Replacement must reject a binary whose declared format differs from the existing file');
+});
+
 test('3. Server-authoritative checkout rejects price/discount tampering and calculates ALOM20 accurately', async () => {
   const quoteRes = await apiJson<{
     quote: { originalPriceBdt: number; discountPercent: number; payableBdt: number };
