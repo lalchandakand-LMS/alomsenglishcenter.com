@@ -16,6 +16,22 @@ export function isActiveRoleClaimCurrent(
   return Boolean(actor && Number(actor.active) === 1 && actor.role === claimedRole);
 }
 
+/** Attendance requires five minutes of continuous membership with a recent heartbeat. */
+export function isEligibleForLiveClassAttendance(
+  member: { joined_at: string; last_seen_at: string; left_at: string | null } | undefined,
+  nowMs = Date.now(),
+  minimumPresenceMs = 5 * 60 * 1000,
+  maximumHeartbeatGapMs = 2 * 60 * 1000
+) {
+  if (!member || member.left_at !== null || !member.joined_at || !member.last_seen_at) return false;
+  const joinedAt = Date.parse(member.joined_at);
+  const lastSeenAt = Date.parse(member.last_seen_at);
+  return Number.isFinite(joinedAt) && Number.isFinite(lastSeenAt)
+    && nowMs - joinedAt >= minimumPresenceMs
+    && nowMs - lastSeenAt <= maximumHeartbeatGapMs
+    && lastSeenAt <= nowMs;
+}
+
 const DEFAULT_STUN_URLS = ['stun:stun.l.google.com:19302'];
 
 function getClassroomIceServers(userId: string) {
@@ -56,11 +72,7 @@ async function recordClassAttendanceAfterMinimumPresence(
     [classId, userId]
   );
   if (!member || member.left_at !== null || !member.joined_at) return false;
-  const joinedAt = Date.parse(member.joined_at);
-  const lastSeenAt = Date.parse(member.last_seen_at);
-  if (!Number.isFinite(joinedAt) || !Number.isFinite(lastSeenAt)
-    || nowDate.getTime() - joinedAt < minimumPresenceMs
-    || nowDate.getTime() - lastSeenAt > 2 * 60 * 1000) return false;
+  if (!isEligibleForLiveClassAttendance(member, nowDate.getTime(), minimumPresenceMs)) return false;
 
   const courseId = String(liveClass.course_id || '');
   if (!courseId) return false;
