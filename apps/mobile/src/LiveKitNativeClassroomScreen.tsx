@@ -83,6 +83,8 @@ export function LiveKitNativeClassroomScreen({
   const joinedRef = useRef(false);
   const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
   const pollingRef = useRef(false);
+  const rosterPollingRef = useRef(false);
+  const permissionPollingRef = useRef(false);
   const disposedRef = useRef(false);
   const mediaConnectedRef = useRef(false);
   const retryingRef = useRef(false);
@@ -210,22 +212,28 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const refreshRoster = async () => {
-      if (!isStaff || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      if (!isStaff || rosterPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      rosterPollingRef.current = true;
       try {
         const result = await getAecLiveKitParticipants(token, liveClass.id);
         if (!disposedRef.current) setParticipants(result.participants);
       } catch (err) {
         if (!disposedRef.current) setError(err instanceof Error ? err.message : 'অংশগ্রহণকারীর তালিকা পাওয়া যায়নি।');
+      } finally {
+        rosterPollingRef.current = false;
       }
     };
 
     const refreshStudentPermission = async () => {
-      if (isStaff || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      if (isStaff || permissionPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      permissionPollingRef.current = true;
       try {
         const result = await getAecLiveKitSelfPermission(token, liveClass.id);
         if (!disposedRef.current) setStudentCanPublish(result.connected && result.canPublish);
       } catch {
         if (!disposedRef.current) setStudentCanPublish(false);
+      } finally {
+        permissionPollingRef.current = false;
       }
     };
 
