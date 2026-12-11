@@ -40,6 +40,7 @@ const muted = { color: '#475569', fontSize: 10, lineHeight: 15 } as const;
 export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinToken, overview, onRefresh, onError }: Props) {
   const [roleSearch, setRoleSearch] = useState('');
   const [roleEdits, setRoleEdits] = useState<Record<string, string>>({});
+  const [profileEdits, setProfileEdits] = useState<Record<string, { displayName: string; phone: string }>>({});
   const [branchEdits, setBranchEdits] = useState<Record<string, string>>({});
   const [savingUid, setSavingUid] = useState('');
   const [couponCode, setCouponCode] = useState('');
@@ -67,7 +68,12 @@ export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinTo
     if (!roles.some((item) => item.value === role)) return onError('একটি বৈধ Role নির্বাচন করুন।');
     setSavingUid(uid);
     try {
-      await updateNativeAdminUser(token, adminPinToken, uid, { role: role as 'student' | 'teacher' | 'guardian' | 'branch_manager', branchId: (branchEdits[uid] ?? '').trim() });
+      const profile = profileEdits[uid];
+      await updateNativeAdminUser(token, adminPinToken, uid, {
+        role: role as 'student' | 'teacher' | 'guardian' | 'branch_manager',
+        branchId: (branchEdits[uid] ?? '').trim(),
+        ...(profile ? { displayName: profile.displayName.trim(), phone: profile.phone.trim() } : {}),
+      });
       await onRefresh();
       Alert.alert('আপডেট সম্পন্ন', 'অ্যাকাউন্টের Role ও Branch assignment সংরক্ষণ হয়েছে।');
     } catch (error) {
@@ -167,6 +173,21 @@ export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinTo
           <View key={account.uid} style={{ backgroundColor: '#fff7ed', borderRadius: 11, padding: 11, gap: 8 }}>
             <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{account.displayName || account.email}</Text>
             <Text style={muted}>{account.email} · {account.role} · {account.active ? 'Active' : 'Inactive'}</Text>
+            <TextInput
+              value={profileEdits[account.uid]?.displayName ?? account.displayName ?? ''}
+              onChangeText={(value) => setProfileEdits((current) => ({ ...current, [account.uid]: { displayName: value, phone: current[account.uid]?.phone ?? account.phone ?? '' } }))}
+              placeholder="পূর্ণ নাম / Full name"
+              placeholderTextColor="#64748b"
+              style={input}
+            />
+            <TextInput
+              value={profileEdits[account.uid]?.phone ?? account.phone ?? ''}
+              onChangeText={(value) => setProfileEdits((current) => ({ ...current, [account.uid]: { displayName: current[account.uid]?.displayName ?? account.displayName ?? '', phone: value } }))}
+              keyboardType="phone-pad"
+              placeholder="মোবাইল নম্বর / Phone"
+              placeholderTextColor="#64748b"
+              style={input}
+            />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {roles.map((role) => (
                 <Pressable key={role.value} onPress={() => setRoleEdits((current) => ({ ...current, [account.uid]: role.value }))} style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: (roleEdits[account.uid] || account.role) === role.value ? '#c45a12' : '#ffead8' }}>
