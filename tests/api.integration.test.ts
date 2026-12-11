@@ -3220,7 +3220,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(wrongBatchJoin.status, 403, 'A student enrolled in another batch of the same course must be denied');
     assert.match(wrongBatchJoin.data.error, /not allowed|অনুমতি/i);
 
-    // An enrolled learner who has not joined must not be able to spoof a peer-left event.
+    // An enrolled learner who is currently not joined must not be able to spoof a peer-left event.
+    const peerLeftBeforeUnauthorizedLeave = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id = ? AND signal_type = 'peer-left'",
+      [actualClassId, studentUid]
+    );
     const leaveWithoutJoining = await apiJson<{ error: string }>(
       '/api/live-classroom/' + actualClassId + '/leave',
       { method: 'POST', token: studentToken }
@@ -3230,7 +3234,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       "SELECT COUNT(*) AS total FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id = ? AND signal_type = 'peer-left'",
       [actualClassId, studentUid]
     );
-    assert.equal(Number(spoofedLeaveSignals?.total || 0), 0, 'A non-member must not create peer-left signals');
+    assert.equal(
+      Number(spoofedLeaveSignals?.total || 0),
+      Number(peerLeftBeforeUnauthorizedLeave?.total || 0),
+      'An unauthorized leave request must not create an additional peer-left signal',
+    );
 
     const previousTurnUrls = process.env.AEC_TURN_URLS;
     const previousTurnSecret = process.env.AEC_TURN_SHARED_SECRET;
