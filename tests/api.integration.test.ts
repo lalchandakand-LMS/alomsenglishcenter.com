@@ -1659,6 +1659,57 @@ test('6b. Admin-managed photo story carousel persists and merges defaults into p
   assert.equal(bootstrap.data.settings.photoStoryCarousel.pauseOnHover, false);
 });
 
+test('6c. App branding settings and shared Media Library metadata persist to public bootstrap', async () => {
+  const before = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalAppSettings = before.data.settings.appSettings;
+  const originalMediaLibrary = before.data.settings.mediaLibrary || [];
+  const testAsset = {
+    id: 'app-branding-media-integration',
+    name: 'AEC App Brand Logo Test',
+    url: '/uploads/aec-app-brand-logo-test.png',
+    folder: 'branding',
+    addedAtIso: new Date().toISOString(),
+  };
+  const nextMediaLibrary = [testAsset, ...originalMediaLibrary.filter((item) => item.id !== testAsset.id)].slice(0, 80);
+  try {
+    const saved = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: typeof nextMediaLibrary } }>('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        appSettings: {
+          ...(originalAppSettings || {}),
+          appName: "Alom's English Center QA",
+          logoUrl: testAsset.url,
+          splashLogoUrl: testAsset.url,
+        },
+        mediaLibrary: nextMediaLibrary,
+      },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.settings.appSettings?.appName, "Alom's English Center QA");
+    assert.ok(saved.data.settings.mediaLibrary?.some((asset) => asset.id === testAsset.id && asset.url === testAsset.url));
+
+    const after = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: typeof nextMediaLibrary } }>('/api/bootstrap');
+    assert.equal(after.status, 200);
+    assert.equal(after.data.settings.appSettings?.logoUrl, testAsset.url);
+    assert.equal(after.data.settings.appSettings?.splashLogoUrl, testAsset.url);
+    assert.ok(after.data.settings.mediaLibrary?.some((asset) => asset.id === testAsset.id));
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        appSettings: originalAppSettings || {},
+        mediaLibrary: originalMediaLibrary.filter((item) => item.id !== testAsset.id),
+      },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
