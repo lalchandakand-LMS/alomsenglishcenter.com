@@ -126,13 +126,16 @@ export function LiveKitNativeClassroomScreen({
           if (signal.type === 'class-ended') {
             setClassEnded(true);
             setError('শিক্ষক ক্লাস শেষ করেছেন।');
-          } else if (signal.type === 'chat' && typeof payload.text === 'string') {
-            setChatLines((previous) => [...previous, {
-              id: signal.id,
-              name: 'AEC Participant',
-              text: payload.text.slice(0, 1000),
-              mine: false,
-            }].slice(-80));
+          } else if (signal.type === 'chat') {
+            const messageText = payload.text;
+            if (typeof messageText === 'string') {
+              setChatLines((previous) => [...previous, {
+                id: signal.id,
+                name: 'AEC Participant',
+                text: messageText.slice(0, 1000),
+                mine: false,
+              }].slice(-80));
+            }
           }
         }
       } catch (err) {
