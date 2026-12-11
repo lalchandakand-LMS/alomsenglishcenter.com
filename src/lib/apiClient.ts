@@ -685,6 +685,18 @@ export const apiClient = {
       `/api/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }
     ),
 
+  getLiveKitAdminStatus: () => request<{
+    configured: boolean; reachable: boolean; status: 'not_configured' | 'unreachable' | 'healthy';
+    activeRooms: number; connectedParticipants: number; participantCapacity: number;
+    sampledAt?: string; error?: string;
+    classes?: Array<{
+      classId: string; title: string; roomName: string;
+      state: 'waiting_for_service' | 'connected' | 'capacity_mismatch' | 'room_not_found';
+      connectedParticipants: number; maxParticipants: number; capacityVerified?: boolean;
+      learnerSeatsBooked: number; learnerSeatsTotal: number; scheduledAt: string | null;
+    }>;
+  }>('/api/live-classroom/admin-status'),
+
   getLiveKitParticipants: (classId: string) =>
     request<{ classId: string; roomName: string; participants: Array<{ userId: string; displayName: string; metadata: string; joinedAt: string | number | null; canPublish: boolean; canSubscribe: boolean }> }>(
       `/api/live-classroom/${encodeURIComponent(classId)}/livekit-participants`

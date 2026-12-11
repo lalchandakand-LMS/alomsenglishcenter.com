@@ -336,6 +336,85 @@ export async function ensureLiveKitRoom(input: {
   return { roomName: input.roomName, maxParticipants: 100, created };
 }
 
+/** Admin-only AEC LiveKit service and active-room health snapshot. Never returns credentials or service URLs. */
+liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const actor = await db.get<{ role: string; active: number }>('SELECT role, active FROM users WHERE uid = ?', [req.user!.uid]);
+    if (!actor || Number(actor.active) !== 1 || actor.role !== 'admin') {
+      res.status(403).json({ error: 'Only an active administrator can view LiveKit service health.' });
+      return;
+    }
+    const classes = await db.all<{
+      id: string; title: string; scheduled_at: string | null; seats_total: number; seats_booked: number;
+    }>(
+      "SELECT id, title, scheduled_at, seats_total, seats_booked FROM live_classes WHERE active = 1 AND trashed = 0 AND class_mode = 'livekit' ORDER BY scheduled_at ASC"
+    );
+    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const configured = /^wss:\/\//i.test(liveKitUrl) && Boolean(apiKey) && apiSecret.length >= 32;
+    res.setHeader('Cache-Control', 'no-store');
+    if (!configured) {
+      res.json({
+        configured: false, reachable: false, status: 'not_configured',
+        activeRooms: 0, connectedParticipants: 0, participantCapacity: 0,
+        classes: classes.map((item) => ({
+          classId: item.id, title: item.title, roomName: `aec-${item.id}`,
+          state: 'waiting_for_service', connectedParticipants: 0, maxParticipants: 100,
+          learnerSeatsBooked: Number(item.seats_booked || 0), learnerSeatsTotal: Number(item.seats_total || 99),
+          scheduledAt: item.scheduled_at,
+        })),
+      });
+      return;
+    }
+    const token = createLiveKitRoomCreateToken({ apiKey, apiSecret });
+    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/ListRooms`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      res.status(502).json({
+        configured: true, reachable: false, status: 'unreachable',
+        activeRooms: 0, connectedParticipants: 0, participantCapacity: 0,
+        error: 'AEC LiveKit server did not respond successfully.',
+      });
+      return;
+    }
+    const result = await response.json() as {
+      rooms?: Array<{ name?: string; numParticipants?: number; num_participants?: number; maxParticipants?: number; max_participants?: number }>;
+    };
+    const roomIndex = new Map((result.rooms || []).filter((room) => String(room.name || '').startsWith('aec-')).map((room) => [String(room.name), room]));
+    const snapshots = classes.map((item) => {
+      const roomName = `aec-${item.id}`;
+      const room = roomIndex.get(roomName);
+      const connectedParticipants = Math.max(0, Number(room?.numParticipants ?? room?.num_participants ?? 0));
+      const maxParticipants = Math.max(0, Number(room?.maxParticipants ?? room?.max_participants ?? 0));
+      return {
+        classId: item.id, title: item.title, roomName,
+        state: room ? (maxParticipants === 100 ? 'connected' : 'capacity_mismatch') : 'room_not_found',
+        connectedParticipants, maxParticipants, capacityVerified: Boolean(room && maxParticipants === 100),
+        learnerSeatsBooked: Number(item.seats_booked || 0), learnerSeatsTotal: Number(item.seats_total || 99),
+        scheduledAt: item.scheduled_at,
+      };
+    });
+    const connectedParticipants = snapshots.reduce((sum, item) => sum + item.connectedParticipants, 0);
+    res.json({
+      configured: true, reachable: true, status: 'healthy',
+      activeRooms: snapshots.filter((item) => item.state === 'connected').length,
+      connectedParticipants,
+      participantCapacity: snapshots.reduce((sum, item) => sum + item.maxParticipants, 0),
+      classes: snapshots,
+      sampledAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to retrieve LiveKit service health.' });
+  }
+});
+
 /** Staff-only participant roster for the LiveKit SFU room. */
 liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
