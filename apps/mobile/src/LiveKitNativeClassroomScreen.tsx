@@ -20,6 +20,7 @@ import {
 } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 import { getLiveKitReconnectDelay } from './liveKitReconnect';
+import { isClassroomSignalAfterCursor } from './liveClassroomSignalCursor';
 import {
   AppLiveClass,
   ClassroomSignal,
@@ -82,6 +83,7 @@ export function LiveKitNativeClassroomScreen({
   const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
   const joinedRef = useRef(false);
   const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
+  const cursorIdRef = useRef('');
   const pollingRef = useRef(false);
   const rosterPollingRef = useRef(false);
   const permissionPollingRef = useRef(false);
@@ -188,9 +190,12 @@ export function LiveKitNativeClassroomScreen({
       if (!appIsActiveRef.current || pollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       pollingRef.current = true;
       try {
-        const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current);
+        const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current, cursorIdRef.current);
         for (const signal of result.signals as ClassroomSignal[]) {
-          if (signal.createdAt > cursorRef.current) cursorRef.current = signal.createdAt;
+          if (isClassroomSignalAfterCursor(signal, { createdAt: cursorRef.current, id: cursorIdRef.current })) {
+            cursorRef.current = signal.createdAt;
+            cursorIdRef.current = signal.id;
+          }
           const payload = signal.payload as Record<string, unknown>;
           if (signal.type === 'class-ended') {
             setClassEnded(true);
