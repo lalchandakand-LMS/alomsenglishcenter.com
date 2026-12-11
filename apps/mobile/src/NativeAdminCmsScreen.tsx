@@ -267,7 +267,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploadingMedia(true);
       const filename = selected.fileName || 'aec-site-image';
-      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, filename, 'site');
+      const uploaded = await uploadNativeAdminMedia(token, adminPinToken, 'data:' + mime + ';base64,' + selected.base64, filename, 'site');
       setMediaLibrary((current) => [uploaded.asset, ...current.filter((asset) => asset.id !== uploaded.asset.id)].slice(0, 80));
       Alert.alert('ছবি আপলোড হয়েছে', 'ছবিটি Website-এর বিদ্যমান Media Library-তে যোগ হয়েছে। URL: ' + uploaded.url);
     } catch (error) {
