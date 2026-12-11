@@ -15,6 +15,7 @@ import { NativeAdminCmsScreen } from './NativeAdminCmsScreen';
 import { NativeAdminSliderBuilderScreen } from './NativeAdminSliderBuilderScreen';
 import { NativeAdminInventoryScreen } from './NativeAdminInventoryScreen';
 import { NativeAdminCertificatesScreen } from './NativeAdminCertificatesScreen';
+import { NativeAdminCoursesScreen } from './NativeAdminCoursesScreen';
 
 type Props = {
   token: string;
@@ -145,6 +146,7 @@ export function NativeAdminManagementScreen({ token, currentAdminUid, adminPinTo
       <NativeAdminCmsScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
       <NativeAdminSliderBuilderScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
       <NativeAdminInventoryScreen token={token} adminPinToken={adminPinToken} overview={overview} onError={onError} />
+      <NativeAdminCoursesScreen token={token} adminPinToken={adminPinToken} overview={overview} onRefresh={onRefresh} onError={onError} />
 
       <View style={card}>
         <Text style={title}>User Verification & Fraud Review</Text>
