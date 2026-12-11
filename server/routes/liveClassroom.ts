@@ -555,9 +555,19 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
       res.status(status).json({ error: access.error === 'not_assigned' ? 'This class has no assigned course batch.' : 'You are not allowed to join this classroom.' });
       return;
     }
-    if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'p2p') {
+    const classroomMode = String(access.liveClass.class_mode || '');
+    if (Number(access.liveClass.active ?? 0) !== 1 || !['p2p', 'livekit'].includes(classroomMode)) {
       res.status(409).json({ error: 'This classroom is not live yet.' });
       return;
+    }
+    if (classroomMode === 'livekit') {
+      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+        res.status(503).json({ error: 'AEC LiveKit service is not configured. Contact the administrator.' });
+        return;
+      }
     }
     const db = getDb();
     const uid = req.user!.uid;
@@ -632,7 +642,8 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
           'SELECT COUNT(*) AS total FROM live_classroom_members WHERE live_class_id = ? AND left_at IS NULL',
           [req.params.classId]
         );
-        if (Number(activeCount?.total || 0) >= 6) {
+        const participantLimit = classroomMode === 'livekit' ? 100 : 6;
+        if (Number(activeCount?.total || 0) >= participantLimit) {
           if (claimedLock) {
             await tx.run('DELETE FROM live_classroom_student_locks WHERE user_id = ? AND live_class_id = ?', [uid, req.params.classId]);
           }
@@ -664,20 +675,26 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
       return;
     }
     if (joinResult.full) {
-      res.status(409).json({ error: 'This cPanel peer-to-peer classroom supports up to 6 connected participants. Use the institution media server for larger classes.' });
+      res.status(409).json({
+        error: classroomMode === 'livekit'
+          ? 'This Live Class has reached its 100-participant room limit.'
+          : 'This cPanel peer-to-peer classroom supports up to 6 connected participants. Use the institution media server for larger classes.',
+      });
       return;
     }
-    const peers = await db.all<{ user_id: string; display_name: string; role: string }>(
-      'SELECT user_id, display_name, role FROM live_classroom_members WHERE live_class_id = ? AND user_id <> ? AND left_at IS NULL ORDER BY joined_at ASC',
-      [req.params.classId, uid]
-    );
+    const peers = classroomMode === 'p2p'
+      ? await db.all<{ user_id: string; display_name: string; role: string }>(
+        'SELECT user_id, display_name, role FROM live_classroom_members WHERE live_class_id = ? AND user_id <> ? AND left_at IS NULL ORDER BY joined_at ASC',
+        [req.params.classId, uid]
+      )
+      : [];
     res.json({
       classId: req.params.classId,
       self: { userId: uid, displayName: req.user!.displayName, role: req.user!.role },
       peers,
-      mode: 'p2p',
+      mode: classroomMode,
       signaling: 'https-polling',
-      iceServers: getClassroomIceServers(req.user!.uid),
+      iceServers: classroomMode === 'p2p' ? getClassroomIceServers(req.user!.uid) : [],
     });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to join classroom.' });

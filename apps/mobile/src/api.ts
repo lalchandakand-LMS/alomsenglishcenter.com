@@ -796,7 +796,7 @@ export async function startAecClassroom(token: string, classId: string) {
 export type ClassroomIceServer = { urls: string | string[]; username?: string; credential?: string };
 
 export async function joinAecClassroom(token: string, classId: string) {
-  return request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: ClassroomPeer[]; mode: 'p2p'; signaling: 'https-polling'; iceServers?: ClassroomIceServer[] }>(`/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }, token);
+  return request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: ClassroomPeer[]; mode: 'p2p' | 'livekit'; signaling: 'https-polling'; iceServers?: ClassroomIceServer[] }>(`/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }, token);
 }
 export async function sendAecClassroomSignal(token: string, classId: string, input: { type: string; toUserId?: string; payload?: unknown }) {
   return request<{ accepted: boolean; createdAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals`, { method: 'POST', body: JSON.stringify(input) }, token);
@@ -812,6 +812,14 @@ export async function endAecClassroom(token: string, classId: string) {
   return request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(`/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }, token);
 }
 
+export type LiveKitJoinCredentials = { url: string; roomName: string; token: string; expiresAt: string };
+export async function getAecLiveKitToken(token: string, classId: string) {
+  return request<LiveKitJoinCredentials>(
+    `/live-classroom/${encodeURIComponent(classId)}/livekit-token`,
+    { method: 'POST' },
+    token
+  );
+}
 export type LiveKitParticipant = {
   userId: string;
   displayName: string;
