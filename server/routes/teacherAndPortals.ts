@@ -819,6 +819,10 @@ portalsRouter.put(
           : 'Provide a valid class title and an assigned course batch.' });
         return;
       }
+      if (nextClassMode === 'livekit' && Number(current.seats_booked || 0) > 99) {
+        res.status(409).json({ error: 'This class already has more than 99 learner bookings and cannot be converted to a 100-participant SFU room.' });
+        return;
+      }
       const requestedSeats = nextClassMode === 'p2p' ? 6 : nextClassMode === 'livekit' ? 99 : Number(body.seatsTotal ?? current.seats_total ?? 30);
       const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, requestedSeats));
       await db.run(

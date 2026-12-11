@@ -87,6 +87,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
   const pollingRef = useRef(false);
   const micRef = useRef(false);
+  const classEndedRef = useRef(false);
 
   const disconnectRoom = useCallback(async () => {
     const room = roomRef.current;
@@ -100,7 +101,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   }, []);
 
   const refreshRoster = useCallback(async () => {
-    if (!isStaff || disposedRef.current || !joinedRef.current || classEnded) return;
+    if (!isStaff || disposedRef.current || !joinedRef.current || classEndedRef.current) return;
     try {
       const result = await apiClient.getLiveKitParticipants(liveClass.id);
       if (!disposedRef.current) {
@@ -110,10 +111,11 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
     } catch (err) {
       if (!disposedRef.current) setError(err instanceof Error ? err.message : 'অংশগ্রহণকারীর তালিকা পাওয়া যায়নি।');
     }
-  }, [classEnded, isStaff, liveClass.id]);
+  }, [isStaff, liveClass.id]);
 
   useEffect(() => {
     disposedRef.current = false;
+    classEndedRef.current = false;
     let signalTimer: ReturnType<typeof setInterval> | undefined;
     let rosterTimer: ReturnType<typeof setInterval> | undefined;
     let permissionTimer: ReturnType<typeof setInterval> | undefined;
@@ -173,13 +175,14 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
         setRoomCount(room.numParticipants);
         if (isStaff) void refreshRoster();
         signalTimer = setInterval(() => {
-          if (pollingRef.current || disposedRef.current || !joinedRef.current) return;
+          if (pollingRef.current || disposedRef.current || classEndedRef.current || !joinedRef.current) return;
           pollingRef.current = true;
           void apiClient.pollLiveClassroomSignals(liveClass.id, cursorRef.current)
             .then((result) => {
               for (const signal of result.signals) {
                 if (signal.createdAt > cursorRef.current) cursorRef.current = signal.createdAt;
                 if (signal.type === 'class-ended') {
+                  classEndedRef.current = true;
                   setClassEnded(true);
                   setError('শিক্ষক এই লাইভ ক্লাস শেষ করেছেন।');
                   void disconnectRoom();
@@ -203,7 +206,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
           const refreshPermission = async () => {
             try {
               const permission = await apiClient.getLiveKitSelfPermission(liveClass.id);
-              if (disposedRef.current) return;
+              if (disposedRef.current || classEndedRef.current) return;
               setStudentCanPublish(permission.connected && permission.canPublish);
               if (!permission.connected || !permission.canPublish) {
                 if (micRef.current) {
@@ -296,6 +299,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const endClass = async () => {
     try {
       await apiClient.endLiveClassroom(liveClass.id);
+      classEndedRef.current = true;
       setClassEnded(true);
       setError('আপনি লাইভ ক্লাস শেষ করেছেন।');
       await disconnectRoom();
