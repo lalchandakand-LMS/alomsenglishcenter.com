@@ -151,7 +151,7 @@ function TeacherTabContent({
     scheduledIso: new Date(Date.now() + 24 * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
     durationMinutes: 60,
     seatsTotal: 6,
-    classMode: 'p2p' as 'external' | 'p2p',
+    classMode: 'p2p' as 'external' | 'p2p' | 'livekit',
     courseId: courses[0]?.id || '',
     batchId: '',
     meetingLink: '',

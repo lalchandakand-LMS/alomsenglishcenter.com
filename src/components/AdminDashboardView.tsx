@@ -76,6 +76,7 @@ import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { WebLiveClassroom } from './WebLiveClassroom';
+import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import {
   PortalWorkspaceShell,
@@ -590,7 +591,7 @@ function AdminOperationsPanels({
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
-  const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p'>('p2p');
+  const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p' | 'livekit'>('p2p');
   const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
   const [liveBatchId, setLiveBatchId] = useState('');
   const [liveInstructorId, setLiveInstructorId] = useState('');
@@ -834,7 +835,9 @@ function AdminOperationsPanels({
   };
 
   if (activeLiveRoom) {
-    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={() => { setActiveLiveRoom(null); void onReload(); }} />;
+    const onClose = () => { setActiveLiveRoom(null); void onReload(); };
+    if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole={user?.role || 'admin'} canEnd onClose={onClose} />;
+    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={onClose} />;
   }
 
   if (tab === 'attendance') {
@@ -1166,10 +1169,10 @@ function AdminOperationsPanels({
               scheduledIso,
               scheduledAtLabel: scheduledIso ? new Date(scheduledIso).toLocaleString() : '',
               durationMinutes: Number(data.get('durationMinutes') || 60),
-              seatsTotal: Number(data.get('seatsTotal') || (liveClassMode === 'p2p' ? 6 : 30)),
+              seatsTotal: liveClassMode === 'p2p' ? 6 : liveClassMode === 'livekit' ? 99 : Number(data.get('seatsTotal') || 30),
               classMode: liveClassMode,
-              courseId: liveClassMode === 'p2p' ? liveCourseId : undefined,
-              batchId: liveClassMode === 'p2p' ? liveBatchId : undefined,
+              courseId: liveClassMode === 'p2p' || liveClassMode === 'livekit' ? liveCourseId : undefined,
+              batchId: liveClassMode === 'p2p' || liveClassMode === 'livekit' ? liveBatchId : undefined,
               meetingLink: liveClassMode === 'external' ? String(data.get('meetingLink') || '').trim() : undefined,
             };
             if (editingLiveClass) {
@@ -1204,11 +1207,12 @@ function AdminOperationsPanels({
             <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
           <label className="block text-xs font-semibold">Classroom type</label>
-          <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
-            <option value="p2p">AEC In-App Classroom (No external meeting app)</option>
+          <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p' | 'livekit')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="p2p">AEC Small Classroom · 6 participants</option>
+            <option value="livekit">AEC Large Classroom · 100 participants (teacher included)</option>
             <option value="external">External meeting link</option>
           </select>
-          {liveClassMode === 'p2p' ? (
+          {liveClassMode === 'p2p' || liveClassMode === 'livekit' ? (
             <>
               <label className="block text-xs font-semibold">Course</label>
               <select value={liveCourseId} onChange={(event) => { setLiveCourseId(event.target.value); setLiveBatchId(''); }} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
@@ -1247,24 +1251,24 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
-                {item.classMode === 'p2p' && (
+                {(item.classMode === 'p2p' || item.classMode === 'livekit') && (
                   <button type="button" onClick={async () => {
                     try {
-                      await apiClient.startLiveClassroom(item.id);
-                      setActiveLiveRoom(item);
+                      const started = await apiClient.startLiveClassroom(item.id, item.classMode === 'livekit' ? 'livekit' : 'p2p');
+                      setActiveLiveRoom({ ...item, active: true, classMode: started.mode });
                       await onReload();
                     } catch (error) {
                       onNotify(error instanceof Error ? error.message : 'Unable to start AEC classroom.');
                     }
                   }} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-extrabold hover:bg-orange-500">
-                    {item.active ? 'Enter AEC Classroom' : 'Start AEC Classroom'}
+                    {item.active ? (item.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (item.classMode === 'livekit' ? 'Start 100-person SFU' : 'Start AEC Classroom')}
                   </button>
                 )}
                 <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 {(
                   <button type="button" onClick={async () => {
                     try {
-                      if (item.classMode === 'p2p' && item.active) await apiClient.endLiveClassroom(item.id);
+                      if ((item.classMode === 'p2p' || item.classMode === 'livekit') && item.active) await apiClient.endLiveClassroom(item.id);
                       else await apiClient.toggleLiveClass(item.id);
                       onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
                       await onReload();
