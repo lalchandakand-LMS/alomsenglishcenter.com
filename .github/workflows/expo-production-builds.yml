@@ -1,6 +1,11 @@
 name: Expo Production Builds
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/expo-production-builds.yml
   workflow_dispatch:
     inputs:
       platform:
