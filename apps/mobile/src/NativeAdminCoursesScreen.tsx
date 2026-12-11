@@ -12,6 +12,9 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
   const [editingId, setEditingId] = useState('');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
+  const [outcomesText, setOutcomesText] = useState('');
+  const [requirementsText, setRequirementsText] = useState('');
+  const [audienceText, setAudienceText] = useState('');
   const set = <K extends keyof NativeAdminCourseDraft>(key: K, value: NativeAdminCourseDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const edit = (course: NativeAdminOverview['courses'][number]) => {
     setEditingId(course.id);
@@ -22,8 +25,8 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
     if (!Number.isFinite(Number(draft.priceBdt)) || Number(draft.priceBdt) < 0 || Number(draft.originalPriceBdt || 0) < 0) { onError('Course price সঠিকভাবে দিন।'); return; }
     setBusy(true);
     try {
-      await saveNativeAdminCourse(token, adminPinToken, { ...draft, title: draft.title.trim(), titleBn: draft.titleBn?.trim(), category: draft.category?.trim() || 'General', priceBdt: Number(draft.priceBdt || 0), originalPriceBdt: Number(draft.originalPriceBdt || 0) });
-      setDraft(emptyDraft()); setEditingId(''); await onRefresh();
+      await saveNativeAdminCourse(token, adminPinToken, { ...draft, title: draft.title.trim(), titleBn: draft.titleBn?.trim(), category: draft.category?.trim() || 'General', priceBdt: Number(draft.priceBdt || 0), originalPriceBdt: Number(draft.originalPriceBdt || 0), learningOutcomes: outcomesText.split('\\n').map((v) => v.trim()).filter(Boolean), requirements: requirementsText.split('\\n').map((v) => v.trim()).filter(Boolean), targetAudience: audienceText.split('\\n').map((v) => v.trim()).filter(Boolean) });
+      setDraft(emptyDraft()); setEditingId(''); setOutcomesText(''); setRequirementsText(''); setAudienceText(''); await onRefresh();
     } catch (error) { onError(error instanceof Error ? error.message : 'Course সংরক্ষণ করা যায়নি।'); }
     finally { setBusy(false); }
   };
@@ -32,7 +35,7 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
     { text: 'Confirm', style: course.trashed ? 'default' : 'destructive', onPress: () => { void (async () => {
       setBusy(true);
       try {
-        if (course.trashed) await saveNativeAdminCourse(token, adminPinToken, { id: course.id, title: course.title, subtitle: course.subtitle || '', category: course.category, level: course.level, priceBdt: course.priceBdt ?? course.price ?? 0, published: false, trashed: false });
+        if (course.trashed) await saveNativeAdminCourse(token, adminPinToken, { id: course.id, title: course.title, titleBn: course.titleBn || '', subtitle: course.subtitle || '', subtitleBn: course.subtitleBn || '', description: course.description || '', learningOutcomes: course.learningOutcomes || [], requirements: course.requirements || [], targetAudience: course.targetAudience || [], seoTitle: course.seoTitle || '', seoDescription: course.seoDescription || '', category: course.category || 'IELTS', level: course.level || 'Intermediate', instructorName: course.instructorName || '', priceBdt: course.priceBdt ?? course.price ?? 0, originalPriceBdt: course.originalPriceBdt || 0, durationLabel: course.durationLabel || '12 Weeks', thumbnailUrl: course.thumbnailUrl || course.imageUrl || '', published: false, trashed: false });
         else await archiveNativeAdminCourse(token, adminPinToken, course.id);
         await onRefresh();
       } catch (error) { onError(error instanceof Error ? error.message : 'Course status পরিবর্তন করা যায়নি।'); }
@@ -50,13 +53,17 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
       <TextInput value={draft.level || ''} onChangeText={(v) => set('level', v)} placeholder="Level" placeholderTextColor="#64748b" style={field} />
       <TextInput value={String(draft.priceBdt ?? 0)} onChangeText={(v) => set('priceBdt', Number(v) || 0)} keyboardType="decimal-pad" placeholder="Price (BDT)" placeholderTextColor="#64748b" style={field} />
       <TextInput value={String(draft.originalPriceBdt ?? 0)} onChangeText={(v) => set('originalPriceBdt', Number(v) || 0)} keyboardType="decimal-pad" placeholder="Original price (BDT)" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={draft.instructorName || ''} onChangeText={(v) => set('instructorName', v)} placeholder="Instructor name" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.durationLabel || ''} onChangeText={(v) => set('durationLabel', v)} placeholder="Duration" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.thumbnailUrl || ''} onChangeText={(v) => set('thumbnailUrl', v)} autoCapitalize="none" placeholder="Thumbnail URL (Media Library URL)" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.description || ''} onChangeText={(v) => set('description', v)} multiline placeholder="Course description" placeholderTextColor="#64748b" style={[field, { minHeight: 70, textAlignVertical: 'top' }]} />
+      <TextInput value={outcomesText} onChangeText={setOutcomesText} multiline placeholder="Learning outcomes (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+      <TextInput value={requirementsText} onChangeText={setRequirementsText} multiline placeholder="Requirements (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
+      <TextInput value={audienceText} onChangeText={setAudienceText} multiline placeholder="Target audience (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
       <View style={{ flexDirection: 'row', gap: 7 }}>
         <Pressable onPress={() => set('published', !draft.published)} style={{ flex: 1, padding: 9, borderRadius: 8, backgroundColor: draft.published ? '#dcfce7' : '#fff1e5' }}><Text style={{ color: '#1f2937', textAlign: 'center', fontSize: 10, fontWeight: '900' }}>{draft.published ? 'Published' : 'Draft'} · Toggle</Text></Pressable>
         <Pressable disabled={busy} onPress={() => void save()} style={{ flex: 1, padding: 9, borderRadius: 8, backgroundColor: '#e66d0b', opacity: busy ? 0.5 : 1 }}><Text style={{ color: '#1f2937', textAlign: 'center', fontSize: 10, fontWeight: '900' }}>{busy ? 'Saving…' : editingId ? 'Update Course' : 'Create Course'}</Text></Pressable>
-        {editingId ? <Pressable onPress={() => { setDraft(emptyDraft()); setEditingId(''); }} style={{ padding: 9, borderRadius: 8, backgroundColor: '#e2e8f0' }}><Text style={{ color: '#1f2937', fontSize: 10 }}>Cancel</Text></Pressable> : null}
+        {editingId ? <Pressable onPress={() => { setDraft(emptyDraft()); setEditingId(''); setOutcomesText(''); setRequirementsText(''); setAudienceText(''); }} style={{ padding: 9, borderRadius: 8, backgroundColor: '#e2e8f0' }}><Text style={{ color: '#1f2937', fontSize: 10 }}>Cancel</Text></Pressable> : null}
       </View>
     </View>
     <View style={card}>
