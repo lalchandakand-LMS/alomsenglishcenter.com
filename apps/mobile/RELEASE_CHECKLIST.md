@@ -2,7 +2,7 @@
 
 This checklist is the release gate for the Android-first app. Passing GitHub CI and exporting the JavaScript bundle does not mean a native APK/AAB has been installed or tested on a physical phone.
 
-## Implemented in the current PR
+## Implemented native capabilities in the merged foundation
 
 - Student sign-in, registration, email verification, session restore and sign-out.
 - Native P2P and LiveKit classrooms disable local microphone/camera publishing whenever the app is backgrounded or the device is locked, and restore only the tracks the user had enabled when returning to the foreground. Physical-device lifecycle QA remains required.
@@ -86,11 +86,11 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Confirm application ID com.alomsenglishcenter.student, versioning, icon, splash screen, privacy policy, data safety declarations, permission disclosures and Play Store screenshots.
 - Review the final AAB and test the Play internal testing track before production rollout.
 
-## Current release status
+## Current Android app release status
 
-- LMS CI and Android workspace CI must both pass on the exact final PR head.
+- LMS CI and Android workspace CI must both pass on the exact final source commit used for the release build.
 - Android JavaScript bundle export is a CI check only; it is not a signed APK/AAB and does not replace device QA.
-- PR #206 must not be marked production-ready or deployed until the outstanding gates above are completed.
+- The native app foundation is merged into the website repository, but the Android app itself is **not production-ready or published** until every outstanding gate above is completed.
 
 
 ## Authentication provider release gate
