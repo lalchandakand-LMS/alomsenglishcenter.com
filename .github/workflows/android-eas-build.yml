@@ -22,7 +22,8 @@ jobs:
   build:
     name: Validate and start Android cloud build
     runs-on: ubuntu-latest
-    environment: production
+    # Keep Android build credentials isolated from production cPanel deployment secrets.
+    environment: android-build
     timeout-minutes: 30
     defaults:
       run:
