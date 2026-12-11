@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { API_BASE_URL, NativeAdminOverview, saveNativeAdminCarousel, uploadNativeAdminMedia } from './api';
+import { API_BASE_URL, NativeAdminOverview, saveNativeAdminCarousel, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
 type HeroSlideElement = { id: string; type: 'heading' | 'text' | 'image' | 'button' | 'shape'; textBn?: string; textEn?: string; imageUrl?: string; linkUrl?: string; x: number; y: number; width: number; height: number; fontSize: number; color: string; backgroundColor: string; visible: boolean; locked: boolean };
 type HeroSlide = {
@@ -11,10 +11,10 @@ type HeroSlide = {
   active: boolean; order: number; elements?: HeroSlideElement[]; overlayOpacity?: number; contentPosition?: 'bottom-left' | 'center' | 'bottom-right'; imagePosition?: 'top' | 'center' | 'bottom'; titleScale?: 'small' | 'medium' | 'large'; titleColor?: string; subtitleColor?: string; badgeBgColor?: string; ctaBgColor?: string; ctaTextColor?: string; [key: string]: unknown;
 };
 type CarouselConfig = { autoplay: boolean; intervalMs: number; animationType: 'fade' | 'slide'; imageFit: 'contain' | 'cover'; showArrows: boolean; showDots: boolean; transitionDurationMs?: number; sidePreviewsEnabled?: boolean; referenceLayoutVersion?: number; [key: string]: unknown };
-type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onError: (message: string) => void };
+type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 const input = { backgroundColor: '#071426', color: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#304861', paddingHorizontal: 9, paddingVertical: 8, fontSize: 11 } as const;
 
-export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview, onError }: Props) {
+export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
   const settings = overview.settings as { heroSliders?: HeroSlide[]; carouselSettings?: CarouselConfig };
   const [slides, setSlides] = useState<HeroSlide[]>(settings.heroSliders || []);
   const [config, setConfig] = useState<CarouselConfig>(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
@@ -40,8 +40,12 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
       if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploadingImage(true);
       const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + selected.base64, selected.fileName || 'aec-slider-image', 'hero-sliders');
+      const currentMedia = ((overview.settings as { mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }> }).mediaLibrary || []);
+      const nextMedia = [uploaded.asset, ...currentMedia.filter((asset) => asset.id !== uploaded.asset.id)].slice(0, 80);
+      await saveNativeAdminSettings(token, adminPinToken, { mediaLibrary: nextMedia });
       apply(uploaded.url);
-      Alert.alert('ছবি আপলোড হয়েছে', 'ছবিটি বিদ্যমান Website Media Library-তে যুক্ত হয়েছে এবং Slider field-এ বসানো হয়েছে।');
+      await onRefresh();
+      Alert.alert('ছবি আপলোড হয়েছে', 'ছবিটি Website Media Library-তে সংরক্ষণ হয়েছে এবং Slider field-এ বসানো হয়েছে।');
     } catch (error) { onError(error instanceof Error ? error.message : 'Slider image আপলোড করা যায়নি।'); }
     finally { setUploadingImage(false); }
   };
