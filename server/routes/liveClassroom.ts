@@ -677,7 +677,7 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
         'SELECT uid, left_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
         [req.params.classId, uid]
       );
-      if (!existing) {
+      if (!existing || existing.left_at !== null) {
         // Reclaim seats from disconnected participants before enforcing the room limit.
         await tx.run(
           'UPDATE live_classroom_members SET left_at = ? WHERE live_class_id = ? AND left_at IS NULL AND last_seen_at < ?',

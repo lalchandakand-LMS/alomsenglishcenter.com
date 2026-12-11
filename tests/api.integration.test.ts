@@ -3135,6 +3135,26 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(liveKitLeave.status, 200);
       assert.equal(liveKitLeave.data.left, true);
 
+      // Rejoining an existing membership must not bypass the 100-seat SFU cap.
+      const sfuCapacityTestUsers = Array.from({ length: 100 }, (_, index) => `sfu-cap-test-${actualClassId}-${index}`);
+      const capacityTestNow = new Date().toISOString();
+      try {
+        for (const [index, userId] of sfuCapacityTestUsers.entries()) {
+          await db.run(
+            'INSERT INTO live_classroom_members (uid, live_class_id, user_id, display_name, role, joined_at, last_seen_at, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+            [`lcm-sfu-cap-${actualClassId}-${index}`, actualClassId, userId, 'SFU Capacity Test', 'student', capacityTestNow, capacityTestNow]
+          );
+        }
+        const blockedSfuRejoin = await apiJson<{ error: string }>(
+          '/api/live-classroom/' + actualClassId + '/join',
+          { method: 'POST', token: studentToken }
+        );
+        assert.equal(blockedSfuRejoin.status, 409);
+        assert.match(blockedSfuRejoin.data.error, /100-participant/i);
+      } finally {
+        await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ? AND user_id LIKE ?', [actualClassId, `sfu-cap-test-${actualClassId}-%`]);
+      }
+
       // Verify staff-only speaking permission changes and both grant/revoke calls.
       // Use the fresh login token from this test; it carries the current sessionVersion.
       // Perform this HTTP request before mocking fetch, because fetch also carries the test API request.
