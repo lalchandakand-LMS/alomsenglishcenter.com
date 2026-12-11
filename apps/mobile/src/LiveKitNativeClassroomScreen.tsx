@@ -65,6 +65,8 @@ export function LiveKitNativeClassroomScreen({
 }: Props) {
   const [credentials, setCredentials] = useState<{ url: string; token: string } | null>(null);
   const [joining, setJoining] = useState(true);
+  const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'reconnecting'>('connecting');
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
   const [classEnded, setClassEnded] = useState(false);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
@@ -80,6 +82,8 @@ export function LiveKitNativeClassroomScreen({
   const cursorRef = useRef(new Date(Date.now() - 60_000).toISOString());
   const pollingRef = useRef(false);
   const disposedRef = useRef(false);
+  const mediaConnectedRef = useRef(false);
+  const retryingRef = useRef(false);
   const isStaff = userRole === 'teacher' || userRole === 'admin';
 
   // Keep the user's preferred mic/camera toggles, but never publish while the app is backgrounded or locked.
@@ -93,6 +97,10 @@ export function LiveKitNativeClassroomScreen({
   useEffect(() => {
     if (classEnded) return;
     disposedRef.current = false;
+    mediaConnectedRef.current = false;
+    pollingRef.current = false;
+    setConnectionStatus('connecting');
+    setError('');
     let signalTimer: ReturnType<typeof setInterval> | undefined;
     let rosterTimer: ReturnType<typeof setInterval> | undefined;
     let permissionTimer: ReturnType<typeof setInterval> | undefined;
@@ -138,7 +146,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const pollSignals = async () => {
-      if (pollingRef.current || disposedRef.current || !joinedRef.current || classEnded) return;
+      if (pollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       pollingRef.current = true;
       try {
         const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current);
@@ -168,7 +176,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const refreshRoster = async () => {
-      if (!isStaff || disposedRef.current || !joinedRef.current || classEnded) return;
+      if (!isStaff || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       try {
         const result = await getAecLiveKitParticipants(token, liveClass.id);
         if (!disposedRef.current) setParticipants(result.participants);
@@ -178,7 +186,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const refreshStudentPermission = async () => {
-      if (isStaff || disposedRef.current || !joinedRef.current || classEnded) return;
+      if (isStaff || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       try {
         const result = await getAecLiveKitSelfPermission(token, liveClass.id);
         if (!disposedRef.current) setStudentCanPublish(result.connected && result.canPublish);
@@ -273,7 +281,7 @@ export function LiveKitNativeClassroomScreen({
         <View style={styles.headerCopy}>
           <Text style={styles.brand}>AEC LIVE CLASSROOM · SFU</Text>
           <Text numberOfLines={1} style={styles.title}>{liveClass.title}</Text>
-          <Text style={styles.status}>{classEnded ? 'ক্লাস শেষ' : 'LiveKit সংযোগ সক্রিয় · প্রকৃত capacity যাচাই বাকি'}</Text>
+          <Text style={styles.status}>{classEnded ? 'ক্লাস শেষ' : connectionStatus === 'connecting' ? 'LiveKit সংযোগ হচ্ছে…' : connectionStatus === 'reconnecting' ? 'ইন্টারনেট সংযোগ ফিরে পাওয়ার চেষ্টা চলছে…' : connectionStatus === 'disconnected' ? 'সংযোগ বিচ্ছিন্ন · পুনরায় সংযোগ প্রয়োজন' : 'LiveKit সংযুক্ত · প্রকৃত capacity যাচাই বাকি'}</Text>
         </View>
         <View style={styles.headerActions}>
           {canEnd && !classEnded && <Pressable onPress={() => void endRoom()} style={[styles.action, { backgroundColor: '#b91c1c' }]}><Text style={styles.actionText}>ক্লাস শেষ</Text></Pressable>}
@@ -281,10 +289,52 @@ export function LiveKitNativeClassroomScreen({
         </View>
       </View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      {connectionStatus === 'disconnected' && !classEnded && <Pressable disabled={retrying} onPress={async () => {
+        if (retryingRef.current) return;
+        retryingRef.current = true;
+        setRetrying(true);
+        setConnectionStatus('reconnecting');
+        setError('নতুন LiveKit সংযোগ তৈরি করা হচ্ছে…');
+        mediaConnectedRef.current = false;
+        setCredentials(null);
+        try {
+          const access = await getAecLiveKitToken(token, liveClass.id);
+          if (disposedRef.current || classEnded) return;
+          setCredentials({ url: access.url, token: access.token });
+          setError('');
+        } catch (retryError) {
+          retryingRef.current = false;
+          setRetrying(false);
+          setConnectionStatus('disconnected');
+          setError(retryError instanceof Error ? retryError.message : 'পুনরায় সংযোগ করা যায়নি। আবার চেষ্টা করুন।');
+        }
+      }} style={[styles.action, retrying && { opacity: 0.6 }]}><Text style={styles.actionText}>{retrying ? 'সংযোগ হচ্ছে…' : 'পুনরায় সংযোগ করুন'}</Text></Pressable>}
       <LiveKitRoom
+        key={credentials.token}
         serverUrl={credentials.url}
         token={credentials.token}
         connect={!classEnded}
+        onConnected={() => {
+          retryingRef.current = false;
+          setRetrying(false);
+          mediaConnectedRef.current = true;
+          setConnectionStatus('connected');
+          setError('');
+        }}
+        onDisconnected={() => {
+          mediaConnectedRef.current = false;
+          if (!classEnded && !retryingRef.current) {
+            setConnectionStatus('disconnected');
+            setError('Live Class-এর সংযোগ বিচ্ছিন্ন হয়েছে। ইন্টারনেট পরীক্ষা করে আবার সংযোগ করুন।');
+          }
+        }}
+        onError={(connectionError) => {
+          mediaConnectedRef.current = false;
+          if (!classEnded && !retryingRef.current) {
+            setConnectionStatus('disconnected');
+            setError(connectionError.message || 'Live Class সংযোগে সমস্যা হয়েছে।');
+          }
+        }}
         audio={audioEnabled && appIsActive && !classEnded}
         video={videoEnabled && appIsActive && !classEnded}
         options={{ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true }}
