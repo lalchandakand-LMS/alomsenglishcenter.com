@@ -128,3 +128,13 @@ The backend now has additional guarded building blocks on the feature branch:
 - The SFU start path updates the LMS booking capacity to 99 learner seats, preserving the teacher as the 100th room participant. The server still independently enforces the exact 100-participant LiveKit room cap.
 - An already-active P2P class is not silently converted to SFU from the join button; end/deactivate and relaunch using the large-class option to avoid splitting an existing room across two media transports.
 - The Android staff classroom routes into the LiveKit screen when the class is started in SFU mode. Production enablement still depends on the AEC LiveKit VPS and real-device/load-test gates.
+
+
+## Implementation progress (11 Dec 2026 — website LiveKit client integration)
+
+- Added the pinned `livekit-client@2.25.0` browser SDK to the website production dependencies and lockfile.
+- Added a dedicated Web LiveKit classroom. The website first joins the LMS membership/attendance lease, fetches the authenticated five-minute room token, then connects directly to the configured AEC SFU. The API key/secret never reach the browser.
+- The website room uses adaptive stream and dynacast, teacher microphone/camera controls, student listen-only mode with server-verified microphone permission, participant roster, staff speaking-permission grant/revoke, class chat, class-ended polling, and explicit leave/end handling.
+- Teacher Studio can schedule internal LiveKit classes without external meeting URLs, assigns them to an active course batch, and reserves 99 learner booking seats for 100 total participants including the teacher. Admin-assigned teachers remain validated by the server.
+- Student Live Classes now offers an AEC join action for an active LiveKit class after a seat is reserved; the LMS enrollment and batch access check remains authoritative at join time.
+- P2P remains a separate legacy six-person option. The new Web LiveKit path is not production-ready until the npm lockfile passes clean install/CI, the configured SFU is reachable, and browser/device tests pass against the real deployment.

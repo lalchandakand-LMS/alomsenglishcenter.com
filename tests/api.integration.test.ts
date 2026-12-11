@@ -2978,6 +2978,42 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
     assert.equal(created.data.liveClass.active, false);
     assert.equal(created.data.liveClass.seatsTotal, 6, 'native P2P classroom capacity must match its six-person limit');
 
+    const scheduledSfuClass = await apiJson<{ liveClass: { id: string; classMode: string; seatsTotal: number; courseId: string; batchId: string } }>(
+      '/api/teacher/live-classes',
+      {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title: 'AEC LiveKit SFU Scheduled Class Test',
+          classMode: 'livekit',
+          instructorId: course.instructor_id,
+          courseId: course.id,
+          batchId,
+          seatsTotal: 99,
+          scheduledAtLabel: 'Future SFU test',
+          scheduledIso: '2030-01-01T12:00:00.000Z',
+          durationMinutes: 60,
+        },
+      }
+    );
+    assert.equal(scheduledSfuClass.status, 201, 'internal LiveKit classes must be schedulable without an external meeting URL');
+    assert.equal(scheduledSfuClass.data.liveClass.classMode, 'livekit');
+    assert.equal(scheduledSfuClass.data.liveClass.seatsTotal, 99, '100 total SFU participants reserves 99 learner seats plus the teacher');
+    assert.equal(scheduledSfuClass.data.liveClass.courseId, course.id);
+    assert.equal(scheduledSfuClass.data.liveClass.batchId, batchId);
+    const updatedSfuClass = await apiJson<{ liveClass: { classMode: string; seatsTotal: number } }>(
+      '/api/teacher/live-classes/' + scheduledSfuClass.data.liveClass.id,
+      { method: 'PUT', token: adminToken, body: { title: 'AEC LiveKit SFU Scheduled Class Test — Updated', seatsTotal: 150 } }
+    );
+    assert.equal(updatedSfuClass.status, 200);
+    assert.equal(updatedSfuClass.data.liveClass.classMode, 'livekit');
+    assert.equal(updatedSfuClass.data.liveClass.seatsTotal, 99, 'editing a LiveKit class must preserve its 99 learner booking seats');
+    const deleteSfuClass = await apiJson('/api/teacher/live-classes/' + scheduledSfuClass.data.liveClass.id, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(deleteSfuClass.status, 200);
+
     // Native P2P classrooms have no external meeting URL; title edits must still work.
     const renamedP2pClass = await apiJson<{ liveClass: { title: string } }>(
       '/api/teacher/live-classes/' + created.data.liveClass.id,
