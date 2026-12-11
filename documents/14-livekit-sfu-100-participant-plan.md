@@ -76,3 +76,15 @@ The LMS backend now has the first server-side LiveKit credential endpoint:
 - The JWT signature, identity, room grant, expiry and missing-configuration response have API integration assertions. The private settings are documented in `.env.example`.
 
 This is only the server credential foundation. Existing Admin/Teacher class creation and start flows still select P2P; neither web nor Android clients have been migrated to LiveKit yet. Do not set classes to `livekit` or advertise the SFU until the room-mode controls, client SDK integration, VPS deployment, health checks and end-to-end/load tests are complete.
+
+
+## Implementation progress (11 Dec 2026)
+
+The backend now has additional guarded building blocks on the feature branch:
+
+- Teacher/Admin can explicitly start a class in `p2p` or `livekit` mode. P2P remains the default for backward compatibility. A LiveKit start request fails closed with HTTP 503 unless the private WSS endpoint, API key and sufficiently long API secret are configured.
+- Student LiveKit join tokens are listen-only by default (`canPublish: false`). A student cannot grant their own microphone permission.
+- A new staff-only speaking-permission endpoint verifies the actor's current active database role, checks assigned-teacher/Admin access, confirms the target is an active student enrolled in the same course and batch, and uses a short-lived room-scoped server token to call LiveKit RoomService to grant or revoke publishing.
+- Integration tests now cover the LiveKit start configuration gate, student listen-only token claims, student self-grant denial, staff grant/revoke requests and server-side RoomService authorization.
+
+**Remaining release blockers:** the website and Android classroom screens still use the legacy P2P media implementation; neither client has yet been migrated to the LiveKit SDK. The mobile staff UI does not yet expose the SFU mode or participant speaking controls. The 100-person VPS, DNS/TLS, firewall, private credentials, health monitoring, physical-device testing and 100-participant load test are not provisioned or verified. The current P2P capacity remains six participants. Do not enable or advertise 100-person rooms until all blockers and acceptance criteria above pass.
