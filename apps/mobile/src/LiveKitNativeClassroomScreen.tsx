@@ -84,7 +84,38 @@ export function LiveKitNativeClassroomScreen({
   const disposedRef = useRef(false);
   const mediaConnectedRef = useRef(false);
   const retryingRef = useRef(false);
+  const retryAttemptRef = useRef(0);
   const isStaff = userRole === 'teacher' || userRole === 'admin';
+
+  const retryConnection = useCallback(async () => {
+    if (retryingRef.current || disposedRef.current || classEnded || !joinedRef.current) return;
+    retryingRef.current = true;
+    retryAttemptRef.current += 1;
+    setRetrying(true);
+    setConnectionStatus('reconnecting');
+    setError('নতুন LiveKit সংযোগ তৈরি করা হচ্ছে…');
+    mediaConnectedRef.current = false;
+    try {
+      const access = await getAecLiveKitToken(token, liveClass.id);
+      if (disposedRef.current || classEnded) return;
+      setCredentials({ url: access.url, token: access.token });
+      setError('');
+    } catch (retryError) {
+      retryingRef.current = false;
+      setRetrying(false);
+      setConnectionStatus('disconnected');
+      setError(retryError instanceof Error ? retryError.message : 'পুনরায় সংযোগ করা যায়নি। আবার চেষ্টা করা হবে।');
+    }
+  }, [token, liveClass.id, classEnded]);
+
+  // Retry automatically after a dropped connection. Pausing while backgrounded
+  // avoids repeated token requests when the app is not visible.
+  useEffect(() => {
+    if (!appIsActive || classEnded || connectionStatus !== 'disconnected' || !joinedRef.current) return;
+    const backoffMs = [2000, 5000, 10000, 20000, 30000][Math.min(retryAttemptRef.current, 4)];
+    const timer = setTimeout(() => { void retryConnection(); }, backoffMs);
+    return () => clearTimeout(timer);
+  }, [appIsActive, classEnded, connectionStatus, retryConnection]);
 
   // Keep the user's preferred mic/camera toggles, but never publish while the app is backgrounded or locked.
   useEffect(() => {
@@ -289,25 +320,7 @@ export function LiveKitNativeClassroomScreen({
         </View>
       </View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {connectionStatus === 'disconnected' && !classEnded && <Pressable disabled={retrying} onPress={async () => {
-        if (retryingRef.current) return;
-        retryingRef.current = true;
-        setRetrying(true);
-        setConnectionStatus('reconnecting');
-        setError('নতুন LiveKit সংযোগ তৈরি করা হচ্ছে…');
-        mediaConnectedRef.current = false;
-        try {
-          const access = await getAecLiveKitToken(token, liveClass.id);
-          if (disposedRef.current || classEnded) return;
-          setCredentials({ url: access.url, token: access.token });
-          setError('');
-        } catch (retryError) {
-          retryingRef.current = false;
-          setRetrying(false);
-          setConnectionStatus('disconnected');
-          setError(retryError instanceof Error ? retryError.message : 'পুনরায় সংযোগ করা যায়নি। আবার চেষ্টা করুন।');
-        }
-      }} style={[styles.action, retrying && { opacity: 0.6 }]}><Text style={styles.actionText}>{retrying ? 'সংযোগ হচ্ছে…' : 'পুনরায় সংযোগ করুন'}</Text></Pressable>}
+      {connectionStatus === 'disconnected' && !classEnded && <Pressable disabled={retrying} onPress={() => void retryConnection()} style={[styles.action, retrying && { opacity: 0.6 }]}><Text style={styles.actionText}>{retrying ? 'সংযোগ হচ্ছে…' : 'এখনই পুনরায় সংযোগ করুন'}</Text></Pressable>}
       <LiveKitRoom
         key={credentials.token}
         serverUrl={credentials.url}
@@ -317,6 +330,7 @@ export function LiveKitNativeClassroomScreen({
           retryingRef.current = false;
           setRetrying(false);
           mediaConnectedRef.current = true;
+          retryAttemptRef.current = 0;
           setConnectionStatus('connected');
           setError('');
         }}
