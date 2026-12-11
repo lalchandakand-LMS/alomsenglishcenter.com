@@ -50,8 +50,8 @@ jobs:
 
       - name: Validate Expo app configuration
         run: |
-          npx expo config --type public > "$RUNNER_TEMP/aec-expo-config.json"
-          node -e "const c=require(process.env.RUNNER_TEMP + '/aec-expo-config.json'); if(c.android?.package !== 'com.alomsenglishcenter.student') throw new Error('Unexpected Android application ID'); if(!c.extra?.eas?.projectId) throw new Error('Missing EAS project ID'); console.log('Expo Android identity and EAS project are configured.');"
+          npx expo config --type public --json > "$RUNNER_TEMP/aec-expo-config.json"
+          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/aec-expo-config.json', 'utf8')); if(c.android?.package !== 'com.alomsenglishcenter.student') throw new Error('Unexpected Android application ID'); if(!c.extra?.eas?.projectId) throw new Error('Missing EAS project ID'); console.log('Expo Android identity and EAS project are configured.');"
 
       - name: Start signed Android cloud build
         env:
