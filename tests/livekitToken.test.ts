@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLiveKitAccessToken } from '../server/routes/liveClassroom.js';
+import { createLiveKitAccessToken, createLiveKitRoomAdminToken } from '../server/routes/liveClassroom.js';
 
 function decodePayload(token: string) {
   const payload = token.split('.')[1];
@@ -39,4 +39,18 @@ test('LiveKit teacher and Admin tokens can publish the teacher stream', () => {
     const { token } = createLiveKitAccessToken({ ...tokenInput, role });
     assert.equal(decodePayload(token).video.canPublish, true, role);
   }
+});
+
+test('LiveKit RoomService token is room-scoped and has room-admin permission', () => {
+  const token = createLiveKitRoomAdminToken({
+    apiKey: tokenInput.apiKey,
+    apiSecret: tokenInput.apiSecret,
+    roomName: tokenInput.roomName,
+    nowSeconds: tokenInput.nowSeconds,
+  });
+  const payload = decodePayload(token);
+  assert.equal(payload.sub, 'aec-live-classroom-service');
+  assert.equal(payload.video.room, tokenInput.roomName);
+  assert.equal((payload.video as unknown as { roomAdmin?: boolean }).roomAdmin, true);
+  assert.equal(payload.exp, tokenInput.nowSeconds + 60);
 });
