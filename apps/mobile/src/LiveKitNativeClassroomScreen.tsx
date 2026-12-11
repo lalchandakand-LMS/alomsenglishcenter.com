@@ -273,7 +273,7 @@ export function LiveKitNativeClassroomScreen({
         <View style={styles.headerCopy}>
           <Text style={styles.brand}>AEC LIVE CLASSROOM · SFU</Text>
           <Text numberOfLines={1} style={styles.title}>{liveClass.title}</Text>
-          <Text style={styles.status}>{classEnded ? 'ক্লাস শেষ' : 'LiveKit সংযোগ সক্রিয়'}</Text>
+          <Text style={styles.status}>{classEnded ? 'ক্লাস শেষ' : 'LiveKit সংযোগ সক্রিয় · প্রকৃত capacity যাচাই বাকি'}</Text>
         </View>
         <View style={styles.headerActions}>
           {canEnd && !classEnded && <Pressable onPress={() => void endRoom()} style={[styles.action, { backgroundColor: '#b91c1c' }]}><Text style={styles.actionText}>ক্লাস শেষ</Text></Pressable>}
@@ -307,7 +307,7 @@ export function LiveKitNativeClassroomScreen({
       </View>
       {isStaff && (
         <View style={styles.rosterPanel}>
-          <Text style={styles.sectionTitle}>অংশগ্রহণকারী · {participants.length}/100</Text>
+          <Text style={styles.sectionTitle}>অংশগ্রহণকারী · {participants.length}</Text>
           <ScrollView style={styles.rosterList}>
             {participants.map((participant) => (
               <View key={participant.userId} style={styles.rosterRow}>
