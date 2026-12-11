@@ -398,7 +398,7 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
         state: room ? (maxParticipants === 100 ? 'connected' : 'capacity_mismatch') : 'room_not_found',
         connectedParticipants, maxParticipants, capacityVerified: Boolean(room && maxParticipants === 100),
         learnerSeatsBooked: Number(item.seats_booked || 0), learnerSeatsTotal: Number(item.seats_total || 99),
-        scheduledAt: item.scheduled_at,
+        scheduledAt: item.scheduled_iso,
       };
     });
     const connectedParticipants = snapshots.reduce((sum, item) => sum + item.connectedParticipants, 0);
