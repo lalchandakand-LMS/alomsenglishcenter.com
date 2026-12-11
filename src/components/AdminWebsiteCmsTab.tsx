@@ -328,6 +328,8 @@ export function AdminWebsiteCmsTab({
   if (mode === 'colors') {
     const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
       { key: 'primaryAccent', label: 'Primary Brand Accent' },
+      { key: 'adminDashboardPrimaryColor', label: 'Admin Dashboard Primary (Orange)' },
+      { key: 'adminDashboardAccentColor', label: 'Admin Dashboard Neon Accent' },
       { key: 'bannerFrom', label: 'Top Banner Start' },
       { key: 'bannerVia', label: 'Top Banner Mid' },
       { key: 'heroGlowColor', label: 'Hero Starlight Glow' },
@@ -458,6 +460,33 @@ export function AdminWebsiteCmsTab({
                 </div>
               );
             })}
+          </div>
+
+          <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-dashboard-reference-settings">
+            <div>
+              <p className="text-xs font-extrabold">Admin Dashboard · Reference Graphics</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Use the supplied AEC dashboard artwork as the visual reference. Upload or select the building/background image; the default dashboard layout and navy/orange/neon palette remain intact.</p>
+            </div>
+            <ImagePickerField
+              label="Admin Dashboard Background / AEC Building Image"
+              value={theme.adminDashboardBackgroundImage || ''}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardBackgroundImage: url } }))}
+              isDark={isDark}
+              folder="admin-dashboard"
+              placeholder="Upload the AEC building/dashboard background image"
+            />
+            <label className="block space-y-2">
+              <span className="flex items-center justify-between gap-3 text-xs font-semibold"><span>Background overlay darkness</span><span className="font-mono text-orange-300">{Math.round((theme.adminDashboardOverlayOpacity ?? 0.72) * 100)}%</span></span>
+              <input type="range" min="35" max="92" step="1" value={Math.round((theme.adminDashboardOverlayOpacity ?? 0.72) * 100)}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardOverlayOpacity: Number(e.target.value) / 100 } }))}
+                className="w-full accent-orange-500" />
+            </label>
+            <label className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${panelCls}`}>
+              <span className="font-semibold text-xs">Dashboard animations and glow effects</span>
+              <input type="checkbox" checked={theme.adminDashboardAnimationsEnabled !== false}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardAnimationsEnabled: e.target.checked } }))}
+                className="w-4 h-4 accent-orange-500" />
+            </label>
           </div>
 
           <div className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`} data-testid="admin-homepage-star-count">
