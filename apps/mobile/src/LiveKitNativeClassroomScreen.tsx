@@ -19,6 +19,7 @@ import {
   useTracks,
 } from '@livekit/react-native';
 import { Track } from 'livekit-client';
+import { getLiveKitReconnectDelay } from './liveKitReconnect';
 import {
   AppLiveClass,
   ClassroomSignal,
@@ -112,7 +113,7 @@ export function LiveKitNativeClassroomScreen({
   // avoids repeated token requests when the app is not visible.
   useEffect(() => {
     if (!appIsActive || classEnded || connectionStatus !== 'disconnected' || !joinedRef.current) return;
-    const backoffMs = [2000, 5000, 10000, 20000, 30000][Math.min(retryAttemptRef.current, 4)];
+    const backoffMs = getLiveKitReconnectDelay(retryAttemptRef.current);
     const timer = setTimeout(() => { void retryConnection(); }, backoffMs);
     return () => clearTimeout(timer);
   }, [appIsActive, classEnded, connectionStatus, retryConnection]);
