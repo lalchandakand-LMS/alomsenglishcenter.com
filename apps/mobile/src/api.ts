@@ -816,6 +816,33 @@ export async function endAecClassroom(token: string, classId: string) {
   return request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(`/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }, token);
 }
 
+export type AecLiveKitAdminStatus = {
+  configured: boolean;
+  reachable: boolean;
+  status: 'not_configured' | 'unreachable' | 'healthy';
+  activeRooms: number;
+  connectedParticipants: number;
+  participantCapacity: number;
+  sampledAt?: string;
+  error?: string;
+  classes?: Array<{
+    classId: string;
+    title: string;
+    roomName: string;
+    state: 'connected' | 'capacity_mismatch' | 'room_not_found' | 'waiting_for_service';
+    connectedParticipants: number;
+    maxParticipants: number;
+    capacityVerified?: boolean;
+    learnerSeatsBooked: number;
+    learnerSeatsTotal: number;
+    scheduledAt: string | null;
+  }>;
+};
+
+export async function getAecLiveKitAdminStatus(token: string) {
+  return request<AecLiveKitAdminStatus>('/live-classroom/admin-status', {}, token);
+}
+
 export type LiveKitJoinCredentials = { url: string; roomName: string; token: string; expiresAt: string };
 export async function getAecLiveKitToken(token: string, classId: string) {
   return request<LiveKitJoinCredentials>(
