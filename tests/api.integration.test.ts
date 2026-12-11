@@ -3163,10 +3163,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         );
         assert.equal(revoke.status, 200);
         assert.equal(revoke.data.canPublish, false);
-        assert.equal(roomServiceCalls.length, 2);
-        assert.ok(roomServiceCalls.every((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant')));
+        assert.equal(roomServiceCalls.length, 3);
+        assert.deepEqual(roomServiceCalls.map((call) => call.url.split('/').pop()), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
         assert.ok(roomServiceCalls.every((call) => call.authorization.startsWith('Bearer ')));
-        assert.deepEqual(roomServiceCalls.map((call) => call.body.permission.canPublish), [true, false]);
+        const permissionUpdates = roomServiceCalls.filter((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant'));
+        assert.deepEqual(permissionUpdates.map((call) => call.body.permission.canPublish), [true, false]);
       } finally {
         globalThis.fetch = originalFetch;
       }
