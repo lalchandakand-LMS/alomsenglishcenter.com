@@ -30,6 +30,7 @@ import {
   startAecClassroom,
 } from './api';
 import { LiveClassroomScreen } from './LiveClassroomScreen';
+import { LiveKitNativeClassroomScreen } from './LiveKitNativeClassroomScreen';
 import { NativeAdminManagementScreen } from './NativeAdminManagementScreen';
 import { NativeAdminAssignmentsScreen } from './NativeAdminAssignmentsScreen';
 import { NativeAdminExamsScreen } from './NativeAdminExamsScreen';
@@ -270,12 +271,13 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
     );
   };
 
-  const enterClass = async (liveClass: AppLiveClass) => {
+  const enterClass = async (liveClass: AppLiveClass, mode?: 'p2p' | 'livekit') => {
     setError('');
     try {
-      if (liveClass.classMode === 'p2p') {
-        await startAecClassroom(token, liveClass.id);
-        setActiveRoom(liveClass);
+      const selectedMode = mode || (liveClass.classMode === 'livekit' ? 'livekit' : 'p2p');
+      if (liveClass.classMode === 'p2p' || liveClass.classMode === 'livekit') {
+        await startAecClassroom(token, liveClass.id, selectedMode);
+        setActiveRoom({ ...liveClass, classMode: selectedMode });
       } else if (liveClass.meetingLink) {
         await Linking.openURL(liveClass.meetingLink);
       } else {
@@ -745,7 +747,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   };
 
   if (activeRoom) {
-    return <LiveClassroomScreen token={token} liveClass={activeRoom} canEnd primaryColor={primaryColor} accentColor={accentColor} onClose={() => { setActiveRoom(null); void load(); }} />;
+    const onClose = () => { setActiveRoom(null); void load(); };
+    if (activeRoom.classMode === 'livekit') {
+      return <LiveKitNativeClassroomScreen token={token} liveClass={activeRoom} userRole={user.role} canEnd primaryColor={primaryColor} accentColor={accentColor} onClose={onClose} />;
+    }
+    return <LiveClassroomScreen token={token} liveClass={activeRoom} canEnd primaryColor={primaryColor} accentColor={accentColor} onClose={onClose} />;
   }
 
   return (
@@ -1277,9 +1283,22 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               )}
               <Text style={{ color: '#475569', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
               <Text style={{ color: liveClass.active ? '#166534' : '#92400e', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
-              <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
-                <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{liveClass.classMode === 'p2p' ? (liveClass.active ? 'AEC Classroom-এ প্রবেশ করুন' : 'লাইভ ক্লাস শুরু করুন') : 'মিটিংয়ে যোগ দিন ↗'}</Text>
-              </Pressable>
+              {liveClass.classMode === 'p2p' && !liveClass.active ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Pressable onPress={() => void enterClass(liveClass, 'p2p')} style={{ flex: 1, backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
+                    <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>ছোট ক্লাস · ৬ জন</Text>
+                  </Pressable>
+                  <Pressable onPress={() => void enterClass(liveClass, 'livekit')} style={{ flex: 1, backgroundColor: '#9a3412', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
+                    <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '900' }}>বড় ক্লাস · SFU</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable onPress={() => void enterClass(liveClass)} style={{ backgroundColor: '#e66d0b', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
+                  <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>
+                    {liveClass.classMode === 'livekit' ? 'AEC LiveKit ক্লাসে প্রবেশ করুন' : liveClass.classMode === 'p2p' ? 'AEC Classroom-এ প্রবেশ করুন' : 'মিটিংয়ে যোগ দিন ↗'}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           ))}
           {!loading && !(overview?.liveClasses.length) && <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 20 }}>এখনো কোনো লাইভ ক্লাস তৈরি হয়নি।</Text>}

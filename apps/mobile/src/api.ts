@@ -790,8 +790,12 @@ export async function deleteManagedLiveClass(token: string, classId: string) {
 export type ClassroomPeer = { user_id: string; display_name: string; role: string };
 export type ClassroomSignal = { id: string; fromUserId: string; toUserId: string | null; type: string; payload: unknown; createdAt: string };
 
-export async function startAecClassroom(token: string, classId: string) {
-  return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(`/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }, token);
+export async function startAecClassroom(token: string, classId: string, mode: 'p2p' | 'livekit' = 'p2p') {
+  return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(
+    `/live-classroom/${encodeURIComponent(classId)}/start`,
+    { method: 'POST', body: JSON.stringify({ mode }) },
+    token
+  );
 }
 export type ClassroomIceServer = { urls: string | string[]; username?: string; credential?: string };
 
