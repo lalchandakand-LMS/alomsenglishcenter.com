@@ -20,6 +20,7 @@ import {
 } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 import { getLiveKitReconnectDelay } from './liveKitReconnect';
+import { isClassroomSignalAfterCursor } from './liveClassroomSignalCursor';
 import {
   AppLiveClass,
   ClassroomSignal,
@@ -191,7 +192,7 @@ export function LiveKitNativeClassroomScreen({
       try {
         const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current, cursorIdRef.current);
         for (const signal of result.signals as ClassroomSignal[]) {
-          if (signal.createdAt > cursorRef.current || (signal.createdAt === cursorRef.current && signal.id > cursorIdRef.current)) {
+          if (isClassroomSignalAfterCursor(signal, { createdAt: cursorRef.current, id: cursorIdRef.current })) {
             cursorRef.current = signal.createdAt;
             cursorIdRef.current = signal.id;
           }
