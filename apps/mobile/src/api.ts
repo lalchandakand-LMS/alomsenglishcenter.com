@@ -243,7 +243,7 @@ export type AppHomeSettings = {
   teachers?: Array<{ id: string; name?: string; nameBn?: string; titleBn?: string; imageUrl?: string; active?: boolean }>;
 };
 
-export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; scheduledIso: string; durationMinutes: number; meetingLink: string; active: boolean; courseId?: string; batchId?: string; classMode?: 'external' | 'p2p' };
+export type AppLiveClass = { id: string; title: string; instructorName: string; scheduledAtLabel: string; scheduledIso: string; durationMinutes: number; meetingLink: string; active: boolean; courseId?: string; batchId?: string; classMode?: 'external' | 'p2p' | 'livekit' };
 
 export async function getCatalog(token?: string) {
   return request<{ settings?: AppHomeSettings; courses: Course[]; liveClasses: AppLiveClass[]; courseBatches: unknown[] }>(

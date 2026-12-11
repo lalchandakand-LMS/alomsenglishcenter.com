@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { LiveClassroomScreen } from './src/LiveClassroomScreen';
+import { LiveKitNativeClassroomScreen } from './src/LiveKitNativeClassroomScreen';
 import { StaffDashboardScreen } from './src/StaffDashboardScreen';
 import {
   Course,
@@ -128,7 +129,7 @@ export default function App() {
   }, []);
 
   const openLiveClass = (item: AppLiveClass) => {
-    if (item.classMode === 'p2p') {
+    if (item.classMode === 'p2p' || item.classMode === 'livekit') {
       setError('');
       setActiveClassroom(item);
     } else if (item.meetingLink) {
@@ -606,7 +607,11 @@ export default function App() {
   }
 
   if (activeClassroom && token) {
-    return <LiveClassroomScreen token={token} liveClass={activeClassroom} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
+    const canManageClass = user?.role === 'teacher' || user?.role === 'admin';
+    if (activeClassroom.classMode === 'livekit') {
+      return <LiveKitNativeClassroomScreen token={token} liveClass={activeClassroom} userRole={user?.role || 'student'} canEnd={canManageClass} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
+    }
+    return <LiveClassroomScreen token={token} liveClass={activeClassroom} canEnd={canManageClass} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
   }
 
   if (token && user && user.role === 'admin' && !adminPinToken) {
@@ -864,7 +869,7 @@ export default function App() {
               <Text style={styles.livePageTitle}>{item.title}</Text>
               <Text style={styles.livePageMeta}>শিক্ষক: {item.instructorName}</Text>
               <Text style={styles.livePageMeta}>সময়: {item.scheduledAtLabel || 'সময় নির্ধারিত হয়নি'}</Text>
-              <Pressable accessibilityRole="button" onPress={() => openLiveClass(item)} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => openLiveClass(item)} style={primaryButtonStyle}><Text style={styles.primaryButtonText}>{item.classMode === 'p2p' || item.classMode === 'livekit' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable>
             </View>
           )) : <Text style={styles.emptyText}>এখনো কোনো সক্রিয় লাইভ ক্লাস প্রকাশিত হয়নি।</Text>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -934,7 +939,7 @@ export default function App() {
             </Pressable>
           ))}
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
-          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => openLiveClass(item)} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>{item.classMode === 'p2p' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
+          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => openLiveClass(item)} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>{item.classMode === 'p2p' || item.classMode === 'livekit' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
         </ScrollView>
       )}
       {screen === 'catalog' ? (
