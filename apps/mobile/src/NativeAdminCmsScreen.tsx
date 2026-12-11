@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { NativeAdminOverview, deleteNativeAdminMedia, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
+import { NativeAdminOverview, deleteNativeAdminMedia, replaceNativeAdminMedia, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; title?: string; titleBn?: string; specialty?: string; specialtyBn?: string; bioBn?: string; bioEn?: string; qualifications?: string; experienceYears?: string; subjects?: string; subjectsBn?: string; email?: string; phone?: string; location?: string; studentsCount?: number; rating?: number; imageUrl: string; active: boolean; [key: string]: unknown };
