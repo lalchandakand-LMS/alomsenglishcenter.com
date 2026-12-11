@@ -1714,6 +1714,7 @@ test('6d. Admin branch CMS supports create, update and delete with database sync
   const before = await apiJson<{ settings: { campuses?: Array<Record<string, unknown>> } }>('/api/bootstrap');
   assert.equal(before.status, 200);
   const originalCampuses = before.data.settings.campuses || [];
+  assert.ok(originalCampuses.length > 0, 'The integration seed must retain at least one protected branch');
   const branchId = 'native-admin-branch-crud-' + Date.now();
   const branch = {
     id: branchId, nameBn: 'পরীক্ষামূলক শাখা', nameEn: 'Native Admin QA Branch',
