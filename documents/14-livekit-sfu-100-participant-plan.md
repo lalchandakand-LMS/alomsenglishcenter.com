@@ -88,3 +88,13 @@ The backend now has additional guarded building blocks on the feature branch:
 - Integration tests now cover the LiveKit start configuration gate, student listen-only token claims, student self-grant denial, staff grant/revoke requests and server-side RoomService authorization.
 
 **Remaining release blockers:** the website and Android classroom screens still use the legacy P2P media implementation; neither client has yet been migrated to the LiveKit SDK. The mobile staff UI does not yet expose the SFU mode or participant speaking controls. The 100-person VPS, DNS/TLS, firewall, private credentials, health monitoring, physical-device testing and 100-participant load test are not provisioned or verified. The current P2P capacity remains six participants. Do not enable or advertise 100-person rooms until all blockers and acceptance criteria above pass.
+
+
+## Implementation progress (11 Dec 2026 — SFU room lifecycle)
+
+- LiveKit room creation is now part of the explicit SFU start flow. The server creates the class room with an exact 100-participant cap and re-reads RoomService state before marking the LMS class live.
+- Ending a LiveKit class now first commits the terminal LMS event and deactivates the class, which immediately blocks new participant-token issuance. The backend then calls LiveKit RoomService `DeleteRoom` to remove connected participants and close the SFU room.
+- If the SFU cleanup request fails or credentials are unavailable, the LMS class still ends safely and the API returns `mediaRoomClosed: false` so the failure can be surfaced for operational follow-up. An already-absent SFU room is treated as an idempotent cleanup success.
+- Integration coverage verifies the end-class request calls `DeleteRoom` for the exact class room and reports successful cleanup.
+
+**Still not complete:** Web and Android are still on P2P clients; there is no LiveKit SDK connection in either classroom yet. The 100-seat room setting is server-side enforcement, not proof of actual capacity. VPS deployment, client migration, attendance integration, Admin participant controls, physical-device testing and 100-participant load testing remain required.
