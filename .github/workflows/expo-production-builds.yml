@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
+        platform: ${{ (inputs.platform || 'android') == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform || 'android')) }}
     defaults:
       run:
         working-directory: apps/mobile
