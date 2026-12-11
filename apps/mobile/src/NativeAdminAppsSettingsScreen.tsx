@@ -113,7 +113,7 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       if (Math.floor(asset.base64.length * 3 / 4) > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
       setUploading(true);
       const filename = target === 'dashboard' ? 'aec-admin-dashboard-background' : target === 'icon' ? 'aec-app-launcher-icon' : target === 'splash' ? 'aec-app-splash-logo' : 'aec-app-brand-logo';
-      const uploaded = await uploadNativeAdminMedia(token, 'data:' + mime + ';base64,' + asset.base64, filename, 'branding');
+      const uploaded = await uploadNativeAdminMedia(token, adminPinToken, 'data:' + mime + ';base64,' + asset.base64, filename, 'branding');
       setMediaLibrary((current) => [uploaded.asset, ...current.filter((item) => item.id !== uploaded.asset.id)].slice(0, 80));
       if (target === 'dashboard') setDashboardBackgroundImage(uploaded.url);
       else if (target === 'icon') setLauncherIconUrl(uploaded.url);
