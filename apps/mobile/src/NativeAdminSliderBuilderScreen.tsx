@@ -25,6 +25,17 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
     setConfig(settings.carouselSettings || { autoplay: true, intervalMs: 4500, animationType: 'fade', imageFit: 'contain', showArrows: true, showDots: true, transitionDurationMs: 900, sidePreviewsEnabled: true, referenceLayoutVersion: 2 });
   }, [overview.settings]);
 
+  const mediaLibrary = ((overview.settings as { mediaLibrary?: Array<{ id: string; name: string; url: string }> }).mediaLibrary || []).filter((asset) => asset.url);
+  const mediaChoices = (currentUrl: string, apply: (url: string) => void, disabled = false) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+      {mediaLibrary.slice(0, 12).map((asset) => (
+        <Pressable key={asset.id} disabled={disabled} onPress={() => apply(asset.url)} style={{ backgroundColor: currentUrl === asset.url ? '#ffedd5' : '#263d59', padding: 6, borderRadius: 6, opacity: disabled ? 0.45 : 1 }}>
+          <Text style={{ color: currentUrl === asset.url ? '#7c2d12' : '#fff', fontSize: 8 }}>Media: {asset.name || asset.url}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
   const patchSlide = (index: number, patch: Partial<HeroSlide>) => setSlides((current) => current.map((slide, i) => i === index ? { ...slide, ...patch } : slide));
   const uploadSlideImage = async (apply: (url: string) => void) => {
     try {
@@ -139,6 +150,8 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
             <Pressable disabled={uploadingImage} onPress={() => void uploadSlideImage((url) => patchSlide(index, { imageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>{uploadingImage ? 'Uploading…' : 'Gallery → Desktop Image'}</Text></Pressable>
             <Pressable disabled={uploadingImage} onPress={() => void uploadSlideImage((url) => patchSlide(index, { mobileImageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>Gallery → Mobile Image</Text></Pressable>
           </View>
+          {mediaChoices(slide.imageUrl, (url) => patchSlide(index, { imageUrl: url }))}
+          {mediaChoices(slide.mobileImageUrl || '', (url) => patchSlide(index, { mobileImageUrl: url }))}
           <Text style={{ color: '#ffb36f', fontSize: 10, fontWeight: '900' }}>Slide Layer Builder</Text>
           <View style={{ height: 176, borderRadius: 9, overflow: 'hidden', backgroundColor: '#0b1728', borderWidth: 1, borderColor: '#304861' }}>
             {!!slide.imageUrl && <Image source={{ uri: slide.imageUrl.startsWith('/') ? API_BASE_URL + slide.imageUrl : slide.imageUrl }} resizeMode={config.imageFit === 'cover' ? 'cover' : 'contain'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />}
@@ -175,6 +188,7 @@ export function NativeAdminSliderBuilderScreen({ token, adminPinToken, overview,
             <TextInput editable={!layer.locked} value={layer.textBn || ''} onChangeText={(value) => patchLayer(index, layer.id, { textBn: value })} placeholder="Layer text (Bangla)" placeholderTextColor="#8792a5" style={[input, { opacity: layer.locked ? 0.5 : 1 }]} />
             {layer.type === 'image' && <TextInput editable={!layer.locked} value={layer.imageUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { imageUrl: value })} autoCapitalize="none" placeholder="Layer image URL" placeholderTextColor="#8792a5" style={input} />}
              {layer.type === 'image' && <Pressable disabled={uploadingImage || layer.locked} onPress={() => void uploadSlideImage((url) => patchLayer(index, layer.id, { imageUrl: url }))} style={{ backgroundColor: '#1c5276', padding: 8, borderRadius: 7, opacity: uploadingImage || layer.locked ? 0.5 : 1 }}><Text style={{ color: '#fff', fontSize: 9 }}>Gallery → Layer Image</Text></Pressable>}
+            {layer.type === 'image' && mediaChoices(layer.imageUrl || '', (url) => patchLayer(index, layer.id, { imageUrl: url }), layer.locked)}
             {layer.type === 'button' && <TextInput editable={!layer.locked} value={layer.linkUrl || ''} onChangeText={(value) => patchLayer(index, layer.id, { linkUrl: value })} autoCapitalize="none" placeholder="Button destination URL" placeholderTextColor="#8792a5" style={input} />}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{(['x', 'y', 'width', 'height', 'fontSize'] as const).map((key) => <View key={key} style={{ width: '31%', gap: 3 }}><Text style={{ color: '#91a5bd', fontSize: 8 }}>{key.toUpperCase()}</Text><TextInput editable={!layer.locked} value={String(layer[key])} onChangeText={(value) => patchLayer(index, layer.id, { [key]: Number(value) || 0 })} keyboardType="decimal-pad" style={input} /></View>)}</View>
             <TextInput editable={!layer.locked} value={layer.color} onChangeText={(value) => patchLayer(index, layer.id, { color: value })} placeholder="Text color #RRGGBB" placeholderTextColor="#8792a5" style={input} />
