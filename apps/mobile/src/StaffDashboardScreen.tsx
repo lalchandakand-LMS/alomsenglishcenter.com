@@ -758,35 +758,44 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   return (
     <View style={{ flex: 1, backgroundColor: '#07132f' }}>
       {user.role === 'admin' && adminDashboardImage ? <Image source={{ uri: adminDashboardImage.startsWith('http') ? adminDashboardImage : 'https://alomsenglishcenter.com' + (adminDashboardImage.startsWith('/') ? adminDashboardImage : '/' + adminDashboardImage) }} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.22 }} /> : null}
-      <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: user.role === 'admin' ? 'rgba(4,14,38,0.96)' : '#ffffff', borderBottomWidth: 1, borderBottomColor: user.role === 'admin' ? 'rgba(255,145,45,0.45)' : '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }}>{user.role === 'admin' ? 'AEC ADMIN STUDIO' : 'AEC TEACHER STUDIO'}</Text>
-          <Text style={{ color: '#1f2937', fontSize: 19, fontWeight: '900', marginTop: 4 }}>{user.displayName || 'Welcome'}</Text>
-          <Text style={{ color: '#475569', fontSize: 11, marginTop: 3 }}>{user.email}</Text>
+          <Text style={{ color: user.role === 'admin' ? '#f8fafc' : '#1f2937', fontSize: 19, fontWeight: '900', marginTop: 4 }}>{user.displayName || 'Welcome'}</Text>
+          <Text style={{ color: user.role === 'admin' ? '#cbd5e1' : '#475569', fontSize: 11, marginTop: 3 }}>{user.email}</Text>
         </View>
-        <Pressable onPress={() => void logout()} disabled={signingOut} style={{ paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: '#7f2e16' }}>
+        <Pressable onPress={() => void logout()} disabled={signingOut} style={{ paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, backgroundColor: user.role === 'admin' ? '#f97316' : '#7f2e16', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
           <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{signingOut ? '...' : 'লগআউট'}</Text>
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
-            <Text style={{ color: '#ff9a3d', fontSize: 14, fontWeight: '900' }}>Admin Overview</Text>
+          <View style={{ borderRadius: 20, padding: 15, backgroundColor: 'rgba(5,17,45,0.94)', borderWidth: 1, borderColor: 'rgba(255,145,45,0.55)', gap: 12, shadowColor: '#168bff', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ gap: 3 }}>
+                <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 }}>ALOM'S ENGLISH CENTER</Text>
+                <Text style={{ color: '#f8fafc', fontSize: 17, fontWeight: '900' }}>Admin Overview</Text>
+              </View>
+              <View style={{ borderRadius: 99, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: 'rgba(22,163,74,0.16)', borderWidth: 1, borderColor: 'rgba(74,222,128,0.45)' }}>
+                <Text style={{ color: '#86efac', fontSize: 9, fontWeight: '900' }}>LIVE DASHBOARD</Text>
+              </View>
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[
-                ['শিক্ষার্থী', adminOverview.analytics.studentCount],
-                ['শিক্ষক', adminOverview.analytics.teacherCount],
-                ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount],
-                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments],
-                ['খসড়া কোর্স', adminOverview.analytics.draftCoursesCount],
-                ['Pending Payment', adminOverview.analytics.pendingPaymentCount],
-                ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`],
-                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`],
-              ].map(([label, value]) => (
-                <View key={String(label)} style={{ minWidth: '30%', flexGrow: 1, backgroundColor: '#fff1e5', borderRadius: 11, padding: 10 }}>
-                  <Text style={{ color: '#475569', fontSize: 10 }}>{label}</Text>
-                  <Text style={{ color: '#1f2937', fontSize: 18, fontWeight: '900', marginTop: 4 }}>{value}</Text>
+                ['শিক্ষার্থী', adminOverview.analytics.studentCount, '#168bff'],
+                ['শিক্ষক', adminOverview.analytics.teacherCount, '#16a36a'],
+                ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount, '#9333ea'],
+                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`, '#f97316'],
+                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments, '#0ea5e9'],
+                ['খসড়া কোর্স', adminOverview.analytics.draftCoursesCount, '#a855f7'],
+                ['Pending Payment', adminOverview.analytics.pendingPaymentCount, '#eab308'],
+                ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`, '#f97316'],
+              ].map(([label, value, accent]) => (
+                <View key={String(label)} style={{ minWidth: '47%', flexGrow: 1, backgroundColor: 'rgba(15,31,65,0.92)', borderRadius: 13, padding: 11, borderWidth: 1, borderColor: String(accent) + '88', shadowColor: String(accent), shadowOpacity: 0.16, shadowRadius: 9, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+                  <View style={{ width: 24, height: 3, borderRadius: 9, backgroundColor: String(accent), marginBottom: 8 }} />
+                  <Text style={{ color: '#cbd5e1', fontSize: 10, fontWeight: '700' }}>{label}</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 19, fontWeight: '900', marginTop: 5 }}>{value}</Text>
                 </View>
               ))}
             </View>
