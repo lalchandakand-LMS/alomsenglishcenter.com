@@ -60,6 +60,7 @@ export function LiveKitNativeClassroomScreen({
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [chatDraft, setChatDraft] = useState('');
   const [participants, setParticipants] = useState<LiveKitParticipant[]>([]);
+  const [selfUserId, setSelfUserId] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(userRole === 'teacher' || userRole === 'admin');
   const [videoEnabled, setVideoEnabled] = useState(false);
   const joinedRef = useRef(false);
@@ -81,10 +82,26 @@ export function LiveKitNativeClassroomScreen({
           throw new Error('এই ক্লাসটি LiveKit SFU মোডে চালু নেই।');
         }
         joinedRef.current = true;
+        setSelfUserId(joined.self.userId);
+        if (disposedRef.current) {
+          await leaveAecClassroom(token, liveClass.id).catch(() => undefined);
+          joinedRef.current = false;
+          return;
+        }
         const access = await getAecLiveKitToken(token, liveClass.id);
-        if (disposedRef.current) return;
+        if (disposedRef.current) {
+          await leaveAecClassroom(token, liveClass.id).catch(() => undefined);
+          joinedRef.current = false;
+          return;
+        }
         await AudioSession.startAudioSession();
         audioStarted = true;
+        if (disposedRef.current) {
+          void AudioSession.stopAudioSession();
+          await leaveAecClassroom(token, liveClass.id).catch(() => undefined);
+          joinedRef.current = false;
+          return;
+        }
         setCredentials({ url: access.url, token: access.token });
         setJoining(false);
       } catch (err) {
@@ -250,7 +267,7 @@ export function LiveKitNativeClassroomScreen({
                   <Text style={styles.participantName}>{participant.displayName}</Text>
                   <Text style={styles.participantMeta}>{participant.canPublish ? 'মাইক্রোফোন অনুমোদিত' : 'শুধু শুনতে পারবেন'}</Text>
                 </View>
-                {participant.userId !== '' && participant.userId !== credentials.token && participant.displayName && (
+                {participant.userId !== '' && participant.userId !== selfUserId && participant.displayName && (
                   <Pressable disabled={classEnded} onPress={() => void changeSpeakingPermission(participant)} style={styles.smallAction}>
                     <Text style={styles.smallActionText}>{participant.canPublish ? 'Mic revoke' : 'Mic allow'}</Text>
                   </Pressable>
