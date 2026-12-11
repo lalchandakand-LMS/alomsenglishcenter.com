@@ -138,3 +138,18 @@ The backend now has additional guarded building blocks on the feature branch:
 - Teacher Studio can schedule internal LiveKit classes without external meeting URLs, assigns them to an active course batch, and reserves 99 learner booking seats for 100 total participants including the teacher. Admin-assigned teachers remain validated by the server.
 - Student Live Classes now offers an AEC join action for an active LiveKit class after a seat is reserved; the LMS enrollment and batch access check remains authoritative at join time.
 - P2P remains a separate legacy six-person option. The new Web LiveKit path is not production-ready until the npm lockfile passes clean install/CI, the configured SFU is reachable, and browser/device tests pass against the real deployment.
+
+## Future self-hosting on the owner's PC (VPS-free option)
+
+The AEC LiveKit SFU may be self-hosted on an owner-managed PC instead of a rented VPS. Keep the LMS API and database on the existing cPanel host; only the real-time audio/video SFU runs on the PC. Website and Android clients continue to use the same authenticated LMS token flow and connect to the configured public WSS endpoint, so the media host can be changed later without redesigning the clients.
+
+This is a future deployment option, not an active server. Before connecting a PC, verify all of the following:
+
+- A dedicated Linux installation (Ubuntu Server is a suitable starting point), supported LiveKit version, adequate CPU/RAM, SSD and cooling.
+- A stable public IP or a properly secured reachable ingress path. Confirm the ISP does not place the connection behind CGNAT; if it does, obtain a public IP or choose a supported tunnel/relay design that can carry the required WebRTC media traffic.
+- Router port forwarding plus both router and host firewall rules for the exact TCP/UDP ports required by the selected LiveKit configuration. HTTPS/WSS signaling alone is not enough; WebRTC media UDP reachability must also be tested.
+- A DNS name such as `live.alomsenglishcenter.com` pointing to the reachable host and a valid TLS certificate. Do not expose the LiveKit API secret or administer the PC through public unauthenticated services.
+- Reliable always-on power, internet upload bandwidth, monitoring, backups of configuration, OS security updates and a recovery plan. A home/office PC or broadband link may have less uptime and upload capacity than a datacenter host.
+- Measure real CPU, memory, packet loss, RTT, jitter and bitrate under phased tests (20 → 30 → 50 → 100). The room's configured 100-participant limit is not evidence that the PC or internet link can carry 100 people.
+
+Until these checks and the load test pass, keep production LiveKit settings blank and keep the existing safe classroom mode. Never expose the classroom as 100-person-ready based only on PC specifications. Do not use a public STUN-only fallback as a substitute for a properly reachable SFU deployment.
