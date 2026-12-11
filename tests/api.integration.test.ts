@@ -2836,6 +2836,16 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
       // Verify staff-only speaking permission changes and both grant/revoke calls.
+      // Use a fresh, explicit student-role session for the authorization boundary test;
+      // other test cases intentionally rotate shared login tokens. Perform this HTTP
+      // request before mocking fetch, because fetch also carries the test API request.
+      const explicitStudentToken = signSessionToken(studentUid, 'student');
+      const studentGrant = await apiJsonRaw<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+        { method: 'POST', token: explicitStudentToken, body: { canPublish: true } }
+      );
+      assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
+
       const originalFetch = globalThis.fetch;
       const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
       globalThis.fetch = (async (input: any, init?: any) => {
@@ -2847,15 +2857,6 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }) as typeof fetch;
       try {
-        // Use a fresh, explicit student-role session for the authorization boundary test;
-        // other test cases intentionally rotate shared login tokens.
-        const explicitStudentToken = signSessionToken(studentUid, 'student');
-        const studentGrant = await apiJsonRaw<{ error: string }>(
-          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
-          { method: 'POST', token: explicitStudentToken, body: { canPublish: true } }
-        );
-        assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
-
         const grant = await apiJson<{ updated: boolean; canPublish: boolean }>(
           '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
           { method: 'POST', token: adminToken, body: { canPublish: true } }
