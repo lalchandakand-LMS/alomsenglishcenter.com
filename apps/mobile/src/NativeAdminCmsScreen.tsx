@@ -747,6 +747,39 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {homepageSections.map((key) => <Pressable key={key} onPress={() => setSectionVisibility((current) => ({ ...current, [key]: !(current[key] ?? true) }))} style={{ backgroundColor: (sectionVisibility[key] ?? true) ? '#17633e' : '#7f2e35', padding: 8, borderRadius: 8 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>{key}: {(sectionVisibility[key] ?? true) ? 'Visible' : 'Hidden'}</Text></Pressable>)}
       </View>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Live Homepage Page Builder Preview</Text>
+      <Text style={{ color: '#475569', fontSize: 9, lineHeight: 14 }}>নিচের Preview-তে section order, visibility এবং custom section-এর সর্বশেষ draft দেখুন। Save CMS করার পর Website ও App একই layout settings ব্যবহার করবে।</Text>
+      <View style={{ backgroundColor: '#071426', borderRadius: 12, borderWidth: 1, borderColor: '#334155', padding: 10, gap: 8 }}>
+        <View style={{ backgroundColor: '#c45a12', borderRadius: 9, padding: 10, gap: 4 }}>
+          <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>AEC HOMEPAGE · HERO</Text>
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>{heroHeadline || heroHeadlineBn || 'Master English for IELTS, Career & Global Fluency'}</Text>
+          <Text style={{ color: '#ffedd5', fontSize: 10 }}>{announcementActive ? (announcementText || announcementTextBn || 'Admission going on') : 'Announcement hidden'}</Text>
+        </View>
+        {homeSectionOrder.map((key, index) => {
+          const visible = sectionVisibility[key] ?? true;
+          const title = homeOrderItems.find(([id]) => id === key)?.[1] || key;
+          const copyKey = key === 'catalog' ? 'catalogHeadingEn' : key === 'teachers' ? 'teachersHeadingEn' : key === 'branches' ? 'centerHeadingEn' : key === 'online' ? 'onlineHeadingEn' : key === 'offline' ? 'offlineHeadingEn' : key === 'resources' ? 'resourcesHeadingEn' : key === 'stats' ? 'proofHeadingEn' : '';
+          const copy = copyKey ? sectionCopy[copyKey] : '';
+          return (
+            <View key={key} style={{ backgroundColor: visible ? '#10233b' : '#334155', borderRadius: 8, borderWidth: 1, borderColor: visible ? '#475569' : '#64748b', padding: 9, opacity: visible ? 1 : 0.5, gap: 3 }}>
+              <Text style={{ color: '#fdba74', fontSize: 8, fontWeight: '900' }}>{String(index + 1).padStart(2, '0')} · {visible ? 'VISIBLE' : 'HIDDEN'}</Text>
+              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{copy || title}</Text>
+              <Text style={{ color: '#cbd5e1', fontSize: 8 }}>{title} · Website section</Text>
+            </View>
+          );
+        })}
+        {customSections.map((section, index) => (
+          <View key={section.id} style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(section.backgroundColor) ? section.backgroundColor : '#10233b', borderWidth: 1, borderColor: /^#[0-9a-fA-F]{6}$/.test(section.borderColor || '') ? section.borderColor : '#475569', borderRadius: 9, padding: 9, opacity: section.active ? 1 : 0.45, gap: 4 }}>
+            {section.imageUrl ? <Image source={{ uri: section.imageUrl.startsWith('http') ? section.imageUrl : 'https://alomsenglishcenter.com' + (section.imageUrl.startsWith('/') ? section.imageUrl : '/' + section.imageUrl) }} style={{ width: '100%', height: 72, borderRadius: 6 }} resizeMode="cover" /> : null}
+            <Text style={{ color: '#fdba74', fontSize: 8, fontWeight: '900' }}>CUSTOM SECTION {index + 1} · {section.active ? 'VISIBLE' : 'HIDDEN'}</Text>
+            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{section.titleBn || section.titleEn || 'Untitled section'}</Text>
+            <Text style={{ color: '#e2e8f0', fontSize: 9 }}>{section.descriptionBn || section.descriptionEn || 'No description yet'}</Text>
+          </View>
+        ))}
+        <View style={{ backgroundColor: '#0f172a', borderRadius: 8, padding: 9 }}>
+          <Text style={{ color: '#cbd5e1', fontSize: 9, fontWeight: '900' }}>WEBSITE FOOTER</Text>
+        </View>
+      </View>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Teacher Profile Management</Text>
       {teacherProfiles.map((teacher, teacherIndex) => <View key={teacher.id} style={{ backgroundColor: '#fff7ed', borderRadius: 9, padding: 9, gap: 6 }}>
         <TextInput value={teacher.name} onChangeText={(value) => setTeacherProfiles((current) => current.map((item) => item.id === teacher.id ? { ...item, name: value } : item))} placeholder="Teacher name (English)" placeholderTextColor="#64748b" style={field} />
