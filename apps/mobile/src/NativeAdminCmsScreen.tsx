@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { NativeAdminOverview, deleteNativeAdminMedia, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
@@ -41,6 +41,11 @@ const homepageCopyGroups = [
   { title: 'Student Outcomes', fields: [['proofEyebrowBn', 'উপরের ছোট লেখা (বাংলা)'], ['proofEyebrowEn', 'Eyebrow (English)'], ['proofHeadingBn', 'শিরোনাম (বাংলা)'], ['proofHeadingEn', 'Heading (English)'], ['proofSubBn', 'বর্ণনা (বাংলা)'], ['proofSubEn', 'Description (English)']] },
   { title: 'Website Footer', fields: [['footerTaglineBn', 'ট্যাগলাইন (বাংলা)'], ['footerTaglineEn', 'Tagline (English)'], ['footerCopyrightBn', 'কপিরাইট (বাংলা)'], ['footerCopyrightEn', 'Copyright (English)']] },
 ] as const;
+function mediaImageUri(url: string) {
+  if (url.startsWith('https://') || url.startsWith('http://')) return url;
+  return 'https://alomsenglishcenter.com' + (url.startsWith('/') ? url : '/' + url);
+}
+
 function normalizeHomeOrder(value?: string[]) {
   const valid = (value || []).filter((key) => homeOrderItems.some(([id]) => id === key));
   return [...new Set(valid), ...homeOrderItems.map(([id]) => id).filter((id) => !valid.includes(id))];
@@ -120,6 +125,8 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [admissionBanner, setAdmissionBanner] = useState(cms.admissionBanner || { badgeBn: '', badgeEn: '', headlineBn: '', headlineEn: '', subBn: '', subEn: '', ctaBn: '', ctaEn: '', imageUrl: '' });
   const [storefront, setStorefront] = useState(cms.storefrontSettings || { heroBadgeBn: '', heroBadgeEn: '', heroTitleBn: '', heroTitleEn: '', heroSubtitleBn: '', heroSubtitleEn: '', heroImageUrl: '', showHeroBooks: true });
   const [mediaLibrary, setMediaLibrary] = useState(cms.mediaLibrary || []);
+  const [mediaSearch, setMediaSearch] = useState('');
+  const [previewAsset, setPreviewAsset] = useState<NonNullable<Cms['mediaLibrary']>[number] | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [customSections, setCustomSections] = useState([...(cms.customHomepageSections || [])].sort((a, b) => a.order - b.order));
   const [socialLinks, setSocialLinks] = useState(cms.socialLinks || []);
@@ -497,15 +504,27 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <View style={{ flexDirection: 'row', gap: 6 }}><Pressable onPress={() => setSocialLinks((current) => current.map((item) => item.id === link.id ? { ...item, active: !item.active } : item))} style={{ backgroundColor: link.active ? '#17633e' : '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>{link.active ? 'Visible' : 'Hidden'}</Text></Pressable><Pressable onPress={() => setSocialLinks((current) => current.filter((item) => item.id !== link.id))} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Delete</Text></Pressable></View>
       </View>)}
       <Pressable onPress={() => setSocialLinks((current) => [...current, { id: 'mobile-social-' + Date.now(), platform: 'facebook', label: 'Facebook', url: '', active: true }])} style={{ backgroundColor: '#e66d0b', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>+ Add Social Link</Text></Pressable>
-      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Media Library</Text>
+      <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Media Library · {mediaLibrary.length} assets</Text>
       <Pressable disabled={uploadingMedia} onPress={() => void pickAndUploadMedia()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: uploadingMedia ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{uploadingMedia ? 'ছবি আপলোড হচ্ছে…' : 'ফোনের Gallery থেকে ছবি Upload করুন'}</Text></Pressable>
-      <Text style={{ color: '#475569', fontSize: 9 }}>PNG / JPG / WebP · সর্বোচ্চ ৫ MB · আপলোড করা ছবি website-এর /uploads path-এ থাকবে।</Text>
-      {mediaLibrary.map((asset) => <View key={asset.id} style={{ backgroundColor: '#fff7ed', borderRadius: 8, padding: 8, gap: 5 }}>
+      <Text style={{ color: '#475569', fontSize: 9 }}>PNG / JPG / WebP · সর্বোচ্চ ৫ MB · Thumbnail চাপলে বড় করে দেখা যাবে। URL বদলালে Save CMS চাপুন।</Text>
+      <TextInput value={mediaSearch} onChangeText={setMediaSearch} placeholder="নাম, URL বা Folder দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={field} />
+      {mediaLibrary.filter((asset) => [asset.name, asset.url, asset.folder].some((value) => value.toLowerCase().includes(mediaSearch.trim().toLowerCase()))).map((asset) => <View key={asset.id} style={{ backgroundColor: '#fff7ed', borderRadius: 8, padding: 8, gap: 7 }}>
+        {asset.url ? <Pressable onPress={() => setPreviewAsset(asset)}><Image source={{ uri: mediaImageUri(asset.url) }} style={{ width: '100%', height: 116, borderRadius: 7, backgroundColor: '#e2e8f0' }} resizeMode="cover" /></Pressable> : <View style={{ height: 72, borderRadius: 7, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontSize: 10 }}>No image URL</Text></View>}
+        <Text style={{ color: '#7c2d12', fontSize: 9, fontWeight: '900' }}>{asset.name || 'Untitled image'} · {asset.folder || 'General'}</Text>
         <TextInput value={asset.name} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, name: value } : item))} placeholder="Asset name" placeholderTextColor="#64748b" style={field} />
         <TextInput value={asset.url} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, url: value } : item))} autoCapitalize="none" placeholder="Image URL" placeholderTextColor="#64748b" style={field} />
         <TextInput value={asset.folder} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, folder: value } : item))} placeholder="Folder" placeholderTextColor="#64748b" style={field} />
         <Pressable onPress={() => removeMediaAsset(asset)} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7, alignSelf: 'flex-end' }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Remove</Text></Pressable>
       </View>)}
+      {mediaLibrary.length === 0 ? <Text style={{ color: '#cbd5e1', fontSize: 10 }}>এখনো কোনো ছবি নেই। Gallery থেকে প্রথম ছবি Upload করুন।</Text> : null}
+      <Modal visible={!!previewAsset} transparent animationType="fade" onRequestClose={() => setPreviewAsset(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(2, 6, 23, 0.94)', justifyContent: 'center', padding: 18, gap: 12 }}>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{previewAsset?.name || 'Image preview'}</Text>
+          {previewAsset?.url ? <Image source={{ uri: mediaImageUri(previewAsset.url) }} style={{ width: '100%', height: '72%' }} resizeMode="contain" /> : null}
+          <Text style={{ color: '#cbd5e1', fontSize: 9 }}>{previewAsset?.url || ''}</Text>
+          <Pressable onPress={() => setPreviewAsset(null)} style={{ backgroundColor: '#f97316', padding: 11, borderRadius: 9, alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '900' }}>বন্ধ করুন</Text></Pressable>
+        </View>
+      </Modal>
       <Pressable onPress={() => setMediaLibrary((current) => [...current, { id: 'mobile-media-' + Date.now(), name: 'New image', url: '', folder: 'General', addedAtIso: new Date().toISOString() }])} style={{ backgroundColor: '#e66d0b', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>+ Add Media URL</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Custom Homepage Section Builder</Text>
       {customSections.map((section) => <View key={section.id} style={{ backgroundColor: '#fff7ed', borderRadius: 8, padding: 9, gap: 6 }}>
