@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   ApiUser,
   AppLiveClass,
@@ -113,6 +113,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const [activeRoom, setActiveRoom] = useState<AppLiveClass | null>(null);
+  const adminDashboardImage = (adminOverview?.settings as { appSettings?: { dashboardBackgroundImage?: string } } | undefined)?.appSettings?.dashboardBackgroundImage;
 
   const load = async () => {
     setLoading(true);
@@ -755,7 +756,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff7ed' }}>
+    <View style={{ flex: 1, backgroundColor: '#07132f' }}>
+      {user.role === 'admin' && adminDashboardImage ? <Image source={{ uri: /^https?:\\/\\//i.test(adminDashboardImage) ? adminDashboardImage : 'https://alomsenglishcenter.com' + (adminDashboardImage.startsWith('/') ? adminDashboardImage : '/' + adminDashboardImage) }} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.22 }} /> : null}
       <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#ffead8', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.5 }}>{user.role === 'admin' ? 'AEC ADMIN STUDIO' : 'AEC TEACHER STUDIO'}</Text>
