@@ -3133,6 +3133,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }) as typeof fetch;
       try {
+        const studentRoster = await apiJsonRaw<{ error: string }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-participants',
+          { token: studentToken }
+        );
+        assert.equal(studentRoster.status, 403, 'students must not access the staff-only SFU participant roster');
+
         const roster = await apiJson<{ participants: Array<{ userId: string; displayName: string; canPublish: boolean }> }>(
           '/api/live-classroom/' + actualClassId + '/livekit-participants',
           { token: adminToken }

@@ -98,3 +98,13 @@ The backend now has additional guarded building blocks on the feature branch:
 - Integration coverage verifies the end-class request calls `DeleteRoom` for the exact class room and reports successful cleanup.
 
 **Still not complete:** Web and Android are still on P2P clients; there is no LiveKit SDK connection in either classroom yet. The 100-seat room setting is server-side enforcement, not proof of actual capacity. VPS deployment, client migration, attendance integration, Admin participant controls, physical-device testing and 100-participant load testing remain required.
+
+
+## Implementation progress (11 Dec 2026 — staff participant controls API)
+
+- Added a staff-only LiveKit participant roster endpoint. It revalidates the actor's active database role and assigned-teacher/Admin access before calling RoomService `ListParticipants`.
+- The roster exposes only participant identity/display name, join time and publish/subscribe permission state; it is marked `Cache-Control: no-store`. Students are explicitly denied access.
+- Added typed Website and Android API-client methods for fetching the SFU roster and granting/revoking student speaking permission. The start/end response types now include LiveKit room mode/capacity and media-room cleanup state.
+- Integration tests cover roster authorization and the returned listen-only participant permission state.
+
+**UI and media transport remain incomplete:** neither client currently consumes these new roster methods in a LiveKit classroom screen, and the existing web/Android screens still use P2P. This API foundation is not a claim that the client migration is finished.
