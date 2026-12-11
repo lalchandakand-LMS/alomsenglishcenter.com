@@ -99,9 +99,19 @@ The repository includes a manual **Android EAS Build** workflow at `.github/work
 - `preview`: internal-distribution APK for device QA.
 - `production`: signed Android App Bundle (AAB) build profile for Google Play preparation. This workflow starts the EAS cloud build only; it does not submit to Play Console or publish the app.
 
-To enable it, an owner must add an Expo access token as the repository Actions secret `EXPO_TOKEN` (Settings → Secrets and variables → Actions → New repository secret), then open Actions → Android EAS Build → Run workflow and choose a profile. Never paste the token into chat or commit it. The workflow checks the configured Android application ID and EAS project ID before starting the cloud build.
+To enable it, an owner must add an Expo access token as the GitHub Actions environment secret `EXPO_TOKEN` under Settings → Environments → `production` → Environment secrets, then open Actions → Android EAS Build → Run workflow and choose a profile. Never paste the token into chat or commit it. The workflow checks the configured Android application ID and EAS project ID before starting the cloud build.
 
-A production build and Play Store submission are not considered release-complete until a signed AAB has been built, installed/tested, and reviewed against the release checklist. Before release, verify the production API domain, app icon/splash assets, privacy policy, Android target API, signing credentials, device QA, and Play Console declarations.
+### Expo Workflows — Android and iOS production builds
+
+The Expo-native workflow is stored at `apps/mobile/.eas/workflows/create-production-builds.yml`. It defines independent Android and iOS production build jobs, which Expo can run in parallel. From the Expo project directory (`apps/mobile`), run:
+
+```bash
+npx eas-cli@latest workflow:run .eas/workflows/create-production-builds.yml
+```
+
+Both jobs use the `production` profile in `eas.json`. Android produces a Play Console-ready AAB when Android signing credentials are configured. The iOS job requires an Apple Developer account and valid iOS distribution credentials/provisioning; adding the workflow does not create an Apple Developer account or submit the app to App Store Connect. This workflow only builds binaries; it does not publish either app.
+
+A production build and store submission are not considered release-complete until the signed binaries have been built, installed/tested, and reviewed against the release checklist. Before release, verify the production API domain, app icon/splash assets, privacy policy, platform signing credentials, physical-device QA, and store declarations.
 
 ## Security notes
 
