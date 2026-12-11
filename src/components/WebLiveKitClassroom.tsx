@@ -69,6 +69,8 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const isStaff = userRole === 'admin' || userRole === 'teacher';
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(true);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [classEnded, setClassEnded] = useState(false);
   const [error, setError] = useState('');
   const [roomCount, setRoomCount] = useState(0);
@@ -89,6 +91,8 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const pollingRef = useRef(false);
   const micRef = useRef(false);
   const classEndedRef = useRef(false);
+  const mediaConnectedRef = useRef(false);
+  const retryingRef = useRef(false);
 
   const disconnectRoom = useCallback(async () => {
     const room = roomRef.current;
@@ -116,7 +120,13 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
 
   useEffect(() => {
     disposedRef.current = false;
+    retryingRef.current = false;
     classEndedRef.current = false;
+    mediaConnectedRef.current = false;
+    pollingRef.current = false;
+    setConnecting(true);
+    setReconnecting(false);
+    setError('');
     let signalTimer: ReturnType<typeof setInterval> | undefined;
     let rosterTimer: ReturnType<typeof setInterval> | undefined;
     let permissionTimer: ReturnType<typeof setInterval> | undefined;
@@ -166,9 +176,27 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
         room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           if (!disposedRef.current) setRoomCount(Math.max(room.numParticipants, speakers.length));
         });
-        room.on(RoomEvent.Disconnected, () => {
-          if (!disposedRef.current && !classEndedRef.current) setError('LiveKit সংযোগ বিচ্ছিন্ন হয়েছে। নেটওয়ার্ক পরীক্ষা করে পুনরায় যোগ দিন।');
+        room.on(RoomEvent.Reconnecting, () => {
+          if (disposedRef.current || classEndedRef.current) return;
           setConnected(false);
+          setReconnecting(true);
+          setError('ইন্টারনেট সংযোগ ফিরে পাওয়ার চেষ্টা চলছে…');
+        });
+        room.on(RoomEvent.Reconnected, () => {
+          if (disposedRef.current || classEndedRef.current) return;
+          mediaConnectedRef.current = true;
+          setConnected(true);
+          setReconnecting(false);
+          setError('');
+          setRoomCount(room.numParticipants);
+          if (isStaff) void refreshRoster();
+        });
+        room.on(RoomEvent.Disconnected, () => {
+          mediaConnectedRef.current = false;
+          if (!disposedRef.current && !classEndedRef.current) setError('LiveKit সংযোগ বিচ্ছিন্ন হয়েছে। নেটওয়ার্ক পরীক্ষা করে পুনরায় সংযোগ করুন।');
+          setConnected(false);
+          setConnecting(false);
+          setReconnecting(false);
         });
 
         await room.connect(credentials.url, credentials.token);
@@ -176,11 +204,13 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
           await room.disconnect();
           return;
         }
+        mediaConnectedRef.current = true;
         setConnected(true);
+        setReconnecting(false);
         setRoomCount(room.numParticipants);
         if (isStaff) void refreshRoster();
         signalTimer = setInterval(() => {
-          if (pollingRef.current || disposedRef.current || classEndedRef.current || !joinedRef.current) return;
+          if (pollingRef.current || disposedRef.current || classEndedRef.current || !joinedRef.current || !mediaConnectedRef.current) return;
           pollingRef.current = true;
           void apiClient.pollLiveClassroomSignals(liveClass.id, cursorRef.current)
             .then((result) => {
@@ -228,6 +258,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
           permissionTimer = setInterval(() => { void refreshPermission(); }, 2500);
         }
       } catch (err) {
+        mediaConnectedRef.current = false;
         if (!disposedRef.current) setError(err instanceof Error ? err.message : 'AEC LiveKit classroom-এ যোগ দেওয়া যায়নি।');
         if (joinedRef.current) {
           await apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
@@ -242,16 +273,17 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
     void connect();
     return () => {
       disposedRef.current = true;
+      mediaConnectedRef.current = false;
       if (signalTimer) clearInterval(signalTimer);
       if (rosterTimer) clearInterval(rosterTimer);
       if (permissionTimer) clearInterval(permissionTimer);
       const room = roomRef.current;
       roomRef.current = null;
       if (room) void room.disconnect();
-      if (joinedRef.current) void apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
+      if (joinedRef.current && !retryingRef.current) void apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
       joinedRef.current = false;
     };
-  }, [disconnectRoom, isStaff, liveClass.id, refreshRoster]);
+  }, [connectionAttempt, disconnectRoom, isStaff, liveClass.id, refreshRoster]);
 
   const toggleMic = async () => {
     const room = roomRef.current;
@@ -340,7 +372,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
         <div className="min-w-0">
           <p className="text-[10px] font-black tracking-[.2em] text-orange-300">AEC LIVEKIT SFU · CAPACITY NOT YET VERIFIED</p>
           <h2 className="truncate text-base font-extrabold">{liveClass.title}</h2>
-          <p className="text-[11px] text-slate-300">{connecting ? 'Connecting…' : classEnded ? 'Class ended' : connected ? `Connected · ${roomCount || 1} participants` : 'Disconnected'}</p>
+          <p className="text-[11px] text-slate-300">{connecting ? 'Connecting…' : reconnecting ? 'Reconnecting…' : classEnded ? 'Class ended' : connected ? `Connected · ${roomCount || 1} participants` : 'Disconnected'}</p>
         </div>
         <div className="flex shrink-0 gap-2">
           {canEnd && !classEnded && <button type="button" onClick={() => void endClass()} className="rounded-xl bg-rose-700 px-3 py-2 text-xs font-extrabold hover:bg-rose-600">End Class</button>}
@@ -351,6 +383,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
       <main className="mx-auto grid w-full max-w-7xl flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
           {error && <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}
+          {!connected && !connecting && !reconnecting && !classEnded && <button type="button" onClick={() => { retryingRef.current = true; setError(''); setLocalMicOn(false); setLocalCameraOn(false); micRef.current = false; setConnectionAttempt((value) => value + 1); }} className="rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold hover:bg-orange-500">পুনরায় Live Class-এ সংযোগ করুন</button>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {localVideoTrack && <div className="overflow-hidden rounded-2xl border border-orange-400/30 bg-[#10233b]"><TrackMount track={localVideoTrack} /><p className="px-3 py-2 text-xs font-bold">You · Teacher</p></div>}
             {remoteVideoTracks.map((item) => <div key={item.sid} className="overflow-hidden rounded-2xl border border-white/10 bg-[#10233b]"><TrackMount track={item.track} /><p className="truncate px-3 py-2 text-xs font-bold">{item.name}</p></div>)}
