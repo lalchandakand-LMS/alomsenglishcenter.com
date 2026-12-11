@@ -77,6 +77,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   const [studentCanPublish, setStudentCanPublish] = useState(false);
   const [remoteTracks, setRemoteTracks] = useState<RemoteTile[]>([]);
   const [roster, setRoster] = useState<RosterParticipant[]>([]);
+  const [updatingPermissionUserId, setUpdatingPermissionUserId] = useState<string | null>(null);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [chatDraft, setChatDraft] = useState('');
   const [audioReady, setAudioReady] = useState(false);
@@ -292,11 +293,16 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   };
 
   const setStudentSpeaking = async (userId: string, canPublish: boolean) => {
+    if (updatingPermissionUserId) return;
+    setUpdatingPermissionUserId(userId);
+    setError('');
     try {
       await apiClient.setLiveKitSpeakingPermission(liveClass.id, userId, canPublish);
       await refreshRoster();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'মাইক্রোফোন অনুমতি পরিবর্তন করা যায়নি।');
+    } finally {
+      setUpdatingPermissionUserId(null);
     }
   };
 
@@ -369,7 +375,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
                 if (participant.userId === selfIdRef.current || role !== 'student') return null;
                 return <div key={participant.userId} className="flex items-center justify-between gap-2 rounded-lg bg-[#071426] p-2">
                   <span className="min-w-0 truncate text-[11px]">{participant.displayName}</span>
-                  <button type="button" onClick={() => void setStudentSpeaking(participant.userId, !participant.canPublish)} className="shrink-0 rounded-md bg-orange-700 px-2 py-1 text-[10px] font-bold">{participant.canPublish ? 'Revoke mic' : 'Allow mic'}</button>
+                  <button type="button" disabled={Boolean(updatingPermissionUserId)} onClick={() => void setStudentSpeaking(participant.userId, !participant.canPublish)} className="shrink-0 rounded-md bg-orange-700 px-2 py-1 text-[10px] font-bold disabled:cursor-wait disabled:opacity-50">{updatingPermissionUserId === participant.userId ? 'Updating…' : participant.canPublish ? 'Revoke mic' : 'Allow mic'}</button>
                 </div>;
               })}
               {!roster.some((participant) => participant.userId !== selfIdRef.current && participantRole(participant.metadata) === 'student') && <p className="text-xs text-slate-400">No students connected yet.</p>}
