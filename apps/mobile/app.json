@@ -26,6 +26,7 @@
       ]
     },
     "plugins": [
+      "@livekit/react-native-expo-plugin",
       [
         "expo-image-picker",
         {

@@ -21,7 +21,11 @@
     "expo-sharing": "~14.0.7",
     "react-native-qrcode-svg": "^6.3.15",
     "react-native-svg": "15.12.1",
-    "expo-image-picker": "~17.0.10"
+    "expo-image-picker": "~17.0.10",
+    "@livekit/react-native": "3.2.0",
+    "@livekit/react-native-expo-plugin": "1.2.0",
+    "@livekit/react-native-webrtc": "150.2.0",
+    "livekit-client": "2.25.0"
   },
   "devDependencies": {
     "@config-plugins/react-native-webrtc": "13.0.0",

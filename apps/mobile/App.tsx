@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { registerGlobals } from '@livekit/react-native';
+
+registerGlobals();
 import { Animated, Easing } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
