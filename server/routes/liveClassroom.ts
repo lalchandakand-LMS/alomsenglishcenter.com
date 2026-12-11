@@ -234,6 +234,104 @@ liveClassroomRouter.post('/:classId/livekit-token', requireAuth, async (req: Aut
   }
 });
 
+
+/** Mint a short-lived server-side room-admin token for LiveKit RoomService calls. */
+export function createLiveKitRoomAdminToken(input: {
+  apiKey: string;
+  apiSecret: string;
+  roomName: string;
+  nowSeconds?: number;
+}) {
+  const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const header = encodeJwtPart({ alg: 'HS256', typ: 'JWT' });
+  const payload = encodeJwtPart({
+    iss: input.apiKey,
+    sub: 'aec-live-classroom-service',
+    nbf: now - 5,
+    exp: now + 60,
+    video: { roomAdmin: true, room: input.roomName },
+  });
+  const unsigned = `${header}.${payload}`;
+  const signature = crypto.createHmac('sha256', input.apiSecret).update(unsigned).digest('base64url');
+  return `${unsigned}.${signature}`;
+}
+
+/**
+ * Teacher/Admin can grant or revoke a learner's microphone permission.
+ * The student JWT remains listen-only; the authoritative permission is changed
+ * by the server through LiveKit RoomService after verifying class enrollment.
+ */
+liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const access = await getClassAccess(req.params.classId, req);
+    if ('error' in access || !access.staff) {
+      res.status(access && 'error' in access && access.error === 'not_found' ? 404 : 403)
+        .json({ error: 'Only the assigned teacher or an admin can manage speaking permissions.' });
+      return;
+    }
+    if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'livekit') {
+      res.status(409).json({ error: 'Speaking permissions are available only in an active LiveKit classroom.' });
+      return;
+    }
+    const canPublish = req.body?.canPublish;
+    if (typeof canPublish !== 'boolean') {
+      res.status(400).json({ error: 'canPublish must be true or false.' });
+      return;
+    }
+    const db = getDb();
+    const target = await db.get<{ uid: string }>(
+      "SELECT uid FROM users WHERE uid = ? AND role = 'student' AND active = 1",
+      [req.params.userId]
+    );
+    if (!target) {
+      res.status(404).json({ error: 'Active student account not found.' });
+      return;
+    }
+    const courseId = String(access.liveClass.course_id || '');
+    const batchId = String(access.liveClass.batch_id || '');
+    const enrollment = await db.get<{ id: string }>(
+      "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND batch_id = ? AND status IN ('active', 'completed')",
+      [target.uid, courseId, batchId]
+    );
+    if (!enrollment) {
+      res.status(403).json({ error: 'This student is not enrolled in the classroom batch.' });
+      return;
+    }
+
+    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+      res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
+      return;
+    }
+    const roomName = `aec-${req.params.classId}`;
+    const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
+    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/UpdateParticipant`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        room: roomName,
+        identity: target.uid,
+        permission: { canSubscribe: true, canPublish, canPublishData: true, canUpdateMetadata: false },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      res.status(response.status === 404 ? 409 : 502).json({
+        error: response.status === 404 ? 'Student is not currently connected to this Live Class.' : 'LiveKit could not update the student permission.',
+        detail,
+      });
+      return;
+    }
+    res.json({ classId: req.params.classId, userId: target.uid, canPublish, updated: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update speaking permission.' });
+  }
+});
+
 liveClassroomRouter.post('/:classId/start', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const access = await getClassAccess(req.params.classId, req);
