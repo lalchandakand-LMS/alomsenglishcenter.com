@@ -481,9 +481,13 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
             );
           }
         }
+        // Removing a branch from the CMS archives it; historical enrollments,
+        // payments, attendance and audit records may still reference its ID.
         if (keepIds.length > 0) {
           const placeholders = keepIds.map(() => '?').join(', ');
-          await tx.run(`DELETE FROM branches WHERE id NOT IN (${placeholders})`, keepIds);
+          await tx.run(`UPDATE branches SET active = 0 WHERE id NOT IN (${placeholders})`, keepIds);
+        } else {
+          await tx.run('UPDATE branches SET active = 0');
         }
       }
 
