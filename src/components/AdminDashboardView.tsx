@@ -1470,6 +1470,7 @@ function AdminOperationsPanels({
       { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount}টি খসড়া` : `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', tone: 'text-amber-400', icon: <Wallet className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analyticsSummary?.activeEnrollments ?? analytics.activeEnrollments, hint: lang === 'bn' ? `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments}টি সম্পন্ন` : `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
       { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
@@ -1478,20 +1479,20 @@ function AdminOperationsPanels({
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="relative isolate overflow-hidden rounded-3xl border border-blue-200/30 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] p-6 sm:p-8 shadow-2xl shadow-blue-950/25">
-          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-300/20 blur-3xl" />
+        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-400/30 bg-[#06122d]/90 p-6 sm:p-8 shadow-2xl shadow-blue-950/40 backdrop-blur-xl">
+          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
+          <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
           <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="relative z-10 max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/30 bg-cyan-200/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-100">
+              <p className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-orange-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
                 Alom's English Center · LMS
               </p>
               <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
-                <span className="mt-1 block text-[#FFE16B]">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
+                <span className="mt-1 block text-[#FF9A1F]">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-blue-50/90 sm:text-sm">
+              <p className="mt-3 max-w-xl text-xs leading-6 text-slate-200/90 sm:text-sm">
                 {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
@@ -1511,10 +1512,10 @@ function AdminOperationsPanels({
               <img
                 src={adminHeroArtwork}
                 alt={lang === 'bn' ? 'Alom’s English Center শিক্ষার পরিবেশ' : "Alom's English Center learning environment"}
-                className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-cyan-200/20 sm:max-h-64 lg:max-h-60"
+                className="aec-admin-building relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-300/30 sm:max-h-64 lg:max-h-60"
                 loading="eager"
               />
-              <p className="absolute -bottom-3 right-3 rounded-xl border border-cyan-100/30 bg-[#071B58]/90 px-4 py-2 text-xs font-bold italic text-cyan-100 shadow-xl">
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-orange-100/30 bg-[#07132F]/90 px-4 py-2 text-xs font-bold italic text-cyan-100 shadow-xl">
                 {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
               </p>
             </div>
