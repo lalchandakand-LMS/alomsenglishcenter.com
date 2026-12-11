@@ -645,7 +645,7 @@ export const apiClient = {
     ),
 
   startLiveClassroom: (classId: string) =>
-    request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' }>(
+    request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(
       `/api/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }
     ),
 
@@ -669,8 +669,19 @@ export const apiClient = {
     request<{ left: boolean }>(`/api/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }),
 
   endLiveClassroom: (classId: string) =>
-    request<{ classId: string; status: 'ended'; endedAt: string }>(
+    request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(
       `/api/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }
+    ),
+
+  getLiveKitParticipants: (classId: string) =>
+    request<{ classId: string; roomName: string; participants: Array<{ userId: string; displayName: string; metadata: string; joinedAt: string | number | null; canPublish: boolean; canSubscribe: boolean }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-participants`
+    ),
+
+  setLiveKitSpeakingPermission: (classId: string, userId: string, canPublish: boolean) =>
+    request<{ classId: string; userId: string; canPublish: boolean; updated: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/participants/${encodeURIComponent(userId)}/speaking-permission`,
+      { method: 'POST', body: JSON.stringify({ canPublish }) }
     ),
 
   bookLiveClass: (id: string) =>

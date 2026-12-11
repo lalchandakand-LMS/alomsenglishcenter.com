@@ -791,7 +791,7 @@ export type ClassroomPeer = { user_id: string; display_name: string; role: strin
 export type ClassroomSignal = { id: string; fromUserId: string; toUserId: string | null; type: string; payload: unknown; createdAt: string };
 
 export async function startAecClassroom(token: string, classId: string) {
-  return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' }>(`/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }, token);
+  return request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(`/live-classroom/${encodeURIComponent(classId)}/start`, { method: 'POST' }, token);
 }
 export type ClassroomIceServer = { urls: string | string[]; username?: string; credential?: string };
 
@@ -809,7 +809,28 @@ export async function leaveAecClassroom(token: string, classId: string) {
   return request<{ left: boolean }>(`/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }, token);
 }
 export async function endAecClassroom(token: string, classId: string) {
-  return request<{ classId: string; status: 'ended'; endedAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }, token);
+  return request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(`/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }, token);
+}
+
+export type LiveKitParticipant = {
+  userId: string;
+  displayName: string;
+  metadata: string;
+  joinedAt: string | number | null;
+  canPublish: boolean;
+  canSubscribe: boolean;
+};
+export async function getAecLiveKitParticipants(token: string, classId: string) {
+  return request<{ classId: string; roomName: string; participants: LiveKitParticipant[] }>(
+    `/live-classroom/${encodeURIComponent(classId)}/livekit-participants`, {}, token
+  );
+}
+export async function setAecLiveKitSpeakingPermission(token: string, classId: string, userId: string, canPublish: boolean) {
+  return request<{ classId: string; userId: string; canPublish: boolean; updated: boolean }>(
+    `/live-classroom/${encodeURIComponent(classId)}/participants/${encodeURIComponent(userId)}/speaking-permission`,
+    { method: 'POST', body: JSON.stringify({ canPublish }) },
+    token
+  );
 }
 
 export async function getCourseLessons(token: string, courseId: string) {
