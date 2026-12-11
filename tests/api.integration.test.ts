@@ -3422,12 +3422,39 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       }
     }
 
-    const ended = await apiJson<{ status: string }>(
-      '/api/live-classroom/' + actualClassId + '/end',
-      { method: 'POST', token: adminToken }
-    );
+    const previousEndLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    const originalEndFetch = globalThis.fetch;
+    const deletedLiveKitRooms: Array<Record<string, unknown>> = [];
+    process.env.LIVEKIT_URL = 'wss://live.example.test';
+    process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+    process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.startsWith('https://live.example.test/')) return originalEndFetch(input, init);
+      assert.ok(url.endsWith('/DeleteRoom'), 'ending an SFU class must delete its LiveKit room');
+      deletedLiveKitRooms.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+    let ended: Awaited<ReturnType<typeof apiJson<{ status: string; mediaRoomClosed?: boolean }>>>;
+    try {
+      ended = await apiJson<{ status: string; mediaRoomClosed?: boolean }>(
+        '/api/live-classroom/' + actualClassId + '/end',
+        { method: 'POST', token: adminToken }
+      );
+    } finally {
+      globalThis.fetch = originalEndFetch;
+      if (previousEndLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousEndLiveKitEnv.url;
+      if (previousEndLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousEndLiveKitEnv.key;
+      if (previousEndLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousEndLiveKitEnv.secret;
+    }
     assert.equal(ended.status, 200);
     assert.equal(ended.data.status, 'ended');
+    assert.equal(ended.data.mediaRoomClosed, true);
+    assert.deepEqual(deletedLiveKitRooms, [{ room: 'aec-' + actualClassId }]);
     const afterEnd = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
       method: 'POST', token: studentToken,
     });

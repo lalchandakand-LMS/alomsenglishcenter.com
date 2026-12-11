@@ -750,6 +750,33 @@ liveClassroomRouter.post('/:classId/leave', requireAuth, async (req: Authenticat
   }
 });
 
+/** Close an SFU room after the LMS has durably ended its class. */
+export async function deleteLiveKitRoom(input: {
+  liveKitUrl: string;
+  apiKey: string;
+  apiSecret: string;
+  roomName: string;
+}) {
+  const serviceUrl = input.liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+  const adminToken = createLiveKitRoomAdminToken({
+    apiKey: input.apiKey,
+    apiSecret: input.apiSecret,
+    roomName: input.roomName,
+  });
+  const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/DeleteRoom`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room: input.roomName }),
+    signal: AbortSignal.timeout(8000),
+  });
+  // Deleting an already-absent room is an idempotent success.
+  if (response.status === 404) return true;
+  if (!response.ok) {
+    throw new Error(`LiveKit DeleteRoom request failed (HTTP ${response.status}).`);
+  }
+  return true;
+}
+
 liveClassroomRouter.post('/:classId/end', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const access = await getClassAccess(req.params.classId, req);
@@ -774,8 +801,32 @@ liveClassroomRouter.post('/:classId/end', requireAuth, async (req: Authenticated
       // Release student room claims while keeping membership pollable for class-ended.
       await tx.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [req.params.classId]);
     });
-    // Keep members pollable so clients can receive class-ended, then leave normally.
-    res.json({ classId: req.params.classId, status: 'ended', endedAt: now });
+    // Stop issuing tokens immediately (the class is inactive above), then close
+    // the SFU room so connected participants are removed instead of waiting for
+    // the room's empty-timeout. LMS class ending remains successful if the SFU
+    // is temporarily unavailable; expose the cleanup result for Admin diagnostics.
+    let mediaRoomClosed: boolean | undefined;
+    if (String(access.liveClass.class_mode || '') === 'livekit') {
+      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      if (/^wss:\/\//i.test(liveKitUrl) && apiKey && apiSecret.length >= 32) {
+        try {
+          mediaRoomClosed = await deleteLiveKitRoom({
+            liveKitUrl,
+            apiKey,
+            apiSecret,
+            roomName: `aec-${req.params.classId}`,
+          });
+        } catch {
+          mediaRoomClosed = false;
+        }
+      } else {
+        mediaRoomClosed = false;
+      }
+    }
+    // Keep members pollable so legacy clients can receive class-ended.
+    res.json({ classId: req.params.classId, status: 'ended', endedAt: now, ...(mediaRoomClosed === undefined ? {} : { mediaRoomClosed }) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to end classroom.' });
   }
