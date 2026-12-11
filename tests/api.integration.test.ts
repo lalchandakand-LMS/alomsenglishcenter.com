@@ -2112,45 +2112,35 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   assert.equal(restoredUser?.uid, backupUserUid, 'database restore must recover user accounts');
 });
 
-test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attempts', async () => {
-  // Promote an isolated admin user so we can test 429 rate limiting without affecting primary super_admin
+test('8. Admin PIN rate-limiting and single-Admin policy are enforced', async () => {
+  // Registration always creates a student; the API must reject promotion when the unified Admin exists.
   const regAdmin2 = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
     method: 'POST',
     body: {
-      displayName: 'Second Admin',
+      displayName: 'Second Admin Candidate',
       email: 'sec.admin@alomsenglishcenter.com',
       password: 'AdminTwoPass!2026',
     },
   });
+  assert.equal(regAdmin2.status, 201);
   const secUid = regAdmin2.data.user.uid;
 
-  await apiJson(`/api/admin/users/${secUid}/role`, {
+  const promotion = await apiJson<{ error: string }>(`/api/admin/users/${secUid}/role`, {
     method: 'PATCH',
     token: adminToken,
     pinToken: adminPinToken,
     body: { role: 'admin', active: true },
   });
+  assert.equal(promotion.status, 409);
+  assert.match(promotion.data.error, /Only one Admin account is allowed/i);
+  const unchanged = await db.get<{ role: string }>('SELECT role FROM users WHERE uid = ?', [secUid]);
+  assert.equal(unchanged?.role, 'student');
 
-  const loginAdmin2 = await apiJson<{ token: string }>('/api/auth/login', {
-    method: 'POST',
-    body: {
-      email: 'sec.admin@alomsenglishcenter.com',
-      password: 'AdminTwoPass!2026',
-    },
-  });
-  const admin2Token = loginAdmin2.data.token;
-
-  const forbiddenElevation = await apiJson('/api/admin/users/' + secUid + '/role', {
-    method: 'PATCH',
-    token: admin2Token,
-    body: { role: 'super_admin' },
-  });
-  assert.equal(forbiddenElevation.status, 403);
-
+  // Exercise PIN throttling with the single legitimate Admin account.
   for (let i = 0; i < 5; i += 1) {
     const attempt = await apiJson('/api/admin/verify-pin', {
       method: 'POST',
-      token: admin2Token,
+      token: adminToken,
       body: { pin: '999999' },
     });
     assert.equal(attempt.status, 403);
@@ -2158,7 +2148,7 @@ test('8. Admin PIN rate-limiting blocks brute-force guesses after 5 failed attem
 
   const locked = await apiJson('/api/admin/verify-pin', {
     method: 'POST',
-    token: admin2Token,
+    token: adminToken,
     body: { pin: '492817' },
   });
   assert.equal(locked.status, 429);
