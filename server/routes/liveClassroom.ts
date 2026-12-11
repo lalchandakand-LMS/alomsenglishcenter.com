@@ -407,6 +407,55 @@ liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (re
   }
 });
 
+/** Return only the authenticated participant's current SFU publish permission. */
+liveClassroomRouter.get('/:classId/livekit-self-permission', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const access = await getClassAccess(req.params.classId, req);
+    if ('error' in access) {
+      res.status(access.error === 'not_found' ? 404 : 403).json({ error: 'Classroom access denied.' });
+      return;
+    }
+    if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'livekit') {
+      res.status(409).json({ error: 'Microphone permissions are available only in an active LiveKit classroom.' });
+      return;
+    }
+    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+      res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
+      return;
+    }
+    const roomName = `aec-${req.params.classId}`;
+    const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
+    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/GetParticipant`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: roomName, identity: req.user!.uid }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 404) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ classId: req.params.classId, connected: false, canPublish: false });
+      return;
+    }
+    if (!response.ok) {
+      res.status(502).json({ error: 'LiveKit could not verify your microphone permission.' });
+      return;
+    }
+    const result = await response.json() as { participant?: { permission?: { canPublish?: boolean } } };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      classId: req.params.classId,
+      connected: Boolean(result.participant),
+      canPublish: Boolean(result.participant?.permission?.canPublish),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to verify microphone permission.' });
+  }
+});
+
 /**
  * Teacher/Admin can grant or revoke a learner's microphone permission.
  * The student JWT remains listen-only; the authoritative permission is changed

@@ -820,6 +820,13 @@ export async function getAecLiveKitToken(token: string, classId: string) {
     token
   );
 }
+export async function getAecLiveKitSelfPermission(token: string, classId: string) {
+  return request<{ classId: string; connected: boolean; canPublish: boolean }>(
+    `/live-classroom/${encodeURIComponent(classId)}/livekit-self-permission`,
+    {},
+    token
+  );
+}
 export type LiveKitParticipant = {
   userId: string;
   displayName: string;

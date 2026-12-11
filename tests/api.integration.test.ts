@@ -3105,6 +3105,29 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(liveKitJoin.data.mode, 'livekit');
       assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
       assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
+      const originalPermissionFetch = globalThis.fetch;
+      let selfPermissionRequest: Record<string, unknown> | undefined;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.endsWith('/twirp/livekit.RoomService/GetParticipant')) return originalPermissionFetch(input, init);
+        selfPermissionRequest = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        return new Response(JSON.stringify({
+          participant: { permission: { canPublish: false } },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as typeof fetch;
+      try {
+        const selfPermission = await apiJson<{ connected: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-self-permission',
+          { token: studentToken }
+        );
+        assert.equal(selfPermission.status, 200);
+        assert.equal(selfPermission.data.connected, true);
+        assert.equal(selfPermission.data.canPublish, false);
+        assert.deepEqual(selfPermissionRequest, { room: 'aec-' + actualClassId, identity: studentUid });
+      } finally {
+        globalThis.fetch = originalPermissionFetch;
+      }
+
       const liveKitLeave = await apiJson<{ left: boolean }>(
         '/api/live-classroom/' + actualClassId + '/leave',
         { method: 'POST', token: studentToken }
