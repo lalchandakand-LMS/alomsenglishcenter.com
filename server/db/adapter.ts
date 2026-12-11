@@ -261,6 +261,9 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       '010_publish_verified_job_english_course.sql',
       '016_email_verification_codes.sql',
       '017_auth_rate_limits.sql',
+      '019_live_classroom_signaling.sql',
+      '020_live_classroom_student_lock.sql',
+      '021_password_reset_codes.sql',
     ]);
 
     // Existing pre-ledger installations are baselined only when the complete known
@@ -370,6 +373,14 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       for (const [column, definition] of teacherColumns) {
         if (!(await hasColumn(db, 'users', column))) await db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
       }
+      const liveClassColumns: Array<[string, string]> = [
+        ['course_id', 'VARCHAR(96) DEFAULT NULL'],
+        ['batch_id', 'VARCHAR(96) DEFAULT NULL'],
+        ['class_mode', "VARCHAR(24) NOT NULL DEFAULT 'external'"],
+      ];
+      for (const [column, definition] of liveClassColumns) {
+        if (!(await hasColumn(db, 'live_classes', column))) await db.exec(`ALTER TABLE live_classes ADD COLUMN ${column} ${definition}`);
+      }
     } else {
       const lessonColumns = await db.all<{ name: string }>('PRAGMA table_info(lessons)');
       const existingLessonColumns = new Set(lessonColumns.map((column) => column.name));
@@ -390,6 +401,11 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
       for (const [column, definition] of teacherColumns) {
         if (!(await hasColumn(db, 'users', column))) await db.exec(`ALTER TABLE users ADD COLUMN ${column} ${definition}`);
       }
+      const refreshedLiveColumns = await db.all<{ name: string }>('PRAGMA table_info(live_classes)');
+      const existingLiveColumns = new Set(refreshedLiveColumns.map((column) => column.name));
+      if (!existingLiveColumns.has('course_id')) await db.exec('ALTER TABLE live_classes ADD COLUMN course_id TEXT DEFAULT NULL');
+      if (!existingLiveColumns.has('batch_id')) await db.exec('ALTER TABLE live_classes ADD COLUMN batch_id TEXT DEFAULT NULL');
+      if (!existingLiveColumns.has('class_mode')) await db.exec("ALTER TABLE live_classes ADD COLUMN class_mode TEXT NOT NULL DEFAULT 'external'");
     }
 
 

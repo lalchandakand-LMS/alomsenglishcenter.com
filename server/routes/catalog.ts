@@ -76,6 +76,9 @@ export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
     seatsBooked: Number(row.seats_booked ?? 0),
     meetingLink: String(row.meeting_link),
     active: Number(row.active ?? 1) === 1,
+    courseId: row.course_id ? String(row.course_id) : '',
+    batchId: row.batch_id ? String(row.batch_id) : '',
+    classMode: String(row.class_mode || 'external') === 'livekit' ? 'livekit' : String(row.class_mode || 'external') === 'p2p' ? 'p2p' : 'external',
   };
 }
 
@@ -146,15 +149,23 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     const lessonRows = await db.all<Record<string, unknown>>(
       'SELECT id, course_id, batch_id, title, module_title, order_index, duration_minutes, is_free_preview, is_published, video_url, quiz_json FROM lessons WHERE is_published = 1 ORDER BY order_index ASC'
     );
-    let studentBatchByCourse = new Map<string, string | null>();
+    const studentBatchesByCourse = new Map<string, Set<string>>();
     let activeBatchIds = new Set<string>();
     if (req.user?.role === 'student') {
       const enrollmentRows = await db.all<{ course_id: string; batch_id: string | null }>(
         "SELECT course_id, batch_id FROM enrollments WHERE user_id = ? AND status IN ('active', 'completed')",
         [req.user.uid]
       );
-      studentBatchByCourse = new Map(enrollmentRows.map((row) => [String(row.course_id), row.batch_id ? String(row.batch_id) : null]));
-      const activeBatchRows = await db.all<{ id: string }>('SELECT id FROM course_batches WHERE active = 1');
+      for (const row of enrollmentRows) {
+        if (!row.batch_id) continue;
+        const courseId = String(row.course_id);
+        const assigned = studentBatchesByCourse.get(courseId) || new Set<string>();
+        assigned.add(String(row.batch_id));
+        studentBatchesByCourse.set(courseId, assigned);
+      }
+      const activeBatchRows = await db.all<{ id: string }>(
+        'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.active = 1 AND c.published = 1 AND c.trashed = 0'
+      );
       activeBatchIds = new Set(activeBatchRows.map((row) => String(row.id)));
     }
 
@@ -180,9 +191,9 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     for (const lr of lessonRows) {
       const cid = String(lr.course_id);
       if (req.user?.role === 'student') {
-        const assignedBatchId = studentBatchByCourse.get(cid);
+        const assignedBatchIds = studentBatchesByCourse.get(cid) || new Set<string>();
         const lessonBatchId = lr.batch_id ? String(lr.batch_id) : null;
-        if (lessonBatchId && (lessonBatchId !== assignedBatchId || !activeBatchIds.has(lessonBatchId))) continue;
+        if (lessonBatchId && (!assignedBatchIds.has(lessonBatchId) || !activeBatchIds.has(lessonBatchId))) continue;
       }
       if (!lessonSummariesByCourse[cid]) lessonSummariesByCourse[cid] = [];
       let hasQuiz = false;
@@ -233,7 +244,18 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       settings: safeSettings,
       courses,
       courseBatches,
-      liveClasses: liveRows.map(mapLiveClassRow),
+      liveClasses: liveRows
+        .filter((row) => {
+          if (req.user?.role !== 'student' || String(row.class_mode || 'external') !== 'p2p') return true;
+          const courseId = String(row.course_id || '');
+          const batchId = String(row.batch_id || '');
+          return Boolean(
+            courseId && batchId &&
+            studentBatchesByCourse.get(courseId)?.has(batchId) &&
+            activeBatchIds.has(batchId)
+          );
+        })
+        .map(mapLiveClassRow),
       branchManagers: branchManagerRows.map((bm) => ({
         id: String(bm.id),
         name: String(bm.name),
@@ -294,7 +316,9 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
       [courseId]
     );
 
-    const lessons: Lesson[] = rows.map((r) => {
+    // Learner quiz payloads intentionally omit answer keys, so this response DTO
+    // is narrower than the internal Lesson authoring type.
+    const lessons = rows.map((r) => {
       const freePreview = Number(r.is_free_preview ?? 0) === 1;
       const lessonBatchId = r.batch_id ? String(r.batch_id) : null;
       const canAccess = isPrivileged ||
@@ -309,6 +333,15 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         }
       }
       const hasQuiz = Array.isArray(quizQuestions) && quizQuestions.length > 0;
+      // Never expose answer keys or explanations before a learner submits the quiz.
+      // Staff retain the full question payload for course authoring and review.
+      const responseQuizQuestions = isPrivileged
+        ? (quizQuestions || [])
+        : (quizQuestions || []).map((question) => ({
+            id: question.id,
+            question: question.question,
+            options: question.options,
+          }));
 
       return {
         id: String(r.id),
@@ -326,7 +359,7 @@ catalogRouter.get('/courses/:courseId/lessons', async (req: AuthenticatedRequest
         attachmentUrl: canAccess ? String(r.attachment_url || '') : '',
         thumbnailUrl: String(r.thumbnail_url || ''),
         published: Number(r.is_published ?? 1) === 1,
-        quizQuestions: canAccess ? quizQuestions : [],
+        quizQuestions: canAccess ? responseQuizQuestions : [],
       };
     });
 

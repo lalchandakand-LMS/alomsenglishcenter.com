@@ -26,7 +26,7 @@ export function hashVerificationCode(code: string): string {
   return crypto.createHmac('sha256', otpKey).update(code, 'utf8').digest('hex');
 }
 
-export async function sendVerificationCode(email: string, code: string): Promise<void> {
+export async function sendVerificationCode(email: string, code: string, expiryMinutes = 10): Promise<void> {
   if (testMailer) {
     await testMailer(email, code);
     return;
@@ -45,7 +45,7 @@ export async function sendVerificationCode(email: string, code: string): Promise
       from: ENV.emailFrom,
       to: [email],
       subject: 'Verify your Alom’s English Center account',
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#172033"><h2>Verify your email</h2><p>Use this one-time code to activate your Alom’s English Center account:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f1f5f9;text-align:center">${code}</div><p>This code expires in 10 minutes. If you did not request this, you can ignore this email.</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#172033"><h2>Verify your email</h2><p>Use this one-time code to activate your Alom’s English Center account:</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px;background:#f1f5f9;text-align:center">${code}</div><p>This code expires in ${expiryMinutes} minutes. If you did not request this, you can ignore this email.</p></div>`,
     }),
   });
   if (!response.ok) {
@@ -75,4 +75,6 @@ export async function sendPasswordResetCode(email: string, code: string): Promis
   });
   if (!response.ok) throw new Error(`Unable to send password recovery email (HTTP ${response.status}).`);
 }
+
+
 

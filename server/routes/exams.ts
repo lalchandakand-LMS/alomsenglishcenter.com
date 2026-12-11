@@ -2,8 +2,19 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
+import { requireAdminPin } from './admin.js';
 
 export const examsRouter = Router();
+
+// Every Admin mutation in the exam/assignment API requires a fresh Admin PIN grant.
+// Teacher mutations remain governed by course ownership checks below.
+examsRouter.use((req, res, next) => {
+  // The shared /api router is mounted before /api/admin. Let the Admin PIN
+  // verification endpoint reach its own handler instead of requiring a PIN first.
+  if (req.path === '/admin/verify-pin') return next();
+  if ((req as AuthenticatedRequest).user?.role !== 'admin' || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) return next();
+  return requireAdminPin(req as AuthenticatedRequest, res, next);
+});
 
 function isStaff(req: AuthenticatedRequest): boolean {
   return (
@@ -199,16 +210,36 @@ examsRouter.post('/exams/:examId/submit', requireAuth, async (req: Authenticated
       }
     }
 
-    const answers = ((req.body as { answers?: Record<string, number> })?.answers || {}) as Record<
-      string,
-      number
-    >;
+    const rawAnswers = (req.body as { answers?: unknown } | undefined)?.answers;
+    if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+      res.status(400).json({ error: 'Answers must be provided as a question-to-option map.' });
+      return;
+    }
+    const answers = rawAnswers as Record<string, unknown>;
     const qRows = await db.all<Record<string, unknown>>(
       'SELECT * FROM exam_questions WHERE exam_id = ? ORDER BY order_index ASC',
       [examId]
     );
     if (qRows.length === 0) {
       res.status(400).json({ error: 'Exam has no questions configured.' });
+      return;
+    }
+
+    const allowedQuestionIds = new Set(qRows.map((question) => String(question.id)));
+    for (const [questionId, selectedIndex] of Object.entries(answers)) {
+      const question = qRows.find((row) => String(row.id) === questionId);
+      if (!question) {
+        res.status(400).json({ error: 'Answers contain a question that does not belong to this exam.' });
+        return;
+      }
+      const options = JSON.parse(String(question.options_json || '[]')) as unknown;
+      if (!Array.isArray(options) || !Number.isInteger(selectedIndex) || (selectedIndex as number) < 0 || (selectedIndex as number) >= options.length) {
+        res.status(400).json({ error: 'An answer contains an invalid option for its question.' });
+        return;
+      }
+    }
+    if (Object.keys(answers).length > allowedQuestionIds.size) {
+      res.status(400).json({ error: 'Too many answers were submitted.' });
       return;
     }
 
@@ -277,6 +308,24 @@ async function ensureTeacherOwnsCourse(
   }
   if (req.user?.role === 'teacher' && course.instructor_id !== req.user.uid) {
     res.status(403).json({ error: 'Teachers can only manage assessments for their assigned courses.' });
+    return false;
+  }
+  return true;
+}
+
+async function ensureExamQuestionsEditable(
+  res: { status: (code: number) => { json: (body: unknown) => void } },
+  examId: string
+): Promise<boolean> {
+  const attempts = await getDb().get<{ total: number | string }>(
+    'SELECT COUNT(*) AS total FROM exam_attempts WHERE exam_id = ?',
+    [examId]
+  );
+  if (Number(attempts?.total || 0) > 0) {
+    res.status(409).json({
+      error: 'এই পরীক্ষায় শিক্ষার্থীর submission রয়েছে। ফলাফলের নির্ভরযোগ্যতা বজায় রাখতে প্রশ্ন যোগ, সম্পাদনা বা মুছে ফেলা বন্ধ। নতুন সংস্করণের জন্য আলাদা পরীক্ষা তৈরি করুন।',
+      code: 'EXAM_QUESTIONS_LOCKED_AFTER_ATTEMPTS',
+    });
     return false;
   }
   return true;
@@ -463,6 +512,7 @@ examsRouter.post(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, examRow.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
 
 
       const countRow = await db.get<{ cnt: number }>(
@@ -520,6 +570,7 @@ examsRouter.put(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
       const question = await db.get<{ id: string }>(
         'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
         [questionId, examId]
@@ -552,6 +603,7 @@ examsRouter.delete(
         return;
       }
       if (!(await ensureTeacherOwnsCourse(req, res, exam.course_id))) return;
+      if (!(await ensureExamQuestionsEditable(res, examId))) return;
       const question = await db.get<{ id: string }>(
         'SELECT id FROM exam_questions WHERE id = ? AND exam_id = ?',
         [questionId, examId]
@@ -804,14 +856,15 @@ examsRouter.patch(
       const { submissionId } = req.params;
       const body = req.body as { grade?: number; feedback?: string };
       const grade = Number(body.grade ?? 0);
-      if (!Number.isFinite(grade) || grade < 0 || grade > 1000) {
+      const feedback = String(body.feedback || '').trim();
+      if (!Number.isFinite(grade) || grade < 0 || grade > 1000 || feedback.length > 5000) {
         res.status(400).json({ error: 'Invalid numeric grade.' });
         return;
       }
 
       const db = getDb();
-      const subRow = await db.get<{ course_id: string }>(
-        `SELECT a.course_id
+      const subRow = await db.get<{ course_id: string; max_marks: number }>(
+        `SELECT a.course_id, a.max_marks
          FROM assignment_submissions s
          INNER JOIN assignments a ON s.assignment_id = a.id
          WHERE s.id = ?`,
@@ -821,12 +874,16 @@ examsRouter.patch(
         res.status(404).json({ error: 'Submission not found.' });
         return;
       }
+      if (grade > Number(subRow.max_marks ?? 100)) {
+        res.status(400).json({ error: `Grade cannot exceed the assignment maximum of ${Number(subRow.max_marks ?? 100)}.` });
+        return;
+      }
       if (!(await ensureTeacherOwnsCourse(req, res, subRow.course_id))) return;
 
       const now = new Date().toISOString();
       await db.run(
         "UPDATE assignment_submissions SET grade = ?, feedback = ?, status = 'graded', graded_at = ? WHERE id = ?",
-        [grade, (body.feedback || '').trim(), now, submissionId]
+        [grade, feedback, now, submissionId]
       );
       res.json({ id: submissionId, grade, status: 'graded', gradedAt: now });
     } catch (err) {

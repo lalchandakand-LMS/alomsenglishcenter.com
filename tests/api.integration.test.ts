@@ -60,10 +60,13 @@ async function apiJson<T = Record<string, unknown>>(
   pathname: string,
   options?: {
     method?: string; body?: unknown; token?: string; pinToken?: string;
-    cookie?: string; origin?: string; fetchSite?: string;
+    cookie?: string; origin?: string; fetchSite?: string; skipPinToken?: boolean;
   }
 ): Promise<{ status: number; data: T }> {
-  const result = await apiJsonRaw<Record<string, unknown>>(pathname, options);
+  const requestOptions = options?.token === adminToken && !options?.pinToken && !options?.skipPinToken && pathname !== '/api/admin/verify-pin'
+    ? { ...options, pinToken: adminPinToken }
+    : options;
+  const result = await apiJsonRaw<Record<string, unknown>>(pathname, requestOptions);
   if (pathname === '/api/auth/register' && result.status === 201 && result.data.verificationRequired === true) {
     const email = String(result.data.email || '');
     const verified = await apiJsonRaw<T>('/api/auth/verify-email', {
@@ -269,13 +272,22 @@ test('2a1. Auth endpoints reject non-string email and OTP fields safely', async 
 
 test('2b. Email OTP is required, expires, locks after five failures, and resend replaces the old code', async () => {
   const email = 'otp.security@example.com';
+  const phone = `017${String(Date.now()).slice(-8)}`;
   const registered = await apiJsonRaw<{ verificationRequired: boolean; email: string; token?: string }>('/api/auth/register', {
     method: 'POST',
-    body: { displayName: 'OTP Security', email, password: 'SecureOtpPass!2026' },
+    body: { displayName: 'OTP Security', email, phone, password: 'SecureOtpPass!2026' },
   });
   assert.equal(registered.status, 201);
   assert.equal(registered.data.verificationRequired, true);
   assert.equal(registered.data.token, undefined, 'pending registration must not receive a session');
+  const registrationSignal = await db.get<{ action_type: string; actor_email: string; summary: string }>(
+    "SELECT action_type, actor_email, summary FROM activity_logs WHERE actor_email = ? AND action_type = 'student_registration' ORDER BY created_at DESC LIMIT 1",
+    [email],
+  );
+  assert.equal(registrationSignal?.action_type, 'student_registration');
+  assert.equal(registrationSignal?.actor_email, email);
+  assert.equal(JSON.parse(String(registrationSignal?.summary || '{}')).ipFingerprint !== undefined, true);
+  assert.equal(JSON.parse(String(registrationSignal?.summary || '{}')).clientSignature !== undefined, true);
   const pendingLogin = await apiJsonRaw<{ verificationRequired?: boolean }>('/api/auth/login', {
     method: 'POST', body: { email, password: 'SecureOtpPass!2026' },
   });
@@ -316,6 +328,15 @@ test('2b. Email OTP is required, expires, locks after five failures, and resend 
   assert.equal(verified.data.verified, true);
   assert.equal(verified.data.user.email, email);
   assert.ok(verified.data.token);
+  const unverifiedPhoneLogin = await apiJsonRaw('/api/auth/login', {
+    method: 'POST', body: { email: phone, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(unverifiedPhoneLogin.status, 401, 'an unverified contact number must not be accepted as a login identifier');
+  const duplicatePhoneRegistration = await apiJsonRaw('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Duplicate Phone', email: 'otp.duplicate-phone@example.com', phone, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(duplicatePhoneRegistration.status, 409);
 
   const expiredEmail = 'otp.expired@example.com';
   const expiredRegistration = await apiJsonRaw('/api/auth/register', {
@@ -355,6 +376,91 @@ test('2b1. Concurrent verification requests can consume a correct OTP only once'
     'SELECT id FROM email_verification_codes WHERE email = ?', [email]
   );
   assert.equal(remainingCode, undefined, 'successful verification must consume the OTP');
+});
+
+test('2b1a. Password recovery sends a one-time email OTP, changes password, and revokes old sessions', async () => {
+  const email = 'password.recovery@example.com';
+  const registered = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
+    method: 'POST', body: { displayName: 'Password Recovery', email, password: 'OldPassword!2026' },
+  });
+  assert.equal(registered.status, 201);
+  const oldToken = registered.data.token;
+  const requested = await apiJsonRaw<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST', body: { email: email.toUpperCase() },
+  });
+  assert.equal(requested.status, 200);
+  assert.equal(requested.data.sent, true);
+  const code = latestVerificationCode;
+  assert.match(code, /^\d{6}$/);
+  const reset = await apiJsonRaw<{ reset: boolean }>('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'NewPassword!2026' },
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.data.reset, true);
+  const oldLogin = await apiJsonRaw('/api/auth/login', {
+    method: 'POST', body: { email, password: 'OldPassword!2026' },
+  });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await apiJsonRaw('/api/auth/login', {
+    method: 'POST', body: { email, password: 'NewPassword!2026' },
+  });
+  assert.equal(newLogin.status, 200);
+  const revokedSession = await apiJsonRaw('/api/auth/me', { token: oldToken });
+  assert.equal(revokedSession.status, 401);
+  const reused = await apiJsonRaw('/api/auth/reset-password', {
+    method: 'POST', body: { email, code, password: 'AnotherPassword!2026' },
+  });
+  assert.equal(reused.status, 400, 'a recovery code must be single-use');
+});
+
+test('2b1b. Password recovery does not reveal whether an email account exists', async () => {
+  const known = await apiJsonRaw('/api/auth/forgot-password', {
+    method: 'POST', body: { email: 'nabila.student@example.com' },
+  });
+  const unknown = await apiJsonRaw('/api/auth/forgot-password', {
+    method: 'POST', body: { email: 'no.account@example.com' },
+  });
+  assert.equal(known.status, 200);
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(known.data, unknown.data);
+});
+
+test('2b2. OTP consumption rolls back if account activation audit logging fails', async () => {
+  const email = 'otp.rollback@example.com';
+  const registered = await apiJsonRaw<{ verificationRequired: boolean }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'OTP Rollback', email, password: 'SecureOtpPass!2026' },
+  });
+  assert.equal(registered.status, 201);
+  const code = latestVerificationCode;
+
+  await db.exec(`CREATE TRIGGER fail_otp_activation_audit
+    BEFORE INSERT ON activity_logs
+    WHEN NEW.actor_email = '${email}'
+    BEGIN SELECT RAISE(ABORT, 'simulated audit insert failure'); END`);
+  try {
+    const failed = await apiJsonRaw('/api/auth/verify-email', {
+      method: 'POST', body: { email, code },
+    });
+    assert.equal(failed.status, 500);
+
+    const pending = await db.get<{ email_verified: number }>(
+      'SELECT email_verified FROM users WHERE email = ?', [email]
+    );
+    const retainedCode = await db.get<{ id: string }>(
+      'SELECT id FROM email_verification_codes WHERE email = ?', [email]
+    );
+    assert.equal(Number(pending?.email_verified), 0, 'failed activation must not verify the account');
+    assert.ok(retainedCode, 'failed activation must roll back OTP consumption');
+  } finally {
+    await db.exec('DROP TRIGGER IF EXISTS fail_otp_activation_audit');
+  }
+
+  const retried = await apiJsonRaw<{ verified?: boolean }>('/api/auth/verify-email', {
+    method: 'POST', body: { email, code },
+  });
+  assert.equal(retried.status, 200, 'the same unconsumed OTP should work after the transient failure');
+  assert.equal(retried.data.verified, true);
 });
 
 test('2c. Registration throttles repeated attempts for the same email before account creation', async () => {
@@ -404,6 +510,8 @@ test('2f. Resend endpoint enforces its per-email limit', async () => {
   for (let i = 0; i < 3; i += 1) {
     const resent = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
     assert.equal(resent.status, 200);
+    // Clear only the short cooldown so this test isolates the rolling per-email limit.
+    await resetPersistentRateLimit(`resend-email-cooldown:${email}`);
   }
   const limited = await apiJsonRaw('/api/auth/resend-verification', { method: 'POST', body: { email } });
   assert.equal(limited.status, 429);
@@ -628,7 +736,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(blockedBefore.status, 403);
 
   // Admin overview requires valid x-admin-pin-token
-  const adminNoPin = await apiJson('/api/admin/overview', { token: adminToken });
+  const adminNoPin = await apiJson('/api/admin/overview', { token: adminToken, skipPinToken: true });
   assert.equal(adminNoPin.status, 403);
 
   // Wrong PIN fails, valid PIN succeeds
@@ -644,9 +752,98 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     token: adminToken,
     body: { pin: '492817' },
   });
-  assert.equal(verifyPinRes.status, 200);
+  assert.equal(verifyPinRes.status, 200, 'Valid installer PIN should verify: ' + JSON.stringify(verifyPinRes.data));
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
+
+  // Low-stock threshold changes are Admin-PIN protected, range-validated and audited.
+  const inventoryCourseId = 'ielts-band-8-mastery';
+  const inventoryCourseBefore = await db.get<{ category: string; low_stock_threshold: number }>(
+    'SELECT category, low_stock_threshold FROM courses WHERE id = ?',
+    [inventoryCourseId]
+  );
+  assert.ok(inventoryCourseBefore, 'seed course must exist for the inventory API regression test');
+  await db.run("UPDATE courses SET category = 'Book Store' WHERE id = ?", [inventoryCourseId]);
+  try {
+    const thresholdWithoutPin = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, skipPinToken: true, body: { lowStockThreshold: 8 },
+    });
+    assert.equal(thresholdWithoutPin.status, 403);
+
+    const invalidThreshold = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: -1 },
+    });
+    assert.equal(invalidThreshold.status, 400);
+
+    const thresholdAboveMaximum = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 100001 },
+    });
+    assert.equal(thresholdAboveMaximum.status, 400);
+    const fractionalThreshold = await apiJson('/api/admin/courses/' + inventoryCourseId + '/inventory', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 8.5 },
+    });
+    assert.equal(fractionalThreshold.status, 400);
+
+    const maximumThreshold = await apiJson<{ courseId: string; lowStockThreshold: number }>(
+      '/api/admin/courses/' + inventoryCourseId + '/inventory',
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 100000 } }
+    );
+    assert.equal(maximumThreshold.status, 200);
+    assert.equal(maximumThreshold.data.lowStockThreshold, 100000);
+
+    const savedThreshold = await apiJson<{ courseId: string; lowStockThreshold: number }>(
+      '/api/admin/courses/' + inventoryCourseId + '/inventory',
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { lowStockThreshold: 8 } }
+    );
+    assert.equal(savedThreshold.status, 200);
+    assert.equal(savedThreshold.data.lowStockThreshold, 8);
+    const storedThreshold = await db.get<{ low_stock_threshold: number }>(
+      'SELECT low_stock_threshold FROM courses WHERE id = ?', [inventoryCourseId]
+    );
+    assert.equal(Number(storedThreshold?.low_stock_threshold), 8);
+    const thresholdLog = await db.get<{ action_type: string; summary: string }>(
+      "SELECT action_type, summary FROM activity_logs WHERE action_type = 'store_low_stock_threshold_updated' ORDER BY created_at DESC LIMIT 1"
+    );
+    assert.equal(thresholdLog?.action_type, 'store_low_stock_threshold_updated');
+    assert.match(thresholdLog?.summary || '', /low-stock threshold set to 8/);
+  } finally {
+    await db.run('UPDATE courses SET category = ?, low_stock_threshold = ? WHERE id = ?', [
+      inventoryCourseBefore.category, inventoryCourseBefore.low_stock_threshold, inventoryCourseId,
+    ]);
+  }
+
+  // Attendance corrections require Admin PIN and create an auditable activity entry.
+  const correctionId = 'admin-attendance-correction-regression';
+  const correctionDate = new Date().toISOString().slice(0, 10);
+  await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
+  await db.run(
+    'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [correctionId, studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', correctionDate, 'online', 'late', 'test-fixture', new Date().toISOString()]
+  );
+  try {
+    const correctionWithoutPin = await apiJson('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, skipPinToken: true, body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+    });
+    assert.equal(correctionWithoutPin.status, 403);
+    const invalidCorrection = await apiJson('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: 'not-a-date', mode: 'online', status: 'present' },
+    });
+    assert.equal(invalidCorrection.status, 400);
+    const corrected = await apiJson<{ id: string; status: string }>('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+    });
+    assert.equal(corrected.status, 200);
+    assert.equal(corrected.data.status, 'present');
+    const correctionLog = await db.get<{ action_type: string; summary: string }>(
+      "SELECT action_type, summary FROM activity_logs WHERE action_type = 'attendance_record_corrected' ORDER BY created_at DESC LIMIT 1"
+    );
+    assert.equal(correctionLog?.action_type, 'attendance_record_corrected');
+    assert.match(correctionLog?.summary || '', new RegExp(correctionId));
+  } finally {
+    await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
+  }
 
   // Admin verifies pending student payment
   const approveRes = await apiJson<{ id: string; status: string }>(
@@ -660,6 +857,59 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   );
   assert.equal(approveRes.status, 200);
   assert.equal(approveRes.data.status, 'verified');
+
+  const idCardRegisterBlocked = await apiJson('/api/admin/student-id-cards', { token: adminToken, skipPinToken: true });
+  assert.equal(idCardRegisterBlocked.status, 403);
+  const idCardRegister = await apiJson<{ cards: Array<{ studentId: string; courseId: string; verifyUrl: string }> }>(
+    '/api/admin/student-id-cards',
+    { token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(idCardRegister.status, 200);
+  const adminIssuedCard = idCardRegister.data.cards.find((card) => card.studentId === studentUid && card.courseId === 'ielts-band-8-mastery');
+  assert.ok(adminIssuedCard, 'Admin register must include the approved student course card');
+
+  const idCard = await apiJson<{
+    issued: boolean;
+    student: { studentId: string; name: string };
+    cards: Array<{ enrollmentId: string; courseId: string; courseName: string; status: string; verifyUrl: string }>;
+  }>('/api/student/id-card', { token: studentToken });
+  assert.equal(idCard.status, 200);
+  assert.equal(idCard.data.issued, true);
+  assert.equal(idCard.data.student.studentId, studentUid);
+  const issuedCard = idCard.data.cards.find((card) => card.courseId === 'ielts-band-8-mastery');
+  assert.ok(issuedCard, 'approved enrollment must have an issued card');
+  assert.equal(adminIssuedCard!.verifyUrl, issuedCard.verifyUrl, 'Admin print QR must encode the same signed verification URL issued to the student');
+  const verificationUrl = new URL(issuedCard.verifyUrl);
+  const verificationPath = `${verificationUrl.pathname}${verificationUrl.search}`;
+  const verifiedCard = await apiJson<{ valid: boolean; studentName: string; courseName: string }>(verificationPath);
+  assert.equal(verifiedCard.status, 200);
+  assert.equal(verifiedCard.data.valid, true);
+  assert.equal(verifiedCard.data.studentName, 'Nabila Rahman');
+  assert.equal(verifiedCard.data.courseName, issuedCard.courseName, 'QR verification must identify the exact enrolled course');
+  assert.deepEqual(
+    Object.keys(verifiedCard.data).sort(),
+    ['courseName', 'institution', 'status', 'studentName', 'valid'].sort(),
+    'Public QR verification must expose only the minimal identity fields and must never leak email, phone, branch, or photo data'
+  );
+  const tamperedVerification = await apiJson(verificationPath.replace(/sig=[^&]+/, 'sig=' + '0'.repeat(64)));
+  assert.equal(tamperedVerification.status, 403);
+
+  const suspendCardEnrollment = await apiJson(
+    `/api/admin/enrollments/${encodeURIComponent(issuedCard.enrollmentId)}`,
+    { method: 'PATCH', body: { status: 'suspended' }, token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(suspendCardEnrollment.status, 200);
+  const suspendedCardVerification = await apiJson<{ valid: boolean; status: string }>(verificationPath);
+  assert.equal(suspendedCardVerification.status, 404);
+  assert.equal(suspendedCardVerification.data.valid, false);
+  const restoreCardEnrollment = await apiJson(
+    `/api/admin/enrollments/${encodeURIComponent(issuedCard.enrollmentId)}`,
+    { method: 'PATCH', body: { status: 'active' }, token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(restoreCardEnrollment.status, 200);
+
+  const idCardUnauthenticated = await apiJson('/api/student/id-card');
+  assert.equal(idCardUnauthenticated.status, 401);
 
   // Student can now open IELTS exam, and correctIndex is stripped (-1)
   const examOpen = await apiJson<{
@@ -687,6 +937,16 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(submitExam.status, 201);
   assert.equal(submitExam.data.attempt.scorePercent, 100);
   assert.equal(submitExam.data.attempt.passed, true);
+
+  const invalidOption = await apiJson('/api/exams/exam-ielts-diagnostic-1/submit', {
+    method: 'POST', token: studentToken, body: { answers: { [examOpen.data.exam.questions[0].id]: 999 } },
+  });
+  assert.equal(invalidOption.status, 400, 'The API must reject option indexes outside the question options.');
+
+  const foreignQuestion = await apiJson('/api/exams/exam-ielts-diagnostic-1/submit', {
+    method: 'POST', token: studentToken, body: { answers: { 'question-from-another-exam': 1 } },
+  });
+  assert.equal(foreignQuestion.status, 400, 'The API must reject answers for questions outside this exam.');
 });
 
 test('4c. Admin exam editor updates exam details and manages questions safely', async () => {
@@ -795,13 +1055,23 @@ test('4a. Lesson completion rejects a lesson ID that belongs to another course',
   if (!foreignLesson) {
     assert.fail('Integration seed must include lessons from at least two courses.');
   }
-  const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
-    method: 'POST',
-    token: studentToken,
-    body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
-  });
-  assert.equal(result.status, 404);
-  assert.match(result.data.error, /not found in this course/i);
+  const enrollment = await db.get<{ status: string }>(
+    "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?",
+    [studentUid, 'ielts-band-8-mastery']
+  );
+  assert.ok(enrollment, 'checkout fixture must create the student course enrollment');
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+  try {
+    const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
+      method: 'POST',
+      token: studentToken,
+      body: { courseId: 'ielts-band-8-mastery', lessonId: foreignLesson.id },
+    });
+    assert.equal(result.status, 404, 'An enrolled student using a foreign lesson must receive 404: ' + JSON.stringify(result.data));
+    assert.match(result.data.error, /not found in this course/i);
+  } finally {
+    await db.run("UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?", [enrollment.status, studentUid, 'ielts-band-8-mastery']);
+  }
 });
 
 test('4b. Students cannot self-mark attendance; staff attendance is registered and duplicate-safe', async () => {
@@ -826,6 +1096,12 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   assert.ok(course?.title, 'Expected the seeded IELTS course');
 
   const sessionDate = new Date().toISOString().slice(0, 10);
+  const enrollment = await db.get<{ status: string }>(
+    "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?",
+    [studentUid, 'ielts-band-8-mastery']
+  );
+  assert.ok(enrollment, 'checkout fixture must create the student course enrollment');
+  await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
   const first = await apiJson<{ id: string; recorded: boolean; updated: boolean }>('/api/branch/attendance', {
     method: 'POST',
     token: adminToken,
@@ -862,6 +1138,8 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   );
   assert.equal(Number(saved?.count ?? 0), 1);
   assert.equal(saved?.status, 'late');
+  // Preserve attendance evidence while restoring pending checkout until payment is verified.
+  await db.run("UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?", [enrollment.status, studentUid, 'ielts-band-8-mastery']);
 });
 
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
@@ -917,6 +1195,124 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   });
   assert.equal(createdLiveClass.status, 201);
   assert.equal(createdLiveClass.data.liveClass.instructorName, login.data.user.displayName);
+
+  const adminAssignedClass = await apiJson<{ liveClass: { id: string; instructorId: string; instructorName: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      title: 'Admin assigned teacher live class',
+      instructorId: login.data.user.uid,
+      meetingLink: 'https://meet.example/admin-assigned-teacher',
+      classMode: 'external',
+    },
+  });
+  assert.equal(adminAssignedClass.status, 201);
+  assert.equal(adminAssignedClass.data.liveClass.instructorId, login.data.user.uid);
+  assert.equal(adminAssignedClass.data.liveClass.instructorName, login.data.user.displayName);
+  const teacherSeesAdminAssignedClass = await apiJson<{ liveClasses: Array<{ id: string }> }>('/api/teacher/overview', {
+    token: login.data.token,
+  });
+  assert.ok(teacherSeesAdminAssignedClass.data.liveClasses.some((item) => item.id === adminAssignedClass.data.liveClass.id));
+  const deleteAdminAssignedClass = await apiJson('/api/teacher/live-classes/' + adminAssignedClass.data.liveClass.id, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(deleteAdminAssignedClass.status, 200);
+
+  const updatedLiveClass = await apiJson<{ liveClass: { title: string; scheduledIso: string; durationMinutes: number } }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: {
+      title: 'Updated teacher ownership test',
+      scheduledAtLabel: 'Tomorrow evening',
+      scheduledIso: '2030-01-01T12:00:00.000Z',
+      durationMinutes: 90,
+    },
+  });
+  assert.equal(updatedLiveClass.status, 200);
+  assert.equal(updatedLiveClass.data.liveClass.title, 'Updated teacher ownership test');
+  assert.equal(updatedLiveClass.data.liveClass.scheduledIso, '2030-01-01T12:00:00.000Z');
+  assert.equal(updatedLiveClass.data.liveClass.durationMinutes, 90);
+
+  const pastScheduleUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { scheduledIso: '2020-01-01T12:00:00.000Z' },
+  });
+  assert.equal(pastScheduleUpdate.status, 400, 'Staff API must reject past class schedules');
+
+  const invalidDurationUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { durationMinutes: 600 },
+  });
+  assert.equal(invalidDurationUpdate.status, 400, 'Staff API must enforce the same 15–240 minute duration limit as the app');
+
+  const invalidScheduleUpdate = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: login.data.token,
+    body: { scheduledIso: 'not-a-date' },
+  });
+  assert.equal(invalidScheduleUpdate.status, 400, 'Staff API must reject invalid schedule timestamps');
+
+  const toggleOwnLiveClass = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleOwnLiveClass.status, 200);
+  assert.equal(toggleOwnLiveClass.data.active, true);
+
+  // A matching display name must never grant ownership of another account's class.
+  await db.run(
+    "UPDATE live_classes SET instructor_id = 'another-teacher-uid', instructor_name = ? WHERE id = ?",
+    [login.data.user.displayName, createdLiveClass.data.liveClass.id]
+  );
+  const toggleForeignLiveClass = await apiJson(`/api/teacher/live-classes/${createdLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(toggleForeignLiveClass.status, 403);
+
+  const teacherOverviewAfterOwnershipChange = await apiJson<{ liveClasses: Array<{ id: string }> }>('/api/teacher/overview', {
+    token: login.data.token,
+  });
+  assert.equal(teacherOverviewAfterOwnershipChange.status, 200);
+  assert.ok(!teacherOverviewAfterOwnershipChange.data.liveClasses.some((item) => item.id === createdLiveClass.data.liveClass.id));
+
+  const deletableLiveClass = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+    method: 'POST',
+    token: login.data.token,
+    body: { title: 'Safe deletion test', meetingLink: 'https://meet.example/safe-delete-test' },
+  });
+  assert.equal(deletableLiveClass.status, 201);
+  const activateBeforeDelete = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(activateBeforeDelete.status, 200);
+  assert.equal(activateBeforeDelete.data.active, true);
+  const blockedActiveDelete = await apiJson(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(blockedActiveDelete.status, 409, 'Active classes must not be deleted');
+  const deactivateBeforeDelete = await apiJson<{ active: boolean }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}/toggle`, {
+    method: 'PATCH',
+    token: login.data.token,
+  });
+  assert.equal(deactivateBeforeDelete.status, 200);
+  assert.equal(deactivateBeforeDelete.data.active, false);
+  const deletedLiveClass = await apiJson<{ deleted: string }>(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(deletedLiveClass.status, 200);
+  assert.equal(deletedLiveClass.data.deleted, deletableLiveClass.data.liveClass.id);
+  const repeatedDelete = await apiJson(`/api/teacher/live-classes/${deletableLiveClass.data.liveClass.id}`, {
+    method: 'DELETE',
+    token: login.data.token,
+  });
+  assert.equal(repeatedDelete.status, 404);
 
   const adminForeignExam = await apiJson<{ id: string }>('/api/exams', {
     method: 'POST',
@@ -1006,6 +1402,7 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
 
   const overview = await apiJson<{
     courses: Array<{ id: string; instructorId: string }>;
+    batches: Array<{ id: string; courseId: string; active: boolean }>;
     exams: Array<{ courseId: string }>;
     assignments: Array<{ id: string; courseId: string }>;
     submissions: Array<{ assignmentId: string }>;
@@ -1018,6 +1415,7 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
     return item.id;
   }));
   assert.ok(ownedCourseIds.size > 0);
+  assert.ok(overview.data.batches.every((batch) => ownedCourseIds.has(batch.courseId)), 'Teacher Studio must only expose batches for assigned courses');
   assert.ok(overview.data.exams.every((item) => ownedCourseIds.has(item.courseId)));
   assert.ok(overview.data.assignments.every((item) => ownedCourseIds.has(item.courseId)));
   assert.ok(overview.data.submissions.every((item) =>
@@ -1259,6 +1657,243 @@ test('6b. Admin-managed photo story carousel persists and merges defaults into p
   assert.equal(bootstrap.data.settings.photoStoryCarousel.headingEn, config.headingEn);
   assert.equal(bootstrap.data.settings.photoStoryCarousel.images[1].active, false);
   assert.equal(bootstrap.data.settings.photoStoryCarousel.pauseOnHover, false);
+});
+
+test('6c. App branding settings and shared Media Library metadata persist to public bootstrap', async () => {
+  const before = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalAppSettings = before.data.settings.appSettings;
+  const originalMediaLibrary = before.data.settings.mediaLibrary || [];
+  const testAsset = {
+    id: 'app-branding-media-integration',
+    name: 'AEC App Brand Logo Test',
+    url: '/uploads/aec-app-brand-logo-test.png',
+    folder: 'branding',
+    addedAtIso: new Date().toISOString(),
+  };
+  const nextMediaLibrary = [testAsset, ...originalMediaLibrary.filter((item) => item.id !== testAsset.id)].slice(0, 80);
+  try {
+    const saved = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: typeof nextMediaLibrary } }>('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        appSettings: {
+          ...(originalAppSettings || {}),
+          appName: "Alom's English Center QA",
+          logoUrl: testAsset.url,
+          splashLogoUrl: testAsset.url,
+        },
+        mediaLibrary: nextMediaLibrary,
+      },
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.data.settings.appSettings?.appName, "Alom's English Center QA");
+    assert.ok(saved.data.settings.mediaLibrary?.some((asset) => asset.id === testAsset.id && asset.url === testAsset.url));
+
+    const after = await apiJson<{ settings: { appSettings?: Record<string, unknown>; mediaLibrary?: typeof nextMediaLibrary } }>('/api/bootstrap');
+    assert.equal(after.status, 200);
+    assert.equal(after.data.settings.appSettings?.logoUrl, testAsset.url);
+    assert.equal(after.data.settings.appSettings?.splashLogoUrl, testAsset.url);
+    assert.ok(after.data.settings.mediaLibrary?.some((asset) => asset.id === testAsset.id));
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        appSettings: originalAppSettings || {},
+        mediaLibrary: originalMediaLibrary.filter((item) => item.id !== testAsset.id),
+      },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+
+test('6d. Admin branch CMS supports create, update and delete with database synchronization', async () => {
+  const before = await apiJson<{ settings: { campuses?: Array<Record<string, unknown>> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalCampuses = before.data.settings.campuses || [];
+  assert.ok(originalCampuses.length > 0, 'The integration seed must retain at least one protected branch');
+  const branchId = 'native-admin-branch-crud-' + Date.now();
+  const branch = {
+    id: branchId, nameBn: 'পরীক্ষামূলক শাখা', nameEn: 'Native Admin QA Branch',
+    addressBn: 'পরীক্ষার ঠিকানা', addressEn: 'QA Address', city: 'Chattogram',
+    phone: '+8801700000099', active: true, suspended: false,
+  };
+  try {
+    const created = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: [...originalCampuses, branch] },
+    });
+    assert.equal(created.status, 200);
+    let row = await db.get<{ name_en: string; city: string; active: number }>(
+      'SELECT name_en, city, active FROM branches WHERE id = ?', [branchId]
+    );
+    assert.equal(row?.name_en, 'Native Admin QA Branch');
+    assert.equal(row?.city, 'Chattogram');
+    assert.equal(Number(row?.active), 1);
+
+    const updatedBranch = { ...branch, nameBn: 'আপডেট শাখা', nameEn: 'Updated QA Branch', city: 'Dhaka', active: false };
+    const updated = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: [...originalCampuses, updatedBranch] },
+    });
+    assert.equal(updated.status, 200);
+    row = await db.get<{ name_en: string; city: string; active: number }>(
+      'SELECT name_en, city, active FROM branches WHERE id = ?', [branchId]
+    );
+    assert.equal(row?.name_en, 'Updated QA Branch');
+    assert.equal(row?.city, 'Dhaka');
+    assert.equal(Number(row?.active), 0);
+
+    const deleted = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: originalCampuses },
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(await db.get('SELECT id FROM branches WHERE id = ?', [branchId]), undefined);
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: originalCampuses },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+
+test('6f. Admin course CRUD supports create, update and recoverable archive', async () => {
+  const courseId = 'native-admin-crud-course-' + Date.now();
+  const draft = {
+    id: courseId,
+    title: 'Native Admin CRUD Course',
+    titleBn: 'পরীক্ষামূলক কোর্স',
+    subtitle: 'Initial course description',
+    subtitleBn: 'প্রাথমিক বিবরণ',
+    category: 'IELTS',
+    level: 'Intermediate',
+    instructorName: 'AEC QA Teacher',
+    priceBdt: 1200,
+    originalPriceBdt: 1500,
+    durationLabel: '8 Weeks',
+    thumbnailUrl: '',
+    published: true,
+  };
+  const created = await apiJson<{ course: { id: string; title: string; published: boolean; trashed: boolean } }>('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken, body: draft,
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.course.id, courseId);
+  assert.equal(created.data.course.title, draft.title);
+
+  const updated = await apiJson<{ course: { id: string; title: string; priceBdt: number } }>('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { ...draft, title: 'Updated Native Admin CRUD Course', priceBdt: 1350, published: false },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.course.title, 'Updated Native Admin CRUD Course');
+  assert.equal(Number(updated.data.course.priceBdt), 1350);
+
+  const archived = await apiJson<{ id: string; permanent: boolean }>(`/api/admin/courses/${courseId}`, {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(archived.status, 200);
+  assert.equal(archived.data.permanent, false);
+  let row = await db.get<{ published: number; trashed: number }>('SELECT published, trashed FROM courses WHERE id = ?', [courseId]);
+  assert.equal(Number(row?.published), 0);
+  assert.equal(Number(row?.trashed), 1);
+
+  const restored = await apiJson('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { ...draft, title: 'Restored Native Admin CRUD Course', published: true, trashed: false },
+  });
+  assert.equal(restored.status, 200);
+  row = await db.get<{ published: number; trashed: number }>('SELECT published, trashed FROM courses WHERE id = ?', [courseId]);
+  assert.equal(Number(row?.published), 1);
+  assert.equal(Number(row?.trashed), 0);
+  await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+});
+
+test('6e. Admin batch CRUD supports create/update and blocks deletion while referenced', async () => {
+  const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE trashed = 0 ORDER BY id LIMIT 1');
+  assert.ok(course, 'The integration seed must include a course');
+  const created = await apiJson<{ batch: { id: string; name: string; active: boolean } }>('/api/admin/batches', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { courseId: course.id, name: 'Native Admin CRUD Batch' },
+  });
+  assert.equal(created.status, 201);
+  const batchId = created.data.batch.id;
+  const lessonId = 'batch-delete-guard-' + Date.now();
+  try {
+    const updated = await apiJson<{ id: string; name: string; active: boolean }>(`/api/admin/batches/${batchId}`, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { name: 'Updated Native Admin CRUD Batch', active: false, startsAt: '2026-12-15', endsAt: '2027-02-15' },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.name, 'Updated Native Admin CRUD Batch');
+    assert.equal(updated.data.active, false);
+
+    await db.run(
+      'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [lessonId, course.id, 'Batch delete guard lesson', 'Batch Guard', 1, 10, '', '', 0, '[]', batchId],
+    );
+    const blocked = await apiJson<{ error: string; references?: { lessons: number } }>(`/api/admin/batches/${batchId}`, {
+      method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(blocked.status, 409);
+    assert.ok(Number(blocked.data.references?.lessons) > 0);
+
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    const deleted = await apiJson<{ deleted: string }>(`/api/admin/batches/${batchId}`, {
+      method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.deleted, batchId);
+    assert.equal(await db.get('SELECT id FROM course_batches WHERE id = ?', [batchId]), undefined);
+  } finally {
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+  }
+});
+
+test('6g. Admin certificate edit and revoke/restore actions persist', async () => {
+  const certId = 'AEC-NATIVE-ADMIN-' + Date.now();
+  const rowId = 'native-admin-cert-row-' + Date.now();
+  await db.run(
+    'INSERT INTO certificates (id, cert_id, user_id, student_name, course_id, course_title, score_percent, issued_at_label, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [rowId, certId, studentUid, 'Original QA Student', 'spoken-english-fluency-pro', 'Original QA Course', 92, '01 Dec 2026', 0],
+  );
+  try {
+    const updated = await apiJson<{ certId: string }>('/api/admin/certificates/' + encodeURIComponent(certId), {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { studentName: 'Updated QA Student', courseTitle: 'Updated QA Course', issuedAtLabel: '11 Dec 2026' },
+    });
+    assert.equal(updated.status, 200);
+    const edited = await db.get<{ student_name: string; course_title: string; issued_at_label: string }>(
+      'SELECT student_name, course_title, issued_at_label FROM certificates WHERE cert_id = ?', [certId]
+    );
+    assert.equal(edited?.student_name, 'Updated QA Student');
+    assert.equal(edited?.course_title, 'Updated QA Course');
+    assert.equal(edited?.issued_at_label, '11 Dec 2026');
+
+    const revoked = await apiJson<{ revoked: boolean }>('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: true },
+    });
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.data.revoked, true);
+    let status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
+    assert.equal(Number(status?.revoked), 1);
+
+    const restored = await apiJson<{ revoked: boolean }>('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: false },
+    });
+    assert.equal(restored.status, 200);
+    assert.equal(restored.data.revoked, false);
+    status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
+    assert.equal(Number(status?.revoked), 0);
+  } finally {
+    await db.run('DELETE FROM certificates WHERE cert_id = ?', [certId]);
+  }
 });
 
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
@@ -1729,6 +2364,16 @@ test('10. Admin admission review links approved applications to existing unique 
   assert.equal(linked?.status, 'active');
   assert.equal(linked?.payment_method, 'offline', 'reusing an existing enrollment must preserve its original payment metadata');
 
+  const admissionCard = await apiJson<{
+    issued: boolean;
+    student: { photoUrl: string };
+    cards: Array<{ courseId: string; enrollmentId: string; verifyUrl: string }>;
+  }>('/api/student/id-card', { token: studentToken });
+  assert.equal(admissionCard.status, 200);
+  assert.equal(admissionCard.data.issued, true);
+  assert.equal(admissionCard.data.student.photoUrl, 'https://example.com/student-photo.jpg');
+  assert.ok(admissionCard.data.cards.some((card) => card.courseId === 'spoken-english-fluency-pro' && card.enrollmentId === approved.data.enrollmentId));
+
   const duplicateApproval = await apiJson(
     `/api/admin/admission-applications/${created.data.id}`,
     { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
@@ -1929,7 +2574,7 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.equal(submitted.data.status, 'pending');
 
   const noPin = await apiJson('/api/admin/users/' + registration.data.user.uid + '/verification', {
-    method: 'PATCH', token: adminToken, body: { status: 'approved' },
+    method: 'PATCH', token: adminToken, skipPinToken: true, body: { status: 'approved' },
   });
   assert.equal(noPin.status, 403);
 
@@ -1994,7 +2639,7 @@ test('11. Teacher verification submission is role-gated and Admin review is PIN-
   assert.ok(Number(auditCount?.total) >= 4);
 
   const historyWithoutPin = await apiJson('/api/admin/teacher-verification/history?teacherUid=' + registration.data.user.uid, {
-    token: adminToken,
+    token: adminToken, skipPinToken: true,
   });
   assert.equal(historyWithoutPin.status, 403, 'verification history must require the Admin PIN grant');
 
@@ -2031,7 +2676,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   const branchManagerEmail = `qa-manager-${suffix}@example.com`;
 
   const couponWithoutPin = await apiJson('/api/admin/coupons', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { code: couponCode, discountPercent: 15 },
   });
   assert.equal(couponWithoutPin.status, 403);
@@ -2063,7 +2708,7 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   assert.equal(await db.get('SELECT id FROM coupons WHERE id = ?', [createdCoupon.data.id]), undefined);
 
   const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
     body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
   });
   assert.equal(managerWithoutPin.status, 403);
@@ -2169,7 +2814,7 @@ test('Admin can revoke every other user session with PIN protection and an audit
   });
   assert.equal(login.status, 200);
   const noPin = await apiJson('/api/admin/users/' + login.data.user.uid + '/revoke-sessions', {
-    method: 'POST', token: adminToken,
+    method: 'POST', token: adminToken, skipPinToken: true,
   });
   assert.equal(noPin.status, 403, 'session revocation must require Admin PIN');
   const adminUser = await db.get<{ uid: string }>("SELECT uid FROM users WHERE email = 'owner@alomsenglishcenter.com' LIMIT 1");
@@ -2274,3 +2919,1023 @@ test('website password recovery sends a generic response, consumes the code once
   assert.equal(unknown.status, 200);
   assert.equal(unknown.data.message, requested.data.message, 'unknown and known accounts must receive the same public response');
 });
+
+
+test('AEC cPanel classroom enforces batch enrollment and relays authenticated signaling', async () => {
+  // The preceding session-revocation regression test intentionally invalidates the shared student token.
+  // Re-authenticate here so this test exercises batch authorization rather than a stale-session 401.
+  const freshStudentLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(freshStudentLogin.status, 200);
+  studentToken = freshStudentLogin.data.token;
+  const course = await db.get<{ id: string }>(
+    'SELECT c.id, c.instructor_id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    [studentUid]
+  );
+  assert.ok(course, 'A published course without an existing student enrollment is required');
+  const now = new Date().toISOString();
+  const scheduledIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  const batchId = `classroom-batch-${Date.now()}`;
+  let actualClassId = '';
+  let wrongBatchClassId = '';
+  const wrongBatchId = `${batchId}-not-enrolled`;
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [batchId, course.id, 'AEC WebRTC Test Batch', now, '', now]
+  );
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [wrongBatchId, course.id, 'AEC Unassigned Test Batch', now, '', now]
+  );
+  await db.run(
+    'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+    [`classroom-enrollment-${Date.now()}`, studentUid, course.id, batchId, now, 'active']
+  );
+  try {
+    const created = await apiJson<{ liveClass: { id: string; active: boolean; classMode: string; batchId: string; seatsTotal: number } }>(
+      '/api/teacher/live-classes',
+      {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title: 'AEC In-App Classroom Test',
+          classMode: 'p2p',
+          instructorId: course.instructor_id,
+          courseId: course.id,
+          batchId,
+          scheduledAtLabel: 'Now',
+          scheduledIso,
+          durationMinutes: 45,
+          seatsTotal: 6,
+        },
+      }
+    );
+    assert.equal(created.status, 201);
+    assert.equal(created.data.liveClass.classMode, 'p2p');
+    assert.equal(created.data.liveClass.batchId, batchId);
+    assert.equal(created.data.liveClass.active, false);
+    assert.equal(created.data.liveClass.seatsTotal, 6, 'native P2P classroom capacity must match its six-person limit');
+
+    const scheduledSfuClass = await apiJson<{ liveClass: { id: string; classMode: string; seatsTotal: number; courseId: string; batchId: string } }>(
+      '/api/teacher/live-classes',
+      {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title: 'AEC LiveKit SFU Scheduled Class Test',
+          classMode: 'livekit',
+          instructorId: course.instructor_id,
+          courseId: course.id,
+          batchId,
+          seatsTotal: 99,
+          scheduledAtLabel: 'Future SFU test',
+          scheduledIso: '2030-01-01T12:00:00.000Z',
+          durationMinutes: 60,
+        },
+      }
+    );
+    assert.equal(scheduledSfuClass.status, 201, 'internal LiveKit classes must be schedulable without an external meeting URL');
+    assert.equal(scheduledSfuClass.data.liveClass.classMode, 'livekit');
+    assert.equal(scheduledSfuClass.data.liveClass.seatsTotal, 99, '100 total SFU participants reserves 99 learner seats plus the teacher');
+    assert.equal(scheduledSfuClass.data.liveClass.courseId, course.id);
+    assert.equal(scheduledSfuClass.data.liveClass.batchId, batchId);
+    const updatedSfuClass = await apiJson<{ liveClass: { classMode: string; seatsTotal: number } }>(
+      '/api/teacher/live-classes/' + scheduledSfuClass.data.liveClass.id,
+      { method: 'PUT', token: adminToken, body: { title: 'AEC LiveKit SFU Scheduled Class Test — Updated', seatsTotal: 150 } }
+    );
+    assert.equal(updatedSfuClass.status, 200);
+    assert.equal(updatedSfuClass.data.liveClass.classMode, 'livekit');
+    assert.equal(updatedSfuClass.data.liveClass.seatsTotal, 99, 'editing a LiveKit class must preserve its 99 learner booking seats');
+    const deleteSfuClass = await apiJson('/api/teacher/live-classes/' + scheduledSfuClass.data.liveClass.id, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(deleteSfuClass.status, 200);
+
+    // Native P2P classrooms have no external meeting URL; title edits must still work.
+    const renamedP2pClass = await apiJson<{ liveClass: { title: string } }>(
+      '/api/teacher/live-classes/' + created.data.liveClass.id,
+      { method: 'PUT', token: adminToken, body: { title: 'AEC In-App Classroom Test — Updated' } }
+    );
+    assert.equal(renamedP2pClass.status, 200);
+    assert.equal(renamedP2pClass.data.liveClass.title, 'AEC In-App Classroom Test — Updated');
+
+    actualClassId = created.data.liveClass.id;
+    const started = await apiJson<{ status: string; mode: string }>(
+      '/api/live-classroom/' + actualClassId + '/start',
+      { method: 'POST', token: adminToken }
+    );
+    assert.equal(started.status, 200);
+    assert.equal(started.data.status, 'live');
+
+    assert.equal(started.data.mode, 'p2p');
+
+    const previousStartLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    try {
+      delete process.env.LIVEKIT_URL;
+      delete process.env.LIVEKIT_API_KEY;
+      delete process.env.LIVEKIT_API_SECRET;
+      const blockedStart = await apiJson<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/start',
+        { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
+      );
+      assert.equal(blockedStart.status, 503, 'large-class mode must not start without configured SFU credentials');
+
+      process.env.LIVEKIT_URL = 'wss://live.example.test';
+      process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+      process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      const originalFetch = globalThis.fetch;
+      const liveKitRoomCalls: Array<{ method: string; body: Record<string, unknown> }> = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.startsWith('https://live.example.test/')) return originalFetch(input, init);
+        const method = url.endsWith('/CreateRoom') ? 'CreateRoom' : 'ListRooms';
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        liveKitRoomCalls.push({ method, body });
+        if (method === 'ListRooms') {
+          const created = liveKitRoomCalls.some((call) => call.method === 'CreateRoom');
+          return new Response(JSON.stringify({
+            rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ name: `aec-${actualClassId}`, maxParticipants: 100 }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }) as typeof fetch;
+      try {
+        const startedLiveKit = await apiJson<{ status: string; mode: string; room: { maxParticipants: number } }>(
+          '/api/live-classroom/' + actualClassId + '/start',
+          { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
+        );
+        assert.equal(startedLiveKit.status, 200);
+        assert.equal(startedLiveKit.data.status, 'live');
+        assert.equal(startedLiveKit.data.mode, 'livekit');
+        assert.equal(startedLiveKit.data.room.maxParticipants, 100);
+        const liveKitSeatCount = await db.get<{ seats_total: number }>(
+          'SELECT seats_total FROM live_classes WHERE id = ?',
+          [actualClassId]
+        );
+        assert.equal(Number(liveKitSeatCount?.seats_total), 99, '100 total SFU participants means 99 learner booking seats plus the teacher');
+        assert.deepEqual(liveKitRoomCalls.map((call) => call.method), ['ListRooms', 'CreateRoom', 'ListRooms']);
+        assert.equal(liveKitRoomCalls[1].body.maxParticipants, 100);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    } finally {
+      if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
+      if (previousStartLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousStartLiveKitEnv.key;
+      if (previousStartLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousStartLiveKitEnv.secret;
+    }
+
+    // The LiveKit token route is fail-closed until the AEC-owned SFU is configured.
+    await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
+    const previousLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    try {
+      delete process.env.LIVEKIT_URL;
+      delete process.env.LIVEKIT_API_KEY;
+      delete process.env.LIVEKIT_API_SECRET;
+      const unconfigured = await apiJson<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/livekit-token',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(unconfigured.status, 503, 'LiveKit token issuance must fail closed without private SFU credentials');
+
+      process.env.LIVEKIT_URL = 'wss://live.example.test';
+      process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+      const testLiveKitSecret = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      process.env.LIVEKIT_API_SECRET = testLiveKitSecret;
+      const issued = await apiJson<{ url: string; roomName: string; token: string; expiresAt: string }>(
+        '/api/live-classroom/' + actualClassId + '/livekit-token',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(issued.status, 200);
+      assert.equal(issued.data.url, 'wss://live.example.test');
+      assert.equal(issued.data.roomName, 'aec-' + actualClassId);
+      const [jwtHeader, jwtPayload, jwtSignature] = issued.data.token.split('.');
+      assert.ok(jwtHeader && jwtPayload && jwtSignature, 'LiveKit token must be a compact JWT');
+      const unsigned = jwtHeader + '.' + jwtPayload;
+      const expectedSignature = crypto.createHmac('sha256', testLiveKitSecret)
+        .update(unsigned).digest('base64url');
+      assert.equal(jwtSignature, expectedSignature, 'LiveKit JWT signature must use the private server secret');
+      const claims = JSON.parse(Buffer.from(jwtPayload, 'base64url').toString('utf8')) as {
+        iss: string; sub: string; exp: number; video: { roomJoin: boolean; room: string; canPublish: boolean; canSubscribe: boolean };
+      };
+      assert.equal(claims.iss, 'aec-test-api-key');
+      assert.equal(claims.sub, studentUid);
+      assert.equal(claims.video.roomJoin, true);
+      assert.equal(claims.video.room, 'aec-' + actualClassId);
+      assert.equal(claims.video.canPublish, false, 'students must join LiveKit rooms listen-only until staff grants speaking permission');
+      assert.equal(claims.video.canSubscribe, true);
+      assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
+
+      const liveKitJoin = await apiJson<{ mode: string; peers: unknown[]; iceServers: unknown[] }>(
+        '/api/live-classroom/' + actualClassId + '/join',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(liveKitJoin.status, 200);
+      assert.equal(liveKitJoin.data.mode, 'livekit');
+      assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
+      assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
+      const originalPermissionFetch = globalThis.fetch;
+      let selfPermissionRequest: Record<string, unknown> | undefined;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (!url.endsWith('/twirp/livekit.RoomService/GetParticipant')) return originalPermissionFetch(input, init);
+        selfPermissionRequest = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        return new Response(JSON.stringify({
+          participant: { permission: { canPublish: false } },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as typeof fetch;
+      try {
+        const selfPermission = await apiJson<{ connected: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-self-permission',
+          { token: studentToken }
+        );
+        assert.equal(selfPermission.status, 200);
+        assert.equal(selfPermission.data.connected, true);
+        assert.equal(selfPermission.data.canPublish, false);
+        assert.deepEqual(selfPermissionRequest, { room: 'aec-' + actualClassId, identity: studentUid });
+      } finally {
+        globalThis.fetch = originalPermissionFetch;
+      }
+
+      const liveKitLeave = await apiJson<{ left: boolean }>(
+        '/api/live-classroom/' + actualClassId + '/leave',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(liveKitLeave.status, 200);
+      assert.equal(liveKitLeave.data.left, true);
+
+      // Rejoining an existing membership must not bypass the 100-seat SFU cap.
+      const sfuCapacityTestUsers = Array.from({ length: 100 }, (_, index) => `sfu-cap-test-${actualClassId}-${index}`);
+      const capacityTestNow = new Date().toISOString();
+      try {
+        for (const [index, userId] of sfuCapacityTestUsers.entries()) {
+          await db.run(
+            'INSERT INTO live_classroom_members (uid, live_class_id, user_id, display_name, role, joined_at, last_seen_at, left_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+            [`lcm-sfu-cap-${actualClassId}-${index}`, actualClassId, userId, 'SFU Capacity Test', 'student', capacityTestNow, capacityTestNow]
+          );
+        }
+        const blockedSfuRejoin = await apiJson<{ error: string }>(
+          '/api/live-classroom/' + actualClassId + '/join',
+          { method: 'POST', token: studentToken }
+        );
+        assert.equal(blockedSfuRejoin.status, 409);
+        assert.match(blockedSfuRejoin.data.error, /100-participant/i);
+      } finally {
+        await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ? AND user_id LIKE ?', [actualClassId, `sfu-cap-test-${actualClassId}-%`]);
+      }
+
+      // Verify staff-only speaking permission changes and both grant/revoke calls.
+      // Use the fresh login token from this test; it carries the current sessionVersion.
+      // Perform this HTTP request before mocking fetch, because fetch also carries the test API request.
+      const studentGrant = await apiJsonRaw<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+        { method: 'POST', token: studentToken, body: { canPublish: true } }
+      );
+      assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
+
+      const originalFetch = globalThis.fetch;
+      const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
+      globalThis.fetch = (async (input: any, init?: any) => {
+        const requestUrl = String(input);
+        if (requestUrl.endsWith('/twirp/livekit.RoomService/ListRooms')) {
+          return new Response(JSON.stringify({
+            rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')
+          && !requestUrl.endsWith('/twirp/livekit.RoomService/ListParticipants')) {
+          return originalFetch(input, init);
+        }
+        roomServiceCalls.push({
+          url: requestUrl,
+          body: JSON.parse(String(init?.body || '{}')),
+          authorization: String(init?.headers?.Authorization || ''),
+        });
+        if (requestUrl.endsWith('/ListParticipants')) {
+          return new Response(JSON.stringify({
+            participants: [{
+              identity: studentUid,
+              name: 'AEC Test Student',
+              metadata: JSON.stringify({ role: 'student' }),
+              joinedAt: '2026-12-11T06:00:00.000Z',
+              permission: { canPublish: false, canSubscribe: true },
+            }],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as typeof fetch;
+      try {
+        const studentRoster = await apiJsonRaw<{ error: string }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-participants',
+          { token: studentToken }
+        );
+        assert.equal(studentRoster.status, 403, 'students must not access the staff-only SFU participant roster');
+
+        const roster = await apiJson<{ participants: Array<{ userId: string; displayName: string; canPublish: boolean }> }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-participants',
+          { token: adminToken }
+        );
+        assert.equal(roster.status, 200);
+        assert.equal(roster.data.participants.length, 1);
+        assert.equal(roster.data.participants[0].userId, studentUid);
+        assert.equal(roster.data.participants[0].displayName, 'AEC Test Student');
+        assert.equal(roster.data.participants[0].canPublish, false);
+
+        const studentHealth = await apiJsonRaw<{ error: string }>(
+          '/api/live-classroom/admin-status',
+          { token: studentToken }
+        );
+        assert.equal(studentHealth.status, 403, 'students must not access infrastructure monitoring');
+
+        const health = await apiJson<{
+          configured: boolean; reachable: boolean; activeRooms: number; connectedParticipants: number;
+          participantCapacity: number; classes: Array<{ state: string; capacityVerified: boolean; connectedParticipants: number }>;
+        }>('/api/live-classroom/admin-status', { token: adminToken });
+        assert.equal(health.status, 200);
+        assert.equal(health.data.configured, true);
+        assert.equal(health.data.reachable, true);
+        assert.equal(health.data.activeRooms, 1);
+        assert.equal(health.data.connectedParticipants, 12);
+        assert.equal(health.data.participantCapacity, 100);
+        assert.equal(health.data.classes[0].state, 'connected');
+        assert.equal(health.data.classes[0].capacityVerified, true);
+        assert.equal(JSON.stringify(health.data).includes(testLiveKitSecret), false, 'monitoring response must never expose private SFU credentials');
+
+        const grant = await apiJson<{ updated: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+          { method: 'POST', token: adminToken, body: { canPublish: true } }
+        );
+        assert.equal(grant.status, 200);
+        assert.equal(grant.data.updated, true);
+        assert.equal(grant.data.canPublish, true);
+
+        const revoke = await apiJson<{ updated: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+          { method: 'POST', token: adminToken, body: { canPublish: false } }
+        );
+        assert.equal(revoke.status, 200);
+        assert.equal(revoke.data.canPublish, false);
+        assert.equal(roomServiceCalls.length, 3);
+        assert.deepEqual(roomServiceCalls.map((call) => call.url.split('/').pop()), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
+        assert.ok(roomServiceCalls.every((call) => call.authorization.startsWith('Bearer ')));
+        const permissionUpdates = roomServiceCalls.filter((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant'));
+        assert.deepEqual(permissionUpdates.map((call) => call.body.permission.canPublish), [true, false]);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    } finally {
+      await db.run("UPDATE live_classes SET class_mode = 'p2p' WHERE id = ?", [actualClassId]);
+      if (previousLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousLiveKitEnv.url;
+      if (previousLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousLiveKitEnv.key;
+      if (previousLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousLiveKitEnv.secret;
+    }
+
+    const wrongBatchClass = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        title: 'AEC Unassigned Batch Access Test',
+        classMode: 'p2p',
+        instructorId: course.instructor_id,
+        courseId: course.id,
+        batchId: wrongBatchId,
+        scheduledAtLabel: 'Now',
+        scheduledIso,
+        durationMinutes: 45,
+        seatsTotal: 6,
+      },
+    });
+    assert.equal(wrongBatchClass.status, 201, JSON.stringify(wrongBatchClass.data));
+    wrongBatchClassId = wrongBatchClass.data.liveClass.id;
+    const wrongBatchStarted = await apiJson('/api/live-classroom/' + wrongBatchClassId + '/start', {
+      method: 'POST', token: adminToken,
+    });
+    assert.equal(wrongBatchStarted.status, 200);
+    const wrongBatchJoin = await apiJson<{ error: string }>('/api/live-classroom/' + wrongBatchClassId + '/join', {
+      method: 'POST', token: studentToken,
+    });
+    assert.equal(wrongBatchJoin.status, 403, 'A student enrolled in another batch of the same course must be denied');
+    assert.match(wrongBatchJoin.data.error, /not allowed|অনুমতি/i);
+
+    // An enrolled learner who is currently not joined must not be able to spoof a peer-left event.
+    const peerLeftBeforeUnauthorizedLeave = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id = ? AND signal_type = 'peer-left'",
+      [actualClassId, studentUid]
+    );
+    const leaveWithoutJoining = await apiJson<{ error: string }>(
+      '/api/live-classroom/' + actualClassId + '/leave',
+      { method: 'POST', token: studentToken }
+    );
+    assert.equal(leaveWithoutJoining.status, 403);
+    const spoofedLeaveSignals = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id = ? AND signal_type = 'peer-left'",
+      [actualClassId, studentUid]
+    );
+    assert.equal(
+      Number(spoofedLeaveSignals?.total || 0),
+      Number(peerLeftBeforeUnauthorizedLeave?.total || 0),
+      'An unauthorized leave request must not create an additional peer-left signal',
+    );
+
+    const previousTurnUrls = process.env.AEC_TURN_URLS;
+    const previousTurnSecret = process.env.AEC_TURN_SHARED_SECRET;
+    const turnTestSecret = 'aec-test-turn-shared-secret-that-is-long-enough';
+    process.env.AEC_TURN_URLS = 'turn:turn.example.test:3478?transport=udp,turns:turn.example.test:5349?transport=tcp';
+    process.env.AEC_TURN_SHARED_SECRET = turnTestSecret;
+    const studentJoin = await (async () => {
+      try {
+        return await apiJson<{
+          peers: Array<{ user_id: string }>;
+          iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+        }>(
+          '/api/live-classroom/' + actualClassId + '/join',
+          { method: 'POST', token: studentToken }
+        );
+      } finally {
+        if (previousTurnUrls === undefined) delete process.env.AEC_TURN_URLS;
+        else process.env.AEC_TURN_URLS = previousTurnUrls;
+        if (previousTurnSecret === undefined) delete process.env.AEC_TURN_SHARED_SECRET;
+        else process.env.AEC_TURN_SHARED_SECRET = previousTurnSecret;
+      }
+    })();
+    assert.equal(studentJoin.status, 200);
+    const turnServer = studentJoin.data.iceServers.find((server) => Array.isArray(server.urls) && server.urls.some((url) => url.startsWith('turn:')));
+    assert.ok(turnServer, 'Configured TURN servers should be returned to an authenticated classroom participant');
+    assert.match(turnServer.username || '', /^\d+:.+$/);
+    const turnExpiry = Number((turnServer.username || '').split(':', 1)[0]);
+    assert.ok(turnExpiry > Math.floor(Date.now() / 1000), 'TURN username expiry must be in the future');
+    assert.ok(turnExpiry <= Math.floor(Date.now() / 1000) + 60 * 60 + 5, 'TURN credentials must expire within one hour');
+    assert.ok(Array.isArray(turnServer.urls) && turnServer.urls.length === 2, 'Both configured TURN transports should be returned');
+    assert.equal(
+      turnServer.credential,
+      crypto.createHmac('sha1', turnTestSecret).update(turnServer.username || '').digest('base64'),
+      'TURN credentials must be short-lived coturn REST HMAC credentials, not the shared secret',
+    );
+    assert.ok((turnServer.username || '').endsWith(`:${studentUid}`), 'TURN credentials must be scoped to the authenticated user');
+    assert.equal(JSON.stringify(studentJoin.data).includes(turnTestSecret), false, 'the private TURN shared secret must never be returned to clients');
+    const fallbackJoin = await apiJson<{
+      iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+    }>(
+      '/api/live-classroom/' + actualClassId + '/join',
+      { method: 'POST', token: studentToken },
+    );
+    assert.equal(fallbackJoin.status, 200);
+    assert.equal(fallbackJoin.data.iceServers.length, 1, 'Without TURN configuration, the join API must return only the STUN fallback');
+    assert.deepEqual(fallbackJoin.data.iceServers[0].urls, ['stun:stun.l.google.com:19302']);
+    assert.equal(fallbackJoin.data.iceServers[0].credential, undefined);
+    const adminJoin = await apiJson<{ self: { userId: string } }>('/api/live-classroom/' + actualClassId + '/join', {
+      method: 'POST', token: adminToken,
+    });
+    assert.equal(adminJoin.status, 200);
+    const peerJoined = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+      '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+      { token: studentToken }
+    );
+    assert.equal(peerJoined.status, 200);
+    assert.ok(peerJoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === adminJoin.data.self.userId));
+
+    // Simulate five minutes of verified classroom heartbeats without waiting in real time.
+    const attendanceSessionDate = new Date().toISOString().slice(0, 10);
+    await db.run(
+      'UPDATE live_classroom_members SET joined_at = ?, last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+      [new Date(Date.now() - 6 * 60 * 1000).toISOString(), new Date().toISOString(), actualClassId, studentUid]
+    );
+    const attendancePoll = await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    assert.equal(attendancePoll.status, 200);
+    const autoAttendance = await db.get<{ count: number; status: string; recorded_by: string }>(
+      'SELECT COUNT(*) AS count, MAX(status) AS status, MAX(recorded_by) AS recorded_by FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(autoAttendance?.count || 0), 1, 'Five minutes of live-class presence should create one attendance record');
+    assert.equal(autoAttendance?.status, 'present');
+    assert.equal(autoAttendance?.recorded_by, 'AEC Live Classroom (automatic)');
+    await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    const duplicateAttendance = await db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(duplicateAttendance?.count || 0), 1, 'Repeated heartbeats must not duplicate attendance');
+
+    // A heartbeat gap longer than two minutes must restart the presence window.
+    await db.run(
+      'UPDATE live_classroom_members SET joined_at = ?, last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+      [new Date(Date.now() - 10 * 60 * 1000).toISOString(), new Date(Date.now() - 3 * 60 * 1000).toISOString(), actualClassId, studentUid]
+    );
+    const staleHeartbeatPoll = await apiJson('/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()), {
+      token: studentToken,
+    });
+    assert.equal(staleHeartbeatPoll.status, 200);
+    const refreshedMembership = await db.get<{ joined_at: string }>(
+      'SELECT joined_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
+      [actualClassId, studentUid]
+    );
+    assert.ok(Date.now() - Date.parse(String(refreshedMembership?.joined_at || '')) < 60_000,
+      'A stale heartbeat must reset joined_at instead of counting the disconnected interval');
+    const attendanceAfterStaleGap = await db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, course.id, attendanceSessionDate, 'online']
+    );
+    assert.equal(Number(attendanceAfterStaleGap?.count || 0), 1,
+      'A stale reconnect must not create a second attendance record');
+
+    const sent = await apiJson<{ accepted: boolean }>(
+      '/api/live-classroom/' + actualClassId + '/signals',
+      { method: 'POST', token: studentToken, body: { type: 'chat', payload: { text: 'Hello AEC classroom' } } }
+    );
+    assert.equal(sent.status, 202);
+    const polled = await apiJson<{ signals: Array<{ type: string; payload: { text?: string } }> }>(
+      '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+      { token: adminToken }
+    );
+    assert.equal(polled.status, 200);
+    assert.ok(polled.data.signals.some((signal) => signal.type === 'chat' && signal.payload.text === 'Hello AEC classroom'));
+
+    // A learner cannot enter a second room, and concurrent joins to two rooms must have exactly one winner.
+    const createConcurrentClass = async (title: string) => {
+      const created = await apiJson<{ liveClass: { id: string } }>('/api/teacher/live-classes', {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          title,
+          classMode: 'p2p',
+          instructorId: course.instructor_id,
+          courseId: course.id,
+          batchId,
+          scheduledAtLabel: 'Now',
+          scheduledIso,
+          durationMinutes: 45,
+          seatsTotal: 6,
+        },
+      });
+      assert.equal(created.status, 201);
+      const classId = created.data.liveClass.id;
+      const started = await apiJson('/api/live-classroom/' + classId + '/start', {
+        method: 'POST', token: adminToken,
+      });
+      assert.equal(started.status, 200);
+      return classId;
+    };
+    const secondClassId = await createConcurrentClass('AEC Second Live Classroom Test');
+    const thirdClassId = await createConcurrentClass('AEC Third Live Classroom Test');
+    try {
+      const blockedSecondJoin = await apiJson<{ error: string }>('/api/live-classroom/' + secondClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(blockedSecondJoin.status, 409);
+      assert.match(blockedSecondJoin.data.error, /অন্য একটি লাইভ ক্লাসে যুক্ত আছেন/);
+
+      const leaveFirst = await apiJson('/api/live-classroom/' + actualClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveFirst.status, 200);
+      const peerLeft = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+        '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: adminToken }
+      );
+      assert.equal(peerLeft.status, 200);
+      assert.ok(peerLeft.data.signals.some((signal) => signal.type === 'peer-left' && signal.payload.userId === studentUid));
+      const rejoinedFirst = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(rejoinedFirst.status, 200);
+      const peerRejoined = await apiJson<{ signals: Array<{ type: string; payload: { userId?: string } }> }>(
+        '/api/live-classroom/' + actualClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: adminToken }
+      );
+      assert.ok(peerRejoined.data.signals.some((signal) => signal.type === 'peer-joined' && signal.payload.userId === studentUid));
+      const leaveAfterRejoin = await apiJson('/api/live-classroom/' + actualClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveAfterRejoin.status, 200);
+
+      const simultaneousJoins = await Promise.all([
+        apiJson('/api/live-classroom/' + secondClassId + '/join', { method: 'POST', token: studentToken }),
+        apiJson('/api/live-classroom/' + thirdClassId + '/join', { method: 'POST', token: studentToken }),
+      ]);
+      assert.deepEqual(simultaneousJoins.map((result) => result.status).sort(), [200, 409]);
+      const winningClassId = simultaneousJoins[0].status === 200 ? secondClassId : thirdClassId;
+      const losingClassId = winningClassId === secondClassId ? thirdClassId : secondClassId;
+      const blockedConcurrentJoin = simultaneousJoins[0].status === 409 ? simultaneousJoins[0] : simultaneousJoins[1];
+      assert.match(String((blockedConcurrentJoin.data as { error?: string }).error || ''), /অন্য একটি লাইভ ক্লাসে যুক্ত আছেন/);
+
+      const winningEnded = await apiJson<{ status: string }>('/api/live-classroom/' + winningClassId + '/end', {
+        method: 'POST', token: adminToken,
+      });
+      assert.equal(winningEnded.status, 200);
+      const classEndedSignal = await apiJson<{ signals: Array<{ type: string }> }>(
+        '/api/live-classroom/' + winningClassId + '/signals?after=' + encodeURIComponent(new Date(Date.now() - 60000).toISOString()),
+        { token: studentToken }
+      );
+      assert.ok(classEndedSignal.data.signals.some((signal) => signal.type === 'class-ended'));
+      const leaveWinning = await apiJson('/api/live-classroom/' + winningClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveWinning.status, 200);
+      const allowedAfterLeave = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(allowedAfterLeave.status, 200, 'After leaving the ended room, the student may join another class');
+      const leaveAllowedRoom = await apiJson('/api/live-classroom/' + losingClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveAllowedRoom.status, 200);
+
+      // A client that disappears without sending Leave must not hold the
+      // student's single-room lock forever. Reclaim it after the 2-minute heartbeat timeout.
+      const staleMembershipJoin = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(staleMembershipJoin.status, 200);
+      await db.run(
+        'UPDATE live_classroom_members SET last_seen_at = ?, left_at = NULL WHERE live_class_id = ? AND user_id = ?',
+        [new Date(Date.now() - 3 * 60 * 1000).toISOString(), actualClassId, studentUid]
+      );
+      const reclaimedStaleRoom = await apiJson('/api/live-classroom/' + losingClassId + '/join', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(reclaimedStaleRoom.status, 200, 'A stale classroom heartbeat must release the old room lock');
+      const leaveReclaimedRoom = await apiJson('/api/live-classroom/' + losingClassId + '/leave', {
+        method: 'POST', token: studentToken,
+      });
+      assert.equal(leaveReclaimedRoom.status, 200);
+    } finally {
+      for (const classId of [secondClassId, thirdClassId]) {
+        await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [classId]);
+        await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+      }
+    }
+
+    await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
+    const previousEndLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    const originalEndFetch = globalThis.fetch;
+    const deletedLiveKitRooms: Array<Record<string, unknown>> = [];
+    process.env.LIVEKIT_URL = 'wss://live.example.test';
+    process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+    process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.startsWith('https://live.example.test/')) return originalEndFetch(input, init);
+      assert.ok(url.endsWith('/DeleteRoom'), 'ending an SFU class must delete its LiveKit room');
+      deletedLiveKitRooms.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
+      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+    let ended: Awaited<ReturnType<typeof apiJson<{ status: string; mediaRoomClosed?: boolean }>>>;
+    try {
+      ended = await apiJson<{ status: string; mediaRoomClosed?: boolean }>(
+        '/api/live-classroom/' + actualClassId + '/end',
+        { method: 'POST', token: adminToken }
+      );
+    } finally {
+      globalThis.fetch = originalEndFetch;
+      if (previousEndLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousEndLiveKitEnv.url;
+      if (previousEndLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousEndLiveKitEnv.key;
+      if (previousEndLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousEndLiveKitEnv.secret;
+    }
+    assert.equal(ended.status, 200);
+    assert.equal(ended.data.status, 'ended');
+    assert.equal(ended.data.mediaRoomClosed, true);
+    assert.deepEqual(deletedLiveKitRooms, [{ room: 'aec-' + actualClassId }]);
+    const afterEnd = await apiJson('/api/live-classroom/' + actualClassId + '/join', {
+      method: 'POST', token: studentToken,
+    });
+    assert.equal(afterEnd.status, 409);
+  } finally {
+    if (wrongBatchClassId) {
+      await db.run('DELETE FROM live_classroom_student_locks WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [wrongBatchClassId]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [wrongBatchClassId]);
+    }
+    const autoAttendanceKeys = await db.all<{ record_id: string }>(
+      'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND mode = ?',
+      [studentUid, course.id, 'online']
+    );
+    for (const key of autoAttendanceKeys) {
+      await db.run('DELETE FROM attendance_records WHERE id = ?', [key.record_id]);
+    }
+    await db.run(
+      'DELETE FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND mode = ?',
+      [studentUid, course.id, 'online']
+    );
+    await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [actualClassId]);
+    await db.run('DELETE FROM live_classroom_members WHERE live_class_id = ?', [actualClassId]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [actualClassId]);
+    await db.run('DELETE FROM enrollments WHERE user_id = ? AND course_id = ?', [studentUid, course.id]);
+    await db.run('DELETE FROM course_batches WHERE id IN (?, ?)', [batchId, wrongBatchId]);
+  }
+});
+
+test('lesson quiz endpoint hides answer keys from learners until submission', async () => {
+  const availableCourse = await db.get<{ id: string }>(
+    'SELECT c.id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    [studentUid],
+  );
+  assert.ok(availableCourse, 'Expected a published course without an existing student enrollment');
+  const courseId = availableCourse.id;
+  const lessonId = 'lesson-quiz-answer-redaction-test';
+  const enrollmentId = 'lesson-quiz-answer-redaction-enrollment';
+  await db.run(
+    'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?)',
+    [enrollmentId, studentUid, courseId, new Date().toISOString(), 'active'],
+  );
+  await db.run(
+    'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, is_published, video_url, lecture_notes, is_free_preview, quiz_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      lessonId,
+      courseId,
+      'Quiz Answer Redaction Test',
+      'Module 1',
+      999,
+      5,
+      1,
+      '',
+      '',
+      1,
+      JSON.stringify([{
+        id: 'redaction-question-1',
+        question: 'Which option is correct?',
+        options: ['Option A', 'Option B'],
+        correctIndex: 1,
+        explanation: 'Option B is correct because this is a test fixture.',
+      }]),
+    ],
+  );
+
+  try {
+    const learnerResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`);
+    assert.equal(learnerResponse.status, 200);
+    const learnerQuestion = learnerResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(learnerQuestion, 'Expected the public free-preview quiz question');
+    assert.deepEqual(learnerQuestion.options, ['Option A', 'Option B']);
+    assert.equal(Object.hasOwn(learnerQuestion, 'correctIndex'), false);
+    assert.equal(Object.hasOwn(learnerQuestion, 'explanation'), false);
+
+    const enrolledLearnerResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`, { token: studentToken });
+    assert.equal(enrolledLearnerResponse.status, 200);
+    const enrolledQuestion = enrolledLearnerResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(enrolledQuestion, 'Expected the enrolled learner to receive the quiz question');
+    assert.deepEqual(enrolledQuestion.options, ['Option A', 'Option B']);
+    assert.equal(Object.hasOwn(enrolledQuestion, 'correctIndex'), false);
+    assert.equal(Object.hasOwn(enrolledQuestion, 'explanation'), false);
+
+    const staffResponse = await apiJson<{
+      lessons: Array<{ id: string; quizQuestions: Array<Record<string, unknown>> }>;
+    }>(`/api/courses/${courseId}/lessons`, { token: adminToken });
+    assert.equal(staffResponse.status, 200);
+    const staffQuestion = staffResponse.data.lessons.find((lesson) => lesson.id === lessonId)?.quizQuestions[0];
+    assert.ok(staffQuestion, 'Expected Admin to retain the full quiz authoring payload');
+    assert.equal(staffQuestion.correctIndex, 1);
+    assert.equal(staffQuestion.explanation, 'Option B is correct because this is a test fixture.');
+  } finally {
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    await db.run('DELETE FROM enrollments WHERE id = ?', [enrollmentId]);
+  }
+});
+
+test('Admin coupon and branch-manager CRUD requires PIN and persists create/update/delete', async () => {
+  const suffix = String(Date.now());
+  const couponCode = `QA${suffix.slice(-8)}`;
+  const branchManagerId = `qa-branch-manager-${suffix}`;
+  const branchManagerEmail = `qa-manager-${suffix}@example.com`;
+
+  const couponWithoutPin = await apiJson('/api/admin/coupons', {
+    method: 'POST', token: adminToken, skipPinToken: true,
+    body: { code: couponCode, discountPercent: 15 },
+  });
+  assert.equal(couponWithoutPin.status, 403);
+
+  const createdCoupon = await apiJson<{ id: string; code: string; discountPercent: number }>('/api/admin/coupons', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { code: couponCode.toLowerCase(), discountPercent: 15, active: true },
+  });
+  assert.equal(createdCoupon.status, 201);
+  assert.equal(createdCoupon.data.code, couponCode);
+  assert.equal(createdCoupon.data.discountPercent, 15);
+
+  const updatedCoupon = await apiJson<{ id: string; code: string; discountPercent: number }>('/api/admin/coupons', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { code: couponCode, discountPercent: 25, active: false },
+  });
+  assert.equal(updatedCoupon.status, 200);
+  assert.equal(updatedCoupon.data.id, createdCoupon.data.id);
+  const couponRow = await db.get<{ discount_percent: number; active: number }>(
+    'SELECT discount_percent, active FROM coupons WHERE id = ?', [createdCoupon.data.id],
+  );
+  assert.equal(Number(couponRow?.discount_percent), 25);
+  assert.equal(Number(couponRow?.active), 0);
+
+  const deletedCoupon = await apiJson('/api/admin/coupons/' + encodeURIComponent(createdCoupon.data.id), {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(deletedCoupon.status, 200);
+  assert.equal(await db.get('SELECT id FROM coupons WHERE id = ?', [createdCoupon.data.id]), undefined);
+
+  const managerWithoutPin = await apiJson('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken, skipPinToken: true,
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail, branchName: 'QA Campus' },
+  });
+  assert.equal(managerWithoutPin.status, 403);
+
+  const createdManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { id: branchManagerId, name: 'QA Manager', email: branchManagerEmail.toUpperCase(), branchName: 'QA Campus', city: 'Chattogram', phone: '01700000000' },
+  });
+  assert.equal(createdManager.status, 201);
+  assert.equal(createdManager.data.id, branchManagerId);
+
+  const updatedManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { id: branchManagerId, name: 'QA Manager Updated', email: branchManagerEmail, branchName: 'QA Campus 2', city: 'Dhaka', phone: '01800000000' },
+  });
+  assert.equal(updatedManager.status, 200);
+  const managerRow = await db.get<{ name: string; email: string; branch_name: string; city: string }>(
+    'SELECT name, email, branch_name, city FROM branch_managers WHERE id = ?', [branchManagerId],
+  );
+  assert.equal(managerRow?.name, 'QA Manager Updated');
+  assert.equal(managerRow?.email, branchManagerEmail);
+  assert.equal(managerRow?.branch_name, 'QA Campus 2');
+  assert.equal(managerRow?.city, 'Dhaka');
+
+  const deletedManager = await apiJson('/api/admin/branch-managers/' + encodeURIComponent(branchManagerId), {
+    method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(deletedManager.status, 200);
+  assert.equal(await db.get('SELECT id FROM branch_managers WHERE id = ?', [branchManagerId]), undefined);
+});
+
+test('6h. Website and Native Admin share homepage Page Builder, teacher, testimonial, navigation, SEO and Media Library settings', async () => {
+  type SharedCmsSettings = {
+    settings: {
+      logoUrl?: string;
+      announcementText?: string;
+      homeSectionOrder?: string[];
+      homeSectionVisibility?: Record<string, boolean>;
+      homeSectionVisibilityEdited?: string[];
+      landingPageCopy?: Record<string, Record<string, string>>;
+      landingPageSeo?: Record<string, Record<string, string>>;
+      customHomepageSections?: Array<Record<string, unknown>>;
+      teachers?: Array<Record<string, unknown>>;
+      testimonials?: Array<Record<string, unknown>>;
+      navigationMenus?: Array<Record<string, unknown>>;
+      mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }>;
+    };
+  };
+  const before = await apiJson<SharedCmsSettings>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const original = before.data.settings;
+  const marker = 'native-admin-page-builder-' + Date.now();
+  const asset = {
+    id: marker + '-asset',
+    name: 'Native Admin Page Builder QA image',
+    url: '/uploads/native-admin-page-builder-qa.png',
+    folder: 'page-builder',
+    addedAtIso: new Date().toISOString(),
+  };
+  const section = {
+    id: marker + '-section',
+    titleBn: 'পরীক্ষামূলক হোমপেজ সেকশন',
+    titleEn: 'Native Admin Page Builder QA Section',
+    descriptionBn: 'বাংলা বিবরণ',
+    descriptionEn: 'Shared website and app preview test',
+    imageUrl: asset.url,
+    backgroundColor: '#111827',
+    borderColor: '#f97316',
+    glowEnabled: true,
+    hoverLightEnabled: true,
+    active: true,
+    order: 1,
+  };
+  const teacher = {
+    id: marker + '-teacher',
+    name: 'AEC QA Teacher',
+    nameBn: 'এ ই সি শিক্ষক',
+    title: 'English Mentor',
+    titleBn: 'ইংরেজি মেন্টর',
+    imageUrl: asset.url,
+    active: true,
+  };
+  const testimonial = {
+    id: marker + '-testimonial',
+    quoteBn: 'চমৎকার শেখার অভিজ্ঞতা।',
+    quoteEn: 'A shared CMS testimonial.',
+    nameBn: 'পরীক্ষার্থী',
+    nameEn: 'QA Learner',
+    roleBn: 'শিক্ষার্থী',
+    roleEn: 'Student',
+    imageUrl: asset.url,
+    active: true,
+  };
+  const menu = {
+    id: marker + '-menu',
+    group: 'primary',
+    view: 'landing-english',
+    labelBn: 'ইংরেজি কোর্স',
+    labelEn: 'English Courses',
+    active: true,
+    order: 1,
+  };
+  const nextOrder = ['catalog', 'teachers', 'testimonials', 'footer'];
+  try {
+    const saved = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        logoUrl: asset.url,
+        announcementText: 'Native Admin shared announcement QA',
+        homeSectionOrder: nextOrder,
+        homeSectionVisibility: { ...(original.homeSectionVisibility || {}), teachers: false, catalog: true },
+        homeSectionVisibilityEdited: ['teachers', 'catalog'],
+        landingPageCopy: {
+          ...(original.landingPageCopy || {}),
+          'landing-english': {
+            titleBn: 'ইংরেজি শিখুন',
+            titleEn: 'QA English Landing Page',
+            descriptionBn: 'বাংলা পেজ বিবরণ',
+            descriptionEn: 'Shared landing page copy',
+          },
+        },
+        landingPageSeo: {
+          ...(original.landingPageSeo || {}),
+          'landing-english': {
+            title: 'QA English SEO title',
+            description: 'Shared website and app SEO metadata',
+            canonicalUrl: 'https://alomsenglishcenter.com/?view=landing-english',
+            ogImageUrl: asset.url,
+            robots: 'index, follow',
+          },
+        },
+        customHomepageSections: [section],
+        teachers: [teacher],
+        testimonials: [testimonial],
+        navigationMenus: [menu],
+        mediaLibrary: [asset, ...(original.mediaLibrary || []).filter((item) => item.id !== asset.id)].slice(0, 80),
+      },
+    });
+    assert.equal(saved.status, 200);
+
+    const shared = await apiJson<SharedCmsSettings>('/api/bootstrap');
+    assert.equal(shared.status, 200);
+    assert.equal(shared.data.settings.logoUrl, asset.url);
+    assert.equal(shared.data.settings.announcementText, 'Native Admin shared announcement QA');
+    assert.deepEqual(shared.data.settings.homeSectionOrder, nextOrder);
+    assert.equal(shared.data.settings.homeSectionVisibility?.teachers, false);
+    assert.equal(shared.data.settings.landingPageCopy?.['landing-english']?.titleEn, 'QA English Landing Page');
+    assert.equal(shared.data.settings.landingPageSeo?.['landing-english']?.canonicalUrl, 'https://alomsenglishcenter.com/?view=landing-english');
+    assert.equal(shared.data.settings.customHomepageSections?.[0]?.id, section.id);
+    assert.equal(shared.data.settings.customHomepageSections?.[0]?.imageUrl, asset.url);
+    assert.equal(shared.data.settings.teachers?.[0]?.id, teacher.id);
+    assert.equal(shared.data.settings.teachers?.[0]?.imageUrl, asset.url);
+    assert.equal(shared.data.settings.testimonials?.[0]?.id, testimonial.id);
+    assert.equal(shared.data.settings.navigationMenus?.[0]?.view, 'landing-english');
+    assert.ok(shared.data.settings.mediaLibrary?.some((item) => item.id === asset.id && item.url === asset.url));
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        logoUrl: original.logoUrl || '',
+        announcementText: original.announcementText || '',
+        homeSectionOrder: original.homeSectionOrder || [],
+        homeSectionVisibility: original.homeSectionVisibility || {},
+        homeSectionVisibilityEdited: original.homeSectionVisibilityEdited || [],
+        landingPageCopy: original.landingPageCopy || {},
+        landingPageSeo: original.landingPageSeo || {},
+        customHomepageSections: original.customHomepageSections || [],
+        teachers: original.teachers || [],
+        testimonials: original.testimonials || [],
+        navigationMenus: original.navigationMenus || [],
+        mediaLibrary: (original.mediaLibrary || []).filter((item) => item.id !== asset.id),
+      },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+

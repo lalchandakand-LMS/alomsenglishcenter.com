@@ -4,6 +4,8 @@ import type { LiveClass } from '../types/lms';
 import { toLocalizedDigits, UI_COPY, type AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
 import { isSafeExternalHttpUrl } from '../utils/lmsLogic';
+import { WebLiveKitClassroom } from './WebLiveKitClassroom';
+import type { UserRole } from '../types/lms';
 
 interface LiveClassesViewProps {
   liveClasses: LiveClass[];
@@ -12,6 +14,7 @@ interface LiveClassesViewProps {
   onRequireSignIn: () => void;
   onSeatBooked?: (liveClassId: string, seatsBooked: number) => void;
   lang: AppLanguage;
+  userRole?: UserRole;
 }
 
 export function LiveClassesView({
@@ -21,11 +24,15 @@ export function LiveClassesView({
   onRequireSignIn,
   onSeatBooked,
   lang,
+  userRole = 'student',
 }: LiveClassesViewProps) {
   const t = UI_COPY[lang].live;
   const bookedSet = new Set(bookedLiveClassIds);
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [bookingNotice, setBookingNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [activeRoom, setActiveRoom] = useState<LiveClass | null>(null);
+
+  if (activeRoom) return <WebLiveKitClassroom liveClass={activeRoom} userRole={userRole} onClose={() => setActiveRoom(null)} />;
 
   const handleBookSeat = async (session: LiveClass) => {
     if (!isSignedIn) {
@@ -172,7 +179,12 @@ export function LiveClassesView({
                     )}
                   </button>
 
-                  {hasSafeMeetingUrl ? (
+                  {session.classMode === 'livekit' && session.active && isReserved ? (
+                    <button type="button" onClick={() => setActiveRoom(session)} className="w-full py-2.5 px-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5">
+                      <Video className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'AEC Live Class-এ যোগ দিন' : 'Join AEC Live Class'}</span>
+                    </button>
+                  ) : hasSafeMeetingUrl ? (
                     <a
                       href={session.meetingLink}
                       target="_blank"

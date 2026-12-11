@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { ENV } from '../config/env.js';
 import { Router, type NextFunction, type Response } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
@@ -18,35 +19,8 @@ import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lms
 
 export const adminRouter = Router();
 
-// One Admin role receives the complete administrator workspace and management permissions.
-adminRouter.use(requireRole('admin'));
-
-export async function requireAdminPin(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  try {
-    const settings = await getSiteSettings();
-    if (settings.securitySettings?.requirePinAndOtp === false) {
-      next();
-      return;
-    }
-    const token = String(req.headers['x-admin-pin-token'] || '');
-    if (!verifyAdminPinGrant(token, req.user!.uid)) {
-      res.status(403).json({
-        error: 'Admin Security PIN verification required.',
-        pinRequired: true,
-      });
-      return;
-    }
-    next();
-  } catch {
-    res.status(500).json({ error: 'Unable to validate Admin PIN session.' });
-  }
-}
-
-adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
+// PIN verification must remain reachable before any PIN-protected Admin route.
+adminRouter.post('/verify-pin', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   try {
     const user = req.user!;
     const body = req.body as { pin?: string };
@@ -90,12 +64,122 @@ adminRouter.post('/verify-pin', async (req: AuthenticatedRequest, res) => {
   }
 });
 
+// One Admin role receives the complete administrator workspace and management permissions.
+adminRouter.use(requireRole('admin'));
+
+// Admin-only ID card register for reviewing and printing issued cards.
+adminRouter.get('/student-id-cards', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT e.id AS enrollment_id, e.user_id, e.course_id, e.batch_id, e.enrolled_at, e.status,
+              u.display_name, u.email, u.phone, u.branch_id,
+              COALESCE(NULLIF(u.avatar_url, ''), (SELECT aa.photo_url FROM admission_applications aa WHERE aa.enrollment_id = e.id ORDER BY aa.updated_at DESC LIMIT 1), '') AS photo_url,
+              c.title AS course_title, cb.name AS batch_name
+       FROM enrollments e
+       INNER JOIN users u ON u.uid = e.user_id
+       INNER JOIN courses c ON c.id = e.course_id
+       LEFT JOIN course_batches cb ON cb.id = e.batch_id
+       WHERE e.status IN ('active', 'completed')
+       ORDER BY e.enrolled_at DESC LIMIT 500`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      cards: rows.map((row) => {
+        const studentId = String(row.user_id);
+        const enrollmentId = String(row.enrollment_id);
+        const signature = crypto.createHmac('sha256', ENV.sessionSecret)
+          .update(`${studentId}:${enrollmentId}`).digest('hex');
+        return {
+          enrollmentId,
+          studentId,
+          studentName: String(row.display_name || ''),
+          email: String(row.email || ''),
+          phone: String(row.phone || ''),
+          branchId: String(row.branch_id || ''),
+          photoUrl: String(row.photo_url || ''),
+          courseId: String(row.course_id),
+          courseName: String(row.course_title || ''),
+          batchId: String(row.batch_id || ''),
+          batchName: String(row.batch_name || ''),
+          admissionDate: String(row.enrolled_at || ''),
+          status: String(row.status),
+          verifyUrl: `${ENV.appUrl.replace(/\/$/, '')}/api/student/id-card/verify?studentId=${encodeURIComponent(studentId)}&enrollmentId=${encodeURIComponent(enrollmentId)}&sig=${signature}`,
+        };
+      }),
+    });
+  } catch {
+    res.status(500).json({ error: 'Student ID Card register লোড করা যায়নি।' });
+  }
+});
+
+
+
+export async function requireAdminPin(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const settings = await getSiteSettings();
+    if (settings.securitySettings?.requirePinAndOtp === false) {
+      next();
+      return;
+    }
+    const token = String(req.headers['x-admin-pin-token'] || '');
+    if (!verifyAdminPinGrant(token, req.user!.uid)) {
+      res.status(403).json({
+        error: 'Admin Security PIN verification required.',
+        pinRequired: true,
+      });
+      return;
+    }
+    next();
+  } catch {
+    res.status(500).json({ error: 'Unable to validate Admin PIN session.' });
+  }
+}
+
+
+
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();
-    const users = (await db.all<Record<string, unknown>>('SELECT * FROM users ORDER BY created_at DESC')).map(
-      mapDbUserToProfile
+    const userRows = await db.all<Record<string, unknown>>('SELECT * FROM users ORDER BY created_at DESC');
+    const registrationSignals = await db.all<{ actor_email: string; summary: string; created_at: string }>(
+      "SELECT actor_email, summary, created_at FROM activity_logs WHERE action_type = 'student_registration' AND created_at >= ? ORDER BY created_at DESC LIMIT 2000",
+      [new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()]
     );
+    const ipCounts = new Map<string, number>();
+    const clientSignatureCounts = new Map<string, number>();
+    const parsedSignals = registrationSignals.map((signal) => {
+      try { return { email: String(signal.actor_email || '').toLowerCase(), ...(JSON.parse(signal.summary) as { ipFingerprint?: string; clientSignature?: string }) }; }
+      catch { return { email: String(signal.actor_email || '').toLowerCase(), ipFingerprint: '', clientSignature: '' }; }
+    });
+    for (const signal of parsedSignals) {
+      if (signal.ipFingerprint) ipCounts.set(signal.ipFingerprint, (ipCounts.get(signal.ipFingerprint) || 0) + 1);
+      if (signal.clientSignature) clientSignatureCounts.set(signal.clientSignature, (clientSignatureCounts.get(signal.clientSignature) || 0) + 1);
+    }
+    const signalsByEmail = new Map(parsedSignals.map((signal) => [signal.email, signal]));
+    const users = userRows.map((row) => {
+      const profile = mapDbUserToProfile(row);
+      const signal = signalsByEmail.get(profile.email.toLowerCase());
+      const sharedIpCount = signal?.ipFingerprint ? ipCounts.get(signal.ipFingerprint) || 0 : 0;
+      const sharedClientCount = signal?.clientSignature ? clientSignatureCounts.get(signal.clientSignature) || 0 : 0;
+      const riskReasons: string[] = [];
+      if (sharedIpCount >= 4) riskReasons.push(`একই নেটওয়ার্ক থেকে ২৪ ঘণ্টায় ${sharedIpCount}টি অ্যাকাউন্ট`);
+      if (sharedClientCount >= 3) riskReasons.push(`একই ডিভাইস/ব্রাউজার fingerprint থেকে ২৪ ঘণ্টায় ${sharedClientCount}টি অ্যাকাউন্ট`);
+      const riskLevel = sharedIpCount >= 4 && sharedClientCount >= 3 ? 'high'
+        : sharedIpCount >= 4 || sharedClientCount >= 3 ? 'medium' : 'low';
+      return {
+        ...profile,
+        emailVerified: Number(row.email_verified ?? 0) === 1,
+        fraudRiskLevel: riskLevel,
+        fraudRiskReasons: riskReasons,
+        sharedIpAccountCount: sharedIpCount,
+        sharedClientSignatureCount: sharedClientCount,
+      };
+    });
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
       mapCourseRow
     );
@@ -358,6 +442,16 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
         ...current.securitySettings!,
         ...(incoming.securitySettings || {}),
       },
+      verificationSettings: {
+        emailEnabled: incoming.verificationSettings?.emailEnabled ?? current.verificationSettings?.emailEnabled ?? true,
+        // SMS is deliberately locked off until an authorized SMS route has been configured server-side.
+        smsEnabled: false,
+        smsRouteConfigured: false,
+        otpExpiryMinutes: Math.min(30, Math.max(2, Number(incoming.verificationSettings?.otpExpiryMinutes ?? current.verificationSettings?.otpExpiryMinutes ?? 10))),
+        maxAttempts: Math.min(10, Math.max(3, Number(incoming.verificationSettings?.maxAttempts ?? current.verificationSettings?.maxAttempts ?? 5))),
+        resendCooldownSeconds: Math.min(600, Math.max(30, Number(incoming.verificationSettings?.resendCooldownSeconds ?? current.verificationSettings?.resendCooldownSeconds ?? 60))),
+        resendLimitPerWindow: Math.min(10, Math.max(1, Number(incoming.verificationSettings?.resendLimitPerWindow ?? current.verificationSettings?.resendLimitPerWindow ?? 3))),
+      },
     };
 
     const now = new Date().toISOString();
@@ -604,9 +698,27 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
 
     const currentRole = String(target.role) as UserRole;
+    const currentActive = Number(target.active ?? 1);
     const nextRole = body.role ?? currentRole;
-    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : Number(target.active ?? 1);
+    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : currentActive;
     const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
+
+    // UI restrictions are not a security boundary: enforce Admin safety on the API too.
+    // An Admin may update their own profile fields, but cannot demote or deactivate themselves.
+    if (uid === req.user!.uid && (nextRole !== currentRole || nextActive !== currentActive)) {
+      res.status(403).json({ error: 'For safety, you cannot change your own Admin role or account status.' });
+      return;
+    }
+    // Never allow the final active Admin account to be demoted or deactivated.
+    if (currentRole === 'admin' && currentActive === 1 && (nextRole !== 'admin' || nextActive !== 1)) {
+      const activeAdmins = await db.get<{ total: number | string }>(
+        "SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1"
+      );
+      if (Number(activeAdmins?.total || 0) <= 1) {
+        res.status(409).json({ error: 'The last active Admin account cannot be demoted or deactivated. Create and activate another Admin first.' });
+        return;
+      }
+    }
 
     const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : String(target.display_name || '');
     if (body.displayName !== undefined && !nextDisplayName) {
@@ -647,7 +759,7 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
   }
 });
 
-adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res) => {
+adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
     const sessionDate = String(body.sessionDate || '');
@@ -661,7 +773,24 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req, res)
       res.status(404).json({ error: 'Attendance record not found.' });
       return;
     }
-    await db.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?',
+        [sessionDate, body.mode, body.status, req.params.attendanceId]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          req.user!.email,
+          req.user!.role,
+          'attendance_record_corrected',
+          `Corrected attendance ${req.params.attendanceId}: ${sessionDate} / ${body.mode} / ${body.status}`,
+          now,
+        ]
+      );
+    });
     res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update attendance.' });
@@ -1001,6 +1130,34 @@ adminRouter.get('/courses/:courseId/inventory', requireAdminPin, async (req, res
   }
 });
 
+adminRouter.patch('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { lowStockThreshold?: number };
+    const threshold = Number(body.lowStockThreshold);
+    if (!Number.isSafeInteger(threshold) || threshold < 0 || threshold > 100000) {
+      res.status(400).json({ error: 'Low-stock threshold must be a whole number from 0 to 100000.' });
+      return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string; category: string }>('SELECT id, category FROM courses WHERE id = ?', [req.params.courseId]);
+    if (!course || !isStoreProductCategory(course.category)) {
+      res.status(404).json({ error: 'Store product not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE courses SET low_stock_threshold = ?, updated_at = ? WHERE id = ?', [threshold, now, course.id]);
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role, 'store_low_stock_threshold_updated', `${course.id}: low-stock threshold set to ${threshold}`, now]
+      );
+    });
+    res.json({ courseId: course.id, lowStockThreshold: threshold });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update low-stock threshold.' });
+  }
+});
+
 adminRouter.post('/courses/:courseId/inventory', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { action?: 'stock_in' | 'stock_out' | 'set'; quantity?: number; note?: string };
@@ -1258,6 +1415,39 @@ adminRouter.patch('/batches/:batchId', requireAdminPin, async (req, res) => {
     res.json({ id: req.params.batchId, name, active: body.active ?? Number(current.active ?? 1) === 1 });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update batch.' });
+  }
+});
+
+adminRouter.delete('/batches/:batchId', requireAdminPin, async (req, res) => {
+  try {
+    const db = getDb();
+    const batchId = req.params.batchId;
+    const batch = await db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ?', [batchId]);
+    if (!batch) { res.status(404).json({ error: 'Batch not found.' }); return; }
+
+    const [enrollments, lessons, liveClasses] = await Promise.all([
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM enrollments WHERE batch_id = ?', [batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM lessons WHERE batch_id = ?', [batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE batch_id = ?', [batchId]),
+    ]);
+    const references = Number(enrollments?.total || 0) + Number(lessons?.total || 0) + Number(liveClasses?.total || 0);
+    if (references > 0) {
+      res.status(409).json({
+        error: 'This batch is linked to enrollments, lessons or scheduled live classes. Reassign those records before deleting the batch.',
+        references: {
+          enrollments: Number(enrollments?.total || 0),
+          lessons: Number(lessons?.total || 0),
+          liveClasses: Number(liveClasses?.total || 0),
+        },
+      });
+      return;
+    }
+
+    const deleted = await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+    if (deleted.changes !== 1) { res.status(404).json({ error: 'Batch not found.' }); return; }
+    res.json({ deleted: batchId });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course batch.' });
   }
 });
 
@@ -1636,4 +1826,96 @@ adminRouter.patch('/certificates/:certId/revoke', requireAdminPin, async (req, r
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update certificate.' });
   }
+});
+
+ 
+// Admin assignment CRUD. Existing submissions are preserved; assignments with history
+// can be deactivated but cannot be permanently deleted.
+adminRouter.post('/assignments', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { courseId?: string; lessonId?: string | null; title?: string; instructions?: string; dueDate?: string; maxMarks?: number; active?: boolean };
+    const courseId = String(body.courseId || '').trim();
+    const title = String(body.title || '').trim();
+    const instructions = String(body.instructions || '').trim();
+    const dueDate = String(body.dueDate || '').trim();
+    const maxMarks = Number(body.maxMarks ?? 100);
+    if (!courseId || !title || title.length > 255 || !instructions || instructions.length > 20000 ||
+        dueDate.length > 64 || !Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 1000) {
+      res.status(400).json({ error: 'Course, title, instructions and valid marks (1–1000) are required.' }); return;
+    }
+    const db = getDb();
+    const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]);
+    if (!course) { res.status(400).json({ error: 'Selected course does not exist or is archived.' }); return; }
+    const lessonId = String(body.lessonId || '').trim();
+    if (lessonId && !(await db.get('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, courseId]))) {
+      res.status(400).json({ error: 'Selected lesson does not belong to this course.' }); return;
+    }
+    const id = `asgn-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const now = new Date().toISOString();
+    await db.run(
+      'INSERT INTO assignments (id, course_id, lesson_id, title, instructions, due_date, max_marks, active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, courseId, lessonId || null, title, instructions, dueDate, maxMarks, body.active === false ? 0 : 1, req.user!.uid, now]
+    );
+    await db.run('INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, req.user!.email, req.user!.role, 'assignment_created', `Created assignment: ${title}`, now]);
+    res.status(201).json({ id });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create assignment.' }); }
+});
+
+adminRouter.put('/assignments/:assignmentId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { courseId?: string; lessonId?: string | null; title?: string; instructions?: string; dueDate?: string; maxMarks?: number; active?: boolean };
+    const courseId = String(body.courseId || '').trim();
+    const title = String(body.title || '').trim();
+    const instructions = String(body.instructions || '').trim();
+    const dueDate = String(body.dueDate || '').trim();
+    const maxMarks = Number(body.maxMarks ?? 100);
+    if (!courseId || !title || title.length > 255 || !instructions || instructions.length > 20000 ||
+        dueDate.length > 64 || !Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 1000) {
+      res.status(400).json({ error: 'Course, title, instructions and valid marks (1–1000) are required.' }); return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ id: string }>('SELECT id FROM assignments WHERE id = ?', [req.params.assignmentId]);
+    if (!existing) { res.status(404).json({ error: 'Assignment not found.' }); return; }
+    if (!(await db.get('SELECT id FROM courses WHERE id = ? AND trashed = 0', [courseId]))) {
+      res.status(400).json({ error: 'Selected course does not exist or is archived.' }); return;
+    }
+    const lessonId = String(body.lessonId || '').trim();
+    if (lessonId && !(await db.get('SELECT id FROM lessons WHERE id = ? AND course_id = ?', [lessonId, courseId]))) {
+      res.status(400).json({ error: 'Selected lesson does not belong to this course.' }); return;
+    }
+    const highestGrade = await db.get<{ highest: number | null }>(
+      'SELECT MAX(grade) AS highest FROM assignment_submissions WHERE assignment_id = ?', [req.params.assignmentId]
+    );
+    if (highestGrade?.highest !== null && highestGrade?.highest !== undefined && maxMarks < Number(highestGrade.highest)) {
+      res.status(409).json({ error: 'পূর্ণ নম্বর ইতিমধ্যে দেওয়া সর্বোচ্চ নম্বরের চেয়ে কম হতে পারবে না।' }); return;
+    }
+    await db.run('UPDATE assignments SET course_id = ?, lesson_id = ?, title = ?, instructions = ?, due_date = ?, max_marks = ?, active = ? WHERE id = ?',
+      [courseId, lessonId || null, title, instructions, dueDate, maxMarks, body.active === false ? 0 : 1, req.params.assignmentId]);
+    res.json({ id: req.params.assignmentId });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update assignment.' }); }
+});
+
+adminRouter.patch('/assignments/:assignmentId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { active?: boolean };
+    if (typeof body.active !== 'boolean') { res.status(400).json({ error: 'active must be true or false.' }); return; }
+    const result = await getDb().run('UPDATE assignments SET active = ? WHERE id = ?', [body.active ? 1 : 0, req.params.assignmentId]);
+    if (result.changes !== 1) { res.status(404).json({ error: 'Assignment not found.' }); return; }
+    res.json({ id: req.params.assignmentId, active: body.active });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to change assignment status.' }); }
+});
+
+adminRouter.delete('/assignments/:assignmentId', requireAdminPin, async (req, res) => {
+  try {
+    const db = getDb();
+    const existing = await db.get<{ id: string }>('SELECT id FROM assignments WHERE id = ?', [req.params.assignmentId]);
+    if (!existing) { res.status(404).json({ error: 'Assignment not found.' }); return; }
+    const submissions = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM assignment_submissions WHERE assignment_id = ?', [req.params.assignmentId]);
+    if (Number(submissions?.count || 0) > 0) {
+      res.status(409).json({ error: 'এই অ্যাসাইনমেন্টে শিক্ষার্থীর জমা আছে। ইতিহাস রক্ষায় এটি মুছে ফেলা যাবে না; নিষ্ক্রিয় করুন।' }); return;
+    }
+    await db.run('DELETE FROM assignments WHERE id = ?', [req.params.assignmentId]);
+    res.json({ deleted: req.params.assignmentId });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete assignment.' }); }
 });

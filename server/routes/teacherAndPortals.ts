@@ -180,11 +180,18 @@ portalsRouter.get(
           : 'SELECT * FROM courses WHERE trashed = 0 AND instructor_id = ? ORDER BY created_at DESC',
         isAdmin ? [] : [teacherId]
       )).map(mapCourseRow);
+      const courseIds = courses.map((course) => course.id);
+      const batches = courseIds.length
+        ? await db.all<Record<string, unknown>>(
+            `SELECT * FROM course_batches WHERE active = 1 AND course_id IN (${courseIds.map(() => '?').join(',')}) ORDER BY starts_at ASC`,
+            courseIds
+          )
+        : [];
       const liveClasses = (await db.all<Record<string, unknown>>(
         isAdmin
           ? 'SELECT * FROM live_classes ORDER BY scheduled_iso ASC'
-          : "SELECT * FROM live_classes WHERE instructor_id = ? OR ((instructor_id IS NULL OR instructor_id = '') AND instructor_name = ?) ORDER BY scheduled_iso ASC",
-        isAdmin ? [] : [teacherId, req.user!.displayName]
+          : 'SELECT * FROM live_classes WHERE instructor_id = ? ORDER BY scheduled_iso ASC',
+        isAdmin ? [] : [teacherId]
       )).map(mapLiveClassRow);
       const exams = await db.all<Record<string, unknown>>(
         `SELECT e.*, c.title AS course_title, (SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = e.id) AS q_count
@@ -206,7 +213,7 @@ portalsRouter.get(
             [teacherId]
           );
       const submissions = await db.all<Record<string, unknown>>(
-        `SELECT s.*, a.title AS assignment_title, u.display_name AS student_name, u.email AS student_email
+        `SELECT s.*, a.title AS assignment_title, a.max_marks AS assignment_max_marks, u.display_name AS student_name, u.email AS student_email
          FROM assignment_submissions s
          INNER JOIN assignments a ON s.assignment_id = a.id
          INNER JOIN courses c ON a.course_id = c.id
@@ -218,6 +225,15 @@ portalsRouter.get(
 
       res.json({
         courses,
+        batches: batches.map((batch) => ({
+          id: String(batch.id),
+          courseId: String(batch.course_id),
+          name: String(batch.name),
+          startsAt: String(batch.starts_at || ''),
+          endsAt: String(batch.ends_at || ''),
+          active: Number(batch.active ?? 1) === 1,
+          createdAt: String(batch.created_at || ''),
+        })),
         liveClasses,
         exams: exams.map((e) => ({
           id: String(e.id),
@@ -264,6 +280,7 @@ portalsRouter.get(
           id: String(s.id),
           assignmentId: String(s.assignment_id),
           assignmentTitle: String(s.assignment_title || ''),
+          maxMarks: Number(s.assignment_max_marks ?? 100),
           userId: String(s.user_id),
           studentName: String(s.student_name || 'Student'),
           studentEmail: String(s.student_email || ''),
@@ -613,6 +630,7 @@ portalsRouter.post(
       const body = req.body as {
         title?: string;
         instructorName?: string;
+        instructorId?: string;
         track?: string;
         branchName?: string;
         scheduledAtLabel?: string;
@@ -620,35 +638,95 @@ portalsRouter.post(
         durationMinutes?: number;
         seatsTotal?: number;
         meetingLink?: string;
+        courseId?: string;
+        batchId?: string;
+        classMode?: 'external' | 'p2p' | 'livekit';
       };
-      if (!body.title || !body.meetingLink) {
-        res.status(400).json({ error: 'Live class title and meeting link are required.' });
+      const classMode = body.classMode === 'p2p' || body.classMode === 'livekit' ? body.classMode : 'external';
+      const meetingLink = (body.meetingLink || '').trim();
+      if (!body.title || (classMode === 'external' && !meetingLink)) {
+        res.status(400).json({ error: 'Provide a class title and a meeting link for external classes.' });
         return;
       }
-      const meetingLink = body.meetingLink.trim();
-      if (!/^https?:\/\//i.test(meetingLink)) {
+      if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
         res.status(400).json({ error: 'Meeting link must be a valid http:// or https:// URL.' });
         return;
       }
+      const scheduledIsoInput: unknown = body.scheduledIso ?? new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      if (typeof scheduledIsoInput !== 'string') {
+        res.status(400).json({ error: 'Provide a valid ISO date and time for the live class.' });
+        return;
+      }
+      const scheduledIso = scheduledIsoInput.trim();
+      const scheduledTimestamp = Date.parse(scheduledIso);
+      // Keep the server-side range aligned with the native Staff Studio controls.
+      const durationMinutes = Number(body.durationMinutes ?? 60);
+      if (!Number.isFinite(scheduledTimestamp) || scheduledTimestamp <= Date.now()) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' });
+        return;
+      }
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
+        return;
+      }
+      const courseId = (body.courseId || '').trim();
+      const batchId = (body.batchId || '').trim();
+      if ((classMode === 'p2p' || classMode === 'livekit') && (!courseId || !batchId)) {
+        res.status(400).json({ error: 'Select the course and batch for an AEC classroom.' });
+        return;
+      }
+      if (courseId || batchId) {
+        if (!courseId || !batchId) {
+          res.status(400).json({ error: 'Course and batch must be selected together.' });
+          return;
+        }
+        const assignedBatch = await getDb().get<{ id: string }>(
+          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
+          [batchId, courseId, req.user!.role === 'teacher' ? req.user!.uid : (body.instructorId || req.user!.uid)]
+        );
+        if (!assignedBatch) {
+          res.status(403).json({ error: 'Select an active batch from a course you are allowed to manage.' });
+          return;
+        }
+      }
 
+      let assignedInstructorId = req.user!.uid;
+      let assignedInstructorName = req.user!.displayName;
+      let assignedBranchId = req.user!.branchId || '';
+      if (req.user!.role === 'admin' && body.instructorId) {
+        const selectedTeacher = await getDb().get<{ uid: string; display_name: string; branch_id: string }>(
+          "SELECT uid, display_name, branch_id FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+          [body.instructorId]
+        );
+        if (!selectedTeacher) {
+          res.status(400).json({ error: 'Select an active teacher account for this live class.' });
+          return;
+        }
+        assignedInstructorId = selectedTeacher.uid;
+        assignedInstructorName = selectedTeacher.display_name;
+        assignedBranchId = selectedTeacher.branch_id || '';
+      }
       const id = `lc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       const now = new Date().toISOString();
       await getDb().run(
-        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?)',
+        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)',
         [
           id,
           body.title.trim(),
-          (req.user!.role === 'teacher' ? req.user!.displayName : (body.instructorName || req.user!.displayName)).trim(),
-          req.user!.uid,
+          assignedInstructorName.trim(),
+          assignedInstructorId,
           (body.track || 'IELTS').trim(),
-          req.user!.branchId || '',
+          assignedBranchId,
           (body.branchName || 'Online Live Studio').trim(),
           (body.scheduledAtLabel || 'Tomorrow 8:00 PM').trim(),
-          (body.scheduledIso || now).trim(),
-          Math.max(15, Number(body.durationMinutes ?? 60)),
-          Math.max(10, Number(body.seatsTotal ?? 150)),
+          scheduledIso,
+          durationMinutes,
+          classMode === 'p2p' ? 6 : classMode === 'livekit' ? 99 : Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
           now,
+          courseId || null,
+          batchId || null,
+          classMode,
         ]
       );
       const saved = await getDb().get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [id]);
@@ -675,29 +753,94 @@ portalsRouter.put(
         return;
       }
       const body = req.body as {
-        title?: string; instructorName?: string; track?: string; branchName?: string;
+        title?: string; instructorName?: string; instructorId?: string; track?: string; branchName?: string;
         scheduledAtLabel?: string; scheduledIso?: string; durationMinutes?: number;
-        seatsTotal?: number; meetingLink?: string;
+        seatsTotal?: number; meetingLink?: string; classMode?: 'external' | 'p2p' | 'livekit';
+        courseId?: string; batchId?: string;
       };
       const title = (body.title ?? String(current.title || '')).trim();
       const meetingLink = (body.meetingLink ?? String(current.meeting_link || '')).trim();
-      if (!title || !meetingLink || !/^https?:\/\//i.test(meetingLink)) {
-        res.status(400).json({ error: 'A class title and valid http(s) meeting link are required.' });
+      if (body.scheduledIso !== undefined
+        && (typeof body.scheduledIso !== 'string' || !Number.isFinite(Date.parse(body.scheduledIso)) || Date.parse(body.scheduledIso) <= Date.now())) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' });
         return;
       }
-      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
+      if (body.durationMinutes !== undefined
+        && (!Number.isInteger(Number(body.durationMinutes)) || Number(body.durationMinutes) < 15 || Number(body.durationMinutes) > 240)) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
+        return;
+      }
+      const currentMode = String(current.class_mode || 'external');
+      const nextClassMode = body.classMode ?? (currentMode === 'p2p' || currentMode === 'livekit' ? currentMode : 'external');
+      if (Number(current.active || 0) === 1 && nextClassMode !== String(current.class_mode || 'external')) {
+        res.status(409).json({ error: 'End the active classroom before changing its classroom type.' });
+        return;
+      }
+      let nextInstructorId = String(current.instructor_id || '');
+      let nextInstructorName = String(current.instructor_name || '');
+      if (req.user!.role === 'admin' && body.instructorId) {
+        const selectedTeacher = await db.get<{ uid: string; display_name: string }>(
+          "SELECT uid, display_name FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+          [body.instructorId]
+        );
+        if (!selectedTeacher) {
+          res.status(400).json({ error: 'Select an active teacher account for this live class.' });
+          return;
+        }
+        nextInstructorId = selectedTeacher.uid;
+        nextInstructorName = selectedTeacher.display_name;
+      }
+      const nextCourseId = nextClassMode === 'p2p' || nextClassMode === 'livekit'
+        ? String(body.courseId ?? current.course_id ?? '').trim()
+        : '';
+      const nextBatchId = nextClassMode === 'p2p' || nextClassMode === 'livekit'
+        ? String(body.batchId ?? current.batch_id ?? '').trim()
+        : '';
+      if (nextClassMode === 'p2p' || nextClassMode === 'livekit') {
+        if (!nextCourseId || !nextBatchId) {
+          res.status(400).json({ error: 'Select a course and active batch for an AEC classroom.' });
+          return;
+        }
+        const assignedBatch = await db.get<{ id: string }>(
+          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
+          [nextBatchId, nextCourseId, nextInstructorId]
+        );
+        if (!assignedBatch) {
+          res.status(403).json({ error: 'The selected teacher must be assigned to the selected course and active batch.' });
+          return;
+        }
+      }
+      if (!['external', 'p2p', 'livekit'].includes(String(nextClassMode))
+        || !title
+        || (nextClassMode === 'external' && !meetingLink)
+        || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
+        res.status(400).json({ error: nextClassMode === 'external'
+          ? 'A class title and valid http(s) meeting link are required.'
+          : 'Provide a valid class title and an assigned course batch.' });
+        return;
+      }
+      if (nextClassMode === 'livekit' && Number(current.seats_booked || 0) > 99) {
+        res.status(409).json({ error: 'This class already has more than 99 learner bookings and cannot be converted to a 100-participant SFU room.' });
+        return;
+      }
+      const requestedSeats = nextClassMode === 'p2p' ? 6 : nextClassMode === 'livekit' ? 99 : Number(body.seatsTotal ?? current.seats_total ?? 30);
+      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, requestedSeats));
       await db.run(
-        'UPDATE live_classes SET title = ?, instructor_name = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ? WHERE id = ?',
+        'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ?',
         [
           title,
-          (body.instructorName ?? String(current.instructor_name || '')).trim(),
+          req.user!.role === 'admin' ? nextInstructorName : (body.instructorName ?? nextInstructorName).trim(),
+          nextInstructorId,
           (body.track ?? String(current.track || '')).trim(),
           (body.branchName ?? String(current.branch_name || '')).trim(),
           (body.scheduledAtLabel ?? String(current.scheduled_at_label || '')).trim(),
           (body.scheduledIso ?? String(current.scheduled_iso || '')).trim(),
-          Math.max(10, Math.min(600, Number(body.durationMinutes ?? current.duration_minutes ?? 60))),
+          Number(body.durationMinutes ?? current.duration_minutes ?? 60),
           seatsTotal,
           meetingLink,
+          nextCourseId || null,
+          nextBatchId || null,
+          nextClassMode,
           req.params.classId,
         ]
       );
@@ -705,6 +848,45 @@ portalsRouter.put(
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update live class.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/teacher/live-classes/:classId',
+  requireRole('teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const liveClass = await db.get<{ active: number; seats_booked: number; instructor_id: string }>(
+        'SELECT active, seats_booked, instructor_id FROM live_classes WHERE id = ?',
+        [req.params.classId]
+      );
+      if (!liveClass) {
+        res.status(404).json({ error: 'Live class not found.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && String(liveClass.instructor_id || '') !== req.user!.uid) {
+        res.status(403).json({ error: 'You can only delete your own live classes.' });
+        return;
+      }
+      if (Number(liveClass.active) === 1 || Number(liveClass.seats_booked) > 0) {
+        res.status(409).json({ error: 'Deactivate the class and clear all bookings before deleting it.' });
+        return;
+      }
+      const membership = await db.get<{ count: number }>(
+        'SELECT COUNT(*) AS count FROM live_classroom_members WHERE live_class_id = ?',
+        [req.params.classId]
+      );
+      if (Number(membership?.count || 0) > 0) {
+        res.status(409).json({ error: 'This classroom has participant history and cannot be deleted.' });
+        return;
+      }
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [req.params.classId]);
+      await db.run('DELETE FROM live_classes WHERE id = ?', [req.params.classId]);
+      res.json({ deleted: req.params.classId });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete live class.' });
     }
   }
 );
@@ -801,9 +983,9 @@ portalsRouter.patch(
         res.status(404).json({ error: 'Live class not found.' });
         return;
       }
-      const ownsClass = row.instructor_id
-        ? row.instructor_id === req.user!.uid
-        : row.instructor_name === req.user!.displayName;
+      // Teacher authorization must use the immutable account ID only.
+      // Legacy rows without instructor_id fail closed; display names are not identities.
+      const ownsClass = String(row.instructor_id || '') === req.user!.uid;
       if (req.user!.role === 'teacher' && !ownsClass) {
         res.status(403).json({ error: 'Teachers can only manage their own live classes.' });
         return;

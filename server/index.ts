@@ -11,6 +11,7 @@ import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { examsRouter } from './routes/exams.js';
 import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
+import { liveClassroomRouter } from './routes/liveClassroom.js';
 import { mediaRouter } from './routes/media.js';
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
@@ -181,6 +182,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api/auth', authRouter);
   app.use('/api', catalogRouter);
   app.use('/api', learningRouter);
+  app.use('/api/live-classroom', liveClassroomRouter);
   app.use('/api', examsRouter);
   app.use('/api', portalsRouter);
   app.use('/api/media', mediaRouter);

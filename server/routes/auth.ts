@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
 import {
   checkPersistentRateLimit,
@@ -15,6 +16,31 @@ import {
 } from '../middleware/auth.js';
 import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
 import { hashVerificationCode, sendPasswordResetCode, sendVerificationCode } from '../services/emailVerification.js';
+
+const DEFAULT_VERIFICATION_SETTINGS = {
+  emailEnabled: true, smsEnabled: false, smsRouteConfigured: false,
+  otpExpiryMinutes: 10, maxAttempts: 5, resendCooldownSeconds: 60, resendLimitPerWindow: 3,
+};
+type VerificationSettings = typeof DEFAULT_VERIFICATION_SETTINGS;
+async function getVerificationSettings(): Promise<VerificationSettings> {
+  let row: { setting_json: string } | undefined;
+  try { row = await getDb().get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'"); } catch { row = undefined; }
+  let saved: Record<string, unknown> = {};
+  try { saved = JSON.parse(String(row?.setting_json || '{}')) as Record<string, unknown>; } catch { saved = {}; }
+  const value = (saved.verificationSettings || {}) as Record<string, unknown>;
+  const bounded = (key: keyof VerificationSettings, fallback: number, min: number, max: number) =>
+    Math.min(max, Math.max(min, Number(value[key] ?? fallback) || fallback));
+  return {
+    emailEnabled: value.emailEnabled !== false,
+    // SMS cannot be enabled until an authorized route is actually integrated.
+    smsEnabled: value.smsEnabled === true && value.smsRouteConfigured === true,
+    smsRouteConfigured: false,
+    otpExpiryMinutes: bounded('otpExpiryMinutes', 10, 2, 30),
+    maxAttempts: bounded('maxAttempts', 5, 3, 10),
+    resendCooldownSeconds: bounded('resendCooldownSeconds', 60, 30, 600),
+    resendLimitPerWindow: bounded('resendLimitPerWindow', 3, 1, 10),
+  };
+}
 
 export const authRouter = Router();
 
@@ -39,6 +65,16 @@ authRouter.post('/register', async (req, res) => {
     res.status(400).json({ error: 'Password must be at least 8 characters.' }); return;
   }
 
+  const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+  if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
+    res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
+  }
+
+  const verificationSettings = await getVerificationSettings();
+  if (!verificationSettings.emailEnabled) {
+    res.status(503).json({ error: 'Email verification is currently disabled. Please contact the site administrator.' }); return;
+  }
+
   // Throttle both network source and normalized email before any account write or mail send.
   const ipLimit = await checkPersistentRateLimit(`register-ip:${req.ip || 'local'}`, 30, 15 * 60 * 1000);
   const emailLimit = await checkPersistentRateLimit(`register-email:${email}`, 3, 15 * 60 * 1000);
@@ -59,6 +95,18 @@ authRouter.post('/register', async (req, res) => {
       });
       return;
     }
+    if (normalizedPhone) {
+      const existingPhone = await db.get<{ uid: string }>(
+        `SELECT uid FROM users
+         WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ?
+         LIMIT 1`,
+        [normalizedPhone],
+      );
+      if (existingPhone) {
+        res.status(409).json({ error: 'This mobile number is already linked to an account. Please sign in with it or use another number.' });
+        return;
+      }
+    }
 
     const uid = `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const passHash = await hashSecret(password);
@@ -72,10 +120,10 @@ authRouter.post('/register', async (req, res) => {
     const codeId = `ev-${crypto.randomBytes(12).toString('hex')}`;
     await db.run(
       'INSERT INTO email_verification_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
-      [codeId, uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
+      [codeId, uid, email, hashVerificationCode(code), Date.now() + verificationSettings.otpExpiryMinutes * 60 * 1000, now]
     );
     try {
-      await sendVerificationCode(email, code);
+      await sendVerificationCode(email, code, verificationSettings.otpExpiryMinutes);
     } catch {
       await db.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [uid]);
       await db.run('DELETE FROM users WHERE uid = ? AND email_verified = 0', [uid]);
@@ -83,10 +131,29 @@ authRouter.post('/register', async (req, res) => {
       return;
     }
 
+    // Store privacy-preserving registration signals only. Raw IP and user-agent are never persisted.
+    try {
+      const ip = String(req.ip || '').trim();
+      const userAgent = String(req.headers['user-agent'] || '').slice(0, 512);
+      const fingerprint = (value: string) => value
+        ? crypto.createHmac('sha256', ENV.sessionSecret).update(value).digest('hex')
+        : '';
+      const signal = {
+        ipFingerprint: fingerprint(ip),
+        clientSignature: fingerprint(ip && userAgent ? `${ip}|${userAgent}` : ''),
+      };
+      await db.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, email, 'student', 'student_registration', JSON.stringify(signal), now]
+      );
+    } catch {
+      // Risk signals are best-effort and must never block a legitimate registration.
+    }
+
     res.status(201).json({
       verificationRequired: true,
       email,
-      message: 'A 6-digit verification code has been sent to your email. It expires in 10 minutes.',
+      message: 'A 6-digit verification code has been sent to your email.',
     });
   } catch {
     res.status(500).json({ error: 'Registration failed. Please try again.' });
@@ -108,6 +175,10 @@ authRouter.post('/verify-email', async (req, res) => {
       res.status(429).json({ error: `Too many verification attempts. Please wait ${wait}s.` }); return;
     }
 
+    const verificationSettings = await getVerificationSettings();
+    if (!verificationSettings.emailEnabled) {
+      res.status(503).json({ error: 'Email verification is currently disabled. Please contact the site administrator.' }); return;
+    }
     const db = getDb();
     const userRow = await db.get<Record<string, unknown>>(
       'SELECT * FROM users WHERE email = ? AND active = 1', [email]
@@ -120,7 +191,7 @@ authRouter.post('/verify-email', async (req, res) => {
       'SELECT id, code_hash, expires_at, attempts FROM email_verification_codes WHERE user_uid = ? ORDER BY created_at DESC LIMIT 1',
       [String(userRow.uid)]
     );
-    if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= 5) {
+    if (!record || Number(record.expires_at) < Date.now() || Number(record.attempts) >= verificationSettings.maxAttempts) {
       res.status(400).json({ error: 'Verification code expired or locked. Request a new code.' }); return;
     }
 
@@ -133,8 +204,8 @@ authRouter.post('/verify-email', async (req, res) => {
     if (!matches) {
       // A conditional update makes failed-attempt consumption safe under concurrent guesses.
       const failedAttempt = await db.run(
-        'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND expires_at > ? AND attempts < 5',
-        [record.id, Date.now()]
+        'UPDATE email_verification_codes SET attempts = attempts + 1 WHERE id = ? AND expires_at > ? AND attempts < ?',
+        [record.id, Date.now(), verificationSettings.maxAttempts]
       );
       res.status(400).json({
         error: failedAttempt.changes === 1
@@ -144,24 +215,22 @@ authRouter.post('/verify-email', async (req, res) => {
       return;
     }
 
-    // Atomically consume the correct code before activating the account. Two
-    // concurrent requests may both read the digest, but only one conditional
-    // DELETE can succeed. SQLite and MySQL both report affected rows here.
-    const consumed = await db.run(
-      'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5',
-      [record.id, String(userRow.uid), submittedHash, Date.now()]
-    );
-    if (consumed.changes !== 1) {
-      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
-      return;
-    }
+    // Consume the OTP and activate the account in one transaction. If the
+    // account update or activity log fails, the OTP deletion is rolled back.
+    // The conditional DELETE also guarantees only one concurrent request wins.
+    const activation = await db.transaction(async (tx) => {
+      const consumed = await tx.run(
+        'DELETE FROM email_verification_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < ?',
+        [record.id, String(userRow.uid), submittedHash, Date.now(), verificationSettings.maxAttempts]
+      );
+      if (consumed.changes !== 1) return 'invalid' as const;
 
-    const activated = await db.transaction(async (tx) => {
       const updated = await tx.run(
         'UPDATE users SET email_verified = 1 WHERE uid = ? AND email_verified = 0',
         [String(userRow.uid)]
       );
-      if (updated.changes !== 1) return false;
+      if (updated.changes !== 1) throw new Error('EMAIL_ALREADY_VERIFIED');
+
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [
@@ -173,9 +242,16 @@ authRouter.post('/verify-email', async (req, res) => {
           new Date().toISOString(),
         ]
       );
-      return true;
+      return 'activated' as const;
+    }).catch((error: unknown) => {
+      if (error instanceof Error && error.message === 'EMAIL_ALREADY_VERIFIED') return 'already-verified' as const;
+      throw error;
     });
-    if (!activated) {
+    if (activation === 'invalid') {
+      res.status(400).json({ error: 'Verification code expired, locked, or already used.' });
+      return;
+    }
+    if (activation === 'already-verified') {
       res.status(409).json({ error: 'This email is already verified. Please sign in.' });
       return;
     }
@@ -196,10 +272,15 @@ authRouter.post('/resend-verification', async (req, res) => {
   if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: 'Enter a valid email address.' }); return;
   }
+  const verificationSettings = await getVerificationSettings();
+  if (!verificationSettings.emailEnabled) {
+    res.status(503).json({ error: 'Email verification is currently disabled. Please contact the site administrator.' }); return;
+  }
+  const cooldownLimit = await checkPersistentRateLimit(`resend-email-cooldown:${email}`, 1, verificationSettings.resendCooldownSeconds * 1000);
   const ipLimit = await checkPersistentRateLimit(`resend-email-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
-  const emailLimit = await checkPersistentRateLimit(`resend-email:${email}`, 3, 15 * 60 * 1000);
-  if (!ipLimit.allowed || !emailLimit.allowed) {
-    const wait = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+  const emailLimit = await checkPersistentRateLimit(`resend-email:${email}`, verificationSettings.resendLimitPerWindow, 15 * 60 * 1000);
+  if (!cooldownLimit.allowed || !ipLimit.allowed || !emailLimit.allowed) {
+    const wait = Math.max(cooldownLimit.retryAfterSeconds, ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
     res.status(429).json({ error: `Please wait ${wait}s before requesting another code.` }); return;
   }
 
@@ -218,10 +299,10 @@ authRouter.post('/resend-verification', async (req, res) => {
     await db.run('DELETE FROM email_verification_codes WHERE user_uid = ?', [user.uid]);
     await db.run(
       'INSERT INTO email_verification_codes (id, user_uid, email, code_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
-      [codeId, user.uid, email, hashVerificationCode(code), Date.now() + 10 * 60 * 1000, now]
+      [codeId, user.uid, email, hashVerificationCode(code), Date.now() + verificationSettings.otpExpiryMinutes * 60 * 1000, now]
     );
     try {
-      await sendVerificationCode(email, code);
+      await sendVerificationCode(email, code, verificationSettings.otpExpiryMinutes);
     } catch {
       await db.run('DELETE FROM email_verification_codes WHERE id = ?', [codeId]);
       res.status(503).json({ error: 'We could not send the verification email. Please try again later.' });
@@ -249,7 +330,7 @@ authRouter.post('/forgot-password', async (req, res) => {
     const user = await db.get<{ uid: string; active?: number }>(
       'SELECT uid, active FROM users WHERE email = ?', [email]
     );
-    // Keep the response identical for unknown, inactive and active accounts.
+    // Return the same response whether or not an account exists.
     if (user && Number(user.active ?? 1) === 1) {
       const code = String(crypto.randomInt(100000, 1000000));
       const now = new Date().toISOString();
@@ -262,7 +343,7 @@ authRouter.post('/forgot-password', async (req, res) => {
       try {
         await sendPasswordResetCode(email, code);
       } catch {
-        // Do not reveal whether an account exists through provider-failure responses.
+        // Keep provider failures indistinguishable from unknown accounts.
         await db.run('DELETE FROM password_reset_codes WHERE id = ?', [id]);
       }
     }
@@ -301,20 +382,13 @@ authRouter.post('/reset-password', async (req, res) => {
     }
     const passwordHash = await hashSecret(password);
     const changed = await db.transaction(async (tx) => {
-      const consumed = await tx.run(
-        'DELETE FROM password_reset_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5',
-        [record.id, record.user_uid, hashVerificationCode(code), Date.now()]
-      );
+      const consumed = await tx.run('DELETE FROM password_reset_codes WHERE id = ? AND user_uid = ? AND code_hash = ? AND expires_at > ? AND attempts < 5', [record.id, record.user_uid, hashVerificationCode(code), Date.now()]);
       if (consumed.changes !== 1) return false;
-      const updated = await tx.run(
-        'UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE uid = ? AND active = 1',
-        [passwordHash, record.user_uid]
-      );
+      const updated = await tx.run('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE uid = ? AND active = 1', [passwordHash, record.user_uid]);
       return updated.changes === 1;
     });
     if (!changed) { res.status(400).json({ error: 'The recovery code is invalid, expired, or already used.' }); return; }
     await resetPersistentRateLimit(`password-reset-verify-email:${email}`);
-    clearSessionCookie(res);
     res.json({ reset: true, message: 'Password updated. Please sign in with your new password.' });
   } catch {
     res.status(500).json({ error: 'Unable to reset password. Please try again.' });

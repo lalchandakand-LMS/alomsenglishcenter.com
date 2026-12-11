@@ -73,6 +73,24 @@ export class ApiError extends Error {
   }
 }
 
+function normalizeEscapedNewlines<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeEscapedNewlines(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        normalizeEscapedNewlines(item),
+      ])
+    ) as T;
+  }
+  return value;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers || {});
   if (!headers.has('Content-Type') && init.body && typeof init.body === 'string') {
@@ -99,9 +117,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let parsed: Record<string, unknown> = {};
   if (text) {
     try {
-      parsed = JSON.parse(text) as Record<string, unknown>;
+      parsed = normalizeEscapedNewlines(JSON.parse(text) as Record<string, unknown>);
     } catch {
-      parsed = { error: text };
+      parsed = { error: normalizeEscapedNewlines(text) };
     }
   }
 
@@ -204,14 +222,12 @@ export const apiClient = {
 
   requestPasswordReset: (email: string) =>
     request<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
+      method: 'POST', body: JSON.stringify({ email }),
     }),
 
   resetPassword: (email: string, code: string, password: string) =>
     request<{ reset: boolean; message: string }>('/api/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ email, code, password }),
+      method: 'POST', body: JSON.stringify({ email, code, password }),
     }),
 
   login: async (email: string, password: string) => {
@@ -506,6 +522,7 @@ export const apiClient = {
   getTeacherOverview: () =>
     request<{
       courses: Course[];
+      batches: CourseBatch[];
       liveClasses: LiveClass[];
       exams: Exam[];
       assignments: Assignment[];
@@ -582,13 +599,17 @@ export const apiClient = {
   updateLiveClass: (id: string, payload: {
     title: string;
     instructorName?: string;
+    instructorId?: string;
     track?: string;
     branchName?: string;
     scheduledAtLabel?: string;
     scheduledIso?: string;
     durationMinutes?: number;
     seatsTotal?: number;
-    meetingLink: string;
+    meetingLink?: string;
+    courseId?: string;
+    batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
   }) =>
     request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
       method: 'PUT',
@@ -604,17 +625,87 @@ export const apiClient = {
     scheduledIso?: string;
     durationMinutes?: number;
     seatsTotal?: number;
-    meetingLink: string;
+    meetingLink?: string;
+    courseId?: string;
+    batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
   }) =>
     request<{ liveClass: LiveClass }>('/api/teacher/live-classes', {
       method: 'POST',
       body: JSON.stringify(payload),
     }).then((r) => r.liveClass),
 
+  deleteLiveClass: (id: string) =>
+    request<{ deleted: string }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   toggleLiveClass: (id: string) =>
     request<{ id: string; active: boolean }>(
       `/api/teacher/live-classes/${encodeURIComponent(id)}/toggle`,
       { method: 'PATCH' }
+    ),
+
+  startLiveClassroom: (classId: string, mode: 'p2p' | 'livekit' = 'p2p') =>
+    request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/start`,
+      { method: 'POST', body: JSON.stringify({ mode }) }
+    ),
+
+  getLiveKitToken: (classId: string) =>
+    request<{ url: string; roomName: string; token: string; expiresAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-token`,
+      { method: 'POST' }
+    ),
+
+  getLiveKitSelfPermission: (classId: string) =>
+    request<{ classId: string; connected: boolean; canPublish: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-self-permission`
+    ),
+
+  joinLiveClassroom: (classId: string) =>
+    request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: Array<{ user_id: string; display_name: string; role: string }>; mode: 'p2p' | 'livekit'; signaling: 'https-polling'; iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }
+    ),
+
+  sendLiveClassroomSignal: (classId: string, payload: { type: string; toUserId?: string; payload?: unknown }) =>
+    request<{ accepted: boolean; createdAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  pollLiveClassroomSignals: (classId: string, after: string) =>
+    request<{ signals: Array<{ id: string; fromUserId: string; toUserId: string | null; type: string; payload: any; createdAt: string }>; serverTime: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals?after=${encodeURIComponent(after)}`
+    ),
+
+  leaveLiveClassroom: (classId: string) =>
+    request<{ left: boolean }>(`/api/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }),
+
+  endLiveClassroom: (classId: string) =>
+    request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }
+    ),
+
+  getLiveKitAdminStatus: () => request<{
+    configured: boolean; reachable: boolean; status: 'not_configured' | 'unreachable' | 'healthy';
+    activeRooms: number; connectedParticipants: number; participantCapacity: number;
+    sampledAt?: string; error?: string;
+    classes?: Array<{
+      classId: string; title: string; roomName: string;
+      state: 'waiting_for_service' | 'connected' | 'capacity_mismatch' | 'room_not_found';
+      connectedParticipants: number; maxParticipants: number; capacityVerified?: boolean;
+      learnerSeatsBooked: number; learnerSeatsTotal: number; scheduledAt: string | null;
+    }>;
+  }>('/api/live-classroom/admin-status'),
+
+  getLiveKitParticipants: (classId: string) =>
+    request<{ classId: string; roomName: string; participants: Array<{ userId: string; displayName: string; metadata: string; joinedAt: string | number | null; canPublish: boolean; canSubscribe: boolean }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-participants`
+    ),
+
+  setLiveKitSpeakingPermission: (classId: string, userId: string, canPublish: boolean) =>
+    request<{ classId: string; userId: string; canPublish: boolean; updated: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/participants/${encodeURIComponent(userId)}/speaking-permission`,
+      { method: 'POST', body: JSON.stringify({ canPublish }) }
     ),
 
   bookLiveClass: (id: string) =>
@@ -705,6 +796,27 @@ export const apiClient = {
     return res;
   },
 
+  revokeUserSessions: (uid: string) =>
+    request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
+
+  getStudentIdCards: () =>
+    request<{ cards: Array<{
+      enrollmentId: string;
+      studentId: string;
+      studentName: string;
+      email: string;
+      phone: string;
+      branchId: string;
+      photoUrl: string;
+      courseId: string;
+      courseName: string;
+      batchId: string;
+      batchName: string;
+      admissionDate: string;
+      status: string;
+      verifyUrl: string;
+    }> }>('/api/admin/student-id-cards'),
+
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;
@@ -741,9 +853,6 @@ export const apiClient = {
         body: JSON.stringify(payload),
       }
     ),
-
-  revokeUserSessions: (uid: string) =>
-    request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
 
   updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {

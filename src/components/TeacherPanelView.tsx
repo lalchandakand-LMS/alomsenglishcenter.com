@@ -23,6 +23,7 @@ import type {
   AssignmentSubmission,
   AttendanceRecord,
   Course,
+  CourseBatch,
   CourseCategory,
   CourseLevel,
   Exam,
@@ -32,6 +33,8 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { WebLiveClassroom } from './WebLiveClassroom';
+import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -62,6 +65,7 @@ function TeacherTabContent({
   searchQuery,
   user,
   courses,
+  batches,
   liveClasses,
   exams,
   assignments,
@@ -74,6 +78,7 @@ function TeacherTabContent({
   searchQuery: string;
   user: UserProfile;
   courses: Course[];
+  batches: CourseBatch[];
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
@@ -89,6 +94,8 @@ function TeacherTabContent({
   const [verificationUrl, setVerificationUrl] = useState(user.teacherDocumentUrl || '');
   const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
+  const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
+  const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const q = searchQuery.trim().toLowerCase();
 
   // Course creation
@@ -141,9 +148,13 @@ function TeacherTabContent({
     track: 'IELTS',
     branchName: 'Online Studio',
     scheduledAtLabel: 'Friday · 8:00 PM',
+    scheduledIso: new Date(Date.now() + 24 * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
     durationMinutes: 60,
-    seatsTotal: 150,
-    meetingLink: 'https://zoom.us/j/1234567890',
+    seatsTotal: 6,
+    classMode: 'p2p' as 'external' | 'p2p' | 'livekit',
+    courseId: courses[0]?.id || '',
+    batchId: '',
+    meetingLink: '',
   });
 
   // Exam & Question bank
@@ -229,6 +240,18 @@ function TeacherTabContent({
       .then((res) => setLessons(res.lessons))
       .catch(() => {});
   }, [selectedCourseId]);
+
+  useEffect(() => {
+    if (!liveForm.courseId && courses[0]) setLiveForm((current) => ({ ...current, courseId: courses[0].id }));
+  }, [courses, liveForm.courseId]);
+
+  useEffect(() => {
+    if (liveForm.batchId && !batches.some((batch) => batch.id === liveForm.batchId && batch.courseId === liveForm.courseId && batch.active)) {
+      setLiveForm((current) => ({ ...current, batchId: '' }));
+    }
+  }, [batches, liveForm.batchId, liveForm.courseId]);
+
+
 
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -329,24 +352,52 @@ function TeacherTabContent({
     e.preventDefault();
     setNotice(null);
     setErrMsg(null);
+    if (!liveForm.scheduledIso || !Number.isFinite(Date.parse(liveForm.scheduledIso)) || Date.parse(liveForm.scheduledIso) <= Date.now()) {
+      setErrMsg('Please choose a future date and time for this class.');
+      return;
+    }
     try {
-      await apiClient.createLiveClass({
+      const payload = {
         ...liveForm,
+        scheduledIso: new Date(liveForm.scheduledIso).toISOString(),
+        scheduledAtLabel: new Date(liveForm.scheduledIso).toLocaleString(),
+        meetingLink: liveForm.classMode === 'external' ? liveForm.meetingLink : undefined,
+        courseId: liveForm.classMode === 'p2p' || liveForm.classMode === 'livekit' ? liveForm.courseId : undefined,
+        batchId: liveForm.classMode === 'p2p' || liveForm.classMode === 'livekit' ? liveForm.batchId : undefined,
         instructorName: user.displayName,
-      });
+      };
+      if (editingLiveClass) {
+        await apiClient.updateLiveClass(editingLiveClass.id, payload);
+        setNotice('Live class updated successfully.');
+        setEditingLiveClass(null);
+      } else {
+        await apiClient.createLiveClass(payload);
+        setNotice('Live session scheduled!');
+      }
       setLiveForm({
-        title: '',
-        track: 'IELTS',
-        branchName: 'Online Studio',
-        scheduledAtLabel: 'Friday · 8:00 PM',
-        durationMinutes: 60,
-        seatsTotal: 150,
-        meetingLink: 'https://zoom.us/j/1234567890',
+        title: '', track: 'IELTS', branchName: 'Online Studio',
+        scheduledAtLabel: '',
+        scheduledIso: new Date(Date.now() + 24 * 60 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16),
+        durationMinutes: 60, seatsTotal: 6, classMode: 'p2p',
+        courseId: courses[0]?.id || '', batchId: '', meetingLink: '',
       });
-      setNotice('Live session scheduled!');
       await onReload();
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : 'Unable to create live session.');
+      setErrMsg(err instanceof Error ? err.message : 'Unable to save live session.');
+    }
+  };
+
+  const handleDeleteLive = async (liveClass: LiveClass) => {
+    if (!window.confirm('Delete ' + liveClass.title + '? Classes with bookings or classroom history cannot be deleted.')) return;
+    setNotice(null);
+    setErrMsg(null);
+    try {
+      await apiClient.deleteLiveClass(liveClass.id);
+      setNotice('Live class deleted.');
+      if (editingLiveClass?.id === liveClass.id) setEditingLiveClass(null);
+      await onReload();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Unable to delete live class. Deactivate it first if required.');
     }
   };
 
@@ -457,6 +508,12 @@ function TeacherTabContent({
       a.studentEmail.toLowerCase().includes(q) ||
       a.courseTitle.toLowerCase().includes(q)
   );
+
+  if (activeLiveRoom) {
+    const onClose = () => { setActiveLiveRoom(null); void onReload(); };
+    if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole={user.role} canEnd onClose={onClose} />;
+    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={onClose} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -964,7 +1021,7 @@ function TeacherTabContent({
       {tab === 'live' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleCreateLive} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Schedule Live Session</h2>
+            <h2 className="text-sm font-extrabold">{editingLiveClass ? "Edit Live Session" : "Schedule Live Session"}</h2>
             <input
               required
               placeholder="Live Class Title *"
@@ -972,30 +1029,91 @@ function TeacherTabContent({
               onChange={(e) => setLiveForm({ ...liveForm, title: e.target.value })}
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             />
-            <input
-              required
-              placeholder="Meeting Link (Zoom / Meet URL) *"
-              value={liveForm.meetingLink}
-              onChange={(e) => setLiveForm({ ...liveForm, meetingLink: e.target.value })}
-              className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-            />
+            <select
+              value={liveForm.classMode}
+              onChange={(e) => setLiveForm({ ...liveForm, classMode: e.target.value as 'external' | 'p2p' | 'livekit', meetingLink: '', seatsTotal: e.target.value === 'external' ? 30 : e.target.value === 'livekit' ? 99 : 6 })}
+              className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+            >
+              <option value="p2p">AEC Small Classroom · 6 participants</option>
+              <option value="livekit">AEC Large Classroom · 100 participants (teacher included)</option>
+              <option value="external">External meeting link</option>
+            </select>
+            {liveForm.classMode === 'p2p' || liveForm.classMode === 'livekit' ? (
+              <>
+                <select
+                  required
+                  value={liveForm.courseId}
+                  onChange={(e) => setLiveForm({ ...liveForm, courseId: e.target.value, batchId: '' })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="">Select assigned course</option>
+                  {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+                </select>
+                <select
+                  required
+                  value={liveForm.batchId}
+                  onChange={(e) => setLiveForm({ ...liveForm, batchId: e.target.value })}
+                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                >
+                  <option value="">Select active batch</option>
+                  {batches.filter((batch) => batch.courseId === liveForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                </select>
+                {!batches.some((batch) => batch.courseId === liveForm.courseId && batch.active) && <p className="text-[11px] text-amber-400">Create an active batch for this course before scheduling its AEC classroom.</p>}
+              </>
+            ) : (
+              <input
+                required
+                placeholder="Meeting Link (external URL) *"
+                value={liveForm.meetingLink}
+                onChange={(e) => setLiveForm({ ...liveForm, meetingLink: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            )}
             <div className="grid grid-cols-2 gap-2">
               <input
-                placeholder="Track"
+                placeholder="Course / track"
                 value={liveForm.track}
                 onChange={(e) => setLiveForm({ ...liveForm, track: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
               <input
-                placeholder="Schedule Label"
-                value={liveForm.scheduledAtLabel}
-                onChange={(e) => setLiveForm({ ...liveForm, scheduledAtLabel: e.target.value })}
+                placeholder="Branch / Online"
+                value={liveForm.branchName}
+                onChange={(e) => setLiveForm({ ...liveForm, branchName: e.target.value })}
                 className={`h-9 px-3 rounded-lg border ${inputCls}`}
               />
+              <input
+                type="datetime-local"
+                required
+                aria-label="Schedule date and time"
+                value={liveForm.scheduledIso}
+                onChange={(e) => setLiveForm({ ...liveForm, scheduledIso: e.target.value })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <input
+                type="number"
+                min={15}
+                max={240}
+                required
+                aria-label="Duration in minutes"
+                value={liveForm.durationMinutes}
+                onChange={(e) => setLiveForm({ ...liveForm, durationMinutes: Number(e.target.value) })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              {liveForm.classMode === 'external' && <input
+                type="number"
+                min={10}
+                max={10000}
+                aria-label="Available seats"
+                value={liveForm.seatsTotal}
+                onChange={(e) => setLiveForm({ ...liveForm, seatsTotal: Number(e.target.value) })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />}
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold cursor-pointer">
-              Publish Live Class
+              {editingLiveClass ? "Update Live Class" : "Publish Live Class"}
             </button>
+            {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full py-2 rounded-xl border border-slate-500/30 font-bold">Cancel Edit</button>}
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
@@ -1004,23 +1122,58 @@ function TeacherTabContent({
               <div key={lc.id} className={`rounded-xl p-3.5 flex items-center justify-between text-xs ${subPanelCls}`}>
                 <div>
                   <p className="font-bold">{lc.title}</p>
-                  <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName}</p>
+                  <p className={mutedText}>{lc.scheduledAtLabel} · {lc.branchName} · {lc.durationMinutes} min · {lc.seatsBooked}/{lc.seatsTotal} seats</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setErrMsg(null);
-                    try {
-                      await apiClient.toggleLiveClass(lc.id);
-                      await onReload();
-                    } catch (err) {
-                      setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
-                >
-                  {lc.active ? 'Active' : 'Paused'}
-                </button>
+                <div className="flex items-center gap-2">
+                  {(lc.classMode === 'p2p' || lc.classMode === 'livekit') && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          const started = await apiClient.startLiveClassroom(lc.id, lc.classMode === 'livekit' ? 'livekit' : 'p2p');
+                          setActiveLiveRoom({ ...lc, active: true, classMode: started.mode });
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to start AEC classroom.');
+                        }
+                      }}
+                      className="rounded-lg bg-orange-600 px-3 py-1.5 font-extrabold text-white hover:bg-orange-500"
+                    >
+                      {lc.active ? (lc.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (lc.classMode === 'livekit' ? 'Start 100-person SFU' : 'Start AEC Classroom')}
+                    </button>
+                  )}
+                  {(
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setErrMsg(null);
+                        try {
+                          if ((lc.classMode === 'p2p' || lc.classMode === 'livekit') && lc.active) await apiClient.endLiveClassroom(lc.id);
+                          else await apiClient.toggleLiveClass(lc.id);
+                          await onReload();
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Unable to toggle live class.');
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full font-bold cursor-pointer ${lc.active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-300'}`}
+                    >
+                      {lc.active ? 'Active' : 'Paused'}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => {
+                    setEditingLiveClass(lc);
+                    setLiveForm({
+                      title: lc.title, track: lc.track, branchName: lc.branchName,
+                      scheduledAtLabel: lc.scheduledAtLabel,
+                      scheduledIso: lc.scheduledIso ? new Date(new Date(lc.scheduledIso).getTime() - new Date(lc.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '',
+                      durationMinutes: lc.durationMinutes, seatsTotal: lc.seatsTotal,
+                      classMode: lc.classMode || 'external', courseId: lc.courseId || '',
+                      batchId: lc.batchId || '', meetingLink: lc.meetingLink || '',
+                    });
+                  }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 font-bold text-sky-300">Edit</button>
+                  <button type="button" onClick={() => void handleDeleteLive(lc)} className="rounded-lg bg-rose-500/15 px-3 py-1.5 font-bold text-rose-300">Delete</button>
+                </div>
               </div>
             ))}
           </div>
@@ -1275,6 +1428,7 @@ export function TeacherPanelView({
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -1291,6 +1445,7 @@ export function TeacherPanelView({
     try {
       const data = await apiClient.getTeacherOverview();
       setCourses(data.courses);
+      setBatches(data.batches || []);
       setLiveClasses(data.liveClasses);
       setExams(data.exams);
       setAssignments(data.assignments);
@@ -1389,6 +1544,7 @@ export function TeacherPanelView({
         searchQuery={searchQuery}
         user={user}
         courses={courses}
+        batches={batches}
         liveClasses={liveClasses}
         exams={exams}
         assignments={assignments}

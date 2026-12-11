@@ -31,3 +31,20 @@ test('Resend delivery aborts when the provider request exceeds its timeout', asy
     setVerificationHttpForTests(null);
   }
 });
+
+
+test('verification email reflects the configured OTP expiry', async () => {
+  let requestBody = '';
+  const fetcher: typeof fetch = async (_input, init) => {
+    requestBody = String(init?.body || '');
+    return new Response(null, { status: 200 });
+  };
+  setVerificationHttpForTests(fetcher);
+  try {
+    await sendVerificationCode('expiry@example.com', '654321', 7);
+    const payload = JSON.parse(requestBody) as { html?: string };
+    assert.match(payload.html || '', /expires in 7 minutes/);
+  } finally {
+    setVerificationHttpForTests(null);
+  }
+});

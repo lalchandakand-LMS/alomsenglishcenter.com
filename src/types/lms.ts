@@ -181,6 +181,9 @@ export interface LiveClass {
   seatsBooked: number;
   meetingLink: string;
   active: boolean;
+  courseId?: string;
+  batchId?: string;
+  classMode?: 'external' | 'p2p' | 'livekit';
   trashed?: boolean;
 }
 
@@ -809,6 +812,8 @@ export interface SiteSettings {
   hotline: string;
   supportEmail: string;
   logoUrl?: string;
+  /** Source image selected by Admin for the next Android launcher icon build. */
+  mobileAppIconUrl?: string;
   /** Admin-controlled branded loading experience shared across app requests and startup. */
   loadingScreen?: {
     enabled: boolean;
@@ -901,6 +906,16 @@ export interface SiteSettings {
     hideAdminNavLink: boolean;
     requirePinAndOtp: boolean;
     adminContactEmail: string;
+  };
+  /** Admin-controlled verification policy. SMS remains disabled until an approved delivery route is configured. */
+  verificationSettings?: {
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    smsRouteConfigured: boolean;
+    otpExpiryMinutes: number;
+    maxAttempts: number;
+    resendCooldownSeconds: number;
+    resendLimitPerWindow: number;
   };
   homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'photoStoryCarousel' | 'footer', boolean>>;
   /** Keys explicitly changed in the Admin homepage visibility panel. */

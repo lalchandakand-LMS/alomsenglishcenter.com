@@ -26,7 +26,6 @@ import type {
   HeroSlideElementType,
   LandingPageSeo,
   NavigationMenuItem,
-  OfflineProgramCard,
   AppView,
   SiteSettings,
   SunriseScene,
@@ -795,57 +794,23 @@ export function AdminWebsiteCmsTab({
             <div key={item.id} className={`grid grid-cols-1 gap-4 rounded-xl border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${subPanelCls}`}>
               <div className="space-y-2">
                 <p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p>
-                <ImagePickerField
-                  label="Card Image"
-                  value={item.imageUrl || ""}
-                  onChange={(imageUrl) => setDraft((prev) => ({
-                    ...prev,
-                    offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
-                      card.id === item.id ? { ...card, imageUrl } : card
-                    ),
-                  }))}
-                  isDark={isDark}
-                  folder="banners"
-                />
+                <ImagePickerField label="Card Image" value={item.imageUrl || ""} onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) => card.id === item.id ? { ...card, imageUrl } : card) }))} isDark={isDark} folder="banners" />
                 {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
-                    <img
-                      src={resolveCdnImageUrl(item.imageUrl, seo.cdnBaseUrl)}
-                      alt={item.titleEn || item.titleBn}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="aspect-video w-full object-cover"
-                    />
+                    <img src={resolveCdnImageUrl(item.imageUrl, seo.cdnBaseUrl)} alt={item.titleEn || item.titleBn} loading="lazy" referrerPolicy="no-referrer" className="aspect-video w-full object-cover" />
                   </div>
                 )}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {([
-                  ["titleBn", "শিরোনাম (বাংলা)"],
-                  ["titleEn", "Heading (English)"],
-                  ["descBn", "বর্ণনা (বাংলা)"],
-                  ["descEn", "Description (English)"],
+                  ["titleBn", "শিরোনাম (বাংলা)"], ["titleEn", "Heading (English)"], ["descBn", "বর্ণনা (বাংলা)"], ["descEn", "Description (English)"],
                 ] as const).map(([field, label]) => (
                   <label key={field} className="space-y-1 text-xs font-semibold">
                     <span>{label}</span>
                     {field.startsWith("desc") ? (
-                      <textarea value={item[field] || ""} rows={3}
-                        onChange={(event) => setDraft((prev) => ({
-                          ...prev,
-                          offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
-                            card.id === item.id ? { ...card, [field]: event.target.value } : card
-                          ),
-                        }))}
-                        className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
+                      <textarea value={item[field] || ""} rows={3} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) => card.id === item.id ? { ...card, [field]: event.target.value } : card) }))} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
                     ) : (
-                      <input value={item[field] || ""}
-                        onChange={(event) => setDraft((prev) => ({
-                          ...prev,
-                          offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) =>
-                            card.id === item.id ? { ...card, [field]: event.target.value } : card
-                          ),
-                        }))}
-                        className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
+                      <input value={item[field] || ""} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) => card.id === item.id ? { ...card, [field]: event.target.value } : card) }))} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} />
                     )}
                   </label>
                 ))}
@@ -1954,7 +1919,7 @@ export function AdminWebsiteCmsTab({
                       campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, imageUrl } : item),
                     }))}
                     folder="campus-branches"
-                    isDark
+                    isDark={isDark}
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -1996,15 +1961,6 @@ export function AdminWebsiteCmsTab({
                       placeholder="Address EN"
                       className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
                     />
-                    <input
-                      value={c.addressBn}
-                      onChange={(e) => setDraft((prev) => ({
-                        ...prev,
-                        campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, addressBn: e.target.value } : item),
-                      }))}
-                      placeholder="Address BN"
-                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
-                    />
                   </div>
                 </div>
               ))}
@@ -2013,49 +1969,21 @@ export function AdminWebsiteCmsTab({
 
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-extrabold">Classroom Programme Cards</h3>
-                <p className="mt-1 text-[11px] text-slate-400">Manage the images and content shown beside the branch cards on the homepage.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const next: OfflineProgramCard = {
-                    id: `prog-${Date.now()}`,
-                    titleBn: 'নতুন প্রোগ্রাম',
-                    titleEn: 'New Programme',
-                    audienceBn: 'শ্রেণি বা লক্ষ্য লিখুন',
-                    audienceEn: 'Add class or audience',
-                    category: 'Spoken English',
-                    imageUrl: '',
-                    highlighted: false,
-                    active: true,
-                  };
-                  setDraft((prev) => ({ ...prev, offlinePrograms: [...(prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []), next] }));
-                }}
-                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /><span>Add Programme</span>
-              </button>
+              <div><h3 className="text-base font-extrabold">Classroom Programme Cards</h3><p className="mt-1 text-[11px] text-slate-400">Manage all programme cards displayed on the homepage. Reuses the existing CMS and Media Library.</p></div>
+              <button type="button" onClick={() => {
+                const next: import('../types/lms').OfflineProgramCard = { id: `prog-${Date.now()}`, titleBn: 'নতুন প্রোগ্রাম', titleEn: 'New Programme', audienceBn: 'শ্রেণি বা লক্ষ্য লিখুন', audienceEn: 'Add class or audience', category: 'Spoken English', imageUrl: '', highlighted: false, active: true };
+                setDraft((prev) => ({ ...prev, offlinePrograms: [...(prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []), next] }));
+              }} className="shrink-0 px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Add Programme</button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {(draft.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((program) => (
                 <div key={program.id} className={`rounded-xl border p-3.5 space-y-3 ${subPanelCls}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <strong>{program.titleEn}</strong>
-                    <div className="flex items-center gap-3">
-                      <label className="inline-flex items-center gap-1"><input type="checkbox" checked={program.active !== false} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, active: e.target.checked } : item) }))} className="accent-orange-500" />Active</label>
-                      <label className="inline-flex items-center gap-1"><input type="checkbox" checked={Boolean(program.highlighted)} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, highlighted: e.target.checked } : item) }))} className="accent-orange-500" />Featured</label>
-                      <button type="button" onClick={() => { if (!window.confirm(`Delete programme "${program.titleEn}"?`)) return; setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).filter((item) => item.id !== program.id) })); }} className="text-rose-400 hover:underline">Delete</button>
-                    </div>
-                  </div>
-                  <ImagePickerField
-                    label="Programme card image"
-                    value={program.imageUrl || ''}
-                    onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, imageUrl } : item) }))}
-                    folder="classroom-programmes"
-                    isDark
-                  />
+                  <div className="flex items-center justify-between gap-2"><strong>{program.titleEn}</strong><div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1"><input type="checkbox" checked={program.active !== false} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, active: e.target.checked } : item) }))} className="accent-orange-500" />Active</label>
+                    <label className="inline-flex items-center gap-1"><input type="checkbox" checked={Boolean(program.highlighted)} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, highlighted: e.target.checked } : item) }))} className="accent-orange-500" />Featured</label>
+                    <button type="button" onClick={() => { if (!window.confirm(`Delete programme "${program.titleEn}"?`)) return; setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).filter((item) => item.id !== program.id) })); }} className="text-rose-400 hover:underline">Delete</button>
+                  </div></div>
+                  <ImagePickerField label="Programme card image" value={program.imageUrl || ''} onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, imageUrl } : item) }))} folder="classroom-programmes" isDark={isDark} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input value={program.titleBn} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, titleBn: e.target.value } : item) }))} placeholder="Programme title BN" className={`h-8 px-2.5 rounded border ${inputCls}`} />
                     <input value={program.titleEn} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, titleEn: e.target.value } : item) }))} placeholder="Programme title EN" className={`h-8 px-2.5 rounded border ${inputCls}`} />
@@ -3016,6 +2944,14 @@ export function AdminWebsiteCmsTab({
                 label="Site Logo Image"
                 value={seo.logoUrl}
                 onChange={(url) => setDraft({ ...draft, logoUrl: url, seoMeta: { ...seo, logoUrl: url } })}
+                isDark={isDark}
+                compactIconMode
+                folder="branding"
+              />
+              <ImagePickerField
+                label="Android App Launcher Icon (Next Release)"
+                value={draft.mobileAppIconUrl || ''}
+                onChange={(url) => setDraft({ ...draft, mobileAppIconUrl: url })}
                 isDark={isDark}
                 compactIconMode
                 folder="branding"
