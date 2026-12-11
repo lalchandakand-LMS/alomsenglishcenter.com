@@ -609,7 +609,7 @@ export const apiClient = {
     meetingLink?: string;
     courseId?: string;
     batchId?: string;
-    classMode?: 'external' | 'p2p';
+    classMode?: 'external' | 'p2p' | 'livekit';
   }) =>
     request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
       method: 'PUT',
