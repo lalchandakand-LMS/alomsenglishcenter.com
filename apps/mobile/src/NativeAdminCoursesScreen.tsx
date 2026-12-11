@@ -5,7 +5,7 @@ import { NativeAdminOverview, NativeAdminCourseDraft, archiveNativeAdminCourse, 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 const card = { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fff1e5', borderRadius: 16, padding: 14, gap: 9 } as const;
 const field = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
-const emptyDraft = (): NativeAdminCourseDraft => ({ title: '', titleBn: '', category: 'IELTS', level: 'Beginner', priceBdt: 0, originalPriceBdt: 0, durationLabel: '', thumbnailUrl: '', description: '', published: false, trashed: false });
+const emptyDraft = (): NativeAdminCourseDraft => ({ title: '', titleBn: '', subtitle: '', subtitleBn: '', category: 'IELTS', level: 'Beginner', priceBdt: 0, originalPriceBdt: 0, stockQuantity: null, lowStockThreshold: 5, durationLabel: '', thumbnailUrl: '', description: '', seoTitle: '', seoDescription: '', published: false, trashed: false });
 
 export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
   const [draft, setDraft] = useState<NativeAdminCourseDraft>(emptyDraft);
@@ -49,6 +49,8 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
       <Text style={{ color: '#475569', fontSize: 10 }}>Website ও Native App একই course database ব্যবহার করে।</Text>
       <TextInput value={draft.title || ''} onChangeText={(v) => set('title', v)} placeholder="Course title (English)" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.titleBn || ''} onChangeText={(v) => set('titleBn', v)} placeholder="কোর্সের নাম (বাংলা)" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={draft.subtitle || ''} onChangeText={(v) => set('subtitle', v)} placeholder="Subtitle (English)" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={draft.subtitleBn || ''} onChangeText={(v) => set('subtitleBn', v)} placeholder="উপশিরোনাম (বাংলা)" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.category || ''} onChangeText={(v) => set('category', v)} placeholder="Category" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.level || ''} onChangeText={(v) => set('level', v)} placeholder="Level" placeholderTextColor="#64748b" style={field} />
       <TextInput value={String(draft.priceBdt ?? 0)} onChangeText={(v) => set('priceBdt', Number(v) || 0)} keyboardType="decimal-pad" placeholder="Price (BDT)" placeholderTextColor="#64748b" style={field} />
@@ -57,6 +59,10 @@ export function NativeAdminCoursesScreen({ token, adminPinToken, overview, onRef
       <TextInput value={draft.durationLabel || ''} onChangeText={(v) => set('durationLabel', v)} placeholder="Duration" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.thumbnailUrl || ''} onChangeText={(v) => set('thumbnailUrl', v)} autoCapitalize="none" placeholder="Thumbnail URL (Media Library URL)" placeholderTextColor="#64748b" style={field} />
       <TextInput value={draft.description || ''} onChangeText={(v) => set('description', v)} multiline placeholder="Course description" placeholderTextColor="#64748b" style={[field, { minHeight: 70, textAlignVertical: 'top' }]} />
+      <TextInput value={draft.seoTitle || ''} onChangeText={(v) => set('seoTitle', v)} placeholder="SEO title" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={draft.seoDescription || ''} onChangeText={(v) => set('seoDescription', v)} multiline placeholder="SEO description" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={draft.stockQuantity === null || draft.stockQuantity === undefined ? '' : String(draft.stockQuantity)} onChangeText={(v) => set('stockQuantity', v.trim() === '' ? null : Math.max(0, Math.floor(Number(v) || 0)))} keyboardType="number-pad" placeholder="Opening stock (Book Store products only; leave blank for courses)" placeholderTextColor="#64748b" style={field} />
+      <TextInput value={String(draft.lowStockThreshold ?? 5)} onChangeText={(v) => set('lowStockThreshold', Math.max(0, Math.floor(Number(v) || 0)))} keyboardType="number-pad" placeholder="Low stock alert threshold" placeholderTextColor="#64748b" style={field} />
       <TextInput value={outcomesText} onChangeText={setOutcomesText} multiline placeholder="Learning outcomes (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
       <TextInput value={requirementsText} onChangeText={setRequirementsText} multiline placeholder="Requirements (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
       <TextInput value={audienceText} onChangeText={setAudienceText} multiline placeholder="Target audience (one per line)" placeholderTextColor="#64748b" style={[field, { minHeight: 55, textAlignVertical: 'top' }]} />
