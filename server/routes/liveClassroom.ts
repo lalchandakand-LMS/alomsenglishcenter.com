@@ -184,7 +184,9 @@ export function createLiveKitAccessToken(input: {
     video: {
       roomJoin: true,
       room: input.roomName,
-      canPublish: true,
+      // Students join listen-only. Teacher/Admin can publish the initial teacher stream;
+      // a separate server-authorized permission flow must grant student speaking later.
+      canPublish: input.role === 'teacher' || input.role === 'admin',
       canSubscribe: true,
       canPublishData: true,
     },
