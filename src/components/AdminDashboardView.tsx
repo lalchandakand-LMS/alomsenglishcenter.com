@@ -836,7 +836,7 @@ function AdminOperationsPanels({
 
   if (activeLiveRoom) {
     const onClose = () => { setActiveLiveRoom(null); void onReload(); };
-    if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole={user?.role || 'admin'} canEnd onClose={onClose} />;
+    if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole="admin" canEnd onClose={onClose} />;
     return <WebLiveClassroom liveClass={activeLiveRoom} onClose={onClose} />;
   }
 
