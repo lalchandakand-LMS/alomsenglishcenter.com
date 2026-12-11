@@ -2759,6 +2759,37 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
 
     assert.equal(started.data.mode, 'p2p');
 
+    const previousStartLiveKitEnv = {
+      url: process.env.LIVEKIT_URL,
+      key: process.env.LIVEKIT_API_KEY,
+      secret: process.env.LIVEKIT_API_SECRET,
+    };
+    try {
+      delete process.env.LIVEKIT_URL;
+      delete process.env.LIVEKIT_API_KEY;
+      delete process.env.LIVEKIT_API_SECRET;
+      const blockedStart = await apiJson<{ error: string }>(
+        '/api/live-classroom/' + actualClassId + '/start',
+        { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
+      );
+      assert.equal(blockedStart.status, 503, 'large-class mode must not start without configured SFU credentials');
+
+      process.env.LIVEKIT_URL = 'wss://live.example.test';
+      process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
+      process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
+      const startedLiveKit = await apiJson<{ status: string; mode: string }>(
+        '/api/live-classroom/' + actualClassId + '/start',
+        { method: 'POST', token: adminToken, body: { mode: 'livekit' } }
+      );
+      assert.equal(startedLiveKit.status, 200);
+      assert.equal(startedLiveKit.data.status, 'live');
+      assert.equal(startedLiveKit.data.mode, 'livekit');
+    } finally {
+      if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
+      if (previousStartLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousStartLiveKitEnv.key;
+      if (previousStartLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousStartLiveKitEnv.secret;
+    }
+
     // The LiveKit token route is fail-closed until the AEC-owned SFU is configured.
     await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
     const previousLiveKitEnv = {
