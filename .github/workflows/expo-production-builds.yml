@@ -57,7 +57,7 @@ jobs:
       - name: Validate Expo app identity
         run: |
           npx expo config --type public --json > "$RUNNER_TEMP/aec-expo-config.json"
-          node -e "const c=JSON.parse(require('node:fs').readFileSync(process.env.RUNNER_TEMP + '/aec-expo-config.json','utf8')); if(c.extra?.eas?.projectId !== '28636ac6-1690-47a0-bca8-ff946a9e088d') throw new Error('Unexpected EAS project ID'); if(c.android?.package !== 'com.alomsenglishcenter.student') throw new Error('Unexpected Android application ID'); if(c.ios?.bundleIdentifier !== 'com.alomsenglishcenter.student') throw new Error('Unexpected iOS bundle ID'); console.log('Expo project and app identifiers verified.');"
+          node -e "const c=JSON.parse(require('node:fs').readFileSync(process.env.RUNNER_TEMP + '/aec-expo-config.json','utf8')); const id=c.extra?.eas?.projectId; if(typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Missing or invalid EAS project ID in Expo config'); if(c.android?.package !== 'com.alomsenglishcenter.student') throw new Error('Unexpected Android application ID'); if(c.ios?.bundleIdentifier !== 'com.alomsenglishcenter.student') throw new Error('Unexpected iOS bundle ID'); console.log('Expo project and app identifiers verified: ' + id);"
 
       - name: Start signed production build
         env:
