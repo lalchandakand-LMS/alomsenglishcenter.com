@@ -1050,10 +1050,10 @@ export async function saveNativeAdminCarousel(token: string, adminPinToken: stri
 
 
 export type NativeAdminUploadedMedia = { url: string; asset: { id: string; name: string; url: string; folder: string; addedAtIso: string } };
-export async function uploadNativeAdminMedia(token: string, dataUrl: string, filename: string, folder = 'site') {
-  return request<NativeAdminUploadedMedia>('/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl, filename, folder }) }, token);
+export async function uploadNativeAdminMedia(token: string, adminPinToken: string, dataUrl: string, filename: string, folder = 'site') {
+  return request<NativeAdminUploadedMedia>('/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl, filename, folder }) }, token, adminPinToken);
 }
 
-export async function deleteNativeAdminMedia(token: string, filename: string) {
-  return request<{ deleted: string }>('/media/' + encodeURIComponent(filename), { method: 'DELETE' }, token);
+export async function deleteNativeAdminMedia(token: string, adminPinToken: string, filename: string) {
+  return request<{ deleted: string }>('/media/' + encodeURIComponent(filename), { method: 'DELETE' }, token, adminPinToken);
 }

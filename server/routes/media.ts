@@ -4,13 +4,27 @@ import path from 'node:path';
 import { Router } from 'express';
 import { ENV } from '../config/env.js';
 import { getDb } from '../db/adapter.js';
-import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
+import { requireAuth, requireRole, verifyAdminPinGrant, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getSiteSettings } from './catalog.js';
 import type { MediaAssetItem, SiteSettings } from '../../src/types/lms.js';
 
 export const mediaRouter = Router();
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+
+async function hasAdminMediaPin(req: AuthenticatedRequest, res: import('express').Response): Promise<boolean> {
+  try {
+    const settings = await getSiteSettings();
+    if (settings.securitySettings?.requirePinAndOtp === false) return true;
+    const pinToken = String(req.headers['x-admin-pin-token'] || '');
+    if (verifyAdminPinGrant(pinToken, req.user!.uid)) return true;
+    res.status(403).json({ error: 'Admin Security PIN verification required.', pinRequired: true });
+    return false;
+  } catch {
+    res.status(500).json({ error: 'Unable to validate Admin PIN session.' });
+    return false;
+  }
+}
 
 function detectImageExtension(buf: Buffer, declaredMime: string): string | null {
   let detectedMime: string | null = null;
@@ -34,8 +48,9 @@ function detectImageExtension(buf: Buffer, declaredMime: string): string | null 
   return detectedMime === declaredMime ? extension : null;
 }
 
-mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) => {
+mediaRouter.get('/library', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
+    if (req.user?.role === 'admin' && !(await hasAdminMediaPin(req, res))) return;
     const settings = await getSiteSettings();
     res.json({ assets: settings.mediaLibrary || [] });
   } catch (err) {
@@ -45,6 +60,7 @@ mediaRouter.get('/library', requireRole('teacher', 'admin'), async (_req, res) =
 
 mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
+    if (req.user?.role === 'admin' && !(await hasAdminMediaPin(req, res))) return;
     const body = req.body as {
       dataUrl?: string;
       filename?: string;
@@ -126,8 +142,9 @@ mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) 
   }
 });
 
-mediaRouter.patch('/:filename', requireRole('admin'), async (req, res) => {
+mediaRouter.patch('/:filename', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   try {
+    if (!(await hasAdminMediaPin(req, res))) return;
     const safeName = path.basename(req.params.filename || '');
     if (!safeName || safeName.includes('..')) {
       res.status(400).json({ error: 'Invalid filename.' });
@@ -168,8 +185,9 @@ mediaRouter.patch('/:filename', requireRole('admin'), async (req, res) => {
   }
 });
 
-mediaRouter.delete('/:filename', requireRole('admin'), async (req, res) => {
+mediaRouter.delete('/:filename', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   try {
+    if (!(await hasAdminMediaPin(req, res))) return;
     const safeName = path.basename(req.params.filename || '');
     if (!safeName || safeName.includes('..')) {
       res.status(400).json({ error: 'Invalid filename.' });
