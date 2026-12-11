@@ -142,6 +142,55 @@ mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) 
   }
 });
 
+mediaRouter.put('/:filename/replace', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!(await hasAdminMediaPin(req, res))) return;
+    const safeName = path.basename(req.params.filename || '');
+    if (!safeName || safeName.includes('..')) {
+      res.status(400).json({ error: 'Invalid filename.' });
+      return;
+    }
+    const db = getDb();
+    const settings = await getSiteSettings(db);
+    const asset = (settings.mediaLibrary || []).find((item) => item.url.endsWith('/' + safeName));
+    if (!asset) {
+      res.status(404).json({ error: 'Media asset was not found in the library.' });
+      return;
+    }
+    const dataUrl = String((req.body as { dataUrl?: string }).dataUrl || '').trim();
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\\s]+)$/.exec(dataUrl);
+    if (!match) {
+      res.status(400).json({ error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.' });
+      return;
+    }
+    const declaredMime = match[1].toLowerCase();
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(declaredMime)) {
+      res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
+      return;
+    }
+    const buffer = Buffer.from(match[2].replace(/\\s+/g, ''), 'base64');
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
+      return;
+    }
+    const detectedExtension = detectImageExtension(buffer, declaredMime);
+    const currentExtension = path.extname(safeName).slice(1).toLowerCase();
+    if (!detectedExtension || detectedExtension !== currentExtension) {
+      res.status(400).json({ error: 'Replacement image must be valid and use the same file format as the existing asset.' });
+      return;
+    }
+    const targetPath = path.join(ENV.uploadDir, safeName);
+    if (!fs.existsSync(targetPath)) {
+      res.status(404).json({ error: 'Original media file is missing from storage.' });
+      return;
+    }
+    fs.writeFileSync(targetPath, buffer);
+    res.json({ url: asset.url, asset });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to replace media file.' });
+  }
+});
+
 mediaRouter.patch('/:filename', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   try {
     if (!(await hasAdminMediaPin(req, res))) return;
