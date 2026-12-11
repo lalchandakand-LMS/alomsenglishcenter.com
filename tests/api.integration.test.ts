@@ -1761,6 +1761,48 @@ test('6d. Admin branch CMS supports create, update and delete with database sync
   }
 });
 
+test('6e. Admin batch CRUD supports create/update and blocks deletion while referenced', async () => {
+  const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE trashed = 0 ORDER BY id LIMIT 1');
+  assert.ok(course, 'The integration seed must include a course');
+  const created = await apiJson<{ batch: { id: string; name: string; active: boolean } }>('/api/admin/batches', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { courseId: course.id, name: 'Native Admin CRUD Batch' },
+  });
+  assert.equal(created.status, 201);
+  const batchId = created.data.batch.id;
+  const lessonId = 'batch-delete-guard-' + Date.now();
+  try {
+    const updated = await apiJson<{ id: string; name: string; active: boolean }>(`/api/admin/batches/${batchId}`, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { name: 'Updated Native Admin CRUD Batch', active: false, startsAt: '2026-12-15', endsAt: '2027-02-15' },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.name, 'Updated Native Admin CRUD Batch');
+    assert.equal(updated.data.active, false);
+
+    await db.run(
+      'INSERT INTO lessons (id, course_id, title, module_title, order_index, duration_minutes, video_url, lecture_notes, is_free_preview, quiz_json, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [lessonId, course.id, 'Batch delete guard lesson', 'Batch Guard', 1, 10, '', '', 0, '[]', batchId],
+    );
+    const blocked = await apiJson<{ error: string; references?: { lessons: number } }>(`/api/admin/batches/${batchId}`, {
+      method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(blocked.status, 409);
+    assert.ok(Number(blocked.data.references?.lessons) > 0);
+
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    const deleted = await apiJson<{ deleted: string }>(`/api/admin/batches/${batchId}`, {
+      method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.deleted, batchId);
+    assert.equal(await db.get('SELECT id FROM course_batches WHERE id = ?', [batchId]), undefined);
+  } finally {
+    await db.run('DELETE FROM lessons WHERE id = ?', [lessonId]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
