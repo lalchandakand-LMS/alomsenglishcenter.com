@@ -1054,6 +1054,13 @@ export async function uploadNativeAdminMedia(token: string, adminPinToken: strin
   return request<NativeAdminUploadedMedia>('/media/upload', { method: 'POST', body: JSON.stringify({ dataUrl, filename, folder }) }, token, adminPinToken);
 }
 
+export async function replaceNativeAdminMedia(token: string, adminPinToken: string, filename: string, dataUrl: string) {
+  return request<NativeAdminUploadedMedia>('/media/' + encodeURIComponent(filename) + '/replace', {
+    method: 'PUT',
+    body: JSON.stringify({ dataUrl }),
+  }, token, adminPinToken);
+}
+
 export async function deleteNativeAdminMedia(token: string, adminPinToken: string, filename: string) {
   return request<{ deleted: string }>('/media/' + encodeURIComponent(filename), { method: 'DELETE' }, token, adminPinToken);
 }

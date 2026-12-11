@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { NativeAdminOverview, deleteNativeAdminMedia, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
+import { NativeAdminOverview, deleteNativeAdminMedia, replaceNativeAdminMedia, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
 type Props = { token: string; adminPinToken: string; overview: NativeAdminOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 type Teacher = { id: string; name: string; nameBn?: string; title?: string; titleBn?: string; specialty?: string; specialtyBn?: string; bioBn?: string; bioEn?: string; qualifications?: string; experienceYears?: string; subjects?: string; subjectsBn?: string; email?: string; phone?: string; location?: string; studentsCount?: number; rating?: number; imageUrl: string; active: boolean; [key: string]: unknown };
@@ -128,6 +128,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
   const [mediaSearch, setMediaSearch] = useState('');
   const [previewAsset, setPreviewAsset] = useState<NonNullable<Cms['mediaLibrary']>[number] | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [replacingMediaId, setReplacingMediaId] = useState<string | null>(null);
   const [customSections, setCustomSections] = useState([...(cms.customHomepageSections || [])].sort((a, b) => a.order - b.order));
   const [socialLinks, setSocialLinks] = useState(cms.socialLinks || []);
   const [sunriseScenes, setSunriseScenes] = useState(cms.sunriseScenes || []);
@@ -281,6 +282,35 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       onError(error instanceof Error ? error.message : 'ছবি আপলোড করা যায়নি।');
     } finally {
       setUploadingMedia(false);
+    }
+  };
+
+  const pickAndReplaceMedia = async (asset: NonNullable<Cms['mediaLibrary']>[number]) => {
+    const filename = asset.url.startsWith('/uploads/') ? asset.url.slice('/uploads/'.length).split('?')[0] : '';
+    if (!filename) { onError('শুধু website-এর নিজস্ব /uploads/ ছবিই একই URL রেখে replace করা যাবে।'); return; }
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) { onError('ছবি replace করতে Gallery permission দিতে হবে।'); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.85, base64: true });
+      if (result.canceled || !result.assets[0]) return;
+      const selected = result.assets[0];
+      if (!selected.base64) { onError('নির্বাচিত ছবির data পড়া যায়নি। আবার চেষ্টা করুন।'); return; }
+      const mime = (selected.mimeType || 'image/jpeg').toLowerCase();
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) { onError('শুধু PNG, JPG অথবা WebP ছবি replace করা যাবে।'); return; }
+      const expectedExtension = filename.split('.').pop()?.toLowerCase();
+      const selectedExtension = mime === 'image/jpeg' ? 'jpg' : mime === 'image/png' ? 'png' : 'webp';
+      if (expectedExtension !== selectedExtension) { onError('একই URL অক্ষুণ্ণ রাখতে পুরোনো ছবির format (' + expectedExtension + ') অনুযায়ী ছবি নির্বাচন করুন।'); return; }
+      const estimatedBytes = Math.floor(selected.base64.length * 3 / 4);
+      if (estimatedBytes < 1 || estimatedBytes > 5 * 1024 * 1024) { onError('ছবির সাইজ ৫ MB-এর মধ্যে হতে হবে।'); return; }
+      setReplacingMediaId(asset.id);
+      const updated = await replaceNativeAdminMedia(token, adminPinToken, filename, 'data:' + mime + ';base64,' + selected.base64);
+      setMediaLibrary((current) => current.map((item) => item.id === asset.id ? updated.asset : item));
+      setPreviewAsset((current) => current?.id === asset.id ? updated.asset : current);
+      Alert.alert('ছবি replace হয়েছে', 'পুরোনো URL অপরিবর্তিত আছে। সব জায়গায় নতুন ছবিটি দেখাবে। Homepage CMS-এ পরিবর্তনটি সংরক্ষণ করুন।');
+    } catch (error) {
+      onError(error instanceof Error ? error.message : 'ছবি replace করা যায়নি।');
+    } finally {
+      setReplacingMediaId(null);
     }
   };
 
@@ -506,7 +536,7 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
       <Pressable onPress={() => setSocialLinks((current) => [...current, { id: 'mobile-social-' + Date.now(), platform: 'facebook', label: 'Facebook', url: '', active: true }])} style={{ backgroundColor: '#e66d0b', padding: 9, borderRadius: 8, alignItems: 'center' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>+ Add Social Link</Text></Pressable>
       <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '900' }}>Media Library · {mediaLibrary.length} assets</Text>
       <Pressable disabled={uploadingMedia} onPress={() => void pickAndUploadMedia()} style={{ backgroundColor: '#c45a12', padding: 11, borderRadius: 9, alignItems: 'center', opacity: uploadingMedia ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>{uploadingMedia ? 'ছবি আপলোড হচ্ছে…' : 'ফোনের Gallery থেকে ছবি Upload করুন'}</Text></Pressable>
-      <Text style={{ color: '#475569', fontSize: 9 }}>PNG / JPG / WebP · সর্বোচ্চ ৫ MB · Thumbnail চাপলে বড় করে দেখা যাবে। URL বদলালে Save CMS চাপুন।</Text>
+      <Text style={{ color: '#475569', fontSize: 9 }}>PNG / JPG / WebP · সর্বোচ্চ ৫ MB · Thumbnail চাপলে বড় করে দেখা যাবে। Replace করলে পুরোনো URL অক্ষুণ্ণ থাকবে; name/folder/URL বদলালে Save CMS চাপুন।</Text>
       <TextInput value={mediaSearch} onChangeText={setMediaSearch} placeholder="নাম, URL বা Folder দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={field} />
       {mediaLibrary.filter((asset) => [asset.name, asset.url, asset.folder].some((value) => value.toLowerCase().includes(mediaSearch.trim().toLowerCase()))).map((asset) => <View key={asset.id} style={{ backgroundColor: '#fff7ed', borderRadius: 8, padding: 8, gap: 7 }}>
         {asset.url ? <Pressable onPress={() => setPreviewAsset(asset)}><Image source={{ uri: mediaImageUri(asset.url) }} style={{ width: '100%', height: 116, borderRadius: 7, backgroundColor: '#e2e8f0' }} resizeMode="cover" /></Pressable> : <View style={{ height: 72, borderRadius: 7, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#475569', fontSize: 10 }}>No image URL</Text></View>}
@@ -514,7 +544,10 @@ export function NativeAdminCmsScreen({ token, adminPinToken, overview, onRefresh
         <TextInput value={asset.name} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, name: value } : item))} placeholder="Asset name" placeholderTextColor="#64748b" style={field} />
         <TextInput value={asset.url} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, url: value } : item))} autoCapitalize="none" placeholder="Image URL" placeholderTextColor="#64748b" style={field} />
         <TextInput value={asset.folder} onChangeText={(value) => setMediaLibrary((current) => current.map((item) => item.id === asset.id ? { ...item, folder: value } : item))} placeholder="Folder" placeholderTextColor="#64748b" style={field} />
-        <Pressable onPress={() => removeMediaAsset(asset)} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7, alignSelf: 'flex-end' }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Remove</Text></Pressable>
+        <View style={{ flexDirection: 'row', gap: 7, flexWrap: 'wrap' }}>
+          <Pressable disabled={!!replacingMediaId || uploadingMedia || !asset.url.startsWith('/uploads/')} onPress={() => void pickAndReplaceMedia(asset)} style={{ backgroundColor: '#ffedd5', padding: 8, borderRadius: 7, opacity: replacingMediaId === asset.id ? 0.55 : 1 }}><Text style={{ color: '#9a3412', fontSize: 9, fontWeight: '900' }}>{replacingMediaId === asset.id ? 'Replacing…' : 'Replace file'}</Text></Pressable>
+          <Pressable onPress={() => removeMediaAsset(asset)} style={{ backgroundColor: '#7f2e35', padding: 7, borderRadius: 7 }}><Text style={{ color: '#1f2937', fontSize: 9 }}>Remove</Text></Pressable>
+        </View>
       </View>)}
       {mediaLibrary.length === 0 ? <Text style={{ color: '#cbd5e1', fontSize: 10 }}>এখনো কোনো ছবি নেই। Gallery থেকে প্রথম ছবি Upload করুন।</Text> : null}
       <Modal visible={!!previewAsset} transparent animationType="fade" onRequestClose={() => setPreviewAsset(null)}>
