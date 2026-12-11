@@ -1710,6 +1710,57 @@ test('6c. App branding settings and shared Media Library metadata persist to pub
   }
 });
 
+test('6d. Admin branch CMS supports create, update and delete with database synchronization', async () => {
+  const before = await apiJson<{ settings: { campuses?: Array<Record<string, unknown>> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalCampuses = before.data.settings.campuses || [];
+  const branchId = 'native-admin-branch-crud-' + Date.now();
+  const branch = {
+    id: branchId, nameBn: 'পরীক্ষামূলক শাখা', nameEn: 'Native Admin QA Branch',
+    addressBn: 'পরীক্ষার ঠিকানা', addressEn: 'QA Address', city: 'Chattogram',
+    phone: '+8801700000099', active: true, suspended: false,
+  };
+  try {
+    const created = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: [...originalCampuses, branch] },
+    });
+    assert.equal(created.status, 200);
+    let row = await db.get<{ name_en: string; city: string; active: number }>(
+      'SELECT name_en, city, active FROM branches WHERE id = ?', [branchId]
+    );
+    assert.equal(row?.name_en, 'Native Admin QA Branch');
+    assert.equal(row?.city, 'Chattogram');
+    assert.equal(Number(row?.active), 1);
+
+    const updatedBranch = { ...branch, nameBn: 'আপডেট শাখা', nameEn: 'Updated QA Branch', city: 'Dhaka', active: false };
+    const updated = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: [...originalCampuses, updatedBranch] },
+    });
+    assert.equal(updated.status, 200);
+    row = await db.get<{ name_en: string; city: string; active: number }>(
+      'SELECT name_en, city, active FROM branches WHERE id = ?', [branchId]
+    );
+    assert.equal(row?.name_en, 'Updated QA Branch');
+    assert.equal(row?.city, 'Dhaka');
+    assert.equal(Number(row?.active), 0);
+
+    const deleted = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: originalCampuses },
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(await db.get('SELECT id FROM branches WHERE id = ?', [branchId]), undefined);
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, pinToken: adminPinToken,
+      body: { campuses: originalCampuses },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
