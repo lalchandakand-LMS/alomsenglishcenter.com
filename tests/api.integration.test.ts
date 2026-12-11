@@ -2847,9 +2847,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }) as typeof fetch;
       try {
-        const studentGrant = await apiJson<{ error: string }>(
+        // Use a fresh, explicit student-role session for the authorization boundary test;
+        // other test cases intentionally rotate shared login tokens.
+        const explicitStudentToken = signSessionToken(studentUid, 'student');
+        const studentGrant = await apiJsonRaw<{ error: string }>(
           '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
-          { method: 'POST', token: studentToken, body: { canPublish: true } }
+          { method: 'POST', token: explicitStudentToken, body: { canPublish: true } }
         );
         assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
 
