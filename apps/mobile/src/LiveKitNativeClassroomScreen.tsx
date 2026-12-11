@@ -85,6 +85,7 @@ export function LiveKitNativeClassroomScreen({
   const pollingRef = useRef(false);
   const rosterPollingRef = useRef(false);
   const permissionPollingRef = useRef(false);
+  const appIsActiveRef = useRef(AppState.currentState === 'active');
   const disposedRef = useRef(false);
   const mediaConnectedRef = useRef(false);
   const retryingRef = useRef(false);
@@ -125,7 +126,9 @@ export function LiveKitNativeClassroomScreen({
   // Keep the user's preferred mic/camera toggles, but never publish while the app is backgrounded or locked.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      setAppIsActive(nextState === 'active');
+      const active = nextState === 'active';
+      appIsActiveRef.current = active;
+      setAppIsActive(active);
     });
     return () => subscription.remove();
   }, []);
@@ -182,7 +185,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const pollSignals = async () => {
-      if (pollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      if (!appIsActiveRef.current || pollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       pollingRef.current = true;
       try {
         const result = await pollAecClassroomSignals(token, liveClass.id, cursorRef.current);
@@ -212,7 +215,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const refreshRoster = async () => {
-      if (!isStaff || rosterPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      if (!appIsActiveRef.current || !isStaff || rosterPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       rosterPollingRef.current = true;
       try {
         const result = await getAecLiveKitParticipants(token, liveClass.id);
@@ -225,7 +228,7 @@ export function LiveKitNativeClassroomScreen({
     };
 
     const refreshStudentPermission = async () => {
-      if (isStaff || permissionPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
+      if (!appIsActiveRef.current || isStaff || permissionPollingRef.current || disposedRef.current || !joinedRef.current || !mediaConnectedRef.current || classEnded) return;
       permissionPollingRef.current = true;
       try {
         const result = await getAecLiveKitSelfPermission(token, liveClass.id);
