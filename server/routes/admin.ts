@@ -1418,6 +1418,39 @@ adminRouter.patch('/batches/:batchId', requireAdminPin, async (req, res) => {
   }
 });
 
+adminRouter.delete('/batches/:batchId', requireAdminPin, async (req, res) => {
+  try {
+    const db = getDb();
+    const batchId = req.params.batchId;
+    const batch = await db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ?', [batchId]);
+    if (!batch) { res.status(404).json({ error: 'Batch not found.' }); return; }
+
+    const [enrollments, lessons, liveClasses] = await Promise.all([
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM enrollments WHERE batch_id = ?', [batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM lessons WHERE batch_id = ?', [batchId]),
+      db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE batch_id = ?', [batchId]),
+    ]);
+    const references = Number(enrollments?.total || 0) + Number(lessons?.total || 0) + Number(liveClasses?.total || 0);
+    if (references > 0) {
+      res.status(409).json({
+        error: 'This batch is linked to enrollments, lessons or scheduled live classes. Reassign those records before deleting the batch.',
+        references: {
+          enrollments: Number(enrollments?.total || 0),
+          lessons: Number(lessons?.total || 0),
+          liveClasses: Number(liveClasses?.total || 0),
+        },
+      });
+      return;
+    }
+
+    const deleted = await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+    if (deleted.changes !== 1) { res.status(404).json({ error: 'Batch not found.' }); return; }
+    res.json({ deleted: batchId });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete course batch.' });
+  }
+});
+
 adminRouter.post('/enrollments/grant', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { userIdOrEmail?: string; courseId?: string };
