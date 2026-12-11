@@ -69,6 +69,16 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - For reliable larger classes, deploy an institution-controlled TURN server and later an SFU/media server on a VPS or dedicated server. Keep the current AEC API/signaling contract so the app UI can remain unchanged.
 - Automatic attendance is implemented server-side after five continuous minutes of authenticated heartbeats and has integration coverage for duplicate suppression and stale-heartbeat reset; physical-device validation remains outstanding. Moderation/recording, full native Admin parity for advanced web-only page-builder/layout workflows and production load testing are not release-complete.
 
+## Automated Android build pipeline
+
+- The repository provides a manual GitHub Actions workflow named **Android EAS Build** at `.github/workflows/android-eas-build.yml`.
+- An owner must add the Expo access token as the repository Actions secret `EXPO_TOKEN`; the token must never be committed or shared in chat.
+- Run the workflow with the `preview` profile to create an internal APK for physical-device QA.
+- Run the workflow with the `production` profile to start a signed Android App Bundle (AAB) build for Play Console preparation.
+- The workflow starts an EAS cloud build only. It does not upload or publish to Google Play.
+- Confirm the EAS Android signing credentials are configured in the owner-controlled Expo project before selecting production.
+- Keep the production release blocked until the resulting AAB is installed/tested and all physical-device and Play Console gates below pass.
+
 ## Google Play submission gate
 
 - Complete physical-device QA above.
