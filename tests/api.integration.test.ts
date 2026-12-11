@@ -2847,8 +2847,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       const originalFetch = globalThis.fetch;
       const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
       globalThis.fetch = (async (input: any, init?: any) => {
+        const requestUrl = String(input);
+        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')) {
+          return originalFetch(input, init);
+        }
         roomServiceCalls.push({
-          url: String(input),
+          url: requestUrl,
           body: JSON.parse(String(init?.body || '{}')),
           authorization: String(init?.headers?.Authorization || ''),
         });
