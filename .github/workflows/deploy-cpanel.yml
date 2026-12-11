@@ -1,0 +1,212 @@
+name: Deploy LMS to cPanel
+# Approved homepage release: deploy only after exact-SHA CI, verified backup, Passenger restart and live health checks.
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: "Successful LMS CI run ID from the main branch"
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-cpanel.yml'
+      - 'scripts/packageZip.ts'
+      - 'scripts/deploy-cpanel-remote.sh'
+      - 'scripts/backup-cpanel-database.sh'
+      - 'src/components/HomeShowcaseSections.tsx'
+      - 'src/components/SpotlightSurface.tsx'
+      - 'src/index.css'
+      - 'src/components/ProgramLandingViews.tsx'
+      - 'src/components/CourseCard.tsx'
+      - 'src/components/AdminDashboardView.tsx'
+      - 'src/components/AdminMediaLibraryTab.tsx'
+      - 'src/components/AdminUpdateCenterTab.tsx'
+      - 'src/lib/apiClient.ts'
+      - 'server/routes/media.ts'
+      - 'src/components/AdminWebsiteCmsTab.tsx'
+      - 'src/types/lms.ts'
+      - 'src/data/seedCatalog.ts'
+      - 'server/index.ts'
+      - 'src/App.tsx'
+      - 'src/components/CategoryLandingView.tsx'
+      - 'src/utils/lmsLogic.ts'
+      - 'src/components/ClassroomPlayerView.tsx'
+      - 'src/components/CourseDetailView.tsx'
+      - 'server/routes/auth.ts'
+      - 'server/config/env.ts'
+      - 'server/middleware/auth.ts'
+      - 'server/services/emailVerification.ts'
+      - 'server/migrations/mysql/016_email_verification_codes.sql'
+      - 'server/migrations/mysql/017_auth_rate_limits.sql'
+      - 'server/migrations/sqlite/016_email_verification_codes.sql'
+      - 'server/migrations/sqlite/017_auth_rate_limits.sql'
+      - 'src/components/AuthModal.tsx'
+      - 'server/routes/catalog.ts'
+      - 'server/db/adapter.ts'
+      - 'server/migrations/mysql/005_email_verification.sql'
+      - 'server/migrations/mysql/006_user_email_verified.sql'
+      - 'server/migrations/sqlite/005_email_verification.sql'
+      - 'server/migrations/sqlite/006_user_email_verified.sql'
+      - 'server/routes/admin.ts'
+      - 'src/components/AdminWebsiteCmsTab.tsx'
+      - 'src/components/CategoryLandingView.tsx'
+      - 'src/components/HeroSection.tsx'
+      - 'src/components/HomeShowcaseSections.tsx'
+      - 'src/components/ProgramLandingViews.tsx'
+      - 'src/types/lms.ts'
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: lms-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    name: Deploy verified release to production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact commit being deployed
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate successful main-branch CI run
+        id: validate_ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RUN_ID" ]; then
+            echo "Waiting for successful LMS CI on exact commit $EXPECTED_SHA..."
+            for attempt in $(seq 1 36); do
+              gh run list --repo "$GITHUB_REPOSITORY" --workflow "LMS CI" --branch main --commit "$EXPECTED_SHA" --json databaseId,conclusion,status,headSha --limit 5 > runs.json
+              MATCH="$(node -e "const a=require('./runs.json'); const r=a.find(x=>x.headSha===process.env.EXPECTED_SHA); if(r) console.log([r.databaseId,r.status,r.conclusion||''].join('|'))" )"
+              if [ -n "$MATCH" ]; then
+                IFS='|' read -r FOUND_ID FOUND_STATUS FOUND_CONCLUSION <<< "$MATCH"
+                if [ "$FOUND_STATUS" = "completed" ]; then
+                  if [ "$FOUND_CONCLUSION" != "success" ]; then
+                    echo "LMS CI for this exact commit completed with conclusion: $FOUND_CONCLUSION"
+                    exit 1
+                  fi
+                  RUN_ID="$FOUND_ID"
+                  break
+                fi
+              fi
+              sleep 10
+            done
+          fi
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "No successful LMS CI run was found for the exact commit."; exit 1; fi
+          gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName > run.json
+          node -e "const r=require('./run.json'); const expected=process.env.EXPECTED_SHA; if(r.conclusion!=='success'||r.headBranch!=='main'||r.workflowName!=='LMS CI'||r.headSha!==expected) { console.error('CI artifact must come from the exact commit being deployed.'); console.error({conclusion:r.conclusion,headBranch:r.headBranch,workflowName:r.workflowName,ciHeadSha:r.headSha,deployHeadSha:expected}); process.exit(1) } console.log('Verified exact CI artifact commit:', r.headSha)"
+          echo "ci_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: Build release from the exact CI-verified commit
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies and build production release
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          npm prune --omit=dev --no-audit --no-fund
+          npm run package:zip
+          ZIP=release/aloms-english-center-lms.zip
+          unzip -t "$ZIP"
+          for required in app.js package.json package-lock.json server/index.ts dist/index.html dist-server/server/index.js server/migrations/mysql/002_attendance_dedup_keys.sql node_modules/express/package.json node_modules/mysql2/package.json node_modules/dotenv/package.json; do
+            unzip -Z1 "$ZIP" | grep -qx "$required" || { echo "Missing release file: $required"; exit 1; }
+          done
+          unzip -p "$ZIP" package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(JSON.parse(s).version!=='3.0.0')process.exit(1)})"
+      - name: Configure verified cPanel SSH access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CPANEL_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" && test -n "$SSH_PORT"
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$HOME/.ssh/cpanel_deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/cpanel_deploy" "$HOME/.ssh/known_hosts"
+      - name: Create and verify production database backup
+        id: db_backup
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH"
+          # Accept a plain hostname, ssh:// URL, optional user@ prefix, or host:port.
+          HOST_INPUT="$SSH_HOST"
+          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            EMBEDDED_PORT="${BASH_REMATCH[2]}"
+            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
+              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
+              exit 1
+            fi
+            SSH_PORT="$EMBEDDED_PORT"
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "CPANEL_SSH_HOST must resolve to a hostname or IPv4 address (without path or unsupported characters)."; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "CPANEL_SSH_USER must contain only a cPanel username."; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "CPANEL_SSH_PORT must be a valid TCP port."; exit 1; }
+          NORMALIZED_SSH_HOST="$HOST_INPUT"
+          REMOTE_OUTPUT="$(ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" bash -s'" < scripts/backup-cpanel-database.sh)"
+          DB_BACKUP_PATH="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_PATH=//p' | tail -n 1)"
+          DB_BACKUP_SHA256="$(printf '%s\n' "$REMOTE_OUTPUT" | sed -n 's/^DATABASE_BACKUP_SHA256=//p' | tail -n 1)"
+          [[ "$DB_BACKUP_PATH" == /home/*/.aec-deploy-backups/*.sql.gz ]]
+          [[ "$DB_BACKUP_PATH" != *public_html* ]]
+          [[ "$DB_BACKUP_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          echo "DB_BACKUP_PATH=$DB_BACKUP_PATH" >> "$GITHUB_ENV"
+          echo "DB_BACKUP_SHA256=$DB_BACKUP_SHA256" >> "$GITHUB_ENV"
+          echo "Production database backup retained outside public_html; gzip and SHA-256 verified on cPanel."
+      - name: Upload release and deploy with verified backup and rollback
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_SSH_USER }}
+          SSH_PORT: ${{ secrets.CPANEL_SSH_PORT }}
+          APP_PATH: ${{ secrets.CPANEL_APP_PATH }}
+          HEALTH_URL: ${{ secrets.CPANEL_APP_URL }}
+          RUN_ID: ${{ steps.validate_ci.outputs.ci_run_id }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_HOST" && test -n "$SSH_USER" && test -n "$APP_PATH" && test -n "$HEALTH_URL"
+          # Accept a plain hostname, ssh:// URL, optional user@ prefix, or host:port.
+          HOST_INPUT="$SSH_HOST"
+          HOST_INPUT="${HOST_INPUT#ssh://}"
+          HOST_INPUT="${HOST_INPUT#https://}"
+          HOST_INPUT="${HOST_INPUT#http://}"
+          HOST_INPUT="${HOST_INPUT%%/*}"
+          if [[ "$HOST_INPUT" == *@* ]]; then HOST_INPUT="${HOST_INPUT##*@}"; fi
+          if [[ "$HOST_INPUT" =~ ^([^:]+):([0-9]+)$ ]]; then
+            EMBEDDED_PORT="${BASH_REMATCH[2]}"
+            if [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && [ "$SSH_PORT" != "$EMBEDDED_PORT" ]; then
+              echo "SSH host URL port conflicts with CPANEL_SSH_PORT; refusing connection."
+              exit 1
+            fi
+            SSH_PORT="$EMBEDDED_PORT"
+            HOST_INPUT="${BASH_REMATCH[1]}"
+          fi
+          [[ "$HOST_INPUT" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "CPANEL_SSH_HOST must resolve to a hostname or IPv4 address (without path or unsupported characters)."; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "CPANEL_SSH_USER must contain only a cPanel username."; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && [ "$SSH_PORT" -ge 1 ] && [ "$SSH_PORT" -le 65535 ] || { echo "CPANEL_SSH_PORT must be a valid TCP port."; exit 1; }
+          NORMALIZED_SSH_HOST="$HOST_INPUT"
+          test -n "$DB_BACKUP_PATH" && test -n "$DB_BACKUP_SHA256"
+          if [[ "$APP_PATH" != /home/* || "$APP_PATH" == */public_html* ]]; then echo "CPANEL_APP_PATH must be outside public_html"; exit 1; fi
+          REMOTE_ZIP="/tmp/aec-lms-release-$RUN_ID.zip"
+          # Free this application's previous failed-upload/staging artifacts before transferring the next ZIP.
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "find /tmp -maxdepth 1 -type f -name 'aec-lms-release-*.zip' -delete && find /tmp -mindepth 1 -maxdepth 1 -type d -name '.aec-stage.*' -exec rm -rf -- {} +"
+          scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$NORMALIZED_SSH_HOST:$REMOTE_ZIP"
+          ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" ZIP_PATH=\"$REMOTE_ZIP\" HEALTH_URL=\"$HEALTH_URL\" DB_BACKUP_PATH=\"$DB_BACKUP_PATH\" DB_BACKUP_SHA256=\"$DB_BACKUP_SHA256\" bash -s'" < scripts/deploy-cpanel-remote.sh

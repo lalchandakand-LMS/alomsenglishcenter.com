@@ -1,0 +1,2897 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  Award,
+  Image as ImageIcon,
+  IdCard,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  CalendarDays,
+  ClipboardList,
+  CreditCard,
+  Globe,
+  GraduationCap,
+  KeyRound,
+  Lock,
+  Palette,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  ShoppingBag,
+  Tag,
+  Trash2,
+  UploadCloud,
+  Users,
+  Wallet,
+  XCircle,
+} from 'lucide-react';
+import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.jpg';
+import { ApiError, apiClient } from '../lib/apiClient';
+import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
+import type {
+  ActivityLog,
+  TeacherVerificationAuditEvent,
+  AdmissionApplication,
+  AdminAnalyticsSummary,
+  AppNotification,
+  Assignment,
+  AssignmentSubmission,
+  AppView,
+  AttendanceRecord,
+  BranchManagerProfile,
+  CampusItem,
+  CategoryDefinition,
+  Certificate,
+  Coupon,
+  Course,
+  CourseBatch,
+  CourseLevel,
+  Enrollment,
+  Exam,
+  GuardianReport,
+  LiveClass,
+  Lesson,
+  QuizQuestion,
+  PaymentGatewayOption,
+  PaymentTransaction,
+  SiteSettings,
+  UserProfile,
+  UserRole,
+} from '../types/lms';
+import {
+  computeAdminAnalytics,
+  computePaymentSummary,
+  COURSE_CATEGORIES,
+  COURSE_LEVELS,
+  sanitizeSlug,
+  isStoreProductCategory,
+  STORE_PRODUCT_CATEGORIES,
+} from '../utils/lmsLogic';
+import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { ImagePickerField } from './ImagePickerField';
+import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
+import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
+import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
+import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
+import { WebLiveClassroom } from './WebLiveClassroom';
+import { WebLiveKitClassroom } from './WebLiveKitClassroom';
+import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
+import {
+  PortalWorkspaceShell,
+  usePortalTheme,
+  type PortalNavGroup,
+} from './PortalWorkspaceShell';
+
+interface AdminDashboardViewProps {
+  user: UserProfile | null;
+  siteSettings: SiteSettings;
+  notifications: AppNotification[];
+  seenNotificationIds: string[];
+  onMarkNotificationSeen: (id: string) => void;
+  onMarkAllNotificationsSeen: () => void;
+  onSignIn: () => void;
+  onBackHome: () => void;
+  onNavigateView: (view: AppView) => void;
+  onSettingsSaved: () => Promise<void>;
+  onProfileUpdated?: (user: UserProfile) => void;
+  lang: AppLanguage;
+}
+
+type AdminTab =
+  | 'analytics'
+  | 'courses'
+  | 'categories'
+  | 'store'
+  | 'lessons'
+  | 'batches'
+  | 'live-classes'
+  | 'exams'
+  | 'assignments'
+  | 'attendance'
+  | 'payments'
+  | 'finance'
+  | 'enrollments'
+  | 'student-id-cards'
+  | 'coupons'
+  | 'users'
+  | 'branches'
+  | 'certificates'
+  | 'cms'
+  | 'media'
+  | 'colors'
+  | 'updates';
+
+function AdminLiveKitMonitor() {
+  const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof apiClient.getLiveKitAdminStatus>> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    try {
+      const next = await apiClient.getLiveKitAdminStatus();
+      setSnapshot(next);
+      setError(next.error || null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'LiveKit status could not be loaded.');
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 30000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+  const healthy = snapshot?.configured && snapshot.reachable;
+  return (
+    <section className="xl:col-span-12 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-sm font-extrabold">AEC LiveKit Server Health</h2><p className="text-[11px] text-slate-500 mt-1">Private SFU status · refreshes every 30 seconds</p></div>
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${healthy ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>{loading ? 'Checking…' : healthy ? 'Server reachable' : snapshot?.configured ? 'Server unreachable' : 'Not configured'}</span>
+          <button type="button" onClick={() => void refresh()} className="rounded-lg border border-slate-500/20 px-3 py-1.5 text-xs font-bold">Refresh</button>
+        </div>
+      </div>
+      {error && <p role="alert" className="text-xs text-rose-500">{error}</p>}
+      {snapshot && <>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {[
+            ['Active SFU rooms', String(snapshot.activeRooms)],
+            ['Connected participants', String(snapshot.connectedParticipants)],
+            ['Reported room capacity', String(snapshot.participantCapacity)],
+            ['Configured', snapshot.configured ? 'Yes' : 'No'],
+          ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-500/15 bg-white/40 dark:bg-slate-950/20 p-3"><p className="text-[10px] text-slate-500">{label}</p><p className="text-lg font-extrabold tabular-nums">{value}</p></div>)}
+        </div>
+        {snapshot.classes?.length ? <div className="space-y-2">
+          {snapshot.classes.map((item) => <div key={item.classId} className="rounded-xl border border-slate-500/15 p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0"><p className="text-xs font-bold truncate">{item.title}</p><p className="text-[10px] text-slate-500">{item.connectedParticipants}/{item.maxParticipants || 100} connected · {item.learnerSeatsBooked}/{item.learnerSeatsTotal} learner bookings</p></div>
+            <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.state === 'connected' && item.capacityVerified ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>{item.state === 'connected' ? (item.capacityVerified ? '100-seat limit verified' : 'Capacity mismatch') : item.state === 'room_not_found' ? 'Room not found' : item.state === 'waiting_for_service' ? 'Waiting for SFU config' : 'Capacity mismatch'}</span>
+          </div>)}
+        </div> : <p className="text-xs text-slate-500">No active AEC LiveKit classes.</p>}
+        {snapshot.sampledAt && <p className="text-[10px] text-slate-500">Last checked: {new Date(snapshot.sampledAt).toLocaleString()}</p>}
+      </>}
+    </section>
+  );
+}
+
+function isSafeAdmissionPhotoUrl(value?: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) && Boolean(parsed.hostname) &&
+      !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+export function AdminDashboardView({
+  user,
+  siteSettings,
+  notifications,
+  seenNotificationIds,
+  onMarkNotificationSeen,
+  onMarkAllNotificationsSeen,
+  onSignIn,
+  onBackHome,
+  onNavigateView,
+  onSettingsSaved,
+  onProfileUpdated,
+  lang,
+}: AdminDashboardViewProps) {
+  const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pinRequired, setPinRequired] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
+  const [exams, setExams] = useState<Exam[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [payments, setPayments] = useState<PaymentTransaction[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
+  const [batches, setBatches] = useState<CourseBatch[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+  const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
+  const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
+
+  const isAdminUser = Boolean(user && user.role === 'admin');
+
+  const loadOverview = useCallback(async () => {
+    if (!isAdminUser) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const now = new Date();
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const ov = await apiClient.getAdminOverview(localToday);
+      setPinRequired(false);
+      setAnalyticsSummary(ov.analytics);
+      setUsers(ov.users);
+      setCourses(ov.courses);
+      setLiveClasses(ov.liveClasses);
+      // Assignment data is a secondary admin workspace feed. A temporary failure here
+      // must not prevent core dashboard, finance, attendance, and CMS data from loading.
+      try {
+        const teachingOverview = await apiClient.getTeacherOverview();
+        setAssignments(teachingOverview.assignments);
+        setAssignmentSubmissions(teachingOverview.submissions);
+      } catch {
+        setAssignments([]);
+        setAssignmentSubmissions([]);
+        setFeedback('Admin records loaded, but assignment data could not be refreshed. Use Refresh to try again.');
+      }
+      const examGroups = await Promise.all(ov.courses.map(async (course) => {
+        try { return await apiClient.getCourseExams(course.id); } catch { return []; }
+      }));
+      setExams(examGroups.flat());
+      setCoupons(ov.coupons);
+      setPayments(ov.payments);
+      setEnrollments(ov.enrollments);
+      setAdmissionApplications(ov.admissionApplications || []);
+      setBatches(ov.batches || []);
+      setAttendance(ov.attendance);
+      setLogs(ov.logs);
+      setBranchManagers(ov.branchManagers);
+      setGuardianReports(ov.guardianReports);
+      setCertificates(ov.certificates);
+      setCmsDraft(ov.settings);
+    } catch (err) {
+      if (err instanceof ApiError && (err.pinRequired || err.status === 403)) {
+        setPinRequired(true);
+      } else {
+        setFeedback(err instanceof Error ? err.message : 'Unable to load admin data.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [isAdminUser]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const handleUnlockPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinInput.trim()) return;
+    setPinBusy(true);
+    setPinError(null);
+    try {
+      await apiClient.verifyAdminPin(pinInput.trim());
+      setPinInput('');
+      setPinRequired(false);
+      await loadOverview();
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'Incorrect Security PIN.');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  if (!user) {
+    return (
+      <section className="min-h-[75vh] bg-[#060914] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-[#0D1326] border border-white/10 p-8 text-center space-y-4">
+          <ShieldCheck className="w-12 h-12 text-amber-400 mx-auto" />
+          <h1 className="text-xl font-extrabold">Admin Control Center</h1>
+          <p className="text-xs text-slate-300">
+            Sign in with an administrator account to access platform controls, payments, CMS, and updates.
+          </p>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold cursor-pointer"
+          >
+            Sign In as Administrator
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (!isAdminUser) {
+    return (
+      <section className="min-h-[75vh] bg-[#060914] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-[#0D1326] border border-rose-500/30 p-8 text-center space-y-4">
+          <Lock className="w-12 h-12 text-rose-400 mx-auto" />
+          <h1 className="text-xl font-extrabold">Administrator Role Required</h1>
+          <p className="text-xs text-slate-300">
+            Your signed-in account ({user.email}) holds the <strong>{user.role}</strong> role and cannot access Admin routes.
+          </p>
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer"
+          >
+            Return to Website
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (pinRequired) {
+    return (
+      <section
+        className="min-h-screen bg-[#050814] text-white flex items-center justify-center p-4"
+        data-testid="admin-pin-gate"
+      >
+        <form
+          onSubmit={handleUnlockPin}
+          className="max-w-md w-full rounded-3xl bg-[#24160F] border border-orange-300/20 p-8 space-y-5 shadow-2xl"
+        >
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-400/30 text-orange-300 flex items-center justify-center mx-auto">
+              <KeyRound className="w-6 h-6" />
+            </div>
+            <h1 className="text-xl font-extrabold">Verify Admin Security PIN</h1>
+            <p className="text-xs text-slate-400">
+              Enter your private installation Admin Security PIN to unlock platform management.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="admin-pin-input" className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Security PIN *
+            </label>
+            <input
+              id="admin-pin-input"
+              type="password"
+              required
+              autoFocus
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Enter Security PIN"
+              className="w-full h-11 px-4 rounded-xl bg-[#2B1B11] border border-orange-300/20 text-white font-mono text-sm focus:outline-none focus:border-orange-400"
+            />
+          </div>
+
+          {pinError && (
+            <p className="text-xs font-semibold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3.5 py-2">
+              {pinError}
+            </p>
+          )}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="px-4 py-3 rounded-xl border border-white/15 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={pinBusy}
+              data-testid="admin-pin-unlock-btn"
+              className="flex-1 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer"
+            >
+              {pinBusy ? 'Verifying PIN...' : 'Unlock Control Center'}
+            </button>
+          </div>
+        </form>
+      </section>
+    );
+  }
+
+  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const navGroups: PortalNavGroup[] = [
+    {
+      groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
+      items: [
+        { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => !isStoreProductCategory(course.category)).length },
+        { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => isStoreProductCategory(course.category) && !course.trashed).length },
+        { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
+        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
+        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
+        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
+        { id: 'attendance', label: lang === 'bn' ? 'শিক্ষার্থী উপস্থিতি' : 'Student Attendance', icon: <CheckCircle2 className="w-4 h-4" />, badge: attendance.length },
+        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ম্যানেজমেন্ট' : 'Payment Management', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'finance', label: lang === 'bn' ? 'ফাইন্যান্স রিপোর্ট' : 'Finance Reports', icon: <Wallet className="w-4 h-4" /> },
+        { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
+        { id: 'student-id-cards', label: lang === 'bn' ? 'শিক্ষার্থী আইডি কার্ড' : 'Student ID Cards', icon: <IdCard className="w-4 h-4" /> },
+        { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
+      ],
+    },
+    {
+      groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Branches',
+      items: [
+        { id: 'users', label: lang === 'bn' ? 'ব্যবহারকারী ও অনুমতি' : 'Users & RBAC', icon: <Users className="w-4 h-4" />, badge: users.length },
+        { id: 'branches', label: lang === 'bn' ? 'শাখা ও অভিভাবক' : 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট ও লগ' : 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
+      ],
+    },
+    {
+      groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
+      items: [
+        { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
+        { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
+        { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
+        { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
+      ],
+    },
+  ];
+
+  const handleSaveSettings = async (override?: SiteSettings) => {
+    setSavingSettings(true);
+    setFeedback(null);
+    try {
+      const saved = await apiClient.saveAdminSettings(override || cmsDraft);
+      setCmsDraft(saved);
+      await onSettingsSaved();
+      setFeedback('Platform CMS, Carousel, SEO & Configuration settings saved.');
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Unable to save settings.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  return (
+    <PortalWorkspaceShell
+      role={user.role}
+      roleTitle={siteSettings.brandName || "Alom's English Center"}
+      roleSubtitle="Master Control Center"
+      user={user}
+      userDisplayName={user.displayName || user.email}
+      userAvatarUrl={user.avatarUrl}
+      brandName={siteSettings.brandName}
+      logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl}
+      glassSettings={cmsDraft.themeColors}
+      lang={lang}
+      navGroups={navGroups}
+      activeTab={activeTab}
+      onSelectTab={(id) => setActiveTab(id as AdminTab)}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      notifications={notifications}
+      seenNotificationIds={seenNotificationIds}
+      onMarkNotificationSeen={onMarkNotificationSeen}
+      onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
+      onNavigateView={onNavigateView}
+      onVisitWebsite={onBackHome}
+      onProfileUpdated={onProfileUpdated}
+      headerActions={
+        <button
+          type="button"
+          onClick={() => void loadOverview()}
+          disabled={loading}
+          className="px-3 py-1.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-orange-400/40 shadow-sm shadow-orange-950/20"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span className="hidden sm:inline">Refresh</span>
+        </button>
+      }
+    >
+      {feedback && (
+        <div
+          data-testid="admin-feedback-banner"
+          className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center justify-between"
+        >
+          <span>{feedback}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {activeTab === 'categories' ? (
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+      ) : activeTab === 'media' ? (
+        <AdminMediaLibraryTab />
+      ) : activeTab === 'cms' || activeTab === 'colors' ? (
+        <AdminWebsiteCmsTab
+          draft={cmsDraft}
+          setDraft={setCmsDraft}
+          mode={activeTab}
+          onSaveSettings={handleSaveSettings}
+          saving={savingSettings}
+          lang={lang}
+        />
+      ) : activeTab === 'student-id-cards' ? (
+        <AdminStudentIdCardsTab />
+      ) : activeTab === 'updates' ? (
+        <AdminUpdateCenterTab
+          lang={lang}
+          onSettingsReloaded={async () => {
+            await loadOverview();
+            await onSettingsSaved();
+          }}
+        />
+      ) : (
+        <AdminOperationsPanels
+          currentAdminUid={user?.uid || ''}
+          analyticsSummary={analyticsSummary}
+          tab={activeTab}
+          onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
+          searchQuery={searchQuery}
+          users={users}
+          courses={courses}
+          liveClasses={liveClasses}
+          exams={exams}
+          assignments={assignments}
+          assignmentSubmissions={assignmentSubmissions}
+          attendance={attendance}
+          coupons={coupons}
+          payments={payments}
+          paymentGateways={cmsDraft.paymentGateways || []}
+          onPaymentGatewaysChange={(paymentGateways) => setCmsDraft((prev) => ({ ...prev, paymentGateways }))}
+          onSavePaymentSettings={() => handleSaveSettings(cmsDraft)}
+          enrollments={enrollments}
+          admissionApplications={admissionApplications}
+          batches={batches}
+          logs={logs}
+          branchManagers={branchManagers}
+          campuses={cmsDraft.campuses || []}
+          categories={cmsDraft.categories || []}
+          guardianReports={guardianReports}
+          certificates={certificates}
+          onReload={async () => {
+            await loadOverview();
+            await onSettingsSaved();
+          }}
+          onNotify={setFeedback}
+          lang={lang}
+        />
+      )}
+    </PortalWorkspaceShell>
+  );
+}
+
+function AdminOperationsPanels({
+  currentAdminUid,
+  analyticsSummary,
+  tab,
+  onSelectTab,
+  searchQuery,
+  users,
+  courses,
+  liveClasses,
+  exams,
+  assignments,
+  assignmentSubmissions,
+  attendance,
+  coupons,
+  payments,
+  paymentGateways,
+  onPaymentGatewaysChange,
+  onSavePaymentSettings,
+  enrollments,
+  admissionApplications,
+  batches,
+  logs,
+  branchManagers,
+  campuses,
+  categories,
+  guardianReports,
+  certificates,
+  onReload,
+  onNotify,
+  lang,
+}: {
+  currentAdminUid: string;
+  analyticsSummary: AdminAnalyticsSummary | null;
+  tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'updates' | 'categories' | 'student-id-cards'>;
+  onSelectTab: (tab: AdminTab) => void;
+  searchQuery: string;
+  users: UserProfile[];
+  courses: Course[];
+  liveClasses: LiveClass[];
+  exams: Exam[];
+  assignments: Assignment[];
+  assignmentSubmissions: AssignmentSubmission[];
+  attendance: AttendanceRecord[];
+  coupons: Coupon[];
+  payments: PaymentTransaction[];
+  paymentGateways: PaymentGatewayOption[];
+  onPaymentGatewaysChange: (gateways: PaymentGatewayOption[]) => void;
+  onSavePaymentSettings: () => Promise<void>;
+  enrollments: Enrollment[];
+  admissionApplications: AdmissionApplication[];
+  batches: CourseBatch[];
+  logs: ActivityLog[];
+  branchManagers: BranchManagerProfile[];
+  campuses: CampusItem[];
+  categories: CategoryDefinition[];
+  guardianReports: GuardianReport[];
+  certificates: Certificate[];
+  onReload: () => Promise<void>;
+  onNotify: (msg: string) => void;
+  lang: AppLanguage;
+}) {
+  const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const q = searchQuery.trim().toLowerCase();
+  const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
+  const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
+  const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p' | 'livekit'>('p2p');
+  const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
+  const [liveBatchId, setLiveBatchId] = useState('');
+  const [liveInstructorId, setLiveInstructorId] = useState('');
+  const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
+  const [assignmentLessonId, setAssignmentLessonId] = useState('');
+  const [assignmentLessons, setAssignmentLessons] = useState<Lesson[]>([]);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [verificationHistory, setVerificationHistory] = useState<Record<string, TeacherVerificationAuditEvent[]>>({});
+  const [verificationHistoryLoading, setVerificationHistoryLoading] = useState<string | null>(null);
+  const [verificationHistoryHasMore, setVerificationHistoryHasMore] = useState<Record<string, boolean>>({});
+  const [verificationHistoryOpen, setVerificationHistoryOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!assignmentCourseId) { setAssignmentLessons([]); return; }
+    apiClient.getCourseLessons(assignmentCourseId)
+      .then((result) => setAssignmentLessons(result.lessons))
+      .catch(() => setAssignmentLessons([]));
+  }, [assignmentCourseId]);
+  const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
+
+  // Course Editor State
+  const [courseForm, setCourseForm] = useState({
+    id: '',
+    title: '',
+    titleBn: '',
+    subtitle: '',
+    description: '',
+    learningOutcomes: [] as string[],
+    requirements: [] as string[],
+    targetAudience: [] as string[],
+    seoTitle: '',
+    seoDescription: '',
+    category: 'IELTS',
+    level: 'Intermediate' as CourseLevel,
+    instructorName: 'Zahangir Alom',
+    priceBdt: 1500,
+    originalPriceBdt: 2500,
+    stockQuantity: 0,
+    lowStockThreshold: 5,
+    durationLabel: '12 Weeks',
+    thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
+    published: true,
+  });
+  useEffect(() => {
+    if (!courseForm.id) {
+      setCourseForm((current) => ({ ...current, category: tab === 'store' ? 'Book Store' : 'IELTS' }));
+    }
+  }, [tab, courseForm.id]);
+
+  // Admin lecture studio (admins can manage every course).
+  const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
+  const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
+  const [lessonQuizQuestions, setLessonQuizQuestions] = useState<QuizQuestion[]>([]);
+  const [lessonQuizDraft, setLessonQuizDraft] = useState({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+  const [draggedLessonId, setDraggedLessonId] = useState<string | null>(null);
+  const [lessonDraft, setLessonDraft] = useState({
+    title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '',
+    notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true,
+  });
+  useEffect(() => {
+    if (!lessonCourseId && courses.length > 0) {
+      setLessonCourseId(courses.find((course) => !course.trashed)?.id || '');
+    }
+  }, [courses, lessonCourseId]);
+  useEffect(() => {
+    if (!lessonCourseId) { setCourseLessons([]); return; }
+    apiClient.getCourseLessons(lessonCourseId).then((result) => setCourseLessons(result.lessons)).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to load course lectures.'));
+  }, [lessonCourseId, onNotify]);
+
+  // Payment Filter
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  useEffect(() => {
+    if (editingAssignment?.courseId) {
+      setAssignmentCourseId(editingAssignment.courseId);
+      setAssignmentLessonId(editingAssignment.lessonId || '');
+    } else {
+      setAssignmentLessonId('');
+    }
+  }, [editingAssignment?.courseId, editingAssignment?.lessonId]);
+  const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
+  const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
+  const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [examEditor, setExamEditor] = useState<Exam | null>(null);
+  const [examForm, setExamForm] = useState({ title: '', titleBn: '', description: '', durationMinutes: 30, passMarkPercent: 40 });
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [pendingDeleteQuestionId, setPendingDeleteQuestionId] = useState<string | null>(null);
+  const [questionForm, setQuestionForm] = useState({ prompt: '', options: ['', '', '', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+
+
+  // Enrollment Grant
+  const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
+  const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', batchId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
+  const [grantUser, setGrantUser] = useState('');
+  const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
+  const [admissionDraft, setAdmissionDraft] = useState({
+    applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '',
+    photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '',
+    quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '',
+  });
+
+
+  // Coupon Form
+  const [couponCode, setCouponCode] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(20);
+  const [couponExpires, setCouponExpires] = useState('');
+
+  // Branch Manager Form
+  const [bmForm, setBmForm] = useState<{ id?: string; name: string; email: string; branchName: string; city: string; phone: string }>({
+    name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '',
+  });
+
+  // Guardian Report Form
+  const [grForm, setGrForm] = useState({
+    id: '',
+    guardianEmail: '',
+    studentEmail: '',
+    reportPeriod: 'Live Student Progress',
+    summaryNote: '',
+  });
+
+  const analytics = computeAdminAnalytics(courses, enrollments);
+  const paySummary = computePaymentSummary(payments);
+
+  const resetLessonDraft = () => {
+    setEditingLessonId(null);
+    setLessonDraft({ title: '', batchId: '', moduleTitle: 'Module 1', durationMinutes: 15, videoUrl: '', notesMarkdown: '', attachmentUrl: '', thumbnailUrl: '', isFreePreview: false, published: true });
+    setLessonQuizQuestions([]);
+    setLessonQuizDraft({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+  };
+  const refreshCourseLessons = async () => {
+    if (!lessonCourseId) return;
+    const result = await apiClient.getCourseLessons(lessonCourseId);
+    setCourseLessons(result.lessons);
+  };
+  const saveAdminLesson = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!lessonCourseId) return;
+    try {
+      const payload = { ...lessonDraft, quizQuestions: lessonQuizQuestions };
+      if (editingLessonId) await apiClient.updateTeacherLesson(editingLessonId, payload);
+      else await apiClient.addTeacherLesson(lessonCourseId, payload);
+      resetLessonDraft();
+      await refreshCourseLessons();
+      onNotify('Lecture saved successfully.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to save lecture.');
+    }
+  };
+  const deleteAdminLesson = async (lessonId: string) => {
+    if (!window.confirm('Delete this lecture? Student progress linked to this lecture may be affected.')) return;
+    try {
+      await apiClient.deleteTeacherLesson(lessonId);
+      await refreshCourseLessons();
+      onNotify('Lecture deleted.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to delete lecture.');
+    }
+  };
+  const persistLessonOrder = async (next: Lesson[]) => {
+    try {
+      await apiClient.reorderTeacherLessons(lessonCourseId, next.map((lesson) => lesson.id));
+      setCourseLessons(next);
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to reorder lectures.');
+      await refreshCourseLessons();
+    }
+  };
+  const moveAdminLesson = async (index: number, direction: -1 | 1) => {
+    const next = [...courseLessons];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    await persistLessonOrder(next);
+  };
+  const dropAdminLesson = async (targetId: string) => {
+    if (!draggedLessonId || draggedLessonId === targetId) return;
+    const next = [...courseLessons];
+    const from = next.findIndex((lesson) => lesson.id === draggedLessonId);
+    const to = next.findIndex((lesson) => lesson.id === targetId);
+    if (from < 0 || to < 0) return;
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setDraggedLessonId(null);
+    await persistLessonOrder(next);
+  };
+  const renameAdminModule = async (moduleTitle: string) => {
+    const nextTitle = window.prompt('Rename module / chapter', moduleTitle)?.trim();
+    if (!nextTitle || nextTitle === moduleTitle) return;
+    try {
+      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, nextTitle);
+      await refreshCourseLessons();
+      onNotify('Module renamed successfully.');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to rename module.');
+    }
+  };
+  const moveAdminModuleLessons = async (moduleTitle: string) => {
+    const targetTitle = window.prompt('Move these lectures into which module? (Use an existing or new module name)', 'General')?.trim();
+    if (!targetTitle || targetTitle === moduleTitle) return;
+    try {
+      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, targetTitle);
+      await refreshCourseLessons();
+      onNotify(`Moved lectures from “${moduleTitle}” into “${targetTitle}”. No lessons were deleted.`);
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to move module lectures.');
+    }
+  };
+
+  const handleSaveCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const slug = courseForm.id.trim() || sanitizeSlug(courseForm.title);
+      await apiClient.saveAdminCourse({ ...courseForm, id: slug });
+      onNotify(`Course "${courseForm.title}" saved successfully.`);
+      setCourseForm({
+        id: '',
+        title: '',
+        titleBn: '',
+        subtitle: '',
+        description: '',
+        learningOutcomes: [],
+        requirements: [],
+        targetAudience: [],
+        seoTitle: '',
+        seoDescription: '',
+        category: tab === 'store' ? 'Book Store' : 'IELTS',
+        level: 'Intermediate',
+        instructorName: 'Zahangir Alom',
+        priceBdt: 1500,
+        originalPriceBdt: 2500,
+        stockQuantity: 0,
+        lowStockThreshold: 5,
+        durationLabel: '12 Weeks',
+        thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
+        published: true,
+      });
+      await onReload();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to save course.');
+    }
+  };
+
+  if (activeLiveRoom) {
+    const onClose = () => { setActiveLiveRoom(null); void onReload(); };
+    if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole="admin" canEnd onClose={onClose} />;
+    return <WebLiveClassroom liveClass={activeLiveRoom} onClose={onClose} />;
+  }
+
+  if (tab === 'attendance') {
+    const students = users.filter((item) => item.role === 'student' && item.active);
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const studentEmail = String(data.get('studentEmail') || '');
+          const courseId = String(data.get('courseId') || '');
+          const course = courses.find((item) => item.id === courseId);
+          if (!course) { onNotify('Please select a valid course.'); return; }
+          try {
+            await apiClient.recordAttendance({
+              studentEmail,
+              courseTitle: course.title,
+              sessionDate: String(data.get('sessionDate') || ''),
+              mode: String(data.get('mode') || 'online') as 'online' | 'offline',
+              status: String(data.get('status') || 'present') as 'present' | 'late' | 'absent',
+            });
+            onNotify('Attendance saved successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
+          }
+        }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
+          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed && course.instructorId === (liveInstructorId || editingLiveClass?.instructorId)).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
+          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
+          <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
+          {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No active student accounts are available.</p>}
+        </form>
+        <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await apiClient.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
+          {attendance.length === 0 && <p className={`text-center py-6 text-xs ${mutedText}`}>No attendance records yet.</p>}
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'assignments') {
+    const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form key={editingAssignment?.id || 'new-assignment'} onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const payload = {
+            courseId: String(data.get('courseId') || ''),
+            lessonId: String(data.get('lessonId') || '') || null,
+            title: String(data.get('title') || '').trim(),
+            instructions: String(data.get('instructions') || '').trim(),
+            dueDate: String(data.get('dueDate') || '') || undefined,
+            maxMarks: Number(data.get('maxMarks') || 100),
+          };
+          try {
+            if (editingAssignment) {
+              await apiClient.updateAssignment(editingAssignment.id, payload);
+              setEditingAssignment(null);
+              onNotify('Assignment updated successfully.');
+            } else {
+              await apiClient.createAssignment({
+                ...payload,
+              });
+              form.reset();
+              onNotify('Assignment created successfully.');
+            }
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create assignment.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ''} onChange={(event) => { setAssignmentCourseId(event.target.value); setAssignmentLessonId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <select name="lessonId" value={assignmentLessonId} onChange={(event) => setAssignmentLessonId(event.target.value)} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="">Attach to whole course (optional)</option>
+            {assignmentLessons.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.moduleTitle || 'Module'} · {lesson.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} defaultValue={editingAssignment?.title || ""} placeholder="Assignment title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="instructions" required minLength={5} rows={4} defaultValue={editingAssignment?.instructions || ""} placeholder="Instructions for students" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Assignments ({assignments.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>{pendingSubmissions.length} submission(s) awaiting grading.</p></div>
+          <div className="space-y-2">
+            {assignments.map((assignment) => <div key={assignment.id} className={`rounded-xl border p-3 ${subPanelCls}`}><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-bold">{assignment.title}</p><p className={`text-[11px] ${mutedText}`}>{assignment.courseTitle || courses.find((course) => course.id === assignment.courseId)?.title || assignment.courseId} · Due {assignment.dueDate || 'No deadline'} · {assignment.maxMarks} marks</p></div><button type="button" onClick={() => setEditingAssignment(assignment)} className="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">Edit</button></div></div>)}
+            {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
+            {assignmentSubmissions.map((submission) => <form key={submission.id} onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { await apiClient.gradeSubmission(submission.id, Number(data.get('grade')), String(data.get('feedback') || '')); onNotify('Submission graded successfully.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to grade submission.'); } }} className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+              <div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-bold">{submission.assignmentTitle || 'Assignment'} · {submission.studentName || submission.studentEmail || 'Student'}</p><p className={`text-[11px] ${mutedText}`}>{submission.submittedAt} · {submission.status}</p></div>{submission.attachmentUrl && <a href={submission.attachmentUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View attachment</a>}</div>
+              <p className="text-xs whitespace-pre-wrap break-words">{submission.submissionText}</p>
+              <div className="grid grid-cols-[100px_1fr_auto] gap-2"><input name="grade" type="number" min="0" max={assignments.find((item) => item.id === submission.assignmentId)?.maxMarks || 100} defaultValue={submission.grade ?? ''} required placeholder="Marks" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><input name="feedback" defaultValue={submission.feedback || ''} placeholder="Teacher feedback" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><button type="submit" className="px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Save grade</button></div>
+            </form>)}
+            {assignmentSubmissions.length === 0 && <p className={`text-xs ${mutedText}`}>No student submissions yet.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'exams') {
+    const reloadExamEditor = async (examId: string) => {
+      const result = await apiClient.getExamRunner(examId);
+      setExamEditor(result.exam);
+    };
+    const openExamEditor = async (exam: Exam) => {
+      try {
+        const result = await apiClient.getExamRunner(exam.id);
+        setExamEditor(result.exam);
+        setExamForm({
+          title: result.exam.title,
+          titleBn: result.exam.titleBn || '',
+          description: result.exam.description || '',
+          durationMinutes: result.exam.durationMinutes,
+          passMarkPercent: result.exam.passMarkPercent,
+        });
+        setEditingQuestionId(null);
+        setPendingDeleteQuestionId(null);
+        setQuestionForm({ prompt: '', options: ['', '', '', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to load exam editor.');
+      }
+    };
+    const saveExamQuestion = async (event: React.FormEvent) => {
+      event.preventDefault();
+      if (!examEditor) return;
+      const trimmedOptions = questionForm.options.map((option) => option.trim());
+      const lastFilledOption = trimmedOptions.reduce((last, option, index) => option ? index : last, -1);
+      const options = trimmedOptions.slice(0, lastFilledOption + 1);
+      if (options.length < 2 || options.some((option) => !option) || questionForm.correctIndex >= options.length) {
+        onNotify('Enter at least two options and select a valid correct answer.');
+        return;
+      }
+      try {
+        const payload = {
+          prompt: questionForm.prompt.trim(),
+          options,
+          correctIndex: questionForm.correctIndex,
+          explanation: questionForm.explanation.trim(),
+          marks: questionForm.marks,
+        };
+        if (editingQuestionId) {
+          await apiClient.updateExamQuestion(examEditor.id, editingQuestionId, payload);
+          onNotify('Question updated successfully.');
+        } else {
+          await apiClient.addExamQuestion(examEditor.id, payload);
+          onNotify('Question added successfully.');
+        }
+        await reloadExamEditor(examEditor.id);
+        setEditingQuestionId(null);
+        setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 });
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to save question.');
+      }
+    };
+    const confirmDeleteQuestion = async (questionId: string) => {
+      if (!examEditor) return;
+      try {
+        await apiClient.deleteExamQuestion(examEditor.id, questionId);
+        await reloadExamEditor(examEditor.id);
+        setPendingDeleteQuestionId(null);
+        if (editingQuestionId === questionId) setEditingQuestionId(null);
+        onNotify('Question deleted successfully.');
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : 'Unable to delete question.');
+      }
+    };
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const courseId = String(data.get('courseId') || '');
+          const options = [0, 1, 2, 3].map((i) => String(data.get(`option${i}`) || '').trim());
+          try {
+            await apiClient.createExam({
+              courseId,
+              title: String(data.get('title') || '').trim(),
+              titleBn: String(data.get('titleBn') || '').trim(),
+              description: String(data.get('description') || '').trim(),
+              durationMinutes: Number(data.get('durationMinutes') || 30),
+              passMarkPercent: Number(data.get('passMarkPercent') || 40),
+              questions: [{
+                prompt: String(data.get('prompt') || '').trim(),
+                options,
+                correctIndex: Number(data.get('correctIndex') || 0),
+                marks: Number(data.get('marks') || 1),
+              }],
+            });
+            form.reset();
+            onNotify('Exam and first question created successfully.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create exam.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div>
+            <h2 className="text-sm font-extrabold">Create Exam</h2>
+            <p className={`text-[11px] mt-1 ${mutedText}`}>Create a course-linked exam with an initial multiple-choice question.</p>
+          </div>
+          <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="" disabled>Select course</option>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <input name="title" required minLength={3} maxLength={160} placeholder="Exam title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <textarea name="description" rows={2} placeholder="Exam instructions / description" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-2 gap-2">
+            <label className={`text-[11px] ${mutedText}`}>Duration (minutes)<input name="durationMinutes" type="number" min="1" max="600" defaultValue="30" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            <label className={`text-[11px] ${mutedText}`}>Pass mark (%)<input name="passMarkPercent" type="number" min="0" max="100" defaultValue="40" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+          </div>
+          <div className="border-t border-slate-500/20 pt-3 space-y-2">
+            <p className="text-xs font-bold">First MCQ Question</p>
+            <textarea name="prompt" required minLength={3} rows={2} placeholder="Write the question..." className={`w-full p-3 rounded-lg border ${inputCls}`} />
+            {[0,1,2,3].map((i) => <input key={i} name={`option${i}`} required placeholder={`Option ${String.fromCharCode(65+i)}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />)}
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`text-[11px] ${mutedText}`}>Correct answer<select name="correctIndex" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}>{[0,1,2,3].map(i=><option key={i} value={i}>Option {String.fromCharCode(65+i)}</option>)}</select></label>
+              <label className={`text-[11px] ${mutedText}`}>Marks<input name="marks" type="number" min="1" max="100" defaultValue="1" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
+            </div>
+          </div>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Exam</button>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div><h2 className="text-sm font-extrabold">Course Exams ({exams.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Edit exam settings and manage its question bank. At least one question is kept in every exam.</p></div>
+            <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
+          </div>
+          <div className="space-y-2">
+            {exams.map((exam) => (
+              <div key={exam.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+                <div className="min-w-0"><p className="text-xs font-bold">{exam.title}</p><p className={`text-[11px] ${mutedText}`}>{courses.find((course) => course.id === exam.courseId)?.title || exam.courseId} · {exam.questionCount ?? exam.questions?.length ?? 0} questions · {exam.durationMinutes} min · Pass {exam.passMarkPercent}%</p></div>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => void openExamEditor(exam)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-600">Edit / Questions</button>
+                  <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+                </div>
+              </div>
+            ))}
+            {exams.length === 0 && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No course exams found. Select a course to create the first exam.</p>}
+          </div>
+          {examEditor && (
+            <div className={`mt-5 rounded-2xl border p-4 space-y-4 ${subPanelCls}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div><h3 className="text-sm font-extrabold">Edit Exam · {examEditor.title}</h3><p className={`text-[11px] ${mutedText}`}>{examEditor.questions?.length || 0} saved questions</p></div>
+                <button type="button" onClick={() => setExamEditor(null)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Close exam editor"><XCircle className="w-4 h-4" /></button>
+              </div>
+              <form onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await apiClient.updateExam(examEditor.id, examForm);
+                  await reloadExamEditor(examEditor.id);
+                  onNotify('Exam details updated successfully.');
+                } catch (error) {
+                  onNotify(error instanceof Error ? error.message : 'Unable to update exam details.');
+                }
+              }} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs font-semibold space-y-1"><span>Exam Title</span><input required minLength={3} maxLength={160} value={examForm.title} onChange={(e) => setExamForm({ ...examForm, title: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>বাংলা নাম</span><input value={examForm.titleBn} onChange={(e) => setExamForm({ ...examForm, titleBn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1 sm:col-span-2"><span>Description / Instructions</span><textarea rows={2} value={examForm.description} onChange={(e) => setExamForm({ ...examForm, description: e.target.value })} className={`w-full p-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>Duration (minutes)</span><input type="number" min="1" max="600" value={examForm.durationMinutes} onChange={(e) => setExamForm({ ...examForm, durationMinutes: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <label className="text-xs font-semibold space-y-1"><span>Pass mark (%)</span><input type="number" min="0" max="100" value={examForm.passMarkPercent} onChange={(e) => setExamForm({ ...examForm, passMarkPercent: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                <div className="sm:col-span-2 flex justify-end"><button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Save Exam Details</button></div>
+              </form>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <form onSubmit={saveExamQuestion} className="space-y-2">
+                  <h4 className="text-xs font-extrabold">{editingQuestionId ? 'Edit Question' : 'Add Question'}</h4>
+                  <textarea required minLength={3} rows={3} value={questionForm.prompt} onChange={(e) => setQuestionForm({ ...questionForm, prompt: e.target.value })} placeholder="Write the question..." className={`w-full p-3 rounded-lg border ${inputCls}`} />
+                  {questionForm.options.map((option, index) => (
+                    <input key={index} value={option} onChange={(e) => setQuestionForm({ ...questionForm, options: questionForm.options.map((value, i) => i === index ? e.target.value : value) })} placeholder={`Option ${String.fromCharCode(65 + index)}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+                  ))}
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-semibold space-y-1"><span>Correct Answer</span><select value={questionForm.correctIndex} onChange={(e) => setQuestionForm({ ...questionForm, correctIndex: Number(e.target.value) })} className={`w-full h-9 px-2 rounded-lg border ${inputCls}`}>{questionForm.options.map((option, index) => <option key={index} value={index}>Option {String.fromCharCode(65 + index)}{option.trim() ? ` · ${option.trim().slice(0, 22)}` : ''}</option>)}</select></label>
+                    <label className="text-xs font-semibold space-y-1"><span>Marks</span><input type="number" min="1" max="100" value={questionForm.marks} onChange={(e) => setQuestionForm({ ...questionForm, marks: Number(e.target.value) })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                  </div>
+                  <textarea rows={2} value={questionForm.explanation} onChange={(e) => setQuestionForm({ ...questionForm, explanation: e.target.value })} placeholder="Answer explanation (optional)" className={`w-full p-3 rounded-lg border ${inputCls}`} />
+                  <div className="flex gap-2"><button type="submit" className="flex-1 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">{editingQuestionId ? 'Update Question' : 'Add Question'}</button>{editingQuestionId && <button type="button" onClick={() => { setEditingQuestionId(null); setQuestionForm({ prompt: '', options: ['', '', '', ''], correctIndex: 0, explanation: '', marks: 1 }); }} className="px-3 rounded-lg border text-xs">Cancel</button>}</div>
+                </form>
+                <div className="space-y-2">
+                  <h4 className="text-xs font-extrabold">Question Bank ({examEditor.questions?.length || 0})</h4>
+                  {(examEditor.questions || []).map((question, index) => (
+                    <div key={question.id} className="rounded-xl border p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold">{index + 1}. {question.prompt}</p><span className="text-[10px] font-bold text-emerald-600">Correct: {String.fromCharCode(65 + question.correctIndex)} · {question.marks} mark(s)</span></div>
+                      <div className="grid grid-cols-2 gap-1">{question.options.map((option, optionIndex) => <p key={optionIndex} className={`text-[10px] rounded px-2 py-1 ${optionIndex === question.correctIndex ? 'bg-emerald-500/10 text-emerald-600 font-bold' : mutedText}`}>{String.fromCharCode(65 + optionIndex)}. {option}</p>)}</div>
+                      {question.explanation && <p className={`text-[10px] ${mutedText}`}>Explanation: {question.explanation}</p>}
+                      <div className="flex items-center justify-end gap-2">
+                        <button type="button" onClick={() => { setEditingQuestionId(question.id); setQuestionForm({ prompt: question.prompt, options: [...question.options, '', '', '', '', '', ''].slice(0, 6), correctIndex: question.correctIndex, explanation: question.explanation || '', marks: question.marks }); setPendingDeleteQuestionId(null); }} className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 text-[10px] font-bold">Edit</button>
+                        {pendingDeleteQuestionId === question.id ? <><button type="button" onClick={() => void confirmDeleteQuestion(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">Confirm Delete</button><button type="button" onClick={() => setPendingDeleteQuestionId(null)} className="px-2.5 py-1 rounded-lg border text-[10px]">Cancel</button></> : <button type="button" onClick={() => setPendingDeleteQuestionId(question.id)} className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 text-[10px] font-bold">Delete</button>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'live-classes') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <AdminLiveKitMonitor />
+        <form key={editingLiveClass?.id || 'new-live-class'} onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          const scheduledInput = String(data.get('scheduledIso') || '');
+          const scheduledIso = scheduledInput ? new Date(scheduledInput).toISOString() : '';
+          try {
+            const payload = {
+              title: String(data.get('title') || '').trim(),
+              instructorId: String(data.get('instructorId') || ''),
+              track: String(data.get('track') || '').trim(),
+              branchName: String(data.get('branchName') || '').trim(),
+              scheduledIso,
+              scheduledAtLabel: scheduledIso ? new Date(scheduledIso).toLocaleString() : '',
+              durationMinutes: Number(data.get('durationMinutes') || 60),
+              seatsTotal: liveClassMode === 'p2p' ? 6 : liveClassMode === 'livekit' ? 99 : Number(data.get('seatsTotal') || 30),
+              classMode: liveClassMode,
+              courseId: liveClassMode === 'p2p' || liveClassMode === 'livekit' ? liveCourseId : undefined,
+              batchId: liveClassMode === 'p2p' || liveClassMode === 'livekit' ? liveBatchId : undefined,
+              meetingLink: liveClassMode === 'external' ? String(data.get('meetingLink') || '').trim() : undefined,
+            };
+            if (editingLiveClass) {
+              await apiClient.updateLiveClass(editingLiveClass.id, payload);
+              onNotify('Live class updated successfully.');
+              setEditingLiveClass(null);
+            } else {
+              await apiClient.createLiveClass(payload);
+              onNotify('Live class created successfully.');
+            }
+            form.reset();
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create live class.');
+          }
+        }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div>
+            <h2 className="text-sm font-extrabold">{editingLiveClass ? 'Edit Live Class' : 'Create Live Class'}</h2>
+            <p className={`text-[11px] mt-1 ${mutedText}`}>Schedule a session and publish its meeting link for enrolled learners.</p>
+          </div>
+          <label className="block text-xs font-semibold">Class title</label>
+          <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => { setLiveInstructorId(event.target.value); setLiveCourseId(''); setLiveBatchId(''); }} className={`h-10 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Assign active teacher</option>
+              {users.filter((person) => person.role === 'teacher' && person.active).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
+            </select>
+            <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="scheduledIso" type="datetime-local" required defaultValue={editingLiveClass?.scheduledIso ? new Date(new Date(editingLiveClass.scheduledIso).getTime() - new Date(editingLiveClass.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="durationMinutes" type="number" min="15" max="240" defaultValue={editingLiveClass?.durationMinutes || 60} aria-label="Duration in minutes" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            {liveClassMode === 'external' ? (
+              <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            ) : (
+              <p className={`col-span-full rounded-lg border border-orange-500/20 bg-orange-500/5 px-3 py-2 text-[11px] ${mutedText}`}>
+                {liveClassMode === 'livekit' ? 'Large SFU room: 100 total participants, including the teacher (99 learner seats).' : 'Small P2P room: maximum 6 total participants.'}
+              </p>
+            )}
+          </div>
+          <label className="block text-xs font-semibold">Classroom type</label>
+          <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p' | 'livekit')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="p2p">AEC Small Classroom · 6 participants</option>
+            <option value="livekit">AEC Large Classroom · 100 participants (teacher included)</option>
+            <option value="external">External meeting link</option>
+          </select>
+          {liveClassMode === 'p2p' || liveClassMode === 'livekit' ? (
+            <>
+              <label className="block text-xs font-semibold">Course</label>
+              <select value={liveCourseId} onChange={(event) => { setLiveCourseId(event.target.value); setLiveBatchId(''); }} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+                <option value="">Select course</option>
+                {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+              </select>
+              <label className="block text-xs font-semibold">Active batch</label>
+              <select value={liveBatchId} onChange={(event) => setLiveBatchId(event.target.value)} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+                <option value="">Select batch</option>
+                {batches.filter((batch) => batch.courseId === liveCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+              </select>
+              {!batches.some((batch) => batch.courseId === liveCourseId && batch.active) && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
+            </>
+          ) : (
+            <>
+              <label className="block text-xs font-semibold">Meeting URL</label>
+              <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+            </>
+          )}
+          <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">{editingLiveClass ? 'Update Live Class' : 'Create Live Class'}</button>
+          {editingLiveClass && <button type="button" onClick={() => setEditingLiveClass(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold">Scheduled Live Classes ({liveClasses.filter((item) => !item.trashed).length})</h2>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Enable or disable published sessions. Refresh after changes to sync dashboard counts.</p>
+            </div>
+            <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
+          </div>
+          <div className="space-y-2">
+            {liveClasses.filter((item) => !item.trashed).map((item) => (
+              <div key={item.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">{item.title}</p>
+                  <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
+                  <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
+                </div>
+                {(item.classMode === 'p2p' || item.classMode === 'livekit') && (
+                  <button type="button" onClick={async () => {
+                    try {
+                      const started = await apiClient.startLiveClassroom(item.id, item.classMode === 'livekit' ? 'livekit' : 'p2p');
+                      setActiveLiveRoom({ ...item, active: true, classMode: started.mode });
+                      await onReload();
+                    } catch (error) {
+                      onNotify(error instanceof Error ? error.message : 'Unable to start AEC classroom.');
+                    }
+                  }} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-extrabold hover:bg-orange-500">
+                    {item.active ? (item.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (item.classMode === 'livekit' ? 'Start 100-person SFU' : 'Start AEC Classroom')}
+                  </button>
+                )}
+                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                {(
+                  <button type="button" onClick={async () => {
+                    try {
+                      if ((item.classMode === 'p2p' || item.classMode === 'livekit') && item.active) await apiClient.endLiveClassroom(item.id);
+                      else await apiClient.toggleLiveClass(item.id);
+                      onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
+                      await onReload();
+                    } catch (error) {
+                      onNotify(error instanceof Error ? error.message : 'Unable to update live class.');
+                    }
+                  }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${item.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>
+                    {item.active ? 'Published · Disable' : 'Disabled · Enable'}
+                  </button>
+                )}
+                <button type="button" onClick={async () => {
+                  try {
+                    await apiClient.deleteLiveClass(item.id);
+                    onNotify('Live class deleted.');
+                    if (editingLiveClass?.id === item.id) setEditingLiveClass(null);
+                    await onReload();
+                  } catch (error) {
+                    onNotify(error instanceof Error ? error.message : 'Cannot delete a class with bookings or classroom history. Pause it first.');
+                  }
+                }} className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">Delete</button>
+              </div>
+            ))}
+            {liveClasses.every((item) => item.trashed) && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No live classes have been scheduled yet.</p>}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'batches') {
+    const activeCourses = courses.filter((course) => !course.trashed);
+    return (
+      <div className="space-y-5">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          try {
+            await apiClient.createCourseBatch({
+              courseId: String(data.get('courseId') || ''),
+              name: String(data.get('name') || '').trim(),
+              startsAt: String(data.get('startsAt') || ''),
+              endsAt: String(data.get('endsAt') || ''),
+            });
+            form.reset();
+            onNotify('Course batch created. Assign enrolled students from the Enrollments panel.');
+            await onReload();
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create course batch.');
+          }
+        }} className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Create Course Batch</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Create separate Morning, Evening, Weekend or custom batches under a course.</p></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
+            <select name="courseId" required defaultValue="" className={`h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{activeCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+            <input name="name" required minLength={2} maxLength={120} placeholder="e.g. Morning Batch" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="startsAt" type="date" aria-label="Batch start date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input name="endsAt" type="date" aria-label="Batch end date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
+          </div>
+          <button type="submit" disabled={activeCourses.length === 0} className="h-10 px-5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold disabled:opacity-50">Create Batch</button>
+        </form>
+        <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Course Batches ({batches.length})</h2><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-sky-500">Refresh</button></div>
+          {batches.length === 0 ? <p className={`text-xs ${mutedText}`}>No batches yet. Create the first batch above.</p> : batches.map((batch) => {
+            const course = courses.find((item) => item.id === batch.courseId);
+            const enrolledCount = enrollments.filter((item) => item.batchId === batch.id && ['active','completed'].includes(item.status || 'active')).length;
+            return <div key={batch.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
+              <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
+              <button type="button" onClick={async () => { try { await apiClient.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
+            </div>;
+          })}
+        </section>
+        <p className={`text-[11px] ${mutedText}`}>To assign a student, open Enrollments → Edit, select the course and its batch, then Save Changes. Batch-only lectures are visible only to students assigned to that batch.</p>
+      </div>
+    );
+  }
+
+  if (tab === 'lessons') {
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <form onSubmit={saveAdminLesson} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <h2 className="text-sm font-extrabold">{editingLessonId ? 'Edit Lecture' : 'Add Module / Lecture'}</h2>
+          <label className="block text-xs font-semibold">Course</label>
+          <select value={lessonCourseId} onChange={(event) => { setLessonCourseId(event.target.value); resetLessonDraft(); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <label className="block text-xs font-semibold">Batch access</label>
+          <select value={lessonDraft.batchId} onChange={(event) => setLessonDraft({ ...lessonDraft, batchId: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+            <option value="">All enrolled students in this course</option>
+            {batches.filter((batch) => batch.courseId === lessonCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
+          <input required minLength={2} placeholder="Lecture title" value={lessonDraft.title} onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+          <div className="grid grid-cols-3 gap-2">
+            <input required placeholder="Module / Chapter" value={lessonDraft.moduleTitle} onChange={(event) => setLessonDraft({ ...lessonDraft, moduleTitle: event.target.value })} className={`col-span-2 h-10 px-3 rounded-lg border ${inputCls}`} />
+            <input type="number" min={1} max={1440} value={lessonDraft.durationMinutes} onChange={(event) => setLessonDraft({ ...lessonDraft, durationMinutes: Number(event.target.value) })} className={`h-10 px-2 rounded-lg border ${inputCls}`} />
+          </div>
+          <input type="url" placeholder="YouTube Unlisted / Vimeo / MP4 URL" value={lessonDraft.videoUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, videoUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
+          <textarea rows={4} placeholder="Lecture notes (Markdown)" value={lessonDraft.notesMarkdown} onChange={(event) => setLessonDraft({ ...lessonDraft, notesMarkdown: event.target.value })} className={`w-full p-3 rounded-lg border ${inputCls}`} />
+          <input type="url" placeholder="PDF / Notes attachment URL" value={lessonDraft.attachmentUrl} onChange={(event) => setLessonDraft({ ...lessonDraft, attachmentUrl: event.target.value })} className={`w-full h-10 px-3 rounded-lg border font-mono ${inputCls}`} />
+          <div className={`rounded-xl border p-3 space-y-3 ${subPanelCls}`}>
+            <div className="flex items-center justify-between"><h3 className="text-xs font-extrabold">Lesson Quiz ({lessonQuizQuestions.length})</h3><span className={`text-[10px] ${mutedText}`}>Optional · saved with this lecture</span></div>
+            {lessonQuizQuestions.map((question, index) => <div key={question.id} className="rounded-lg border border-slate-500/20 p-2 space-y-1"><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold">{index + 1}. {question.question}</p><button type="button" onClick={() => setLessonQuizQuestions((items) => items.filter((item) => item.id !== question.id))} className="text-rose-400 text-[10px]">Remove</button></div><p className={`text-[10px] ${mutedText}`}>{question.options.map((option, optionIndex) => `${optionIndex === question.correctIndex ? '✓ ' : ''}${option}`).join(' · ')}</p></div>)}
+            <input value={lessonQuizDraft.question} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, question: event.target.value })} placeholder="Quiz question" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{lessonQuizDraft.options.map((option, index) => <input key={index} value={option} onChange={(event) => setLessonQuizDraft((draft) => ({ ...draft, options: draft.options.map((value, optionIndex) => optionIndex === index ? event.target.value : value) }))} placeholder={`Option ${index + 1}`} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />)}</div>
+            <div className="grid grid-cols-2 gap-2"><label className={`text-[10px] ${mutedText}`}>Correct answer<select value={lessonQuizDraft.correctIndex} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, correctIndex: Number(event.target.value) })} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}>{lessonQuizDraft.options.map((option, index) => <option key={index} value={index}>Option {index + 1}</option>)}</select></label><input value={lessonQuizDraft.explanation} onChange={(event) => setLessonQuizDraft({ ...lessonQuizDraft, explanation: event.target.value })} placeholder="Explanation (optional)" className={`self-end w-full h-9 px-3 rounded-lg border ${inputCls}`} /></div>
+            <button type="button" disabled={!lessonQuizDraft.question.trim() || lessonQuizDraft.options.filter((option) => option.trim()).length < 2} onClick={() => { const options = lessonQuizDraft.options.map((option) => option.trim()).filter(Boolean); setLessonQuizQuestions((items) => [...items, { id: `lesson-quiz-${Date.now()}-${items.length}`, question: lessonQuizDraft.question.trim(), options, correctIndex: Math.min(lessonQuizDraft.correctIndex, options.length - 1), explanation: lessonQuizDraft.explanation.trim() }]); setLessonQuizDraft({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }); }} className="px-3 py-2 rounded-lg bg-sky-500/15 text-sky-300 text-[11px] font-bold disabled:opacity-40">Add quiz question</button>
+          </div>
+          <ImagePickerField label="Lecture Thumbnail" value={lessonDraft.thumbnailUrl} onChange={(url) => setLessonDraft({ ...lessonDraft, thumbnailUrl: url })} isDark={isDark} folder="lectures" />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.isFreePreview} onChange={(event) => setLessonDraft({ ...lessonDraft, isFreePreview: event.target.checked })} /> Free Preview</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={lessonDraft.published} onChange={(event) => setLessonDraft({ ...lessonDraft, published: event.target.checked })} /> Publish to students (unchecked = Draft)</label>
+          <div className="flex gap-2">
+            <button type="submit" disabled={!lessonCourseId} className="flex-1 py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold">{editingLessonId ? 'Update Lecture' : 'Add Lecture'}</button>
+            {editingLessonId && <button type="button" onClick={resetLessonDraft} className="px-4 rounded-xl border">Cancel</button>}
+          </div>
+        </form>
+        <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">Course Curriculum ({courseLessons.length})</h2><button type="button" onClick={() => void refreshCourseLessons()} className="text-xs font-bold text-sky-400">Refresh</button></div>
+          {courseLessons.length === 0 ? <p className={`text-xs ${mutedText}`}>No lectures yet. Create a module and add its first lecture.</p> : courseLessons.map((lesson, index) => {
+            const moduleTitle = lesson.moduleTitle || 'Module 1';
+            const showModule = index === 0 || moduleTitle !== (courseLessons[index - 1].moduleTitle || 'Module 1');
+            return <div key={lesson.id}>
+              {showModule && <div className="mt-3 mb-2 flex items-center justify-between rounded-lg bg-sky-500/10 px-3 py-2"><div><p className="text-xs font-extrabold">{moduleTitle}</p><p className={`text-[10px] ${mutedText}`}>{courseLessons.filter((item) => (item.moduleTitle || 'Module 1') === moduleTitle).length} lecture(s)</p></div><div className="flex items-center gap-3"><button type="button" onClick={() => void renameAdminModule(moduleTitle)} className="text-[10px] font-bold text-sky-400">Rename</button><button type="button" onClick={() => void moveAdminModuleLessons(moduleTitle)} className="text-[10px] font-bold text-amber-400">Move / remove group</button></div></div>}
+              <div draggable onDragStart={() => setDraggedLessonId(lesson.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => void dropAdminLesson(lesson.id)} onDragEnd={() => setDraggedLessonId(null)} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls} ${draggedLessonId === lesson.id ? 'opacity-40' : ''}`}>
+                <div className="min-w-0"><p className="text-xs font-bold">☷ {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.quizQuestions?.length || 0} quiz question(s) · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
+                <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); setLessonQuizQuestions(lesson.quizQuestions || []); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
+              </div>
+            </div>;
+          })}
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'analytics') {
+    const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
+    const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
+    const activeBranchCount = branchManagers.filter((item) => item.active).length;
+    const activeLiveClassCount = liveClasses.filter((item) => item.active).length;
+    const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
+    const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
+    const recentEnrollments = [...enrollments].slice(0, 6);
+    const statCards = [
+      { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount}টি খসড়া` : `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analyticsSummary?.activeEnrollments ?? analytics.activeEnrollments, hint: lang === 'bn' ? `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments}টি সম্পন্ন` : `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount, hint: formatLocalizedBdt(analyticsSummary?.pendingRevenueBdt ?? paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
+      { label: lang === 'bn' ? 'আজকের উপস্থিতি' : "Today's Attendance", value: todayAttendanceCount ? `${presentToday}/${todayAttendanceCount}` : '—', hint: todayAttendanceCount ? (lang === 'bn' ? 'উপস্থিত / দেরিতে আসা শিক্ষার্থী' : 'Present / late out of records') : (lang === 'bn' ? 'আজ উপস্থিতির তথ্য নেই' : 'No attendance recorded today'), tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+    ];
+    return (
+      <div className="space-y-6" data-testid="admin-analytics-dashboard">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-blue-200/30 bg-gradient-to-r from-[#071B58] via-[#103E9E] to-[#087ED5] p-6 sm:p-8 shadow-2xl shadow-blue-950/25">
+          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-300/20 blur-3xl" />
+          <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className="relative z-10 max-w-2xl">
+              <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/30 bg-cyan-200/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-100">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
+                Alom's English Center · LMS
+              </p>
+              <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
+                {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
+                <span className="mt-1 block text-[#FFE16B]">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
+              </h2>
+              <p className="mt-3 max-w-xl text-xs leading-6 text-blue-50/90 sm:text-sm">
+                {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => onSelectTab('courses')} className="rounded-xl bg-gradient-to-r from-[#FFD83D] to-[#FF9E00] px-4 py-2.5 text-xs font-extrabold text-[#14234B] shadow-lg shadow-blue-950/30">
+                  {lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}
+                </button>
+                <button type="button" onClick={() => onSelectTab('users')} className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20">
+                  {lang === 'bn' ? 'ব্যবহারকারী পরিচালনা' : 'Manage Users'}
+                </button>
+                <button type="button" onClick={() => onSelectTab('payments')} className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">
+                  {lang === 'bn' ? 'পেমেন্ট যাচাই করুন' : 'Review Payments'}
+                </button>
+              </div>
+            </div>
+            <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
+              <div className="absolute inset-x-8 bottom-0 h-8 rounded-full bg-black/40 blur-xl" />
+              <img
+                src={adminHeroArtwork}
+                alt={lang === 'bn' ? 'Alom’s English Center শিক্ষার পরিবেশ' : "Alom's English Center learning environment"}
+                className="relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-cyan-200/20 sm:max-h-64 lg:max-h-60"
+                loading="eager"
+              />
+              <p className="absolute -bottom-3 right-3 rounded-xl border border-cyan-100/30 bg-[#071B58]/90 px-4 py-2 text-xs font-bold italic text-cyan-100 shadow-xl">
+                {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><BarChart3 className="h-5 w-5" /></span>
+            <div><h2 className="text-lg font-extrabold">{lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</h2><p className="text-[11px] text-slate-500">{lang === 'bn' ? 'আপনার LMS-এর সার্বিক চিত্র' : 'Overview of your LMS system'}</p></div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">{new Date().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+        </div>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
+          {statCards.map((card, index) => {
+            const cardTones = [
+              'from-[#1677FF] via-[#0866E8] to-[#0645A8]',
+              'from-[#22B573] via-[#159B61] to-[#087447]',
+              'from-[#8B45E9] via-[#7135D2] to-[#4D1E9B]',
+              'from-[#FF9A1F] via-[#F47B16] to-[#C94E08]',
+            ];
+            const featured = index < 4;
+            return (
+              <div
+                key={card.label}
+                className={`relative isolate overflow-hidden rounded-2xl border border-white/10 p-5 shadow-lg ${featured ? `bg-gradient-to-br ${cardTones[index]} text-white` : panelCls}`}
+              >
+                {featured && <div className="pointer-events-none absolute -bottom-10 -right-8 h-28 w-28 rounded-full border-[18px] border-white/10" />}
+                <div className="relative flex items-center justify-between gap-3">
+                  <p className={`text-xs font-semibold ${featured ? 'text-white/85' : mutedText}`}>{card.label}</p>
+                  <span className={featured ? 'text-white' : card.tone}>{card.icon}</span>
+                </div>
+                <p className={`relative mt-4 text-2xl font-black tabular-nums sm:text-3xl ${featured ? 'text-white' : card.tone}`}>{card.value}</p>
+                <p className={`relative mt-1 text-[11px] ${featured ? 'text-white/75' : mutedText}`}>{card.hint}</p>
+                {featured && <div className="relative mt-4 flex h-5 items-end gap-1 opacity-35" aria-hidden="true">{[8, 13, 10, 17, 12, 20, 15, 18, 11, 22, 16, 24].map((height, barIndex) => <span key={barIndex} className="w-1.5 rounded-t-full bg-white" style={{ height: `${height}px` }} />)}</div>}
+              </div>
+            );
+          })}
+        </section>
+
+        <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className={`xl:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
+              </div>
+              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
+            </div>
+            {recentEnrollments.length === 0 ? (
+              <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
+            ) : (
+              <div className="space-y-2">
+                {recentEnrollments.map((item) => {
+                  const course = courses.find((entry) => entry.id === item.courseId);
+                  const learner = users.find((entry) => entry.id === item.userId);
+                  return (
+                    <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 ${subPanelCls}`}>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{learner?.displayName || learner?.email || 'Student account'}</p>
+                        <p className={`mt-1 text-[11px] truncate ${mutedText}`}>{course?.title || item.courseId}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-bold font-mono">{formatLocalizedBdt(item.amountPaidBdt || 0, lang)}</p>
+                        <p className={`mt-1 text-[10px] capitalize ${item.status === 'active' ? 'text-emerald-400' : mutedText}`}>{item.status}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'প্রয়োজনীয় অ্যাডমিন কাজ এক ক্লিকে' : 'Common admin tasks in one click'}</p>
+              </div>
+              <Activity className="h-5 w-5 text-orange-500" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {[
+                { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', icon: <BookOpen className="h-5 w-5" />, tone: 'bg-blue-50 text-blue-700 border-blue-100' },
+                { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী / শিক্ষক' : 'Add Student / Teacher', icon: <Users className="h-5 w-5" />, tone: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+                { id: 'payments' as AdminTab, label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review Payments', icon: <CreditCard className="h-5 w-5" />, tone: 'bg-rose-50 text-rose-700 border-rose-100' },
+                { id: 'cms' as AdminTab, label: lang === 'bn' ? 'ওয়েবসাইট সম্পাদনা' : 'Website Builder', icon: <Globe className="h-5 w-5" />, tone: 'bg-violet-50 text-violet-700 border-violet-100' },
+                { id: 'updates' as AdminTab, label: lang === 'bn' ? 'ব্যাকআপ ও আপডেট' : 'Backup & Updates', icon: <UploadCloud className="h-5 w-5" />, tone: 'bg-orange-50 text-orange-700 border-orange-100' },
+                { id: 'certificates' as AdminTab, label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="h-5 w-5" />, tone: 'bg-teal-50 text-teal-700 border-teal-100' },
+              ].map((action) => (
+                <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`min-h-20 rounded-xl border p-3 flex flex-col items-center justify-center gap-2 text-center text-[11px] font-bold hover:-translate-y-0.5 hover:shadow-md ${action.tone}`}>
+                  {action.icon}
+                  <span>{action.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className={`grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center`}>
+              <div><p className="text-lg font-black text-blue-600">{activeLiveClassCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes'}</p></div>
+              <div><p className="text-lg font-black text-emerald-600">{todayAttendanceCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
+              <div><p className="text-lg font-black text-orange-600">{analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী আয়' : 'Revenue by Category'}</h3>
+            {(analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).length === 0 ? (
+              <p className={`text-xs ${mutedText}`}>এখনো কোনো ভর্তি আয় রেকর্ড হয়নি।</p>
+            ) : (analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).map((item) => (
+              <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between gap-3 ${subPanelCls}`}>
+                <span className="font-bold">{item.category} ({item.count})</span>
+                <span className="font-mono text-emerald-400 font-bold">{formatLocalizedBdt(item.revenueBdt, lang)}</span>
+              </div>
+            ))}
+          </div>
+          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
+            <h3 className="text-sm font-extrabold inline-flex items-center gap-2"><Activity className="w-4 h-4 text-sky-400" />সাম্প্রতিক অ্যাডমিন কার্যক্রম</h3>
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {logs.slice(0, 8).map((log) => (
+                <div key={log.id} className={`rounded-xl border p-3 text-[11px] ${subPanelCls}`}>
+                  <div className="flex justify-between gap-2"><span className="font-bold text-amber-300">{log.actionType}</span><span className={`font-mono ${mutedText}`}>{log.actorEmail}</span></div>
+                  <p className="mt-1">{log.summary}</p>
+                </div>
+              ))}
+              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>সাম্প্রতিক কোনো প্রশাসনিক কার্যক্রম রেকর্ড হয়নি।</p>}
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (tab === 'courses' || tab === 'store') {
+    const visibleCourses = courses.filter(
+      (c) => (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)) && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
+    );
+    return (
+      <div className="space-y-6">
+        <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
+          <h3 className="text-base font-extrabold inline-flex items-center gap-2">
+            <Plus className="w-4 h-4 text-emerald-400" />
+            <span>{courseForm.id ? `Edit ${tab === 'store' ? 'Book' : 'Course'} (${courseForm.id})` : tab === 'store' ? 'Add a Book / PDF' : 'Create New Course'}</span>
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Book Title (EN) *' : 'Course Title (EN) *'}</label>
+              <input
+                required
+                value={courseForm.title}
+                onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Book Title (BN)' : 'Course Title (BN)'}</label>
+              <input
+                value={courseForm.titleBn}
+                onChange={(e) => setCourseForm({ ...courseForm, titleBn: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Category *</label>
+              <select
+                value={courseForm.category}
+                onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              >
+                {[...new Set([
+                  ...COURSE_CATEGORIES,
+                  ...categories.filter((category) => category.active !== false).map((category) => category.slug),
+                  'Admission',
+                  'Job Preparation',
+                  ...STORE_PRODUCT_CATEGORIES,
+                ])].map((categoryValue) => {
+                  const category = categories.find((item) => item.slug === categoryValue);
+                  return (
+                    <option key={categoryValue} value={categoryValue}>
+                      {category ? (lang === 'bn' ? category.nameBn : category.nameEn) : categoryValue}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Level</label>
+              <select
+                value={courseForm.level}
+                onChange={(e) => setCourseForm({ ...courseForm, level: e.target.value as CourseLevel })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              >
+                {COURSE_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Short Description *' : 'Subtitle / Summary *'}</label>
+              <input
+                required
+                value={courseForm.subtitle}
+                onChange={(e) => setCourseForm({ ...courseForm, subtitle: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Price (BDT) *</label>
+              <input
+                type="number"
+                min={0}
+                value={courseForm.priceBdt}
+                onChange={(e) => setCourseForm({ ...courseForm, priceBdt: Number(e.target.value) })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">{tab === 'store' ? 'Author / Publisher *' : 'Instructor Name *'}</label>
+              <input
+                required
+                value={courseForm.instructorName}
+                onChange={(e) => setCourseForm({ ...courseForm, instructorName: e.target.value })}
+                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Original Price (BDT)</label>
+              <input
+                type="number"
+                min={0}
+                value={courseForm.originalPriceBdt}
+                onChange={(e) => setCourseForm({ ...courseForm, originalPriceBdt: Number(e.target.value) })}
+                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+              />
+            </div>
+            {tab === 'store' && (
+              <>
+                <div>
+                  <label className="block font-semibold mb-1">Opening Stock Quantity</label>
+                  {courseForm.id ? (
+                    <p className={`rounded-lg border px-3 py-2 text-xs ${subPanelCls}`}>Stock is managed with the Stock In / Stock Out controls below. Current quantity: {courses.find((item) => item.id === courseForm.id)?.stockQuantity ?? 'Not initialized'}.</p>
+                  ) : (
+                    <input type="number" min={0} step={1} value={courseForm.stockQuantity} onChange={(e) => setCourseForm({ ...courseForm, stockQuantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                  )}
+                  <p className={`mt-1 text-[10px] ${mutedText}`}>Enter the actual physical quantity when creating a new product. Existing stock is never overwritten by product edits.</p>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Low Stock Alert At</label>
+                  <input type="number" min={0} step={1} value={courseForm.lowStockThreshold} onChange={(e) => setCourseForm({ ...courseForm, lowStockThreshold: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
+                </div>
+              </>
+            )}
+          </div>
+
+          {tab !== 'store' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <label className="block font-semibold">Full Course Description
+              <textarea rows={5} value={courseForm.description} onChange={(event) => setCourseForm({ ...courseForm, description: event.target.value })} placeholder="Describe the course, teaching approach and included resources..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+            </label>
+            <div className="space-y-3">
+              <label className="block font-semibold">Learning Outcomes (one per line)
+                <textarea rows={3} value={courseForm.learningOutcomes.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, learningOutcomes: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="What students will be able to do..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+              <label className="block font-semibold">Requirements (one per line)
+                <textarea rows={3} value={courseForm.requirements.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, requirements: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="What students need before starting..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+              <label className="block font-semibold">Target Audience (one per line)
+                <textarea rows={3} value={courseForm.targetAudience.join('\n')} onChange={(event) => setCourseForm({ ...courseForm, targetAudience: event.target.value.split('\n').map((item) => item.trim()).filter(Boolean) })} placeholder="Who should take this course..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+              </label>
+            </div>
+            <label className="block font-semibold">SEO Title
+              <input maxLength={255} value={courseForm.seoTitle} onChange={(event) => setCourseForm({ ...courseForm, seoTitle: event.target.value })} placeholder="Search result title (defaults to course title)" className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+            </label>
+            <label className="block font-semibold">SEO Description (max 320 characters)
+              <textarea maxLength={320} rows={3} value={courseForm.seoDescription} onChange={(event) => setCourseForm({ ...courseForm, seoDescription: event.target.value })} placeholder="Search and social description..." className={`mt-1 w-full p-3 rounded-lg border ${inputCls}`} />
+            </label>
+          </div>}
+          <ImagePickerField
+            label={tab === 'store' ? 'Book Cover Image' : 'Course Thumbnail'}
+            value={courseForm.thumbnailUrl}
+            onChange={(url) => setCourseForm({ ...courseForm, thumbnailUrl: url })}
+            isDark={isDark}
+            folder={tab === 'store' ? 'book-store' : 'courses'}
+          />
+
+          <div className="flex items-center justify-between">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={courseForm.published}
+                onChange={(e) => setCourseForm({ ...courseForm, published: e.target.checked })}
+                className="accent-emerald-500"
+              />
+              <span>Published immediately on storefront</span>
+            </label>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-[#1CAB55] hover:bg-emerald-600 text-white font-extrabold cursor-pointer"
+            >
+              {tab === 'store' ? 'Save Book' : 'Save Course'}
+            </button>
+          </div>
+        </form>
+
+        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">{tab === 'store' ? 'Book Store Catalogue' : 'All Courses'} ({visibleCourses.length})</h3>
+          <div className="space-y-2.5">
+            {visibleCourses.map((c) => (
+              <div
+                key={c.id}
+                className={`rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold truncate">{c.title}</span>
+                    {c.trashed ? (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
+                        Trashed
+                      </span>
+                    ) : c.published ? (
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                        Published
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                        Draft
+                      </span>
+                    )}
+                  </div>
+                  <p className={`text-[11px] font-mono ${mutedText}`}>
+                    {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
+                  </p>
+                  {tab === 'store' && <p className={`mt-1 text-[11px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
+                </div>
+                <div className="flex items-center gap-2">
+                  {tab === 'store' && (
+                    <>
+                      <button type="button" onClick={async () => { try { const result = await apiClient.getStoreInventoryHistory(c.id); const summary = result.movements.length ? result.movements.map((m) => `${new Date(m.createdAt).toLocaleString()} · ${m.action} ${m.quantity} · ${m.before} → ${m.after} · ${m.actorEmail}${m.note ? ` · ${m.note}` : ''}`).join('\\n') : 'No stock movements recorded yet.'; window.alert(`Inventory history — ${c.title}\\nCurrent stock: ${result.stockQuantity ?? 'Not initialized'}\\n\\n${summary}`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to load inventory history.'); } }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer">History</button>
+                      {c.stockQuantity === null || c.stockQuantity === undefined ? <button type="button" onClick={async () => { const raw = window.prompt('Enter verified opening stock quantity (0 or more).'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 0) { onNotify('Enter a whole number zero or greater.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'set', quantity, note: 'Verified opening stock count' }); onNotify('Opening stock set.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to set opening stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer">Set Opening Stock</button> : null}
+                      <button type="button" disabled={c.stockQuantity === null || c.stockQuantity === undefined} onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
+                      <button type="button" disabled={!Number.isFinite(c.stockQuantity) || c.stockQuantity === null || c.stockQuantity === undefined || c.stockQuantity < 1} onClick={async () => { const raw = window.prompt(`How many units should be removed? Available: ${c.stockQuantity ?? 0}`); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (c.stockQuantity ?? 0)) { onNotify('Enter a valid quantity within available stock.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_out', quantity, note: 'Admin stock adjustment' }); onNotify('Stock Out recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to remove stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer disabled:opacity-40">Stock Out</button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCourseForm({
+                        id: c.id,
+                        title: c.title,
+                        titleBn: c.titleBn || '',
+                        subtitle: c.subtitle,
+                        description: c.description || '',
+                        learningOutcomes: c.learningOutcomes || [],
+                        requirements: c.requirements || [],
+                        targetAudience: c.targetAudience || [],
+                        seoTitle: c.seoTitle || '',
+                        seoDescription: c.seoDescription || '',
+                        category: c.category,
+                        level: c.level,
+                        instructorName: c.instructorName,
+                        priceBdt: c.priceBdt,
+                        originalPriceBdt: c.originalPriceBdt || c.priceBdt,
+                        stockQuantity: c.stockQuantity ?? 0,
+                        lowStockThreshold: c.lowStockThreshold ?? 5,
+                        durationLabel: c.durationLabel || '12 Weeks',
+                        thumbnailUrl: c.thumbnailUrl || '',
+                        published: c.published,
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!c.published || Boolean(c.trashed)}
+                    onClick={() => window.open(`/course/${encodeURIComponent(c.id)}`, '_blank', 'noopener,noreferrer')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={c.published ? 'Open the student-facing course page' : 'Publish this course to preview its public page'}
+                  >
+                    Student Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const action = c.trashed ? 'permanently delete' : 'move to trash';
+                      if (!window.confirm(`Are you sure you want to ${action} the course "${c.title}"?${c.trashed ? ' This cannot be undone.' : ''}`)) return;
+                      try {
+                        await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
+                        onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to update course.');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold cursor-pointer"
+                  >
+                    {c.trashed ? 'Delete Permanently' : 'Trash'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'finance') {
+    const verified = payments.filter((payment) => payment.status === 'verified');
+    const pending = payments.filter((payment) => payment.status === 'pending');
+    const rejected = payments.filter((payment) => payment.status === 'rejected');
+    const verifiedTotal = verified.reduce((sum, payment) => sum + payment.amountBdt, 0);
+    const pendingTotal = pending.reduce((sum, payment) => sum + payment.amountBdt, 0);
+    const exportCsv = () => {
+      const columns = ['Transaction ID', 'Student', 'Email', 'Course', 'Gateway', 'Amount BDT', 'Status', 'Created At', 'Verified At'];
+      const rows = payments.map((payment) => [payment.txId, payment.studentName, payment.studentEmail, payment.courseTitle, payment.gateway, String(payment.amountBdt), payment.status, payment.createdAt, payment.verifiedAt]);
+      const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+      const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `aec-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+    const cards = [
+      { label: 'Verified Collections', value: formatLocalizedBdt(verifiedTotal, lang), count: `${verified.length} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
+      { label: 'Pending Collections', value: formatLocalizedBdt(pendingTotal, lang), count: `${pending.length} awaiting review`, tone: 'text-amber-600 bg-amber-50' },
+      { label: 'Rejected Payments', value: String(rejected.length), count: formatLocalizedBdt(rejected.reduce((sum, payment) => sum + payment.amountBdt, 0), lang), tone: 'text-rose-600 bg-rose-50' },
+      { label: 'Active Enrollments', value: String(enrollments.filter((item) => item.status === 'active' || item.status === 'completed').length), count: `${enrollments.length} total records`, tone: 'text-blue-600 bg-blue-50' },
+    ];
+    return (
+      <section className={`space-y-5 ${panelCls}`} data-testid="admin-finance-reports">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-lg font-extrabold">Finance Reports</h3><p className={`mt-1 text-xs ${mutedText}`}>Payment and enrollment totals calculated from recorded LMS transactions.</p></div>
+          <button type="button" onClick={exportCsv} disabled={payments.length === 0} className="rounded-xl bg-[#1CAB55] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">Export CSV</button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((card) => <article key={card.label} className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`}><p className="text-xs font-semibold text-slate-500">{card.label}</p><p className="mt-2 text-xl font-extrabold text-slate-900">{card.value}</p><p className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${card.tone}`}>{card.count}</p></article>)}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="border-b border-slate-100 px-4 py-3"><h4 className="text-sm font-extrabold text-slate-800">Recent Financial Transactions</h4></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Transaction','Student','Course','Gateway','Amount','Status','Date'].map((heading) => <th key={heading} className="px-4 py-3 font-bold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{[...payments].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12).map((payment) => <tr key={payment.id}><td className="px-4 py-3 font-mono text-slate-600">{payment.txId}</td><td className="px-4 py-3"><p className="font-bold text-slate-800">{payment.studentName}</p><p className="text-[10px] text-slate-500">{payment.studentEmail}</p></td><td className="px-4 py-3 text-slate-600">{payment.courseTitle}</td><td className="px-4 py-3 capitalize text-slate-600">{payment.gateway}</td><td className="px-4 py-3 font-bold text-slate-800">{formatLocalizedBdt(payment.amountBdt, lang)}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${payment.status === 'verified' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{payment.status}</span></td><td className="px-4 py-3 text-slate-500">{new Date(payment.createdAt).toLocaleDateString()}</td></tr>)}{payments.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">No payment transactions recorded yet.</td></tr>}</tbody></table></div>
+        </div>
+      </section>
+    );
+  }
+
+  if (tab === 'payments') {
+    const visible = payments.filter((p) => {
+      if (payFilter !== 'all' && p.status !== payFilter) return false;
+      if (!q) return true;
+      return (
+        p.txId.toLowerCase().includes(q) ||
+        p.studentName.toLowerCase().includes(q) ||
+        p.studentEmail.toLowerCase().includes(q)
+      );
+    });
+    return (
+      <div className="space-y-5">
+        <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="payment-gateway-settings">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="text-base font-extrabold">Payment Gateway Settings</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the payment methods and public payment instructions from one place.</p></div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => onPaymentGatewaysChange([...paymentGateways, { id: `gw-${Date.now()}`, label: 'New Gateway', enabled: true, accountInfo: '', instructionsEn: '', instructionsBn: '' }])} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Add Gateway</button>
+              <button type="button" onClick={() => void onSavePaymentSettings()} className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-bold text-white">Save Payment Settings</button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {paymentGateways.map((gateway) => (
+              <article key={gateway.id} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={gateway.enabled} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, enabled: event.target.checked } : item))} className="accent-emerald-500" />Enabled</label>
+                  <button type="button" onClick={() => onPaymentGatewaysChange(paymentGateways.filter((item) => item.id !== gateway.id))} className="text-xs font-bold text-rose-400 hover:underline">Remove</button>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  <input aria-label="Gateway key" value={gateway.id} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, id: event.target.value } : item))} placeholder="Gateway key (bkash / nagad / rocket)" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <input aria-label="Gateway name" value={gateway.label} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, label: event.target.value } : item))} placeholder="Gateway display name" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <input aria-label="Merchant account or payment number" value={gateway.accountInfo} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, accountInfo: event.target.value } : item))} placeholder="Merchant account / payment number" className={`h-9 rounded-lg border px-3 text-xs ${inputCls}`} />
+                  <textarea aria-label="Payment instructions in Bangla" rows={2} value={gateway.instructionsBn} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, instructionsBn: event.target.value } : item))} placeholder="বাংলায় পেমেন্ট নির্দেশনা" className={`rounded-lg border px-3 py-2 text-xs ${inputCls}`} />
+                  <textarea aria-label="Payment instructions in English" rows={2} value={gateway.instructionsEn} onChange={(event) => onPaymentGatewaysChange(paymentGateways.map((item) => item.id === gateway.id ? { ...item, instructionsEn: event.target.value } : item))} placeholder="Payment instructions in English" className={`rounded-lg border px-3 py-2 text-xs ${inputCls}`} />
+                </div>
+              </article>
+            ))}
+            {paymentGateways.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-xs ${mutedText}`}>No payment methods configured. Add bKash, Nagad, Rocket or another payment method.</p>}
+          </div>
+          <p className={`text-[11px] ${mutedText}`}>API secrets and live merchant credentials must be stored server-side, never in public website settings.</p>
+        </section>
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-extrabold">Payment Verification Ledger ({visible.length})</h3>
+          <div className="flex gap-1.5">
+            {(['all', 'pending', 'verified', 'rejected'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setPayFilter(f)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
+                  payFilter === f ? 'bg-[#1CAB55] text-white' : subPanelCls
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2.5">
+          {visible.map((p) => (
+            <div
+              key={p.id}
+              className={`rounded-xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
+            >
+              <div>
+                <p className="font-bold">
+                  {p.studentName} ({p.studentEmail}) · {p.courseTitle}
+                </p>
+                <p className={`text-[11px] font-mono mt-0.5 ${mutedText}`}>
+                  TrxID: {p.txId} · Gateway: {p.gateway.toUpperCase()} · Amount: {formatLocalizedBdt(p.amountBdt, lang)}
+                  {p.couponCode ? ` · Coupon: ${p.couponCode}` : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                    p.status === 'verified'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : p.status === 'rejected'
+                        ? 'bg-rose-500/20 text-rose-300'
+                        : 'bg-amber-500/20 text-amber-300'
+                  }`}
+                >
+                  {p.status}
+                </span>
+                {p.status !== 'verified' && (
+                  <button
+                    type="button"
+                    data-testid={`verify-payment-${p.id}`}
+                    onClick={async () => {
+                      try {
+                        await apiClient.verifyPayment(p.id, 'verified');
+                        onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to verify payment.');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Verify</span>
+                  </button>
+                )}
+                {p.status !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
+                      try {
+                        await apiClient.verifyPayment(p.id, 'rejected');
+                        onNotify(`Payment ${p.txId} marked rejected.`);
+                        await onReload();
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to reject payment.');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Reject</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'enrollments') {
+    return (
+      <div className="space-y-6 text-xs">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          try {
+            await apiClient.createAdmissionApplication(admissionDraft);
+            setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' });
+            onNotify('Admission application saved as Pending review.');
+            await onReload();
+          } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to save admission application.'); }
+        }} className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">New Admission Application</h3>
+          <p className={mutedText}>Record an application here. Approval links it to an existing Student account and the selected course enrollment.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {([
+              ['applicantName','Student full name'],['phone','Student phone'],['email','Student account email'],
+              ['schoolName','School / Institution'],['className','Class / Grade'],['rollNumber','Roll number'],
+              ['photoUrl','Student photo URL'],['guardianName','Guardian name'],['guardianPhone','Guardian phone'],
+              ['guardianRelation','Guardian relation'],['quota','Quota / Scholarship'],['address','Full address'],
+            ] as Array<[keyof typeof admissionDraft,string]>).map(([key,label]) => (
+              <input key={key} required={key === 'applicantName' || key === 'phone'} type={key === 'email' ? 'email' : 'text'}
+                value={admissionDraft[key]} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, [key]: event.target.value }))}
+                placeholder={label} aria-label={label} className={`h-9 px-3 rounded-lg border ${inputCls}`} />
+            ))}
+            <select value={admissionDraft.courseId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, courseId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Select course for admission</option>
+              {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            </select>
+            <select value={admissionDraft.branchId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, branchId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">Online / No branch</option>
+              {campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}
+            </select>
+          </div>
+          <button type="submit" className="h-9 px-4 rounded-lg bg-orange-500 text-white font-bold">Save Application</button>
+        </form>
+        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Admission Applications ({admissionApplications.length})</h3>
+          {admissionApplications.length === 0 && <p className={mutedText}>No admission applications recorded yet.</p>}
+          {admissionApplications.map((application) => (
+            <div key={application.id} className={`rounded-xl border p-3 flex flex-wrap items-start justify-between gap-3 ${subPanelCls}`}>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-bold">{application.applicantName} · {application.phone}</p>
+                <p className={mutedText}>{application.email || 'No email'} · {application.schoolName || 'School not provided'} · Class {application.className || '—'} · Roll {application.rollNumber || '—'}</p>
+                <p className={mutedText}>Guardian: {application.guardianName || '—'} ({application.guardianPhone || '—'}) · Quota: {application.quota || '—'}</p>
+                <p className={mutedText}>Course: {courses.find((course) => course.id === application.courseId)?.title || 'Not selected'} · Status: <strong>{application.status}</strong></p>
+                {isSafeAdmissionPhotoUrl(application.photoUrl) && <a href={application.photoUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-sky-400 underline">View student photo</a>}
+                {application.reviewNote && <p className={mutedText}>Review note: {application.reviewNote}</p>}
+              </div>
+              {application.status === 'pending' && <div className="flex gap-2">
+                <button type="button" onClick={async () => {
+                  const userId = window.prompt('Enter existing Student UID or email to link this application. Leave blank to use the applicant email.', application.email || '');
+                  if (userId === null) return;
+                  const reviewNote = window.prompt('Optional approval note:', '') || '';
+                  try {
+                    await apiClient.reviewAdmissionApplication(application.id, { status: 'approved', userId: userId.trim() || application.email || '', reviewNote });
+                    onNotify('Application approved and linked to the existing course enrollment.');
+                    await onReload();
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to approve application.'); }
+                }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
+                <button type="button" onClick={async () => {
+                  if (!window.confirm('Reject this admission application?')) return;
+                  const reviewNote = window.prompt('Reason for rejection:', '') || '';
+                  try {
+                    await apiClient.reviewAdmissionApplication(application.id, { status: 'rejected', reviewNote });
+                    onNotify('Admission application rejected.');
+                    await onReload();
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject application.'); }
+                }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
+              </div>}
+            </div>
+          ))}
+        </div>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await apiClient.grantEnrollment(grantUser, grantCourseId);
+              onNotify(`Granted enrollment access to ${grantUser}.`);
+              setGrantUser('');
+              await onReload();
+            } catch (err) {
+              onNotify(err instanceof Error ? err.message : 'Unable to grant enrollment.');
+            }
+          }}
+          className={`rounded-2xl p-6 space-y-3 ${panelCls}`}
+        >
+          <h3 className="text-sm font-extrabold">Grant Direct Course Access</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              required
+              value={grantUser}
+              onChange={(e) => setGrantUser(e.target.value)}
+              placeholder="Student email or UID"
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <select
+              value={grantCourseId}
+              onChange={(e) => setGrantCourseId(e.target.value)}
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            >
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
+            >
+              Grant Access
+            </button>
+          </div>
+        </form>
+
+        <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Student Enrollments ({enrollments.length})</h3>
+          {enrollments.map((enr) => {
+            const stu = users.find((u) => u.uid === enr.userId);
+            const crs = courses.find((c) => c.id === enr.courseId);
+            return (
+              <div
+                key={enr.id}
+                className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 ${subPanelCls}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">
+                    {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
+                  </p>
+                  <p className={`text-[11px] font-mono ${mutedText}`}>
+                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
+                  </p>
+                  {editingEnrollmentId === enr.id && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {users.filter((item) => item.role === 'student').map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.batchId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, batchId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        <option value="">No batch assigned</option>
+                        {batches.filter((batch) => batch.courseId === enrollmentEditForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                      </select>
+                      <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                        <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
+                      </select>
+                      <div className="flex gap-2 sm:col-span-3">
+                        <button type="button" onClick={async () => {
+                          try {
+                            await apiClient.updateEnrollment(enr.id, enrollmentEditForm);
+                            setEditingEnrollmentId(null);
+                            onNotify('Enrollment details updated.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
+                          }
+                        }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Save Changes</button>
+                        <button type="button" onClick={() => setEditingEnrollmentId(null)} className="px-3 py-1.5 rounded-lg bg-white/10 font-bold">Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => {
+                  setEditingEnrollmentId(enr.id);
+                  setEnrollmentEditForm({ userId: enr.userId, courseId: enr.courseId, batchId: enr.batchId || '', status: enr.status === 'completed' ? 'completed' : enr.status === 'suspended' ? 'suspended' : 'active' });
+                }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nextStatus = enr.status === 'suspended' ? 'active' : 'suspended';
+                    try {
+                      await apiClient.updateEnrollmentStatus(enr.id, nextStatus);
+                      onNotify(`Enrollment ${enr.id} updated to ${nextStatus}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update enrollment.');
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
+                >
+                  {enr.status === 'suspended' ? 'Reactivate' : 'Suspend'}
+                </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'coupons') {
+    return (
+      <div className="space-y-6 text-xs">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await apiClient.saveCoupon({
+                code: couponCode.trim().toUpperCase(),
+                discountPercent: couponDiscount,
+                expiresAt: couponExpires || undefined,
+                active: true,
+              });
+              onNotify(`Coupon ${couponCode.toUpperCase()} (${couponDiscount}% OFF) saved.`);
+              setCouponCode('');
+              await onReload();
+            } catch (err) {
+              onNotify(err instanceof Error ? err.message : 'Unable to save coupon.');
+            }
+          }}
+          className={`rounded-2xl p-6 space-y-3 ${panelCls}`}
+        >
+          <h3 className="text-sm font-extrabold">Create or Update Promo Coupon</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input
+              required
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+              placeholder="Code (e.g. WINTER25)"
+              className={`h-9 px-3 rounded-lg border font-mono uppercase ${inputCls}`}
+            />
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={couponDiscount}
+              onChange={(e) => setCouponDiscount(Number(e.target.value))}
+              className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+            />
+            <input
+              type="date"
+              value={couponExpires}
+              onChange={(e) => setCouponExpires(e.target.value)}
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
+            >
+              Save Coupon
+            </button>
+          </div>
+        </form>
+
+        <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Active Coupons ({coupons.length})</h3>
+          {coupons.map((cpn) => (
+            <div
+              key={cpn.id}
+              className={`rounded-xl border p-3 flex items-center justify-between ${subPanelCls}`}
+            >
+              <div>
+                <p className="font-extrabold font-mono text-emerald-400">
+                  {cpn.code} — {cpn.discountPercent}% OFF
+                </p>
+                <p className={`text-[11px] ${mutedText}`}>
+                  {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { setCouponCode(cpn.code); setCouponDiscount(cpn.discountPercent); setCouponExpires(cpn.expiresAt || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm(`Delete coupon "${cpn.code}"? Students will no longer be able to use it.`)) return;
+                  try {
+                    await apiClient.deleteCoupon(cpn.id);
+                    onNotify(`Deleted coupon ${cpn.code}.`);
+                    await onReload();
+                  } catch (err) {
+                    onNotify(err instanceof Error ? err.message : 'Unable to delete coupon.');
+                  }
+                }}
+                className="p-1.5 rounded-lg bg-rose-500/20 text-rose-400 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'users') {
+    const filtered = users.filter(
+      (u) =>
+        !q ||
+        u.email.toLowerCase().includes(q) ||
+        u.displayName.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
+    );
+    return (
+      <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
+        <h3 className="text-base font-extrabold">User Accounts &amp; Role Assignment ({filtered.length})</h3>
+        <div className="space-y-2">
+          {filtered.map((u) => (
+            <div
+              key={u.uid}
+              className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">
+                  {u.displayName} ({u.email})
+                </p>
+                <p className={`text-[11px] font-mono ${mutedText}`}>
+                  UID: {u.uid} · Branch: {u.branchId || 'online'} · Status: {u.active ? 'Active' : 'Suspended'}
+                </p>
+                {u.role === 'teacher' && (
+                  <div className={`mt-2 rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold">Teacher verification:</span>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-extrabold ${u.teacherVerificationStatus === 'approved' ? 'bg-emerald-500/15 text-emerald-400' : u.teacherVerificationStatus === 'pending' ? 'bg-amber-500/15 text-amber-400' : u.teacherVerificationStatus === 'rejected' ? 'bg-rose-500/15 text-rose-400' : 'bg-white/10 text-slate-400'}`}>
+                        {(u.teacherVerificationStatus || 'not_submitted').replace('_', ' ').toUpperCase()}
+                      </span>
+                      {u.teacherDocumentUrl?.startsWith('https://') && (
+                        <a href={u.teacherDocumentUrl} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-bold">View submitted document</a>
+                      )}
+                    </div>
+                    {u.teacherVerificationNote && <p className={mutedText}>Review note: {u.teacherVerificationNote}</p>}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (verificationHistoryOpen === u.uid) {
+                          setVerificationHistoryOpen(null);
+                          return;
+                        }
+                        setVerificationHistoryOpen(u.uid);
+                        setVerificationHistoryLoading(u.uid);
+                        try {
+                          const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, 0);
+                          setVerificationHistory((current) => ({ ...current, [u.uid]: result.events }));
+                          setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
+                        } catch (err) {
+                          onNotify(err instanceof Error ? err.message : 'Unable to load verification history.');
+                        } finally {
+                          setVerificationHistoryLoading(null);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-orange-500/15 text-orange-300 font-bold"
+                    >
+                      {verificationHistoryOpen === u.uid ? 'Hide History' : 'View Verification History'}
+                    </button>
+                    {verificationHistoryOpen === u.uid && (
+                      <div className="rounded-xl border border-orange-400/20 p-3 space-y-2">
+                        <p className="font-bold">Submission &amp; Review History</p>
+                        {verificationHistoryLoading === u.uid ? (
+                          <p className={mutedText}>Loading history…</p>
+                        ) : (verificationHistory[u.uid] || []).length === 0 ? (
+                          <p className={mutedText}>No recorded verification events found.</p>
+                        ) : (
+                          (verificationHistory[u.uid] || []).map((event) => (
+                            <div key={event.id} className="rounded-lg bg-black/10 p-2.5 space-y-1">
+                              <p className="font-bold">
+                                {event.actionType === 'teacher_verification_submitted' ? 'Document submitted' : 'Admin decision'}
+                                {' · '}{event.actionType === 'teacher_verification_reviewed' && event.summary.includes(' rejected:') ? 'Rejected' : event.actionType === 'teacher_verification_reviewed' ? 'Approved' : 'Pending review'}
+                              </p>
+                              <p className={mutedText}>{new Date(event.createdAt).toLocaleString()} · {event.actorRole} · {event.actorEmail}</p>
+                              {event.actionType === 'teacher_verification_submitted' && event.summary.match(/https:\/\/\S+/)?.[0] ? (
+                                <a href={event.summary.match(/https:\/\/\S+/)![0]} target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-bold break-all">
+                                  Open submitted document
+                                </a>
+                              ) : (
+                                <p className="whitespace-pre-wrap break-words">{event.summary}</p>
+                              )}
+                            </div>
+                          ))
+                        )}
+                        {verificationHistoryHasMore[u.uid] && (
+                          <button
+                            type="button"
+                            disabled={verificationHistoryLoading === u.uid}
+                            onClick={async () => {
+                              setVerificationHistoryLoading(u.uid);
+                              try {
+                                const currentEvents = verificationHistory[u.uid] || [];
+                                const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, currentEvents.length);
+                                setVerificationHistory((current) => ({ ...current, [u.uid]: [...currentEvents, ...result.events] }));
+                                setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
+                              } catch (err) {
+                                onNotify(err instanceof Error ? err.message : 'Unable to load older verification events.');
+                              } finally {
+                                setVerificationHistoryLoading(null);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-white/10 font-bold disabled:opacity-50"
+                          >
+                            {verificationHistoryLoading === u.uid ? 'Loading…' : 'Load Older History'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {u.teacherVerificationStatus === 'pending' && (
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={async () => {
+                          if (!window.confirm(`Approve teacher verification for ${u.displayName}?`)) return;
+                          try { await apiClient.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload(); }
+                          catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to approve teacher verification.'); }
+                        }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
+                        <button type="button" onClick={async () => {
+                          const note = window.prompt('Reason for rejecting this teacher verification:')?.trim();
+                          if (!note) return;
+                          try { await apiClient.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload(); }
+                          catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to reject teacher verification.'); }
+                        }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
+                      </div>
+                    )}
+                    {u.teacherVerifiedAt && <p className={`text-[10px] ${mutedText}`}>Reviewed by {u.teacherVerifiedBy || 'Admin'} · {new Date(u.teacherVerifiedAt).toLocaleString()}</p>}
+                  </div>
+                )}
+                {editingUserId === u.uid && (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={userEditForm.displayName}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, displayName: event.target.value })}
+                      aria-label="User display name"
+                      placeholder="Full name"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <input
+                      value={userEditForm.phone}
+                      onChange={(event) => setUserEditForm({ ...userEditForm, phone: event.target.value })}
+                      aria-label="User phone"
+                      placeholder="Phone number"
+                      className={`h-9 px-3 rounded-lg border ${inputCls}`}
+                    />
+                    <div className="flex gap-2 sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await apiClient.updateUserRole(u.uid, userEditForm);
+                            setEditingUserId(null);
+                            onNotify(`Updated profile for ${u.email}.`);
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to update user profile.');
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold"
+                      >
+                        Save Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingUserId(null)}
+                        className="px-3 py-1.5 rounded-lg bg-white/10 font-bold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingUserId(u.uid);
+                    setUserEditForm({ displayName: u.displayName, phone: u.phone || '' });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
+                >
+                  Edit Profile
+                </button>
+                {u.uid !== currentAdminUid && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!window.confirm(`Revoke every active session for ${u.email}? They will need to sign in again.`)) return;
+                      try {
+                        await apiClient.revokeUserSessions(u.uid);
+                        onNotify(`All active sessions for ${u.email} were revoked.`);
+                      } catch (err) {
+                        onNotify(err instanceof Error ? err.message : 'Unable to revoke user sessions.');
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                    title="Sign this user out on all devices"
+                  >
+                    Revoke All Sessions
+                  </button>
+                )}
+                <select
+                  aria-label={`Branch for ${u.email}`}
+                  value={u.branchId || 'online'}
+                  onChange={async (e) => {
+                    try {
+                      await apiClient.updateUserRole(u.uid, { branchId: e.target.value });
+                      onNotify(`Updated ${u.email} branch to ${e.target.value}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user branch.');
+                    }
+                  }}
+                  className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
+                >
+                  <option value="online">Online</option>
+                  {campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nameEn}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`Role for ${u.email}`}
+                  value={u.role}
+                  onChange={async (e) => {
+                    const nextRole = e.target.value as UserRole;
+                    if (!window.confirm(`Change ${u.email}'s role from ${u.role} to ${nextRole}?${nextRole === 'admin' ? ' This grants full Admin access.' : ''}`)) return;
+                    try {
+                      await apiClient.updateUserRole(u.uid, { role: nextRole });
+                      onNotify(`Updated ${u.email} role to ${e.target.value}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user role.');
+                    }
+                  }}
+                  className={`h-8 px-2.5 rounded-lg border ${inputCls}`}
+                >
+                  {(['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[]).map(
+                    (r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    )
+                  )}
+                </select>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const action = u.active ? 'suspend' : 'reactivate';
+                    if (!window.confirm(`Are you sure you want to ${action} ${u.email}?`)) return;
+                    try {
+                      await apiClient.updateUserRole(u.uid, { active: !u.active });
+                      onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to update user status.');
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer"
+                >
+                  {u.active ? 'Suspend' : 'Activate'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'branches') {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Branch Managers Directory</h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await apiClient.saveBranchManager(bmForm);
+                onNotify(`Branch Manager ${bmForm.name} saved.`);
+                setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' });
+                await onReload();
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Unable to save branch manager.');
+              }
+            }}
+            className="grid grid-cols-2 gap-2"
+          >
+            <input
+              required
+              placeholder="Manager Name"
+              value={bmForm.name}
+              onChange={(e) => setBmForm({ ...bmForm, name: e.target.value })}
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <input
+              required
+              type="email"
+              placeholder="Manager Email"
+              value={bmForm.email}
+              onChange={(e) => setBmForm({ ...bmForm, email: e.target.value })}
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <input
+              required
+              placeholder="Branch Name"
+              value={bmForm.branchName}
+              onChange={(e) => setBmForm({ ...bmForm, branchName: e.target.value })}
+              className={`h-9 px-3 rounded-lg border ${inputCls}`}
+            />
+            <input
+              placeholder="Phone"
+              value={bmForm.phone}
+              onChange={(e) => setBmForm({ ...bmForm, phone: e.target.value })}
+              className={`h-9 px-3 rounded-lg border font-mono ${inputCls}`}
+            />
+            <button
+              type="submit"
+              className="col-span-2 h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
+            >
+              {bmForm.id ? 'Update Branch Manager' : 'Add Branch Manager'}
+            </button>
+            {bmForm.id && <button type="button" onClick={() => setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' })} className="col-span-2 h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
+          </form>
+
+          <div className="space-y-2">
+            {branchManagers.map((bm) => (
+              <div key={bm.id} className={`rounded-xl border p-3 flex justify-between items-center ${subPanelCls}`}>
+                <div>
+                  <p className="font-bold">{bm.name} · {bm.branchName}</p>
+                  <p className={`text-[11px] ${mutedText}`}>{bm.email} · {bm.phone}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setBmForm({ id: bm.id, name: bm.name, email: bm.email, branchName: bm.branchName, city: bm.city || 'Dhaka', phone: bm.phone || '' })} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!window.confirm(`Remove branch manager "${bm.name}" from this directory?`)) return;
+                    try {
+                      await apiClient.deleteBranchManager(bm.id);
+                      onNotify(`Removed branch manager ${bm.name}.`);
+                      await onReload();
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to delete branch manager.');
+                    }
+                  }}
+                  className="p-1.5 rounded bg-rose-500/20 text-rose-400 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+          <h3 className="text-sm font-extrabold">Publish Guardian Progress Report</h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                if (grForm.id) {
+                  await apiClient.updateGuardianReport(grForm.id, grForm);
+                  onNotify(`Guardian progress report for ${grForm.studentEmail} updated.`);
+                } else {
+                  await apiClient.addGuardianReport(grForm);
+                  onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
+                }
+                setGrForm({
+                  id: '',
+                  guardianEmail: '',
+                  studentEmail: '',
+                  reportPeriod: 'Live Student Progress',
+                  summaryNote: '',
+                });
+                await onReload();
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Unable to publish guardian report.');
+              }
+            }}
+            className="space-y-2.5"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <input
+                required
+                type="email"
+                placeholder="Registered Guardian Email"
+                value={grForm.guardianEmail}
+                onChange={(e) => setGrForm({ ...grForm, guardianEmail: e.target.value })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+              <input
+                required
+                type="email"
+                placeholder="Registered Student Email"
+                value={grForm.studentEmail}
+                onChange={(e) => setGrForm({ ...grForm, studentEmail: e.target.value })}
+                className={`h-9 px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
+            <p className={`text-[11px] ${mutedText}`}>Attendance and exam averages are calculated from the student's saved records, not manually entered percentages.</p>
+            <textarea
+              rows={2}
+              placeholder="Academic progress summary..."
+              value={grForm.summaryNote}
+              onChange={(e) => setGrForm({ ...grForm, summaryNote: e.target.value })}
+              className={`w-full p-2.5 rounded-lg border ${inputCls}`}
+            />
+            <button
+              type="submit"
+              className="w-full h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
+            >
+              {grForm.id ? 'Update Guardian Report' : `Publish Guardian Report (${guardianReports.length} total)`}
+            </button>
+          </form>
+
+          {guardianReports.length > 0 && (
+            <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
+              {guardianReports.map((gr) => (
+                <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold">
+                        {gr.studentName} · Guardian: {gr.guardianEmail}
+                      </p>
+                      <p className={`text-[11px] font-mono ${mutedText}`}>
+                        Attendance: {gr.attendancePercent}% · Exam Avg: {gr.examAverage}% · {gr.reportPeriod}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setGrForm({
+                          id: gr.id,
+                          guardianEmail: gr.guardianEmail,
+                          studentEmail: users.find((item) => item.uid === gr.studentId)?.email || '',
+                          reportPeriod: gr.reportPeriod,
+                          summaryNote: gr.summaryNote || '',
+                        })}
+                        className="px-2 py-1 rounded-lg bg-orange-500/15 text-orange-300 font-bold"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Delete the guardian report for ${gr.studentName}?`)) return;
+                          try {
+                            await apiClient.deleteGuardianReport(gr.id);
+                            onNotify('Guardian report deleted.');
+                            await onReload();
+                          } catch (err) {
+                            onNotify(err instanceof Error ? err.message : 'Unable to delete guardian report.');
+                          }
+                        }}
+                        className="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 font-bold"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
+      <h3 className="text-base font-extrabold">Issued Digital Certificates ({certificates.length})</h3>
+      <div className="space-y-2">
+        {certificates.map((cert) => (
+          <div key={cert.id} className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${subPanelCls}`}>
+            <div>
+              <p className="font-bold font-mono text-emerald-400">
+                {cert.certId} — {cert.studentName}
+              </p>
+              <p className={mutedText}>
+                {cert.courseTitle} · {cert.scorePercent}% · {cert.issuedAtLabel}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await apiClient.toggleCertificateRevoke(cert.certId, !cert.revoked);
+                  onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
+                  await onReload();
+                } catch (err) {
+                  onNotify(err instanceof Error ? err.message : 'Unable to update certificate.');
+                }
+              }}
+              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                cert.revoked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+              }`}
+            >
+              {cert.revoked ? 'Restore Certificate' : 'Revoke'}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

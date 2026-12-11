@@ -1,0 +1,509 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express, { type Express } from 'express';
+import { ENV, PLATFORM_VERSION } from './config/env.js';
+import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
+import { attachUser, parseCookies, SESSION_COOKIE_NAME } from './middleware/auth.js';
+import { adminRouter } from './routes/admin.js';
+import { authRouter } from './routes/auth.js';
+import { catalogRouter, getSiteSettings } from './routes/catalog.js';
+import { examsRouter } from './routes/exams.js';
+import { installerRouter } from './routes/installer.js';
+import { learningRouter } from './routes/learning.js';
+import { liveClassroomRouter } from './routes/liveClassroom.js';
+import { mediaRouter } from './routes/media.js';
+import { studyCoachRouter } from './routes/studyCoach.js';
+import { portalsRouter } from './routes/teacherAndPortals.js';
+import { updatesRouter } from './routes/updates.js';
+
+export interface CreateAppOptions {
+  db?: DatabaseAdapter;
+  serveFrontend?: boolean;
+}
+
+export interface SeoMetadataInput {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  imageUrl: string;
+  robots?: 'index, follow' | 'noindex, nofollow';
+  schema: Record<string, unknown>;
+  openGraphType?: 'website' | 'product';
+}
+
+/** Replace the Vite shell's metadata with one canonical, page-specific SEO set. */
+export function injectSeoMetadata(html: string, input: SeoMetadataInput): string {
+  const escapeHtml = (value: string) => value
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const title = input.title.trim();
+  const description = input.description.trim();
+  const robots = input.robots || 'index, follow';
+  const metadata = [
+    '<meta name="description" content="' + escapeHtml(description) + '">',
+    '<meta name="robots" content="' + escapeHtml(robots) + ', max-image-preview:large">',
+    '<link rel="canonical" href="' + escapeHtml(input.canonicalUrl) + '">',
+    '<meta property="og:type" content="' + (input.openGraphType || 'website') + '">',
+    '<meta property="og:title" content="' + escapeHtml(title) + '">',
+    '<meta property="og:description" content="' + escapeHtml(description) + '">',
+    '<meta property="og:url" content="' + escapeHtml(input.canonicalUrl) + '">',
+    '<meta property="og:image" content="' + escapeHtml(input.imageUrl) + '">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:title" content="' + escapeHtml(title) + '">',
+    '<meta name="twitter:description" content="' + escapeHtml(description) + '">',
+    '<meta name="twitter:image" content="' + escapeHtml(input.imageUrl) + '">',
+    '<script id="aec-page-seo-schema" type="application/ld+json">' + JSON.stringify(input.schema).replace(/</g, '\\u003c') + '</script>',
+  ].join('');
+  const patterns = [
+    /<meta\s+name=["']description["'][^>]*>/gi,
+    /<meta\s+name=["']robots["'][^>]*>/gi,
+    /<link\s+rel=["']canonical["'][^>]*>/gi,
+    /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
+    /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
+    /<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,
+  ];
+  for (const pattern of patterns) html = html.replace(pattern, '');
+  if (/<title>[\s\S]*?<\/title>/i.test(html)) {
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
+  } else {
+    html = html.replace('</head>', '<title>' + escapeHtml(title) + '</title></head>');
+  }
+  return html.replace('</head>', metadata + '</head>');
+}
+
+export async function createLmsApp(options?: CreateAppOptions): Promise<Express> {
+  const db = options?.db ?? getDb();
+  await runMigrations(db);
+
+  fs.mkdirSync(ENV.uploadDir, { recursive: true });
+  fs.mkdirSync(ENV.backupDir, { recursive: true });
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '8mb' }));
+  app.use(express.urlencoded({ extended: false }));
+
+  // Baseline security headers
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  // Attach authenticated user from signed HTTP-only cookie or Bearer header
+  app.use(attachUser);
+
+  // Reject cross-origin browser mutations while preserving Bearer-token clients.
+  app.use('/api', (req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
+      next();
+      return;
+    }
+
+    const cookieSession = Boolean(parseCookies(req.headers.cookie)[SESSION_COOKIE_NAME]);
+    const originHeader = req.get('origin');
+    if (!originHeader) {
+      if (cookieSession && req.get('sec-fetch-site')?.toLowerCase() === 'cross-site') {
+        res.status(403).json({ error: 'Cross-origin request rejected.' });
+        return;
+      }
+      next();
+      return;
+    }
+
+    try {
+      if (originHeader === 'null') throw new Error('Opaque origin');
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0]?.trim();
+      const requestProtocol = forwardedProto || req.protocol;
+      const expectedOrigin = new URL(requestProtocol + '://' + req.get('host')).origin;
+      if (new URL(originHeader).origin !== expectedOrigin) {
+        res.status(403).json({ error: 'Cross-origin request rejected.' });
+        return;
+      }
+    } catch {
+      res.status(403).json({ error: 'Invalid request origin.' });
+      return;
+    }
+
+    next();
+  });
+
+  // Uploaded media directory
+  app.use('/uploads', express.static(ENV.uploadDir, { maxAge: '7d' }));
+
+  app.get('/api/health', async (_req, res) => {
+    // Health responses must never be served from an intermediary cache during
+    // production deployment validation.
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    try {
+      const verRow = await db.get<Record<string, unknown>>(
+        "SELECT setting_json FROM site_settings WHERE setting_key = 'platform_version'"
+      );
+      let version = PLATFORM_VERSION;
+      if (verRow?.setting_json) {
+        try {
+          version = (JSON.parse(String(verRow.setting_json)) as { version?: string }).version || version;
+        } catch {
+          // ignore
+        }
+      }
+      const catalogRow = await db.get<{ setting_json: string }>(
+        "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+      );
+      let courseCatalogReady = false;
+      if (catalogRow?.setting_json) {
+        try {
+          const catalogMeta = JSON.parse(String(catalogRow.setting_json)) as { catalogRevision?: string };
+          courseCatalogReady = catalogMeta.catalogRevision === 'real-channel-catalog-v2';
+        } catch {
+          courseCatalogReady = false;
+        }
+      }
+      res.json({
+        ok: true,
+        courseCatalogReady,
+        platform: "Alom's English Center LMS",
+        // Preserve the persisted version for UI compatibility while exposing the
+        // actual running package version for deployment health checks.
+        version,
+        buildVersion: PLATFORM_VERSION,
+        dbClient: db.client,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Health error' });
+    }
+  });
+
+  app.use('/api/installer', installerRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api', catalogRouter);
+  app.use('/api', learningRouter);
+  app.use('/api/live-classroom', liveClassroomRouter);
+  app.use('/api', examsRouter);
+  app.use('/api', portalsRouter);
+  app.use('/api/media', mediaRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/admin/updates', updatesRouter);
+  app.use('/api/study-coach', studyCoachRouter);
+
+  // API 404 handler (never leak HTML on unknown /api routes)
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  const publicSiteUrl = 'https://alomsenglishcenter.com';
+  const toSeoSlug = (value: string) => value.normalize('NFKD').toLowerCase()
+    .replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  app.get('/', (req, res, next) => {
+    const view = typeof req.query.view === 'string' ? req.query.view : '';
+    const category = typeof req.query.category === 'string' ? req.query.category : '';
+    const course = typeof req.query.course === 'string' ? req.query.course : '';
+    if (course && /^[a-zA-Z0-9_-]{2,128}$/.test(course)) {
+      res.redirect(301, '/course/' + encodeURIComponent(course));
+      return;
+    }
+    if (view === 'landing-category' || view === 'category') {
+      res.redirect(301, category && category.toLowerCase() !== 'all' ? '/courses/' + toSeoSlug(category) : '/courses');
+      return;
+    }
+    const legacyPublicRoutes: Record<string, string> = {
+      'landing-teachers': '/teachers', teachers: '/teachers',
+      'landing-class': '/programs/class-5-8', class: '/programs/class-5-8',
+      'landing-ssc': '/programs/ssc', ssc: '/programs/ssc',
+      'landing-hsc': '/programs/hsc', hsc: '/programs/hsc',
+      'landing-english': '/programs/english', english: '/programs/english',
+      'landing-skills': '/programs/skills', skills: '/programs/skills',
+      'landing-free': '/free-lessons', free: '/free-lessons',
+      'landing-store': '/store', store: '/store',
+    };
+    const destination = legacyPublicRoutes[view];
+    if (destination) {
+      res.redirect(301, destination);
+      return;
+    }
+    next();
+  });
+
+  app.get('/robots.txt', (_req, res) => {
+    const rules = [
+      'User-agent: *', 'Allow: /', 'Disallow: /admin',
+      'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
+      'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
+    ];
+    res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(rules.join('\n') + '\n');
+  });
+
+  app.get('/sitemap.xml', async (_req, res) => {
+    try {
+      const courses = await db.all<{ id: string }>(
+        'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY created_at DESC'
+      );
+      const settings = await getSiteSettings(db);
+      const paths = new Set<string>([
+        '/', '/courses', '/teachers', '/store', '/free-lessons',
+        '/programs/class-5-8', '/programs/ssc', '/programs/hsc',
+        '/programs/english', '/programs/skills',
+      ]);
+      const landingRouteByKey: Record<string, string> = {
+        'landing-class': '/programs/class-5-8',
+        'landing-ssc': '/programs/ssc',
+        'landing-hsc': '/programs/hsc',
+        'landing-english': '/programs/english',
+        'landing-skills': '/programs/skills',
+        'landing-free': '/free-lessons',
+        'landing-store': '/store',
+        'landing-teachers': '/teachers',
+      };
+      for (const [key, route] of Object.entries(landingRouteByKey)) {
+        if (settings.landingPageSeo?.[key as keyof NonNullable<typeof settings.landingPageSeo>]?.robots === 'noindex, nofollow') {
+          paths.delete(route);
+        }
+      }
+      for (const category of settings.categories || []) {
+        if (category.active) paths.add('/courses/' + toSeoSlug(category.slug));
+      }
+      for (const course of courses) {
+        if (course.id && /^[a-zA-Z0-9_-]{2,128}$/.test(course.id)) {
+          paths.add('/course/' + encodeURIComponent(course.id));
+        }
+      }
+      const xmlEscape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+      const urls = Array.from(paths).map((route) =>
+        '<url><loc>' + xmlEscape(publicSiteUrl + route) + '</loc></url>'
+      ).join('');
+      res.type('application/xml').set('Cache-Control', 'public, max-age=1800')
+        .send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + urls + '</urlset>');
+    } catch {
+      res.status(500).type('text/plain').send('Unable to generate sitemap.');
+    }
+  });
+
+  if (options?.serveFrontend !== false) {
+    const distDir = path.join(ENV.projectRoot, 'dist');
+    if (ENV.nodeEnv !== 'production') {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        root: ENV.projectRoot,
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else if (fs.existsSync(distDir)) {
+      // Always revalidate the app shell and PWA update scripts. Hashed build
+      // assets remain versioned by Vite; these stable URLs must not be pinned
+      // by browser or intermediary caches between deployments.
+      app.use((req, res, next) => {
+        if (
+          req.path === '/' ||
+          req.path === '/index.html' ||
+          req.path === '/registerSW.js' ||
+          req.path === '/sw.js' ||
+          req.path === '/manifest.webmanifest'
+        ) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Pragma', 'no-cache');
+          res.setHeader('Expires', '0');
+        }
+        next();
+      });
+      app.use(express.static(distDir, { index: false }));
+      app.get('*', async (req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        try {
+          let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          const landingPages: Record<string, { key: string; title: string; description: string }> = {
+            '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
+            '/programs/ssc': { key: 'landing-ssc', title: 'SSC English Preparation', description: 'Prepare for SSC English with structured lessons, practice, mock exams and expert guidance.' },
+            '/programs/hsc': { key: 'landing-hsc', title: 'HSC English Preparation', description: 'Build HSC English skills with guided lessons, grammar practice and exam preparation.' },
+            '/programs/english': { key: 'landing-english', title: 'English Learning Programs', description: 'Explore IELTS, Spoken English, Grammar and Academic English courses at Alom’s English Center.' },
+            '/programs/skills': { key: 'landing-skills', title: 'Admission & Job Preparation', description: 'Improve English and career skills with admission and job preparation courses in Bangladesh.' },
+            '/free-lessons': { key: 'landing-free', title: 'Free English Lessons', description: 'Start learning English with free lessons, previews and practice resources.' },
+            '/store': { key: 'landing-store', title: 'English Books & Study Store', description: 'Browse English books, study guides and learning resources from Alom’s English Center.' },
+            '/teachers': { key: 'landing-teachers', title: 'Our English Teachers', description: 'Meet the teachers and mentors at Alom’s English Center.' },
+          };
+          const page = landingPages[req.path.replace(/\/+$/, '') || '/'];
+          if (page) {
+            const settings = await getSiteSettings(db);
+            const pageSeo = settings.landingPageSeo?.[page.key as keyof NonNullable<typeof settings.landingPageSeo>];
+            const brand = settings.brandName || "Alom's English Center";
+            const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            const title = (pageSeo?.title?.trim() || page.title) + ' | ' + brand;
+            const description = pageSeo?.description?.trim() || page.description;
+            let canonicalUrl = publicSiteUrl + req.path;
+            if (pageSeo?.canonicalUrl) {
+              try {
+                const candidate = new URL(pageSeo.canonicalUrl);
+                if (candidate.protocol === 'https:') canonicalUrl = candidate.href;
+              } catch {
+                // Keep the canonical URL for the requested clean route.
+              }
+            }
+            const imageValue = pageSeo?.ogImageUrl || settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+            const imageUrl = /^https?:\/\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
+            const schema = {
+              '@context': 'https://schema.org',
+              '@type': 'CollectionPage',
+              name: title,
+              description,
+              url: canonicalUrl,
+              isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+              breadcrumb: {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                  { '@type': 'ListItem', position: 1, name: 'Home', item: publicSiteUrl + '/' },
+                  { '@type': 'ListItem', position: 2, name: page.title, item: canonicalUrl },
+                ],
+              },
+            };
+            html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, robots: pageSeo?.robots, schema });
+          } else {
+            const requestedPath = req.path.replace(/\/+$/, '') || '/';
+            const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
+            const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
+            if (categoryMatch || courseMatch) {
+              const settings = await getSiteSettings(db);
+              const brand = settings.brandName || "Alom's English Center";
+              const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+              const toPublicImageUrl = (value: string) => {
+                try {
+                  const resolved = new URL(value, publicSiteUrl);
+                  return resolved.protocol === 'https:' ? resolved.href : publicSiteUrl + '/pwa-512x512.png';
+                } catch {
+                  return publicSiteUrl + '/pwa-512x512.png';
+                }
+              };
+              const imageUrl = toPublicImageUrl(imageCandidate);
+            if (categoryMatch) {
+              const category = (settings.categories || []).find((item) =>
+                item.active && toSeoSlug(item.slug) === categoryMatch[1].toLowerCase()
+              );
+              if (category) {
+                const categoryCourses = await db.all<{ id: string; title: string; title_bn: string | null }>(
+                  'SELECT id, title, title_bn FROM courses WHERE published = 1 AND trashed = 0 AND category = ? ORDER BY created_at DESC',
+                  [category.slug]
+                );
+                const categoryLabel = category.nameBn && category.nameBn !== category.nameEn ? category.nameBn + ' (' + category.nameEn + ')' : category.nameEn;
+                const title = categoryLabel + ' Courses | ' + brand;
+                const description = categoryCourses.length
+                  ? ('Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.').slice(0, 160)
+                  : ('Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.').slice(0, 160);
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'CollectionPage',
+                  name: title,
+                  description,
+                  url: canonicalUrl,
+                  numberOfItems: categoryCourses.length,
+                  mainEntity: {
+                    '@type': 'ItemList',
+                    numberOfItems: categoryCourses.length,
+                    itemListElement: categoryCourses.slice(0, 20).map((item, index) => ({
+                      '@type': 'ListItem',
+                      position: index + 1,
+                      name: item.title_bn || item.title,
+                      url: publicSiteUrl + '/course/' + encodeURIComponent(item.id),
+                    })),
+                  },
+                  isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
+              } else {
+                res.status(404);
+                html = injectSeoMetadata(html, {
+                  title: 'Course Category Not Found | ' + brand,
+                  description: 'The requested course category is unavailable.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Category Not Found' },
+                });
+              }
+            } else if (courseMatch) {
+              const course = await db.get<Record<string, unknown>>(
+                'SELECT * FROM courses WHERE id = ? AND published = 1 AND trashed = 0',
+                [courseMatch[1]]
+              );
+              if (course) {
+                const courseTitleBn = String(course.title_bn || '').trim();
+                const courseTitleEn = String(course.title || '').trim();
+                const courseTitle = courseTitleBn && courseTitleEn && courseTitleBn !== courseTitleEn
+                  ? courseTitleBn + ' (' + courseTitleEn + ')'
+                  : courseTitleBn || courseTitleEn || 'English Course';
+                const subtitleBn = String(course.subtitle_bn || '').trim();
+                const subtitleEn = String(course.subtitle || '').trim();
+                const subtitle = [subtitleBn, subtitleEn && subtitleEn !== subtitleBn ? subtitleEn : ''].filter(Boolean).join(' ');
+                const seoTitle = String(course.seo_title || '').trim();
+                const longDescription = String(course.description || '').trim();
+                const seoDescription = String(course.seo_description || '').trim();
+                const title = (seoTitle || courseTitle) + ' | ' + brand;
+                const description = (seoDescription || longDescription || subtitle || 'Explore course details, lessons and enrollment options at ' + brand + '.').slice(0, 160);
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const courseImage = toPublicImageUrl(String(course.thumbnail_url || imageCandidate));
+                const categoryName = String(course.category || '');
+                const price = Number(course.price_bdt || 0);
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'Course',
+                  name: courseTitle,
+                  description,
+                  url: canonicalUrl,
+                  provider: { '@type': 'Organization', name: brand, sameAs: publicSiteUrl },
+                  educationalLevel: String(course.level || 'All Levels'),
+                  image: courseImage,
+                  ...(categoryName ? { about: categoryName } : {}),
+                  ...(Number.isFinite(price) && price > 0 ? {
+                    offers: { '@type': 'Offer', priceCurrency: 'BDT', price: price.toFixed(2), url: canonicalUrl },
+                  } : {}),
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl: courseImage, schema, openGraphType: 'product' });
+              } else {
+                res.status(404);
+                html = injectSeoMetadata(html, {
+                  title: 'Course Not Found | ' + brand,
+                  description: 'The requested course is unavailable or no longer published.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
+                });
+              }
+            }
+            }
+          }
+          res.type('html').send(html);
+        } catch {
+          res.sendFile(path.join(distDir, 'index.html'));
+        }
+      });
+    }
+  }
+
+  return app;
+}
+
+const isEntrypoint =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isEntrypoint) {
+  createLmsApp()
+    .then((app) => {
+      app.listen(ENV.port, '0.0.0.0', () => {
+        console.log(
+          `[Alom's English Center LMS] Server listening on http://localhost:${ENV.port} (DB: ${ENV.dbClient})`
+        );
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start LMS server:', err);
+      process.exit(1);
+    });
+}

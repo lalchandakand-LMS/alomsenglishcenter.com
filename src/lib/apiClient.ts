@@ -1,0 +1,1128 @@
+import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEvent,
+  ActivityLog,
+  AdminAnalyticsSummary,
+  Assignment,
+  AssignmentSubmission,
+  BranchManagerProfile,
+  CarouselSettings,
+  Certificate,
+  Coupon,
+  Course,
+  CourseBatch,
+  Enrollment,
+  Exam,
+  ExamAttempt,
+  GuardianReport,
+  HeroSliderItem,
+  Lesson,
+  LiveClass,
+  MediaAssetItem,
+  PaymentTransaction,
+  PlatformReleaseRecord,
+  QuizQuestion,
+  SiteSettings,
+  SystemBackupRecord,
+  UserProfile,
+  UserRole,
+} from '../types/lms';
+
+const TOKEN_STORAGE_KEY = 'aec_auth_token';
+const PIN_TOKEN_STORAGE_KEY = 'aec_admin_pin_token';
+
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getStoredAdminPinToken(): string | null {
+  try {
+    return sessionStorage.getItem(PIN_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAdminPinToken(token: string | null) {
+  try {
+    if (token) sessionStorage.setItem(PIN_TOKEN_STORAGE_KEY, token);
+    else sessionStorage.removeItem(PIN_TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  pinRequired?: boolean;
+  constructor(message: string, status: number, pinRequired?: boolean) {
+    super(message);
+    this.status = status;
+    this.pinRequired = pinRequired;
+  }
+}
+
+function normalizeEscapedNewlines<T>(value: T): T {
+  if (typeof value === 'string') {
+    return value.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n') as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeEscapedNewlines(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        normalizeEscapedNewlines(item),
+      ])
+    ) as T;
+  }
+  return value;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers || {});
+  if (!headers.has('Content-Type') && init.body && typeof init.body === 'string') {
+    headers.set('Content-Type', 'application/json');
+  }
+  const token = getStoredToken();
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const pinToken = getStoredAdminPinToken();
+  if (pinToken && !headers.has('x-admin-pin-token')) {
+    headers.set('x-admin-pin-token', pinToken);
+  }
+
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('aec:loading-start'));
+  try {
+    const res = await fetch(path, {
+      ...init,
+      credentials: 'include',
+      headers,
+    });
+
+    const text = await res.text();
+  let parsed: Record<string, unknown> = {};
+  if (text) {
+    try {
+      parsed = normalizeEscapedNewlines(JSON.parse(text) as Record<string, unknown>);
+    } catch {
+      parsed = { error: normalizeEscapedNewlines(text) };
+    }
+  }
+
+  if (!res.ok) {
+    if (res.status === 403 && parsed.pinRequired) {
+      setStoredAdminPinToken(null);
+    }
+    throw new ApiError(
+      String(parsed.error || `Request failed (${res.status})`),
+      res.status,
+      Boolean(parsed.pinRequired)
+    );
+  }
+
+    return parsed as T;
+  } finally {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('aec:loading-end'));
+  }
+}
+
+export interface CheckoutQuote {
+  courseId: string;
+  courseTitle: string;
+  originalPriceBdt: number;
+  couponCode: string;
+  discountPercent: number;
+  savingsBdt: number;
+  payableBdt: number;
+}
+
+export interface InstallerStatusResponse {
+  needsSetup: boolean;
+  dbClient: string;
+  brandName: string;
+}
+
+export interface BootstrapResponse {
+  settings: SiteSettings;
+  courses: Course[];
+  courseBatches?: CourseBatch[];
+  liveClasses: LiveClass[];
+  branchManagers?: BranchManagerProfile[];
+  platformVersion: string;
+}
+
+export const apiClient = {
+  // Installer & Health
+  getHealth: () =>
+    request<{ ok: boolean; platform: string; version: string; dbClient: string }>('/api/health'),
+
+  getInstallerStatus: () => request<InstallerStatusResponse>('/api/installer/status'),
+
+  completeInstallation: async (payload: {
+    brandName: string;
+    adminEmail: string;
+    adminPassword: string;
+    adminPin: string;
+    includeSampleCatalog: boolean;
+  }) => {
+    const res = await request<{
+      installed: boolean;
+      token: string;
+      pinToken: string;
+      user: UserProfile;
+    }>('/api/installer/complete', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setStoredToken(res.token);
+    if (res.pinToken) setStoredAdminPinToken(res.pinToken);
+    return res;
+  },
+
+  // Auth
+  registerStudent: async (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    phone?: string;
+    branchId?: string;
+  }) => request<{ verificationRequired: true; email: string; message: string }>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
+
+  verifyEmail: async (email: string, code: string) => {
+    const res = await request<{ verified: boolean; token: string; user: UserProfile }>('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    });
+    setStoredToken(res.token);
+    return res.user;
+  },
+
+  resendVerificationCode: (email: string) =>
+    request<{ sent: boolean; message: string }>('/api/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  requestPasswordReset: (email: string) =>
+    request<{ sent: boolean; message: string }>('/api/auth/forgot-password', {
+      method: 'POST', body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (email: string, code: string, password: string) =>
+    request<{ reset: boolean; message: string }>('/api/auth/reset-password', {
+      method: 'POST', body: JSON.stringify({ email, code, password }),
+    }),
+
+  login: async (email: string, password: string) => {
+    const res = await request<{ token: string; user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    setStoredToken(res.token);
+    return res.user;
+  },
+
+  logout: async () => {
+    try {
+      await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setStoredToken(null);
+      setStoredAdminPinToken(null);
+    }
+  },
+
+  getSessionUser: () =>
+    request<{ authenticated: boolean; user: UserProfile | null }>('/api/auth/session').then(
+      (r) => r.user
+    ),
+
+  getMe: () => request<{ user: UserProfile }>('/api/auth/me').then((r) => r.user),
+
+  updateProfile: async (patch: {
+    displayName?: string;
+    phone?: string;
+    avatarUrl?: string;
+    branchId?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) => {
+    const res = await request<{ user: UserProfile; token?: string }>('/api/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    if (res.token) setStoredToken(res.token);
+    return res.user;
+  },
+
+  // Public Catalog & Courses
+  getBootstrap: () => request<BootstrapResponse>('/api/bootstrap'),
+
+  getCourseLessons: (courseId: string) =>
+    request<{ lessons: Lesson[]; unlocked: boolean }>(
+      `/api/courses/${encodeURIComponent(courseId)}/lessons`
+    ),
+
+  validateCoupon: (code: string, courseId?: string) =>
+    request<{
+      valid: boolean;
+      code: string;
+      discountPercent: number;
+      quote?: CheckoutQuote;
+    }>('/api/coupons/validate', {
+      method: 'POST',
+      body: JSON.stringify({ code, courseId }),
+    }),
+
+  getCheckoutQuote: (courseId: string, couponCode?: string) =>
+    request<{ quote: CheckoutQuote }>('/api/checkout/quote', {
+      method: 'POST',
+      body: JSON.stringify({ courseId, couponCode }),
+    }).then((r) => r.quote),
+
+  submitCheckout: (payload: {
+    courseId: string;
+    couponCode?: string;
+    gateway: string;
+    txId?: string;
+    studentPhone?: string;
+    branchId?: string;
+  }) =>
+    request<{
+      quote: CheckoutQuote;
+      transactionId: string;
+      txReference: string;
+      status: 'pending' | 'verified';
+      enrollment?: Enrollment;
+    }>('/api/checkout/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  bookTrial: (payload: { name: string; phone: string; track: string; branch: string }) =>
+    request<{ booked: boolean; message: string }>('/api/trials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  verifyCertificate: (certId: string) =>
+    request<{ valid: boolean; certificate?: Certificate; error?: string }>(
+      `/api/certificates/verify/${encodeURIComponent(certId)}`
+    ),
+
+  // Learning, Attendance, Exams & Assignments
+  completeLesson: (courseId: string, lessonId: string) =>
+    request<{ enrollment: Enrollment | null; certificateIssued: string | null }>(
+      '/api/learning/complete-lesson',
+      {
+        method: 'POST',
+        body: JSON.stringify({ courseId, lessonId }),
+      }
+    ),
+
+  submitLessonQuiz: (courseId: string, lessonId: string, answers: Record<string, number>) =>
+    request<{
+      result: {
+        scorePercent: number;
+        correctCount: number;
+        totalCount: number;
+        passed: boolean;
+        questionResults?: Array<{
+          questionId: string;
+          isCorrect: boolean;
+          selectedIndex: number;
+          correctIndex: number;
+        }>;
+      };
+      enrollment: Enrollment | null;
+      certificateIssued?: string | null;
+    }>('/api/learning/quiz-score', {
+      method: 'POST',
+      body: JSON.stringify({ courseId, lessonId, answers }),
+    }),
+
+  getCourseExams: (courseId: string) =>
+    request<{ exams: Exam[] }>(`/api/courses/${encodeURIComponent(courseId)}/exams`).then(
+      (r) => r.exams
+    ),
+
+  getExamRunner: (examId: string) =>
+    request<{ exam: Exam; attempts: ExamAttempt[] }>(
+      `/api/exams/${encodeURIComponent(examId)}`
+    ),
+
+  submitExam: (examId: string, answers: Record<string, number>) =>
+    request<{
+      attempt: ExamAttempt;
+      breakdown: Array<{
+        questionId: string;
+        selectedIndex: number;
+        correctIndex: number;
+        isCorrect: boolean;
+        explanation: string;
+        marks: number;
+      }>;
+    }>(`/api/exams/${encodeURIComponent(examId)}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+    }),
+
+  createExam: (payload: {
+    courseId: string;
+    title: string;
+    titleBn?: string;
+    description?: string;
+    durationMinutes?: number;
+    passMarkPercent?: number;
+    questions: Array<{
+      prompt: string;
+      options: string[];
+      correctIndex: number;
+      explanation?: string;
+      marks?: number;
+    }>;
+  }) =>
+    request<{ id: string; title: string; courseId: string }>('/api/exams', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateExam: (examId: string, payload: {
+    title: string;
+    titleBn?: string;
+    description?: string;
+    durationMinutes: number;
+    passMarkPercent: number;
+  }) =>
+    request<{ id: string; title: string }>(`/api/exams/${encodeURIComponent(examId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  toggleExamActive: (examId: string) =>
+    request<{ id: string; active: boolean }>(
+      `/api/exams/${encodeURIComponent(examId)}/toggle`,
+      { method: 'PATCH' }
+    ),
+
+  addExamQuestion: (
+    examId: string,
+    payload: {
+      prompt: string;
+      options: string[];
+      correctIndex: number;
+      explanation?: string;
+      marks?: number;
+    }
+  ) =>
+    request<{ id: string; examId: string }>(
+      `/api/exams/${encodeURIComponent(examId)}/questions`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  updateExamQuestion: (examId: string, questionId: string, payload: {
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation?: string;
+    marks?: number;
+  }) =>
+    request<{ id: string; examId: string }>(
+      `/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    ),
+
+  deleteExamQuestion: (examId: string, questionId: string) =>
+    request<{ id: string; examId: string; deleted: boolean }>(
+      `/api/exams/${encodeURIComponent(examId)}/questions/${encodeURIComponent(questionId)}`,
+      { method: 'DELETE' }
+    ),
+
+  getCourseAssignments: (courseId: string) =>
+    request<{
+      assignments: Array<
+        Assignment & {
+          mySubmission?: {
+            id: string;
+            submissionText: string;
+            attachmentUrl?: string;
+            grade?: number | null;
+            feedback?: string;
+            status: 'submitted' | 'graded';
+            submittedAt: string;
+          } | null;
+        }
+      >;
+    }>(`/api/courses/${encodeURIComponent(courseId)}/assignments`).then((r) => r.assignments),
+
+  submitAssignment: (assignmentId: string, submissionText: string, attachmentUrl?: string) =>
+    request<{ id: string; assignmentId: string; status: string; submittedAt: string }>(
+      `/api/assignments/${encodeURIComponent(assignmentId)}/submit`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ submissionText, attachmentUrl }),
+      }
+    ),
+
+  updateAssignment: (id: string, payload: { courseId: string; lessonId?: string | null; title: string; instructions: string; dueDate?: string; maxMarks?: number }) =>
+    request<{ id: string; title: string }>(`/api/assignments/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: JSON.stringify(payload)
+    }),
+
+  createAssignment: (payload: {
+    courseId: string;
+    title: string;
+    instructions: string;
+    dueDate?: string;
+    maxMarks?: number;
+    lessonId?: string | null;
+  }) =>
+    request<{ id: string; title: string }>('/api/assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  gradeSubmission: (submissionId: string, grade: number, feedback?: string) =>
+    request<{ id: string; grade: number; status: 'graded'; gradedAt: string }>(
+      `/api/submissions/${encodeURIComponent(submissionId)}/grade`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ grade, feedback }),
+      }
+    ),
+
+  // Portals
+  getStudentOverview: () =>
+    request<{
+      enrollments: Enrollment[];
+      bookedLiveClassIds: string[];
+      certificates: Certificate[];
+      transactions: PaymentTransaction[];
+      attendance: AttendanceRecord[];
+      examAttempts: ExamAttempt[];
+      assignmentSubmissions: AssignmentSubmission[];
+    }>('/api/student/overview'),
+
+  getTeacherOverview: () =>
+    request<{
+      courses: Course[];
+      batches: CourseBatch[];
+      liveClasses: LiveClass[];
+      exams: Exam[];
+      assignments: Assignment[];
+      submissions: AssignmentSubmission[];
+      attendance: AttendanceRecord[];
+    }>('/api/teacher/overview'),
+
+  saveTeacherCourse: (course: Partial<Course>) =>
+    request<{ course: Course }>('/api/teacher/courses', {
+      method: 'POST',
+      body: JSON.stringify(course),
+    }).then((r) => r.course),
+
+  addTeacherLesson: (
+    courseId: string,
+    payload: {
+      title: string;
+      batchId?: string | null;
+      moduleTitle?: string;
+      durationMinutes?: number;
+      videoUrl?: string;
+      notesMarkdown?: string;
+      attachmentUrl?: string;
+      thumbnailUrl?: string;
+      isFreePreview?: boolean;
+      published?: boolean;
+      quizQuestions?: QuizQuestion[];
+    }
+  ) =>
+    request<{ id: string; courseId: string; orderIndex: number }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/lessons`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  updateTeacherCourseModule: (courseId: string, sourceTitle: string, targetTitle: string) =>
+    request<{ courseId: string; sourceTitle: string; targetTitle: string; updatedCount: number }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/modules`,
+      { method: 'PATCH', body: JSON.stringify({ sourceTitle, targetTitle }) }
+    ),
+
+  updateTeacherLesson: (
+    lessonId: string,
+    payload: {
+      title?: string;
+      batchId?: string | null;
+      moduleTitle?: string;
+      durationMinutes?: number;
+      videoUrl?: string;
+      notesMarkdown?: string;
+      attachmentUrl?: string;
+      thumbnailUrl?: string;
+      isFreePreview?: boolean;
+      published?: boolean;
+      quizQuestions?: QuizQuestion[];
+    }
+  ) =>
+    request<{ id: string; courseId: string; title: string }>(
+      `/api/teacher/lessons/${encodeURIComponent(lessonId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+
+  deleteTeacherLesson: (lessonId: string) =>
+    request<{ deleted: string; courseId: string }>(
+      `/api/teacher/lessons/${encodeURIComponent(lessonId)}`,
+      { method: 'DELETE' }
+    ),
+
+  reorderTeacherLessons: (courseId: string, lessonIds: string[]) =>
+    request<{ courseId: string; lessonIds: string[] }>(
+      `/api/teacher/courses/${encodeURIComponent(courseId)}/lessons/reorder`,
+      { method: 'PATCH', body: JSON.stringify({ lessonIds }) }
+    ),
+
+  updateLiveClass: (id: string, payload: {
+    title: string;
+    instructorName?: string;
+    instructorId?: string;
+    track?: string;
+    branchName?: string;
+    scheduledAtLabel?: string;
+    scheduledIso?: string;
+    durationMinutes?: number;
+    seatsTotal?: number;
+    meetingLink?: string;
+    courseId?: string;
+    batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
+  }) =>
+    request<{ liveClass: LiveClass }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  createLiveClass: (payload: {
+    title: string;
+    instructorName?: string;
+    track?: string;
+    branchName?: string;
+    scheduledAtLabel?: string;
+    scheduledIso?: string;
+    durationMinutes?: number;
+    seatsTotal?: number;
+    meetingLink?: string;
+    courseId?: string;
+    batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
+  }) =>
+    request<{ liveClass: LiveClass }>('/api/teacher/live-classes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.liveClass),
+
+  deleteLiveClass: (id: string) =>
+    request<{ deleted: string }>(`/api/teacher/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  toggleLiveClass: (id: string) =>
+    request<{ id: string; active: boolean }>(
+      `/api/teacher/live-classes/${encodeURIComponent(id)}/toggle`,
+      { method: 'PATCH' }
+    ),
+
+  startLiveClassroom: (classId: string, mode: 'p2p' | 'livekit' = 'p2p') =>
+    request<{ classId: string; status: 'live'; startedAt: string; mode: 'p2p' | 'livekit'; room?: { roomName: string; maxParticipants: number; created: boolean } }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/start`,
+      { method: 'POST', body: JSON.stringify({ mode }) }
+    ),
+
+  getLiveKitToken: (classId: string) =>
+    request<{ url: string; roomName: string; token: string; expiresAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-token`,
+      { method: 'POST' }
+    ),
+
+  getLiveKitSelfPermission: (classId: string) =>
+    request<{ classId: string; connected: boolean; canPublish: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-self-permission`
+    ),
+
+  joinLiveClassroom: (classId: string) =>
+    request<{ classId: string; self: { userId: string; displayName: string; role: string }; peers: Array<{ user_id: string; display_name: string; role: string }>; mode: 'p2p' | 'livekit'; signaling: 'https-polling'; iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/join`, { method: 'POST' }
+    ),
+
+  sendLiveClassroomSignal: (classId: string, payload: { type: string; toUserId?: string; payload?: unknown }) =>
+    request<{ accepted: boolean; createdAt: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  pollLiveClassroomSignals: (classId: string, after: string) =>
+    request<{ signals: Array<{ id: string; fromUserId: string; toUserId: string | null; type: string; payload: any; createdAt: string }>; serverTime: string }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/signals?after=${encodeURIComponent(after)}`
+    ),
+
+  leaveLiveClassroom: (classId: string) =>
+    request<{ left: boolean }>(`/api/live-classroom/${encodeURIComponent(classId)}/leave`, { method: 'POST' }),
+
+  endLiveClassroom: (classId: string) =>
+    request<{ classId: string; status: 'ended'; endedAt: string; mediaRoomClosed?: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/end`, { method: 'POST' }
+    ),
+
+  getLiveKitAdminStatus: () => request<{
+    configured: boolean; reachable: boolean; status: 'not_configured' | 'unreachable' | 'healthy';
+    activeRooms: number; connectedParticipants: number; participantCapacity: number;
+    sampledAt?: string; error?: string;
+    classes?: Array<{
+      classId: string; title: string; roomName: string;
+      state: 'waiting_for_service' | 'connected' | 'capacity_mismatch' | 'room_not_found';
+      connectedParticipants: number; maxParticipants: number; capacityVerified?: boolean;
+      learnerSeatsBooked: number; learnerSeatsTotal: number; scheduledAt: string | null;
+    }>;
+  }>('/api/live-classroom/admin-status'),
+
+  getLiveKitParticipants: (classId: string) =>
+    request<{ classId: string; roomName: string; participants: Array<{ userId: string; displayName: string; metadata: string; joinedAt: string | number | null; canPublish: boolean; canSubscribe: boolean }> }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/livekit-participants`
+    ),
+
+  setLiveKitSpeakingPermission: (classId: string, userId: string, canPublish: boolean) =>
+    request<{ classId: string; userId: string; canPublish: boolean; updated: boolean }>(
+      `/api/live-classroom/${encodeURIComponent(classId)}/participants/${encodeURIComponent(userId)}/speaking-permission`,
+      { method: 'POST', body: JSON.stringify({ canPublish }) }
+    ),
+
+  bookLiveClass: (id: string) =>
+    request<{ booked: boolean; alreadyBooked?: boolean; seatsBooked: number }>(
+      `/api/live-classes/${encodeURIComponent(id)}/book`,
+      { method: 'POST' }
+    ),
+
+  getBranchOverview: () =>
+    request<{
+      branches: SiteSettings['campuses'];
+      notices: SiteSettings['notices'];
+      attendance: AttendanceRecord[];
+      admissions: Array<{
+        id: string;
+        txId: string;
+        studentName: string;
+        studentEmail: string;
+        courseTitle: string;
+        amountBdt: number;
+        status: string;
+        gateway: string;
+        createdAt: string;
+      }>;
+    }>('/api/branch/overview'),
+
+  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+    request<{ id: string; sessionDate: string; mode: string; status: string }>(
+      `/api/admin/attendance/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+
+  recordAttendance: (payload: {
+    studentEmail: string;
+    courseTitle: string;
+    sessionDate?: string;
+    mode: 'online' | 'offline';
+    status: 'present' | 'late' | 'absent';
+  }) =>
+    request<{ id: string; recorded: boolean; updated?: boolean; status?: string; sessionDate?: string }>('/api/branch/attendance', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  publishBranchNotice: (payload: {
+    branchName: string;
+    titleBn?: string;
+    titleEn: string;
+    bodyBn?: string;
+    bodyEn: string;
+  }) =>
+    request<{ notice: NonNullable<SiteSettings['notices']>[number] }>('/api/branch/notices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.notice),
+
+  getGuardianOverview: () =>
+    request<{ reports: GuardianReport[] }>('/api/guardian/overview').then((r) => r.reports),
+
+  // Media Library & Uploads
+  getMediaLibrary: () =>
+    request<{ assets: MediaAssetItem[] }>('/api/media/library').then((r) => r.assets),
+
+  uploadMedia: (payload: { dataUrl: string; filename?: string; folder?: string }) =>
+    request<{ url: string; asset: MediaAssetItem }>('/api/media/upload', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateMedia: (filename: string, payload: { name: string; folder: string }) =>
+    request<{ asset: MediaAssetItem }>(`/api/media/${encodeURIComponent(filename)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteMedia: (filename: string) =>
+    request<{ deleted: string }>(`/api/media/${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+    }),
+
+  // Admin Control Center
+  verifyAdminPin: async (pin: string) => {
+    const res = await request<{ verified: boolean; pinToken: string }>('/api/admin/verify-pin', {
+      method: 'POST',
+      body: JSON.stringify({ pin }),
+    });
+    setStoredAdminPinToken(res.pinToken);
+    return res;
+  },
+
+  revokeUserSessions: (uid: string) =>
+    request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
+
+  getStudentIdCards: () =>
+    request<{ cards: Array<{
+      enrollmentId: string;
+      studentId: string;
+      studentName: string;
+      email: string;
+      phone: string;
+      branchId: string;
+      photoUrl: string;
+      courseId: string;
+      courseName: string;
+      batchId: string;
+      batchName: string;
+      admissionDate: string;
+      status: string;
+      verifyUrl: string;
+    }> }>('/api/admin/student-id-cards'),
+
+  getAdminOverview: (today: string) =>
+    request<{
+      analytics: AdminAnalyticsSummary;
+      users: UserProfile[];
+      courses: Course[];
+      liveClasses: LiveClass[];
+      coupons: Coupon[];
+      payments: PaymentTransaction[];
+      enrollments: Enrollment[];
+      admissionApplications: AdmissionApplication[];
+      batches: CourseBatch[];
+      attendance: AttendanceRecord[];
+      logs: ActivityLog[];
+      branchManagers: BranchManagerProfile[];
+      guardianReports: GuardianReport[];
+      certificates: Certificate[];
+      settings: SiteSettings;
+    }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
+
+  saveAdminSettings: (settings: Partial<SiteSettings>) =>
+    request<{ settings: SiteSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    }).then((r) => r.settings),
+
+  saveCarouselConfig: (payload: {
+    heroSliders: HeroSliderItem[];
+    carouselSettings: CarouselSettings;
+  }) =>
+    request<{ heroSliders: HeroSliderItem[]; carouselSettings: CarouselSettings }>(
+      '/api/admin/carousel',
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>
+    request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }).then((r) => r.user),
+
+  submitTeacherVerification: (documentUrl: string) =>
+    request<{ status: string; documentUrl: string }>('/api/teacher/verification', {
+      method: 'POST',
+      body: JSON.stringify({ documentUrl }),
+    }),
+
+  getTeacherVerificationHistory: (teacherUid: string, limit = 50, offset = 0) =>
+    request<{ events: TeacherVerificationAuditEvent[]; limit: number; offset: number; hasMore: boolean }>(
+      `/api/admin/teacher-verification/history?teacherUid=${encodeURIComponent(teacherUid)}&limit=${limit}&offset=${offset}`
+    ),
+
+  reviewTeacherVerification: (uid: string, status: 'approved' | 'rejected', note?: string) =>
+    request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/verification`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, note }),
+    }).then((r) => r.user),
+
+  verifyPayment: (paymentId: string, status: 'verified' | 'rejected', note?: string) =>
+    request<{ id: string; status: string; verifiedAt: string }>(
+      `/api/admin/payments/${encodeURIComponent(paymentId)}/verify`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status, note }),
+      }
+    ),
+
+  saveCoupon: (payload: {
+    code: string;
+    discountPercent: number;
+    expiresAt?: string;
+    active?: boolean;
+  }) =>
+    request<{ id: string; code: string; discountPercent: number }>('/api/admin/coupons', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCoupon: (couponId: string) =>
+    request<{ deleted: string }>(`/api/admin/coupons/${encodeURIComponent(couponId)}`, {
+      method: 'DELETE',
+    }),
+
+  saveAdminCourse: (course: Partial<Course>) =>
+    request<{ course: Course }>('/api/admin/courses', {
+      method: 'POST',
+      body: JSON.stringify(course),
+    }).then((r) => r.course),
+
+  getStoreInventoryHistory: (courseId: string) =>
+    request<{ courseId: string; stockQuantity: number | null; lowStockThreshold: number; movements: Array<{ id: string; action: string; quantity: number; before: number; after: number; referenceId: string; note: string; actorEmail: string; createdAt: string }> }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/inventory`
+    ),
+
+  updateStoreInventory: (courseId: string, payload: { action: 'stock_in' | 'stock_out' | 'set'; quantity: number; note?: string }) =>
+    request<{ courseId: string; stockQuantity: number; lowStock: boolean }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}/inventory`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  deleteAdminCourse: (courseId: string, permanent = false) =>
+    request<{ id: string; permanent: boolean }>(
+      `/api/admin/courses/${encodeURIComponent(courseId)}${permanent ? '?permanent=true' : ''}`,
+      { method: 'DELETE' }
+    ),
+
+  addGuardianReport: (payload: {
+    guardianEmail: string;
+    studentEmail: string;
+    reportPeriod?: string;
+    summaryNote?: string;
+  }) =>
+    request<{ id: string }>('/api/admin/guardian-reports', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateGuardianReport: (id: string, payload: {
+    guardianEmail: string;
+    studentEmail: string;
+    reportPeriod?: string;
+    summaryNote?: string;
+  }) =>
+    request<{ id: string }>(`/api/admin/guardian-reports/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteGuardianReport: (id: string) =>
+    request<{ deleted: string }>(`/api/admin/guardian-reports/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  createAdmissionApplication: (payload: Omit<AdmissionApplication, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'reviewedBy' | 'reviewedAt' | 'linkedUserId' | 'enrollmentId'>) =>
+    request<{ id: string; status: string }>('/api/admin/admission-applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  reviewAdmissionApplication: (id: string, payload: { status: AdmissionApplication['status']; reviewNote?: string; userId?: string }) =>
+    request<{ id: string; status: string; linkedUserId: string; enrollmentId: string; reviewedAt: string }>(
+      `/api/admin/admission-applications/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+
+  grantEnrollment: (userIdOrEmail: string, courseId: string) =>
+    request<{ id: string; userId: string; courseId: string; status: string }>(
+      '/api/admin/enrollments/grant',
+      {
+        method: 'POST',
+        body: JSON.stringify({ userIdOrEmail, courseId }),
+      }
+    ),
+
+  createCourseBatch: (payload: { courseId: string; name: string; startsAt?: string; endsAt?: string }) =>
+    request<{ batch: CourseBatch }>('/api/admin/batches', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.batch),
+
+  updateCourseBatch: (batchId: string, patch: { name?: string; active?: boolean; startsAt?: string; endsAt?: string }) =>
+    request<{ id: string; name: string; active: boolean }>(`/api/admin/batches/${encodeURIComponent(batchId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+
+  updateEnrollment: (enrollmentId: string, patch: {
+    userId?: string;
+    courseId?: string;
+    status?: 'active' | 'suspended' | 'completed';
+    batchId?: string | null;
+  }) =>
+    request<{ enrollment: Enrollment }>(
+      `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+
+  updateEnrollmentStatus: (enrollmentId: string, status: 'active' | 'suspended' | 'completed') =>
+    request<{ id: string; status: string }>(
+      `/api/admin/enrollments/${encodeURIComponent(enrollmentId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    ),
+
+  saveBranchManager: (payload: {
+    id?: string;
+    name: string;
+    email: string;
+    branchName: string;
+    city?: string;
+    phone?: string;
+    active?: boolean;
+  }) =>
+    request<{ id: string }>('/api/admin/branch-managers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteBranchManager: (id: string) =>
+    request<{ deleted: string }>(`/api/admin/branch-managers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  toggleCertificateRevoke: (certId: string, revoked: boolean) =>
+    request<{ certId: string; revoked: boolean }>(
+      `/api/admin/certificates/${encodeURIComponent(certId)}/revoke`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ revoked }),
+      }
+    ),
+
+  // Update & Backup Center
+  getUpdateCenterStatus: () =>
+    request<{
+      currentVersion: string;
+      backups: SystemBackupRecord[];
+      releases: PlatformReleaseRecord[];
+    }>('/api/admin/updates/status'),
+
+  createBackup: (label: string) =>
+    request<{ backup: SystemBackupRecord }>('/api/admin/updates/backups', {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    }).then((r) => r.backup),
+
+  restoreBackup: (backupId: string) =>
+    request<{ restored: boolean; version: string }>(
+      `/api/admin/updates/backups/${encodeURIComponent(backupId)}/restore`,
+      { method: 'POST' }
+    ),
+
+  signUpdatePackage: (payload: {
+    version: string;
+    changelog: string;
+    payload: {
+      siteSettingsPatch?: Record<string, unknown>;
+      noticesToAdd?: unknown[];
+      couponsToUpsert?: unknown[];
+    };
+    simulateFailure?: boolean;
+  }) =>
+    request<{ manifest: Record<string, unknown> }>('/api/admin/updates/sign-package', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.manifest),
+
+  verifyUpdatePackage: (manifest: unknown) =>
+    request<{ valid: boolean; reason?: string; sha256?: string }>('/api/admin/updates/verify', {
+      method: 'POST',
+      body: JSON.stringify(manifest),
+    }),
+
+  applyUpdatePackage: (manifest: unknown) =>
+    request<{
+      releaseId: string;
+      backupId: string;
+      status: 'applied' | 'failed';
+      version?: string;
+      newVersion?: string;
+      errorMessage?: string;
+    }>('/api/admin/updates/apply', {
+      method: 'POST',
+      body: JSON.stringify(manifest),
+    }),
+
+  rollbackRelease: (releaseId: string) =>
+    request<{ rolledBack: boolean; restoredVersion: string }>(
+      `/api/admin/updates/${encodeURIComponent(releaseId)}/rollback`,
+      { method: 'POST' }
+    ),
+
+  downloadSourceZip: async () => {
+    const headers = new Headers();
+    const token = getStoredToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const pinToken = getStoredAdminPinToken();
+    if (pinToken) headers.set('x-admin-pin-token', pinToken);
+    const res = await fetch('/api/admin/updates/source-zip', {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) {
+      let msg = `Download failed (${res.status})`;
+      try {
+        const json = (await res.json()) as { error?: string };
+        if (json.error) msg = json.error;
+      } catch {
+        // ignore
+      }
+      throw new ApiError(msg, res.status);
+    }
+    return res.blob();
+  },
+
+  // Study Coach
+  askStudyCoach: (prompt: string, lang: 'bn' | 'en') =>
+    request<{ answer: string; mode: string; recommendedCourseIds: string[] }>(
+      '/api/study-coach',
+      {
+        method: 'POST',
+        body: JSON.stringify({ prompt, lang }),
+      }
+    ),
+};

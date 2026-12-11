@@ -1,0 +1,113 @@
+import type { SiteSettings, SunriseScene } from '../types/lms';
+import { getSunriseMotionConfig, selectActiveSunriseScene } from '../utils/sunrise';
+
+interface SunriseAnimationProps {
+  settings: SiteSettings;
+}
+
+/**
+ * Renders a slow, restrained sunrise inside the existing dark hero.
+ * The scene is layered behind hero copy and above the starfield background.
+ */
+export function SunriseAnimation({ settings }: SunriseAnimationProps) {
+  const scene = selectActiveSunriseScene(settings.sunriseScenes, settings.activeSunriseSceneId);
+
+  if (!scene) return null;
+
+  const motion = getSunriseMotionConfig(scene);
+  const animationName = `aec-sunrise-${scene.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // The live sun always rises once and remains at its final position.
+  const repeatCount = '1';
+
+  return (
+    <div
+      aria-label="Sunrise animation"
+      role="img"
+      className="aec-sunrise-live pointer-events-none absolute inset-x-0 top-0 z-0 mx-auto w-full overflow-visible"
+      style={{ height: 'clamp(280px, 32vw, 360px)' }}
+      data-testid="homepage-sunrise-animation"
+    >
+      <style>{`
+        @keyframes ${animationName} {
+          0% {
+            transform: translate(-50%, ${motion.riseDistancePx}px);
+            opacity: .02;
+          }
+          72% { opacity: 1; }
+          100% {
+            transform: translate(-50%, -34px);
+            opacity: 1;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-sunrise-motion="${scene.id}"] {
+            animation: none !important;
+            transform: translate(-50%, -34px) !important;
+            opacity: 1 !important;
+          }
+        }
+      `}</style>
+
+      {/* Warm atmospheric bloom blends into the existing starfield. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0"
+        style={{
+          height: '100%',
+          background: `radial-gradient(ellipse at ${motion.sunPositionX}% 100%, ${scene.glowColor}48 0%, ${scene.glowColor}20 23%, rgba(190, 35, 55, .13) 43%, transparent 74%)`,
+          opacity: Math.max(0.08, motion.glowIntensity / 100),
+          filter: 'blur(8px)',
+          mixBlendMode: 'screen',
+        }}
+      />
+
+      {/* Curved planetary horizon: a glowing arc, not a separate sky image. */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 rounded-[50%] border-t"
+        style={{
+          width: 'min(132vw, 1700px)',
+          height: 340,
+          bottom: -245,
+          transform: 'translateX(-50%)',
+          borderColor: `${scene.horizonColor}CC`,
+          background: `radial-gradient(ellipse at 50% 0%, ${scene.glowColor}22 0%, rgba(124, 28, 48, .12) 28%, transparent 68%)`,
+          boxShadow: `0 -12px ${motion.horizonHeight * 2}px ${scene.glowColor}38, 0 -2px 14px ${scene.glowColor}55`,
+        }}
+      />
+
+      {/* Sun rises gently and remains behind all hero text and category cards. */}
+      <div
+        aria-hidden="true"
+        className="absolute rounded-full"
+        data-sunrise-motion={scene.id}
+        style={{
+          width: motion.sunSizePx,
+          height: motion.sunSizePx,
+          left: `${motion.sunPositionX}%`,
+          bottom: '15%',
+          background: `radial-gradient(circle at 35% 28%, #FFFDF2 0%, #FFE6A3 16%, ${scene.glowColor} 48%, #F05A43 78%, #B9233D 100%)`,
+          boxShadow: `0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 28)}px ${Math.round(motion.sunSizePx * motion.glowIntensity / 65)}px ${scene.glowColor}99, 0 0 ${Math.round(motion.sunSizePx * motion.glowIntensity / 12)}px ${scene.glowColor}55, 0 18px 70px rgba(239, 68, 68, .28)`,
+          animation: `${animationName} ${motion.durationSeconds}s ${motion.easing} ${motion.delaySeconds}s ${repeatCount}`,
+          animationFillMode: 'forwards',
+          opacity: 0,
+          willChange: 'transform, opacity',
+          mixBlendMode: 'screen',
+        }}
+      />
+
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-[35px] h-px"
+        style={{
+          background: `linear-gradient(90deg, transparent 4%, ${scene.horizonColor}44 24%, ${scene.glowColor}CC 50%, ${scene.horizonColor}44 76%, transparent 96%)`,
+          boxShadow: `0 0 16px ${scene.glowColor}66`,
+        }}
+      />
+    </div>
+  );
+}
+
+export function getActiveSunriseScene(settings: SiteSettings): SunriseScene | undefined {
+  return selectActiveSunriseScene(settings.sunriseScenes, settings.activeSunriseSceneId);
+}

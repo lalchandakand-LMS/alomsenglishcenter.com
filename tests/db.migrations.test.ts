@@ -1,0 +1,412 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createDatabaseAdapter, runMigrations, type DatabaseAdapter } from '../server/db/adapter.js';
+import { seedDatabase } from '../server/db/seed.js';
+
+test('schema migrations are recorded once and do not replay legacy data updates', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const otpTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_verification_codes'"
+    );
+    const rateLimitTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'auth_rate_limits'"
+    );
+    assert.equal(otpTable?.name, 'email_verification_codes');
+    assert.equal(rateLimitTable?.name, 'auth_rate_limits');
+    const first = await db.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.deepEqual(
+      first.map((row) => row.migration_id),
+      [
+        '001_initial.sql',
+        '002_attendance_dedup_keys.sql',
+        '003_assign_seed_courses_to_teacher.sql',
+        '004_security_and_completeness.sql',
+        '005_course_batches.sql',
+        '006_real_channel_course_content.sql',
+        '007_reapply_real_channel_course_content.sql',
+        '008_force_legacy_channel_course_content.sql',
+        '009_stamp_real_channel_catalog_revision.sql',
+        '010_publish_verified_job_english_course.sql',
+        '011_admission_applications.sql',
+        '012_teacher_verification.sql',
+        '013_course_details_and_seo.sql',
+        '014_lesson_linked_assignments.sql',
+        '015_store_inventory.sql',
+        '016_email_verification_codes.sql',
+        '017_auth_rate_limits.sql',
+        '018_live_class_batch_and_mode.sql',
+        '019_live_classroom_signaling.sql',
+        '020_live_classroom_student_lock.sql',
+        '022_password_reset_codes.sql',
+      ]
+    );
+
+    await db.run(
+      `INSERT INTO courses (
+        id, title, subtitle, category, level, instructor_name, instructor_id,
+        price_bdt, lesson_count, syllabus_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['migration-test-course', 'Migration Test', '', 'test', 'beginner', 'Alomgir Hossain', '', 0, 0, '[]', 'now', 'now']
+    );
+    await db.run(
+      `INSERT INTO live_classes (
+        id, title, instructor_name, track, scheduled_at_label, scheduled_iso,
+        meeting_link, created_at, instructor_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['migration-test-live', 'Migration Test Live', 'Alomgir Hossain', 'test', 'today', '2026-12-03', '', 'now', '']
+    );
+
+    await runMigrations(db);
+    const course = await db.get<{ instructor_id: string }>(
+      'SELECT instructor_id FROM courses WHERE id = ?',
+      ['migration-test-course']
+    );
+    const liveClass = await db.get<{
+      instructor_id: string;
+      course_id: string | null;
+      batch_id: string | null;
+      class_mode: string;
+    }>(
+      'SELECT instructor_id, course_id, batch_id, class_mode FROM live_classes WHERE id = ?',
+      ['migration-test-live']
+    );
+    assert.equal(course?.instructor_id, '');
+    assert.equal(liveClass?.instructor_id, '');
+    assert.equal(liveClass?.course_id, null);
+    assert.equal(liveClass?.batch_id, null);
+    assert.equal(liveClass?.class_mode, 'external');
+
+    const second = await db.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.deepEqual(second, first);
+  } finally {
+    await db.close();
+  }
+});
+
+test('fresh sample seeding installs verified channel lessons once and preserves later Admin edits', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await seedDatabase({ db, includeSampleCatalog: true });
+
+    const course = await db.get<{ title: string; lesson_count: number; thumbnail_url: string }>(
+      'SELECT title, lesson_count, thumbnail_url FROM courses WHERE id = ?',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(course?.title, 'SSC & HSC English Board Preparation');
+    assert.equal(Number(course?.lesson_count), 13);
+    assert.match(course?.thumbnail_url || '', /i\.ytimg\.com\/vi\//);
+
+    const lessons = await db.all<{
+      video_url: string;
+      is_free_preview: number;
+      is_published: number;
+    }>(
+      'SELECT video_url, is_free_preview, is_published FROM lessons WHERE course_id = ? AND is_published = 1',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(lessons.length, 13);
+    assert.ok(lessons.every((lesson) => lesson.video_url.includes('youtube.com/watch?v=')));
+    assert.ok(lessons.every((lesson) => Number(lesson.is_free_preview) === 0));
+
+    const hiddenCourse = await db.get<{ published: number }>(
+      'SELECT published FROM courses WHERE id = ?',
+      ['corporate-business-english']
+    );
+    assert.equal(Number(hiddenCourse?.published), 0);
+
+    const jobCourse = await db.get<{ title: string; price_bdt: number; lesson_count: number; published: number }>(
+      'SELECT title, price_bdt, lesson_count, published FROM courses WHERE id = ?',
+      ['bcs-bank-job-english-prep']
+    );
+    assert.equal(jobCourse?.title, 'Competitive English: Grammar & Vocabulary for Admission and Jobs');
+    assert.equal(Number(jobCourse?.price_bdt), 0);
+    assert.equal(Number(jobCourse?.lesson_count), 5);
+    assert.equal(Number(jobCourse?.published), 1);
+
+    const jobLessons = await db.all<{ video_url: string; is_published: number }>(
+      'SELECT video_url, is_published FROM lessons WHERE course_id = ? AND is_published = 1',
+      ['bcs-bank-job-english-prep']
+    );
+    assert.equal(jobLessons.length, 5);
+    assert.ok(jobLessons.every((lesson) => lesson.video_url.includes('youtube.com/watch?v=')));
+
+    const catalogMarker = await db.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(catalogMarker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v2'
+    );
+
+    await db.run("UPDATE courses SET title = 'Admin custom course title' WHERE id = ?", [
+      'hsc-ssc-english-a-plus',
+    ]);
+    await seedDatabase({ db, includeSampleCatalog: true });
+    const afterReseed = await db.get<{ title: string }>(
+      'SELECT title FROM courses WHERE id = ?',
+      ['hsc-ssc-english-a-plus']
+    );
+    assert.equal(afterReseed?.title, 'Admin custom course title');
+  } finally {
+    await db.close();
+  }
+});
+
+test('each database adapter receives its own migration run', async () => {
+  const first = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  const second = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(first);
+    await runMigrations(second);
+    const [a, b] = await Promise.all([
+      first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
+      second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
+    ]);
+    assert.equal(Number(a?.count), 21);
+    assert.equal(Number(b?.count), 21);
+  } finally {
+    await first.close();
+    await second.close();
+  }
+});
+
+
+test('legacy schema with missing additive lesson columns is repaired without replaying migrations', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    await db.run(
+      'INSERT INTO lessons (id, course_id, title) VALUES (?, ?, ?)',
+      ['legacy-lesson', 'legacy-course', 'Existing lesson']
+    );
+
+    // Simulate a pre-ledger production schema whose three additive lesson columns
+    // were never installed, while all core tables and other required columns exist.
+    await db.exec('DELETE FROM schema_migrations');
+    await db.exec('ALTER TABLE courses DROP COLUMN description');
+    await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN requirements_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN target_audience_json');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_title');
+    await db.exec('ALTER TABLE courses DROP COLUMN seo_description');
+    await db.exec('ALTER TABLE assignments DROP COLUMN lesson_id');
+    await db.exec('ALTER TABLE lessons DROP COLUMN attachment_url');
+    await db.exec('ALTER TABLE lessons DROP COLUMN thumbnail_url');
+    await db.exec('ALTER TABLE lessons DROP COLUMN is_published');
+
+    // Use a fresh adapter identity to simulate a process restart; the migration
+    // runner intentionally memoizes each adapter's first execution.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const lesson = await legacyDb.get<{
+      title: string;
+      attachment_url: string | null;
+      thumbnail_url: string;
+      is_published: number;
+    }>(
+      'SELECT title, attachment_url, thumbnail_url, is_published FROM lessons WHERE id = ?',
+      ['legacy-lesson']
+    );
+    assert.equal(lesson?.title, 'Existing lesson');
+    assert.equal(lesson?.attachment_url, '');
+    assert.equal(lesson?.thumbnail_url, '');
+    assert.equal(Number(lesson?.is_published), 1);
+
+    const courseColumns = await legacyDb.all<{ name: string }>('PRAGMA table_info(courses)');
+    const courseColumnNames = new Set(courseColumns.map((column) => column.name));
+    for (const column of ['description', 'learning_outcomes_json', 'requirements_json', 'target_audience_json', 'seo_title', 'seo_description']) {
+      assert.ok(courseColumnNames.has(column), `legacy courses table should contain ${column}`);
+    }
+    const assignmentColumns = await legacyDb.all<{ name: string }>('PRAGMA table_info(assignments)');
+    assert.ok(assignmentColumns.some((column) => column.name === 'lesson_id'));
+
+    const migrations = await legacyDb.all<{ migration_id: string }>(
+      'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
+    );
+    assert.equal(migrations.length, 21);
+  } finally {
+    await db.close();
+  }
+});
+
+test('migration 009 repairs a legacy catalog marker when migration 008 was already recorded', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await seedDatabase({ db, includeSampleCatalog: true });
+    await db.run(
+      "UPDATE site_settings SET setting_json = ? WHERE setting_key = 'real_channel_catalog_seeded'",
+      [JSON.stringify({ appliedBy: '008_force_legacy_channel_course_content' })]
+    );
+    await db.run(
+      "DELETE FROM schema_migrations WHERE migration_id = '009_stamp_real_channel_catalog_revision.sql'"
+    );
+
+    // A new adapter identity represents a process restart, so the new migration is evaluated again.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const marker = await legacyDb.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v2'
+    );
+    const migration = await legacyDb.get<{ migration_id: string }>(
+      "SELECT migration_id FROM schema_migrations WHERE migration_id = '009_stamp_real_channel_catalog_revision.sql'"
+    );
+    assert.equal(migration?.migration_id, '009_stamp_real_channel_catalog_revision.sql');
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('production migration repair restores a missing verified course after catalog migrations were recorded', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const targetCourseId = 'varsity-admission-english-ka-kha';
+    await db.run('DELETE FROM lessons WHERE course_id = ?', [targetCourseId]);
+    await db.run('DELETE FROM courses WHERE id = ?', [targetCourseId]);
+    await db.run("DELETE FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'");
+
+    // Simulate a production restart where migrations 006–009 are already in the ledger.
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const course = await legacyDb.get<{ title: string }>(
+      'SELECT title FROM courses WHERE id = ?',
+      [targetCourseId]
+    );
+    assert.equal(course?.title, 'University Admission English: DU MCQ & Vocabulary');
+
+    const lessons = await legacyDb.get<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM lessons WHERE course_id = ?',
+      [targetCourseId]
+    );
+    assert.equal(Number(lessons?.total), 3);
+
+    const marker = await legacyDb.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'real_channel_catalog_seeded'"
+    );
+    assert.equal(
+      JSON.parse(String(marker?.setting_json || '{}')).catalogRevision,
+      'real-channel-catalog-v2'
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+
+
+test('legacy Admin databases receive teacher verification columns through idempotent compatibility repair', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      await db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
+    }
+    await db.exec('DELETE FROM schema_migrations');
+
+    const legacyDb = new Proxy(db, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as DatabaseAdapter;
+    await runMigrations(legacyDb);
+
+    const columns = await legacyDb.all<{ name: string }>('PRAGMA table_info(users)');
+    const names = new Set(columns.map((column) => column.name));
+    for (const column of [
+      'teacher_verification_status',
+      'teacher_document_url',
+      'teacher_verification_note',
+      'teacher_verified_by',
+      'teacher_verified_at',
+    ]) {
+      assert.ok(names.has(column), `legacy users table should contain ${column}`);
+    }
+    const classroomTables = await legacyDb.all<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('live_classroom_members', 'live_classroom_signals')"
+    );
+    assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
+    const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
+    assert.equal(Number(total?.count), 21, 'the legacy repair should apply every migration, including password recovery');
+    await runMigrations(legacyDb);
+    const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
+    assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
+  } finally {
+    await db.close();
+  }
+});
+
+
+
+test('Store inventory schema starts uninitialized and records stock movements without guessing legacy quantities', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const columns = await db.all<{ name: string }>('PRAGMA table_info(courses)');
+    assert.ok(columns.some((column) => column.name === 'stock_quantity'));
+    assert.ok(columns.some((column) => column.name === 'low_stock_threshold'));
+
+    await db.run(
+      `INSERT INTO courses (id, title, subtitle, category, level, instructor_name, instructor_id,
+        price_bdt, lesson_count, syllabus_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-legacy-book', 'Legacy Book', '', 'Book Store', 'All Levels', 'AEC', '', 500, 0, '[]', 'now', 'now']
+    );
+    const legacy = await db.get<{ stock_quantity: number | null; low_stock_threshold: number }>(
+      'SELECT stock_quantity, low_stock_threshold FROM courses WHERE id = ?',
+      ['stock-legacy-book']
+    );
+    assert.equal(legacy?.stock_quantity, null);
+    assert.equal(Number(legacy?.low_stock_threshold), 5);
+
+    await db.run(
+      `INSERT INTO inventory_movements (id, course_id, movement_type, quantity, stock_before, stock_after, reference_id, note, actor_email, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['stock-move-1', 'stock-legacy-book', 'opening_stock', 12, 0, 12, '', 'Opening count', 'admin@test.local', 'now']
+    );
+    const movement = await db.get<{ movement_type: string; quantity: number; stock_after: number }>(
+      'SELECT movement_type, quantity, stock_after FROM inventory_movements WHERE id = ?',
+      ['stock-move-1']
+    );
+    assert.equal(movement?.movement_type, 'opening_stock');
+    assert.equal(Number(movement?.quantity), 12);
+    assert.equal(Number(movement?.stock_after), 12);
+  } finally {
+    await db.close();
+  }
+});

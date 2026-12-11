@@ -1,0 +1,27 @@
+# Web Host BD cPanel — Apache / Phusion Passenger Configuration Example
+# Rename to .htaccess in your domain document root if using Passenger reverse proxy or shared routing
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Force HTTPS on production cPanel domains
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Protect sensitive environment, database, and backup files from HTTP access
+<FilesMatch "^(\.env|.*\.sqlite.*|tsconfig.*\.json|package.*\.json)$">
+  Require all denied
+</FilesMatch>
+
+# Cache static compiled assets & uploaded images
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/png "access plus 7 days"
+  ExpiresByType image/jpeg "access plus 7 days"
+  ExpiresByType image/webp "access plus 7 days"
+  ExpiresByType text/css "access plus 30 days"
+  ExpiresByType application/javascript "access plus 30 days"
+</IfModule>

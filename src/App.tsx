@@ -1,0 +1,929 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { WifiOff } from 'lucide-react';
+import { apiClient } from './lib/apiClient';
+import { SEED_COURSES, SEED_LIVE_CLASSES, SEED_SITE_SETTINGS } from './data/seedCatalog';
+import type { AppLanguage } from './i18n/translations';
+import type {
+  AppNotification,
+  AppView,
+  AssignmentSubmission,
+  AttendanceRecord,
+  BranchManagerProfile,
+  Certificate,
+  Course,
+  CourseBatch,
+  CourseCategory,
+  Enrollment,
+  ExamAttempt,
+  Lesson,
+  LiveClass,
+  LandingPageKey,
+  PaymentTransaction,
+  SiteSettings,
+  UserProfile,
+} from './types/lms';
+import {
+  filterNotificationsByRole,
+  markAllNotificationsSeen,
+  markNotificationSeen,
+  parseInitialAppRoute,
+} from './utils/lmsLogic';
+import { Navbar } from './components/Navbar';
+import { HeroSection } from './components/HeroSection';
+import { HomeShowcaseSections } from './components/HomeShowcaseSections';
+import { CategoryLandingView } from './components/CategoryLandingView';
+import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
+import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
+import { CourseDetailView } from './components/CourseDetailView';
+import { ClassroomPlayerView } from './components/ClassroomPlayerView';
+import { LiveClassesView } from './components/LiveClassesView';
+import { MyLearningView } from './components/MyLearningView';
+import { TeacherPanelView } from './components/TeacherPanelView';
+import { BranchManagerPanelView } from './components/BranchManagerPanelView';
+import { GuardianPanelView } from './components/GuardianPanelView';
+import { CertificateVerifyView } from './components/CertificateVerifyView';
+import { AdminDashboardView } from './components/AdminDashboardView';
+import { InstallerView } from './components/InstallerView';
+import { AuthModal } from './components/AuthModal';
+import { StudyCoachWidget } from './components/StudyCoachWidget';
+import { SeoPixelManager } from './components/SeoPixelManager';
+import { AecLoadingOverlay } from './components/AecLoadingOverlay';
+
+const SEEN_NOTIF_KEY = 'aec_seen_notifications';
+const SEO_SITE_URL = 'https://alomsenglishcenter.com';
+function seoSlug(value: string): string {
+  return value.normalize('NFKD').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+const SEO_PROGRAM_PATHS: Partial<Record<AppView, string>> = {
+  'landing-class': '/programs/class-5-8', 'landing-ssc': '/programs/ssc',
+  'landing-hsc': '/programs/hsc', 'landing-english': '/programs/english',
+  'landing-skills': '/programs/skills', 'landing-free': '/free-lessons',
+  'landing-store': '/store',
+};
+
+export default function App() {
+  const initialRoute = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parseInitialAppRoute(window.location.search, window.location.pathname)
+        : { view: 'home' as AppView, courseId: null, isSecretAdmin: false },
+    []
+  );
+
+  const [installerState, setInstallerState] = useState<{
+    checked: boolean;
+    needsSetup: boolean;
+    dbClient: string;
+    brandName: string;
+  }>({
+    checked: false,
+    needsSetup: false,
+    dbClient: 'sqlite',
+    brandName: "Alom's English Center",
+  });
+
+  const [lang, setLang] = useState<AppLanguage>(() => {
+    try {
+      return localStorage.getItem('aec_lang') === 'en' ? 'en' : 'bn';
+    } catch {
+      return 'bn';
+    }
+  });
+
+  const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pathMatch = /^\/courses\/([a-z0-9-]+)\/?$/i.exec(window.location.pathname);
+      return pathMatch?.[1] || params.get('category') || 'all';
+    } catch { return 'all'; }
+  });
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
+  const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
+  const [courseBatches, setCourseBatches] = useState<CourseBatch[]>([]);
+  const [liveClasses, setLiveClasses] = useState<LiveClass[]>(SEED_LIVE_CLASSES);
+
+  const [selectedCategory, setSelectedCategory] = useState<CourseCategory | string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [classroomLessons, setClassroomLessons] = useState<Lesson[]>([]);
+  const [initialLessonId, setInitialLessonId] = useState<string | undefined>(undefined);
+
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [apiLoadingCount, setApiLoadingCount] = useState(0);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [paymentTransactions, setPaymentTransactions] = useState<PaymentTransaction[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
+  const [bookedLiveClassIds, setBookedLiveClassIds] = useState<string[]>([]);
+  const initialCourseAppliedRef = useRef(false);
+
+  const [classBatchModalOpen, setClassBatchModalOpen] = useState(false);
+  const [trialModalOpen, setTrialModalOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+
+  const [seenNotificationIds, setSeenNotificationIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(SEEN_NOTIF_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleLanguageChange = (next: AppLanguage) => {
+    setLang(next);
+    try {
+      localStorage.setItem('aec_lang', next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const refreshBootstrap = useCallback(async () => {
+    try {
+      const data = await apiClient.getBootstrap();
+      setSiteSettings(data.settings);
+      setCourses(data.courses);
+      setCourseBatches(data.courseBatches || []);
+      setLiveClasses(data.liveClasses);
+      setBranchManagers(data.branchManagers || []);
+
+      if (initialRoute.courseId && !initialCourseAppliedRef.current) {
+        const match = data.courses.find((c) => c.id === initialRoute.courseId);
+        if (match) {
+          initialCourseAppliedRef.current = true;
+          setSelectedCourse(match);
+          setActiveView('course-detail');
+        }
+      }
+    } catch {
+      // fallback to seed state if offline
+    }
+  }, [initialRoute.courseId]);
+
+  const refreshStudentOverview = useCallback(async () => {
+    try {
+      const ov = await apiClient.getStudentOverview();
+      setEnrollments(ov.enrollments);
+      setCertificates(ov.certificates);
+      setPaymentTransactions(ov.transactions);
+      setAttendanceRecords(ov.attendance);
+      setExamAttempts(ov.examAttempts);
+      setAssignmentSubmissions(ov.assignmentSubmissions);
+      setBookedLiveClassIds(ov.bookedLiveClassIds || []);
+    } catch {
+      // unauthenticated or network error
+    }
+  }, []);
+
+  useEffect(() => {
+    const onStart = () => setApiLoadingCount((count) => count + 1);
+    const onEnd = () => setApiLoadingCount((count) => Math.max(0, count - 1));
+    window.addEventListener('aec:loading-start', onStart);
+    window.addEventListener('aec:loading-end', onEnd);
+    return () => {
+      window.removeEventListener('aec:loading-start', onStart);
+      window.removeEventListener('aec:loading-end', onEnd);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const boot = async () => {
+      try {
+        const inst = await apiClient.getInstallerStatus();
+        if (!active) return;
+        setInstallerState({
+          checked: true,
+          needsSetup: inst.needsSetup,
+          dbClient: inst.dbClient,
+          brandName: inst.brandName,
+        });
+        if (!inst.needsSetup) {
+          await refreshBootstrap();
+          try {
+            const me = await apiClient.getSessionUser();
+            if (active && me) {
+              setUser(me);
+              await refreshStudentOverview();
+            }
+          } catch {
+            // visitor not logged in
+          }
+        }
+      } catch {
+        if (active) {
+          setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
+          await refreshBootstrap();
+        }
+      } finally {
+        // Do not run protected-route guards until the saved login token has been
+        // checked and the current user has been restored (or confirmed absent).
+        if (active) setAuthChecked(true);
+      }
+    };
+    void boot();
+    return () => {
+      active = false;
+    };
+  }, [refreshBootstrap, refreshStudentOverview]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Apply the admin-selected Bengali font globally without overriding English typography.
+  useEffect(() => {
+    const fontStacks: Record<string, string> = {
+      anek: '"Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif',
+      noto: '"Noto Sans Bengali", "Anek Bangla", "Hind Siliguri", sans-serif',
+      hind: '"Hind Siliguri", "Noto Sans Bengali", "Anek Bangla", sans-serif',
+      tiro: '"Tiro Bangla", "Noto Sans Bengali", "Anek Bangla", serif',
+    };
+    const selected = siteSettings.themeColors?.bengaliFont || 'anek';
+    document.documentElement.style.setProperty('--aec-bengali-font', fontStacks[selected] || fontStacks.anek);
+    document.documentElement.style.setProperty('--aec-bengali-display', fontStacks[selected] || fontStacks.anek);
+  }, [siteSettings.themeColors?.bengaliFont]);
+
+  // Secret keyboard shortcut for Admins (Ctrl/Cmd/Alt + Shift + A)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        handleNavigateView('admin');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const openCourseDetail = (course: Course) => {
+    setSelectedCourse(course);
+    setActiveView('course-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openClassroom = async (course: Course, lessonId?: string) => {
+    setSelectedCourse(course);
+    setInitialLessonId(lessonId);
+    try {
+      const res = await apiClient.getCourseLessons(course.id);
+      setClassroomLessons(res.lessons);
+    } catch {
+      setClassroomLessons([]);
+    }
+    setActiveView('classroom');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateView = (view: AppView) => {
+    const role = user?.role;
+    const allowedPortalRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
+      'my-learning': ['student', 'admin'],
+      teacher: ['teacher', 'admin'],
+      'branch-manager': ['branch_manager', 'admin'],
+      guardian: ['guardian', 'admin'],
+      admin: ['admin'],
+    };
+    const requiredRoles = allowedPortalRoles[view];
+    if (requiredRoles && (!role || !requiredRoles.includes(role))) {
+      if (!user) {
+        setAuthModalMode('login');
+        setAuthModalOpen(true);
+      }
+      setActiveView('home');
+      return;
+    }
+    if (view === 'course-detail' && !selectedCourse && courses[0]) {
+      setSelectedCourse(courses[0]);
+    }
+    // Persist only the Admin workspace; other views keep their existing URL behavior.
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      if (view === 'admin') {
+        nextUrl.searchParams.set('view', 'admin');
+        nextUrl.searchParams.delete('admin');
+        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+      } else if (view === 'landing-teachers') {
+        nextUrl.search = '';
+        nextUrl.pathname = '/teachers';
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (SEO_PROGRAM_PATHS[view]) {
+        nextUrl.search = '';
+        nextUrl.pathname = SEO_PROGRAM_PATHS[view]!;
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (view === 'home') {
+        nextUrl.search = '';
+        nextUrl.pathname = '/';
+        window.history.pushState({ ...window.history.state, aecView: 'home' }, '', nextUrl);
+      }
+    }
+    setActiveView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateCategory = (categorySlug: string) => {
+    const safeSlug = categorySlug.trim() || 'all';
+    setLandingCategorySlug(safeSlug);
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.search = '';
+      nextUrl.pathname = safeSlug === 'all' ? '/courses' : '/courses/' + seoSlug(safeSlug);
+      window.history.pushState({ ...window.history.state, aecView: 'landing-category' }, '', nextUrl);
+    }
+    setActiveView('landing-category');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSlideLinkNavigation = (linkUrl: string) => {
+    const parsed = parseInitialAppRoute(
+      linkUrl.includes('?') ? linkUrl.slice(linkUrl.indexOf('?')) : '',
+      linkUrl.split('?')[0] || '/'
+    );
+    if (parsed.courseId) {
+      const found = courses.find((c) => c.id === parsed.courseId);
+      if (found) {
+        openCourseDetail(found);
+        return;
+      }
+    }
+    handleNavigateView(parsed.view);
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await apiClient.logout();
+      setUser(null);
+      setEnrollments([]);
+      setCertificates([]);
+      setPaymentTransactions([]);
+      setAttendanceRecords([]);
+      setExamAttempts([]);
+      setAssignmentSubmissions([]);
+      setBookedLiveClassIds([]);
+      if (['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning'].includes(activeView)) {
+        setActiveView('home');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const notifications: AppNotification[] = useMemo(() => {
+    const base: AppNotification[] = (siteSettings.notices || [])
+      .filter((n) => n.active)
+      .map((n) => ({
+        id: `notice-${n.id}`,
+        title: lang === 'bn' ? n.titleBn : n.titleEn,
+        message: lang === 'bn' ? n.bodyBn : n.bodyEn,
+        createdAtLabel: n.dateLabel,
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
+        targetView: 'home',
+      }));
+
+    if (user?.role === 'student') {
+      base.unshift({
+        id: 'welcome-student',
+        title: lang === 'bn' ? 'লাইভ ব্যাচ ও টাইমড এক্সাম' : 'Live Cohorts & Timed Exams',
+        message:
+          lang === 'bn'
+            ? 'আপনার এনরোল করা কোর্সের ক্লাসরুমে গিয়ে Exam ও Assignment জমা দিন।'
+            : 'Visit your enrolled Classroom to complete Timed Exams and submit Assignments.',
+        createdAtLabel: 'Today',
+        targetRoles: ['student'],
+        targetView: 'my-learning',
+      });
+    }
+
+    return filterNotificationsByRole(base, user?.role || 'student');
+  }, [lang, siteSettings.notices, user?.role]);
+
+  const handleMarkSeen = (id: string) => {
+    setSeenNotificationIds((prev) => {
+      const next = markNotificationSeen(prev, id);
+      try {
+        localStorage.setItem(SEEN_NOTIF_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleMarkAllSeen = () => {
+    setSeenNotificationIds((prev) => {
+      const next = markAllNotificationsSeen(notifications, prev);
+      try {
+        localStorage.setItem(SEEN_NOTIF_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  if (installerState.checked && installerState.needsSetup) {
+    return (
+      <InstallerView
+        dbClient={installerState.dbClient}
+        defaultBrandName={installerState.brandName}
+        onInstalled={async (installedAdmin) => {
+          setUser(installedAdmin);
+          setInstallerState((prev) => ({ ...prev, needsSetup: false }));
+          await refreshBootstrap();
+          await refreshStudentOverview();
+          setActiveView('home');
+        }}
+      />
+    );
+  }
+
+  const isAdmin = Boolean(user && user.role === 'admin');
+  const isBranchManager = Boolean(user && user.role === 'branch_manager');
+  const isPortalWorkspace =
+    (activeView === 'my-learning' && Boolean(user && (user.role === 'student' || isAdmin))) ||
+    (activeView === 'teacher' && Boolean(user && (user.role === 'teacher' || isAdmin))) ||
+    (activeView === 'branch-manager' &&
+      Boolean(user && (user.role === 'branch_manager' || isAdmin))) ||
+    (activeView === 'guardian' && Boolean(user && (user.role === 'guardian' || isAdmin))) ||
+    (activeView === 'admin' && isAdmin);
+
+
+  useEffect(() => {
+    // Installer readiness and authentication readiness are separate: session
+    // restoration is asynchronous and must finish before protected views redirect.
+    if (!installerState.checked || !authChecked) return;
+    const allowedRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
+      'my-learning': ['student', 'admin'],
+      teacher: ['teacher', 'admin'],
+      'branch-manager': ['branch_manager', 'admin'],
+      guardian: ['guardian', 'admin'],
+      admin: ['admin'],
+    };
+    const requiredRoles = allowedRoles[activeView];
+    if (requiredRoles && (!user || !requiredRoles.includes(user.role))) {
+      setActiveView('home');
+      if (!user) {
+        setAuthModalMode('login');
+        setAuthModalOpen(true);
+      }
+    }
+  }, [activeView, installerState.checked, authChecked, user]);
+
+
+  useEffect(() => {
+    const publicView = !['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning', 'classroom', 'live-classes', 'verify-cert'].includes(activeView);
+    const brand = siteSettings.brandName || "Alom's English Center";
+    const category = (siteSettings.categories || []).find((item) => item.slug === landingCategorySlug || seoSlug(item.slug) === landingCategorySlug);
+    const course = activeView === 'course-detail' ? selectedCourse || courses.find((item) => item.id === initialRoute.courseId) : null;
+    const titles: Partial<Record<AppView, string>> = {
+      'landing-class': 'Class 5–8 English Programs', 'landing-ssc': 'SSC English Preparation',
+      'landing-hsc': 'HSC English Preparation', 'landing-english': 'English Learning Programs',
+      'landing-skills': 'Admission & Job Preparation', 'landing-free': 'Free English Lessons',
+      'landing-store': 'English Books & Study Store', 'landing-teachers': 'Our English Teachers',
+    };
+    const pageSeo = siteSettings.landingPageSeo?.[activeView as LandingPageKey];
+    const defaultTitle = course ? course.title + ' Course' : activeView === 'landing-category'
+      ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
+      : titles[activeView] || brand;
+    const title = pageSeo?.title?.trim() || defaultTitle;
+    const defaultDescription = course
+      ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
+      : activeView === 'landing-category'
+        ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
+        : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
+    const description = pageSeo?.description?.trim() || defaultDescription;
+    const canonicalPath = activeView === 'landing-category'
+      ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
+      : activeView === 'landing-teachers' ? '/teachers'
+        : SEO_PROGRAM_PATHS[activeView] || (course ? '/course/' + course.id : '/');
+    document.title = title + ' | ' + brand;
+    const setMeta = (name: string, content: string) => {
+      let el = document.head.querySelector('meta[name="' + name + '"]') as HTMLMetaElement | null;
+      if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el); }
+      el.content = content;
+    };
+    const setProperty = (property: string, content: string) => {
+      let el = document.head.querySelector('meta[property="' + property + '"]') as HTMLMetaElement | null;
+      if (!el) { el = document.createElement('meta'); el.setAttribute('property', property); document.head.appendChild(el); }
+      el.content = content;
+    };
+    setMeta('description', description);
+    setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
+    setProperty('og:title', document.title);
+    setProperty('og:description', description);
+    setProperty('og:type', course ? 'article' : 'website');
+    let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
+    let canonicalHref = SEO_SITE_URL + canonicalPath;
+    if (pageSeo?.canonicalUrl) {
+      try {
+        const candidate = new URL(pageSeo.canonicalUrl);
+        if (candidate.protocol === 'https:') canonicalHref = candidate.href;
+      } catch {
+        // Ignore malformed canonical overrides and retain the route's clean canonical URL.
+      }
+    }
+    canonical.href = canonicalHref;
+    const socialImage = pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    if (socialImage) {
+      setProperty('og:image', socialImage);
+      setMeta('twitter:card', 'summary_large_image');
+      setMeta('twitter:title', document.title);
+      setMeta('twitter:description', description);
+    }
+    let pageSchema = document.getElementById('aec-page-schema') as HTMLScriptElement | null;
+    if (!pageSchema) {
+      pageSchema = document.createElement('script');
+      pageSchema.id = 'aec-page-schema';
+      pageSchema.type = 'application/ld+json';
+      document.head.appendChild(pageSchema);
+    }
+    const structuredData = course ? {
+      '@context': 'https://schema.org',
+      '@type': 'Course',
+      name: course.title,
+      description: course.subtitle || course.title,
+      provider: { '@type': 'EducationalOrganization', name: brand, url: SEO_SITE_URL },
+      url: canonicalHref,
+      offers: { '@type': 'Offer', price: Math.max(0, course.priceBdt || 0), priceCurrency: 'BDT', availability: 'https://schema.org/InStock' },
+    } : {
+      '@context': 'https://schema.org',
+      '@type': publicView && activeView !== 'home' ? 'CollectionPage' : 'BreadcrumbList',
+      name: title,
+      description,
+      url: canonicalHref,
+      isPartOf: { '@type': 'WebSite', name: brand, url: SEO_SITE_URL },
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SEO_SITE_URL + '/' },
+        ...(activeView === 'landing-category' ? [
+          { '@type': 'ListItem', position: 2, name: 'Courses', item: SEO_SITE_URL + '/courses' },
+          { '@type': 'ListItem', position: 3, name: category?.nameEn || 'Courses', item: SEO_SITE_URL + canonicalPath },
+        ] : [
+          { '@type': 'ListItem', position: 2, name: title, item: SEO_SITE_URL + canonicalPath },
+        ]),
+      ],
+    };
+    pageSchema.textContent = JSON.stringify(structuredData);
+
+    if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
+      window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
+    }
+  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl]);
+
+  const activeSelectedCourse = selectedCourse || courses[0];
+  const selectedEnrollment = activeSelectedCourse
+    ? enrollments.find((e) => e.courseId === activeSelectedCourse.id)
+    : undefined;
+
+  const isProgramLanding =
+    activeView === 'landing-class' ||
+    activeView === 'landing-ssc' ||
+    activeView === 'landing-hsc' ||
+    activeView === 'landing-english' ||
+    activeView === 'landing-skills' ||
+    activeView === 'landing-free' ||
+    activeView === 'landing-store';
+
+  const scrollToCatalog = () => handleNavigateCategory('all');
+
+  return (
+    <div className="min-h-screen bg-black text-slate-900">
+      <SeoPixelManager settings={siteSettings} />
+      {siteSettings.loadingScreen?.enabled !== false && (!installerState.checked || !authChecked || apiLoadingCount > 0) && (
+        <AecLoadingOverlay settings={siteSettings.loadingScreen} lang={lang} />
+      )}
+
+      {isOffline && (
+        <div className="bg-amber-500 text-slate-950 text-xs font-bold py-1.5 px-4 text-center flex items-center justify-center gap-2">
+          <WifiOff className="w-4 h-4" />
+          <span>
+            {lang === 'bn'
+              ? 'আপনি অফলাইন মোডে আছেন — সেভ করা কোর্স ব্রাউজ করা যাচ্ছে।'
+              : 'You are offline — cached pages remain accessible.'}
+          </span>
+        </div>
+      )}
+
+      {!isPortalWorkspace && (
+        <Navbar
+          activeView={activeView}
+          onNavigate={handleNavigateView}
+          user={user}
+          isAdmin={isAdmin}
+          isBranchManager={isBranchManager}
+          onSignIn={() => {
+            setAuthModalMode('login');
+            setAuthModalOpen(true);
+          }}
+          onOpenRegister={() => {
+            setAuthModalMode('register');
+            setAuthModalOpen(true);
+          }}
+          onSignOut={() => void handleSignOut()}
+          authBusy={authBusy}
+          lang={lang}
+          onChangeLang={handleLanguageChange}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSearchSubmit={scrollToCatalog}
+          onSelectCategory={(cat) => setSelectedCategory(cat)}
+          settings={siteSettings}
+          notifications={notifications}
+          seenNotificationIds={seenNotificationIds}
+          onMarkNotificationSeen={handleMarkSeen}
+          onMarkAllNotificationsSeen={handleMarkAllSeen}
+        />
+      )}
+
+      <main id="top" className={!isPortalWorkspace ? 'aec-public-dark' : undefined}>
+        {activeView === 'home' && (
+          <>
+            <HeroSection
+              settings={siteSettings}
+              onSelectCategory={(cat) => setSelectedCategory(cat)}
+              onExploreCourses={scrollToCatalog}
+              onEnrollNow={() => setTrialModalOpen(true)}
+              onNavigateLink={handleSlideLinkNavigation}
+              onNavigateCategory={handleNavigateCategory}
+              lang={lang}
+            />
+            <HomeShowcaseSections
+              courses={courses}
+              enrollments={enrollments}
+              settings={siteSettings}
+              branchManagers={branchManagers}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onOpenCourse={openCourseDetail}
+              onExploreCourses={scrollToCatalog}
+              onOpenEnrollCatalog={scrollToCatalog}
+              onNavigateView={handleNavigateView}
+              onNavigateCategory={handleNavigateCategory}
+              trialModalOpen={trialModalOpen}
+              onOpenTrialModal={() => setTrialModalOpen(true)}
+              onCloseTrialModal={() => setTrialModalOpen(false)}
+              lang={lang}
+            />
+          </>
+        )}
+
+        {activeView === 'landing-category' && (
+          <CategoryLandingView
+            categorySlug={landingCategorySlug}
+            courses={courses}
+            courseBatches={courseBatches}
+            enrollments={enrollments}
+            settings={siteSettings}
+            onBack={() => handleNavigateView('home')}
+            onOpenCourse={openCourseDetail}
+            onNavigateCategory={handleNavigateCategory}
+            lang={lang}
+          />
+        )}
+
+        {isProgramLanding && (
+          <ProgramLandingViews
+            view={activeView}
+            courses={courses}
+            courseBatches={courseBatches}
+            enrollments={enrollments}
+            settings={siteSettings}
+            branchManagers={branchManagers}
+            onBack={() => handleNavigateView('home')}
+            onOpenCourse={openCourseDetail}
+            onNavigateView={handleNavigateView}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'landing-teachers' && (
+          <TeacherDirectoryLanding
+            settings={siteSettings}
+            lang={lang}
+            onBack={() => handleNavigateView('home')}
+          />
+        )}
+
+        {activeView === 'course-detail' && activeSelectedCourse && (
+          <CourseDetailView
+            course={activeSelectedCourse}
+            enrollment={selectedEnrollment}
+            liveClasses={liveClasses}
+            siteSettings={siteSettings}
+            isSignedIn={Boolean(user)}
+            onBack={() => handleNavigateView('home')}
+            onOpenClassroom={(crs, lid) => void openClassroom(crs, lid)}
+            onCheckoutCompleted={async () => {
+              await refreshStudentOverview();
+              await refreshBootstrap();
+            }}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'classroom' && activeSelectedCourse && (
+          <ClassroomPlayerView
+            course={activeSelectedCourse}
+            lessons={classroomLessons}
+            initialLessonId={initialLessonId}
+            enrollment={selectedEnrollment}
+            isSignedIn={Boolean(user)}
+            isAdmin={isAdmin}
+            lang={lang}
+            onBack={() => setActiveView('course-detail')}
+            onRefreshStudentState={refreshStudentOverview}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+          />
+        )}
+
+        {activeView === 'live-classes' && (
+          <LiveClassesView
+            liveClasses={liveClasses}
+            bookedLiveClassIds={bookedLiveClassIds}
+            isSignedIn={Boolean(user)}
+            userRole={user?.role || 'student'}
+            onRequireSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onSeatBooked={(liveClassId, seatsBooked) => {
+              setBookedLiveClassIds((prev) =>
+                prev.includes(liveClassId) ? prev : [...prev, liveClassId]
+              );
+              setLiveClasses((prev) =>
+                prev.map((lc) => (lc.id === liveClassId ? { ...lc, seatsBooked } : lc))
+              );
+            }}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'my-learning' && (
+          <MyLearningView
+            user={user}
+            courses={courses}
+            enrollments={enrollments}
+            certificates={certificates}
+            paymentTransactions={paymentTransactions}
+            attendanceRecords={attendanceRecords}
+            examAttempts={examAttempts}
+            assignmentSubmissions={assignmentSubmissions}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            siteSettings={siteSettings}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onOpenClassroom={(c) => void openClassroom(c)}
+            onExploreCourses={scrollToCatalog}
+            onNavigateView={handleNavigateView}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'teacher' && (
+          <TeacherPanelView
+            user={user}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            siteSettings={siteSettings}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onBackHome={() => handleNavigateView('home')}
+            onNavigateView={handleNavigateView}
+            onRefreshBootstrap={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'branch-manager' && (
+          <BranchManagerPanelView
+            user={user}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            siteSettings={siteSettings}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onBackHome={() => handleNavigateView('home')}
+            onNavigateView={handleNavigateView}
+            onRefreshBootstrap={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'guardian' && (
+          <GuardianPanelView
+            user={user}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            siteSettings={siteSettings}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onBackHome={() => handleNavigateView('home')}
+            onNavigateView={handleNavigateView}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+
+        {activeView === 'verify-cert' && <CertificateVerifyView lang={lang} />}
+
+        {activeView === 'admin' && (
+          <AdminDashboardView
+            user={user}
+            siteSettings={siteSettings}
+            notifications={notifications}
+            seenNotificationIds={seenNotificationIds}
+            onMarkNotificationSeen={handleMarkSeen}
+            onMarkAllNotificationsSeen={handleMarkAllSeen}
+            onSignIn={() => {
+              setAuthModalMode('login');
+              setAuthModalOpen(true);
+            }}
+            onBackHome={() => handleNavigateView('home')}
+            onNavigateView={handleNavigateView}
+            onSettingsSaved={refreshBootstrap}
+            onProfileUpdated={(updated) => setUser(updated)}
+            lang={lang}
+          />
+        )}
+      </main>
+
+      <AuthModal
+        open={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={async (authenticatedUser) => {
+          setUser(authenticatedUser);
+          await refreshStudentOverview();
+        }}
+        campuses={siteSettings.campuses || []}
+        lang={lang}
+      />
+
+      <ClassBatchSelectorModal
+        open={classBatchModalOpen}
+        onClose={() => setClassBatchModalOpen(false)}
+        onSelectLanding={(view) => handleNavigateView(view)}
+        lang={lang}
+      />
+
+      {!isPortalWorkspace && (
+        <StudyCoachWidget
+          lang={lang}
+          courses={courses}
+          onOpenCourse={openCourseDetail}
+        />
+      )}
+    </div>
+  );
+}

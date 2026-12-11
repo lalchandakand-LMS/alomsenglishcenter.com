@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Alom's English Center",
+    "slug": "aec-student",
+    "scheme": "aecstudent",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.alomsenglishcenter.student"
+    },
+    "android": {
+      "package": "com.alomsenglishcenter.student",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF7900",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "permissions": [
+        "INTERNET",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
+      ]
+    },
+    "plugins": [
+      "@livekit/react-native-expo-plugin",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Alom's English Center needs photo library access so an Admin can upload website images.",
+          "cameraPermission": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-dev-client",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "AEC Live Classroom needs camera access when you choose to turn your camera on.",
+          "microphonePermission": "AEC Live Classroom needs microphone access when you choose to speak."
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FF7900"
+    },
+    "owner": "aloms-english-center",
+    "extra": {
+      "eas": {
+        "projectId": "28636ac6-1690-47a0-bca8-ff97ebca1d0c"
+      }
+    }
+  }
+}
