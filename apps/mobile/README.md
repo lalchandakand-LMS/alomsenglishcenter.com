@@ -93,7 +93,15 @@ Use the resulting development client for camera/microphone and classroom testing
 npx eas-cli build --platform android --profile preview
 ```
 
-A production build and Play Store submission are intentionally not configured as completed. Before release, verify the production API domain, app icon/splash assets, privacy policy, Android target API, signing credentials, device QA, and Play Console declarations.
+### GitHub Actions Android cloud build
+
+The repository includes a manual **Android EAS Build** workflow at `.github/workflows/android-eas-build.yml`. It supports:
+- `preview`: internal-distribution APK for device QA.
+- `production`: signed Android App Bundle (AAB) build profile for Google Play preparation. This workflow starts the EAS cloud build only; it does not submit to Play Console or publish the app.
+
+To enable it, an owner must add an Expo access token as the repository Actions secret `EXPO_TOKEN` (Settings → Secrets and variables → Actions → New repository secret), then open Actions → Android EAS Build → Run workflow and choose a profile. Never paste the token into chat or commit it. The workflow checks the configured Android application ID and EAS project ID before starting the cloud build.
+
+A production build and Play Store submission are not considered release-complete until a signed AAB has been built, installed/tested, and reviewed against the release checklist. Before release, verify the production API domain, app icon/splash assets, privacy policy, Android target API, signing credentials, device QA, and Play Console declarations.
 
 ## Security notes
 

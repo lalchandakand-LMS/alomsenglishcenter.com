@@ -2,7 +2,7 @@
 
 This checklist is the release gate for the Android-first app. Passing GitHub CI and exporting the JavaScript bundle does not mean a native APK/AAB has been installed or tested on a physical phone.
 
-## Implemented in the current PR
+## Implemented native capabilities in the merged foundation
 
 - Student sign-in, registration, email verification, session restore and sign-out.
 - Native P2P and LiveKit classrooms disable local microphone/camera publishing whenever the app is backgrounded or the device is locked, and restore only the tracks the user had enabled when returning to the foreground. Physical-device lifecycle QA remains required.
@@ -69,6 +69,16 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - For reliable larger classes, deploy an institution-controlled TURN server and later an SFU/media server on a VPS or dedicated server. Keep the current AEC API/signaling contract so the app UI can remain unchanged.
 - Automatic attendance is implemented server-side after five continuous minutes of authenticated heartbeats and has integration coverage for duplicate suppression and stale-heartbeat reset; physical-device validation remains outstanding. Moderation/recording, full native Admin parity for advanced web-only page-builder/layout workflows and production load testing are not release-complete.
 
+## Automated Android build pipeline
+
+- The repository provides a manual GitHub Actions workflow named **Android EAS Build** at `.github/workflows/android-eas-build.yml`.
+- An owner must add the Expo access token as the repository Actions secret `EXPO_TOKEN`; the token must never be committed or shared in chat.
+- Run the workflow with the `preview` profile to create an internal APK for physical-device QA.
+- Run the workflow with the `production` profile to start a signed Android App Bundle (AAB) build for Play Console preparation.
+- The workflow starts an EAS cloud build only. It does not upload or publish to Google Play.
+- Confirm the EAS Android signing credentials are configured in the owner-controlled Expo project before selecting production.
+- Keep the production release blocked until the resulting AAB is installed/tested and all physical-device and Play Console gates below pass.
+
 ## Google Play submission gate
 
 - Complete physical-device QA above.
@@ -76,11 +86,11 @@ This checklist is the release gate for the Android-first app. Passing GitHub CI 
 - Confirm application ID com.alomsenglishcenter.student, versioning, icon, splash screen, privacy policy, data safety declarations, permission disclosures and Play Store screenshots.
 - Review the final AAB and test the Play internal testing track before production rollout.
 
-## Current release status
+## Current Android app release status
 
-- LMS CI and Android workspace CI must both pass on the exact final PR head.
+- LMS CI and Android workspace CI must both pass on the exact final source commit used for the release build.
 - Android JavaScript bundle export is a CI check only; it is not a signed APK/AAB and does not replace device QA.
-- PR #206 must not be marked production-ready or deployed until the outstanding gates above are completed.
+- The native app foundation is merged into the website repository, but the Android app itself is **not production-ready or published** until every outstanding gate above is completed.
 
 
 ## Authentication provider release gate

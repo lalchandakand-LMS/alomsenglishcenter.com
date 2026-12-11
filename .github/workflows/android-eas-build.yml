@@ -1,0 +1,60 @@
+name: Android EAS Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Build profile (production creates a signed Play Store AAB)"
+        required: true
+        type: choice
+        options:
+          - preview
+          - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-eas-build-${{ inputs.profile }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate and start Android cloud build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require Expo access token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the owner-controlled Expo access token as the GitHub Actions secret EXPO_TOKEN, then rerun this workflow."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install mobile dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate Expo app configuration
+        run: |
+          npx expo config --type public > "$RUNNER_TEMP/aec-expo-config.json"
+          node -e "const c=require(process.env.RUNNER_TEMP + '/aec-expo-config.json'); if(c.android?.package !== 'com.alomsenglishcenter.student') throw new Error('Unexpected Android application ID'); if(!c.extra?.eas?.projectId) throw new Error('Missing EAS project ID'); console.log('Expo Android identity and EAS project are configured.');"
+
+      - name: Start signed Android cloud build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_PROFILE: ${{ inputs.profile }}
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile "$BUILD_PROFILE" --non-interactive --no-wait
