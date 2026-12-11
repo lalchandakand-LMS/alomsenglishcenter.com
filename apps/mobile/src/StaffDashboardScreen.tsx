@@ -35,6 +35,7 @@ import { NativeAdminManagementScreen } from './NativeAdminManagementScreen';
 import { NativeAdminAssignmentsScreen } from './NativeAdminAssignmentsScreen';
 import { NativeAdminExamsScreen } from './NativeAdminExamsScreen';
 import { NativeAdminAppsSettingsScreen } from './NativeAdminAppsSettingsScreen';
+import { NativeAdminLiveKitMonitor } from './NativeAdminLiveKitMonitor';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string; primaryColor?: string; accentColor?: string };
 
@@ -812,6 +813,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             </View>
           </View>
         )}
+
+        {user.role === 'admin' && adminOverview && <NativeAdminLiveKitMonitor token={token} />}
 
         {user.role === 'admin' && adminOverview && adminPinToken && (
           <View style={{ borderRadius: 15, borderWidth: 1, borderColor: '#fed7aa', backgroundColor: '#fff7ed', overflow: 'hidden' }}>
