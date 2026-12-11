@@ -3110,7 +3110,8 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
       globalThis.fetch = (async (input: any, init?: any) => {
         const requestUrl = String(input);
-        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')) {
+        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')
+          && !requestUrl.endsWith('/twirp/livekit.RoomService/ListParticipants')) {
           return originalFetch(input, init);
         }
         roomServiceCalls.push({
@@ -3118,9 +3119,30 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
           body: JSON.parse(String(init?.body || '{}')),
           authorization: String(init?.headers?.Authorization || ''),
         });
+        if (requestUrl.endsWith('/ListParticipants')) {
+          return new Response(JSON.stringify({
+            participants: [{
+              identity: studentUid,
+              name: 'AEC Test Student',
+              metadata: JSON.stringify({ role: 'student' }),
+              joinedAt: '2026-12-11T06:00:00.000Z',
+              permission: { canPublish: false, canSubscribe: true },
+            }],
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
       }) as typeof fetch;
       try {
+        const roster = await apiJson<{ participants: Array<{ userId: string; displayName: string; canPublish: boolean }> }>(
+          '/api/live-classroom/' + actualClassId + '/livekit-participants',
+          { token: adminToken }
+        );
+        assert.equal(roster.status, 200);
+        assert.equal(roster.data.participants.length, 1);
+        assert.equal(roster.data.participants[0].userId, studentUid);
+        assert.equal(roster.data.participants[0].displayName, 'AEC Test Student');
+        assert.equal(roster.data.participants[0].canPublish, false);
+
         const grant = await apiJson<{ updated: boolean; canPublish: boolean }>(
           '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
           { method: 'POST', token: adminToken, body: { canPublish: true } }

@@ -336,6 +336,77 @@ export async function ensureLiveKitRoom(input: {
   return { roomName: input.roomName, maxParticipants: 100, created };
 }
 
+/** Staff-only participant roster for the LiveKit SFU room. */
+liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const actor = await db.get<{ role: string; active: number }>(
+      'SELECT role, active FROM users WHERE uid = ?',
+      [req.user!.uid]
+    );
+    if (!actor || Number(actor.active) !== 1 || !['admin', 'teacher'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only an active teacher or admin can view the LiveKit participant list.' });
+      return;
+    }
+    const access = await getClassAccess(req.params.classId, req);
+    if ('error' in access || !access.staff) {
+      res.status(access && 'error' in access && access.error === 'not_found' ? 404 : 403)
+        .json({ error: 'Only the assigned teacher or an admin can view LiveKit participants.' });
+      return;
+    }
+    if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'livekit') {
+      res.status(409).json({ error: 'Participant roster is available only in an active LiveKit classroom.' });
+      return;
+    }
+    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+      res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
+      return;
+    }
+    const roomName = `aec-${req.params.classId}`;
+    const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
+    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
+    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/ListParticipants`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: roomName }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      res.status(response.status === 404 ? 409 : 502).json({
+        error: response.status === 404 ? 'The LiveKit room is not currently available.' : 'LiveKit could not retrieve the participant list.',
+      });
+      return;
+    }
+    const result = await response.json() as {
+      participants?: Array<{
+        identity?: string;
+        name?: string;
+        metadata?: string;
+        joinedAt?: string | number;
+        permission?: { canPublish?: boolean; canSubscribe?: boolean };
+      }>;
+    };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      classId: req.params.classId,
+      roomName,
+      participants: (result.participants || []).map((participant) => ({
+        userId: String(participant.identity || ''),
+        displayName: String(participant.name || participant.identity || 'AEC Participant').slice(0, 120),
+        metadata: String(participant.metadata || '').slice(0, 500),
+        joinedAt: participant.joinedAt ?? null,
+        canPublish: Boolean(participant.permission?.canPublish),
+        canSubscribe: Boolean(participant.permission?.canSubscribe),
+      })).filter((participant) => participant.userId),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to retrieve LiveKit participants.' });
+  }
+});
+
 /**
  * Teacher/Admin can grant or revoke a learner's microphone permission.
  * The student JWT remains listen-only; the authoritative permission is changed
