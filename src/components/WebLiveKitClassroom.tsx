@@ -162,7 +162,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
           if (!disposedRef.current) setRoomCount(Math.max(room.numParticipants, speakers.length));
         });
         room.on(RoomEvent.Disconnected, () => {
-          if (!disposedRef.current && !classEnded) setError('LiveKit সংযোগ বিচ্ছিন্ন হয়েছে। নেটওয়ার্ক পরীক্ষা করে পুনরায় যোগ দিন।');
+          if (!disposedRef.current && !classEndedRef.current) setError('LiveKit সংযোগ বিচ্ছিন্ন হয়েছে। নেটওয়ার্ক পরীক্ষা করে পুনরায় যোগ দিন।');
           setConnected(false);
         });
 
@@ -309,6 +309,7 @@ export function WebLiveKitClassroom({ liveClass, userRole, canEnd = false, onClo
   };
 
   const leaveClass = async () => {
+    disposedRef.current = true;
     if (joinedRef.current) {
       await apiClient.leaveLiveClassroom(liveClass.id).catch(() => undefined);
       joinedRef.current = false;
