@@ -537,6 +537,38 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
     );
   };
 
+  const restoreCourseToDraft = (course: NativeAdminOverview['courses'][number]) => {
+    if (!adminPinToken || user.role !== 'admin') { setError('কোর্স Restore করতে Admin PIN যাচাই করুন।'); return; }
+    Alert.alert(
+      'Trash থেকে ফিরিয়ে আনবেন?',
+      'কোর্সটি Draft হিসেবে ফিরবে। প্রকাশ করার আগে Course details যাচাই করুন।',
+      [
+        { text: 'বাতিল', style: 'cancel' },
+        { text: 'Restore as Draft', onPress: () => { void (async () => {
+          setSavingCourse(true); setError('');
+          try {
+            await saveNativeAdminCourse(token, adminPinToken, {
+              id: course.id, title: course.title, titleBn: course.titleBn || '',
+              subtitle: course.subtitle || '', subtitleBn: course.subtitleBn || '',
+              description: course.description || '',
+              learningOutcomes: course.learningOutcomes || [], requirements: course.requirements || [],
+              targetAudience: course.targetAudience || [], seoTitle: course.seoTitle || '',
+              seoDescription: course.seoDescription || '', category: course.category || 'IELTS',
+              level: course.level || 'Intermediate', instructorName: course.instructorName || 'Alomgir Hossain',
+              priceBdt: Number(course.priceBdt ?? course.price ?? 0), originalPriceBdt: Number(course.originalPriceBdt ?? 0),
+              stockQuantity: course.stockQuantity, lowStockThreshold: Number(course.lowStockThreshold ?? 5),
+              durationLabel: course.durationLabel || '12 Weeks', thumbnailUrl: course.thumbnailUrl || course.imageUrl || '',
+              published: false, trashed: false,
+            });
+            await load();
+            Alert.alert('Restore সম্পন্ন', 'কোর্সটি Draft হিসেবে ফিরেছে।');
+          } catch (err) { setError(err instanceof Error ? err.message : 'কোর্স Restore করা যায়নি।'); }
+          finally { setSavingCourse(false); }
+        })(); } },
+      ],
+    );
+  };
+
   const grantEnrollment = async () => {
     if (!adminPinToken || user.role !== 'admin') { setError('ভর্তি দিতে Admin PIN যাচাই করুন।'); return; }
     const lookup = grantStudentLookup.trim();
@@ -1046,7 +1078,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   <Text style={{ color: '#475569', fontSize: 10 }}>{course.category || 'Course'} · ৳{Number(course.priceBdt ?? course.price ?? 0).toLocaleString()} · {course.published === false ? 'Draft' : 'Published'}</Text>
                 </View>
                 <Pressable disabled={savingCourse} onPress={() => editCourse(course)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#e66d0b' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>Edit</Text></Pressable>
-                <Pressable disabled={savingCourse} onPress={() => confirmArchiveCourse(course.id, course.title)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#7f2e35' }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>Archive</Text></Pressable>
+                {course.trashed ? (
+                  <Pressable disabled={savingCourse} onPress={() => restoreCourseToDraft(course)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#17633e', opacity: savingCourse ? 0.55 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Restore</Text></Pressable>
+                ) : (
+                  <Pressable disabled={savingCourse} onPress={() => confirmArchiveCourse(course.id, course.title)} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: '#7f2e35' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>Archive</Text></Pressable>
+                )}
               </View>
             ))}
             {adminOverview.courses.length === 0 && <Text style={{ color: '#475569', fontSize: 11 }}>এখনো কোনো কোর্স নেই।</Text>}
