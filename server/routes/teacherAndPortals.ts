@@ -640,9 +640,9 @@ portalsRouter.post(
         meetingLink?: string;
         courseId?: string;
         batchId?: string;
-        classMode?: 'external' | 'p2p';
+        classMode?: 'external' | 'p2p' | 'livekit';
       };
-      const classMode = body.classMode === 'p2p' ? 'p2p' : 'external';
+      const classMode = body.classMode === 'p2p' || body.classMode === 'livekit' ? body.classMode : 'external';
       const meetingLink = (body.meetingLink || '').trim();
       if (!body.title || (classMode === 'external' && !meetingLink)) {
         res.status(400).json({ error: 'Provide a class title and a meeting link for external classes.' });
@@ -671,7 +671,7 @@ portalsRouter.post(
       }
       const courseId = (body.courseId || '').trim();
       const batchId = (body.batchId || '').trim();
-      if (classMode === 'p2p' && (!courseId || !batchId)) {
+      if ((classMode === 'p2p' || classMode === 'livekit') && (!courseId || !batchId)) {
         res.status(400).json({ error: 'Select the course and batch for an AEC classroom.' });
         return;
       }
@@ -721,7 +721,7 @@ portalsRouter.post(
           (body.scheduledAtLabel || 'Tomorrow 8:00 PM').trim(),
           scheduledIso,
           durationMinutes,
-          classMode === 'p2p' ? 6 : Math.max(10, Number(body.seatsTotal ?? 150)),
+          classMode === 'p2p' ? 6 : classMode === 'livekit' ? 99 : Math.max(10, Number(body.seatsTotal ?? 150)),
           meetingLink,
           now,
           courseId || null,
@@ -755,7 +755,7 @@ portalsRouter.put(
       const body = req.body as {
         title?: string; instructorName?: string; instructorId?: string; track?: string; branchName?: string;
         scheduledAtLabel?: string; scheduledIso?: string; durationMinutes?: number;
-        seatsTotal?: number; meetingLink?: string; classMode?: 'external' | 'p2p';
+        seatsTotal?: number; meetingLink?: string; classMode?: 'external' | 'p2p' | 'livekit';
         courseId?: string; batchId?: string;
       };
       const title = (body.title ?? String(current.title || '')).trim();
@@ -770,7 +770,8 @@ portalsRouter.put(
         res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' });
         return;
       }
-      const nextClassMode = body.classMode ?? (String(current.class_mode || 'external') === 'p2p' ? 'p2p' : 'external');
+      const currentMode = String(current.class_mode || 'external');
+      const nextClassMode = body.classMode ?? (currentMode === 'p2p' || currentMode === 'livekit' ? currentMode : 'external');
       if (Number(current.active || 0) === 1 && nextClassMode !== String(current.class_mode || 'external')) {
         res.status(409).json({ error: 'End the active classroom before changing its classroom type.' });
         return;
@@ -789,13 +790,13 @@ portalsRouter.put(
         nextInstructorId = selectedTeacher.uid;
         nextInstructorName = selectedTeacher.display_name;
       }
-      const nextCourseId = nextClassMode === 'p2p'
+      const nextCourseId = nextClassMode === 'p2p' || nextClassMode === 'livekit'
         ? String(body.courseId ?? current.course_id ?? '').trim()
         : '';
-      const nextBatchId = nextClassMode === 'p2p'
+      const nextBatchId = nextClassMode === 'p2p' || nextClassMode === 'livekit'
         ? String(body.batchId ?? current.batch_id ?? '').trim()
         : '';
-      if (nextClassMode === 'p2p') {
+      if (nextClassMode === 'p2p' || nextClassMode === 'livekit') {
         if (!nextCourseId || !nextBatchId) {
           res.status(400).json({ error: 'Select a course and active batch for an AEC classroom.' });
           return;
@@ -815,7 +816,8 @@ portalsRouter.put(
           : 'A class title and valid http(s) meeting link are required.' });
         return;
       }
-      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, Number(body.seatsTotal ?? current.seats_total ?? 30)));
+      const requestedSeats = nextClassMode === 'p2p' ? 6 : nextClassMode === 'livekit' ? 99 : Number(body.seatsTotal ?? current.seats_total ?? 30);
+      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, requestedSeats));
       await db.run(
         'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, branch_name = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ?',
         [

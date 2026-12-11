@@ -78,7 +78,7 @@ export function mapLiveClassRow(row: Record<string, unknown>): LiveClass {
     active: Number(row.active ?? 1) === 1,
     courseId: row.course_id ? String(row.course_id) : '',
     batchId: row.batch_id ? String(row.batch_id) : '',
-    classMode: String(row.class_mode || 'external') === 'p2p' ? 'p2p' : 'external',
+    classMode: String(row.class_mode || 'external') === 'livekit' ? 'livekit' : String(row.class_mode || 'external') === 'p2p' ? 'p2p' : 'external',
   };
 }
 

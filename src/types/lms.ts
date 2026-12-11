@@ -183,7 +183,7 @@ export interface LiveClass {
   active: boolean;
   courseId?: string;
   batchId?: string;
-  classMode?: 'external' | 'p2p';
+  classMode?: 'external' | 'p2p' | 'livekit';
   trashed?: boolean;
 }
 

@@ -772,6 +772,7 @@ export default function App() {
             liveClasses={liveClasses}
             bookedLiveClassIds={bookedLiveClassIds}
             isSignedIn={Boolean(user)}
+            userRole={user?.role || 'student'}
             onRequireSignIn={() => {
               setAuthModalMode('login');
               setAuthModalOpen(true);
