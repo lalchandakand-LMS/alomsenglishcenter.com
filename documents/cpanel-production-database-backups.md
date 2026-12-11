@@ -37,8 +37,9 @@ The repository includes `scripts/restore-cpanel-database.sh` for an explicitly a
 1. Requires `CONFIRM_DATABASE_RESTORE=YES`, an exact backup path, and its SHA-256 checksum.
 2. Refuses backups outside the private `.aec-deploy-backups` directory, invalid checksums, invalid gzip streams, and non-MySQL configurations.
 3. Creates and verifies a fresh backup of the database as it exists immediately before restoration. If this safety backup cannot be created, the restore stops.
-4. Restores the selected dump using the database credentials in the existing application `.env`, without printing credentials.
-5. Checks that a database connection still works and reports both the restored backup and the pre-restore safety backup.
+4. Verifies the dump's `USE` target matches `DB_NAME`; removes only the matching `CREATE DATABASE` statement because cPanel database users may not have permission to create databases, while the configured database must already exist.
+5. Restores the selected dump using the database credentials in the existing application `.env`, without printing credentials.
+6. Checks that a database connection still works and reports both the restored backup and the pre-restore safety backup.
 
 Example command (replace every placeholder with values you have independently verified; do not paste passwords or secrets):
 
