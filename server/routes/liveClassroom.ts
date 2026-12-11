@@ -357,12 +357,26 @@ liveClassroomRouter.post('/:classId/start', requireAuth, async (req: Authenticat
       res.status(409).json({ error: 'Assign this live class to a course and batch before starting it.' });
       return;
     }
+    const requestedMode = req.body?.mode === undefined ? 'p2p' : req.body.mode;
+    if (requestedMode !== 'p2p' && requestedMode !== 'livekit') {
+      res.status(400).json({ error: 'mode must be p2p or livekit.' });
+      return;
+    }
+    if (requestedMode === 'livekit') {
+      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
+        res.status(503).json({ error: 'AEC LiveKit service is not configured. Configure the institution-controlled SFU before starting a large class.' });
+        return;
+      }
+    }
     const now = new Date().toISOString();
     await getDb().run(
-      "UPDATE live_classes SET active = 1, class_mode = 'p2p' WHERE id = ?",
-      [req.params.classId]
+      'UPDATE live_classes SET active = 1, class_mode = ? WHERE id = ?',
+      [requestedMode, req.params.classId]
     );
-    res.json({ classId: req.params.classId, status: 'live', startedAt: now, mode: 'p2p' });
+    res.json({ classId: req.params.classId, status: 'live', startedAt: now, mode: requestedMode });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to start classroom.' });
   }
