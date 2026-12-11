@@ -935,9 +935,12 @@ liveClassroomRouter.get('/:classId/signals', requireAuth, async (req: Authentica
     const after = typeof req.query.after === 'string' && !Number.isNaN(Date.parse(req.query.after))
       ? new Date(req.query.after).toISOString()
       : new Date(Date.now() - 60 * 1000).toISOString();
+    const afterId = typeof req.query.afterId === 'string' && req.query.afterId.length <= 128
+      ? req.query.afterId
+      : '';
     const rows = await db.all<Record<string, unknown>>(
-      'SELECT uid, from_user_id, to_user_id, signal_type, payload_json, created_at FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id <> ? AND (to_user_id IS NULL OR to_user_id = ?) AND created_at >= ? AND expires_at > ? ORDER BY created_at ASC LIMIT 100',
-      [req.params.classId, req.user!.uid, req.user!.uid, after, new Date().toISOString()]
+      'SELECT uid, from_user_id, to_user_id, signal_type, payload_json, created_at FROM live_classroom_signals WHERE live_class_id = ? AND from_user_id <> ? AND (to_user_id IS NULL OR to_user_id = ?) AND (created_at > ? OR (created_at = ? AND uid > ?)) AND expires_at > ? ORDER BY created_at ASC, uid ASC LIMIT 100',
+      [req.params.classId, req.user!.uid, req.user!.uid, after, after, afterId, new Date().toISOString()]
     );
     const now = new Date().toISOString();
     const staleBefore = new Date(Date.now() - 2 * 60 * 1000).toISOString();
