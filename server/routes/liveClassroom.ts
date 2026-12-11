@@ -346,9 +346,9 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
       return;
     }
     const classes = await db.all<{
-      id: string; title: string; scheduled_at: string | null; seats_total: number; seats_booked: number;
+      id: string; title: string; scheduled_iso: string | null; seats_total: number; seats_booked: number;
     }>(
-      "SELECT id, title, scheduled_at, seats_total, seats_booked FROM live_classes WHERE active = 1 AND trashed = 0 AND class_mode = 'livekit' ORDER BY scheduled_at ASC"
+      "SELECT id, title, scheduled_iso, seats_total, seats_booked FROM live_classes WHERE active = 1 AND class_mode = 'livekit' ORDER BY scheduled_iso ASC"
     );
     const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
     const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
@@ -363,7 +363,7 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
           classId: item.id, title: item.title, roomName: `aec-${item.id}`,
           state: 'waiting_for_service', connectedParticipants: 0, maxParticipants: 100,
           learnerSeatsBooked: Number(item.seats_booked || 0), learnerSeatsTotal: Number(item.seats_total || 99),
-          scheduledAt: item.scheduled_at,
+          scheduledAt: item.scheduled_iso,
         })),
       });
       return;
