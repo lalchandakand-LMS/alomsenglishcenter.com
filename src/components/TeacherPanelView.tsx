@@ -1035,9 +1035,14 @@ function TeacherTabContent({
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             >
               <option value="p2p">AEC Small Classroom · 6 participants</option>
-              <option value="livekit">AEC Large Classroom · 100 participants (teacher included)</option>
+              <option value="livekit">AEC LiveKit SFU · capacity target 100 (not load-tested)</option>
               <option value="external">External meeting link</option>
             </select>
+            {liveForm.classMode === 'livekit' && (
+              <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[11px] leading-5 text-amber-200">
+                LiveKit SFU setup and real-device load testing are still required. 100 is the configured room target, not a verified live capacity. Starting the class will remain blocked until the SFU service is configured.
+              </p>
+            )}
             {liveForm.classMode === 'p2p' || liveForm.classMode === 'livekit' ? (
               <>
                 <select
@@ -1140,7 +1145,7 @@ function TeacherTabContent({
                       }}
                       className="rounded-lg bg-orange-600 px-3 py-1.5 font-extrabold text-white hover:bg-orange-500"
                     >
-                      {lc.active ? (lc.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (lc.classMode === 'livekit' ? 'Start 100-person SFU' : 'Start AEC Classroom')}
+                      {lc.active ? (lc.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (lc.classMode === 'livekit' ? 'Start LiveKit SFU' : 'Start AEC Classroom')}
                     </button>
                   )}
                   {(
