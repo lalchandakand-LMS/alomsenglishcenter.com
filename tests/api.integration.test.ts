@@ -580,6 +580,21 @@ test('2a. Media uploads reject declared MIME types that do not match the image s
 
 test('2b. Admin can edit media metadata and cannot delete media referenced by any persisted content', async () => {
   const pngData = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1sAAAAASUVORK5CYII=';
+  const libraryWithoutPin = await apiJson('/api/media/library', { token: adminToken, skipPinToken: true });
+  assert.equal(libraryWithoutPin.status, 403, 'Admin media library listing must require an Admin PIN grant');
+
+  const uploadWithoutPin = await apiJson('/api/media/upload', {
+    method: 'POST',
+    token: adminToken,
+    skipPinToken: true,
+    body: {
+      folder: 'general',
+      filename: 'admin-media-no-pin.png',
+      dataUrl: `data:image/png;base64,${pngData}`,
+    },
+  });
+  assert.equal(uploadWithoutPin.status, 403, 'Admin media uploads must require an Admin PIN grant');
+
   const upload = await apiJson<{ url: string; asset: { name: string; folder: string } }>('/api/media/upload', {
     method: 'POST',
     token: adminToken,
@@ -592,6 +607,21 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
   assert.equal(upload.status, 201);
   const filename = path.basename(upload.data.url);
   uploadedFilenames.push(filename);
+  const editWithoutPin = await apiJson('/api/media/' + encodeURIComponent(filename), {
+    method: 'PATCH',
+    token: adminToken,
+    skipPinToken: true,
+    body: { name: 'Must not save', folder: 'general' },
+  });
+  assert.equal(editWithoutPin.status, 403, 'Admin media metadata edits must require an Admin PIN grant');
+
+  const deleteWithoutPin = await apiJson('/api/media/' + encodeURIComponent(filename), {
+    method: 'DELETE',
+    token: adminToken,
+    skipPinToken: true,
+  });
+  assert.equal(deleteWithoutPin.status, 403, 'Admin media deletion must require an Admin PIN grant');
+  assert.ok(fs.existsSync(path.join(ENV.uploadDir, filename)), 'PIN-rejected delete must preserve the media file');
   const originalCourse = await db.get<{ id: string; thumbnail_url: string }>(
     'SELECT id, thumbnail_url FROM courses LIMIT 1'
   );
