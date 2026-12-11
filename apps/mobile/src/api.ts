@@ -805,8 +805,11 @@ export async function joinAecClassroom(token: string, classId: string) {
 export async function sendAecClassroomSignal(token: string, classId: string, input: { type: string; toUserId?: string; payload?: unknown }) {
   return request<{ accepted: boolean; createdAt: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals`, { method: 'POST', body: JSON.stringify(input) }, token);
 }
-export async function pollAecClassroomSignals(token: string, classId: string, after?: string) {
-  const suffix = after ? `?after=${encodeURIComponent(after)}` : '';
+export async function pollAecClassroomSignals(token: string, classId: string, after?: string, afterId?: string) {
+  const query = new URLSearchParams();
+  if (after) query.set('after', after);
+  if (afterId) query.set('afterId', afterId);
+  const suffix = query.size ? `?${query.toString()}` : '';
   return request<{ signals: ClassroomSignal[]; serverTime: string }>(`/live-classroom/${encodeURIComponent(classId)}/signals${suffix}`, {}, token);
 }
 export async function leaveAecClassroom(token: string, classId: string) {
