@@ -1,0 +1,43 @@
+name: Expo Production Builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-production-builds
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Dispatch Android and iOS production builds to Expo
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Require Expo access token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the owner-controlled Expo access token as the production environment secret EXPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Trigger Expo production workflow
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          response="$(curl --fail-with-body --silent --show-error \
+            --request POST "https://api.expo.dev/v2/workflows/dispatch" \
+            --header "Authorization: Bearer $EXPO_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data '{"appId":"28636ac6-1690-47a0-bca8-ff946a9e088d","gitRef":"main","fileName":"create-production-builds.yml"}')"
+          run_id="$(printf '%s' "$response" | jq -er '.data.id')"
+          run_url="$(printf '%s' "$response" | jq -er '.data.url')"
+          echo "Expo workflow run ID: $run_id"
+          echo "Expo workflow URL: $run_url"
+          echo "workflow_run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "workflow_url=$run_url" >> "$GITHUB_OUTPUT"
