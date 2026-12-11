@@ -2800,9 +2800,49 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(claims.sub, studentUid);
       assert.equal(claims.video.roomJoin, true);
       assert.equal(claims.video.room, 'aec-' + actualClassId);
-      assert.equal(claims.video.canPublish, true);
+      assert.equal(claims.video.canPublish, false, 'students must join LiveKit rooms listen-only until staff grants speaking permission');
       assert.equal(claims.video.canSubscribe, true);
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
+
+      // Verify staff-only speaking permission changes and both grant/revoke calls.
+      const originalFetch = globalThis.fetch;
+      const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
+      globalThis.fetch = (async (input: any, init?: any) => {
+        roomServiceCalls.push({
+          url: String(input),
+          body: JSON.parse(String(init?.body || '{}')),
+          authorization: String(init?.headers?.Authorization || ''),
+        });
+        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as typeof fetch;
+      try {
+        const studentGrant = await apiJson<{ error: string }>(
+          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+          { method: 'POST', token: studentToken, body: { canPublish: true } }
+        );
+        assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
+
+        const grant = await apiJson<{ updated: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+          { method: 'POST', token: adminToken, body: { canPublish: true } }
+        );
+        assert.equal(grant.status, 200);
+        assert.equal(grant.data.updated, true);
+        assert.equal(grant.data.canPublish, true);
+
+        const revoke = await apiJson<{ updated: boolean; canPublish: boolean }>(
+          '/api/live-classroom/' + actualClassId + '/participants/' + studentUid + '/speaking-permission',
+          { method: 'POST', token: adminToken, body: { canPublish: false } }
+        );
+        assert.equal(revoke.status, 200);
+        assert.equal(revoke.data.canPublish, false);
+        assert.equal(roomServiceCalls.length, 2);
+        assert.ok(roomServiceCalls.every((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant')));
+        assert.ok(roomServiceCalls.every((call) => call.authorization.startsWith('Bearer ')));
+        assert.deepEqual(roomServiceCalls.map((call) => call.body.permission.canPublish), [true, false]);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     } finally {
       await db.run("UPDATE live_classes SET class_mode = 'p2p' WHERE id = ?", [actualClassId]);
       if (previousLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousLiveKitEnv.url;
