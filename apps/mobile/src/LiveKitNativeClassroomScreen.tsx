@@ -24,6 +24,7 @@ import {
   LiveKitParticipant,
   endAecClassroom,
   getAecLiveKitParticipants,
+  getAecLiveKitSelfPermission,
   getAecLiveKitToken,
   joinAecClassroom,
   leaveAecClassroom,
@@ -68,6 +69,7 @@ export function LiveKitNativeClassroomScreen({
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
   const [chatDraft, setChatDraft] = useState('');
   const [participants, setParticipants] = useState<LiveKitParticipant[]>([]);
+  const [studentCanPublish, setStudentCanPublish] = useState(false);
   const [selfUserId, setSelfUserId] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(userRole === 'teacher' || userRole === 'admin');
   const [videoEnabled, setVideoEnabled] = useState(false);
@@ -82,6 +84,7 @@ export function LiveKitNativeClassroomScreen({
     disposedRef.current = false;
     let signalTimer: ReturnType<typeof setInterval> | undefined;
     let rosterTimer: ReturnType<typeof setInterval> | undefined;
+    let permissionTimer: ReturnType<typeof setInterval> | undefined;
     let audioStarted = false;
 
     const connect = async () => {
@@ -163,15 +166,28 @@ export function LiveKitNativeClassroomScreen({
       }
     };
 
+    const refreshStudentPermission = async () => {
+      if (isStaff || disposedRef.current || !joinedRef.current || classEnded) return;
+      try {
+        const result = await getAecLiveKitSelfPermission(token, liveClass.id);
+        if (!disposedRef.current) setStudentCanPublish(result.connected && result.canPublish);
+      } catch {
+        if (!disposedRef.current) setStudentCanPublish(false);
+      }
+    };
+
     void connect();
     signalTimer = setInterval(() => { void pollSignals(); }, 1500);
     if (isStaff) {
       rosterTimer = setInterval(() => { void refreshRoster(); }, 5000);
+    } else {
+      permissionTimer = setInterval(() => { void refreshStudentPermission(); }, 2500);
     }
     return () => {
       disposedRef.current = true;
       if (signalTimer) clearInterval(signalTimer);
       if (rosterTimer) clearInterval(rosterTimer);
+      if (permissionTimer) clearInterval(permissionTimer);
       if (joinedRef.current) void leaveAecClassroom(token, liveClass.id).catch(() => undefined);
       joinedRef.current = false;
       if (audioStarted) void AudioSession.stopAudioSession();
@@ -267,7 +283,11 @@ export function LiveKitNativeClassroomScreen({
             <Pressable disabled={classEnded} onPress={() => setAudioEnabled((value) => !value)} style={styles.action}><Text style={styles.actionText}>{audioEnabled ? 'মাইক বন্ধ' : 'মাইক চালু'}</Text></Pressable>
             <Pressable disabled={classEnded} onPress={() => setVideoEnabled((value) => !value)} style={styles.action}><Text style={styles.actionText}>{videoEnabled ? 'ক্যামেরা বন্ধ' : 'ক্যামেরা চালু'}</Text></Pressable>
           </>
-        ) : <Text style={styles.status}>শিক্ষক অনুমতি দিলে মাইক্রোফোন চালু করা যাবে।</Text>}
+        ) : studentCanPublish ? (
+          <Pressable disabled={classEnded} onPress={() => setAudioEnabled((value) => !value)} style={styles.action}>
+            <Text style={styles.actionText}>{audioEnabled ? 'মাইক বন্ধ' : 'মাইক চালু'}</Text>
+          </Pressable>
+        ) : <Text style={styles.status}>শিক্ষকের মাইক্রোফোন অনুমতির অপেক্ষায়…</Text>}
       </View>
       {isStaff && (
         <View style={styles.rosterPanel}>
