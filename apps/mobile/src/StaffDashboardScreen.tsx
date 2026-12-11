@@ -1281,7 +1281,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   {!liveClass.active && <Pressable onPress={() => confirmDeleteClass(liveClass)} disabled={saving} style={{ borderRadius: 8, backgroundColor: '#7f1d1d', paddingHorizontal: 10, paddingVertical: 7, opacity: saving ? 0.55 : 1 }}><Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '800' }}>Delete</Text></Pressable>}
                 </View>
               )}
-              <Text style={{ color: '#475569', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'p2p' ? 'AEC Classroom' : 'External meeting'}</Text>
+              <Text style={{ color: '#475569', fontSize: 11 }}>{liveClass.track || 'AEC Online'} · {liveClass.scheduledAtLabel} · {liveClass.durationMinutes} মিনিট · {liveClass.classMode === 'livekit' ? 'AEC LiveKit SFU · ১০০ জন' : liveClass.classMode === 'p2p' ? 'AEC Classroom · ৬ জন' : 'External meeting'}</Text>
               <Text style={{ color: liveClass.active ? '#166534' : '#92400e', fontSize: 10, fontWeight: '900' }}>{liveClass.active ? 'LIVE' : 'SCHEDULED'}</Text>
               {liveClass.classMode === 'p2p' && !liveClass.active ? (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -1289,7 +1289,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                     <Text style={{ color: '#1f2937', fontSize: 10, fontWeight: '900' }}>ছোট ক্লাস · ৬ জন</Text>
                   </Pressable>
                   <Pressable onPress={() => void enterClass(liveClass, 'livekit')} style={{ flex: 1, backgroundColor: '#9a3412', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}>
-                    <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '900' }}>বড় ক্লাস · SFU</Text>
+                    <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '900' }}>বড় ক্লাস · ১০০ জন (শিক্ষকসহ)</Text>
                   </Pressable>
                 </View>
               ) : (

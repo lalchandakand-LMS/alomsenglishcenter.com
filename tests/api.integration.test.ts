@@ -3041,6 +3041,11 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(startedLiveKit.data.status, 'live');
         assert.equal(startedLiveKit.data.mode, 'livekit');
         assert.equal(startedLiveKit.data.room.maxParticipants, 100);
+        const liveKitSeatCount = await db.get<{ seats_total: number }>(
+          'SELECT seats_total FROM live_classes WHERE id = ?',
+          [actualClassId]
+        );
+        assert.equal(Number(liveKitSeatCount?.seats_total), 99, '100 total SFU participants means 99 learner booking seats plus the teacher');
         assert.deepEqual(liveKitRoomCalls.map((call) => call.method), ['ListRooms', 'CreateRoom', 'ListRooms']);
         assert.equal(liveKitRoomCalls[1].body.maxParticipants, 100);
       } finally {

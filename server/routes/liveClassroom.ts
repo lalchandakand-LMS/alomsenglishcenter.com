@@ -586,9 +586,11 @@ liveClassroomRouter.post('/:classId/start', requireAuth, async (req: Authenticat
       }
     }
     const now = new Date().toISOString();
+    // The SFU room cap is 100 total participants, including the teacher;
+    // reserve 99 learner seats in the LMS booking layer. Legacy P2P remains six total.
     await getDb().run(
-      'UPDATE live_classes SET active = 1, class_mode = ? WHERE id = ?',
-      [requestedMode, req.params.classId]
+      'UPDATE live_classes SET active = 1, class_mode = ?, seats_total = ? WHERE id = ?',
+      [requestedMode, requestedMode === 'livekit' ? 99 : 6, req.params.classId]
     );
     res.json({ classId: req.params.classId, status: 'live', startedAt: now, mode: requestedMode, ...(liveKitRoom ? { room: liveKitRoom } : {}) });
   } catch (err) {
