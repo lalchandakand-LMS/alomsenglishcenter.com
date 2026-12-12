@@ -63,7 +63,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       <div className="grid gap-3 xl:grid-cols-2">
         {controls.map((item) => {
           const Icon = item.icon;
-          const checked = values[item.key] !== false;
+          const checked = Boolean(values[item.key]);
           return (
             <article key={item.key} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-500/15 bg-white/70 p-4 shadow-sm dark:bg-slate-950/35">
               <div className="flex min-w-0 items-start gap-3">
