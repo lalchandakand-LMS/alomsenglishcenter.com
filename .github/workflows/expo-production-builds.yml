@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - .github/workflows/expo-production-builds.yml
+      - apps/mobile/**
   workflow_dispatch:
     inputs:
       platform:
