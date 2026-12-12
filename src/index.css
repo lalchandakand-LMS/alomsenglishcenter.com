@@ -1809,6 +1809,10 @@
 .aec-admin-motion[data-admin-motion="false"] .aec-admin-reference-hero,
 .aec-admin-motion[data-admin-motion="false"] .aec-admin-orb,
 .aec-admin-motion[data-admin-motion="false"] .aec-admin-building,
+.aec-admin-motion[data-admin-motion="false"] .aec-admin-stat-card,
+.aec-admin-motion[data-admin-motion="false"] .aec-admin-stat-card::before,
+.aec-admin-motion[data-admin-motion="false"] .aec-admin-stat-card::after,
+.aec-admin-motion[data-admin-motion="false"] .aec-admin-live-card::after,
 .aec-admin-motion[data-admin-motion="false"] [data-testid="admin-analytics-dashboard"] section[aria-label="Institute statistics"] > div {
   animation: none !important;
   transition: none !important;
