@@ -1665,13 +1665,18 @@ function AdminOperationsPanels({
 
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-600">View All →</button></div>
-            <div className="space-y-3">
-              {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-slate-200/60 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-teal-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
-              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'সাম্প্রতিক কোনো কার্যক্রম নেই।' : 'No recent activity recorded.'}</p>}
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-blue-400">View All →</button></div>
+            <div className="space-y-2.5">
+              {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 3).map((course, index) => (
+                <button key={course.id} type="button" onClick={() => onSelectTab('courses')} className="flex w-full items-center gap-2.5 rounded-xl border border-blue-300/15 bg-white/5 p-2 text-left transition hover:border-cyan-300/50 hover:shadow-[0_0_16px_rgba(34,211,238,.18)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 text-[10px] font-black text-white">#{index + 1}</span>
+                  {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-11 w-14 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-blue-500/20"><BookOpen className="h-5 w-5 text-cyan-300" /></span>}
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-extrabold">{course.title}</span><span className={`mt-1 block text-[9px] ${mutedText}`}>{(course.enrolledCount || 0).toLocaleString()} {lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}</span></span>
+                </button>
+              ))}
+              {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
             </div>
           </div>
-
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-blue-600">View Calendar →</button></div>
             <div className="space-y-3">
