@@ -469,8 +469,8 @@ export function AdminWebsiteCmsTab({
             </div>
             <ImagePickerField
               label="Admin Dashboard Campus / Building Image"
-              value={theme.adminDashboardHeroImage || ''}
-              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardHeroImage: url } }))}
+              value={theme.adminDashboardCampusImage || theme.adminDashboardHeroImage || ''}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardCampusImage: url } }))}
               isDark={isDark}
               folder="admin-dashboard"
               placeholder="Upload the AEC campus/building image shown on the right side of the Admin welcome banner"
