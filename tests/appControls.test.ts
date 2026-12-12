@@ -16,6 +16,15 @@ test('maintenance mode blocks authenticated students but allows bootstrap notice
   assert.equal(evaluateAppControlRequest('/auth/login', undefined, controls).allowed, true);
 });
 
+test('maintenance mode blocks public app APIs while preserving sign-in and bootstrap', () => {
+  const controls = { maintenanceMode: true, maintenanceMessageEn: 'Website maintenance' };
+  assert.equal(evaluateAppControlRequest('/courses', undefined, controls).allowed, false);
+  assert.equal(evaluateAppControlRequest('/auth/register', undefined, controls).allowed, false);
+  assert.equal(evaluateAppControlRequest('/bootstrap', undefined, controls).allowed, true);
+  assert.equal(evaluateAppControlRequest('/auth/login', undefined, controls).allowed, true);
+  assert.equal(evaluateAppControlRequest('/auth/session', undefined, controls).allowed, true);
+});
+
 test('admin bypasses all app-level feature switches', () => {
   const controls = {
     appEnabled: false,
