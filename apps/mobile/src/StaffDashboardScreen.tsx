@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   ApiUser,
@@ -41,7 +41,13 @@ type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adm
 
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
+  const [dashboardNow, setDashboardNow] = useState(() => new Date());
+  useEffect(() => { const timer = setInterval(() => setDashboardNow(new Date()), 1000); return () => clearInterval(timer); }, []);
   const [showAppsSettings, setShowAppsSettings] = useState(false);
+  const adminScrollRef = useRef<ScrollView | null>(null);
+  const [adminSectionOffsets, setAdminSectionOffsets] = useState<Record<string, number>>({});
+  const rememberAdminSection = (key: string) => (event: { nativeEvent: { layout: { y: number } } }) => setAdminSectionOffsets((current) => ({ ...current, [key]: event.nativeEvent.layout.y }));
+  const jumpToAdminSection = (key: string) => adminScrollRef.current?.scrollTo({ y: Math.max(0, adminSectionOffsets[key] ?? 0), animated: true });
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
@@ -787,35 +793,188 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
+      <ScrollView ref={adminScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 20, padding: 15, backgroundColor: 'rgba(5,17,45,0.94)', borderWidth: 1, borderColor: dashboardPrimaryColor + '99', gap: 12, shadowColor: dashboardAccentColor, shadowOpacity: dashboardAnimationsEnabled ? 0.22 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ gap: 3 }}>
-                <Text style={{ color: '#ff9a3d', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 }}>ALOM'S ENGLISH CENTER</Text>
-                <Text style={{ color: '#f8fafc', fontSize: 17, fontWeight: '900' }}>Admin Overview</Text>
-              </View>
-              <View style={{ borderRadius: 99, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: 'rgba(22,163,74,0.16)', borderWidth: 1, borderColor: 'rgba(74,222,128,0.45)' }}>
-                <Text style={{ color: '#86efac', fontSize: 9, fontWeight: '900' }}>LIVE DASHBOARD</Text>
+          <View style={{ gap: 13 }}>
+            <View style={{ borderRadius: 22, padding: 17, overflow: 'hidden', backgroundColor: 'rgba(4,15,43,0.96)', borderWidth: 1, borderColor: dashboardAccentColor + '88', shadowColor: dashboardAccentColor, shadowOpacity: dashboardAnimationsEnabled ? 0.28 : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 9 }}>
+              <View style={{ position: 'absolute', top: -48, right: -28, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(22,139,255,0.13)' }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#93c5fd', fontSize: 10, fontWeight: '900', letterSpacing: 1.6 }}>WELCOME BACK,</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 23, fontWeight: '900', marginTop: 5 }}>Super Admin!</Text>
+                  <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 5 }}>Manage your English Center with excellence.</Text>
+                </View>
+                <View style={{ borderRadius: 15, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: 'rgba(30,64,120,0.68)', borderWidth: 1, borderColor: 'rgba(147,197,253,0.45)', alignItems: 'flex-end' }}>
+                  <Text style={{ color: '#bfdbfe', fontSize: 9, fontWeight: '800' }}>{dashboardNow.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 19, fontWeight: '900', marginTop: 5, fontVariant: ['tabular-nums'] }}>{dashboardNow.toLocaleTimeString('en-US')}</Text>
+                  <Text style={{ color: '#4ade80', fontSize: 9, fontWeight: '900', marginTop: 3 }}>● LIVE ONLINE</Text>
+                </View>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
               {[
-                ['শিক্ষার্থী', adminOverview.analytics.studentCount, '#168bff'],
-                ['শিক্ষক', adminOverview.analytics.teacherCount, '#16a36a'],
-                ['প্রকাশিত কোর্স', adminOverview.analytics.publishedCoursesCount, '#9333ea'],
-                ['নিশ্চিত আয়', `৳${adminOverview.analytics.verifiedRevenueBdt.toLocaleString()}`, dashboardPrimaryColor],
-                ['সক্রিয় ভর্তি', adminOverview.analytics.activeEnrollments, dashboardAccentColor],
-                ['খসড়া কোর্স', adminOverview.analytics.draftCoursesCount, '#a855f7'],
-                ['Pending Payment', adminOverview.analytics.pendingPaymentCount, '#eab308'],
-                ['Pending টাকা', `৳${adminOverview.analytics.pendingRevenueBdt.toLocaleString()}`, '#f97316'],
-              ].map(([label, value, accent]) => (
-                <View key={String(label)} style={{ minWidth: '47%', flexGrow: 1, backgroundColor: 'rgba(15,31,65,0.92)', borderRadius: 13, padding: 11, borderWidth: 1, borderColor: String(accent) + '88', shadowColor: String(accent), shadowOpacity: dashboardAnimationsEnabled ? 0.16 : 0, shadowRadius: 9, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-                  <View style={{ width: 24, height: 3, borderRadius: 9, backgroundColor: String(accent), marginBottom: 8 }} />
-                  <Text style={{ color: '#cbd5e1', fontSize: 10, fontWeight: '700' }}>{label}</Text>
-                  <Text style={{ color: '#ffffff', fontSize: 19, fontWeight: '900', marginTop: 5 }}>{value}</Text>
+                { label: 'Total Students', value: adminOverview.analytics.studentCount.toLocaleString(), change: 'STUDENT ACCOUNTS', icon: '♟', colors: [dashboardAccentColor, '#087bff'] },
+                { label: 'Total Courses', value: adminOverview.analytics.publishedCoursesCount.toLocaleString(), change: 'PUBLISHED COURSES', icon: '▤', colors: ['#047448', '#08b981'] },
+                { label: 'Total Teachers', value: adminOverview.analytics.teacherCount.toLocaleString(), change: 'TEACHER ACCOUNTS', icon: '♙', colors: ['#5b21b6', '#9333ea'] },
+                { label: 'Total Revenue', value: '৳' + adminOverview.analytics.verifiedRevenueBdt.toLocaleString(), change: 'VERIFIED PAYMENTS', icon: '৳', colors: [dashboardPrimaryColor, '#f97316'] },
+              ].map((item) => (
+                <View key={item.label} style={{ width: '48.5%', flexGrow: 1, minHeight: 112, borderRadius: 17, padding: 12, backgroundColor: item.colors[0], borderWidth: 1, borderColor: item.colors[1] + '88', overflow: 'hidden', shadowColor: item.colors[1], shadowOpacity: dashboardAnimationsEnabled ? 0.3 : 0, shadowRadius: 12, elevation: 5 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ width: 35, height: 35, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: '#ffffff', fontSize: 20, fontWeight: '900' }}>{item.icon}</Text>
+                    </View>
+                    <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 9, fontWeight: '900' }}>↗</Text>
+                  </View>
+                  <Text style={{ color: '#ffffff', fontSize: 22, fontWeight: '900', marginTop: 8 }} numberOfLines={1}>{item.value}</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '800', marginTop: 1 }}>{item.label}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 8, fontWeight: '800', marginTop: 4, letterSpacing: 0.7 }}>{item.change}</Text>
                 </View>
               ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.78)', shadowColor: '#0ea5e9', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.42 : 0.22) : 0, shadowRadius: 19, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
+                <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Analytics Overview</Text>
+                <Text style={{ color: '#93c5fd', fontSize: 9, marginTop: 3 }}>LIVE LMS PERFORMANCE</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 94, gap: 7, marginTop: 12 }}>
+                  {[
+                    { label: 'Students', value: adminOverview.analytics.studentCount, color: '#0ea5e9' },
+                    { label: 'Teachers', value: adminOverview.analytics.teacherCount, color: '#f59e0b' },
+                    { label: 'Courses', value: adminOverview.analytics.publishedCoursesCount, color: '#a855f7' },
+                    { label: 'Enroll', value: adminOverview.analytics.activeEnrollments, color: '#10b981' },
+                    { label: 'Pending', value: adminOverview.analytics.pendingPaymentCount, color: '#fb923c' },
+                  ].map((metric) => {
+                    const max = Math.max(1, adminOverview.analytics.studentCount, adminOverview.analytics.teacherCount, adminOverview.analytics.publishedCoursesCount, adminOverview.analytics.activeEnrollments, adminOverview.analytics.pendingPaymentCount);
+                    const height = Math.max(7, Math.round((metric.value / max) * 72));
+                    return <View key={metric.label} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 94 }}>
+                      <View style={{ width: '100%', height, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: metric.color, opacity: 0.95 }} />
+                      <Text style={{ color: '#cbd5e1', fontSize: 8, marginTop: 6 }}>{metric.label}</Text>
+                    </View>;
+                  })}
+                </View>
+                <View style={{ height: 1, backgroundColor: 'rgba(148,163,184,0.22)', marginTop: 9 }} />
+                <Text style={{ color: '#94a3b8', fontSize: 9, marginTop: 8 }}>Pending revenue: ৳{adminOverview.analytics.pendingRevenueBdt.toLocaleString()}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(168,85,247,0.82)', shadowColor: '#a855f7', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.4 : 0.2) : 0, shadowRadius: 19, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
+                <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Course Distribution</Text>
+                <Text style={{ color: '#c4b5fd', fontSize: 9, marginTop: 3 }}>PUBLISHED COURSE CATEGORIES</Text>
+                {(() => {
+                  const counts = adminOverview.courses.filter((course) => course.published && !course.trashed).reduce<Record<string, number>>((all, course) => { const key = course.category || 'Other'; all[key] = (all[key] || 0) + 1; return all; }, {});
+                  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+                  const palette = ['#0ea5e9', '#f97316', '#eab308', '#10b981', '#a855f7'];
+                  return entries.length ? entries.map(([name, count], index) => (
+                    <View key={name} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 11, gap: 7 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette[index] }} />
+                      <Text style={{ color: '#e2e8f0', fontSize: 10, flex: 1 }} numberOfLines={1}>{name}</Text>
+                      <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '900' }}>{Math.round((count / Math.max(1, adminOverview.analytics.publishedCoursesCount)) * 100)}%</Text>
+                    </View>
+                  )) : <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 14 }}>No published courses yet.</Text>;
+                })()}
+                <View style={{ marginTop: 13, borderRadius: 99, height: 8, flexDirection: 'row', overflow: 'hidden', backgroundColor: '#1e293b' }}>
+                  {(() => {
+                    const counts = adminOverview.courses.filter((course) => course.published && !course.trashed).reduce<Record<string, number>>((all, course) => { const key = course.category || 'Other'; all[key] = (all[key] || 0) + 1; return all; }, {});
+                    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+                    const palette = ['#0ea5e9', '#f97316', '#eab308', '#10b981', '#a855f7'];
+                    return entries.map(([name, count], index) => <View key={name} style={{ width: `${(count / Math.max(1, adminOverview.analytics.publishedCoursesCount)) * 100}%` as `${number}%`, backgroundColor: palette[index] }} />);
+                  })()}
+                </View>
+              </View>
+            </View>
+
+            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(34,211,238,0.8)', shadowColor: '#06b6d4', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.4 : 0.2) : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Recent Activities</Text>
+                <Text style={{ color: '#93c5fd', fontSize: 9, fontWeight: '800' }}>LATEST SYSTEM LOGS</Text>
+              </View>
+              {adminOverview.logs.slice(0, 4).map((log, index) => (
+                <View key={log.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: index === Math.min(3, adminOverview.logs.length - 1) ? 0 : 1, borderBottomColor: 'rgba(148,163,184,0.16)' }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: ['#059669', '#2563eb', '#7c3aed', '#ea580c'][index], alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>{['+', '▣', '▶', '✓'][index]}</Text>
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 9 }}>
+                    <Text style={{ color: '#f8fafc', fontSize: 10, fontWeight: '800' }} numberOfLines={1}>{log.summary}</Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 3 }}>{log.actorEmail} · {new Date(log.createdAt).toLocaleString()}</Text>
+                  </View>
+                </View>
+              ))}
+              {!adminOverview.logs.length && <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 12 }}>No recent activity recorded.</Text>}
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { label: 'Add Course', icon: '▤', color: '#087bff', hint: 'Open course form', target: 'course' },
+                { label: 'Add Student', icon: '♟', color: '#059669', hint: 'Open student records', target: 'student' },
+                { label: 'Start Live Class', icon: '▶', color: '#7c3aed', hint: 'Open class scheduler', target: 'live' },
+                { label: 'Create Exam', icon: '▣', color: '#ea580c', hint: 'Open exam builder', target: 'exam' },
+                { label: 'View Reports', icon: '▥', color: '#0891b2', hint: 'Back to analytics', target: 'reports' },
+              ].map((item) => (
+                <Pressable key={item.label} accessibilityRole="button" onPress={() => jumpToAdminSection(item.target)} style={{ flexGrow: 1, minWidth: '30%', borderRadius: 13, padding: 11, backgroundColor: 'rgba(15,35,76,0.97)', borderWidth: 1, borderColor: item.color, shadowColor: item.color, shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.5 : 0.24) : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8, alignItems: 'center' }}>
+                  <Text style={{ color: item.color, fontSize: 20, fontWeight: '900' }}>{item.icon}</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '900', marginTop: 5 }}>{item.label}</Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 2 }}>{item.hint}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.78)', shadowColor: '#2563eb', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.38 : 0.18) : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 7 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View>
+                  <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Top Courses</Text>
+                  <Text style={{ color: '#93c5fd', fontSize: 9, marginTop: 3 }}>PUBLISHED COURSES · ACTIVE ENROLLMENTS</Text>
+                </View>
+                <Text style={{ color: '#93c5fd', fontSize: 9, fontWeight: '900' }}>{adminOverview.courses.filter((course) => course.published && !course.trashed).length} COURSES</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 12, paddingBottom: 2 }}>
+                {adminOverview.courses.filter((course) => course.published && !course.trashed)
+                  .map((course) => ({ course, enrollments: adminOverview.enrollments.filter((enrollment) => enrollment.courseId === course.id && enrollment.status === 'active').length }))
+                  .sort((a, b) => b.enrollments - a.enrollments || a.course.title.localeCompare(b.course.title))
+                  .slice(0, 6)
+                  .map(({ course, enrollments }, index) => (
+                    <View key={course.id} style={{ width: 148, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(15,35,76,0.98)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.58)', shadowColor: '#0284c7', shadowOpacity: dashboardAnimationsEnabled ? 0.24 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 5 }}>
+                      {course.thumbnailUrl || course.imageUrl ? (
+                        <Image source={{ uri: (course.thumbnailUrl || course.imageUrl || '').startsWith('http') ? (course.thumbnailUrl || course.imageUrl)! : 'https://alomsenglishcenter.com' + ((course.thumbnailUrl || course.imageUrl || '').startsWith('/') ? (course.thumbnailUrl || course.imageUrl)! : '/' + (course.thumbnailUrl || course.imageUrl || '')) }} style={{ width: '100%', height: 76, backgroundColor: '#14294f' }} resizeMode="cover" />
+                      ) : (
+                        <View style={{ height: 76, backgroundColor: ['#075985', '#7c2d12', '#4c1d95', '#065f46'][index % 4], alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ color: '#ffffff', fontSize: 23, fontWeight: '900' }}>{course.title.slice(0, 1).toUpperCase()}</Text>
+                        </View>
+                      )}
+                      <View style={{ padding: 9, gap: 5 }}>
+                        <Text style={{ color: '#f8fafc', fontSize: 10, fontWeight: '900' }} numberOfLines={2}>{course.title}</Text>
+                        <Text style={{ color: '#94a3b8', fontSize: 8 }} numberOfLines={1}>{course.category || 'General English'}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ color: '#cbd5e1', fontSize: 8 }}>Active students</Text>
+                          <Text style={{ color: '#4ade80', fontSize: 10, fontWeight: '900' }}>{enrollments.toLocaleString()}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                {!adminOverview.courses.some((course) => course.published && !course.trashed) && <Text style={{ color: '#94a3b8', fontSize: 10, paddingVertical: 16 }}>No published courses yet.</Text>}
+              </ScrollView>
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 16, padding: 13, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.5)' }}>
+                <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>System Health</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 11, gap: 8 }}>
+                  <Text style={{ color: '#34d399', fontSize: 26, fontWeight: '900' }}>●</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#86efac', fontSize: 10, fontWeight: '900' }}>Admin API connected</Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 3 }}>Live data loaded successfully</Text>
+                  </View>
+                </View>
+                <Text style={{ color: '#4ade80', fontSize: 9, marginTop: 10 }}>✓ Secure Admin PIN session active</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 16, padding: 13, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.5)' }}>
+                <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>Upcoming Classes</Text>
+                {overview?.liveClasses.filter((item) => item.active).slice(0, 3).map((item) => (
+                  <View key={item.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.15)' }}>
+                    <Text style={{ color: '#f8fafc', fontSize: 10, fontWeight: '800' }} numberOfLines={1}>{item.title}</Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 3 }}>{item.scheduledAtLabel || 'Schedule not set'}</Text>
+                  </View>
+                ))}
+                {!overview?.liveClasses.some((item) => item.active) && <Text style={{ color: '#94a3b8', fontSize: 9, marginTop: 10 }}>No upcoming classes scheduled.</Text>}
+              </View>
             </View>
           </View>
         )}
@@ -845,7 +1004,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         )}
 
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+          <View onLayout={rememberAdminSection('student')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>শিক্ষার্থী ম্যানেজমেন্ট</Text>
               <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'student').length} জন</Text>
@@ -1058,6 +1217,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         )}
 
         {user.role === 'admin' && adminPinToken && overview && (
+          <View onLayout={rememberAdminSection('exam')}>
           <NativeAdminExamsScreen
             token={token}
             adminPinToken={adminPinToken}
@@ -1065,10 +1225,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             onRefresh={load}
             onError={setError}
           />
+          </View>
         )}
 
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+          <View onLayout={rememberAdminSection('course')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
             <Text style={{ color: '#9a4a0a', fontSize: 15, fontWeight: '900' }}>কোর্স ম্যানেজমেন্ট</Text>
             <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>বিদ্যমান ওয়েব Admin API ব্যবহার করে কোর্স তৈরি/সম্পাদনা/আর্কাইভ করুন। আর্কাইভ করলে ভর্তি বা শিক্ষার্থীর ইতিহাস মুছে যাবে না।</Text>
             <TextInput value={courseTitle} onChangeText={setCourseTitle} placeholder="Course title (English)" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 10 }} />
@@ -1290,7 +1451,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           </View>
         </View>
 
-        <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', gap: 11 }}>
+        <View onLayout={rememberAdminSection('live')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', gap: 11 }}>
           <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>নতুন AEC লাইভ ক্লাস তৈরি করুন</Text>
           <Text style={{ color: '#475569', fontSize: 11, lineHeight: 17 }}>শিক্ষার্থী নির্দিষ্ট কোর্স ও ব্যাচের ভিত্তিতে যোগ দিতে পারবে। এক শিক্ষার্থী একসাথে একটি লাইভ ক্লাসেই থাকতে পারবে।</Text>
           <TextInput value={classTitle} onChangeText={setClassTitle} placeholder="ক্লাসের নাম লিখুন" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 11, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
