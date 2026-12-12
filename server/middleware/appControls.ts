@@ -34,7 +34,19 @@ export function evaluateAppControlRequest(
     return { allowed: false, status: 503, feature: 'registration', error: 'Student registration is temporarily disabled. Please contact the administrator.' };
   }
 
-  if ((controls.appEnabled === false || controls.maintenanceMode === true)
+  if (controls.maintenanceMode === true
+    && normalizedPath !== '/bootstrap'
+    && !['/auth/login', '/auth/session', '/auth/logout'].includes(normalizedPath)
+    && normalizedPath !== '/health') {
+    return {
+      allowed: false,
+      status: 503,
+      feature: 'maintenance',
+      error: controls.maintenanceMessageEn || 'The website and app are temporarily unavailable. Please try again shortly.',
+    };
+  }
+
+  if (controls.appEnabled === false
     && Boolean(role)
     && normalizedPath !== '/bootstrap'
     && !normalizedPath.startsWith('/auth/')) {
