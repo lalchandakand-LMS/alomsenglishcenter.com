@@ -1491,8 +1491,8 @@ function AdminOperationsPanels({
 
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-cyan-200/35 bg-gradient-to-r from-[#07194c] via-[#0a43a8] to-[#071b5a] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
-          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
+        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
+          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
           <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
           <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-0 lg:grid-cols-[.72fr_1.2fr_.9fr]">
             <div className="aec-admin-hero-photo relative h-44 self-stretch overflow-hidden sm:h-52 lg:h-full">
@@ -1502,10 +1502,10 @@ function AdminOperationsPanels({
                 className="aec-admin-building h-full w-full object-cover object-[center_30%]"
                 loading="eager"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#07194c]/70" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#06122d]/75" />
             </div>
             <div className="relative z-10 px-5 py-5 sm:px-7 lg:py-6">
-              <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/35 bg-blue-950/25 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-cyan-100">
+              <p className="inline-flex items-center gap-2 rounded-full border border-orange-300/35 bg-blue-950/25 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-orange-100">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
                 Alom's English Center · LMS
               </p>
