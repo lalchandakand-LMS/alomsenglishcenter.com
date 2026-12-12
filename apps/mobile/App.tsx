@@ -458,9 +458,6 @@ export default function App() {
     } finally {
       setToken(null);
       setUser(null);
-      setAdminPinToken(null);
-      setAdminPin('');
-      setAdminPinError('');
       setCourses([]);
       setSelectedCourse(null);
       setLessons([]);
