@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   ApiUser,
@@ -44,6 +44,10 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [dashboardNow, setDashboardNow] = useState(() => new Date());
   useEffect(() => { const timer = setInterval(() => setDashboardNow(new Date()), 1000); return () => clearInterval(timer); }, []);
   const [showAppsSettings, setShowAppsSettings] = useState(false);
+  const adminScrollRef = useRef<ScrollView | null>(null);
+  const [adminSectionOffsets, setAdminSectionOffsets] = useState<Record<string, number>>({});
+  const rememberAdminSection = (key: string) => (event: { nativeEvent: { layout: { y: number } } }) => setAdminSectionOffsets((current) => ({ ...current, [key]: event.nativeEvent.layout.y }));
+  const jumpToAdminSection = (key: string) => adminScrollRef.current?.scrollTo({ y: Math.max(0, adminSectionOffsets[key] ?? 0), animated: true });
   const [studentIdCards, setStudentIdCards] = useState<Awaited<ReturnType<typeof getNativeAdminStudentIdCards>>['cards']>([]);
   const [idCardSearch, setIdCardSearch] = useState('');
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
@@ -789,7 +793,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
+      <ScrollView ref={adminScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
         {user.role === 'admin' && adminOverview && (
           <View style={{ gap: 13 }}>
             <View style={{ borderRadius: 22, padding: 17, overflow: 'hidden', backgroundColor: 'rgba(4,15,43,0.96)', borderWidth: 1, borderColor: dashboardAccentColor + '88', shadowColor: dashboardAccentColor, shadowOpacity: dashboardAnimationsEnabled ? 0.28 : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 9 }}>
@@ -899,17 +903,17 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {[
-                { label: 'Add Course', icon: '▤', color: '#087bff', hint: 'Manage courses' },
-                { label: 'Add Student', icon: '♟', color: '#059669', hint: 'Student records' },
-                { label: 'Start Live Class', icon: '▶', color: '#7c3aed', hint: 'Live classroom' },
-                { label: 'Create Exam', icon: '▣', color: '#ea580c', hint: 'Exam builder' },
-                { label: 'View Reports', icon: '▥', color: '#0891b2', hint: 'Analytics & reports' },
+                { label: 'Add Course', icon: '▤', color: '#087bff', hint: 'Open course form', target: 'course' },
+                { label: 'Add Student', icon: '♟', color: '#059669', hint: 'Open student records', target: 'student' },
+                { label: 'Start Live Class', icon: '▶', color: '#7c3aed', hint: 'Open class scheduler', target: 'live' },
+                { label: 'Create Exam', icon: '▣', color: '#ea580c', hint: 'Open exam builder', target: 'exam' },
+                { label: 'View Reports', icon: '▥', color: '#0891b2', hint: 'Back to analytics', target: 'reports' },
               ].map((item) => (
-                <View key={item.label} style={{ flexGrow: 1, minWidth: '30%', borderRadius: 13, padding: 11, backgroundColor: 'rgba(15,35,76,0.97)', borderWidth: 1, borderColor: item.color, alignItems: 'center' }}>
+                <Pressable key={item.label} accessibilityRole="button" onPress={() => jumpToAdminSection(item.target)} style={{ flexGrow: 1, minWidth: '30%', borderRadius: 13, padding: 11, backgroundColor: 'rgba(15,35,76,0.97)', borderWidth: 1, borderColor: item.color, alignItems: 'center' }}>
                   <Text style={{ color: item.color, fontSize: 20, fontWeight: '900' }}>{item.icon}</Text>
                   <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '900', marginTop: 5 }}>{item.label}</Text>
                   <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 2 }}>{item.hint}</Text>
-                </View>
+                </Pressable>
               ))}
             </View>
 
@@ -964,7 +968,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         )}
 
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
+          <View onLayout={rememberAdminSection('student')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 11 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>শিক্ষার্থী ম্যানেজমেন্ট</Text>
               <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.users.filter((item) => item.role === 'student').length} জন</Text>
@@ -1177,6 +1181,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         )}
 
         {user.role === 'admin' && adminPinToken && overview && (
+          <View onLayout={rememberAdminSection('exam')}>
           <NativeAdminExamsScreen
             token={token}
             adminPinToken={adminPinToken}
@@ -1184,10 +1189,11 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             onRefresh={load}
             onError={setError}
           />
+          </View>
         )}
 
         {user.role === 'admin' && adminOverview && (
-          <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
+          <View onLayout={rememberAdminSection('course')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e66d0b', gap: 10 }}>
             <Text style={{ color: '#9a4a0a', fontSize: 15, fontWeight: '900' }}>কোর্স ম্যানেজমেন্ট</Text>
             <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>বিদ্যমান ওয়েব Admin API ব্যবহার করে কোর্স তৈরি/সম্পাদনা/আর্কাইভ করুন। আর্কাইভ করলে ভর্তি বা শিক্ষার্থীর ইতিহাস মুছে যাবে না।</Text>
             <TextInput value={courseTitle} onChangeText={setCourseTitle} placeholder="Course title (English)" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 10, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 10 }} />
@@ -1409,7 +1415,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
           </View>
         </View>
 
-        <View style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', gap: 11 }}>
+        <View onLayout={rememberAdminSection('live')} style={{ borderRadius: 17, padding: 15, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ffead8', gap: 11 }}>
           <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>নতুন AEC লাইভ ক্লাস তৈরি করুন</Text>
           <Text style={{ color: '#475569', fontSize: 11, lineHeight: 17 }}>শিক্ষার্থী নির্দিষ্ট কোর্স ও ব্যাচের ভিত্তিতে যোগ দিতে পারবে। এক শিক্ষার্থী একসাথে একটি লাইভ ক্লাসেই থাকতে পারবে।</Text>
           <TextInput value={classTitle} onChangeText={setClassTitle} placeholder="ক্লাসের নাম লিখুন" placeholderTextColor="#64748b" style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 11, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 12, paddingVertical: 11, fontSize: 13 }} />
