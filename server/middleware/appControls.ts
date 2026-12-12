@@ -82,9 +82,18 @@ async function readAppRuntimeControls(db: DatabaseAdapter): Promise<AppRuntimeCo
   }
 }
 
+export function isNativeAppRequest(clientHeader: string | undefined): boolean {
+  return clientHeader?.trim().toLowerCase() === 'mobile';
+}
+
 /** Server-side enforcement for switches configured in the Native Admin Apps Settings. */
 export function createAppControlMiddleware(db: DatabaseAdapter = getDb()) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    // App toggles are deliberately scoped to native-app API calls; the website shares these routes.
+    if (!isNativeAppRequest(req.get('X-AEC-Client'))) {
+      next();
+      return;
+    }
     const path = req.path;
     const role = (req as AuthenticatedRequest).user?.role;
     const relevant = path === '/auth/register'

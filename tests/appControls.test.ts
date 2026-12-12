@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateAppControlRequest } from '../server/middleware/appControls.js';
+import { evaluateAppControlRequest, isNativeAppRequest } from '../server/middleware/appControls.js';
 
 test('registration switch blocks new account creation', () => {
   const result = evaluateAppControlRequest('/auth/register', undefined, { studentRegistrationEnabled: false });
@@ -41,4 +41,11 @@ test('live classes and teacher portal switches are role-aware', () => {
   assert.equal(evaluateAppControlRequest('/live-classroom/room/enter', 'student', { liveClassesEnabled: false }).feature, 'liveClasses');
   assert.equal(evaluateAppControlRequest('/teacher/overview', 'teacher', { teacherPortalEnabled: false }).feature, 'teacherPortal');
   assert.equal(evaluateAppControlRequest('/teacher/overview', 'student', { teacherPortalEnabled: false }).allowed, true);
+});
+
+test('app runtime switches are isolated from shared website API traffic', () => {
+  assert.equal(isNativeAppRequest(undefined), false);
+  assert.equal(isNativeAppRequest('web'), false);
+  assert.equal(isNativeAppRequest('mobile'), true);
+  assert.equal(isNativeAppRequest(' MOBILE '), true);
 });
