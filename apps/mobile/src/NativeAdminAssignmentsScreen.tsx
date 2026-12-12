@@ -5,6 +5,19 @@ import { TeacherPortalOverview, createNativeAdminAssignment, updateNativeAdminAs
 type Props = { token: string; adminPinToken: string; overview: TeacherPortalOverview; onRefresh: () => Promise<void>; onError: (message: string) => void };
 const field = { backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#f3c59f', paddingHorizontal: 10, paddingVertical: 9, fontSize: 12 } as const;
 const muted = { color: '#64748b', fontSize: 10, lineHeight: 15 } as const;
+const PAGE_SIZE = 10;
+
+function Pagination({ page, onChange, total }: { page: number; onChange: (page: number) => void; total: number }) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (total <= PAGE_SIZE) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 5 }}>
+      <Pressable disabled={page <= 0} onPress={() => onChange(page - 1)} style={{ padding: 9, borderRadius: 8, backgroundColor: page <= 0 ? '#f1f5f9' : '#ffedd5', opacity: page <= 0 ? 0.5 : 1 }}><Text style={{ color: '#9a3412', fontSize: 11, fontWeight: '800' }}>আগের পৃষ্ঠা</Text></Pressable>
+      <Text style={muted}>{page + 1} / {pages}</Text>
+      <Pressable disabled={page >= pages - 1} onPress={() => onChange(page + 1)} style={{ padding: 9, borderRadius: 8, backgroundColor: page >= pages - 1 ? '#f1f5f9' : '#ffedd5', opacity: page >= pages - 1 ? 0.5 : 1 }}><Text style={{ color: '#9a3412', fontSize: 11, fontWeight: '800' }}>পরের পৃষ্ঠা</Text></Pressable>
+    </View>
+  );
+}
 
 export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, onRefresh, onError }: Props) {
   const [grades, setGrades] = useState<Record<string, string>>({});
@@ -18,6 +31,12 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
   const [dueDate, setDueDate] = useState('');
   const [maxMarks, setMaxMarks] = useState('100');
   const [savingAssignment, setSavingAssignment] = useState(false);
+  const [assignmentSearch, setAssignmentSearch] = useState('');
+  const [assignmentFilter, setAssignmentFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [assignmentPage, setAssignmentPage] = useState(0);
+  const [submissionSearch, setSubmissionSearch] = useState('');
+  const [submissionFilter, setSubmissionFilter] = useState<'all' | 'submitted' | 'graded'>('all');
+  const [submissionPage, setSubmissionPage] = useState(0);
   const resetAssignment = () => { setEditingId(''); setCourseId(''); setLessonId(''); setTitle(''); setInstructions(''); setDueDate(''); setMaxMarks('100'); };
   const editAssignment = (item: TeacherPortalOverview['assignments'][number]) => {
     setEditingId(item.id); setCourseId(item.courseId); setLessonId(item.lessonId || '');
@@ -48,6 +67,26 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
   ]);
   const submissions = overview.submissions || [];
   const pending = useMemo(() => submissions.filter((item) => item.status === 'submitted'), [submissions]);
+  const filteredAssignments = useMemo(() => {
+    const query = assignmentSearch.trim().toLowerCase();
+    return overview.assignments.filter((item) => {
+      const matchesQuery = !query || [item.title, item.courseTitle, item.id, item.instructions, item.dueDate].some((value) => String(value || '').toLowerCase().includes(query));
+      const matchesStatus = assignmentFilter === 'all' || (assignmentFilter === 'active' ? item.active : !item.active);
+      return matchesQuery && matchesStatus;
+    });
+  }, [overview.assignments, assignmentSearch, assignmentFilter]);
+  const filteredSubmissions = useMemo(() => {
+    const query = submissionSearch.trim().toLowerCase();
+    return submissions.filter((item) => {
+      const matchesQuery = !query || [item.studentName, item.studentEmail, item.assignmentTitle, item.id, item.status, item.submissionText].some((value) => String(value || '').toLowerCase().includes(query));
+      const matchesStatus = submissionFilter === 'all' || item.status === submissionFilter;
+      return matchesQuery && matchesStatus;
+    });
+  }, [submissions, submissionSearch, submissionFilter]);
+  const assignmentPageCount = Math.max(1, Math.ceil(filteredAssignments.length / PAGE_SIZE));
+  const submissionPageCount = Math.max(1, Math.ceil(filteredSubmissions.length / PAGE_SIZE));
+  const visibleAssignments = filteredAssignments.slice(Math.min(assignmentPage, assignmentPageCount - 1) * PAGE_SIZE, (Math.min(assignmentPage, assignmentPageCount - 1) + 1) * PAGE_SIZE);
+  const visibleSubmissions = filteredSubmissions.slice(Math.min(submissionPage, submissionPageCount - 1) * PAGE_SIZE, (Math.min(submissionPage, submissionPageCount - 1) + 1) * PAGE_SIZE);
   const saveGrade = async (submissionId: string) => {
     const grade = Number(grades[submissionId]);
     const submission = submissions.find((item) => item.id === submissionId);
@@ -99,7 +138,12 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
           {editingId ? <Pressable onPress={resetAssignment} style={{padding:12,borderRadius:9,backgroundColor:'#e2e8f0'}}><Text style={{color:'#334155',fontWeight:'800'}}>বাতিল</Text></Pressable> : null}
         </View>
       </View>
-      {overview.assignments.map((item) => (
+      <Text style={{ color: '#9a3412', fontSize: 12, fontWeight: '900', marginTop: 3 }}>অ্যাসাইনমেন্ট তালিকা ({filteredAssignments.length})</Text>
+      <TextInput value={assignmentSearch} onChangeText={(value) => { setAssignmentSearch(value); setAssignmentPage(0); }} placeholder="শিরোনাম, কোর্স, ID বা নির্দেশনা দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={field} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+        {([{ key: 'all', label: 'সব' }, { key: 'active', label: 'সক্রিয়' }, { key: 'inactive', label: 'নিষ্ক্রিয়' }] as const).map((option) => <Pressable key={option.key} onPress={() => { setAssignmentFilter(option.key); setAssignmentPage(0); }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: assignmentFilter === option.key ? '#c45a12' : '#ffedd5' }}><Text style={{ color: assignmentFilter === option.key ? '#fff' : '#9a3412', fontSize: 10, fontWeight: '800' }}>{option.label}</Text></Pressable>)}
+      </View>
+      {visibleAssignments.map((item) => (
         <View key={item.id} style={{ backgroundColor: '#fff7ed', borderRadius: 10, padding: 10, gap: 3 }}>
           <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900' }}>{item.title}</Text>
           <Text style={muted}>{item.courseTitle} · {item.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'} · পূর্ণ নম্বর: {item.maxMarks || 100}{item.dueDate ? ' · ' + item.dueDate : ''}</Text>
@@ -110,8 +154,14 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
           </View>
         </View>
       ))}
-      <Text style={{ color: '#9a3412', fontSize: 12, fontWeight: '900', marginTop: 3 }}>শিক্ষার্থীর জমা ও নম্বর</Text>
-      {submissions.map((item) => (
+      <Pagination page={Math.min(assignmentPage, assignmentPageCount - 1)} onChange={setAssignmentPage} total={filteredAssignments.length} />
+      {filteredAssignments.length === 0 ? <Text style={muted}>এই ফিল্টারে কোনো অ্যাসাইনমেন্ট পাওয়া যায়নি।</Text> : null}
+      <Text style={{ color: '#9a3412', fontSize: 12, fontWeight: '900', marginTop: 3 }}>শিক্ষার্থীর জমা ও নম্বর ({filteredSubmissions.length})</Text>
+      <TextInput value={submissionSearch} onChangeText={(value) => { setSubmissionSearch(value); setSubmissionPage(0); }} placeholder="শিক্ষার্থী, ইমেইল, অ্যাসাইনমেন্ট, ID বা উত্তর দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={field} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+        {([{ key: 'all', label: 'সব জমা' }, { key: 'submitted', label: 'মূল্যায়ন বাকি' }, { key: 'graded', label: 'মূল্যায়িত' }] as const).map((option) => <Pressable key={option.key} onPress={() => { setSubmissionFilter(option.key); setSubmissionPage(0); }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: submissionFilter === option.key ? '#c45a12' : '#ffedd5' }}><Text style={{ color: submissionFilter === option.key ? '#fff' : '#9a3412', fontSize: 10, fontWeight: '800' }}>{option.label}</Text></Pressable>)}
+      </View>
+      {visibleSubmissions.map((item) => (
         <View key={item.id} style={{ backgroundColor: '#fffaf5', borderWidth: 1, borderColor: '#f3c59f', borderRadius: 11, padding: 10, gap: 7 }}>
           <View style={{ gap: 3 }}>
             <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{item.studentName} · {item.assignmentTitle}</Text>
@@ -126,7 +176,8 @@ export function NativeAdminAssignmentsScreen({ token, adminPinToken, overview, o
           </Pressable>
         </View>
       ))}
-      {submissions.length === 0 ? <Text style={muted}>এখনো কোনো শিক্ষার্থী assignment জমা দেয়নি।</Text> : null}
+      <Pagination page={Math.min(submissionPage, submissionPageCount - 1)} onChange={setSubmissionPage} total={filteredSubmissions.length} />
+      {submissions.length === 0 ? <Text style={muted}>এখনো কোনো শিক্ষার্থী assignment জমা দেয়নি।</Text> : filteredSubmissions.length === 0 ? <Text style={muted}>এই ফিল্টারে কোনো জমা পাওয়া যায়নি।</Text> : null}
     </View>
   );
 }
