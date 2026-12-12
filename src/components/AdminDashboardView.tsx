@@ -1475,9 +1475,18 @@ function AdminOperationsPanels({
     const statCards = [
       { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered learners', icon: <Users className="w-6 h-6" /> },
       { label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Active teacher accounts', icon: <GraduationCap className="w-6 h-6" /> },
-      { label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', icon: <BookOpen className="w-6 h-6" /> },
+      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? 'শিক্ষার্থীদের জন্য প্রকাশিত' : 'Available to learners', icon: <BookOpen className="w-6 h-6" /> },
       { label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batches.length, hint: lang === 'bn' ? 'তৈরি করা ব্যাচ' : 'Configured learning batches', icon: <CalendarDays className="w-6 h-6" /> },
-    ];    return (
+    ];
+    const recentEnrollments = [...enrollments]
+      .sort((left, right) => {
+        const leftTime = Date.parse(left.enrolledAt);
+        const rightTime = Date.parse(right.enrolledAt);
+        return (Number.isFinite(rightTime) ? rightTime : 0) - (Number.isFinite(leftTime) ? leftTime : 0);
+      })
+      .slice(0, 6);
+
+    return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
         <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-cyan-200/35 bg-gradient-to-r from-[#07194c] via-[#0a43a8] to-[#071b5a] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
           <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
@@ -1659,7 +1668,7 @@ function AdminOperationsPanels({
           </div>
           {enrollments.length === 0 ? <p className={`rounded-xl p-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো ভর্তি রেকর্ড নেই।' : 'No enrollment records yet.'}</p> : (
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-              {[...enrollments].slice(0, 6).map((item) => {
+              {recentEnrollments.map((item) => {
                 const learner = users.find((entry) => entry.id === item.userId);
                 const course = courses.find((entry) => entry.id === item.courseId);
                 return <div key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-blue-100/70 bg-white/55 p-3">
