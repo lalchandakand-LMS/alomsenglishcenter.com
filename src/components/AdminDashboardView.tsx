@@ -1579,7 +1579,12 @@ function AdminOperationsPanels({
                 date.setDate(1);
                 date.setMonth(date.getMonth() - (5 - index));
                 const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-                return { key, label: date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short' }), count: enrollments.filter((item) => item.enrolledAt?.slice(0, 7) === key).length };
+                return {
+                  key,
+                  label: date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short' }),
+                  count: enrollments.filter((item) => item.enrolledAt?.slice(0, 7) === key).length,
+                  studentCount: users.filter((item) => item.role === 'student' && item.createdAt?.slice(0, 7) === key).length,
+                };
               });
               const completedMonthBuckets = monthBuckets.map((item) => ({
                 ...item,
@@ -1588,19 +1593,22 @@ function AdminOperationsPanels({
                   (enrollment.status === 'completed' || enrollment.progressPercent >= 100)
                 ).length,
               }));
-              const maxCount = Math.max(1, ...monthBuckets.map((item) => item.count));
+              const maxCount = Math.max(1, ...monthBuckets.flatMap((item) => [item.count, item.studentCount]));
               const enrollmentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.count / maxCount) * 118}`).join(' ');
+              const studentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.studentCount / maxCount) * 118}`).join(' ');
               const completedPoints = completedMonthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.completedCount / maxCount) * 118}`).join(' ');
               return (
                 <div className="relative">
                   <div className="mb-3 flex flex-wrap gap-4 text-[10px] font-semibold">
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
                   </div>
                   <svg viewBox="0 0 600 205" role="img" aria-label="Monthly enrollments and completed enrollments trend" className="h-44 w-full overflow-visible">
                     {[48, 88, 128, 168].map((y) => <line key={y} x1="30" y1={y} x2="570" y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
                     <polyline points={enrollmentPoints} fill="none" stroke="#176BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
                     <polyline points={completedPoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
+                    <polyline points={studentPoints} fill="none" stroke="#F97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5" />
                     {monthBuckets.map((item, index) => {
                       const x = 34 + index * 106;
                       const enrollmentY = 166 - (item.count / maxCount) * 118;
@@ -1608,6 +1616,7 @@ function AdminOperationsPanels({
                       return <g key={item.key}>
                         <circle cx={x} cy={enrollmentY} r="5.5" fill="#fff" stroke="#176BFF" strokeWidth="3" />
                         <circle cx={x} cy={completedY} r="4.5" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
+                        <circle cx={x} cy={166 - (item.studentCount / maxCount) * 118} r="3.5" fill="#fff" stroke="#F97316" strokeWidth="2.5" />
                         <text x={x} y="195" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="12">{item.label}</text>
                       </g>;
                     })}
