@@ -125,7 +125,7 @@ export default function App() {
     const result = await getCatalog(activeToken);
     setCourses(Array.isArray(result.courses) ? result.courses : []);
     setHomeSettings(result.settings || null);
-    setLiveClasses(Array.isArray(result.liveClasses) ? result.liveClasses.filter((item) => item.active) : []);
+    setLiveClasses(result.settings?.appSettings?.liveClassesEnabled === false ? [] : (Array.isArray(result.liveClasses) ? result.liveClasses.filter((item) => item.active) : []));
   }, []);
 
   const openLiveClass = (item: AppLiveClass) => {
@@ -597,7 +597,7 @@ export default function App() {
               </Pressable>
               {authMode === 'login' && <Pressable disabled={busy} onPress={() => { setAuthMode('forgot'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>পাসওয়ার্ড ভুলে গেছেন?</Text></Pressable>}
               {(authMode === 'forgot' || authMode === 'reset') && <Pressable onPress={() => { setAuthMode('login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>লগইনে ফিরে যান</Text></Pressable>}
-              {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable>}
+              {authMode === 'verify' ? <Pressable disabled={busy} onPress={handleResendCode} style={styles.authSwitch}><Text style={styles.authSwitchText}>নতুন কোড পাঠান</Text></Pressable> : (authMode !== 'login' || homeSettings?.appSettings?.studentRegistrationEnabled !== false) ? <Pressable disabled={busy} onPress={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setError(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{authMode === 'login' ? 'নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন' : 'আগে থেকেই অ্যাকাউন্ট আছে? সাইন ইন'}</Text></Pressable> : null}
               {authMode === 'verify' && <Pressable onPress={() => { setAuthMode(verificationSource); setError(''); setVerificationCode(''); }} style={styles.authSwitch}><Text style={styles.authSwitchText}>{verificationSource === 'login' ? 'সাইন ইন-এ ফিরে যান' : 'রেজিস্ট্রেশনে ফিরে যান'}</Text></Pressable>}
             </View>
           </ScrollView>
@@ -645,6 +645,28 @@ export default function App() {
     );
   }
 
+  if (token && user?.role !== 'admin' && user && (homeSettings?.appSettings?.appEnabled === false || homeSettings?.appSettings?.maintenanceMode === true)) {
+    return <SafeAreaView style={{ flex: 1, backgroundColor: '#07132f', justifyContent: 'center', padding: 24 }}>
+      <View style={{ backgroundColor: '#0f2348', borderColor: '#f97316', borderWidth: 1, borderRadius: 22, padding: 24, gap: 12 }}>
+        <Text style={{ color: '#fb923c', fontSize: 12, fontWeight: '900', letterSpacing: 1.2 }}>AEC APP NOTICE</Text>
+        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>সাময়িক বিরতি</Text>
+        <Text style={{ color: '#e2e8f0', fontSize: 14, lineHeight: 22 }}>{homeSettings?.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।'}</Text>
+        {!!homeSettings?.appSettings?.maintenanceMessageEn && <Text style={{ color: '#94a3b8', fontSize: 11, lineHeight: 18 }}>{homeSettings.appSettings.maintenanceMessageEn}</Text>}
+        <Pressable onPress={() => void handleSignOut()} style={{ backgroundColor: '#f97316', padding: 13, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '900' }}>লগআউট</Text></Pressable>
+      </View>
+    </SafeAreaView>;
+  }
+
+  if (token && user?.role === 'teacher' && homeSettings?.appSettings?.teacherPortalEnabled === false) {
+    return <SafeAreaView style={{ flex: 1, backgroundColor: '#fff7ed', justifyContent: 'center', padding: 24 }}>
+      <View style={{ backgroundColor: '#ffffff', borderRadius: 20, padding: 22, gap: 12 }}>
+        <Text style={{ color: '#c45a12', fontSize: 20, fontWeight: '900' }}>Teacher Portal সাময়িক বন্ধ</Text>
+        <Text style={{ color: '#475569', fontSize: 13, lineHeight: 20 }}>অ্যাডমিন আপাতত Teacher Portal বন্ধ রেখেছেন। বিস্তারিত জানতে প্রতিষ্ঠানের সঙ্গে যোগাযোগ করুন।</Text>
+        <Pressable onPress={() => void handleSignOut()} style={{ backgroundColor: '#c45a12', padding: 13, borderRadius: 10, alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '900' }}>লগআউট</Text></Pressable>
+      </View>
+    </SafeAreaView>;
+  }
+
   if (token && user && (user.role === 'teacher' || user.role === 'admin')) {
     return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} adminPinToken={adminPinToken || undefined} primaryColor={appPrimaryColor} accentColor={appAccentColor} />;
   }
@@ -675,7 +697,7 @@ export default function App() {
               <View style={styles.progressTrack}><View style={[styles.progressFill, { backgroundColor: appAccentColor, width: (progressPercent + '%') as `${number}%` }]} /></View>
               <Text style={styles.progressCaption}>{completedLessonIds.length} / {lessons.length} টি লেসন সম্পন্ন</Text>
             </View>
-            {!selectedCourseUnlocked ? <View style={styles.checkoutCard}>
+            {!selectedCourseUnlocked && homeSettings?.appSettings?.paymentsEnabled !== false ? <View style={styles.checkoutCard}>
               <Text style={styles.checkoutHeading}>কোর্সে ভর্তি হন</Text>
               <Text style={styles.checkoutPrice}>৳{Math.max(0, Number(selectedCourse.priceBdt ?? selectedCourse.price ?? 0)).toLocaleString('en-BD')}</Text>
               <Text style={styles.checkoutHint}>কোর্সের বর্তমান মূল্য সার্ভার থেকে যাচাই করে ভর্তি সম্পন্ন হবে।</Text>
@@ -930,24 +952,24 @@ export default function App() {
             {!!homeSettings.admissionBanner.subBn && <Text style={styles.admissionText}>{formatDisplayText(homeSettings.admissionBanner.subBn)}</Text>}
             {!!homeSettings.admissionBanner.ctaBn && <Text style={styles.admissionCta}>{formatDisplayText(homeSettings.admissionBanner.ctaBn)}  →</Text>}
           </View> : null}
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>জনপ্রিয় কোর্স</Text><Text style={styles.count}>{courses.length} টি</Text></View>
+          {homeSettings?.appSettings?.courseCatalogEnabled !== false ? <><View style={styles.sectionHeader}><Text style={styles.sectionTitle}>জনপ্রিয় কোর্স</Text><Text style={styles.count}>{courses.length} টি</Text></View>
           {!!error && <Text style={styles.error}>{error}</Text>}
           {courses.length === 0 ? <Text style={styles.emptyText}>এখনো কোনো প্রকাশিত কোর্স পাওয়া যায়নি। নিচে টেনে আবার চেষ্টা করুন।</Text> : courses.map((item) => (
             <Pressable key={item.id} accessibilityRole="button" onPress={() => openCourse(item)} style={({ pressed }) => [styles.courseCard, pressed && styles.pressed]}>
               {item.thumbnailUrl || item.imageUrl ? <Image source={{ uri: resolveImageUrl((item.thumbnailUrl || item.imageUrl) as string) }} style={styles.courseThumb} resizeMode="cover" /> : <View style={styles.courseAccent}><Text style={styles.courseAccentText}>AEC</Text></View>}
               <View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text numberOfLines={2} style={styles.courseDescription}>{item.shortDescription || item.description || 'কোর্সের বিস্তারিত ও লেসন দেখতে ট্যাপ করুন।'}</Text><Text style={styles.openCourse}>কোর্স খুলুন  →</Text></View>
             </Pressable>
-          ))}
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
-          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => openLiveClass(item)} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>{item.classMode === 'p2p' || item.classMode === 'livekit' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text>}
+          ))}</> : null}
+          {homeSettings?.appSettings?.liveClassesEnabled !== false ? <><View style={styles.sectionHeader}><Text style={styles.sectionTitle}>আসন্ন লাইভ ক্লাস</Text><Text style={styles.count}>{liveClasses.length} টি</Text></View>
+          {liveClasses.length ? liveClasses.slice(0, 3).map((item) => <View key={item.id} style={styles.liveCard}><View style={styles.liveDate}><Text style={styles.liveDateIcon}>◷</Text><Text style={styles.liveDateText}>{item.scheduledAtLabel || 'শীঘ্রই'}</Text></View><View style={styles.courseInfo}><Text style={styles.courseCardTitle}>{item.title}</Text><Text style={styles.courseDescription}>{item.instructorName} · {item.durationMinutes} মিনিট</Text></View><Pressable onPress={() => openLiveClass(item)} style={styles.liveJoinButton}><Text style={styles.liveJoinText}>{item.classMode === 'p2p' || item.classMode === 'livekit' ? 'AEC ক্লাসরুমে যোগ দিন' : 'ক্লাসে যোগ দিন ↗'}</Text></Pressable></View>) : <Text style={styles.emptyText}>নতুন লাইভ ক্লাসের সময়সূচি শিগগিরই প্রকাশিত হবে।</Text></> : null}
         </ScrollView>
       )}
       {screen === 'catalog' ? (
         <View style={styles.bottomNav}>
           {([
             { key: 'home', icon: '⌂', label: 'হোম' },
-            { key: 'courses', icon: '▤', label: 'কোর্স' },
-            { key: 'live', icon: '▶', label: 'লাইভ' },
+            ...(homeSettings?.appSettings?.courseCatalogEnabled === false ? [] : [{ key: 'courses' as const, icon: '▤', label: 'কোর্স' }]),
+            ...(homeSettings?.appSettings?.liveClassesEnabled === false ? [] : [{ key: 'live' as const, icon: '▶', label: 'লাইভ' }]),
             { key: 'profile', icon: '●', label: 'প্রোফাইল' },
           ] as const).map((tab) => (
             <Pressable key={tab.key} accessibilityRole="button" accessibilityState={{ selected: activeTab === tab.key }} onPress={() => { setActiveTab(tab.key); setError(''); }} style={styles.navItem}>
