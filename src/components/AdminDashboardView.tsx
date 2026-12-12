@@ -1570,7 +1570,7 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের ভর্তি প্রবণতা' : 'Enrollment trend · last six months'}</p></div>
+              <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী ও ভর্তি প্রবণতা' : 'Student and enrollment trends · last six months'}</p></div>
               <span className="rounded-full border border-blue-200/70 bg-blue-50 px-3 py-1.5 text-[10px] font-bold text-blue-700">{lang === 'bn' ? 'শেষ ৬ মাস' : 'Last 6 Months'}⌄</span>
             </div>
             {(() => {
@@ -1604,7 +1604,7 @@ function AdminOperationsPanels({
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</span>
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
                   </div>
-                  <svg viewBox="0 0 600 205" role="img" aria-label="Monthly enrollments and completed enrollments trend" className="h-44 w-full overflow-visible">
+                  <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and completed enrollments trend" className="h-44 w-full overflow-visible">
                     {[48, 88, 128, 168].map((y) => <line key={y} x1="30" y1={y} x2="570" y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
                     <polyline points={enrollmentPoints} fill="none" stroke="#176BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
                     <polyline points={completedPoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
@@ -1621,7 +1621,7 @@ function AdminOperationsPanels({
                       </g>;
                     })}
                   </svg>
-                  {enrollments.length === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'চার্ট দেখানোর মতো ভর্তি ডেটা এখনো নেই।' : 'Enrollment data will appear here as students join courses.'}</p>}
+                  {monthBuckets.every((item) => item.count === 0 && item.studentCount === 0) && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'চার্ট দেখানোর মতো শিক্ষার্থী বা ভর্তি ডেটা এখনো নেই।' : 'Student and enrollment trends will appear here as activity is recorded.'}</p>}
                 </div>
               );
             })()}
