@@ -51,6 +51,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [savingPaymentNoteId, setSavingPaymentNoteId] = useState<string | null>(null);
   const [reviewingAdmissionId, setReviewingAdmissionId] = useState<string | null>(null);
   const [admissionAccountLookup, setAdmissionAccountLookup] = useState<Record<string, string>>({});
+  const [admissionSearch, setAdmissionSearch] = useState('');
+  const [admissionStatusFilter, setAdmissionStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('pending');
   const [newBatchName, setNewBatchName] = useState('');
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [courseTitle, setCourseTitle] = useState('');
@@ -1213,7 +1215,30 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>ভর্তি আবেদন যাচাই</Text>
               <Text style={{ color: '#ffb36f', fontSize: 11, fontWeight: '800' }}>{adminOverview.admissionApplications.filter((item) => item.status === 'pending').length}টি Pending</Text>
             </View>
-            {adminOverview.admissionApplications.filter((item) => item.status === 'pending').slice(0, 10).map((application) => (
+            <TextInput
+              value={admissionSearch}
+              onChangeText={setAdmissionSearch}
+              placeholder="নাম, ফোন, ইমেইল বা আবেদন ID দিয়ে খুঁজুন"
+              placeholderTextColor="#64748b"
+              style={{ backgroundColor: '#fff7ed', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 11 }}
+            />
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {([
+                ['pending', 'Pending'],
+                ['approved', 'Approved'],
+                ['rejected', 'Rejected'],
+                ['all', 'সব'],
+              ] as const).map(([status, label]) => (
+                <Pressable key={status} onPress={() => setAdmissionStatusFilter(status)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: admissionStatusFilter === status ? primaryColor : '#fff1e5', alignItems: 'center' }}>
+                  <Text style={{ color: admissionStatusFilter === status ? '#ffffff' : '#475569', fontSize: 9, fontWeight: '900' }}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {adminOverview.admissionApplications
+              .filter((item) => admissionStatusFilter === 'all' || item.status === admissionStatusFilter)
+              .filter((item) => [item.applicantName, item.phone, item.email, item.id].join(' ').toLowerCase().includes(admissionSearch.trim().toLowerCase()))
+              .slice(0, 50)
+              .map((application) => (
               <View key={application.id} style={{ padding: 12, borderRadius: 13, backgroundColor: '#fff7ed', borderWidth: 1, borderColor: '#fff1e5', gap: 5 }}>
                 <Text style={{ color: '#1f2937', fontSize: 13, fontWeight: '900' }}>{application.applicantName}</Text>
                 <Text style={{ color: '#c4d1e0', fontSize: 11 }}>{application.phone}{application.email ? ` · ${application.email}` : ''}</Text>
@@ -1230,19 +1255,25 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#fff1e5', paddingHorizontal: 10, paddingVertical: 9, fontSize: 11 }}
                 />
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 5 }}>
+                  {application.status === 'pending' && <>
                   <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'approved', admissionAccountLookup[application.id] ?? application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#17633e', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
                     <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>{reviewingAdmissionId === application.id ? '...' : 'অনুমোদন'}</Text>
                   </Pressable>
                   <Pressable disabled={!!reviewingAdmissionId} onPress={() => reviewAdmission(application.id, 'rejected', admissionAccountLookup[application.id] ?? application.email)} style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: '#7f2e35', alignItems: 'center', opacity: reviewingAdmissionId ? 0.5 : 1 }}>
                     <Text style={{ color: '#1f2937', fontSize: 11, fontWeight: '900' }}>Reject</Text>
                   </Pressable>
+                  </>}
+                  {application.status !== 'pending' && <Text style={{ color: '#64748b', fontSize: 10, alignSelf: 'center' }}>Status: {application.status}</Text>}
                 </View>
               </View>
             ))}
-            {adminOverview.admissionApplications.every((item) => item.status !== 'pending') && (
+            {adminOverview.admissionApplications.filter((item) => admissionStatusFilter === 'all' || item.status === admissionStatusFilter).filter((item) => [item.applicantName, item.phone, item.email, item.id].join(' ').toLowerCase().includes(admissionSearch.trim().toLowerCase())).length === 0 && (
+              <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 12 }}>এই Filter বা Search-এ কোনো আবেদন পাওয়া যায়নি।</Text>
+            )}
+            {adminOverview.admissionApplications.every((item) => item.status !== 'pending') && admissionStatusFilter === 'pending' && (
               <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 12 }}>কোনো Pending Admission নেই।</Text>
             )}
-            <Text style={{ color: '#64748b', fontSize: 10, lineHeight: 15 }}>Approve করলে একই ইমেইলের বিদ্যমান Student account-এ কোর্সের Active Enrollment তৈরি হবে। সর্বশেষ ১০টি Pending আবেদন দেখানো হয়।</Text>
+            <Text style={{ color: '#64748b', fontSize: 10, lineHeight: 15 }}>Approve করলে একই ইমেইলের বিদ্যমান Student account-এ কোর্সের Active Enrollment তৈরি হবে। সর্বশেষ ৫০০টি আবেদন থেকে Search ও Status Filter করা যাবে; Pending আবেদন অনুমোদন বা Reject করা যাবে, আর পুরোনো সিদ্ধান্তের ইতিহাস দেখা যাবে।</Text>
           </View>
         )}
 
