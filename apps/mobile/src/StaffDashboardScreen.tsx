@@ -771,6 +771,18 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
     try { await onSignOut(); } catch (err) { setError(err instanceof Error ? err.message : 'লগআউট করা যায়নি।'); } finally { setSigningOut(false); }
   };
 
+  // The native Staff Studio is Teacher-only. All Admin management belongs to Website Admin.
+  if (user.role !== 'teacher') {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#07132f', justifyContent: 'center', padding: 24 }}>
+        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', textAlign: 'center' }}>এই Studio শুধুমাত্র শিক্ষকদের জন্য। Admin পরিচালনা Website Admin থেকে করুন।</Text>
+        <Pressable onPress={() => void logout()} disabled={signingOut} style={{ marginTop: 18, backgroundColor: '#f97316', padding: 13, borderRadius: 12, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontWeight: '900' }}>লগআউট</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   if (activeRoom) {
     const onClose = () => { setActiveRoom(null); void load(); };
     if (activeRoom.classMode === 'livekit') {
