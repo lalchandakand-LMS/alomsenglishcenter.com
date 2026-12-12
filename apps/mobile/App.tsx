@@ -163,7 +163,7 @@ export default function App() {
         return;
       }
 
-      if (!['student', 'teacher', 'admin'].includes(currentUser.role)) {
+      if (!['student', 'teacher'].includes(currentUser.role)) {
         await sessionStore.clear();
         return;
       }
@@ -223,8 +223,8 @@ export default function App() {
 
 
   const finishAuthentication = async (signedInUser: ApiUser) => {
-    if (!['student', 'teacher', 'admin'].includes(signedInUser.role)) {
-      throw new Error('এই অ্যাপে বর্তমানে Student, Teacher ও Admin account ব্যবহার করা যাবে।');
+    if (!['student', 'teacher'].includes(signedInUser.role)) {
+      throw new Error('Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।');
     }
     const savedToken = await sessionStore.get();
     if (!savedToken) throw new Error('Secure session could not be saved on this device.');
