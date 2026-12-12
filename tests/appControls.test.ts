@@ -16,6 +16,15 @@ test('maintenance mode blocks authenticated students but allows bootstrap notice
   assert.equal(evaluateAppControlRequest('/auth/login', undefined, controls).allowed, true);
 });
 
+test('maintenance mode blocks public app APIs while preserving sign-in and bootstrap', () => {
+  const controls = { maintenanceMode: true, maintenanceMessageEn: 'Website maintenance' };
+  assert.equal(evaluateAppControlRequest('/courses', undefined, controls).allowed, false);
+  assert.equal(evaluateAppControlRequest('/auth/register', undefined, controls).allowed, false);
+  assert.equal(evaluateAppControlRequest('/bootstrap', undefined, controls).allowed, true);
+  assert.equal(evaluateAppControlRequest('/auth/login', undefined, controls).allowed, true);
+  assert.equal(evaluateAppControlRequest('/auth/session', undefined, controls).allowed, true);
+});
+
 test('admin bypasses all app-level feature switches', () => {
   const controls = {
     appEnabled: false,
@@ -51,14 +60,12 @@ test('app runtime switches are isolated from shared website API traffic', () => 
 });
 
 
-test('website API requests bypass native app runtime controls', async () => {
-  let dbReads = 0;
+test('website API requests ignore native-only feature switches', async () => {
   let nextCalled = false;
   const middleware = createAppControlMiddleware({
-    get: async () => {
-      dbReads += 1;
-      return { setting_json: JSON.stringify({ appSettings: { maintenanceMode: true } }) };
-    },
+    get: async () => ({
+      setting_json: JSON.stringify({ appSettings: { appEnabled: false, maintenanceMode: false, studentRegistrationEnabled: false } }),
+    }),
   } as never);
   const req = { path: '/student/overview', get: () => undefined, user: { role: 'student' } };
   const res = {
@@ -73,8 +80,31 @@ test('website API requests bypass native app runtime controls', async () => {
   await middleware(req as never, res as never, () => { nextCalled = true; });
 
   assert.equal(nextCalled, true);
-  assert.equal(dbReads, 0);
   assert.equal(res.statusCode, 200);
+});
+
+test('website API requests enforce shared maintenance mode', async () => {
+  let nextCalled = false;
+  const middleware = createAppControlMiddleware({
+    get: async () => ({
+      setting_json: JSON.stringify({ appSettings: { maintenanceMode: true, maintenanceMessageEn: 'Website maintenance' } }),
+    }),
+  } as never);
+  const req = { path: '/student/overview', get: () => undefined, user: { role: 'student' } };
+  const res = {
+    headers: {} as Record<string, string>,
+    statusCode: 200,
+    body: undefined as unknown,
+    setHeader(name: string, value: string) { this.headers[name] = value; },
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+
+  await middleware(req as never, res as never, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(res.body, { error: 'Website maintenance', feature: 'maintenance' });
 });
 
 test('native student API requests enforce saved maintenance settings', async () => {

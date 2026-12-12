@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import { ENV, PLATFORM_VERSION } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
-import { attachUser, parseCookies, SESSION_COOKIE_NAME } from './middleware/auth.js';
+import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
 import { createAppControlMiddleware } from './middleware/appControls.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
@@ -313,12 +313,40 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         }
         next();
       });
+      // Direct requests for /index.html must not bypass the maintenance gate
+      // that is also applied by the SPA fallback below.
+      app.get('/index.html', async (req, res, next) => {
+        try {
+          const runtimeSettings = await getSiteSettings(db);
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin';
+          if (runtimeSettings.appSettings?.maintenanceMode === true && !adminEntry) {
+            res.redirect(302, '/');
+            return;
+          }
+          next();
+        } catch {
+          res.status(503).type('text/plain').send('Website settings are temporarily unavailable.');
+        }
+      });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
         try {
+          const runtimeSettings = await getSiteSettings(db);
+          const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/admin-secret';
+          if (maintenance && !adminEntry) {
+            const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
+            const message = bangla
+              ? (runtimeSettings.appSettings?.maintenanceMessageBn || 'ওয়েবসাইটটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।')
+              : (runtimeSettings.appSettings?.maintenanceMessageEn || 'The website is temporarily under maintenance. Please try again shortly.');
+            const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            res.status(503).setHeader('Retry-After', '300');
+            res.type('html').send('<!doctype html><html lang="' + (bangla ? 'bn' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Maintenance | Alom\'s English Center</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#3b2113,#080d19 65%);color:#fff;font:16px system-ui,sans-serif}.card{max-width:560px;margin:24px;padding:40px;border:1px solid #f9731644;border-radius:24px;background:#ffffff0d;text-align:center;box-shadow:0 20px 80px #0008}h1{color:#fb923c}p{line-height:1.8;color:#e2e8f0}.btn{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ea580c;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><h1>' + (bangla ? 'সাময়িক রক্ষণাবেক্ষণ' : 'We will be back soon') + '</h1><p>' + safeMessage + '</p><a class="btn" href="/admin-secret">' + (bangla ? 'অ্যাডমিন লগইন' : 'Admin Sign In') + '</a></main></body></html>');
+            return;
+          }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
             '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },

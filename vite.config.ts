@@ -96,6 +96,11 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      // Never publish Vite source maps in production artifacts.
+      sourcemap: false,
+      minify: 'esbuild',
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

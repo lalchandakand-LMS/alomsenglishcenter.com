@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, CreditCard, GraduationCap, PauseCircle, Save, Smartphone, UserPlus, Video } from 'lucide-react';
+import { AlertTriangle, BookOpen, Code, CreditCard, GraduationCap, MousePointer2, PauseCircle, Save, ShieldCheck, Smartphone, UserPlus, Video } from 'lucide-react';
 import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
 
 interface AdminAppControlTabProps {
@@ -23,7 +23,7 @@ const defaults: Required<Pick<MobileAppControlSettings,
 
 const controls: Array<{ key: keyof typeof defaults; titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string; icon: typeof Smartphone; }> = [
   { key: 'appEnabled', titleBn: 'Student App Access', titleEn: 'Student App Access', descriptionBn: 'শিক্ষার্থীদের Native App ব্যবহার চালু বা বন্ধ করুন।', descriptionEn: 'Allow or block student access to the native app.', icon: Smartphone },
-  { key: 'maintenanceMode', titleBn: 'Maintenance Mode', titleEn: 'Maintenance Mode', descriptionBn: 'চালু করলে শিক্ষার্থীদের App সাময়িকভাবে বন্ধ থাকবে। Admin access চালু থাকবে।', descriptionEn: 'Temporarily pause student app access while keeping Admin access.', icon: PauseCircle },
+  { key: 'maintenanceMode', titleBn: 'Maintenance Mode', titleEn: 'Maintenance Mode', descriptionBn: 'চালু করলে Public Website ও App সাময়িকভাবে maintenance page দেখাবে। Admin access চালু থাকবে।', descriptionEn: 'Show a maintenance page on the public website and app while keeping Admin access.', icon: PauseCircle },
   { key: 'studentRegistrationEnabled', titleBn: 'Student Registration', titleEn: 'Student Registration', descriptionBn: 'Native App থেকে নতুন student account registration নিয়ন্ত্রণ করুন।', descriptionEn: 'Control new student registrations from the native app.', icon: UserPlus },
   { key: 'courseCatalogEnabled', titleBn: 'Course Catalog', titleEn: 'Course Catalog', descriptionBn: 'App-এ course catalog ও enrollment availability নিয়ন্ত্রণ করুন।', descriptionEn: 'Control course catalog and enrollment availability in the app.', icon: BookOpen },
   { key: 'liveClassesEnabled', titleBn: 'Live Classes', titleEn: 'Live Classes', descriptionBn: 'Native App-এর live class feature চালু বা বন্ধ করুন।', descriptionEn: 'Enable or disable live classes in the native app.', icon: Video },
@@ -33,14 +33,18 @@ const controls: Array<{ key: keyof typeof defaults; titleBn: string; titleEn: st
 
 export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: AdminAppControlTabProps) {
   const [values, setValues] = useState<MobileAppControlSettings>({ ...defaults, ...(draft.appSettings || {}) });
-  const [messageBn, setMessageBn] = useState(draft.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
-  const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
+  const [messageBn, setMessageBn] = useState(draft.appSettings?.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+  const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
+  const [protectContextMenu, setProtectContextMenu] = useState(draft.securitySettings?.protectContextMenu ?? true);
+  const [blockDevToolsShortcuts, setBlockDevToolsShortcuts] = useState(draft.securitySettings?.blockDevToolsShortcuts ?? true);
 
   useEffect(() => {
     setValues({ ...defaults, ...(draft.appSettings || {}) });
-    setMessageBn(draft.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
-    setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
-  }, [draft.appSettings]);
+    setMessageBn(draft.appSettings?.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+    setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
+    setProtectContextMenu(draft.securitySettings?.protectContextMenu ?? true);
+    setBlockDevToolsShortcuts(draft.securitySettings?.blockDevToolsShortcuts ?? true);
+  }, [draft.appSettings, draft.securitySettings]);
 
   const isBn = lang === 'bn';
   const update = (key: keyof typeof defaults, value: boolean) => setValues((current) => ({ ...current, [key]: value }));
@@ -50,14 +54,14 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       <header className="rounded-2xl border border-orange-400/25 bg-gradient-to-br from-[#24160f] via-[#101827] to-[#080d19] p-5 text-white shadow-xl">
         <div className="flex items-center gap-3">
           <div className="rounded-xl border border-orange-300/30 bg-orange-500/15 p-3 text-orange-300"><Smartphone className="h-6 w-6" /></div>
-          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">AEC · Native App</p><h2 className="text-xl font-black">{isBn ? 'App Control Center' : 'App Control Center'}</h2></div>
+          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">AEC · Website & App</p><h2 className="text-xl font-black">{isBn ? 'Website & App Controls' : 'Website & App Controls'}</h2></div>
         </div>
-        <p className="mt-3 max-w-3xl text-xs leading-6 text-slate-300">{isBn ? 'Website Admin থেকেই Native Mobile App-এর গুরুত্বপূর্ণ ফিচার, access এবং maintenance নিয়ন্ত্রণ করুন। সব পরিবর্তন একই shared settings-এ সংরক্ষিত হবে।' : 'Manage native mobile app access, feature availability and maintenance directly from Website Admin. Changes are stored in the existing shared settings.'}</p>
+        <p className="mt-3 max-w-3xl text-xs leading-6 text-slate-300">{isBn ? 'Website ও Native App-এর maintenance এবং feature access নিয়ন্ত্রণ করুন। একই shared settings-এ পরিবর্তন সংরক্ষিত হবে।' : 'Manage website and native app maintenance and feature availability directly from this Admin panel. Changes are stored in the existing shared settings.'}</p>
       </header>
 
       <div role="note" className="flex gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs leading-5 text-amber-700 dark:text-amber-200">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>{isBn ? 'গুরুত্বপূর্ণ: এই সুইচগুলো শুধু Native Mobile App-এর জন্য। Website-এর registration, course, live class বা payment বন্ধ করবে না। Website এবং App একই Admin account ও settings ব্যবহার করে; নতুন Admin তৈরি হয় না।' : 'Important: These switches apply only to the Native Mobile App. They do not disable website registration, courses, live classes or payments. Website and app use the same Admin account and shared settings; no additional Admin is created.'}</p>
+        <p>{isBn ? 'গুরুত্বপূর্ণ: Maintenance Mode চালু করলে Public Website ও Native App maintenance-এ যাবে; Admin access চালু থাকবে। অন্য feature switch-গুলো শুধু Native App-এর জন্য। Website ও App একই Admin account ব্যবহার করে—আলাদা Admin তৈরি হয় না।' : 'Important: Maintenance Mode pauses the public website and app while preserving Admin sign-in and Admin control access. Browser-side protection only discourages casual inspection; it cannot fully hide code delivered to a browser.'}</p>
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -80,17 +84,32 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
         <h3 className="text-sm font-extrabold">{isBn ? 'Maintenance Message' : 'Maintenance Message'}</h3>
-        <p className="mt-1 text-[11px] text-slate-500">{isBn ? 'Maintenance Mode চালু থাকলে Native App-এ এই বার্তাটি দেখানো হবে।' : 'This message is shown in the native app while Maintenance Mode is enabled.'}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{isBn ? 'Maintenance Mode চালু থাকলে Public Website ও Native App—দুই জায়গাতেই এই বার্তাটি দেখানো হবে।' : 'This message is shown on the public website and in the native app while Maintenance Mode is enabled.'}</p>
         <label className="mt-4 block text-xs font-bold">{isBn ? 'বাংলা বার্তা' : 'Bangla message'}</label>
         <textarea value={messageBn} onChange={(event) => setMessageBn(event.target.value)} rows={3} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
         <label className="mt-3 block text-xs font-bold">English message</label>
         <textarea value={messageEn} onChange={(event) => setMessageEn(event.target.value)} rows={3} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
       </section>
 
+      <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
+        <div className="mb-3 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-orange-500" /><h3 className="text-sm font-extrabold">{isBn ? 'Website Source Protection' : 'Website Source Protection'}</h3></div>
+        <p className="mb-4 text-[11px] leading-5 text-slate-500">{isBn ? 'সাধারণ ভিজিটরের জন্য Right Click ও source-view shortcut নিরুৎসাহিত করবে। এটি নিরাপত্তার বিকল্প নয়—ব্রাউজারে পাঠানো HTML/CSS/JS অভিজ্ঞ ব্যবহারকারী দেখতে পারেন।' : 'Discourages casual visitors from using the context menu and source-view shortcuts. This is not a security boundary—experienced users can still inspect HTML, CSS and JavaScript sent to their browser.'}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" role="switch" aria-checked={protectContextMenu} onClick={() => setProtectContextMenu(value => !value)} className="flex items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3 text-left">
+            <span className="flex items-center gap-2 text-xs font-bold"><MousePointer2 className="h-4 w-4 text-orange-500" />{isBn ? 'Right Click বন্ধ' : 'Discourage Right Click'}</span>
+            <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${protectContextMenu ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{protectContextMenu ? 'ON' : 'OFF'}</span>
+          </button>
+          <button type="button" role="switch" aria-checked={blockDevToolsShortcuts} onClick={() => setBlockDevToolsShortcuts(value => !value)} className="flex items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3 text-left">
+            <span className="flex items-center gap-2 text-xs font-bold"><Code className="h-4 w-4 text-orange-500" />{isBn ? 'Source Shortcut বাধা' : 'Discourage Source Shortcuts'}</span>
+            <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${blockDevToolsShortcuts ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{blockDevToolsShortcuts ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
-          <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save App Settings' : 'Save App Settings')}
+        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+          <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
       </div>
     </section>

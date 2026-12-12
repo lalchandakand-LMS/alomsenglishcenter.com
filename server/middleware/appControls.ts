@@ -34,7 +34,19 @@ export function evaluateAppControlRequest(
     return { allowed: false, status: 503, feature: 'registration', error: 'Student registration is temporarily disabled. Please contact the administrator.' };
   }
 
-  if ((controls.appEnabled === false || controls.maintenanceMode === true)
+  if (controls.maintenanceMode === true
+    && normalizedPath !== '/bootstrap'
+    && !['/auth/login', '/auth/session', '/auth/logout'].includes(normalizedPath)
+    && normalizedPath !== '/health') {
+    return {
+      allowed: false,
+      status: 503,
+      feature: 'maintenance',
+      error: controls.maintenanceMessageEn || 'The website and app are temporarily unavailable. Please try again shortly.',
+    };
+  }
+
+  if (controls.appEnabled === false
     && Boolean(role)
     && normalizedPath !== '/bootstrap'
     && !normalizedPath.startsWith('/auth/')) {
@@ -89,13 +101,9 @@ export function isNativeAppRequest(clientHeader: string | undefined): boolean {
 /** Server-side enforcement for switches configured in the Native Admin Apps Settings. */
 export function createAppControlMiddleware(db: DatabaseAdapter = getDb()) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    // App toggles are deliberately scoped to native-app API calls; the website shares these routes.
-    if (!isNativeAppRequest(req.get('X-AEC-Client'))) {
-      next();
-      return;
-    }
     const path = req.path;
     const role = (req as AuthenticatedRequest).user?.role;
+    const nativeRequest = isNativeAppRequest(req.get('X-AEC-Client'));
     const relevant = path === '/auth/register'
       || path.startsWith('/teacher')
       || path.startsWith('/courses')
@@ -103,13 +111,42 @@ export function createAppControlMiddleware(db: DatabaseAdapter = getDb()) {
       || path.startsWith('/coupons/validate')
       || path.startsWith('/live-classroom')
       || (Boolean(role) && role !== 'admin' && path !== '/bootstrap');
-    if (!relevant || role === 'admin') {
+    if (role === 'admin' || (!nativeRequest && !relevant)) {
       next();
       return;
     }
 
     try {
       const controls = await readAppRuntimeControls(db);
+      // Maintenance Mode is shared by the website and native app. Keep health,
+      // bootstrap, sign-in and Admin routes reachable so the owner can recover.
+      if (!nativeRequest && controls.maintenanceMode === true) {
+        const publicRecoveryRoute = path === '/health'
+          || path === '/bootstrap'
+          || path === '/auth/login'
+          || path === '/auth/session'
+          || path === '/auth/logout';
+        if (path === '/auth/register') {
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(503).json({ error: controls.maintenanceMessageEn || 'The website is temporarily under maintenance.', feature: 'maintenance' });
+          return;
+        }
+        if (!publicRecoveryRoute) {
+          const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(503).json({
+            error: (bangla && controls.maintenanceMessageBn) || controls.maintenanceMessageEn || 'The website is temporarily under maintenance.',
+            feature: 'maintenance',
+          });
+          return;
+        }
+        next();
+        return;
+      }
+      if (!nativeRequest) {
+        next();
+        return;
+      }
       const decision = evaluateAppControlRequest(path, role, controls);
       if (!decision.allowed) {
         res.setHeader('Cache-Control', 'no-store');
