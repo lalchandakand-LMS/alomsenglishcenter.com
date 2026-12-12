@@ -927,6 +927,9 @@ export interface SiteSettings {
     hideAdminNavLink: boolean;
     requirePinAndOtp: boolean;
     adminContactEmail: string;
+    /** Discourage casual copying; browser-delivered assets can never be made fully secret. */
+    protectContextMenu?: boolean;
+    blockDevToolsShortcuts?: boolean;
   };
   /** Admin-controlled verification policy. SMS remains disabled until an approved delivery route is configured. */
   verificationSettings?: {
