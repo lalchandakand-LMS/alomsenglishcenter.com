@@ -468,6 +468,14 @@ export function AdminWebsiteCmsTab({
               <p className={`text-[11px] mt-1 ${mutedText}`}>Use the supplied AEC dashboard artwork as the visual reference. Upload or select the building/background image; the default dashboard layout and navy/orange/neon palette remain intact.</p>
             </div>
             <ImagePickerField
+              label="Admin Dashboard Hero / Mentor Image"
+              value={theme.adminDashboardHeroImage || ''}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardHeroImage: url } }))}
+              isDark={isDark}
+              folder="admin-dashboard"
+              placeholder="Upload or select the image shown in the Admin welcome banner"
+            />
+            <ImagePickerField
               label="Admin Dashboard Background / AEC Building Image"
               value={theme.adminDashboardBackgroundImage || ''}
               onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardBackgroundImage: url } }))}
