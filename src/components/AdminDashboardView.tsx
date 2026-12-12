@@ -1502,7 +1502,7 @@ function AdminOperationsPanels({
               </p>
               <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
-                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{user?.displayName || 'Super Admin'}!</span>
+                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Super Admin'}!</span>
               </h2>
               <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
                 {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
