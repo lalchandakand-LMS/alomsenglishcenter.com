@@ -834,7 +834,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
             </View>
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.5)' }}>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.78)', shadowColor: '#0ea5e9', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.42 : 0.22) : 0, shadowRadius: 19, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
                 <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Analytics Overview</Text>
                 <Text style={{ color: '#93c5fd', fontSize: 9, marginTop: 3 }}>LIVE LMS PERFORMANCE</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 94, gap: 7, marginTop: 12 }}>
@@ -856,7 +856,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 <View style={{ height: 1, backgroundColor: 'rgba(148,163,184,0.22)', marginTop: 9 }} />
                 <Text style={{ color: '#94a3b8', fontSize: 9, marginTop: 8 }}>Pending revenue: ৳{adminOverview.analytics.pendingRevenueBdt.toLocaleString()}</Text>
               </View>
-              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(168,85,247,0.48)' }}>
+              <View style={{ flex: 1, minWidth: '48%', borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(168,85,247,0.82)', shadowColor: '#a855f7', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.4 : 0.2) : 0, shadowRadius: 19, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
                 <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Course Distribution</Text>
                 <Text style={{ color: '#c4b5fd', fontSize: 9, marginTop: 3 }}>PUBLISHED COURSE CATEGORIES</Text>
                 {(() => {
@@ -882,7 +882,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               </View>
             </View>
 
-            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(14,165,233,0.45)' }}>
+            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(34,211,238,0.8)', shadowColor: '#06b6d4', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.4 : 0.2) : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Recent Activities</Text>
                 <Text style={{ color: '#93c5fd', fontSize: 9, fontWeight: '800' }}>LATEST SYSTEM LOGS</Text>
@@ -909,7 +909,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                 { label: 'Create Exam', icon: '▣', color: '#ea580c', hint: 'Open exam builder', target: 'exam' },
                 { label: 'View Reports', icon: '▥', color: '#0891b2', hint: 'Back to analytics', target: 'reports' },
               ].map((item) => (
-                <Pressable key={item.label} accessibilityRole="button" onPress={() => jumpToAdminSection(item.target)} style={{ flexGrow: 1, minWidth: '30%', borderRadius: 13, padding: 11, backgroundColor: 'rgba(15,35,76,0.97)', borderWidth: 1, borderColor: item.color, alignItems: 'center' }}>
+                <Pressable key={item.label} accessibilityRole="button" onPress={() => jumpToAdminSection(item.target)} style={{ flexGrow: 1, minWidth: '30%', borderRadius: 13, padding: 11, backgroundColor: 'rgba(15,35,76,0.97)', borderWidth: 1, borderColor: item.color, shadowColor: item.color, shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.5 : 0.24) : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8, alignItems: 'center' }}>
                   <Text style={{ color: item.color, fontSize: 20, fontWeight: '900' }}>{item.icon}</Text>
                   <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '900', marginTop: 5 }}>{item.label}</Text>
                   <Text style={{ color: '#94a3b8', fontSize: 8, marginTop: 2 }}>{item.hint}</Text>
@@ -917,7 +917,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               ))}
             </View>
 
-            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.48)' }}>
+            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(5,18,48,0.97)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.78)', shadowColor: '#2563eb', shadowOpacity: dashboardAnimationsEnabled ? (dashboardNow.getSeconds() % 2 ? 0.38 : 0.18) : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 7 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View>
                   <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Top Courses</Text>
@@ -931,7 +931,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   .sort((a, b) => b.enrollments - a.enrollments || a.course.title.localeCompare(b.course.title))
                   .slice(0, 6)
                   .map(({ course, enrollments }, index) => (
-                    <View key={course.id} style={{ width: 148, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(15,35,76,0.98)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.28)' }}>
+                    <View key={course.id} style={{ width: 148, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(15,35,76,0.98)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.58)', shadowColor: '#0284c7', shadowOpacity: dashboardAnimationsEnabled ? 0.24 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 5 }}>
                       {course.thumbnailUrl || course.imageUrl ? (
                         <Image source={{ uri: (course.thumbnailUrl || course.imageUrl || '').startsWith('http') ? (course.thumbnailUrl || course.imageUrl)! : 'https://alomsenglishcenter.com' + ((course.thumbnailUrl || course.imageUrl || '').startsWith('/') ? (course.thumbnailUrl || course.imageUrl)! : '/' + (course.thumbnailUrl || course.imageUrl || '')) }} style={{ width: '100%', height: 76, backgroundColor: '#14294f' }} resizeMode="cover" />
                       ) : (
