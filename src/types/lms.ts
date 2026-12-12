@@ -811,7 +811,22 @@ export interface PhotoStoryCarouselSettings {
   fadeEdges: boolean;
 }
 
+export interface MobileAppControlSettings {
+  appEnabled?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessageBn?: string;
+  maintenanceMessageEn?: string;
+  studentRegistrationEnabled?: boolean;
+  courseCatalogEnabled?: boolean;
+  liveClassesEnabled?: boolean;
+  paymentsEnabled?: boolean;
+  teacherPortalEnabled?: boolean;
+  [key: string]: unknown;
+}
+
 export interface SiteSettings {
+  /** Native mobile app branding and runtime controls, shared with Admin. */
+  appSettings?: MobileAppControlSettings;
   brandName: string;
   brandTaglineBn?: string;
   brandTaglineEn?: string;
