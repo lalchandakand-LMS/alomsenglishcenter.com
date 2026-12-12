@@ -1519,7 +1519,7 @@ function AdminOperationsPanels({
                 </button>
               </div>
             </div>
-            <div className="aec-admin-hero-slogan relative z-10 hidden h-full flex-col items-center justify-center px-4 text-center lg:flex">
+            <div className="aec-admin-hero-slogan relative z-10 flex min-h-24 flex-col items-center justify-center px-4 py-4 text-center lg:h-full lg:py-0">
               <span className="text-3xl font-black italic leading-tight text-white drop-shadow-lg">“Your Success</span>
               <span className="mt-1 text-3xl font-black italic leading-tight text-[#FFE04B] drop-shadow-lg">Our Mission.”</span>
               <span className="mt-3 h-1 w-36 -rotate-6 rounded-full bg-gradient-to-r from-transparent via-[#FFE04B] to-transparent shadow-[0_0_18px_rgba(255,224,75,.75)]" />
