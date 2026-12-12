@@ -380,6 +380,8 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     hideAdminNavLink: true,
     requirePinAndOtp: true,
     adminContactEmail: 'admin@alomsenglishcenter.com',
+    protectContextMenu: true,
+    blockDevToolsShortcuts: true,
   },
   campuses: [
     {
