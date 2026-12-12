@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
 import { ENV, PLATFORM_VERSION } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
-import { attachUser, parseCookies, SESSION_COOKIE_NAME } from './middleware/auth.js';
+import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
 import { createAppControlMiddleware } from './middleware/appControls.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
@@ -321,7 +321,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         try {
           const runtimeSettings = await getSiteSettings(db);
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
-          const adminEntry = req.user?.role === 'admin' || req.path === '/admin-secret' || req.query.view === 'admin';
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/admin-secret' || req.query.view === 'admin';
           if (maintenance && !adminEntry) {
             const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
             const message = bangla
