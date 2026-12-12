@@ -227,7 +227,7 @@ export async function signOut(token: string) {
 }
 
 export type AppHomeSettings = {
-  appSettings?: { appName?: string; appTaglineBn?: string; appTaglineEn?: string; primaryColor?: string; accentColor?: string; logoUrl?: string; launcherIconUrl?: string; splashEnabled?: boolean; splashLogoUrl?: string; splashTextBn?: string; splashTextEn?: string; splashBackgroundColor?: string };
+  appSettings?: { appName?: string; appTaglineBn?: string; appTaglineEn?: string; primaryColor?: string; accentColor?: string; logoUrl?: string; launcherIconUrl?: string; splashEnabled?: boolean; splashLogoUrl?: string; splashTextBn?: string; splashTextEn?: string; splashBackgroundColor?: string; appEnabled?: boolean; maintenanceMode?: boolean; maintenanceMessageBn?: string; maintenanceMessageEn?: string; studentRegistrationEnabled?: boolean; courseCatalogEnabled?: boolean; liveClassesEnabled?: boolean; paymentsEnabled?: boolean; teacherPortalEnabled?: boolean };
   brandName?: string;
   brandTaglineBn?: string;
   logoUrl?: string;
