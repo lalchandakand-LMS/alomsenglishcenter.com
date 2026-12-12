@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, BookOpen, CreditCard, GraduationCap, Image, PauseCircle, Save, Smartphone, UserPlus, Video } from 'lucide-react';
 import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
+import { ImagePickerField } from './ImagePickerField';
 
 interface AdminAppControlTabProps {
   draft: SiteSettings;
@@ -119,8 +120,8 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
           {textField('appName', isBn ? 'App Name' : 'App Name')}
           {textField('appTaglineBn', 'বাংলা Tagline')}
           {textField('appTaglineEn', 'English Tagline')}
-          {textField('logoUrl', isBn ? 'App Logo URL' : 'App Logo URL', '/uploads/your-logo.png')}
-          {textField('launcherIconUrl', isBn ? 'Launcher Icon URL' : 'Launcher Icon URL', '/uploads/app-icon.png')}
+          <ImagePickerField label={isBn ? 'App Logo' : 'App Logo'} value={String(values.logoUrl || '')} onChange={(url) => updateText('logoUrl', url)} isDark={false} folder="site-branding" />
+          <ImagePickerField label={isBn ? 'Launcher Icon' : 'Launcher Icon'} value={String(values.launcherIconUrl || '')} onChange={(url) => updateText('launcherIconUrl', url)} isDark={false} compactIconMode folder="site-branding" />
           {textField('primaryColor', isBn ? 'Primary Color (#RRGGBB)' : 'Primary Color (#RRGGBB)')}
           {textField('accentColor', isBn ? 'Accent Color (#RRGGBB)' : 'Accent Color (#RRGGBB)')}
         </div>
@@ -134,7 +135,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
           {isBn ? 'Splash Screen চালু রাখুন' : 'Enable Splash Screen'}
         </label>
         <div className="grid gap-3 md:grid-cols-2">
-          {textField('splashLogoUrl', isBn ? 'Splash Logo URL' : 'Splash Logo URL', '/uploads/splash-logo.png')}
+          <ImagePickerField label={isBn ? 'Splash Screen Logo' : 'Splash Screen Logo'} value={String(values.splashLogoUrl || '')} onChange={(url) => updateText('splashLogoUrl', url)} isDark={false} folder="site-branding" />
           {textField('splashBackgroundColor', isBn ? 'Background Color (#RRGGBB)' : 'Background Color (#RRGGBB)')}
           {textField('splashTextBn', 'Splash Text (বাংলা)')}
           {textField('splashTextEn', 'Splash Text (English)')}
