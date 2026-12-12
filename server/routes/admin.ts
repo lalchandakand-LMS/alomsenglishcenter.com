@@ -780,7 +780,11 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
   try {
     const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
     const sessionDate = String(body.sessionDate || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+    const parsedSessionDate = new Date(sessionDate + 'T00:00:00.000Z');
+    const isValidCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(sessionDate)
+      && !Number.isNaN(parsedSessionDate.getTime())
+      && parsedSessionDate.toISOString().slice(0, 10) === sessionDate;
+    if (!isValidCalendarDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
       res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
       return;
     }
