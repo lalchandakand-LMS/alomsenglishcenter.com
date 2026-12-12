@@ -68,6 +68,41 @@ export function AdminMediaLibraryTab() {
     }
   };
 
+  const replaceImage = async (asset: MediaAssetItem, file?: File) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setError('শুধু PNG, JPG অথবা WEBP ছবি আপলোড করা যাবে।');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('ছবির সাইজ সর্বোচ্চ ৫ MB হতে পারবে।');
+      return;
+    }
+    const filename = asset.url.split('/').pop() || '';
+    if (!filename) {
+      setError('ছবির ফাইলের ঠিকানা পাওয়া যায়নি।');
+      return;
+    }
+    setBusyId(asset.id);
+    setError('');
+    setMessage('');
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।'));
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsDataURL(file);
+      });
+      await apiClient.replaceMedia(filename, dataUrl);
+      setMessage('ছবিটি একই URL-এ পরিবর্তন হয়েছে; আগের সব জায়গায় নতুন ছবিটি দেখা যাবে।');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ছবিটি পরিবর্তন করা যায়নি। একই image format ব্যবহার করুন।');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const remove = async (asset: MediaAssetItem) => {
     const filename = asset.url.split('/').pop() || '';
     if (!filename || !window.confirm(`“${asset.name}” ছবিটি স্থায়ীভাবে মুছে ফেলবেন?`)) return;
@@ -195,6 +230,10 @@ export function AdminMediaLibraryTab() {
                     <p className={`truncate rounded-md px-2 py-1.5 font-mono text-[10px] ${softSurface} ${mutedText}`} title={asset.url}>{asset.url}</p>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => void copyUrl(asset.url)} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold hover:opacity-80 ${softBorder} ${mutedText}`}><Copy className="h-3.5 w-3.5" /> Copy URL</button>
+                      <label className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-3 py-2 text-xs font-bold ${softBorder} ${mutedText} ${busyId === asset.id ? 'pointer-events-none opacity-50' : ''}`} title="Replace image; keep its existing URL">
+                        <RefreshCw className="h-3.5 w-3.5" /> Replace
+                        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busyId === asset.id} onChange={(event) => { void replaceImage(asset, event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                      </label>
                       <button type="button" onClick={() => beginEdit(asset)} className={`inline-flex items-center justify-center rounded-lg border px-3 py-2 text-xs font-bold ${softBorder} ${mutedText}`} aria-label={`Edit ${asset.name}`}><Pencil className="h-3.5 w-3.5" /></button>
                       <button type="button" onClick={() => void remove(asset)} disabled={busyId === asset.id} aria-label={`Delete ${asset.name}`} className="inline-flex items-center justify-center rounded-lg border border-rose-300/40 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
