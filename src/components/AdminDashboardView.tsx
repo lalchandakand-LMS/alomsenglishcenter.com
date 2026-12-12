@@ -1499,9 +1499,6 @@ function AdminOperationsPanels({
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
     const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
-    const activeBranchCount = branchManagers.filter((item) => item.active).length;
-    const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
-    const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
     const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
       date.setDate(1);
@@ -1617,7 +1614,7 @@ function AdminOperationsPanels({
                 <div className="relative">
                   <div className="mb-3 flex flex-wrap gap-4 text-[10px] font-semibold">
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
-                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'যাচাইকৃত আয় (আপেক্ষিক)' : 'Verified Revenue (relative)'}</span>
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
                   </div>
                   <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and verified payment revenue trend" className="h-44 w-full overflow-visible">
@@ -1721,7 +1718,7 @@ function AdminOperationsPanels({
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
               <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
-                <span className="text-xl font-black text-emerald-300">{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
+                <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
               </div>
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
