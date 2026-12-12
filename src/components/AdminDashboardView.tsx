@@ -651,6 +651,11 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
+  const [clockNow, setClockNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     let active = true;
     const refreshSystemHealth = async () => {
@@ -1523,8 +1528,8 @@ function AdminOperationsPanels({
               </p>
             </div>
             <div className="relative z-10 mx-auto w-full max-w-[250px] rounded-2xl border border-blue-200/25 bg-[#0B1D43]/75 px-5 py-4 text-center shadow-[0_0_26px_rgba(37,99,235,.22)] backdrop-blur-xl">
-              <p className="inline-flex items-center gap-2 text-[10px] font-bold text-blue-100"><CalendarDays className="h-3.5 w-3.5 text-amber-300" />{new Date().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-              <p className="mt-2 text-2xl font-black tabular-nums text-white sm:text-3xl">{new Date().toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
+              <p className="inline-flex items-center gap-2 text-[10px] font-bold text-blue-100"><CalendarDays className="h-3.5 w-3.5 text-amber-300" />{clockNow.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <p className="mt-2 text-2xl font-black tabular-nums text-white sm:text-3xl">{clockNow.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-300"><i className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]" />{lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online'}</p>
             </div>
             <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 lg:h-full lg:rounded-none">
