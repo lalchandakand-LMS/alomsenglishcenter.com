@@ -1963,8 +1963,28 @@ test('6g. Admin certificate edit and revoke/restore actions persist', async () =
     assert.equal(restored.data.revoked, false);
     status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
     assert.equal(Number(status?.revoked), 0);
+
+    const invalidId = certId + '-missing';
+    const missing = await apiJson('/api/admin/certificates/' + encodeURIComponent(invalidId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: true },
+    });
+    assert.equal(missing.status, 404);
+
+    const invalidValue = await apiJson('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: 'yes' },
+    });
+    assert.equal(invalidValue.status, 400);
+
+    const audit = await db.all<{ action_type: string }>(
+      "SELECT action_type FROM activity_logs WHERE summary LIKE ?",
+      [`%certificate ${certId}%`]
+    );
+    assert.ok(audit.some((entry) => entry.action_type === 'certificate_updated'));
+    assert.ok(audit.some((entry) => entry.action_type === 'certificate_revoked'));
+    assert.ok(audit.some((entry) => entry.action_type === 'certificate_restored'));
   } finally {
     await db.run('DELETE FROM certificates WHERE cert_id = ?', [certId]);
+    await db.run('DELETE FROM activity_logs WHERE summary LIKE ?', [`%certificate ${certId}%`]);
   }
 });
 
