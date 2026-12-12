@@ -39,6 +39,9 @@ import { NativeAdminLiveKitMonitor } from './NativeAdminLiveKitMonitor';
 
 type Props = { token: string; user: ApiUser; onSignOut: () => Promise<void>; adminPinToken?: string; primaryColor?: string; accentColor?: string };
 
+// Boolean helper keeps legacy Admin-only JSX type-safe while runtime access remains Teacher-only.
+const isTeacherStudioRole = (role: ApiUser['role']): boolean => role === 'teacher';
+
 export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, primaryColor = '#c45a12', accentColor = '#ff7900' }: Props) {
   const [adminOverview, setAdminOverview] = useState<NativeAdminOverview | null>(null);
   const [dashboardNow, setDashboardNow] = useState(() => new Date());
@@ -772,7 +775,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   };
 
   // The native Staff Studio is Teacher-only. All Admin management belongs to Website Admin.
-  if (user.role !== 'teacher') {
+  if (!isTeacherStudioRole(user.role)) {
     return (
       <View style={{ flex: 1, backgroundColor: '#07132f', justifyContent: 'center', padding: 24 }}>
         <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900', textAlign: 'center' }}>এই Studio শুধুমাত্র শিক্ষকদের জন্য। Admin পরিচালনা Website Admin থেকে করুন।</Text>
