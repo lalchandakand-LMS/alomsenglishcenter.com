@@ -1704,8 +1704,16 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-blue-600">View Calendar →</button></div>
             <div className="space-y-3">
-              {[...liveClasses].filter((item) => !item.trashed).sort((left, right) => new Date(left.scheduledIso).getTime() - new Date(right.scheduledIso).getTime()).slice(0, 3).map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl bg-blue-50/80 p-2.5 text-[#17264E]"><span className="rounded-lg bg-white px-2 py-2 text-center text-[9px] font-black text-blue-700 shadow-sm">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold">{item.title}</p><p className="truncate text-[9px] text-slate-500">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-bold text-emerald-700">{item.seatsBooked}/{item.seatsTotal}</span></div>)}
-              {liveClasses.length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো ক্লাস নির্ধারিত নেই।' : 'No classes scheduled.'}</p>}
+              {(() => {
+                const upcomingClasses = [...liveClasses]
+                  .filter((item) => {
+                    const scheduledTime = Date.parse(item.scheduledIso);
+                    return !item.trashed && Number.isFinite(scheduledTime) && scheduledTime >= Date.now();
+                  })
+                  .sort((left, right) => Date.parse(left.scheduledIso) - Date.parse(right.scheduledIso))
+                  .slice(0, 3);
+                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl bg-blue-50/80 p-2.5 text-[#17264E]"><span className="rounded-lg bg-white px-2 py-2 text-center text-[9px] font-black text-blue-700 shadow-sm">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold">{item.title}</p><p className="truncate text-[9px] text-slate-500">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-bold text-emerald-700">{item.seatsBooked}/{item.seatsTotal}</span></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
+              })()}
             </div>
           </div>
 
