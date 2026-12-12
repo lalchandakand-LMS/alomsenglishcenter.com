@@ -1757,8 +1757,9 @@
 .aec-admin-reference-hero {
   animation: aec-admin-hero-enter .75s cubic-bezier(.2,.8,.2,1) both;
   background-image:
-    radial-gradient(ellipse at 55% 15%, rgba(25, 152, 255, .45), transparent 34%),
-    linear-gradient(105deg, #07194c 0%, #0b49ad 48%, #071b5a 100%);
+    radial-gradient(ellipse at 78% 18%, rgba(255, 145, 35, .24), transparent 34%),
+    radial-gradient(ellipse at 14% 100%, rgba(255, 105, 0, .15), transparent 38%),
+    linear-gradient(105deg, #06122d 0%, #102b59 52%, #030c1f 100%);
 }
 .aec-admin-hero-layout::before {
   content: "";
@@ -1767,8 +1768,8 @@
   pointer-events: none;
   opacity: .55;
   background:
-    radial-gradient(ellipse at 70% 0%, rgba(87, 203, 255, .34), transparent 34%),
-    linear-gradient(125deg, transparent 42%, rgba(79, 187, 255, .22) 43%, transparent 47%);
+    radial-gradient(ellipse at 70% 0%, rgba(255, 164, 72, .22), transparent 34%),
+    linear-gradient(125deg, transparent 42%, rgba(255, 151, 52, .18) 43%, transparent 47%);
 }
 .aec-admin-hero-photo img {
   filter: saturate(1.06) contrast(1.02);
@@ -1794,7 +1795,7 @@
   position: absolute;
   z-index: -1;
   inset: -35% -20%;
-  background: linear-gradient(115deg, transparent 38%, rgba(103, 208, 255, .18) 50%, transparent 62%);
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 173, 76, .16) 50%, transparent 62%);
   animation: aec-admin-stat-sweep 8s ease-in-out infinite;
   pointer-events: none;
 }
