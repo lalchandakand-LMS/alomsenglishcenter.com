@@ -649,6 +649,28 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
+  const [systemHealthError, setSystemHealthError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refreshSystemHealth = async () => {
+      try {
+        const status = await apiClient.getHealth();
+        if (active) {
+          setSystemHealth(status);
+          setSystemHealthError(false);
+        }
+      } catch {
+        if (active) setSystemHealthError(true);
+      }
+    };
+    void refreshSystemHealth();
+    const interval = window.setInterval(() => void refreshSystemHealth(), 60000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
@@ -1481,14 +1503,6 @@ function AdminOperationsPanels({
       { label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', icon: <GraduationCap className="w-6 h-6" /> },
       { label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', icon: <Wallet className="w-6 h-6" /> },
     ];
-    const recentEnrollments = [...enrollments]
-      .sort((left, right) => {
-        const leftTime = Date.parse(left.enrolledAt);
-        const rightTime = Date.parse(right.enrolledAt);
-        return (Number.isFinite(rightTime) ? rightTime : 0) - (Number.isFinite(leftTime) ? leftTime : 0);
-      })
-      .slice(0, 6);
-
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
         <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
@@ -1644,74 +1658,64 @@ function AdminOperationsPanels({
           </div>
         </section>
 
-        <section className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ শিক্ষার্থী ভর্তি ও পেমেন্টের সারাংশ' : 'Latest learner enrollment and payment summary'}</p></div>
-            <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
-          </div>
-          {enrollments.length === 0 ? <p className={`rounded-xl p-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো ভর্তি রেকর্ড নেই।' : 'No enrollment records yet.'}</p> : (
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-              {recentEnrollments.map((item) => {
-                const learner = users.find((entry) => entry.id === item.userId);
-                const course = courses.find((entry) => entry.id === item.courseId);
-                return <div key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-blue-100/70 bg-white/55 p-3">
-                  <div className="min-w-0"><p className="truncate text-xs font-bold">{learner?.displayName || learner?.email || (lang === 'bn' ? 'শিক্ষার্থী' : 'Student')}</p><p className={`mt-1 truncate text-[10px] ${mutedText}`}>{course?.title || item.courseId}</p></div>
-                  <div className="shrink-0 text-right"><p className="text-xs font-bold">{formatLocalizedBdt(item.amountPaidBdt || 0, lang)}</p><p className={`mt-1 text-[9px] ${mutedText}`}>{item.status || 'active'}</p></div>
-                </div>;
-              })}
-            </div>
-          )}
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" aria-label="Quick actions">
+          {[
+            { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', detail: lang === 'bn' ? 'নতুন কোর্স তৈরি' : 'Create new course', icon: <BookOpen className="h-5 w-5" />, tone: 'blue' },
+            { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', detail: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'Register new student', icon: <Users className="h-5 w-5" />, tone: 'green' },
+            { id: 'live-classes' as AdminTab, label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Start Live Class', detail: lang === 'bn' ? 'ক্লাস শুরু করুন' : 'Go live now', icon: <Activity className="h-5 w-5" />, tone: 'purple' },
+            { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
+            { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
+          ].map((action) => (
+            <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
+              <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
+            </button>
+          ))}
         </section>
 
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_.8fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-blue-400">View All →</button></div>
-            <div className="space-y-2.5">
-              {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 3).map((course, index) => (
-                <button key={course.id} type="button" onClick={() => onSelectTab('courses')} className="flex w-full items-center gap-2.5 rounded-xl border border-blue-300/15 bg-white/5 p-2 text-left transition hover:border-cyan-300/50 hover:shadow-[0_0_16px_rgba(34,211,238,.18)]">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 text-[10px] font-black text-white">#{index + 1}</span>
-                  {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-11 w-14 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-11 w-14 shrink-0 items-center justify-center rounded-lg bg-blue-500/20"><BookOpen className="h-5 w-5 text-cyan-300" /></span>}
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-extrabold">{course.title}</span><span className={`mt-1 block text-[9px] ${mutedText}`}>{(course.enrolledCount || 0).toLocaleString()} {lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}</span></span>
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 6).map((course, index) => (
+                <button key={course.id} type="button" onClick={() => onSelectTab('courses')} className="aec-admin-course-tile min-w-0 overflow-hidden rounded-xl border border-blue-300/20 bg-white/5 text-left transition hover:-translate-y-0.5 hover:border-cyan-300/60 hover:shadow-[0_0_18px_rgba(34,211,238,.22)]">
+                  <div className="relative h-16 overflow-hidden bg-blue-950/60 sm:h-20">
+                    {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-7 w-7 text-cyan-300" /></div>}
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-gradient-to-r from-orange-400 to-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">#{index + 1}</span>
+                  </div>
+                  <div className="p-2"><p className="truncate text-[10px] font-extrabold">{course.title}</p><p className="mt-1 text-[9px] text-emerald-300">{(course.enrolledCount || 0).toLocaleString()} {lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}</p></div>
                 </button>
               ))}
-              {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
             </div>
+            {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
           </div>
+
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-blue-600">View Calendar →</button></div>
+            <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
+            <div className="mb-4 flex items-center gap-3">
+              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]">
+                <span className="text-xl font-black text-emerald-300">{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
+              </div>
+              <div className="min-w-0 space-y-2 text-[10px] font-semibold">
+                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
+                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
+                <p className="text-blue-200/80">Version: {systemHealth?.version || '—'}</p>
+                <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
+          </div>
+
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
             <div className="space-y-3">
               {(() => {
-                const upcomingClasses = [...liveClasses]
-                  .filter((item) => {
-                    const scheduledTime = Date.parse(item.scheduledIso);
-                    return !item.trashed && Number.isFinite(scheduledTime) && scheduledTime >= Date.now();
-                  })
-                  .sort((left, right) => Date.parse(left.scheduledIso) - Date.parse(right.scheduledIso))
-                  .slice(0, 3);
-                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl bg-blue-50/80 p-2.5 text-[#17264E]"><span className="rounded-lg bg-white px-2 py-2 text-center text-[9px] font-black text-blue-700 shadow-sm">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold">{item.title}</p><p className="truncate text-[9px] text-slate-500">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-bold text-emerald-700">{item.seatsBooked}/{item.seatsTotal}</span></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
+                const upcomingClasses = [...liveClasses].filter((item) => {
+                  const scheduledTime = Date.parse(item.scheduledIso);
+                  return !item.trashed && Number.isFinite(scheduledTime) && scheduledTime >= Date.now();
+                }).sort((left, right) => Date.parse(left.scheduledIso) - Date.parse(right.scheduledIso)).slice(0, 3);
+                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl border border-blue-300/15 bg-blue-950/40 p-2.5"><span className="rounded-lg bg-blue-500/20 px-2 py-2 text-center text-[9px] font-black text-cyan-200">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold text-white">{item.title}</p><p className="truncate text-[9px] text-blue-100/65">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[9px] font-bold text-emerald-300">{item.seatsBooked}/{item.seatsTotal}</span></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
               })()}
-            </div>
-          </div>
-
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'শীর্ষ শিক্ষার্থী' : 'Top Students'}</h3><button type="button" onClick={() => onSelectTab('users')} className="text-[10px] font-bold text-blue-600">View All →</button></div>
-            {(() => {
-              const topStudents = Array.from(new Map(guardianReports.filter((item) => item.active !== false).map((item) => [item.studentId || item.studentEmail || item.studentName, item])).values()).sort((left, right) => right.examAverage - left.examAverage).slice(0, 3);
-              return topStudents.length ? <div className="space-y-3">{topStudents.map((item, index) => <div key={item.studentId || item.studentEmail || item.studentName} className="flex items-center gap-2"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-black ${index === 0 ? 'bg-amber-300 text-amber-950' : 'bg-slate-200 text-slate-700'}`}>{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold">{item.studentName}</p><p className={`text-[9px] ${mutedText}`}>{item.courseTitle || item.branchName}</p></div><strong className="text-xs font-black text-emerald-600">{Math.round(item.examAverage)}%</strong></div>)}</div> : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'শিক্ষার্থীদের রিপোর্ট তৈরি হলে এখানে দেখা যাবে।' : 'Student rankings appear after reports are recorded.'}</p>;
-            })()}
-          </div>
-
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', icon: <Users className="h-4 w-4" />, color: 'bg-blue-100 text-blue-700' },
-                { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষক যোগ' : 'Add Teacher', icon: <GraduationCap className="h-4 w-4" />, color: 'bg-emerald-100 text-emerald-700' },
-                { id: 'batches' as AdminTab, label: lang === 'bn' ? 'ব্যাচ তৈরি' : 'Create Batch', icon: <CalendarDays className="h-4 w-4" />, color: 'bg-violet-100 text-violet-700' },
-                { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', icon: <BookOpen className="h-4 w-4" />, color: 'bg-orange-100 text-orange-700' },
-                { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা নিন' : 'Take Exam', icon: <ClipboardList className="h-4 w-4" />, color: 'bg-cyan-100 text-cyan-700' },
-                { id: 'certificates' as AdminTab, label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="h-4 w-4" />, color: 'bg-teal-100 text-teal-700' },
-              ].map((action) => <button key={action.label} type="button" onClick={() => onSelectTab(action.id)} className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-center text-[9px] font-extrabold transition hover:-translate-y-0.5 hover:shadow-md ${action.color}`}>{action.icon}<span>{action.label}</span></button>)}
             </div>
           </div>
         </section>
