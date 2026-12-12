@@ -1654,7 +1654,7 @@ function AdminOperationsPanels({
           </div>
 
           <div className="aec-admin-live-card relative overflow-hidden rounded-2xl border border-blue-400/30 bg-gradient-to-br from-[#071a55] via-[#0d3a9b] to-[#071e62] p-4 text-white shadow-xl shadow-blue-900/20">
-            <div className="mb-3 flex items-center justify-between"><h3 className="inline-flex items-center gap-2 text-sm font-extrabold"><Activity className="h-4 w-4 text-amber-300" />{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Class Now'}</h3><span className="rounded-full bg-rose-600 px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider">● {lang === 'bn' ? 'লাইভ' : 'Live'}</span></div>
+            <div className="mb-3 flex items-center justify-between"><h3 className="inline-flex items-center gap-2 text-sm font-extrabold"><Activity className="h-4 w-4 text-amber-300" />{lang === 'bn' ? 'লাইভ ক্লাস ও সময়সূচি' : 'Live Classes & Schedule'}</h3><span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-blue-100">{lang === 'bn' ? 'ক্লাস' : 'CLASS'}</span></div>
             {(() => {
               const featured = [...liveClasses].filter((item) => !item.trashed).sort((left, right) => {
                 if (left.active !== right.active) return left.active ? -1 : 1;
