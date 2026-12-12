@@ -933,7 +933,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                   .map(({ course, enrollments }, index) => (
                     <View key={course.id} style={{ width: 148, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(15,35,76,0.98)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.28)' }}>
                       {course.thumbnailUrl || course.imageUrl ? (
-                        <Image source={{ uri: (course.thumbnailUrl || course.imageUrl)! }} style={{ width: '100%', height: 76, backgroundColor: '#14294f' }} resizeMode="cover" />
+                        <Image source={{ uri: (course.thumbnailUrl || course.imageUrl || '').startsWith('http') ? (course.thumbnailUrl || course.imageUrl)! : 'https://alomsenglishcenter.com' + ((course.thumbnailUrl || course.imageUrl || '').startsWith('/') ? (course.thumbnailUrl || course.imageUrl)! : '/' + (course.thumbnailUrl || course.imageUrl || '')) }} style={{ width: '100%', height: 76, backgroundColor: '#14294f' }} resizeMode="cover" />
                       ) : (
                         <View style={{ height: 76, backgroundColor: ['#075985', '#7c2d12', '#4c1d95', '#065f46'][index % 4], alignItems: 'center', justifyContent: 'center' }}>
                           <Text style={{ color: '#ffffff', fontSize: 23, fontWeight: '900' }}>{course.title.slice(0, 1).toUpperCase()}</Text>
