@@ -28,7 +28,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
-import adminHeroArtwork from '../assets/images/teacher_mentor_studio_1795970287988.jpg';
+import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.jpg';
 import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
