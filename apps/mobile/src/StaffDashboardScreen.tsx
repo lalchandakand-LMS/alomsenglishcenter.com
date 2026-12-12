@@ -876,7 +876,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
                     const counts = adminOverview.courses.filter((course) => course.published && !course.trashed).reduce<Record<string, number>>((all, course) => { const key = course.category || 'Other'; all[key] = (all[key] || 0) + 1; return all; }, {});
                     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
                     const palette = ['#0ea5e9', '#f97316', '#eab308', '#10b981', '#a855f7'];
-                    return entries.map(([name, count], index) => <View key={name} style={{ width: (count / Math.max(1, adminOverview.analytics.publishedCoursesCount)) * 100 + '%', backgroundColor: palette[index] }} />);
+                    return entries.map(([name, count], index) => <View key={name} style={{ width: `${(count / Math.max(1, adminOverview.analytics.publishedCoursesCount)) * 100}%` as `${number}%`, backgroundColor: palette[index] }} />);
                   })()}
                 </View>
               </View>
