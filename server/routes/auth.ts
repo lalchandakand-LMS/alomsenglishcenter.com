@@ -184,6 +184,12 @@ authRouter.post('/verify-email', async (req, res) => {
       'SELECT * FROM users WHERE email = ? AND active = 1', [email]
     );
     if (!userRow) { res.status(400).json({ error: 'Invalid or expired verification code.' }); return; }
+    // Reject native-app Admin verification before consuming the OTP or activating the account.
+    // Admin access remains exclusive to the Website Admin control center.
+    if (req.get('X-AEC-Client') === 'mobile' && String(userRow.role || '').toLowerCase() === 'admin') {
+      res.status(403).json({ error: 'Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।' });
+      return;
+    }
     if (Number(userRow.email_verified ?? 1) === 1) {
       res.status(409).json({ error: 'This email is already verified. Please sign in.' }); return;
     }
