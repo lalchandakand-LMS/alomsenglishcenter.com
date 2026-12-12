@@ -476,6 +476,14 @@ export function AdminWebsiteCmsTab({
               placeholder="Upload or select the image shown in the Admin welcome banner"
             />
             <ImagePickerField
+              label="Admin Dashboard Campus / Building Image (Right Side)"
+              value={theme.adminDashboardCampusImage || ''}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardCampusImage: url } }))}
+              isDark={isDark}
+              folder="admin-dashboard"
+              placeholder="Choose the bright campus/building artwork shown on the right of the welcome banner"
+            />
+            <ImagePickerField
               label="Admin Dashboard Background / AEC Building Image"
               value={theme.adminDashboardBackgroundImage || ''}
               onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardBackgroundImage: url } }))}
