@@ -548,6 +548,7 @@ export function AdminDashboardView({
           currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
           adminHeroImage={cmsDraft.themeColors?.adminDashboardHeroImage}
+          adminCampusImage={cmsDraft.themeColors?.adminDashboardCampusImage}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
@@ -589,6 +590,7 @@ function AdminOperationsPanels({
   currentAdminUid,
   analyticsSummary,
   adminHeroImage,
+  adminCampusImage,
   tab,
   onSelectTab,
   searchQuery,
@@ -620,6 +622,7 @@ function AdminOperationsPanels({
   currentAdminUid: string;
   analyticsSummary: AdminAnalyticsSummary | null;
   adminHeroImage?: string;
+  adminCampusImage?: string;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
@@ -1522,10 +1525,21 @@ function AdminOperationsPanels({
                 </button>
               </div>
             </div>
-            <div className="aec-admin-hero-slogan relative z-10 flex min-h-24 flex-col items-center justify-center px-4 py-4 text-center lg:h-full lg:py-0">
-              <span className="text-3xl font-black italic leading-tight text-white drop-shadow-lg">“Your Success</span>
-              <span className="mt-1 text-3xl font-black italic leading-tight text-[#FFE04B] drop-shadow-lg">Our Mission.”</span>
-              <span className="mt-3 h-1 w-36 -rotate-6 rounded-full bg-gradient-to-r from-transparent via-[#FFE04B] to-transparent shadow-[0_0_18px_rgba(255,224,75,.75)]" />
+            <div className="aec-admin-hero-slogan relative z-10 flex min-h-40 flex-col items-center justify-center overflow-hidden px-4 py-5 text-center lg:h-full lg:py-0">
+              {adminCampusImage ? (
+                <img
+                  src={adminCampusImage}
+                  alt={lang === 'bn' ? 'Alom’s English Center ক্যাম্পাস ভবন' : "Alom's English Center campus building"}
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                  loading="eager"
+                />
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-[#123d86] via-[#1767ad] to-[#07194c]" aria-hidden="true" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#06163e]/75 via-[#07194c]/35 to-[#07194c]/45" aria-hidden="true" />
+              <span className="relative text-3xl font-black italic leading-tight text-white drop-shadow-[0_3px_12px_rgba(0,0,0,.8)] [font-family:cursive]">“Your Success</span>
+              <span className="relative mt-1 text-3xl font-black italic leading-tight text-[#FFE04B] drop-shadow-[0_3px_12px_rgba(0,0,0,.8)] [font-family:cursive]">Our Mission.”</span>
+              <span className="relative mt-3 h-1 w-36 -rotate-6 rounded-full bg-gradient-to-r from-transparent via-[#FFE04B] to-transparent shadow-[0_0_18px_rgba(255,224,75,.75)]" />
             </div>
           </div>
         </section>
