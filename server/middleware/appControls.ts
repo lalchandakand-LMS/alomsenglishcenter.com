@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { getDb } from '../db/adapter.js';
+import { getDb, type DatabaseAdapter } from '../db/adapter.js';
 import type { AuthenticatedRequest } from './auth.js';
 
 export interface AppRuntimeControls {
@@ -30,7 +30,7 @@ export function evaluateAppControlRequest(
   if (role === 'admin') return { allowed: true };
 
   const normalizedPath = path.split('?')[0] || '/';
-  if (normalizedPath === '/auth/register' && controls.studentRegistrationEnabled === false) {
+  if (normalizedPath === '/auth/register' && (controls.appEnabled === false || controls.maintenanceMode === true || controls.studentRegistrationEnabled === false)) {
     return { allowed: false, status: 503, feature: 'registration', error: 'Student registration is temporarily disabled. Please contact the administrator.' };
   }
 
@@ -69,8 +69,8 @@ export function evaluateAppControlRequest(
   return { allowed: true };
 }
 
-async function readAppRuntimeControls(): Promise<AppRuntimeControls> {
-  const row = await getDb().get<{ setting_json: string }>(
+async function readAppRuntimeControls(db: DatabaseAdapter): Promise<AppRuntimeControls> {
+  const row = await db.get<{ setting_json: string }>(
     "SELECT setting_json FROM site_settings WHERE setting_key = 'main'"
   );
   if (!row?.setting_json) return {};
@@ -83,39 +83,37 @@ async function readAppRuntimeControls(): Promise<AppRuntimeControls> {
 }
 
 /** Server-side enforcement for switches configured in the Native Admin Apps Settings. */
-export async function appControlMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  const path = req.path;
-  const role = (req as AuthenticatedRequest).user?.role;
-  const relevant = path === '/auth/register'
-    || path.startsWith('/teacher')
-    || path.startsWith('/courses')
-    || path.startsWith('/checkout')
-    || path.startsWith('/coupons/validate')
-    || path.startsWith('/live-classroom')
-    || (Boolean(role) && role !== 'admin' && path !== '/bootstrap');
-  if (!relevant || role === 'admin') {
-    next();
-    return;
-  }
-
-  try {
-    const controls = await readAppRuntimeControls();
-    const decision = evaluateAppControlRequest(path, role, controls);
-    if (!decision.allowed) {
-      res.setHeader('Cache-Control', 'no-store');
-      res.status(decision.status || 503).json({
-        error: decision.error || 'This app feature is temporarily unavailable.',
-        feature: decision.feature,
-      });
+export function createAppControlMiddleware(db: DatabaseAdapter = getDb()) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const path = req.path;
+    const role = (req as AuthenticatedRequest).user?.role;
+    const relevant = path === '/auth/register'
+      || path.startsWith('/teacher')
+      || path.startsWith('/courses')
+      || path.startsWith('/checkout')
+      || path.startsWith('/coupons/validate')
+      || path.startsWith('/live-classroom')
+      || (Boolean(role) && role !== 'admin' && path !== '/bootstrap');
+    if (!relevant || role === 'admin') {
+      next();
       return;
     }
-    next();
-  } catch {
-    // A transient settings read failure must not lock users out of the LMS.
-    next();
-  }
+
+    try {
+      const controls = await readAppRuntimeControls(db);
+      const decision = evaluateAppControlRequest(path, role, controls);
+      if (!decision.allowed) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(decision.status || 503).json({
+          error: decision.error || 'This app feature is temporarily unavailable.',
+          feature: decision.feature,
+        });
+        return;
+      }
+      next();
+    } catch {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(503).json({ error: 'App settings are temporarily unavailable. Please try again.' });
+    }
+  };
 }
