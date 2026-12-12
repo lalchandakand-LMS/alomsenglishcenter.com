@@ -85,6 +85,11 @@ async function readAppRuntimeControls(db: DatabaseAdapter): Promise<AppRuntimeCo
 /** Server-side enforcement for switches configured in the Native Admin Apps Settings. */
 export function createAppControlMiddleware(db: DatabaseAdapter = getDb()) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    // App toggles are deliberately scoped to native-app API calls; the website shares these routes.
+    if (req.get('X-AEC-Client') !== 'mobile') {
+      next();
+      return;
+    }
     const path = req.path;
     const role = (req as AuthenticatedRequest).user?.role;
     const relevant = path === '/auth/register'
