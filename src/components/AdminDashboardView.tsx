@@ -547,7 +547,7 @@ export function AdminDashboardView({
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
-          adminHeroImage={cmsDraft.themeColors?.adminDashboardHeroImage}
+          adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
