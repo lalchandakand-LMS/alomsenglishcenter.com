@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluateAppControlRequest } from '../server/middleware/appControls.js';
+
+test('registration switch blocks new account creation', () => {
+  const result = evaluateAppControlRequest('/auth/register', undefined, { studentRegistrationEnabled: false });
+  assert.equal(result.allowed, false);
+  assert.equal(result.feature, 'registration');
+  assert.equal(result.status, 503);
+});
+
+test('maintenance mode blocks authenticated students but allows bootstrap notice', () => {
+  const controls = { maintenanceMode: true, maintenanceMessageEn: 'Maintenance window' };
+  assert.equal(evaluateAppControlRequest('/student/overview', 'student', controls).allowed, false);
+  assert.equal(evaluateAppControlRequest('/bootstrap', 'student', controls).allowed, true);
+  assert.equal(evaluateAppControlRequest('/auth/login', undefined, controls).allowed, true);
+});
+
+test('admin bypasses all app-level feature switches', () => {
+  const controls = {
+    appEnabled: false,
+    maintenanceMode: true,
+    studentRegistrationEnabled: false,
+    courseCatalogEnabled: false,
+    liveClassesEnabled: false,
+    paymentsEnabled: false,
+    teacherPortalEnabled: false,
+  };
+  for (const path of ['/auth/register', '/checkout/submit', '/live-classroom/room', '/teacher/overview']) {
+    assert.equal(evaluateAppControlRequest(path, 'admin', controls).allowed, true, path);
+  }
+});
+
+test('catalog and checkout switches are enforced server-side', () => {
+  assert.equal(evaluateAppControlRequest('/courses/course-1/lessons', 'student', { courseCatalogEnabled: false }).feature, 'courseCatalog');
+  assert.equal(evaluateAppControlRequest('/checkout/quote', 'student', { courseCatalogEnabled: false }).allowed, false);
+  assert.equal(evaluateAppControlRequest('/checkout/submit', 'student', { paymentsEnabled: false }).feature, 'payments');
+});
+
+test('live classes and teacher portal switches are role-aware', () => {
+  assert.equal(evaluateAppControlRequest('/live-classroom/room/enter', 'student', { liveClassesEnabled: false }).feature, 'liveClasses');
+  assert.equal(evaluateAppControlRequest('/teacher/overview', 'teacher', { teacherPortalEnabled: false }).feature, 'teacherPortal');
+  assert.equal(evaluateAppControlRequest('/teacher/overview', 'student', { teacherPortalEnabled: false }).allowed, true);
+});
