@@ -313,6 +313,21 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         }
         next();
       });
+      // Direct requests for /index.html must not bypass the maintenance gate
+      // that is also applied by the SPA fallback below.
+      app.get('/index.html', async (req, res, next) => {
+        try {
+          const runtimeSettings = await getSiteSettings(db);
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin';
+          if (runtimeSettings.appSettings?.maintenanceMode === true && !adminEntry) {
+            res.redirect(302, '/');
+            return;
+          }
+          next();
+        } catch {
+          res.status(503).type('text/plain').send('Website settings are temporarily unavailable.');
+        }
+      });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
