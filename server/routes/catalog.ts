@@ -244,8 +244,8 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
     res.json({
       settings: safeSettings,
       courses,
-      courseBatches,
-      liveClasses: req.user?.role === 'student' && appSettings.liveClassesEnabled === false ? [] : liveRows
+      courseBatches: req.user?.role === 'student' && appSettings.courseCatalogEnabled === false ? [] : courseBatches,
+      liveClasses: req.user?.role !== 'admin' && appSettings.liveClassesEnabled === false ? [] : liveRows
         .filter((row) => {
           if (req.user?.role !== 'student' || String(row.class_mode || 'external') !== 'p2p') return true;
           const courseId = String(row.course_id || '');
