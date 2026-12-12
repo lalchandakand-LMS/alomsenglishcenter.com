@@ -265,6 +265,33 @@ export default function App() {
     document.documentElement.style.setProperty('--aec-bengali-display', fontStacks[selected] || fontStacks.anek);
   }, [siteSettings.themeColors?.bengaliFont]);
 
+  // Optional visitor-side deterrents. These do not replace server-side security and
+  // are deliberately disabled for signed-in Admins so maintenance/debugging remains possible.
+  useEffect(() => {
+    const security = siteSettings.securitySettings;
+    if (!security || user?.role === 'admin') return;
+    const onContextMenu = (event: MouseEvent) => {
+      if (security.protectContextMenu) event.preventDefault();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!security.blockDevToolsShortcuts) return;
+      const key = event.key.toLowerCase();
+      const devToolsShortcut = key === 'f12'
+        || (event.ctrlKey && event.shiftKey && ['i', 'j', 'c'].includes(key))
+        || (event.ctrlKey && key === 'u');
+      if (devToolsShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [siteSettings.securitySettings, user?.role]);
+
   // Secret keyboard shortcut for Admins (Ctrl/Cmd/Alt + Shift + A)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
