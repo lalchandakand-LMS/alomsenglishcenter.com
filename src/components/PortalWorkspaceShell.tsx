@@ -114,7 +114,7 @@ export function PortalWorkspaceShell({
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return role === 'admin'
-        ? (localStorage.getItem('aec_admin_theme') ?? 'dark') === 'dark'
+        ? (localStorage.getItem('aec_admin_theme') ?? 'light') === 'dark'
         : localStorage.getItem('aec_portal_theme') !== 'light';
     } catch {
       return role !== 'admin';
