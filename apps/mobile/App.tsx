@@ -340,7 +340,7 @@ export default function App() {
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
         .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: ${idCardPrimaryColor}; border: 1mm solid ${idCardAccentColor}; }
         .head { display:flex; align-items:center; border-bottom:1px solid #f6c59e; padding-bottom:2mm; }
-        .logo { background:#ff7900; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
+        .logo { background:${idCardAccentColor}; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
         .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
         .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #f6c59e; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
