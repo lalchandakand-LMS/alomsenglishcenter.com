@@ -917,6 +917,42 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               ))}
             </View>
 
+            <View style={{ borderRadius: 18, padding: 14, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(59,130,246,0.48)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View>
+                  <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '900' }}>Top Courses</Text>
+                  <Text style={{ color: '#93c5fd', fontSize: 9, marginTop: 3 }}>PUBLISHED COURSES · ACTIVE ENROLLMENTS</Text>
+                </View>
+                <Text style={{ color: '#93c5fd', fontSize: 9, fontWeight: '900' }}>{adminOverview.courses.filter((course) => course.published && !course.trashed).length} COURSES</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 12, paddingBottom: 2 }}>
+                {adminOverview.courses.filter((course) => course.published && !course.trashed)
+                  .map((course) => ({ course, enrollments: adminOverview.enrollments.filter((enrollment) => enrollment.courseId === course.id && enrollment.status === 'active').length }))
+                  .sort((a, b) => b.enrollments - a.enrollments || a.course.title.localeCompare(b.course.title))
+                  .slice(0, 6)
+                  .map(({ course, enrollments }, index) => (
+                    <View key={course.id} style={{ width: 148, borderRadius: 13, overflow: 'hidden', backgroundColor: 'rgba(15,35,76,0.98)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.28)' }}>
+                      {course.thumbnailUrl || course.imageUrl ? (
+                        <Image source={{ uri: (course.thumbnailUrl || course.imageUrl)! }} style={{ width: '100%', height: 76, backgroundColor: '#14294f' }} resizeMode="cover" />
+                      ) : (
+                        <View style={{ height: 76, backgroundColor: ['#075985', '#7c2d12', '#4c1d95', '#065f46'][index % 4], alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ color: '#ffffff', fontSize: 23, fontWeight: '900' }}>{course.title.slice(0, 1).toUpperCase()}</Text>
+                        </View>
+                      )}
+                      <View style={{ padding: 9, gap: 5 }}>
+                        <Text style={{ color: '#f8fafc', fontSize: 10, fontWeight: '900' }} numberOfLines={2}>{course.title}</Text>
+                        <Text style={{ color: '#94a3b8', fontSize: 8 }} numberOfLines={1}>{course.category || 'General English'}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ color: '#cbd5e1', fontSize: 8 }}>Active students</Text>
+                          <Text style={{ color: '#4ade80', fontSize: 10, fontWeight: '900' }}>{enrollments.toLocaleString()}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                {!adminOverview.courses.some((course) => course.published && !course.trashed) && <Text style={{ color: '#94a3b8', fontSize: 10, paddingVertical: 16 }}>No published courses yet.</Text>}
+              </ScrollView>
+            </View>
+
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
               <View style={{ flex: 1, minWidth: '48%', borderRadius: 16, padding: 13, backgroundColor: 'rgba(7,22,54,0.96)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.5)' }}>
                 <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '900' }}>System Health</Text>
