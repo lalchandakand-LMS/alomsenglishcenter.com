@@ -792,7 +792,7 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 16 }}>
         {user.role === 'admin' && adminOverview && (
           <View style={{ gap: 13 }}>
-            <View style={{ borderRadius: 22, padding: 17, overflow: 'hidden', backgroundColor: 'rgba(4,15,43,0.96)', borderWidth: 1, borderColor: 'rgba(96,165,250,0.55)', shadowColor: '#168bff', shadowOpacity: dashboardAnimationsEnabled ? 0.28 : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 9 }}>
+            <View style={{ borderRadius: 22, padding: 17, overflow: 'hidden', backgroundColor: 'rgba(4,15,43,0.96)', borderWidth: 1, borderColor: dashboardAccentColor + '88', shadowColor: dashboardAccentColor, shadowOpacity: dashboardAnimationsEnabled ? 0.28 : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 9 }}>
               <View style={{ position: 'absolute', top: -48, right: -28, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(22,139,255,0.13)' }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
@@ -810,12 +810,12 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
               {[
-                { label: 'Total Students', value: adminOverview.analytics.studentCount.toLocaleString(), change: 'STUDENT ACCOUNTS', icon: '♟', colors: ['#0756c9', '#087bff'] },
+                { label: 'Total Students', value: adminOverview.analytics.studentCount.toLocaleString(), change: 'STUDENT ACCOUNTS', icon: '♟', colors: [dashboardAccentColor, '#087bff'] },
                 { label: 'Total Courses', value: adminOverview.analytics.publishedCoursesCount.toLocaleString(), change: 'PUBLISHED COURSES', icon: '▤', colors: ['#047448', '#08b981'] },
                 { label: 'Total Teachers', value: adminOverview.analytics.teacherCount.toLocaleString(), change: 'TEACHER ACCOUNTS', icon: '♙', colors: ['#5b21b6', '#9333ea'] },
-                { label: 'Total Revenue', value: '৳' + adminOverview.analytics.verifiedRevenueBdt.toLocaleString(), change: 'VERIFIED PAYMENTS', icon: '৳', colors: ['#b45309', '#f97316'] },
+                { label: 'Total Revenue', value: '৳' + adminOverview.analytics.verifiedRevenueBdt.toLocaleString(), change: 'VERIFIED PAYMENTS', icon: '৳', colors: [dashboardPrimaryColor, '#f97316'] },
               ].map((item) => (
-                <View key={item.label} style={{ width: '48.5%', flexGrow: 1, minHeight: 112, borderRadius: 17, padding: 12, backgroundColor: item.colors[0], borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', overflow: 'hidden', shadowColor: item.colors[1], shadowOpacity: dashboardAnimationsEnabled ? 0.3 : 0, shadowRadius: 12, elevation: 5 }}>
+                <View key={item.label} style={{ width: '48.5%', flexGrow: 1, minHeight: 112, borderRadius: 17, padding: 12, backgroundColor: item.colors[0], borderWidth: 1, borderColor: item.colors[1] + '88', overflow: 'hidden', shadowColor: item.colors[1], shadowOpacity: dashboardAnimationsEnabled ? 0.3 : 0, shadowRadius: 12, elevation: 5 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <View style={{ width: 35, height: 35, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
                       <Text style={{ color: '#ffffff', fontSize: 20, fontWeight: '900' }}>{item.icon}</Text>
