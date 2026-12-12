@@ -207,12 +207,12 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
         <Text style={{ color: '#9a3412', fontSize: 14, fontWeight: '900' }}>App Control Center</Text>
         <Text style={{ color: '#7c2d12', fontSize: 10, lineHeight: 15 }}>Save করার পর App-এর পরবর্তী server refresh-এ নিয়ন্ত্রণগুলো কার্যকর হবে। Admin access বন্ধ হবে না।</Text>
         {([
-          ['appEnabled', 'App চালু রাখুন', appEnabled, setAppEnabled],
+          ['appEnabled', 'Student App Access', appEnabled, setAppEnabled],
           ['maintenanceMode', 'Maintenance Mode', maintenanceMode, setMaintenanceMode],
           ['studentRegistrationEnabled', 'Student Registration', studentRegistrationEnabled, setStudentRegistrationEnabled],
           ['courseCatalogEnabled', 'Course Catalog', courseCatalogEnabled, setCourseCatalogEnabled],
           ['liveClassesEnabled', 'Live Classes', liveClassesEnabled, setLiveClassesEnabled],
-          ['paymentsEnabled', 'Course Payments', paymentsEnabled, setPaymentsEnabled],
+          ['paymentsEnabled', 'Course Checkout', paymentsEnabled, setPaymentsEnabled],
           ['teacherPortalEnabled', 'Teacher Portal', teacherPortalEnabled, setTeacherPortalEnabled],
         ] as const).map(([key, title, value, setter]) => (
           <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 3 }}>
