@@ -547,6 +547,7 @@ export function AdminDashboardView({
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
+          adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
@@ -587,6 +588,7 @@ export function AdminDashboardView({
 function AdminOperationsPanels({
   currentAdminUid,
   analyticsSummary,
+  adminHeroImage,
   tab,
   onSelectTab,
   searchQuery,
@@ -617,6 +619,7 @@ function AdminOperationsPanels({
 }: {
   currentAdminUid: string;
   analyticsSummary: AdminAnalyticsSummary | null;
+  adminHeroImage?: string;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
@@ -646,6 +649,33 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
+  const [systemHealthError, setSystemHealthError] = useState(false);
+  const [clockNow, setClockNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const refreshSystemHealth = async () => {
+      try {
+        const status = await apiClient.getHealth();
+        if (active) {
+          setSystemHealth(status);
+          setSystemHealthError(false);
+        }
+      } catch {
+        if (active) setSystemHealthError(true);
+      }
+    };
+    void refreshSystemHealth();
+    const interval = window.setInterval(() => void refreshSystemHealth(), 60000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
   const q = searchQuery.trim().toLowerCase();
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
@@ -1469,187 +1499,247 @@ function AdminOperationsPanels({
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
     const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
-    const activeBranchCount = branchManagers.filter((item) => item.active).length;
-    const activeLiveClassCount = liveClasses.filter((item) => item.active).length;
-    const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
-    const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
-    const recentEnrollments = [...enrollments].slice(0, 6);
+    const trendMonths = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() - (5 - index));
+      return { key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` };
+    });
+    const countByMonth = (items: Array<{ createdAt?: string }>) => trendMonths.map(({ key }) =>
+      items.filter((item) => item.createdAt?.slice(0, 7) === key).length
+    );
+    const studentTrend = countByMonth(users.filter((item) => item.role === 'student'));
+    const teacherTrend = countByMonth(users.filter((item) => item.role === 'teacher'));
+    const courseTrend = countByMonth(courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)));
+    const revenueTrend = trendMonths.map(({ key }) => payments
+      .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
+      .reduce((sum, payment) => sum + payment.amountBdt, 0));
+    const trendLabel = (values: number[]) => {
+      const previous = values[values.length - 2] || 0;
+      const current = values[values.length - 1] || 0;
+      if (previous === 0) return current > 0 ? (lang === 'bn' ? 'নতুন কার্যক্রম' : 'New activity') : (lang === 'bn' ? 'তথ্য নেই' : 'No activity');
+      const change = Math.round(((current - previous) / previous) * 100);
+      return `${change > 0 ? '+' : ''}${change}% ${lang === 'bn' ? 'গত মাসের তুলনায়' : 'vs last month'}`;
+    };
+    const sparklinePoints = (values: number[]) => {
+      const max = Math.max(1, ...values);
+      return values.map((value, index) => `${index * 24 + 2},${27 - (value / max) * 23}`).join(' ');
+    };
     const statCards = [
-      { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী অ্যাকাউন্ট' : 'Registered student accounts', tone: 'text-sky-400', icon: <Users className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount, hint: lang === 'bn' ? `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount}টি খসড়া` : `${analyticsSummary?.draftCoursesCount ?? analytics.draftCoursesCount} drafts`, tone: 'text-rose-400', icon: <BookOpen className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts', tone: 'text-violet-400', icon: <GraduationCap className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', tone: 'text-amber-400', icon: <Wallet className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'শাখা' : 'Branches', value: campuses.length || activeBranchCount, hint: lang === 'bn' ? 'সেটআপ করা শিক্ষা কেন্দ্র' : 'Configured learning locations', tone: 'text-amber-400', icon: <Building2 className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'চলমান ভর্তি' : 'Active Enrollments', value: analyticsSummary?.activeEnrollments ?? analytics.activeEnrollments, hint: lang === 'bn' ? `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments}টি সম্পন্ন` : `${analyticsSummary?.completedEnrollments ?? analytics.completedEnrollments} completed`, tone: 'text-emerald-400', icon: <CheckCircle2 className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'নিশ্চিত আয়' : 'Verified Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Confirmed payments', tone: 'text-emerald-400', icon: <CreditCard className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending Payments', value: analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount, hint: formatLocalizedBdt(analyticsSummary?.pendingRevenueBdt ?? paySummary.pendingRevenueBdt, lang), tone: 'text-orange-400', icon: <Activity className="w-5 h-5" /> },
-      { label: lang === 'bn' ? 'আজকের উপস্থিতি' : "Today's Attendance", value: todayAttendanceCount ? `${presentToday}/${todayAttendanceCount}` : '—', hint: todayAttendanceCount ? (lang === 'bn' ? 'উপস্থিত / দেরিতে আসা শিক্ষার্থী' : 'Present / late out of records') : (lang === 'bn' ? 'আজ উপস্থিতির তথ্য নেই' : 'No attendance recorded today'), tone: 'text-cyan-400', icon: <CheckCircle2 className="w-5 h-5" /> },
+      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
+      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Available courses', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
+      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
+      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-400/30 bg-[#06122d]/90 p-6 sm:p-8 shadow-2xl shadow-blue-950/40 backdrop-blur-xl">
+        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
           <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
           <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
-          <div className="relative grid items-center gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className="relative z-10 max-w-2xl">
-              <p className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-orange-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_10px_rgba(110,231,183,0.9)]" />
+          <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[1.05fr_.78fr_1.18fr] lg:gap-2 lg:px-0 lg:py-0">
+            <div className="relative z-10 px-2 py-3 sm:px-4 lg:pl-7">
+              <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,.95)]" />
                 Alom's English Center · LMS
               </p>
-              <h2 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
-                {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome back, Admin!'}
-                <span className="mt-1 block text-[#FF9A1F]">{lang === 'bn' ? 'আপনার প্রতিষ্ঠানের সবকিছু এক জায়গায়' : 'Your learning center, at a glance'}</span>
+              <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
+                {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
+                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Super Admin'}!</span>
               </h2>
-              <p className="mt-3 max-w-xl text-xs leading-6 text-slate-200/90 sm:text-sm">
-                {lang === 'bn' ? 'শিক্ষার্থী, কোর্স, শিক্ষক, ভর্তি ও পেমেন্ট—প্রতিদিনের গুরুত্বপূর্ণ কার্যক্রম এখান থেকেই পরিচালনা করুন।' : 'Manage learners, courses, teachers, enrollments and payments from one control center.'}
+              <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
+                {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <button type="button" onClick={() => onSelectTab('courses')} className="rounded-xl bg-gradient-to-r from-[#FFD83D] to-[#FF9E00] px-4 py-2.5 text-xs font-extrabold text-[#14234B] shadow-lg shadow-blue-950/30">
-                  {lang === 'bn' ? '+ নতুন কোর্স তৈরি' : '+ Create Course'}
-                </button>
-                <button type="button" onClick={() => onSelectTab('users')} className="rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20">
-                  {lang === 'bn' ? 'ব্যবহারকারী পরিচালনা' : 'Manage Users'}
-                </button>
-                <button type="button" onClick={() => onSelectTab('payments')} className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15">
-                  {lang === 'bn' ? 'পেমেন্ট যাচাই করুন' : 'Review Payments'}
-                </button>
-              </div>
             </div>
-            <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
-              <div className="absolute inset-x-8 bottom-0 h-8 rounded-full bg-black/40 blur-xl" />
-              <img
-                src={adminHeroArtwork}
-                alt={lang === 'bn' ? 'Alom’s English Center শিক্ষার পরিবেশ' : "Alom's English Center learning environment"}
-                className="aec-admin-building relative mx-auto max-h-56 w-full rounded-2xl object-cover object-center opacity-95 shadow-2xl ring-1 ring-orange-300/30 sm:max-h-64 lg:max-h-60"
-                loading="eager"
-              />
-              <p className="absolute -bottom-3 right-3 rounded-xl border border-orange-100/30 bg-[#07132F]/90 px-4 py-2 text-xs font-bold italic text-cyan-100 shadow-xl">
-                {lang === 'bn' ? 'শিখুন · এগিয়ে যান · সফল হোন' : 'Learn · Practice · Grow'}
-              </p>
+            <div className="relative z-10 mx-auto w-full max-w-[250px] rounded-2xl border border-blue-200/25 bg-[#0B1D43]/75 px-5 py-4 text-center shadow-[0_0_26px_rgba(37,99,235,.22)] backdrop-blur-xl">
+              <p className="inline-flex items-center gap-2 text-[10px] font-bold text-blue-100"><CalendarDays className="h-3.5 w-3.5 text-amber-300" />{clockNow.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              <p className="mt-2 text-2xl font-black tabular-nums text-white sm:text-3xl">{clockNow.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
+              <p className="mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-300"><i className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]" />{lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online'}</p>
+            </div>
+            <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 lg:h-full lg:rounded-none">
+              <img src={adminHeroImage || adminHeroArtwork} alt={lang === 'bn' ? 'Alom’s English Center ভবন' : "Alom's English Center campus"} className="aec-admin-building h-full w-full object-cover object-center" loading="eager" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06122d]/45 via-transparent to-transparent" />
             </div>
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><BarChart3 className="h-5 w-5" /></span>
-            <div><h2 className="text-lg font-extrabold">{lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</h2><p className="text-[11px] text-slate-500">{lang === 'bn' ? 'আপনার LMS-এর সার্বিক চিত্র' : 'Overview of your LMS system'}</p></div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">{new Date().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
-        </div>
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Institute statistics">
           {statCards.map((card, index) => {
-            const cardTones = [
-              'from-[#1677FF] via-[#0866E8] to-[#0645A8]',
-              'from-[#22B573] via-[#159B61] to-[#087447]',
-              'from-[#8B45E9] via-[#7135D2] to-[#4D1E9B]',
-              'from-[#FF9A1F] via-[#F47B16] to-[#C94E08]',
-            ];
-            const featured = index < 4;
+            const cardTones = ['blue', 'green', 'purple', 'orange'];
             return (
-              <div
+              <button
                 key={card.label}
-                className={`relative isolate overflow-hidden rounded-2xl border border-white/10 p-5 shadow-lg ${featured ? `bg-gradient-to-br ${cardTones[index]} text-white` : panelCls}`}
+                type="button"
+                onClick={() => onSelectTab(card.id)}
+                aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
+                data-tone={cardTones[index]}
+                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`}
               >
-                {featured && <div className="pointer-events-none absolute -bottom-10 -right-8 h-28 w-28 rounded-full border-[18px] border-white/10" />}
-                <div className="relative flex items-center justify-between gap-3">
-                  <p className={`text-xs font-semibold ${featured ? 'text-white/85' : mutedText}`}>{card.label}</p>
-                  <span className={featured ? 'text-white' : card.tone}>{card.icon}</span>
+                <div className="aec-admin-stat-wave" aria-hidden="true" />
+                <div className="relative z-10 flex items-center justify-between gap-3">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/35 bg-white/15 text-white shadow-[0_0_24px_rgba(255,255,255,.24)]">{card.icon}</span>
+                  <span className="text-[10px] font-extrabold tracking-wide text-white/80">{lang === 'bn' ? 'AEC LMS' : 'LIVE OVERVIEW'}</span>
                 </div>
-                <p className={`relative mt-4 text-2xl font-black tabular-nums sm:text-3xl ${featured ? 'text-white' : card.tone}`}>{card.value}</p>
-                <p className={`relative mt-1 text-[11px] ${featured ? 'text-white/75' : mutedText}`}>{card.hint}</p>
-                {featured && <div className="relative mt-4 flex h-5 items-end gap-1 opacity-35" aria-hidden="true">{[8, 13, 10, 17, 12, 20, 15, 18, 11, 22, 16, 24].map((height, barIndex) => <span key={barIndex} className="w-1.5 rounded-t-full bg-white" style={{ height: `${height}px` }} />)}</div>}
-              </div>
+                <p className="relative z-10 mt-3 text-3xl font-black tabular-nums drop-shadow-sm sm:text-4xl">{card.value}</p>
+                <p className="relative z-10 mt-1 text-sm font-extrabold text-white">{card.label}</p>
+                <div className="relative z-10 mt-2 flex items-end justify-between gap-2">
+                  <div><p className="text-[10px] font-semibold text-white/75">{card.hint}</p><p className="mt-1 text-[10px] font-bold text-white/90">{card.trend}</p></div>
+                  <svg viewBox="0 0 124 30" role="img" aria-label={lang === 'bn' ? 'গত ছয় মাসের প্রবণতা' : 'Six-month activity sparkline'} className="h-8 w-24 shrink-0 overflow-visible"><polyline points={card.points} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </div>
+                <span className="absolute right-3 top-3 text-sm text-white/80" aria-hidden="true">↗</span>
+              </button>
             );
           })}
         </section>
 
-        <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          <div className={`xl:col-span-2 rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ভর্তি' : 'Recent Enrollments'}</h3>
-                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ ভর্তি ও এনরোলমেন্টের তথ্য' : 'Latest enrollment records available to the admin workspace'}</p>
-              </div>
-              <button type="button" onClick={() => onSelectTab('enrollments')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{lang === 'bn' ? 'সব দেখুন →' : 'View all →'}</button>
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী, ভর্তি ও যাচাইকৃত আয়ের প্রবণতা' : 'Students, enrollments and verified revenue · last six months'}</p></div>
+              <span className="rounded-full border border-blue-200/70 bg-blue-50 px-3 py-1.5 text-[10px] font-bold text-blue-700">{lang === 'bn' ? 'শেষ ৬ মাস' : 'Last 6 Months'}⌄</span>
             </div>
-            {recentEnrollments.length === 0 ? (
-              <p className={`rounded-xl p-5 text-xs ${subPanelCls} ${mutedText}`}>এখনো কোনো ভর্তি রেকর্ড নেই।</p>
-            ) : (
-              <div className="space-y-2">
-                {recentEnrollments.map((item) => {
-                  const course = courses.find((entry) => entry.id === item.courseId);
-                  const learner = users.find((entry) => entry.id === item.userId);
-                  return (
-                    <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 ${subPanelCls}`}>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold truncate">{learner?.displayName || learner?.email || 'Student account'}</p>
-                        <p className={`mt-1 text-[11px] truncate ${mutedText}`}>{course?.title || item.courseId}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-xs font-bold font-mono">{formatLocalizedBdt(item.amountPaidBdt || 0, lang)}</p>
-                        <p className={`mt-1 text-[10px] capitalize ${item.status === 'active' ? 'text-emerald-400' : mutedText}`}>{item.status}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {(() => {
+              const monthBuckets = trendMonths.map(({ key }) => ({
+                key,
+                label: new Date(`${key}-01T12:00:00`).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short' }),
+                count: enrollments.filter((item) => item.enrolledAt?.slice(0, 7) === key).length,
+                studentCount: users.filter((item) => item.role === 'student' && item.createdAt?.slice(0, 7) === key).length,
+                revenueBdt: payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key).reduce((sum, payment) => sum + payment.amountBdt, 0),
+              }));
+              const maxCount = Math.max(1, ...monthBuckets.flatMap((item) => [item.count, item.studentCount]));
+              const maxRevenue = Math.max(1, ...monthBuckets.map((item) => item.revenueBdt));
+              const enrollmentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.count / maxCount) * 118}`).join(' ');
+              const studentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.studentCount / maxCount) * 118}`).join(' ');
+              const revenuePoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.revenueBdt / maxRevenue) * 118}`).join(' ');
+              return (
+                <div className="relative">
+                  <div className="mb-3 flex flex-wrap gap-4 text-[10px] font-semibold">
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'যাচাইকৃত আয় (আপেক্ষিক)' : 'Verified Revenue (relative)'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
+                  </div>
+                  <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and verified payment revenue trend" className="h-44 w-full overflow-visible">
+                    {[48, 88, 128, 168].map((y) => <line key={y} x1="30" y1={y} x2="570" y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
+                    <polyline points={enrollmentPoints} fill="none" stroke="#176BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={revenuePoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
+                    <polyline points={studentPoints} fill="none" stroke="#F97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5" />
+                    {monthBuckets.map((item, index) => {
+                      const x = 34 + index * 106;
+                      const enrollmentY = 166 - (item.count / maxCount) * 118;
+                      const revenueY = 166 - (item.revenueBdt / maxRevenue) * 118;
+                      return <g key={item.key}>
+                        <circle cx={x} cy={enrollmentY} r="5.5" fill="#fff" stroke="#176BFF" strokeWidth="3" />
+                        <circle cx={x} cy={revenueY} r="4.5" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
+                        <circle cx={x} cy={166 - (item.studentCount / maxCount) * 118} r="3.5" fill="#fff" stroke="#F97316" strokeWidth="2.5" />
+                        <text x={x} y="195" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="12">{item.label}</text>
+                      </g>;
+                    })}
+                  </svg>
+                  {monthBuckets.every((item) => item.count === 0 && item.studentCount === 0 && item.revenueBdt === 0) && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'চার্ট দেখানোর মতো শিক্ষার্থী বা ভর্তি ডেটা এখনো নেই।' : 'Student, enrollment and verified revenue trends will appear here as activity is recorded.'}</p>}
+                </div>
+              );
+            })()}
           </div>
 
-          <div className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'দ্রুত কাজ' : 'Quick Actions'}</h3>
-                <p className={`mt-1 text-[11px] ${mutedText}`}>{lang === 'bn' ? 'প্রয়োজনীয় অ্যাডমিন কাজ এক ক্লিকে' : 'Common admin tasks in one click'}</p>
-              </div>
-              <Activity className="h-5 w-5 text-orange-500" />
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {[
-                { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', icon: <BookOpen className="h-5 w-5" />, tone: 'bg-blue-50 text-blue-700 border-blue-100' },
-                { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী / শিক্ষক' : 'Add Student / Teacher', icon: <Users className="h-5 w-5" />, tone: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-                { id: 'payments' as AdminTab, label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review Payments', icon: <CreditCard className="h-5 w-5" />, tone: 'bg-rose-50 text-rose-700 border-rose-100' },
-                { id: 'cms' as AdminTab, label: lang === 'bn' ? 'ওয়েবসাইট সম্পাদনা' : 'Website Builder', icon: <Globe className="h-5 w-5" />, tone: 'bg-violet-50 text-violet-700 border-violet-100' },
-                { id: 'updates' as AdminTab, label: lang === 'bn' ? 'ব্যাকআপ ও আপডেট' : 'Backup & Updates', icon: <UploadCloud className="h-5 w-5" />, tone: 'bg-orange-50 text-orange-700 border-orange-100' },
-                { id: 'certificates' as AdminTab, label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="h-5 w-5" />, tone: 'bg-teal-50 text-teal-700 border-teal-100' },
-              ].map((action) => (
-                <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`min-h-20 rounded-xl border p-3 flex flex-col items-center justify-center gap-2 text-center text-[11px] font-bold hover:-translate-y-0.5 hover:shadow-md ${action.tone}`}>
-                  {action.icon}
-                  <span>{action.label}</span>
-                </button>
-              ))}
-            </div>
-            <div className={`grid grid-cols-3 gap-2 border-t border-slate-200 pt-3 text-center`}>
-              <div><p className="text-lg font-black text-blue-600">{activeLiveClassCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes'}</p></div>
-              <div><p className="text-lg font-black text-emerald-600">{todayAttendanceCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজ উপস্থিতি' : 'Attendance today'}</p></div>
-              <div><p className="text-lg font-black text-orange-600">{analyticsSummary?.pendingPaymentCount ?? paySummary.pendingCount}</p><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'পেন্ডিং পেমেন্ট' : 'Pending payments'}</p></div>
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
+            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3>
+            <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী কোর্স' : 'Courses grouped by category'}</p>
+            {(() => {
+              const activeCourses = courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category));
+              const grouped = Array.from(activeCourses.reduce((map, course) => map.set(course.category || 'Other', (map.get(course.category || 'Other') || 0) + 1), new Map<string, number>()).entries())
+                .sort((left, right) => right[1] - left[1]).slice(0, 5);
+              const palette = ['#168BFF', '#FF8A00', '#FBBF24', '#10D68B', '#A855F7'];
+              const total = grouped.reduce((sum, item) => sum + item[1], 0);
+              let cursor = 0;
+              const gradient = grouped.map((item, index) => {
+                const start = cursor;
+                cursor += total ? (item[1] / total) * 100 : 0;
+                return `${palette[index]} ${start}% ${cursor}%`;
+              }).join(', ');
+              return (
+                <>
+                  <div className="my-5 flex items-center justify-center">
+                    <div className="relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
+                      <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-[#081735] text-center text-white shadow-inner">
+                        <strong className="text-3xl font-black">{total}</strong><span className="text-[9px] font-bold text-blue-100">{lang === 'bn' ? 'কোর্স' : 'Courses'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-2.5 text-[10px]">
+                    {grouped.map((item, index) => <div key={item[0]} className="flex items-center justify-between gap-2"><span className="inline-flex min-w-0 items-center gap-2"><i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: palette[index] }} /><span className="truncate">{item[0]}</span></span><strong className="tabular-nums">{total ? Math.round(item[1] / total * 100) : 0}%</strong></div>)}
+                    {grouped.length === 0 && <p className={mutedText}>{lang === 'bn' ? 'প্রকাশিত কোর্স এখনো নেই।' : 'No published courses yet.'}</p>}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
+            <div className="space-y-3">
+              {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-white/10 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-cyan-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
+              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'সাম্প্রতিক কোনো কার্যক্রম নেই।' : 'No recent activities recorded.'}</p>}
             </div>
           </div>
         </section>
 
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী আয়' : 'Revenue by Category'}</h3>
-            {(analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>এখনো কোনো ভর্তি আয় রেকর্ড হয়নি।</p>
-            ) : (analyticsSummary?.revenueByCategory ?? analytics.revenueByCategory).map((item) => (
-              <div key={item.category} className={`rounded-xl border p-3 text-xs flex justify-between gap-3 ${subPanelCls}`}>
-                <span className="font-bold">{item.category} ({item.count})</span>
-                <span className="font-mono text-emerald-400 font-bold">{formatLocalizedBdt(item.revenueBdt, lang)}</span>
-              </div>
-            ))}
-          </div>
-          <div className={`rounded-2xl p-5 sm:p-6 space-y-3 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold inline-flex items-center gap-2"><Activity className="w-4 h-4 text-sky-400" />সাম্প্রতিক অ্যাডমিন কার্যক্রম</h3>
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {logs.slice(0, 8).map((log) => (
-                <div key={log.id} className={`rounded-xl border p-3 text-[11px] ${subPanelCls}`}>
-                  <div className="flex justify-between gap-2"><span className="font-bold text-amber-300">{log.actionType}</span><span className={`font-mono ${mutedText}`}>{log.actorEmail}</span></div>
-                  <p className="mt-1">{log.summary}</p>
-                </div>
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" aria-label="Quick actions">
+          {[
+            { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', detail: lang === 'bn' ? 'নতুন কোর্স তৈরি' : 'Create new course', icon: <BookOpen className="h-5 w-5" />, tone: 'blue' },
+            { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', detail: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'Register new student', icon: <Users className="h-5 w-5" />, tone: 'green' },
+            { id: 'live-classes' as AdminTab, label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Start Live Class', detail: lang === 'bn' ? 'ক্লাস শুরু করুন' : 'Go live now', icon: <Activity className="h-5 w-5" />, tone: 'purple' },
+            { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
+            { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
+          ].map((action) => (
+            <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
+              <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
+            </button>
+          ))}
+        </section>
+
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_.8fr_1fr]">
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 6).map((course, index) => (
+                <button key={course.id} type="button" onClick={() => onSelectTab('courses')} className="aec-admin-course-tile min-w-0 overflow-hidden rounded-xl border border-blue-300/20 bg-white/5 text-left transition hover:-translate-y-0.5 hover:border-cyan-300/60 hover:shadow-[0_0_18px_rgba(34,211,238,.22)]">
+                  <div className="relative h-16 overflow-hidden bg-blue-950/60 sm:h-20">
+                    {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-7 w-7 text-cyan-300" /></div>}
+                    <span className="absolute left-1.5 top-1.5 rounded-md bg-gradient-to-r from-orange-400 to-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">#{index + 1}</span>
+                  </div>
+                  <div className="p-2"><p className="truncate text-[10px] font-extrabold">{course.title}</p><p className="mt-1 text-[9px] text-emerald-300">{(course.enrolledCount || 0).toLocaleString()} {lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}</p></div>
+                </button>
               ))}
-              {logs.length === 0 && <p className={`text-xs ${mutedText}`}>সাম্প্রতিক কোনো প্রশাসনিক কার্যক্রম রেকর্ড হয়নি।</p>}
+            </div>
+            {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
+          </div>
+
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+            <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
+            <div className="mb-4 flex items-center gap-3">
+              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
+                <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
+              </div>
+              <div className="min-w-0 space-y-2 text-[10px] font-semibold">
+                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
+                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
+                <p className="text-blue-200/80">Version: {systemHealth?.version || '—'}</p>
+                <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
+          </div>
+
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
+            <div className="space-y-3">
+              {(() => {
+                const upcomingClasses = [...liveClasses].filter((item) => {
+                  const scheduledTime = Date.parse(item.scheduledIso);
+                  return !item.trashed && Number.isFinite(scheduledTime) && scheduledTime >= Date.now();
+                }).sort((left, right) => Date.parse(left.scheduledIso) - Date.parse(right.scheduledIso)).slice(0, 3);
+                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl border border-blue-300/15 bg-blue-950/40 p-2.5"><span className="rounded-lg bg-blue-500/20 px-2 py-2 text-center text-[9px] font-black text-cyan-200">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold text-white">{item.title}</p><p className="truncate text-[9px] text-blue-100/65">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[9px] font-bold text-emerald-300">{item.seatsBooked}/{item.seatsTotal}</span><button type="button" onClick={() => onSelectTab('live-classes')} className="shrink-0 rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-2 py-1.5 text-[9px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'ম্যানেজ' : 'Manage'}</button></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
+              })()}
             </div>
           </div>
         </section>
