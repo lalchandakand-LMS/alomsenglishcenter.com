@@ -219,7 +219,8 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       });
     }
 
-    const courses = courseRows.map((r) => {
+    const appSettings = settings.appSettings || {};
+    const courses = (req.user?.role === 'student' && appSettings.courseCatalogEnabled === false ? [] : courseRows).map((r) => {
       const mapped = mapCourseRow(r);
       const summaries = lessonSummariesByCourse[mapped.id];
       if (summaries && summaries.length > 0 && (!mapped.syllabusSummary || mapped.syllabusSummary.length === 0)) {
@@ -244,7 +245,7 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
       settings: safeSettings,
       courses,
       courseBatches,
-      liveClasses: liveRows
+      liveClasses: req.user?.role === 'student' && appSettings.liveClassesEnabled === false ? [] : liveRows
         .filter((row) => {
           if (req.user?.role !== 'student' || String(row.class_mode || 'external') !== 'p2p') return true;
           const courseId = String(row.course_id || '');
