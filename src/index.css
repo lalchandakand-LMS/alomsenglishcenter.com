@@ -2082,3 +2082,31 @@
   border-color: rgba(56, 189, 248, .34) !important;
   box-shadow: 0 18px 42px rgba(0, 0, 0, .34), 0 0 28px rgba(37, 99, 235, .20), inset 0 1px 0 rgba(255,255,255,.12) !important;
 }
+
+
+/* Neon quick-action strips and compact course tiles for the supplied AEC dashboard reference. */
+.aec-admin-quick-action {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-admin-quick-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: .45;
+  background: linear-gradient(110deg, transparent 15%, rgba(255,255,255,.28) 48%, transparent 72%);
+  transform: translateX(-120%);
+  transition: transform .7s ease;
+}
+.aec-admin-quick-action:hover::after { transform: translateX(120%); }
+.aec-admin-quick-action--blue { background: linear-gradient(110deg, #0756d8, #168aff); box-shadow: 0 0 18px rgba(22,138,255,.32); }
+.aec-admin-quick-action--green { background: linear-gradient(110deg, #04784e, #0bc981); box-shadow: 0 0 18px rgba(16,214,139,.28); }
+.aec-admin-quick-action--purple { background: linear-gradient(110deg, #5420b8, #9a43f5); box-shadow: 0 0 18px rgba(168,85,247,.30); }
+.aec-admin-quick-action--orange { background: linear-gradient(110deg, #c94b08, #ff941b); box-shadow: 0 0 18px rgba(255,137,25,.30); }
+.aec-admin-quick-action--cyan { background: linear-gradient(110deg, #087caa, #10b8d4); box-shadow: 0 0 18px rgba(16,184,212,.28); }
+.aec-admin-course-tile { box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 6px 18px rgba(0,0,0,.18); }
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-quick-action::after { transition: none; transform: none; }
+}
