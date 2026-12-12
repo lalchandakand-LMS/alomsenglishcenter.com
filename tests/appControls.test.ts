@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateAppControlRequest, isNativeAppRequest } from '../server/middleware/appControls.js';
+import { createAppControlMiddleware, evaluateAppControlRequest, isNativeAppRequest } from '../server/middleware/appControls.js';
 
 test('registration switch blocks new account creation', () => {
   const result = evaluateAppControlRequest('/auth/register', undefined, { studentRegistrationEnabled: false });
@@ -48,4 +48,82 @@ test('app runtime switches are isolated from shared website API traffic', () => 
   assert.equal(isNativeAppRequest('web'), false);
   assert.equal(isNativeAppRequest('mobile'), true);
   assert.equal(isNativeAppRequest(' MOBILE '), true);
+});
+
+
+test('website API requests bypass native app runtime controls', async () => {
+  let dbReads = 0;
+  let nextCalled = false;
+  const middleware = createAppControlMiddleware({
+    get: async () => {
+      dbReads += 1;
+      return { setting_json: JSON.stringify({ appSettings: { maintenanceMode: true } }) };
+    },
+  } as never);
+  const req = { path: '/student/overview', get: () => undefined, user: { role: 'student' } };
+  const res = {
+    headers: {} as Record<string, string>,
+    statusCode: 200,
+    body: undefined as unknown,
+    setHeader(name: string, value: string) { this.headers[name] = value; },
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+
+  await middleware(req as never, res as never, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, true);
+  assert.equal(dbReads, 0);
+  assert.equal(res.statusCode, 200);
+});
+
+test('native student API requests enforce saved maintenance settings', async () => {
+  let nextCalled = false;
+  const middleware = createAppControlMiddleware({
+    get: async () => ({
+      setting_json: JSON.stringify({
+        appSettings: { maintenanceMode: true, maintenanceMessageEn: 'AEC maintenance window' },
+      }),
+    }),
+  } as never);
+  const req = { path: '/student/overview', get: (name: string) => name.toLowerCase() === 'x-aec-client' ? 'mobile' : undefined, user: { role: 'student' } };
+  const res = {
+    headers: {} as Record<string, string>,
+    statusCode: 200,
+    body: undefined as unknown,
+    setHeader(name: string, value: string) { this.headers[name] = value; },
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+
+  await middleware(req as never, res as never, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(res.body, {
+    error: 'AEC maintenance window',
+    feature: 'maintenance',
+  });
+});
+
+test('native Admin API requests bypass student app restrictions', async () => {
+  let dbReads = 0;
+  let nextCalled = false;
+  const middleware = createAppControlMiddleware({
+    get: async () => { dbReads += 1; return undefined; },
+  } as never);
+  const req = { path: '/student/overview', get: (name: string) => name.toLowerCase() === 'x-aec-client' ? 'mobile' : undefined, user: { role: 'admin' } };
+  const res = {
+    headers: {} as Record<string, string>,
+    statusCode: 200,
+    body: undefined as unknown,
+    setHeader(name: string, value: string) { this.headers[name] = value; },
+    status(code: number) { this.statusCode = code; return this; },
+    json(body: unknown) { this.body = body; return this; },
+  };
+
+  await middleware(req as never, res as never, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, true);
+  assert.equal(dbReads, 0);
 });
