@@ -5,7 +5,7 @@ import express, { type Express } from 'express';
 import { ENV, PLATFORM_VERSION } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME } from './middleware/auth.js';
-import { appControlMiddleware } from './middleware/appControls.js';
+import { createAppControlMiddleware } from './middleware/appControls.js';
 import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
@@ -95,7 +95,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   // Attach authenticated user from signed HTTP-only cookie or Bearer header
   app.use(attachUser);
-  app.use('/api', appControlMiddleware);
+  app.use('/api', createAppControlMiddleware(db));
 
   // Reject cross-origin browser mutations while preserving Bearer-token clients.
   app.use('/api', (req, res, next) => {
