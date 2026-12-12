@@ -1943,15 +1943,23 @@
 @media (prefers-reduced-motion: reduce) {
   .aec-admin-reference-theme::before,
   .aec-admin-reference-theme::after,
+  .aec-admin-reference-hero,
+  .aec-admin-hero-photo img,
+  .aec-admin-live-card::after,
   .aec-admin-stat-card,
-  .aec-admin-stat-card::after {
+  .aec-admin-stat-card::after,
+  .aec-admin-motion [class*="aec-admin-"] {
     animation: none !important;
   }
   .aec-admin-reference-theme [class*="shadow-orange"],
   .aec-admin-reference-theme [class*="shadow-emerald"],
   .aec-admin-reference-theme [class*="shadow-blue"],
   .aec-admin-reference-theme [class*="shadow-purple"],
-  .aec-admin-stat-card { transition: none; }
+  .aec-admin-stat-card,
+  .aec-admin-reference-theme * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
 }
 
 
