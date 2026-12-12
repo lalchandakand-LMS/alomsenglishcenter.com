@@ -846,7 +846,7 @@ export default function App() {
           {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
             <View key={card.enrollmentId} style={[styles.studentIdCard, { backgroundColor: appPrimaryColor, borderColor: appAccentColor }]}>
               <View style={styles.studentIdHeader}>
-                <View style={[styles.studentIdLogo, { backgroundColor: appAccentColor }]}>{(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl) ? <Image source={{ uri: resolveImageUrl(homeSettings.appSettings?.logoUrl || homeSettings.logoUrl!) }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
+                <View style={[styles.studentIdLogo, { backgroundColor: appAccentColor }]}>{(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl) ? <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '') }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
                 <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
               </View>
               <View style={styles.studentIdBody}>
