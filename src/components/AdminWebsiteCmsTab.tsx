@@ -465,15 +465,15 @@ export function AdminWebsiteCmsTab({
           <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-dashboard-reference-settings">
             <div>
               <p className="text-xs font-extrabold">Admin Dashboard · Reference Graphics</p>
-              <p className={`text-[11px] mt-1 ${mutedText}`}>Use the supplied AEC dashboard artwork as the visual reference. Upload or select the building/background image; the default dashboard layout and navy/orange/neon palette remain intact.</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Use the AEC reference artwork for the Admin hero. The first image is shown as the campus/building on the right side of the welcome banner; the background image remains behind the full dashboard.</p>
             </div>
             <ImagePickerField
-              label="Admin Dashboard Hero / Mentor Image"
+              label="Admin Dashboard Campus / Building Image"
               value={theme.adminDashboardHeroImage || ''}
               onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardHeroImage: url } }))}
               isDark={isDark}
               folder="admin-dashboard"
-              placeholder="Upload or select the image shown in the Admin welcome banner"
+              placeholder="Upload the AEC campus/building image shown on the right side of the Admin welcome banner"
             />
             <ImagePickerField
               label="Admin Dashboard Background / AEC Building Image"
