@@ -40,7 +40,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
   useEffect(() => {
     setValues({ ...defaults, ...(draft.appSettings || {}) });
-    setMessageBn(draft.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+    setMessageBn(draft.appSettings?.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
     setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
     setProtectContextMenu(draft.securitySettings?.protectContextMenu ?? true);
     setBlockDevToolsShortcuts(draft.securitySettings?.blockDevToolsShortcuts ?? true);
@@ -54,14 +54,14 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       <header className="rounded-2xl border border-orange-400/25 bg-gradient-to-br from-[#24160f] via-[#101827] to-[#080d19] p-5 text-white shadow-xl">
         <div className="flex items-center gap-3">
           <div className="rounded-xl border border-orange-300/30 bg-orange-500/15 p-3 text-orange-300"><Smartphone className="h-6 w-6" /></div>
-          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">AEC · Website & App</p><h2 className="text-xl font-black">{isBn ? 'Website & App Controls' : 'App Control Center'}</h2></div>
+          <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-300">AEC · Website & App</p><h2 className="text-xl font-black">{isBn ? 'Website & App Controls' : 'Website & App Controls'}</h2></div>
         </div>
         <p className="mt-3 max-w-3xl text-xs leading-6 text-slate-300">{isBn ? 'Website ও Native App-এর maintenance এবং feature access নিয়ন্ত্রণ করুন। একই shared settings-এ পরিবর্তন সংরক্ষিত হবে।' : 'Manage website and native app maintenance and feature availability directly from this Admin panel. Changes are stored in the existing shared settings.'}</p>
       </header>
 
       <div role="note" className="flex gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs leading-5 text-amber-700 dark:text-amber-200">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>{isBn ? 'গুরুত্বপূর্ণ: এই সুইচগুলো শুধু Native Mobile App-এর জন্য। Website-এর registration, course, live class বা payment বন্ধ করবে না। Website এবং App একই Admin account ও settings ব্যবহার করে; নতুন Admin তৈরি হয় না।' : 'Important: Maintenance Mode pauses the public website and app while preserving Admin sign-in and Admin control access. Browser-side protection only discourages casual inspection; it cannot fully hide code delivered to a browser.'}</p>
+        <p>{isBn ? 'গুরুত্বপূর্ণ: Maintenance Mode চালু করলে Public Website ও Native App maintenance-এ যাবে; Admin access চালু থাকবে। অন্য feature switch-গুলো শুধু Native App-এর জন্য। Website ও App একই Admin account ব্যবহার করে—আলাদা Admin তৈরি হয় না।' : 'Important: Maintenance Mode pauses the public website and app while preserving Admin sign-in and Admin control access. Browser-side protection only discourages casual inspection; it cannot fully hide code delivered to a browser.'}</p>
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -84,7 +84,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
         <h3 className="text-sm font-extrabold">{isBn ? 'Maintenance Message' : 'Maintenance Message'}</h3>
-        <p className="mt-1 text-[11px] text-slate-500">{isBn ? 'Maintenance Mode চালু থাকলে Native App-এ এই বার্তাটি দেখানো হবে।' : 'This message is shown on the public website and in the native app while Maintenance Mode is enabled.'}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{isBn ? 'Maintenance Mode চালু থাকলে Public Website ও Native App—দুই জায়গাতেই এই বার্তাটি দেখানো হবে।' : 'This message is shown on the public website and in the native app while Maintenance Mode is enabled.'}</p>
         <label className="mt-4 block text-xs font-bold">{isBn ? 'বাংলা বার্তা' : 'Bangla message'}</label>
         <textarea value={messageBn} onChange={(event) => setMessageBn(event.target.value)} rows={3} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
         <label className="mt-3 block text-xs font-bold">English message</label>
