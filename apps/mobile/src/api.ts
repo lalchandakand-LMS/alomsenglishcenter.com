@@ -116,6 +116,7 @@ async function request<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
+  headers.set('X-AEC-Client', 'mobile');
   if (options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (adminPinToken) headers.set('X-Admin-Pin-Token', adminPinToken);
