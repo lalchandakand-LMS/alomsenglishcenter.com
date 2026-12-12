@@ -1469,11 +1469,6 @@ function AdminOperationsPanels({
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
     const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
-    const activeBranchCount = branchManagers.filter((item) => item.active).length;
-    const activeLiveClassCount = liveClasses.filter((item) => item.active).length;
-    const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
-    const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
-    const recentEnrollments = [...enrollments].slice(0, 6);
     const statCards = [
       { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount, hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered learners', icon: <Users className="w-6 h-6" /> },
       { label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount, hint: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Active teacher accounts', icon: <GraduationCap className="w-6 h-6" /> },
@@ -1481,8 +1476,8 @@ function AdminOperationsPanels({
       { label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batches.length, hint: lang === 'bn' ? 'তৈরি করা ব্যাচ' : 'Configured learning batches', icon: <CalendarDays className="w-6 h-6" /> },
     ];    return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-400/30 bg-[#06122d]/90 p-6 sm:p-8 shadow-2xl shadow-blue-950/40 backdrop-blur-xl">
-          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
+        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-cyan-200/35 bg-gradient-to-r from-[#07194c] via-[#0a43a8] to-[#071b5a] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
+          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
           <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
           <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-0 lg:grid-cols-[.72fr_1.2fr_.9fr]">
             <div className="aec-admin-hero-photo relative h-44 self-stretch overflow-hidden sm:h-52 lg:h-full">
