@@ -1513,7 +1513,7 @@ function AdminOperationsPanels({
     );
     const studentTrend = countByMonth(users.filter((item) => item.role === 'student'));
     const teacherTrend = countByMonth(users.filter((item) => item.role === 'teacher'));
-    const courseTrend = countByMonth(courses);
+    const courseTrend = countByMonth(courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)));
     const revenueTrend = trendMonths.map(({ key }) => payments
       .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
       .reduce((sum, payment) => sum + payment.amountBdt, 0));
@@ -1720,7 +1720,7 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
-              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]">
+              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
                 <span className="text-xl font-black text-emerald-300">{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
               </div>
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">
