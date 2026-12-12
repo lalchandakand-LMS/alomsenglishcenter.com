@@ -115,7 +115,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       </div>
 
       <section className="rounded-2xl border border-orange-500/20 bg-white/70 p-4 shadow-sm dark:bg-slate-950/35">
-        <div className="mb-4 flex items-center gap-2"><Image className="h-5 w-5 text-orange-600" /><div><h3 className="text-sm font-black">{isBn ? 'App Branding ও পরিচিতি' : 'App Branding & Identity'}</h3><p className="text-[11px] text-slate-500">{isBn ? 'Website Media Library-তে আপলোড করা ছবির URL এখানে ব্যবহার করুন।' : 'Use image URLs from the Website Media Library.'}</p></div></div>
+        <div className="mb-4 flex items-center gap-2"><Image className="h-5 w-5 text-orange-600" /><div><h3 className="text-sm font-black">{isBn ? 'App Branding ও পরিচিতি' : 'App Branding & Identity'}</h3><p className="text-[11px] text-slate-500">{isBn ? 'এখান থেকেই Website Media Library থেকে ছবি বেছে নিন অথবা নতুন ছবি আপলোড করুন।' : 'Choose an existing image or upload a new one directly from the Website Media Library.'}</p></div></div>
         <div className="grid gap-3 md:grid-cols-2">
           {textField('appName', isBn ? 'App Name' : 'App Name')}
           {textField('appTaglineBn', 'বাংলা Tagline')}
