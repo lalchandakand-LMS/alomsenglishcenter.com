@@ -258,6 +258,10 @@ authRouter.post('/verify-email', async (req, res) => {
     await resetPersistentRateLimit(`verify-email:${email}`);
     await resetPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`);
     const user = mapDbUserToProfile({ ...userRow, email_verified: 1 });
+    if (req.get('X-AEC-Client') === 'mobile' && user.role === 'admin') {
+      res.status(403).json({ error: 'Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।' });
+      return;
+    }
     const token = signSessionToken(user.uid, user.role);
     setSessionCookie(res, token, req);
     res.json({ verified: true, token, user });
@@ -436,8 +440,13 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    await resetPersistentRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
+    if (req.get('X-AEC-Client') === 'mobile' && user.role === 'admin') {
+      res.status(403).json({ error: 'Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।' });
+      return;
+    }
+
+    await resetPersistentRateLimit(rateKey);
     const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
     setSessionCookie(res, token, req);
 
