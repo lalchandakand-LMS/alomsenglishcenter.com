@@ -547,6 +547,7 @@ export function AdminDashboardView({
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
           analyticsSummary={analyticsSummary}
+          adminHeroImage={cmsDraft.themeColors?.adminDashboardHeroImage}
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
@@ -587,6 +588,7 @@ export function AdminDashboardView({
 function AdminOperationsPanels({
   currentAdminUid,
   analyticsSummary,
+  adminHeroImage,
   tab,
   onSelectTab,
   searchQuery,
@@ -617,6 +619,7 @@ function AdminOperationsPanels({
 }: {
   currentAdminUid: string;
   analyticsSummary: AdminAnalyticsSummary | null;
+  adminHeroImage?: string;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
@@ -1494,7 +1497,7 @@ function AdminOperationsPanels({
           <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-0 lg:grid-cols-[.72fr_1.2fr_.9fr]">
             <div className="aec-admin-hero-photo relative h-44 self-stretch overflow-hidden sm:h-52 lg:h-full">
               <img
-                src={cmsDraft.themeColors?.adminDashboardHeroImage || adminHeroArtwork}
+                src={adminHeroImage || adminHeroArtwork}
                 alt={lang === 'bn' ? 'Alom’s English Center-এর শিক্ষক' : "Alom's English Center mentor"}
                 className="aec-admin-building h-full w-full object-cover object-[center_30%]"
                 loading="eager"
