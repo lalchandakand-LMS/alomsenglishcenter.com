@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { NativeAdminOverview, saveNativeAdminSettings, uploadNativeAdminMedia } from './api';
 
@@ -21,6 +21,15 @@ type AppSettings = {
   dashboardAccentColor?: string;
   dashboardOverlayOpacity?: number;
   dashboardAnimationsEnabled?: boolean;
+  appEnabled?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessageBn?: string;
+  maintenanceMessageEn?: string;
+  studentRegistrationEnabled?: boolean;
+  courseCatalogEnabled?: boolean;
+  liveClassesEnabled?: boolean;
+  paymentsEnabled?: boolean;
+  teacherPortalEnabled?: boolean;
 };
 type DashboardThemeSettings = { adminDashboardBackgroundImage?: string; adminDashboardOverlayOpacity?: number; adminDashboardPrimaryColor?: string; adminDashboardAccentColor?: string; adminDashboardAnimationsEnabled?: boolean };
 type MediaAsset = { id: string; name: string; url: string; folder: string; addedAtIso: string };
@@ -66,6 +75,15 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
   const [mediaLibrary, setMediaLibrary] = useState<MediaAsset[]>((overview.settings as { mediaLibrary?: MediaAsset[] }).mediaLibrary || []);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [appEnabled, setAppEnabled] = useState(saved.appEnabled !== false);
+  const [maintenanceMode, setMaintenanceMode] = useState(saved.maintenanceMode === true);
+  const [maintenanceMessageBn, setMaintenanceMessageBn] = useState(saved.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+  const [maintenanceMessageEn, setMaintenanceMessageEn] = useState(saved.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
+  const [studentRegistrationEnabled, setStudentRegistrationEnabled] = useState(saved.studentRegistrationEnabled !== false);
+  const [courseCatalogEnabled, setCourseCatalogEnabled] = useState(saved.courseCatalogEnabled !== false);
+  const [liveClassesEnabled, setLiveClassesEnabled] = useState(saved.liveClassesEnabled !== false);
+  const [paymentsEnabled, setPaymentsEnabled] = useState(saved.paymentsEnabled !== false);
+  const [teacherPortalEnabled, setTeacherPortalEnabled] = useState(saved.teacherPortalEnabled !== false);
 
   useEffect(() => {
     const currentSettings = overview.settings as { appSettings?: AppSettings; themeColors?: DashboardThemeSettings };
@@ -92,6 +110,15 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     setDashboardOverlayOpacity(String(Math.max(0, Math.min(80, currentImageOpacity))));
     setDashboardAnimationsEnabled((sharedDashboard.adminDashboardAnimationsEnabled ?? current.dashboardAnimationsEnabled) !== false);
     setMediaLibrary(((overview.settings as { mediaLibrary?: MediaAsset[] }).mediaLibrary || []));
+    setAppEnabled(current.appEnabled !== false);
+    setMaintenanceMode(current.maintenanceMode === true);
+    setMaintenanceMessageBn(current.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+    setMaintenanceMessageEn(current.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
+    setStudentRegistrationEnabled(current.studentRegistrationEnabled !== false);
+    setCourseCatalogEnabled(current.courseCatalogEnabled !== false);
+    setLiveClassesEnabled(current.liveClassesEnabled !== false);
+    setPaymentsEnabled(current.paymentsEnabled !== false);
+    setTeacherPortalEnabled(current.teacherPortalEnabled !== false);
     const verification = (overview.settings as { verificationSettings?: VerificationSettings }).verificationSettings || {};
     setEmailOtpEnabled(verification.emailEnabled !== false);
     setOtpExpiryMinutes(String(verification.otpExpiryMinutes ?? 10));
@@ -144,6 +171,8 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
       };
       await saveNativeAdminSettings(token, adminPinToken, { themeColors, verificationSettings: { emailEnabled: emailOtpEnabled, smsEnabled: false, smsRouteConfigured: false, otpExpiryMinutes: otpExpiry, maxAttempts: otpAttempts, resendCooldownSeconds: cooldown, resendLimitPerWindow: resendLimit }, appSettings: {
         appName: appName.trim(), appTaglineBn: appTaglineBn.trim(), appTaglineEn: appTaglineEn.trim(), primaryColor: primaryColor.trim(), accentColor: accentColor.trim(), logoUrl: logoUrl.trim(), launcherIconUrl: launcherIconUrl.trim(),
+        appEnabled, maintenanceMode, maintenanceMessageBn: maintenanceMessageBn.trim(), maintenanceMessageEn: maintenanceMessageEn.trim(),
+        studentRegistrationEnabled, courseCatalogEnabled, liveClassesEnabled, paymentsEnabled, teacherPortalEnabled,
         splashEnabled, splashLogoUrl: splashLogoUrl.trim(), splashTextBn: splashTextBn.trim(),
         splashTextEn: splashTextEn.trim(), splashBackgroundColor: splashBackgroundColor.trim(), dashboardBackgroundImage: dashboardBackgroundImage.trim(),
         dashboardPrimaryColor: dashboardPrimaryColor.trim(), dashboardAccentColor: dashboardAccentColor.trim(), dashboardOverlayOpacity: overlayOpacity, dashboardAnimationsEnabled,
@@ -174,6 +203,28 @@ export function NativeAdminAppsSettingsScreen({ token, adminPinToken, overview, 
     <View style={{ backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#fed7aa', borderRadius: 16, padding: 14, gap: 11 }}>
       <Text style={{ color: '#1f2937', fontSize: 16, fontWeight: '900' }}>Apps Settings</Text>
       <Text style={{ color: '#475569', fontSize: 10, lineHeight: 15 }}>এখানে App-এর Logo, Theme ও Splash নিয়ন্ত্রণ করুন। App Homepage-এর Slider, Teacher photo, Admission Banner ও announcement Website CMS-এর একই content থেকে আসে; Homepage CMS-এ পরিবর্তন করলে App-এও দেখা যাবে।</Text>
+      <View style={{ backgroundColor: '#fff7ed', borderColor: '#fdba74', borderWidth: 1, borderRadius: 12, padding: 12, gap: 10 }}>
+        <Text style={{ color: '#9a3412', fontSize: 14, fontWeight: '900' }}>App Control Center</Text>
+        <Text style={{ color: '#7c2d12', fontSize: 10, lineHeight: 15 }}>Save করার পর App-এর পরবর্তী server refresh-এ নিয়ন্ত্রণগুলো কার্যকর হবে। Admin access বন্ধ হবে না।</Text>
+        {([
+          ['appEnabled', 'App চালু রাখুন', appEnabled, setAppEnabled],
+          ['maintenanceMode', 'Maintenance Mode', maintenanceMode, setMaintenanceMode],
+          ['studentRegistrationEnabled', 'Student Registration', studentRegistrationEnabled, setStudentRegistrationEnabled],
+          ['courseCatalogEnabled', 'Course Catalog', courseCatalogEnabled, setCourseCatalogEnabled],
+          ['liveClassesEnabled', 'Live Classes', liveClassesEnabled, setLiveClassesEnabled],
+          ['paymentsEnabled', 'Course Payments', paymentsEnabled, setPaymentsEnabled],
+          ['teacherPortalEnabled', 'Teacher Portal', teacherPortalEnabled, setTeacherPortalEnabled],
+        ] as const).map(([key, title, value, setter]) => (
+          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 3 }}>
+            <Text style={{ color: '#7c2d12', fontSize: 11, fontWeight: '800', flex: 1 }}>{title}</Text>
+            <Switch value={value} onValueChange={setter} trackColor={{ false: '#cbd5e1', true: '#fb923c' }} thumbColor={value ? '#9a3412' : '#f8fafc'} />
+          </View>
+        ))}
+        <Text style={label}>Maintenance Message (বাংলা)</Text>
+        <TextInput value={maintenanceMessageBn} onChangeText={setMaintenanceMessageBn} multiline style={[field, { minHeight: 58, textAlignVertical: 'top' }]} />
+        <Text style={label}>Maintenance Message (English)</Text>
+        <TextInput value={maintenanceMessageEn} onChangeText={setMaintenanceMessageEn} multiline style={[field, { minHeight: 58, textAlignVertical: 'top' }]} />
+      </View>
       <Text style={label}>App Name</Text>
       <TextInput value={appName} onChangeText={setAppName} placeholder="App name" placeholderTextColor="#64748b" style={field} />
       <Text style={label}>App Tagline (বাংলা)</Text>
