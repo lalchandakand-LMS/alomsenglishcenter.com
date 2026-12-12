@@ -96,6 +96,8 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
   const [updatingEnrollmentId, setUpdatingEnrollmentId] = useState<string | null>(null);
   const [updatingAttendanceId, setUpdatingAttendanceId] = useState<string | null>(null);
+  const [attendanceSearch, setAttendanceSearch] = useState('');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'all' | 'present' | 'late' | 'absent'>('all');
   const [grantStudentLookup, setGrantStudentLookup] = useState('');
   const [grantCourseId, setGrantCourseId] = useState('');
   const [grantingEnrollment, setGrantingEnrollment] = useState(false);
@@ -1371,9 +1373,17 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
         <View style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: '#1f2937', fontSize: 15, fontWeight: '900' }}>শিক্ষার্থীদের উপস্থিতি</Text>
-            <Text style={{ color: '#475569', fontSize: 10 }}>{overview?.attendance?.length ?? 0}টি সাম্প্রতিক রেকর্ড</Text>
+            <Text style={{ color: '#475569', fontSize: 10 }}>{(overview?.attendance || []).filter((record) => attendanceStatusFilter === 'all' || record.status === attendanceStatusFilter).filter((record) => [record.studentName, record.courseTitle, record.recordedBy, record.sessionDate, record.id].join(' ').toLowerCase().includes(attendanceSearch.trim().toLowerCase())).length}টি মিলেছে</Text>
           </View>
-          {(overview?.attendance || []).slice(0, 8).map((record) => (
+          <TextInput value={attendanceSearch} onChangeText={setAttendanceSearch} placeholder="শিক্ষার্থী, কোর্স, তারিখ বা রেকর্ড ID দিয়ে খুঁজুন" placeholderTextColor="#64748b" style={{ backgroundColor: '#ffffff', color: '#1f2937', borderRadius: 9, borderWidth: 1, borderColor: '#ffead8', paddingHorizontal: 10, paddingVertical: 9, fontSize: 11 }} />
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {([['all', 'সব'], ['present', 'উপস্থিত'], ['late', 'বিলম্বে'], ['absent', 'অনুপস্থিত']] as const).map(([status, label]) => (
+              <Pressable key={status} onPress={() => setAttendanceStatusFilter(status)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: attendanceStatusFilter === status ? primaryColor : '#fff1e5', alignItems: 'center' }}>
+                <Text style={{ color: attendanceStatusFilter === status ? '#ffffff' : '#475569', fontSize: 9, fontWeight: '900' }}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {(overview?.attendance || []).filter((record) => attendanceStatusFilter === 'all' || record.status === attendanceStatusFilter).filter((record) => [record.studentName, record.courseTitle, record.recordedBy, record.sessionDate, record.id].join(' ').toLowerCase().includes(attendanceSearch.trim().toLowerCase())).slice(0, 50).map((record) => (
             <View key={record.id} style={{ borderRadius: 13, padding: 12, backgroundColor: '#fff1e5', borderWidth: 1, borderColor: '#fff1e5', gap: 5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={{ color: '#1f2937', fontSize: 12, fontWeight: '900', flex: 1 }}>{record.studentName || 'শিক্ষার্থী'}</Text>
@@ -1398,6 +1408,9 @@ export function StaffDashboardScreen({ token, user, onSignOut, adminPinToken, pr
               )}
             </View>
           ))}
+          {(overview?.attendance || []).length > 0 && (overview?.attendance || []).filter((record) => attendanceStatusFilter === 'all' || record.status === attendanceStatusFilter).filter((record) => [record.studentName, record.courseTitle, record.recordedBy, record.sessionDate, record.id].join(' ').toLowerCase().includes(attendanceSearch.trim().toLowerCase())).length === 0 && (
+            <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 14, backgroundColor: '#ffffff', borderRadius: 13 }}>এই Filter বা Search-এ কোনো রেকর্ড পাওয়া যায়নি।</Text>
+          )}
           {!loading && !(overview?.attendance?.length) && (
             <Text style={{ color: '#475569', fontSize: 12, textAlign: 'center', padding: 18, backgroundColor: '#ffffff', borderRadius: 13 }}>
               এখনো কোনো উপস্থিতির রেকর্ড নেই।
