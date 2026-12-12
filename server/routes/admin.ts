@@ -1801,7 +1801,7 @@ adminRouter.delete('/branch-managers/:id', requireAdminPin, async (req, res) => 
   }
 });
 
-adminRouter.put('/certificates/:certId', requireAdminPin, async (req, res) => {
+adminRouter.put('/certificates/:certId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { studentName?: string; courseTitle?: string; issuedAtLabel?: string };
     const studentName = String(body.studentName || '').trim();
