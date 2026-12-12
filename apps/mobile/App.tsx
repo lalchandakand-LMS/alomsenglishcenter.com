@@ -325,7 +325,10 @@ export default function App() {
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const student = studentIdCard.student;
-      const logoUrl = homeSettings?.logoUrl ? resolveImageUrl(homeSettings.logoUrl) : '';
+      const configuredLogoUrl = homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '';
+      const logoUrl = configuredLogoUrl ? resolveImageUrl(configuredLogoUrl) : '';
+      const idCardPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(appPrimaryColor) ? appPrimaryColor : '#c45a12';
+      const idCardAccentColor = /^#[0-9a-fA-F]{6}$/.test(appAccentColor) ? appAccentColor : '#ff7900';
       const qrBase64 = await new Promise<string>((resolve) => {
         const qr = idCardQrRefs.current[card.enrollmentId];
         if (qr?.toDataURL) qr.toDataURL((value: string) => resolve(value || ''));
@@ -335,7 +338,7 @@ export default function App() {
       const html = `<!doctype html><html><head><meta charset="utf-8"><style>
         @page { size: 85.6mm 54mm; margin: 0; }
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
-        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #c45a12; border: 1mm solid #ff7900; }
+        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: ${idCardPrimaryColor}; border: 1mm solid ${idCardAccentColor}; }
         .head { display:flex; align-items:center; border-bottom:1px solid #f6c59e; padding-bottom:2mm; }
         .logo { background:#ff7900; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
@@ -841,10 +844,10 @@ export default function App() {
           })()}
           <Text style={styles.sectionTitle}>আমার Student ID Card</Text>
           {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
-            <View key={card.enrollmentId} style={styles.studentIdCard}>
+            <View key={card.enrollmentId} style={[styles.studentIdCard, { backgroundColor: appPrimaryColor, borderColor: appAccentColor }]}>
               <View style={styles.studentIdHeader}>
-                <View style={styles.studentIdLogo}>{homeSettings?.logoUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.logoUrl) }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
-                <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>ALOM'S ENGLISH CENTER</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
+                <View style={[styles.studentIdLogo, { backgroundColor: appAccentColor }]}>{(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl) ? <Image source={{ uri: resolveImageUrl(homeSettings.appSettings?.logoUrl || homeSettings.logoUrl!) }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
+                <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
               </View>
               <View style={styles.studentIdBody}>
                 {studentIdCard.student.photoUrl ? <Image source={{ uri: resolveImageUrl(studentIdCard.student.photoUrl) }} style={styles.studentIdPhoto} resizeMode="cover" /> : <View style={styles.studentIdPhotoFallback}><Text style={styles.studentIdPhotoInitial}>{(studentIdCard.student.name || 'S').charAt(0).toUpperCase()}</Text></View>}
