@@ -889,6 +889,11 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
       body: { sessionDate: 'not-a-date', mode: 'online', status: 'present' },
     });
     assert.equal(invalidCorrection.status, 400);
+    const impossibleCalendarDate = await apiJson('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: '2026-02-30', mode: 'online', status: 'present' },
+    });
+    assert.equal(impossibleCalendarDate.status, 400);
     const corrected = await apiJson<{ id: string; status: string }>('/api/admin/attendance/' + correctionId, {
       method: 'PATCH', token: adminToken, pinToken: adminPinToken,
       body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
