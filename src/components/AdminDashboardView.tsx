@@ -470,7 +470,8 @@ export function AdminDashboardView({
   };
 
   return (
-    <PortalWorkspaceShell
+    <div className="aec-admin-reference-theme">
+      <PortalWorkspaceShell
       role={user.role}
       roleTitle={siteSettings.brandName || "Alom's English Center"}
       roleSubtitle="Master Control Center"
@@ -578,7 +579,8 @@ export function AdminDashboardView({
           lang={lang}
         />
       )}
-    </PortalWorkspaceShell>
+      </PortalWorkspaceShell>
+    </div>
   );
 }
 
