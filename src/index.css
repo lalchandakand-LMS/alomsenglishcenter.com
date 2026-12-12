@@ -1969,7 +1969,7 @@
 
 
 /* Respect a previously saved dark appearance while keeping light lavender as first-use default. */
-.aec-admin-reference-theme:has(.aec-admin-dark) {
+.aec-admin-dark .aec-admin-reference-theme {
   --aec-admin-glass: rgba(13, 29, 67, .82);
   --aec-admin-glass-border: rgba(116, 169, 255, .22);
   color: #f8fbff;
@@ -1978,7 +1978,7 @@
     radial-gradient(ellipse at 92% 12%, rgba(124, 58, 237, .17), transparent 32rem),
     linear-gradient(145deg, #050a18 0%, #081329 48%, #070d1c 100%);
 }
-.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel {
+.aec-admin-dark .aec-admin-reference-theme .aec-admin-glass-panel {
   background: rgba(13, 29, 67, .84) !important;
   border-color: rgba(116, 169, 255, .22) !important;
   color: #f1f5ff !important;
@@ -2007,7 +2007,7 @@
 
 
 /* Dark AEC neon finish: slow edge breathing and hover bloom across Admin glass panels. */
-.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel {
+.aec-admin-dark .aec-admin-reference-theme .aec-admin-glass-panel {
   border-color: rgba(70, 155, 255, .34) !important;
   box-shadow:
     0 10px 28px rgba(0, 0, 0, .28),
@@ -2015,7 +2015,7 @@
     inset 0 1px 0 rgba(255, 255, 255, .08) !important;
   animation: aec-admin-panel-neon-breathe 8s ease-in-out infinite;
 }
-.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel:hover {
+.aec-admin-dark .aec-admin-reference-theme .aec-admin-glass-panel:hover {
   border-color: rgba(77, 190, 255, .72) !important;
   box-shadow:
     0 16px 38px rgba(0, 0, 0, .34),
@@ -2045,10 +2045,10 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel {
+  .aec-admin-dark .aec-admin-reference-theme .aec-admin-glass-panel {
     animation: none !important;
   }
-  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel:hover {
+  .aec-admin-dark .aec-admin-reference-theme .aec-admin-glass-panel:hover {
     transform: none;
   }
 }
