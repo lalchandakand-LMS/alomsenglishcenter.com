@@ -1502,11 +1502,37 @@ function AdminOperationsPanels({
     const activeBranchCount = branchManagers.filter((item) => item.active).length;
     const todayAttendanceCount = analyticsSummary?.attendanceTotalToday ?? attendance.length;
     const presentToday = analyticsSummary?.attendancePresentToday ?? attendance.filter((item) => item.status === 'present' || item.status === 'late').length;
+    const trendMonths = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() - (5 - index));
+      return { key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` };
+    });
+    const countByMonth = (items: Array<{ createdAt?: string }>) => trendMonths.map(({ key }) =>
+      items.filter((item) => item.createdAt?.slice(0, 7) === key).length
+    );
+    const studentTrend = countByMonth(users.filter((item) => item.role === 'student'));
+    const teacherTrend = countByMonth(users.filter((item) => item.role === 'teacher'));
+    const courseTrend = countByMonth(courses);
+    const revenueTrend = trendMonths.map(({ key }) => payments
+      .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
+      .reduce((sum, payment) => sum + payment.amountBdt, 0));
+    const trendLabel = (values: number[]) => {
+      const previous = values[values.length - 2] || 0;
+      const current = values[values.length - 1] || 0;
+      if (previous === 0) return current > 0 ? (lang === 'bn' ? 'নতুন কার্যক্রম' : 'New activity') : (lang === 'bn' ? 'তথ্য নেই' : 'No activity');
+      const change = Math.round(((current - previous) / previous) * 100);
+      return `${change > 0 ? '+' : ''}${change}% ${lang === 'bn' ? 'গত মাসের তুলনায়' : 'vs last month'}`;
+    };
+    const sparklinePoints = (values: number[]) => {
+      const max = Math.max(1, ...values);
+      return values.map((value, index) => `${index * 24 + 2},${27 - (value / max) * 23}`).join(' ');
+    };
     const statCards = [
-      { label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', icon: <Users className="w-6 h-6" /> },
-      { label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Available courses', icon: <BookOpen className="w-6 h-6" /> },
-      { label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', icon: <GraduationCap className="w-6 h-6" /> },
-      { label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', icon: <Wallet className="w-6 h-6" /> },
+      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
+      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Available courses', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
+      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
+      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
@@ -1543,10 +1569,13 @@ function AdminOperationsPanels({
           {statCards.map((card, index) => {
             const cardTones = ['blue', 'green', 'purple', 'orange'];
             return (
-              <div
+              <button
                 key={card.label}
+                type="button"
+                onClick={() => onSelectTab(card.id)}
+                aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
                 data-tone={cardTones[index]}
-                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-white shadow-xl`}
+                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`}
               >
                 <div className="aec-admin-stat-wave" aria-hidden="true" />
                 <div className="relative z-10 flex items-center justify-between gap-3">
@@ -1555,8 +1584,12 @@ function AdminOperationsPanels({
                 </div>
                 <p className="relative z-10 mt-3 text-3xl font-black tabular-nums drop-shadow-sm sm:text-4xl">{card.value}</p>
                 <p className="relative z-10 mt-1 text-sm font-extrabold text-white">{card.label}</p>
-                <p className="relative z-10 mt-1 text-[10px] font-semibold text-white/75">{card.hint}</p>
-              </div>
+                <div className="relative z-10 mt-2 flex items-end justify-between gap-2">
+                  <div><p className="text-[10px] font-semibold text-white/75">{card.hint}</p><p className="mt-1 text-[10px] font-bold text-white/90">{card.trend}</p></div>
+                  <svg viewBox="0 0 124 30" role="img" aria-label={lang === 'bn' ? 'গত ছয় মাসের প্রবণতা' : 'Six-month activity sparkline'} className="h-8 w-24 shrink-0 overflow-visible"><polyline points={card.points} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </div>
+                <span className="absolute right-3 top-3 text-sm text-white/80" aria-hidden="true">↗</span>
+              </button>
             );
           })}
         </section>
@@ -1564,58 +1597,47 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী ও ভর্তি প্রবণতা' : 'Student and enrollment trends · last six months'}</p></div>
+              <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী, ভর্তি ও যাচাইকৃত আয়ের প্রবণতা' : 'Students, enrollments and verified revenue · last six months'}</p></div>
               <span className="rounded-full border border-blue-200/70 bg-blue-50 px-3 py-1.5 text-[10px] font-bold text-blue-700">{lang === 'bn' ? 'শেষ ৬ মাস' : 'Last 6 Months'}⌄</span>
             </div>
             {(() => {
-              const monthBuckets = Array.from({ length: 6 }, (_, index) => {
-                const date = new Date();
-                date.setDate(1);
-                date.setMonth(date.getMonth() - (5 - index));
-                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-                return {
-                  key,
-                  label: date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short' }),
-                  count: enrollments.filter((item) => item.enrolledAt?.slice(0, 7) === key).length,
-                  studentCount: users.filter((item) => item.role === 'student' && item.createdAt?.slice(0, 7) === key).length,
-                };
-              });
-              const completedMonthBuckets = monthBuckets.map((item) => ({
-                ...item,
-                completedCount: enrollments.filter((enrollment) =>
-                  enrollment.enrolledAt?.slice(0, 7) === item.key &&
-                  (enrollment.status === 'completed' || enrollment.progressPercent >= 100)
-                ).length,
+              const monthBuckets = trendMonths.map(({ key }) => ({
+                key,
+                label: new Date(`${key}-01T12:00:00`).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short' }),
+                count: enrollments.filter((item) => item.enrolledAt?.slice(0, 7) === key).length,
+                studentCount: users.filter((item) => item.role === 'student' && item.createdAt?.slice(0, 7) === key).length,
+                revenueBdt: payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key).reduce((sum, payment) => sum + payment.amountBdt, 0),
               }));
               const maxCount = Math.max(1, ...monthBuckets.flatMap((item) => [item.count, item.studentCount]));
+              const maxRevenue = Math.max(1, ...monthBuckets.map((item) => item.revenueBdt));
               const enrollmentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.count / maxCount) * 118}`).join(' ');
               const studentPoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.studentCount / maxCount) * 118}`).join(' ');
-              const completedPoints = completedMonthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.completedCount / maxCount) * 118}`).join(' ');
+              const revenuePoints = monthBuckets.map((item, index) => `${34 + index * 106},${166 - (item.revenueBdt / maxRevenue) * 118}`).join(' ');
               return (
                 <div className="relative">
                   <div className="mb-3 flex flex-wrap gap-4 text-[10px] font-semibold">
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
-                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}</span>
                     <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
                   </div>
-                  <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and completed enrollments trend" className="h-44 w-full overflow-visible">
+                  <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and verified payment revenue trend" className="h-44 w-full overflow-visible">
                     {[48, 88, 128, 168].map((y) => <line key={y} x1="30" y1={y} x2="570" y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
                     <polyline points={enrollmentPoints} fill="none" stroke="#176BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                    <polyline points={completedPoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
+                    <polyline points={revenuePoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
                     <polyline points={studentPoints} fill="none" stroke="#F97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5" />
                     {monthBuckets.map((item, index) => {
                       const x = 34 + index * 106;
                       const enrollmentY = 166 - (item.count / maxCount) * 118;
-                      const completedY = 166 - (completedMonthBuckets[index].completedCount / maxCount) * 118;
+                      const revenueY = 166 - (item.revenueBdt / maxRevenue) * 118;
                       return <g key={item.key}>
                         <circle cx={x} cy={enrollmentY} r="5.5" fill="#fff" stroke="#176BFF" strokeWidth="3" />
-                        <circle cx={x} cy={completedY} r="4.5" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
+                        <circle cx={x} cy={revenueY} r="4.5" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
                         <circle cx={x} cy={166 - (item.studentCount / maxCount) * 118} r="3.5" fill="#fff" stroke="#F97316" strokeWidth="2.5" />
                         <text x={x} y="195" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="12">{item.label}</text>
                       </g>;
                     })}
                   </svg>
-                  {monthBuckets.every((item) => item.count === 0 && item.studentCount === 0) && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'চার্ট দেখানোর মতো শিক্ষার্থী বা ভর্তি ডেটা এখনো নেই।' : 'Student and enrollment trends will appear here as activity is recorded.'}</p>}
+                  {monthBuckets.every((item) => item.count === 0 && item.studentCount === 0 && item.revenueBdt === 0) && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'চার্ট দেখানোর মতো শিক্ষার্থী বা ভর্তি ডেটা এখনো নেই।' : 'Student, enrollment and verified revenue trends will appear here as activity is recorded.'}</p>}
                 </div>
               );
             })()}
@@ -1719,7 +1741,7 @@ function AdminOperationsPanels({
                   const scheduledTime = Date.parse(item.scheduledIso);
                   return !item.trashed && Number.isFinite(scheduledTime) && scheduledTime >= Date.now();
                 }).sort((left, right) => Date.parse(left.scheduledIso) - Date.parse(right.scheduledIso)).slice(0, 3);
-                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl border border-blue-300/15 bg-blue-950/40 p-2.5"><span className="rounded-lg bg-blue-500/20 px-2 py-2 text-center text-[9px] font-black text-cyan-200">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold text-white">{item.title}</p><p className="truncate text-[9px] text-blue-100/65">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[9px] font-bold text-emerald-300">{item.seatsBooked}/{item.seatsTotal}</span></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
+                return upcomingClasses.length ? upcomingClasses.map((item) => <div key={item.id} className="flex items-center gap-2 rounded-xl border border-blue-300/15 bg-blue-950/40 p-2.5"><span className="rounded-lg bg-blue-500/20 px-2 py-2 text-center text-[9px] font-black text-cyan-200">{new Date(item.scheduledIso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' })}</span><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold text-white">{item.title}</p><p className="truncate text-[9px] text-blue-100/65">{item.instructorName} · {item.scheduledAtLabel}</p></div><span className="rounded-full bg-emerald-400/15 px-2 py-1 text-[9px] font-bold text-emerald-300">{item.seatsBooked}/{item.seatsTotal}</span><button type="button" onClick={() => onSelectTab('live-classes')} className="shrink-0 rounded-lg border border-cyan-300/30 bg-cyan-400/10 px-2 py-1.5 text-[9px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'ম্যানেজ' : 'Manage'}</button></div>) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো আসন্ন ক্লাস নির্ধারিত নেই।' : 'No upcoming classes scheduled.'}</p>;
               })()}
             </div>
           </div>
