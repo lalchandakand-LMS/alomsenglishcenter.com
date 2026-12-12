@@ -1821,24 +1821,53 @@ adminRouter.put('/certificates/:certId', requireAdminPin, async (req, res) => {
       res.status(404).json({ error: 'Certificate not found.' });
       return;
     }
-    await db.run(
-      'UPDATE certificates SET student_name = ?, course_title = ?, issued_at_label = ? WHERE cert_id = ?',
-      [studentName, courseTitle, issuedAtLabel, req.params.certId]
-    );
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const changed = await tx.run(
+        'UPDATE certificates SET student_name = ?, course_title = ?, issued_at_label = ? WHERE cert_id = ?',
+        [studentName, courseTitle, issuedAtLabel, req.params.certId]
+      );
+      if (changed.changes !== 1) throw new Error('Certificate could not be updated.');
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+          'certificate_updated', `Updated certificate ${req.params.certId} details.`, now]
+      );
+    });
     res.json({ certId: req.params.certId, studentName, courseTitle, issuedAtLabel });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update certificate.' });
   }
 });
 
-adminRouter.patch('/certificates/:certId/revoke', requireAdminPin, async (req, res) => {
+adminRouter.patch('/certificates/:certId/revoke', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { revoked?: boolean };
-    const revoked = body.revoked !== false ? 1 : 0;
-    await getDb().run('UPDATE certificates SET revoked = ? WHERE cert_id = ?', [
-      revoked,
-      req.params.certId,
-    ]);
+    if (typeof body.revoked !== 'boolean') {
+      res.status(400).json({ error: 'A boolean revoked value is required.' });
+      return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ id: string }>(
+      'SELECT id FROM certificates WHERE cert_id = ?',
+      [req.params.certId]
+    );
+    if (!existing) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    const revoked = body.revoked ? 1 : 0;
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const changed = await tx.run('UPDATE certificates SET revoked = ? WHERE cert_id = ?', [revoked, req.params.certId]);
+      if (changed.changes !== 1) throw new Error('Certificate status could not be updated.');
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+          revoked ? 'certificate_revoked' : 'certificate_restored',
+          `${revoked ? 'Revoked' : 'Restored'} certificate ${req.params.certId}.`, now]
+      );
+    });
     res.json({ certId: req.params.certId, revoked: revoked === 1 });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update certificate.' });
