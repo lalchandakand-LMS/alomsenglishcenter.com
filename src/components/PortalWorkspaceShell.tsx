@@ -210,7 +210,7 @@ export function PortalWorkspaceShell({
 
   const isSharedGlassWorkspace = true;
   const shellBg = isSharedGlassWorkspace
-    ? (isDark ? 'bg-[#07132F] text-slate-100' : 'bg-[#EAF0FF] text-[#14234B]')
+    ? (isDark ? 'bg-[#07132F] text-slate-100' : role === 'admin' ? 'bg-transparent text-[#14234B]' : 'bg-[#EAF0FF] text-[#14234B]')
     : (isDark ? 'bg-[#050816] text-slate-100' : 'bg-[#F3F5F9] text-slate-900');
   const sidebarBg = isSharedGlassWorkspace
     ? (isDark ? 'bg-[#07133D] border-r border-blue-300/15 text-white' : 'bg-gradient-to-b from-[#071B58] via-[#101C68] to-[#080F3A] border-r border-blue-300/20 text-white')
