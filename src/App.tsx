@@ -348,8 +348,8 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
       if (view === 'admin') {
-        nextUrl.searchParams.set('view', 'admin');
-        nextUrl.searchParams.delete('admin');
+        nextUrl.search = '';
+        nextUrl.pathname = '/aec-control-7d91b6e4c2a85f3b';
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
       } else if (view === 'landing-teachers') {
         nextUrl.search = '';
@@ -931,6 +931,9 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={async (authenticatedUser) => {
           setUser(authenticatedUser);
+          if (initialRoute.isSecretAdmin && authenticatedUser.role === 'admin') {
+            setActiveView('admin');
+          }
           await refreshStudentOverview();
         }}
         campuses={siteSettings.campuses || []}
