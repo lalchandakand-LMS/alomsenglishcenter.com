@@ -3,10 +3,9 @@ import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 import { injectSeoMetadata } from '../server/index.js';
 
-test('only the private Admin entry path opens the Admin sign-in route', () => {
-  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b').view, 'admin');
-  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b').isSecretAdmin, true);
-  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b/extra').view, 'home');
+test('Admin entry requires a server-injected private-route flag', () => {
+  assert.equal(parseInitialAppRoute('', '/', true).view, 'admin');
+  assert.equal(parseInitialAppRoute('', '/', true).isSecretAdmin, true);
   assert.equal(parseInitialAppRoute('', '/admin-secret').view, 'home');
   assert.equal(parseInitialAppRoute('', '/portal-control-x').view, 'home');
   assert.equal(parseInitialAppRoute('?admin=secret', '/').view, 'home');
