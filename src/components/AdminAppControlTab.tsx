@@ -37,6 +37,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
   const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
   const [protectContextMenu, setProtectContextMenu] = useState(draft.securitySettings?.protectContextMenu ?? true);
   const [blockDevToolsShortcuts, setBlockDevToolsShortcuts] = useState(draft.securitySettings?.blockDevToolsShortcuts ?? true);
+  const [customAdminPath, setCustomAdminPath] = useState(draft.securitySettings?.customAdminPath || '');
 
   useEffect(() => {
     setValues({ ...defaults, ...(draft.appSettings || {}) });
@@ -44,6 +45,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
     setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
     setProtectContextMenu(draft.securitySettings?.protectContextMenu ?? true);
     setBlockDevToolsShortcuts(draft.securitySettings?.blockDevToolsShortcuts ?? true);
+    setCustomAdminPath(draft.securitySettings?.customAdminPath || '');
   }, [draft.appSettings, draft.securitySettings]);
 
   const isBn = lang === 'bn';
@@ -91,6 +93,17 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         <textarea value={messageEn} onChange={(event) => setMessageEn(event.target.value)} rows={3} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
       </section>
 
+      <section className="rounded-2xl border border-orange-500/20 bg-white/70 p-4 dark:bg-slate-950/35">
+        <div className="mb-3 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-orange-500" /><h3 className="text-sm font-extrabold">{isBn ? 'নিজস্ব Admin URL' : 'Custom Admin URL'}</h3></div>
+        <p className="mb-3 text-[11px] leading-5 text-slate-500">{isBn ? 'নিজের পছন্দমতো একটি URL নাম দিন। ফাঁকা রাখলে সার্ভারের private route ব্যবহার হবে। এটি অতিরিক্ত গোপনীয়তার স্তর—Admin login ও PIN নিরাপত্তা অপরিবর্তিত থাকবে।' : 'Choose a private URL name for the Admin entry. Leave blank to use the server fallback route. This is an extra discovery barrier; Admin login and PIN security remain required.'}</p>
+        <label className="block text-xs font-bold" htmlFor="aec-custom-admin-path">{isBn ? 'URL নাম (শুধু a-z, 0-9 ও hyphen)' : 'URL name (a-z, 0-9 and hyphens only)'}</label>
+        <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900">
+          <span className="shrink-0 text-xs text-slate-500">{typeof window !== 'undefined' ? window.location.origin : 'https://alomsenglishcenter.com'}/</span>
+          <input id="aec-custom-admin-path" value={customAdminPath} onChange={(event) => setCustomAdminPath(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 48))} minLength={6} maxLength={48} placeholder="my-private-admin-portal" className="min-w-0 flex-1 bg-transparent py-3 text-sm text-slate-900 outline-none dark:text-white" />
+        </div>
+        <p className="mt-2 text-[10px] text-slate-500">{isBn ? 'কমপক্ষে ৬ অক্ষর। পরিবর্তন Save করলে নতুন URL কার্যকর হবে; পুরোনো custom URL বন্ধ হবে।' : 'At least 6 characters. Saving activates the new URL and disables the previous custom URL.'}</p>
+      </section>
+
       <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
         <div className="mb-3 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-orange-500" /><h3 className="text-sm font-extrabold">{isBn ? 'Website Source Protection' : 'Website Source Protection'}</h3></div>
         <p className="mb-4 text-[11px] leading-5 text-slate-500">{isBn ? 'সাধারণ ভিজিটরের জন্য Right Click ও source-view shortcut নিরুৎসাহিত করবে। এটি নিরাপত্তার বিকল্প নয়—ব্রাউজারে পাঠানো HTML/CSS/JS অভিজ্ঞ ব্যবহারকারী দেখতে পারেন।' : 'Discourages casual visitors from using the context menu and source-view shortcuts. This is not a security boundary—experienced users can still inspect HTML, CSS and JavaScript sent to their browser.'}</p>
@@ -108,7 +121,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: customAdminPath.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
       </div>
