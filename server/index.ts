@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
-import { ENV, PLATFORM_VERSION } from './config/env.js';
+import { ENV, PLATFORM_VERSION, resolveCustomAdminEntryPath } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
 import { createAppControlMiddleware } from './middleware/appControls.js';
