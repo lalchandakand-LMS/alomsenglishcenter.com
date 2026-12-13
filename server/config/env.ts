@@ -70,6 +70,11 @@ export function loadOrCreateLocalSecret(
   }
 }
 
+export function resolvePrivateAdminEntryPath(value?: string): string | null {
+  const configured = value?.trim() || '';
+  return /^[a-f0-9]{64}$/i.test(configured) ? '/' + configured : null;
+}
+
 export const ENV = {
   projectRoot,
   nodeEnv,
@@ -87,9 +92,7 @@ export const ENV = {
   sessionSecret: loadOrCreateLocalSecret('SESSION_SECRET'),
   updateSigningSecret: loadOrCreateLocalSecret('UPDATE_SIGNING_SECRET'),
   // Configure a private, high-entropy path only in the server environment. Invalid values disable this entry.
-  privateAdminEntryPath: /^[a-f0-9]{64}$/i.test(process.env.ADMIN_ROUTE_SECRET?.trim() || '')
-    ? '/' + process.env.ADMIN_ROUTE_SECRET!.trim()
-    : null,
+  privateAdminEntryPath: resolvePrivateAdminEntryPath(process.env.ADMIN_ROUTE_SECRET),
   adminInitialEmail: process.env.ADMIN_EMAIL || 'admin@alomsenglishcenter.com',
   adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD || '',
   adminInitialPin: process.env.ADMIN_INITIAL_PIN || '',
