@@ -4,7 +4,7 @@ import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
 
 interface AdminAppControlTabProps {
   draft: SiteSettings;
-  onSaveSettings: (override?: SiteSettings) => Promise<void>;
+  onSaveSettings: (override?: SiteSettings) => Promise<boolean>;
   saving: boolean;
   lang: 'bn' | 'en';
 }
@@ -128,7 +128,12 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving || !customAdminPathValid} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: customAdminPath.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={saving || !customAdminPathValid} onClick={async () => {
+          const saved = await onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: customAdminPath.trim() } });
+          if (saved && customAdminPath.trim()) {
+            window.location.assign(`${window.location.origin}/${customAdminPath.trim()}`);
+          }
+        }} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
       </div>
