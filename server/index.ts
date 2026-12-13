@@ -18,6 +18,9 @@ import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
 
+// Keep the Admin entry path out of public frontend bundles and visitor HTML.
+const PRIVATE_ADMIN_ENTRY_PATH = '/aec-control-7d91b6e4c2a85f3b';
+
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
   serveFrontend?: boolean;
@@ -233,7 +236,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   app.get('/robots.txt', (_req, res) => {
     const rules = [
-      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /aec-control-7d91b6e4c2a85f3b',
+      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: ' + PRIVATE_ADMIN_ENTRY_PATH,
       'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
       'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
     ];
@@ -330,7 +333,9 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
-        if (req.path === '/aec-control-7d91b6e4c2a85f3b') {
+        const isPrivateAdminEntry = req.path === PRIVATE_ADMIN_ENTRY_PATH;
+        const isAuthenticatedAdmin = (req as AuthenticatedRequest).user?.role === 'admin';
+        if (isPrivateAdminEntry) {
           res.setHeader('X-Robots-Tag', 'noindex, nofollow');
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         }
@@ -340,7 +345,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         try {
           const runtimeSettings = await getSiteSettings(db);
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
-          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/aec-control-7d91b6e4c2a85f3b';
+          const adminEntry = isAuthenticatedAdmin || isPrivateAdminEntry;
           if (maintenance && !adminEntry) {
             const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
             const message = bangla
@@ -352,6 +357,13 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             return;
           }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          if (isPrivateAdminEntry || isAuthenticatedAdmin) {
+            const runtimeFlags = [
+              isPrivateAdminEntry ? 'window.__AEC_SECRET_ADMIN_ENTRY__=true;' : '',
+              isAuthenticatedAdmin ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(PRIVATE_ADMIN_ENTRY_PATH) + ';' : '',
+            ].filter(Boolean).join('');
+            html = html.replace('</head>', '<script>' + runtimeFlags + '</script></head>');
+          }
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
             '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
             '/programs/ssc': { key: 'landing-ssc', title: 'SSC English Preparation', description: 'Prepare for SSC English with structured lessons, practice, mock exams and expert guidance.' },
