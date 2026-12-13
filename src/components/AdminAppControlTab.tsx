@@ -49,6 +49,13 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
   }, [draft.appSettings, draft.securitySettings]);
 
   const isBn = lang === 'bn';
+  const normalizedAdminPath = customAdminPath.trim().toLowerCase();
+  const reservedAdminPaths = new Set(['admin', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager']);
+  const customAdminPathValid = !normalizedAdminPath || (
+    normalizedAdminPath.length >= 6 && normalizedAdminPath.length <= 48 &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedAdminPath) &&
+    !reservedAdminPaths.has(normalizedAdminPath)
+  );
   const update = (key: keyof typeof defaults, value: boolean) => setValues((current) => ({ ...current, [key]: value }));
 
   return (
@@ -101,7 +108,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
           <span className="shrink-0 text-xs text-slate-500">{typeof window !== 'undefined' ? window.location.origin : 'https://alomsenglishcenter.com'}/</span>
           <input id="aec-custom-admin-path" value={customAdminPath} onChange={(event) => setCustomAdminPath(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 48))} minLength={6} maxLength={48} placeholder="my-private-admin-portal" className="min-w-0 flex-1 bg-transparent py-3 text-sm text-slate-900 outline-none dark:text-white" />
         </div>
-        <p className="mt-2 text-[10px] text-slate-500">{isBn ? 'কমপক্ষে ৬ অক্ষর। পরিবর্তন Save করলে নতুন URL কার্যকর হবে; পুরোনো custom URL বন্ধ হবে।' : 'At least 6 characters. Saving activates the new URL and disables the previous custom URL.'}</p>
+        <p className={`mt-2 text-[10px] ${customAdminPathValid ? 'text-slate-500' : 'font-semibold text-rose-600 dark:text-rose-400'}`}>{customAdminPathValid ? (isBn ? 'কমপক্ষে ৬ অক্ষর। শুধু ছোট হাতের a-z, 0-9 ও একক hyphen ব্যবহার করুন। ফাঁকা রাখলে server fallback URL থাকবে।' : 'Use 6–48 lowercase letters, numbers and single hyphens. Leave blank to use the server fallback URL.') : (isBn ? 'URL নামটি সঠিক নয়। ৬–৪৮ অক্ষর দিন; শুরু/শেষে বা পরপর hyphen নয় এবং সংরক্ষিত নাম ব্যবহার করা যাবে না।' : 'Invalid URL name. Use 6–48 characters, no leading/trailing or repeated hyphens, and avoid reserved names.')}</p>
       </section>
 
       <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
@@ -121,7 +128,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: customAdminPath.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={saving || !customAdminPathValid} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: customAdminPath.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
       </div>
