@@ -340,7 +340,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         try {
           const runtimeSettings = await getSiteSettings(db);
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
-          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '${secretPath}';
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/aec-control-7d91b6e4c2a85f3b';
           if (maintenance && !adminEntry) {
             const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
             const message = bangla
