@@ -66,7 +66,11 @@ export default function App() {
   const initialRoute = useMemo(
     () =>
       typeof window !== 'undefined'
-        ? parseInitialAppRoute(window.location.search, window.location.pathname)
+        ? parseInitialAppRoute(
+            window.location.search,
+            window.location.pathname,
+            (window as Window & { __AEC_SECRET_ADMIN_ENTRY__?: boolean }).__AEC_SECRET_ADMIN_ENTRY__ === true
+          )
         : { view: 'home' as AppView, courseId: null, isSecretAdmin: false },
     []
   );
@@ -348,9 +352,12 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
       if (view === 'admin') {
-        nextUrl.search = '';
-        nextUrl.pathname = '/aec-control-7d91b6e4c2a85f3b';
-        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+        const privateAdminPath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
+        if (privateAdminPath) {
+          nextUrl.search = '';
+          nextUrl.pathname = privateAdminPath;
+          window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+        }
       } else if (view === 'landing-teachers') {
         nextUrl.search = '';
         nextUrl.pathname = '/teachers';
