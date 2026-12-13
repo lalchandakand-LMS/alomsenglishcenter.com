@@ -1613,23 +1613,23 @@ function AdminOperationsPanels({
               return (
                 <div className="relative">
                   <div className="mb-3 flex flex-wrap gap-4 text-[10px] font-semibold">
-                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-600" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
-                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />{lang === 'bn' ? 'যাচাইকৃত আয় (আপেক্ষিক)' : 'Verified Revenue (relative)'}</span>
-                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-cyan-400" />{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-orange-500" />{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}</span>
+                    <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-fuchsia-500" />{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}</span>
                   </div>
                   <svg viewBox="0 0 600 205" role="img" aria-label="Monthly new students, enrollments and verified payment revenue trend" className="h-44 w-full overflow-visible">
                     {[48, 88, 128, 168].map((y) => <line key={y} x1="30" y1={y} x2="570" y2={y} stroke="currentColor" opacity=".10" strokeDasharray="4 5" />)}
-                    <polyline points={enrollmentPoints} fill="none" stroke="#176BFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                    <polyline points={revenuePoints} fill="none" stroke="#10B981" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
-                    <polyline points={studentPoints} fill="none" stroke="#F97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5" />
+                    <polyline points={studentPoints} fill="none" stroke="#22D3EE" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={enrollmentPoints} fill="none" stroke="#F97316" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points={revenuePoints} fill="none" stroke="#D946EF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5" />
                     {monthBuckets.map((item, index) => {
                       const x = 34 + index * 106;
                       const enrollmentY = 166 - (item.count / maxCount) * 118;
                       const revenueY = 166 - (item.revenueBdt / maxRevenue) * 118;
                       return <g key={item.key}>
-                        <circle cx={x} cy={enrollmentY} r="5.5" fill="#fff" stroke="#176BFF" strokeWidth="3" />
-                        <circle cx={x} cy={revenueY} r="4.5" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
-                        <circle cx={x} cy={166 - (item.studentCount / maxCount) * 118} r="3.5" fill="#fff" stroke="#F97316" strokeWidth="2.5" />
+                        <circle cx={x} cy={166 - (item.studentCount / maxCount) * 118} r="5.5" fill="#fff" stroke="#22D3EE" strokeWidth="3" />
+                        <circle cx={x} cy={enrollmentY} r="4.5" fill="#fff" stroke="#F97316" strokeWidth="2.5" />
+                        <circle cx={x} cy={revenueY} r="3.5" fill="#fff" stroke="#D946EF" strokeWidth="2.5" />
                         <text x={x} y="195" textAnchor="middle" fill="currentColor" opacity=".65" fontSize="12">{item.label}</text>
                       </g>;
                     })}
@@ -1688,7 +1688,6 @@ function AdminOperationsPanels({
             { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', detail: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'Register new student', icon: <Users className="h-5 w-5" />, tone: 'green' },
             { id: 'live-classes' as AdminTab, label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Start Live Class', detail: lang === 'bn' ? 'ক্লাস শুরু করুন' : 'Go live now', icon: <Activity className="h-5 w-5" />, tone: 'purple' },
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
-            { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
             <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
