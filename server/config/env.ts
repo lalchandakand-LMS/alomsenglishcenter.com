@@ -77,7 +77,7 @@ export function resolvePrivateAdminEntryPath(value?: string): string | null {
 
 /** Validate an Admin-selected URL slug. This is an extra discovery barrier, never authentication. */
 export function resolveCustomAdminEntryPath(value?: string): string | null {
-  const slug = (value || '').trim().replace(/^\\/+/, '').toLowerCase();
+  const slug = (value || '').trim().replace(/^\/+/, '').toLowerCase();
   if (slug.length < 6 || slug.length > 48 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
   const reserved = new Set(['admin', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager']);
   if (reserved.has(slug)) return null;
