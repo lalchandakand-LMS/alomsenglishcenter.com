@@ -820,6 +820,9 @@ export interface MobileAppControlSettings {
   maintenanceMode?: boolean;
   maintenanceMessageBn?: string;
   maintenanceMessageEn?: string;
+  websiteMaintenanceMode?: boolean;
+  websiteMaintenanceMessageBn?: string;
+  websiteMaintenanceMessageEn?: string;
   studentRegistrationEnabled?: boolean;
   courseCatalogEnabled?: boolean;
   liveClassesEnabled?: boolean;
