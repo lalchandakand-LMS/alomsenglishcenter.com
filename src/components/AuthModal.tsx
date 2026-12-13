@@ -138,7 +138,7 @@ export function AuthModal({
           <X className="h-5 w-5" />
         </button>
 
-        <aside className="relative flex min-h-[220px] flex-col justify-between overflow-hidden bg-[#071b31] px-6 py-7 text-white sm:min-h-[250px] sm:px-10 sm:py-9 lg:min-h-0 lg:px-10 lg:py-12">
+        <aside className="relative flex min-h-[104px] flex-col justify-center overflow-hidden bg-[#071b31] px-6 py-5 text-white sm:min-h-[116px] sm:px-10 sm:py-6 lg:min-h-0 lg:justify-between lg:px-10 lg:py-12">
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-orange-400/12 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/12 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
@@ -153,7 +153,7 @@ export function AuthModal({
               </div>
             </div>
 
-            <div className="mt-7 max-w-md sm:mt-10 lg:mt-24">
+            <div className="mt-7 hidden max-w-md sm:mt-10 lg:mt-24 lg:block">
               <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-4 py-2 text-xs font-bold text-orange-100">
                 <Sparkles className="h-4 w-4" />
                 {bn ? 'আপনার শেখার নতুন যাত্রা' : 'YOUR LEARNING JOURNEY STARTS HERE'}
@@ -169,7 +169,7 @@ export function AuthModal({
             </div>
           </div>
 
-          <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 lg:mt-0">
+          <div className="relative z-10 mt-6 hidden grid-cols-2 gap-3 lg:mt-0 lg:grid">
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
               <BookOpen className="mb-3 h-5 w-5 text-orange-300" />
               <p className="text-sm font-bold">{bn ? 'গোছানো কোর্স' : 'Structured courses'}</p>
@@ -185,14 +185,6 @@ export function AuthModal({
 
         <main className="flex items-center justify-center px-5 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16">
           <div className="w-full max-w-md">
-            <div className="hidden">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-[#17233e] shadow-lg shadow-orange-500/20">
-                <GraduationCap className="h-8 w-8" />
-              </div>
-              <p className="mt-3 text-center text-lg font-black tracking-tight text-slate-900">ALOM’S ENGLISH CENTER</p>
-              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-orange-700">Learn • Practice • Achieve</p>
-            </div>
-
             <div className="mb-7">
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড রিকভারি' : 'PASSWORD RECOVERY') : verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
