@@ -18,8 +18,7 @@ import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
 
-// Keep the Admin entry path out of public frontend bundles and visitor HTML.
-const PRIVATE_ADMIN_ENTRY_PATH = '/aec-control-7d91b6e4c2a85f3b';
+// The private Admin entry is configured only on the server; never hard-code it in public source.
 
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
@@ -236,7 +235,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   app.get('/robots.txt', (_req, res) => {
     const rules = [
-      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: ' + PRIVATE_ADMIN_ENTRY_PATH,
+      'User-agent: *', 'Allow: /', 'Disallow: /admin',
       'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
       'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
     ];
@@ -333,7 +332,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
-        const isPrivateAdminEntry = req.path === PRIVATE_ADMIN_ENTRY_PATH;
+        const isPrivateAdminEntry = Boolean(ENV.privateAdminEntryPath && req.path === ENV.privateAdminEntryPath);
         const isAuthenticatedAdmin = (req as AuthenticatedRequest).user?.role === 'admin';
         if (isPrivateAdminEntry) {
           res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -360,7 +359,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           if (isPrivateAdminEntry || isAuthenticatedAdmin) {
             const runtimeFlags = [
               isPrivateAdminEntry ? 'window.__AEC_SECRET_ADMIN_ENTRY__=true;' : '',
-              isAuthenticatedAdmin ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(PRIVATE_ADMIN_ENTRY_PATH) + ';' : '',
+              isAuthenticatedAdmin && ENV.privateAdminEntryPath ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(ENV.privateAdminEntryPath) + ';' : '',
             ].filter(Boolean).join('');
             html = html.replace('</head>', '<script>' + runtimeFlags + '</script></head>');
           }
