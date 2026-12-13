@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 import { injectSeoMetadata } from '../server/index.js';
-import { resolvePrivateAdminEntryPath } from '../server/config/env.js';
+import { resolveCustomAdminEntryPath, resolvePrivateAdminEntryPath } from '../server/config/env.js';
 
 test('private Admin route accepts only a 64-character hexadecimal secret', () => {
   const secret = 'a'.repeat(64);
@@ -12,6 +12,18 @@ test('private Admin route accepts only a 64-character hexadecimal secret', () =>
   assert.equal(resolvePrivateAdminEntryPath('short'), null);
   assert.equal(resolvePrivateAdminEntryPath('/' + secret), null);
   assert.equal(resolvePrivateAdminEntryPath('../' + secret), null);
+});
+
+test('custom Admin URL names accept safe slugs and reject reserved or malformed paths', () => {
+  assert.equal(resolveCustomAdminEntryPath('my-private-admin'), '/my-private-admin');
+  assert.equal(resolveCustomAdminEntryPath('/my-private-admin'), '/my-private-admin');
+  assert.equal(resolveCustomAdminEntryPath('ADMIN-PORTAL-2026'), '/admin-portal-2026');
+  assert.equal(resolveCustomAdminEntryPath('admin'), null);
+  assert.equal(resolveCustomAdminEntryPath('api'), null);
+  assert.equal(resolveCustomAdminEntryPath('short'), null);
+  assert.equal(resolveCustomAdminEntryPath('my--admin'), null);
+  assert.equal(resolveCustomAdminEntryPath('../admin'), null);
+  assert.equal(resolveCustomAdminEntryPath(''), null);
 });
 
 test('Admin entry requires a server-injected private-route flag', () => {
