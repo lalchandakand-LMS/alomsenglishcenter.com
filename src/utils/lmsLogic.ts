@@ -731,10 +731,11 @@ export function summarizeCourseContentBreakdown(
 
 export function parseInitialAppRoute(
   search: string,
-  pathname = '/'
+  pathname = '/',
+  isPrivateAdminEntry = false
 ): { view: AppView; courseId: string | null; isSecretAdmin: boolean } {
   const params = new URLSearchParams(search);
-  if (pathname === '/aec-control-7d91b6e4c2a85f3b') {
+  if (isPrivateAdminEntry) {
     return { view: 'admin', courseId: null, isSecretAdmin: true };
   }
   const courseParam = params.get('course')?.trim();
