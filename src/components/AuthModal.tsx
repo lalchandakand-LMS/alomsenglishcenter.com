@@ -187,7 +187,7 @@ export function AuthModal({
         <main className="flex items-center justify-center px-5 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16">
           <div className="w-full max-w-md">
             <div className="mb-7">
-              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-orange-700">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড রিকভারি' : 'PASSWORD RECOVERY') : verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
               </p>
               <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-slate-900">
@@ -276,9 +276,9 @@ export function AuthModal({
 
               {verificationPending && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-800"><Mail className="h-4 w-4" />{email}</div>
-                    <p className="mt-1 text-xs leading-5 text-emerald-700">{bn ? 'কোডটি ১০ মিনিটের মধ্যে ব্যবহার করুন।' : 'The code is valid for 10 minutes.'}</p>
+                  <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4">
+                    <div className="flex items-center gap-2 text-sm font-bold text-orange-800"><Mail className="h-4 w-4" />{email}</div>
+                    <p className="mt-1 text-xs leading-5 text-orange-700">{bn ? 'কোডটি ১০ মিনিটের মধ্যে ব্যবহার করুন।' : 'The code is valid for 10 minutes.'}</p>
                   </div>
                   <label className={labelClass}>{bn ? '৬ সংখ্যার OTP কোড' : '6-digit verification code'}</label>
                   <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center font-mono text-3xl font-black tracking-[0.55em] text-slate-900 outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10" />
@@ -286,7 +286,7 @@ export function AuthModal({
                 </div>
               )}
 
-              {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
+              {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
               <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 px-5 text-sm font-extrabold text-white shadow-lg shadow-orange-600/20 transition duration-200 hover:-translate-y-0.5 hover:from-orange-600 hover:to-amber-600 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/25 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
@@ -304,8 +304,8 @@ export function AuthModal({
 
             {!verificationPending && !recoveryStep && mode === 'login' && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-orange-700 transition hover:text-orange-900">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
             {recoveryStep && <button type="button" onClick={() => { setRecoveryStep(null); setError(null); setNotice(null); }} className="mt-3 w-full text-center text-sm font-bold text-slate-500">{bn ? 'লগইনে ফিরে যান' : 'Back to sign in'}</button>}
-            <div className="mt-7 flex items-center justify-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/80 px-4 py-3 text-xs leading-5 text-emerald-800">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <div className="mt-7 flex items-center justify-center gap-2 rounded-xl border border-orange-100 bg-orange-50/80 px-4 py-3 text-xs leading-5 text-orange-800">
+              <ShieldCheck className="h-4 w-4 text-orange-600" />
               {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
             </div>
             <p className="mt-8 text-center text-xs text-slate-400">© {new Date().getFullYear()} Alom’s English Center. All rights reserved.</p>
