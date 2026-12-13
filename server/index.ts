@@ -332,17 +332,22 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
-        const isPrivateAdminEntry = Boolean(ENV.privateAdminEntryPath && req.path === ENV.privateAdminEntryPath);
         const isAuthenticatedAdmin = (req as AuthenticatedRequest).user?.role === 'admin';
-        if (isPrivateAdminEntry) {
-          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        }
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
         try {
           const runtimeSettings = await getSiteSettings(db);
+          const customAdminEntryPath = resolveCustomAdminEntryPath(runtimeSettings.securitySettings?.customAdminPath);
+          const activeAdminEntryPath = customAdminEntryPath || ENV.privateAdminEntryPath;
+          const isPrivateAdminEntry = Boolean(
+            (customAdminEntryPath && req.path === customAdminEntryPath)
+            || (ENV.privateAdminEntryPath && req.path === ENV.privateAdminEntryPath)
+          );
+          if (isPrivateAdminEntry) {
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
           const adminEntry = isAuthenticatedAdmin || isPrivateAdminEntry;
           if (maintenance && !adminEntry) {
@@ -359,7 +364,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           if (isPrivateAdminEntry || isAuthenticatedAdmin) {
             const runtimeFlags = [
               isPrivateAdminEntry ? 'window.__AEC_SECRET_ADMIN_ENTRY__=true;' : '',
-              isAuthenticatedAdmin && ENV.privateAdminEntryPath ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(ENV.privateAdminEntryPath) + ';' : '',
+              isAuthenticatedAdmin && activeAdminEntryPath ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(activeAdminEntryPath) + ';' : '',
             ].filter(Boolean).join('');
             html = html.replace('</head>', '<script>' + runtimeFlags + '</script></head>');
           }
