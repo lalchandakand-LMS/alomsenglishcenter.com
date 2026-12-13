@@ -57,7 +57,10 @@ Branch assignment is not editable through self-service profile updates. Admin ma
 - Complete CSRF/Origin protection, session/device revocation, and production acceptance testing remain follow-up work.
 - Before production rollout, test real Resend delivery and the full registration → verification → login journey against the actual cPanel MySQL database.
 
-## 7. Secret Admin Access
+## 7. Private Admin Entry
 
-- Direct path: /admin-secret or /?admin=secret.
-- Keyboard shortcut: Ctrl + Shift + A (Windows/Linux) or Cmd + Shift + A (macOS).
+- The private Admin entry path is derived server-side from `ADMIN_ROUTE_SECRET`, which must be a unique 64-character hexadecimal value in the cPanel Node.js app environment.
+- The server prepends `/` to that value. The value is never committed to source control or injected into public visitor HTML/assets.
+- Do not publish the resulting path in menus, footers, maintenance pages, `robots.txt`, sitemap, or public documentation. Share it only with the authorized site owner/Admin through a private channel.
+- If the variable is missing or invalid, the private Admin entry is disabled. Admin APIs still independently require an authenticated Admin role and protected management operations require the Admin PIN grant.
+- The private URL is an additional discovery barrier, not a substitute for authentication or authorization.
