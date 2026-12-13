@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { ENV } from '../config/env.js';
+import { ENV, resolveCustomAdminEntryPath } from '../config/env.js';
 import { Router, type NextFunction, type Response } from 'express';
 import { getDb } from '../db/adapter.js';
 import {
@@ -394,6 +394,11 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
 adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const incoming = req.body as Partial<SiteSettings>;
+    const requestedAdminPath = incoming.securitySettings?.customAdminPath;
+    if (requestedAdminPath !== undefined && String(requestedAdminPath).trim() !== '' && !resolveCustomAdminEntryPath(String(requestedAdminPath))) {
+      res.status(400).json({ error: 'Admin URL name must be 6–48 characters using lowercase letters, numbers and single hyphens; reserved paths are not allowed.' });
+      return;
+    }
     const db = getDb();
     const current = await getSiteSettings(db);
     const merged: SiteSettings = {
@@ -441,6 +446,9 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
       securitySettings: {
         ...current.securitySettings!,
         ...(incoming.securitySettings || {}),
+        customAdminPath: requestedAdminPath === undefined
+          ? current.securitySettings?.customAdminPath || ''
+          : (String(requestedAdminPath).trim() ? resolveCustomAdminEntryPath(String(requestedAdminPath))!.slice(1) : ''),
       },
       appSettings: {
         ...(current.appSettings || {}),
