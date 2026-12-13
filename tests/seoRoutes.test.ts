@@ -3,6 +3,16 @@ import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 import { injectSeoMetadata } from '../server/index.js';
 
+test('only the private Admin entry path opens the Admin sign-in route', () => {
+  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b').view, 'admin');
+  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b').isSecretAdmin, true);
+  assert.equal(parseInitialAppRoute('', '/aec-control-7d91b6e4c2a85f3b/extra').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/admin-secret').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/portal-control-x').view, 'home');
+  assert.equal(parseInitialAppRoute('?admin=secret', '/').view, 'home');
+  assert.equal(parseInitialAppRoute('?view=admin', '/').view, 'home');
+});
+
 test('SEO category paths resolve to the category landing view', () => {
   assert.equal(parseInitialAppRoute('', '/courses').view, 'landing-category');
   assert.equal(parseInitialAppRoute('', '/courses/ielts').view, 'landing-category');
