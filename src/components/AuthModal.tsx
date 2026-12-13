@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Eye, EyeOff, GraduationCap, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
 import type { CampusItem, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
@@ -25,6 +25,7 @@ export function AuthModal({
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [branchId, setBranchId] = useState(campuses[0]?.id || 'camp-uttara');
@@ -117,7 +118,7 @@ export function AuthModal({
     }
   };
 
-  const inputClass = 'w-full h-12 rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-100';
+  const inputClass = 'w-full h-12 rounded-xl border border-slate-200/90 bg-white pl-11 pr-11 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm outline-none transition duration-200 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 focus:shadow-[0_0_0_1px_rgba(249,115,22,.08)] disabled:bg-slate-100';
   const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
 
   return (
@@ -125,40 +126,40 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#071426] p-0 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#050D1D]/90 p-0 backdrop-blur-md sm:p-4"
     >
-      <div className="relative my-auto grid min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-2xl sm:min-h-[min(760px,calc(100vh-2rem))] sm:rounded-[2rem] lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="relative my-auto grid min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-[0_32px_100px_rgba(0,0,0,.48)] sm:min-h-[min(760px,calc(100vh-2rem))] sm:rounded-3xl lg:grid-cols-[0.95fr_1.05fr]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
           onClick={onClose}
-          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-slate-100"
+          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <aside className="relative hidden overflow-hidden bg-[#071b31] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
-          <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
+        <aside className="relative flex min-h-[220px] flex-col justify-between overflow-hidden bg-[#071b31] px-6 py-7 text-white sm:min-h-[250px] sm:px-10 sm:py-9 lg:min-h-0 lg:px-10 lg:py-12">
+          <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-orange-400/12 blur-3xl" />
+          <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/12 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div className="relative z-10">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400 text-[#062238] shadow-lg shadow-emerald-950/40">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-300 to-amber-500 text-[#18233E] shadow-lg shadow-orange-950/40">
                 <GraduationCap className="h-7 w-7" />
               </div>
               <div>
                 <p className="text-lg font-black tracking-tight">ALOM’S</p>
-                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-300">English Center</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-orange-300">English Center</p>
               </div>
             </div>
 
-            <div className="mt-24 max-w-md">
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-xs font-bold text-emerald-200">
+            <div className="mt-7 max-w-md sm:mt-10 lg:mt-24">
+              <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-4 py-2 text-xs font-bold text-orange-100">
                 <Sparkles className="h-4 w-4" />
                 {bn ? 'আপনার শেখার নতুন যাত্রা' : 'YOUR LEARNING JOURNEY STARTS HERE'}
               </span>
               <h1 className="mt-7 text-4xl font-black leading-[1.18] tracking-tight xl:text-5xl">
-                {bn ? <>ইংরেজি শেখা<br /><span className="text-emerald-300">হোক আনন্দে!</span></> : <>Learn English.<br /><span className="text-emerald-300">Unlock your world.</span></>}
+                {bn ? <>ইংরেজি শেখা<br /><span className="text-orange-300">হোক আনন্দে!</span></> : <>Learn English.<br /><span className="text-orange-300">Unlock your world.</span></>}
               </h1>
               <p className="mt-6 max-w-sm text-base leading-8 text-slate-300">
                 {bn
@@ -168,7 +169,7 @@ export function AuthModal({
             </div>
           </div>
 
-          <div className="relative z-10 grid grid-cols-2 gap-3">
+          <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 lg:mt-0">
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
               <BookOpen className="mb-3 h-5 w-5 text-emerald-300" />
               <p className="text-sm font-bold">{bn ? 'গোছানো কোর্স' : 'Structured courses'}</p>
@@ -182,14 +183,14 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="flex items-center justify-center px-5 py-16 sm:px-10 lg:px-14">
+        <main className="flex items-center justify-center px-5 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16">
           <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#08243b] text-emerald-300 shadow-lg">
+            <div className="mb-7 lg:hidden">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-[#17233e] shadow-lg shadow-orange-500/20">
                 <GraduationCap className="h-8 w-8" />
               </div>
               <p className="mt-3 text-center text-lg font-black tracking-tight text-slate-900">ALOM’S ENGLISH CENTER</p>
-              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Learn • Practice • Achieve</p>
+              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-orange-700">Learn • Practice • Achieve</p>
             </div>
 
             <div className="mb-7">
@@ -213,11 +214,11 @@ export function AuthModal({
             </div>
 
             {!verificationPending && (
-              <div className="mb-7 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5">
-                <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+              <div className="mb-7 grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-lg border border-transparent py-2.5 text-sm font-bold transition-all duration-200 ${mode === 'login' ? 'border-orange-200 bg-white text-orange-800 shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'}`}>
                   {bn ? 'লগইন' : 'Sign in'}
                 </button>
-                <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-lg border border-transparent py-2.5 text-sm font-bold transition-all duration-200 ${mode === 'register' ? 'border-orange-200 bg-white text-orange-800 shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-800'}`}>
                   {bn ? 'রেজিস্ট্রেশন' : 'Create account'}
                 </button>
               </div>
@@ -256,7 +257,7 @@ export function AuthModal({
                   </div>
                   <div>
                     <label className={labelClass}>{bn ? 'ব্রাঞ্চ' : 'Preferred branch'}</label>
-                    <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10">
+                    <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10">
                       <option value="online">{bn ? 'শুধু অনলাইন' : 'Online only'}</option>
                       {campuses.map((campus) => <option key={campus.id} value={campus.id}>{bn ? campus.nameBn : campus.nameEn}</option>)}
                     </select>
@@ -268,11 +269,12 @@ export function AuthModal({
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <label className={labelClass + ' mb-0'}>{bn ? 'পাসওয়ার্ড' : 'Password'}</label>
-                    <span className="text-[11px] font-medium text-slate-400">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>
+                    <span className="text-xs font-medium text-slate-500">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>
                   </div>
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type="password" required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} />
+                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} />
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? (bn ? 'পাসওয়ার্ড লুকান' : 'Hide password') : (bn ? 'পাসওয়ার্ড দেখান' : 'Show password')} aria-pressed={showPassword} className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-orange-50 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                   </div>
                 </div>
               )}
@@ -294,7 +296,7 @@ export function AuthModal({
               {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
-              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#079653] px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-[#067d46] hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 via-orange-500 to-amber-500 px-5 text-sm font-extrabold text-white shadow-lg shadow-orange-600/20 transition duration-200 hover:-translate-y-0.5 hover:from-orange-600 hover:to-amber-600 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/25 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
                 {recoveryStep || verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
                 {busy
                   ? (bn ? 'অপেক্ষা করুন...' : 'Please wait...')
@@ -307,13 +309,13 @@ export function AuthModal({
               </button>
             </form>
 
-            {!verificationPending && !recoveryStep && mode === 'login' && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
+            {!verificationPending && !recoveryStep && mode === 'login' && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-orange-700 transition hover:text-orange-900">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
             {recoveryStep && <button type="button" onClick={() => { setRecoveryStep(null); setError(null); setNotice(null); }} className="mt-3 w-full text-center text-sm font-bold text-slate-500">{bn ? 'লগইনে ফিরে যান' : 'Back to sign in'}</button>}
-            <div className="mt-7 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <div className="mt-7 flex items-center justify-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/80 px-4 py-3 text-xs leading-5 text-emerald-800">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
             </div>
-            <p className="mt-8 text-center text-xs text-slate-400">© {new Date().getFullYear()} Alom’s English Center · AEC</p>
+            <p className="mt-8 text-center text-xs text-slate-400">© {new Date().getFullYear()} Alom’s English Center. All rights reserved.</p>
           </div>
         </main>
       </div>
