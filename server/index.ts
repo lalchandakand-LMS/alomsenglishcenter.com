@@ -233,7 +233,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   app.get('/robots.txt', (_req, res) => {
     const rules = [
-      'User-agent: *', 'Allow: /', 'Disallow: /admin',
+      'User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /aec-control-7d91b6e4c2a85f3b',
       'Disallow: /guardian', 'Disallow: /branch-manager', 'Disallow: /my-learning',
       'Disallow: /classroom', 'Disallow: /verify-cert', 'Disallow: /api/', 'Sitemap: ' + publicSiteUrl + '/sitemap.xml',
     ];
@@ -330,13 +330,17 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
       app.use(express.static(distDir, { index: false }));
       app.get('*', async (req, res) => {
+        if (req.path === '/aec-control-7d91b6e4c2a85f3b') {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
         try {
           const runtimeSettings = await getSiteSettings(db);
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
-          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/admin-secret';
+          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '${secretPath}';
           if (maintenance && !adminEntry) {
             const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
             const message = bangla
@@ -344,7 +348,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               : (runtimeSettings.appSettings?.maintenanceMessageEn || 'The website is temporarily under maintenance. Please try again shortly.');
             const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             res.status(503).setHeader('Retry-After', '300');
-            res.type('html').send('<!doctype html><html lang="' + (bangla ? 'bn' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Maintenance | Alom\'s English Center</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#3b2113,#080d19 65%);color:#fff;font:16px system-ui,sans-serif}.card{max-width:560px;margin:24px;padding:40px;border:1px solid #f9731644;border-radius:24px;background:#ffffff0d;text-align:center;box-shadow:0 20px 80px #0008}h1{color:#fb923c}p{line-height:1.8;color:#e2e8f0}.btn{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ea580c;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><h1>' + (bangla ? 'সাময়িক রক্ষণাবেক্ষণ' : 'We will be back soon') + '</h1><p>' + safeMessage + '</p><a class="btn" href="/admin-secret">' + (bangla ? 'অ্যাডমিন লগইন' : 'Admin Sign In') + '</a></main></body></html>');
+            res.type('html').send('<!doctype html><html lang="' + (bangla ? 'bn' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Maintenance | Alom\'s English Center</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#3b2113,#080d19 65%);color:#fff;font:16px system-ui,sans-serif}.card{max-width:560px;margin:24px;padding:40px;border:1px solid #f9731644;border-radius:24px;background:#ffffff0d;text-align:center;box-shadow:0 20px 80px #0008}h1{color:#fb923c}p{line-height:1.8;color:#e2e8f0}.btn{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ea580c;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><h1>' + (bangla ? 'সাময়িক রক্ষণাবেক্ষণ' : 'We will be back soon') + '</h1><p>' + safeMessage + '</p></main></body></html>');
             return;
           }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
