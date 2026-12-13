@@ -64,3 +64,8 @@ Branch assignment is not editable through self-service profile updates. Admin ma
 - Do not publish the resulting path in menus, footers, maintenance pages, `robots.txt`, sitemap, or public documentation. Share it only with the authorized site owner/Admin through a private channel.
 - If the variable is missing or invalid, the private Admin entry is disabled. Admin APIs still independently require an authenticated Admin role and protected management operations require the Admin PIN grant.
 - The private URL is an additional discovery barrier, not a substitute for authentication or authorization.
+
+
+## Admin-selected private URL
+
+The Admin panel's **Security & Maintenance → Custom Admin URL** setting lets the authorized Admin choose a 6–48 character URL slug using lowercase letters, numbers, and single hyphens. The selected slug is stored in the existing Admin-only site settings and is excluded from public bootstrap responses. The server resolves the route on each request; after saving, use the new URL. The existing `ADMIN_ROUTE_SECRET` remains the fallback if the custom field is blank. This URL is only a discovery barrier: Admin authentication, role authorization, PIN verification, rate limits, and session protections remain mandatory.
