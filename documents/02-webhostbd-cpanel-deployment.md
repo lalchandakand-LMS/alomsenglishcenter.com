@@ -18,10 +18,10 @@ This guide deploys Alom's English Center LMS as a self-hosted Node.js applicatio
 3. In File Manager, create an application folder such as `/home/CPANEL_USER/aloms-lms` (outside `public_html`), then extract the inner deployment ZIP directly into that folder.
 4. Confirm that `app.js`, `install.sh`, `package.json`, `server/`, and `src/` are directly inside the application folder. There must not be an extra `aloms-english-center-lms/` subfolder between the Application Root and these files.
 5. Keep `.env`, `storage/`, source files, and `node_modules/` outside `public_html`.
-6. Copy `.env.example` to `.env` and edit it. Set `DB_CLIENT=mysql`, the exact database credentials, the production URL, and two different randomly generated 64-character hexadecimal secrets.
+6. Copy `.env.example` to `.env` and edit it. Set `DB_CLIENT=mysql`, the exact database credentials, the production URL, two different randomly generated 64-character hexadecimal signing secrets, and a third independent 64-character hexadecimal value for `ADMIN_ROUTE_SECRET`.
 7. Do not put database passwords or signing secrets in GitHub or in a public web directory.
 
-Example secret generation (run twice; use a different result each time):
+Example secret generation (run three times; use a different result each time):
 
     node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
@@ -33,6 +33,8 @@ In cPanel Terminal or SSH, change to the application folder and run:
     ./install.sh
 
 If the script creates .env and stops, edit .env as described above and run it again. The script uses the lockfile (npm ci) and builds the frontend and Express server. It does not create demo accounts or default admin credentials. Database migrations run on application startup.
+
+`ADMIN_ROUTE_SECRET` is used only by the server to create the private Admin entry path. Keep the value only in the server-side `.env` / cPanel environment variables. Do not put the resulting URL in GitHub, `robots.txt`, menus, or public pages. If it is missing or invalid, the private Admin entry is disabled.
 
 ## 4. Configure Setup Node.js App
 
