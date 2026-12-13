@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 import { injectSeoMetadata } from '../server/index.js';
+import { resolvePrivateAdminEntryPath } from '../server/config/env.js';
+
+test('private Admin route accepts only a 64-character hexadecimal secret', () => {
+  const secret = 'a'.repeat(64);
+  assert.equal(resolvePrivateAdminEntryPath(secret), '/' + secret);
+  assert.equal(resolvePrivateAdminEntryPath(' ' + secret + ' '), '/' + secret);
+  assert.equal(resolvePrivateAdminEntryPath(undefined), null);
+  assert.equal(resolvePrivateAdminEntryPath('short'), null);
+  assert.equal(resolvePrivateAdminEntryPath('/' + secret), null);
+  assert.equal(resolvePrivateAdminEntryPath('../' + secret), null);
+});
 
 test('Admin entry requires a server-injected private-route flag', () => {
   assert.equal(parseInitialAppRoute('', '/', true).view, 'admin');
