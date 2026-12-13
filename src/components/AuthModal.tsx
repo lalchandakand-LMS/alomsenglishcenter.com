@@ -42,6 +42,7 @@ export function AuthModal({
     setMode(initialMode);
     setError(null);
     setNotice(null);
+    setShowPassword(false);
     setVerificationPending(false);
     setVerificationCode('');
     setRecoveryStep(null); setRecoveryCode(''); setNewPassword('');
@@ -280,8 +281,8 @@ export function AuthModal({
                     <p className="mt-1 text-xs leading-5 text-emerald-700">{bn ? 'কোডটি ১০ মিনিটের মধ্যে ব্যবহার করুন।' : 'The code is valid for 10 minutes.'}</p>
                   </div>
                   <label className={labelClass}>{bn ? '৬ সংখ্যার OTP কোড' : '6-digit verification code'}</label>
-                  <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center font-mono text-3xl font-black tracking-[0.55em] text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10" />
-                  <button type="button" disabled={busy} onClick={() => void handleResendCode()} className="text-sm font-bold text-emerald-700 hover:text-emerald-900 disabled:opacity-50">{bn ? 'নতুন কোড পাঠান' : 'Resend verification code'}</button>
+                  <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" className="h-16 w-full rounded-2xl border border-slate-200 bg-white text-center font-mono text-3xl font-black tracking-[0.55em] text-slate-900 outline-none transition focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10" />
+                  <button type="button" disabled={busy} onClick={() => void handleResendCode()} className="text-sm font-bold text-orange-700 transition hover:text-orange-900 disabled:opacity-50">{bn ? 'নতুন কোড পাঠান' : 'Resend verification code'}</button>
                 </div>
               )}
 
