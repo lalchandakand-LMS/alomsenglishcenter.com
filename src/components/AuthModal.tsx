@@ -171,12 +171,12 @@ export function AuthModal({
 
           <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 lg:mt-0">
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
-              <BookOpen className="mb-3 h-5 w-5 text-emerald-300" />
+              <BookOpen className="mb-3 h-5 w-5 text-orange-300" />
               <p className="text-sm font-bold">{bn ? 'গোছানো কোর্স' : 'Structured courses'}</p>
               <p className="mt-1 text-xs text-slate-400">{bn ? 'নিজের গতিতে শিখুন' : 'Learn at your own pace'}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
-              <ShieldCheck className="mb-3 h-5 w-5 text-emerald-300" />
+              <ShieldCheck className="mb-3 h-5 w-5 text-orange-300" />
               <p className="text-sm font-bold">{bn ? 'নিরাপদ অ্যাকাউন্ট' : 'Secure account'}</p>
               <p className="mt-1 text-xs text-slate-400">{bn ? 'ইমেইল যাচাইসহ' : 'Email verification'}</p>
             </div>
@@ -185,7 +185,7 @@ export function AuthModal({
 
         <main className="flex items-center justify-center px-5 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16">
           <div className="w-full max-w-md">
-            <div className="mb-7 lg:hidden">
+            <div className="hidden">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-[#17233e] shadow-lg shadow-orange-500/20">
                 <GraduationCap className="h-8 w-8" />
               </div>
