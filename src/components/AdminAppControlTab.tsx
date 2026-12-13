@@ -87,7 +87,6 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       <section className="rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-4 dark:bg-cyan-950/20">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-sm font-extrabold">Website Maintenance Message</h3><p className="mt-1 text-[11px] text-slate-500">{isBn ? 'সাধারণ ভিজিটররা এই বার্তাটি দেখবেন; Admin Control Center চালু থাকবে।' : 'Public visitors see this message; Admin Control Center stays accessible.'}</p></div>
-          <label className="inline-flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={Boolean(values.websiteMaintenanceMode)} onChange={(event) => update('websiteMaintenanceMode', event.target.checked)} className="h-4 w-4 accent-cyan-500" />{isBn ? 'ওয়েবসাইট রক্ষণাবেক্ষণ চালু' : 'Enable Website Maintenance'}</label>
         </div>
         <label className="mt-4 block text-xs font-bold">বাংলা বার্তা</label>
         <textarea value={websiteMessageBn} onChange={(event) => setWebsiteMessageBn(event.target.value)} rows={2} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
