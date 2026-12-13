@@ -184,6 +184,10 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
           req.user?.role === 'admin'
             ? settings.securitySettings?.adminContactEmail || settings.supportEmail
             : '',
+        // Return the configured Admin path only inside an authenticated Admin bootstrap.
+        ...(req.user?.role === 'admin' && settings.securitySettings?.customAdminPath
+          ? { customAdminPath: settings.securitySettings.customAdminPath }
+          : {}),
       },
     };
 
