@@ -10,10 +10,11 @@ interface AdminAppControlTabProps {
 }
 
 const defaults: Required<Pick<MobileAppControlSettings,
-  'appEnabled' | 'maintenanceMode' | 'studentRegistrationEnabled' | 'courseCatalogEnabled' |
+  'appEnabled' | 'maintenanceMode' | 'websiteMaintenanceMode' | 'studentRegistrationEnabled' | 'courseCatalogEnabled' |
   'liveClassesEnabled' | 'paymentsEnabled' | 'teacherPortalEnabled'>> = {
   appEnabled: true,
   maintenanceMode: false,
+  websiteMaintenanceMode: false,
   studentRegistrationEnabled: true,
   courseCatalogEnabled: true,
   liveClassesEnabled: true,
@@ -23,7 +24,8 @@ const defaults: Required<Pick<MobileAppControlSettings,
 
 const controls: Array<{ key: keyof typeof defaults; titleBn: string; titleEn: string; descriptionBn: string; descriptionEn: string; icon: typeof Smartphone; }> = [
   { key: 'appEnabled', titleBn: 'Student App Access', titleEn: 'Student App Access', descriptionBn: 'শিক্ষার্থীদের Native App ব্যবহার চালু বা বন্ধ করুন।', descriptionEn: 'Allow or block student access to the native app.', icon: Smartphone },
-  { key: 'maintenanceMode', titleBn: 'Maintenance Mode', titleEn: 'Maintenance Mode', descriptionBn: 'চালু করলে শিক্ষার্থীদের App সাময়িকভাবে বন্ধ থাকবে। Admin access চালু থাকবে।', descriptionEn: 'Temporarily pause student app access while keeping Admin access.', icon: PauseCircle },
+  { key: 'maintenanceMode', titleBn: 'App Maintenance Mode', titleEn: 'App Maintenance Mode', descriptionBn: 'শুধু Native App সাময়িকভাবে বন্ধ থাকবে। Website সচল থাকবে।', descriptionEn: 'Pause the Native App only; the website remains available.', icon: PauseCircle },
+  { key: 'websiteMaintenanceMode', titleBn: 'Website Maintenance Mode', titleEn: 'Website Maintenance Mode', descriptionBn: 'চালু করলে সাধারণ ভিজিটররা maintenance page দেখবেন। Admin প্রবেশ করতে পারবেন।', descriptionEn: 'Show a maintenance page to public visitors while preserving Admin access.', icon: AlertTriangle },
   { key: 'studentRegistrationEnabled', titleBn: 'Student Registration', titleEn: 'Student Registration', descriptionBn: 'Native App থেকে নতুন student account registration নিয়ন্ত্রণ করুন।', descriptionEn: 'Control new student registrations from the native app.', icon: UserPlus },
   { key: 'courseCatalogEnabled', titleBn: 'Course Catalog', titleEn: 'Course Catalog', descriptionBn: 'App-এ course catalog ও enrollment availability নিয়ন্ত্রণ করুন।', descriptionEn: 'Control course catalog and enrollment availability in the app.', icon: BookOpen },
   { key: 'liveClassesEnabled', titleBn: 'Live Classes', titleEn: 'Live Classes', descriptionBn: 'Native App-এর live class feature চালু বা বন্ধ করুন।', descriptionEn: 'Enable or disable live classes in the native app.', icon: Video },
@@ -35,11 +37,15 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
   const [values, setValues] = useState<MobileAppControlSettings>({ ...defaults, ...(draft.appSettings || {}) });
   const [messageBn, setMessageBn] = useState(draft.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
   const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
+  const [websiteMessageBn, setWebsiteMessageBn] = useState(draft.appSettings?.websiteMaintenanceMessageBn || 'ওয়েবসাইটটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।');
+  const [websiteMessageEn, setWebsiteMessageEn] = useState(draft.appSettings?.websiteMaintenanceMessageEn || 'Our website is temporarily under maintenance. Please check back shortly.');
 
   useEffect(() => {
     setValues({ ...defaults, ...(draft.appSettings || {}) });
     setMessageBn(draft.appSettings?.maintenanceMessageBn || 'অ্যাপটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
     setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The app is temporarily under maintenance. Please try again shortly.');
+    setWebsiteMessageBn(draft.appSettings?.websiteMaintenanceMessageBn || 'ওয়েবসাইটটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।');
+    setWebsiteMessageEn(draft.appSettings?.websiteMaintenanceMessageEn || 'Our website is temporarily under maintenance. Please check back shortly.');
   }, [draft.appSettings]);
 
   const isBn = lang === 'bn';
@@ -78,6 +84,17 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         })}
       </div>
 
+      <section className="rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-4 dark:bg-cyan-950/20">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-sm font-extrabold">Website Maintenance Message</h3><p className="mt-1 text-[11px] text-slate-500">{isBn ? 'সাধারণ ভিজিটররা এই বার্তাটি দেখবেন; Admin Control Center চালু থাকবে।' : 'Public visitors see this message; Admin Control Center stays accessible.'}</p></div>
+          <label className="inline-flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={Boolean(values.websiteMaintenanceMode)} onChange={(event) => update('websiteMaintenanceMode', event.target.checked)} className="h-4 w-4 accent-cyan-500" />{isBn ? 'ওয়েবসাইট রক্ষণাবেক্ষণ চালু' : 'Enable Website Maintenance'}</label>
+        </div>
+        <label className="mt-4 block text-xs font-bold">বাংলা বার্তা</label>
+        <textarea value={websiteMessageBn} onChange={(event) => setWebsiteMessageBn(event.target.value)} rows={2} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+        <label className="mt-3 block text-xs font-bold">English message</label>
+        <textarea value={websiteMessageEn} onChange={(event) => setWebsiteMessageEn(event.target.value)} rows={2} maxLength={500} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+      </section>
+
       <section className="rounded-2xl border border-slate-500/15 bg-white/70 p-4 dark:bg-slate-950/35">
         <h3 className="text-sm font-extrabold">{isBn ? 'Maintenance Message' : 'Maintenance Message'}</h3>
         <p className="mt-1 text-[11px] text-slate-500">{isBn ? 'Maintenance Mode চালু থাকলে Native App-এ এই বার্তাটি দেখানো হবে।' : 'This message is shown in the native app while Maintenance Mode is enabled.'}</p>
@@ -89,7 +106,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim(), websiteMaintenanceMessageBn: websiteMessageBn.trim(), websiteMaintenanceMessageEn: websiteMessageEn.trim() } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save App Settings' : 'Save App Settings')}
         </button>
       </div>
