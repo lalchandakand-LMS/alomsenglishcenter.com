@@ -5,7 +5,7 @@ import { ImagePickerField } from './ImagePickerField';
 
 interface AdminAppControlTabProps {
   draft: SiteSettings;
-  onSaveSettings: (override?: SiteSettings) => Promise<void>;
+  onSaveSettings: (override?: SiteSettings) => Promise<boolean>;
   saving: boolean;
   lang: 'bn' | 'en';
 }
@@ -57,6 +57,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
   const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
   const [protectContextMenu, setProtectContextMenu] = useState(draft.securitySettings?.protectContextMenu ?? true);
   const [blockDevToolsShortcuts, setBlockDevToolsShortcuts] = useState(draft.securitySettings?.blockDevToolsShortcuts ?? true);
+  const [customAdminPath, setCustomAdminPath] = useState(draft.securitySettings?.customAdminPath || '');
 
   useEffect(() => {
     setValues({ ...defaults, ...appDefaults, ...(draft.appSettings || {}) });
@@ -64,13 +65,21 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
     setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
     setProtectContextMenu(draft.securitySettings?.protectContextMenu ?? true);
     setBlockDevToolsShortcuts(draft.securitySettings?.blockDevToolsShortcuts ?? true);
+    setCustomAdminPath(draft.securitySettings?.customAdminPath || '');
   }, [draft.appSettings, draft.securitySettings]);
 
   const isBn = lang === 'bn';
+  const normalizedAdminPath = customAdminPath.trim().toLowerCase();
+  const reservedAdminPaths = new Set(['admin', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager']);
+  const customAdminPathValid = !normalizedAdminPath || (
+    normalizedAdminPath.length >= 6 && normalizedAdminPath.length <= 48 &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedAdminPath) &&
+    !reservedAdminPaths.has(normalizedAdminPath)
+  );
   const update = (key: keyof typeof defaults, value: boolean) => setValues((current) => ({ ...current, [key]: value }));
 
   const updateText = (key: keyof MobileAppControlSettings, value: string | boolean) => setValues((current) => ({ ...current, [key]: value }));
-  const save = () => {
+  const save = async () => {
     const appName = String(values.appName || '').trim();
     const colorKeys = ['primaryColor', 'accentColor', 'splashBackgroundColor'] as const;
     if (appName.length < 2 || appName.length > 80) {
@@ -85,7 +94,11 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
       window.alert(isBn ? 'ছবির URL অবশ্যই https:// অথবা /uploads/ দিয়ে শুরু হতে হবে।' : 'Image URLs must start with https:// or a site-relative / path.');
       return;
     }
-    void onSaveSettings({
+    if (!customAdminPathValid) {
+      window.alert(isBn ? 'Admin URL ৬–৪৮ অক্ষরের হতে হবে; শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও একক hyphen ব্যবহার করুন।' : 'Admin URL must be 6–48 characters using lowercase letters, numbers and single hyphens.');
+      return;
+    }
+    const saved = await onSaveSettings({
       ...draft,
       appSettings: {
         ...(draft.appSettings || {}),
@@ -94,8 +107,12 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         maintenanceMessageBn: messageBn.trim(),
         maintenanceMessageEn: messageEn.trim(),
       },
-      securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts },
+      securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts, customAdminPath: normalizedAdminPath },
     });
+    if (saved) {
+      const nextPath = normalizedAdminPath ? '/' + normalizedAdminPath : '/admin-secret';
+      window.location.assign(window.location.origin + nextPath);
+    }
   };
 
   const textField = (key: keyof MobileAppControlSettings, label: string, placeholder = '') => (
@@ -175,6 +192,17 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
             <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${blockDevToolsShortcuts ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{blockDevToolsShortcuts ? 'ON' : 'OFF'}</span>
           </button>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-orange-500/25 bg-white/70 p-4 dark:bg-slate-950/35" data-testid="admin-custom-private-url">
+        <div className="mb-2 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-orange-500" /><h3 className="text-sm font-extrabold">{isBn ? 'নিজস্ব Private Admin URL' : 'Custom Private Admin URL'}</h3></div>
+        <p className="mb-3 text-[11px] leading-5 text-slate-500">{isBn ? 'Admin প্যানেলে প্রবেশের জন্য নিজের URL নাম দিন। ফাঁকা রাখলে /admin-secret fallback ব্যবহার হবে। URL গোপন রাখা অতিরিক্ত সুরক্ষা; Admin Login ও PIN অবশ্যই প্রয়োজন।' : 'Choose a private URL for the Admin panel. Leave blank to use the /admin-secret fallback. A private URL is only an extra discovery barrier; Admin sign-in and PIN are still required.'}</p>
+        <label className="block text-xs font-bold">{isBn ? 'Private URL নাম' : 'Private URL name'}</label>
+        <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900">
+          <span className="shrink-0 text-xs text-slate-500">{typeof window !== 'undefined' ? window.location.origin : 'https://alomsenglishcenter.com'}/</span>
+          <input value={customAdminPath} onChange={(event) => setCustomAdminPath(event.target.value.toLowerCase().replace(/^\\/+/, ''))} maxLength={48} autoComplete="off" spellCheck={false} placeholder="my-private-admin" className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" aria-invalid={!customAdminPathValid} />
+        </div>
+        <p className={`mt-2 text-[10px] ${customAdminPathValid ? 'text-slate-500' : 'text-rose-500'}`}>{customAdminPathValid ? (isBn ? '৬–৪৮ অক্ষর · a-z, 0-9 ও single hyphen' : '6–48 characters · a-z, 0-9 and single hyphens') : (isBn ? 'URL নামটি সঠিক নয় বা সংরক্ষিত route ব্যবহার করা হয়েছে।' : 'Invalid URL name or reserved route.')}</p>
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
