@@ -50,11 +50,18 @@ test('homepage renders only one admin-managed Photo Story carousel section', () 
   );
 });
 
-test('parseInitialAppRoute restores admin workspace after browser refresh', () => {
+test('parseInitialAppRoute restores Admin only from the server-authorized private entry', () => {
   assert.deepEqual(parseInitialAppRoute('?view=admin', '/'), {
-    view: 'admin',
+    view: 'home',
     courseId: null,
     isSecretAdmin: false,
+  });
+  assert.equal(parseInitialAppRoute('', '/admin-secret').view, 'home');
+  assert.equal(parseInitialAppRoute('?admin=secret', '/').view, 'home');
+  assert.deepEqual(parseInitialAppRoute('', '/owner-private-entry', true), {
+    view: 'admin',
+    courseId: null,
+    isSecretAdmin: true,
   });
   assert.equal(parseInitialAppRoute('', '/').view, 'home');
   assert.equal(parseInitialAppRoute('?view=live-classes', '/').view, 'live-classes');
