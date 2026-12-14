@@ -70,7 +70,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
   const isBn = lang === 'bn';
   const normalizedAdminPath = customAdminPath.trim().toLowerCase();
-  const reservedAdminPaths = new Set(['admin', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager']);
+  const reservedAdminPaths = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
   const customAdminPathValid = !normalizedAdminPath || (
     normalizedAdminPath.length >= 6 && normalizedAdminPath.length <= 48 &&
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedAdminPath) &&
