@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Download,
   Award,
   Image as ImageIcon,
   IdCard,
@@ -21,6 +22,7 @@ import {
   Search,
   Palette,
   Plus,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Settings,
@@ -76,6 +78,7 @@ import {
   STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
@@ -2240,7 +2243,13 @@ function AdminOperationsPanels({
                   {p.couponCode ? ` · Coupon: ${p.couponCode}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => printPaymentReceipt(p)} className="px-2.5 py-1.5 rounded-lg border border-sky-400/30 text-sky-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Print receipt ${p.txId}`}>
+                  <Printer className="w-3.5 h-3.5" /><span>Print</span>
+                </button>
+                <button type="button" onClick={() => downloadPaymentReceipt(p)} className="px-2.5 py-1.5 rounded-lg border border-orange-400/30 text-orange-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Download receipt ${p.txId}`}>
+                  <Download className="w-3.5 h-3.5" /><span>Download</span>
+                </button>
                 <span
                   className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
                     p.status === 'verified'
