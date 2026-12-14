@@ -865,8 +865,12 @@ export function PortalWorkspaceShell({
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               System Online
             </span>
-            <span>|</span>
-            <span>Version: v{CURRENT_APP_VERSION}</span>
+            {role !== 'admin' && (
+              <>
+                <span>|</span>
+                <span>Version: v{CURRENT_APP_VERSION}</span>
+              </>
+            )}
           </div>
           <span>Powered by {brandName}</span>
         </footer>
