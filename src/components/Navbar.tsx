@@ -173,7 +173,9 @@ export function Navbar({
         .filter((item) => item.group === 'primary')
         .map((item) => ({
           id: /teacher|শিক্ষক/i.test(`${item.labelBn} ${item.labelEn}`) ? 'landing-teachers' as AppView : item.view,
-          label: lang === 'bn' ? item.labelBn : item.labelEn,\n          href: item.destinationType === 'external' ? item.customUrl : undefined,\n          openInNewTab: item.openInNewTab,
+          label: lang === 'bn' ? item.labelBn : item.labelEn,
+          href: item.destinationType === 'external' ? item.customUrl : undefined,
+          openInNewTab: item.openInNewTab,
         }))
     : [
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
