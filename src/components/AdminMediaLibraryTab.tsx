@@ -46,7 +46,8 @@ export function AdminMediaLibraryTab() {
   const softBorder = isDark ? 'border-blue-200/15' : 'border-slate-200';
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [assets, setAssets] = useState<MediaAssetItem[]>([]);
-  const [folder, setFolder] = useState('general');
+  const [folder, setFolder] = useState('all');
+  const [uploadFolder, setUploadFolder] = useState('general');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortMode>('newest');
@@ -103,7 +104,7 @@ export function AdminMediaLibraryTab() {
     try {
       const dataUrl = await makeUploadDataUrl(file);
       if (dataUrl.length > 7 * 1024 * 1024) throw new Error('কমপ্রেস করার পরও ছবিটি ৫ MB-এর বেশি। ছোট ছবি ব্যবহার করুন।');
-      const result = await apiClient.uploadMedia({ dataUrl, filename: file.name.replace(/\.[^.]+$/, '') + '.webp', folder });
+      const result = await apiClient.uploadMedia({ dataUrl, filename: file.name.replace(/\.[^.]+$/, '') + '.webp', folder: uploadFolder });
       setActiveId(result.asset.id);
       setMessage('ছবি WebP-তে কমপ্রেস করে Media Library-তে সংরক্ষণ করা হয়েছে।');
       await refresh();
@@ -199,6 +200,7 @@ export function AdminMediaLibraryTab() {
           <div className={`flex flex-wrap items-center gap-2 rounded-xl border p-3 ${panelCls}`}>
             <div className="relative min-w-[180px] flex-1"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search files by name…" className={`h-10 w-full rounded-lg border pl-9 pr-3 text-sm ${inputCls}`} /></div>
             <label className="flex items-center gap-2 text-xs"><ArrowDownUp className="h-4 w-4" /><select value={sort} onChange={(event) => setSort(event.target.value as SortMode)} className={`h-10 rounded-lg border px-2 text-sm ${inputCls}`}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="size">Largest size</option><option value="name">Name A–Z</option></select></label>
+            <select aria-label="Upload destination folder" value={uploadFolder} onChange={(event) => setUploadFolder(event.target.value)} className={`h-10 max-w-36 rounded-lg border px-2 text-sm ${inputCls}`}>{folders.map((name) => <option key={name} value={name}>Upload: {name}</option>)}</select>
             <div className={`flex rounded-lg border p-1 ${softBorder}`}><button type="button" onClick={() => setView('grid')} aria-label="Grid view" className={`rounded p-1.5 ${view === 'grid' ? 'bg-orange-500 text-white' : ''}`}><Grid2X2 className="h-4 w-4" /></button><button type="button" onClick={() => setView('list')} aria-label="List view" className={`rounded p-1.5 ${view === 'list' ? 'bg-orange-500 text-white' : ''}`}><List className="h-4 w-4" /></button></div>
             {selected.length > 0 && <button type="button" onClick={() => void bulkDelete()} disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white disabled:opacity-50"><Trash2 className="h-4 w-4" /> Delete unused ({selected.length})</button>}
           </div>
