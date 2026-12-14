@@ -58,7 +58,6 @@ import {
   submitCheckout,
   getStudentIdCard,
   StudentIdCardResponse,
-  verifyAdminPin,
 } from './src/api';
 
 type Screen = 'catalog' | 'course';
@@ -111,9 +110,6 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState('');
-  const [adminPin, setAdminPin] = useState('');
-  const [adminPinToken, setAdminPinToken] = useState<string | null>(null);
-  const [adminPinError, setAdminPinError] = useState('');
   const [studentIdCard, setStudentIdCard] = useState<StudentIdCardResponse | null>(null);
   const [idCardLoading, setIdCardLoading] = useState(false);
   const [idCardExporting, setIdCardExporting] = useState(false);
@@ -163,7 +159,7 @@ export default function App() {
         return;
       }
 
-      if (!['student', 'teacher', 'admin'].includes(currentUser.role)) {
+      if (!['student', 'teacher'].includes(currentUser.role)) {
         await sessionStore.clear();
         return;
       }
@@ -223,8 +219,8 @@ export default function App() {
 
 
   const finishAuthentication = async (signedInUser: ApiUser) => {
-    if (!['student', 'teacher', 'admin'].includes(signedInUser.role)) {
-      throw new Error('এই অ্যাপে বর্তমানে Student, Teacher ও Admin account ব্যবহার করা যাবে।');
+    if (!['student', 'teacher'].includes(signedInUser.role)) {
+      throw new Error('Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।');
     }
     const savedToken = await sessionStore.get();
     if (!savedToken) throw new Error('Secure session could not be saved on this device.');
@@ -276,25 +272,6 @@ export default function App() {
     finally { setBusy(false); }
   };
 
-  const handleVerifyAdminPin = async () => {
-    if (!token || user?.role !== 'admin') return;
-    if (!/^\d{6,12}$/.test(adminPin)) {
-      setAdminPinError('৬ থেকে ১২ সংখ্যার Admin Security PIN লিখুন।');
-      return;
-    }
-    setBusy(true);
-    setAdminPinError('');
-    try {
-      const grant = await verifyAdminPin(token, adminPin);
-      setAdminPinToken(grant);
-      setAdminPin('');
-    } catch (err) {
-      setAdminPinError(err instanceof Error ? err.message : 'Admin PIN যাচাই করা যায়নি।');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
       setError('ইমেইল ও পাসওয়ার্ড লিখুন।');
@@ -325,7 +302,10 @@ export default function App() {
     try {
       const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const student = studentIdCard.student;
-      const logoUrl = homeSettings?.logoUrl ? resolveImageUrl(homeSettings.logoUrl) : '';
+      const configuredLogoUrl = homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '';
+      const logoUrl = configuredLogoUrl ? resolveImageUrl(configuredLogoUrl) : '';
+      const idCardPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(appPrimaryColor) ? appPrimaryColor : '#c45a12';
+      const idCardAccentColor = /^#[0-9a-fA-F]{6}$/.test(appAccentColor) ? appAccentColor : '#ff7900';
       const qrBase64 = await new Promise<string>((resolve) => {
         const qr = idCardQrRefs.current[card.enrollmentId];
         if (qr?.toDataURL) qr.toDataURL((value: string) => resolve(value || ''));
@@ -335,9 +315,9 @@ export default function App() {
       const html = `<!doctype html><html><head><meta charset="utf-8"><style>
         @page { size: 85.6mm 54mm; margin: 0; }
         * { box-sizing: border-box; } body { margin: 0; font-family: Arial, sans-serif; }
-        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: #c45a12; border: 1mm solid #ff7900; }
+        .card { width: 85.6mm; height: 54mm; padding: 4mm; color: #fff; background: ${idCardPrimaryColor}; border: 1mm solid ${idCardAccentColor}; }
         .head { display:flex; align-items:center; border-bottom:1px solid #f6c59e; padding-bottom:2mm; }
-        .logo { background:#ff7900; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
+        .logo { background:${idCardAccentColor}; padding:2mm; border-radius:3mm; font-weight:bold; width:12mm; height:12mm; text-align:center; } .brand-logo { max-width:12mm; max-height:12mm; object-fit:contain; } .brand { margin-left:3mm; font-size:10pt; font-weight:bold; }
         .sub { color:#ffd1a8; font-size:6pt; margin-top:1mm; } .body { display:flex; gap:3mm; padding-top:3mm; }
         .photo { width:20mm; height:25mm; object-fit:cover; background:#fff; } .qr { width:18mm; height:18mm; } .qr-link { width:18mm; font-size:4pt; word-break:break-all; } .details { font-size:6.5pt; line-height:1.6; }
         .name { font-size:10pt; font-weight:bold; margin-bottom:1mm; } .foot { margin-top:2mm; border-top:1px solid #f6c59e; padding-top:2mm; color:#ffd1a8; font-size:6pt; }
@@ -478,9 +458,6 @@ export default function App() {
     } finally {
       setToken(null);
       setUser(null);
-      setAdminPinToken(null);
-      setAdminPin('');
-      setAdminPinError('');
       setCourses([]);
       setSelectedCourse(null);
       setLessons([]);
@@ -607,42 +584,11 @@ export default function App() {
   }
 
   if (activeClassroom && token) {
-    const canManageClass = user?.role === 'teacher' || user?.role === 'admin';
+    const canManageClass = user?.role === 'teacher';
     if (activeClassroom.classMode === 'livekit') {
       return <LiveKitNativeClassroomScreen token={token} liveClass={activeClassroom} userRole={user?.role || 'student'} canEnd={canManageClass} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
     }
     return <LiveClassroomScreen token={token} liveClass={activeClassroom} canEnd={canManageClass} primaryColor={appPrimaryColor} accentColor={appAccentColor} onClose={() => setActiveClassroom(null)} />;
-  }
-
-  if (token && user && user.role === 'admin' && !adminPinToken) {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#fff7ed', justifyContent: 'center', padding: 24 }}>
-        <ExpoStatusBar style="dark" />
-        <View style={{ backgroundColor: '#ffffff', borderColor: '#fff1e5', borderWidth: 1, borderRadius: 22, padding: 22, gap: 14 }}>
-          <Text style={{ color: appAccentColor, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 }}>AEC ADMIN SECURITY</Text>
-          <Text style={{ color: appPrimaryColor, fontSize: 23, fontWeight: '900' }}>Admin PIN যাচাই</Text>
-          <Text style={{ color: '#64748b', fontSize: 13, lineHeight: 20 }}>Admin Studio-তে প্রবেশের আগে আপনার ৬–১২ সংখ্যার Security PIN দিন। এই যাচাইটি ওয়েবসাইটের একই নিরাপদ Backend ব্যবহার করে।</Text>
-          <TextInput
-            value={adminPin}
-            onChangeText={(value) => { setAdminPin(value.replace(/\D/g, '').slice(0, 12)); setAdminPinError(''); }}
-            placeholder="Security PIN"
-            placeholderTextColor="#64748b"
-            keyboardType="number-pad"
-            secureTextEntry
-            maxLength={12}
-            autoComplete="off"
-            style={{ backgroundColor: '#fff7ed', color: '#7c2d12', borderRadius: 12, borderWidth: 1, borderColor: '#f6c59e', paddingHorizontal: 14, paddingVertical: 14, fontSize: 18, letterSpacing: 5 }}
-          />
-          {!!adminPinError && <Text accessibilityRole="alert" style={{ color: '#b91c1c', fontSize: 12, lineHeight: 18 }}>{adminPinError}</Text>}
-          <Pressable onPress={() => void handleVerifyAdminPin()} disabled={busy || adminPin.length < 6} style={{ backgroundColor: appPrimaryColor, borderRadius: 12, paddingVertical: 14, alignItems: 'center', opacity: busy || adminPin.length < 6 ? 0.55 : 1 }}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>যাচাই করে প্রবেশ করুন</Text>}
-          </Pressable>
-          <Pressable onPress={() => void handleSignOut()} disabled={busy} style={{ paddingVertical: 10, alignItems: 'center' }}>
-            <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '800' }}>অ্যাকাউন্ট থেকে লগআউট</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
   }
 
   if (token && user?.role !== 'admin' && user && (homeSettings?.appSettings?.appEnabled === false || homeSettings?.appSettings?.maintenanceMode === true)) {
@@ -667,8 +613,8 @@ export default function App() {
     </SafeAreaView>;
   }
 
-  if (token && user && (user.role === 'teacher' || user.role === 'admin')) {
-    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} adminPinToken={adminPinToken || undefined} primaryColor={appPrimaryColor} accentColor={appAccentColor} />;
+  if (token && user?.role === 'teacher') {
+    return <StaffDashboardScreen token={token} user={user} onSignOut={handleSignOut} primaryColor={appPrimaryColor} accentColor={appAccentColor} />;
   }
 
   return (
@@ -841,10 +787,10 @@ export default function App() {
           })()}
           <Text style={styles.sectionTitle}>আমার Student ID Card</Text>
           {idCardLoading ? <ActivityIndicator color="#ff7900" style={styles.loader} /> : studentIdCard?.issued ? studentIdCard.cards.map((card) => (
-            <View key={card.enrollmentId} style={styles.studentIdCard}>
+            <View key={card.enrollmentId} style={[styles.studentIdCard, { backgroundColor: appPrimaryColor, borderColor: appAccentColor }]}>
               <View style={styles.studentIdHeader}>
-                <View style={styles.studentIdLogo}>{homeSettings?.logoUrl ? <Image source={{ uri: resolveImageUrl(homeSettings.logoUrl) }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
-                <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>ALOM'S ENGLISH CENTER</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
+                <View style={[styles.studentIdLogo, { backgroundColor: appAccentColor }]}>{(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl) ? <Image source={{ uri: resolveImageUrl(homeSettings?.appSettings?.logoUrl || homeSettings?.logoUrl || '') }} style={styles.studentIdLogoImage} resizeMode="contain" /> : <Text style={styles.studentIdLogoText}>AEC</Text>}</View>
+                <View style={styles.studentIdBrand}><Text style={styles.studentIdBrandTitle}>{homeSettings?.appSettings?.appName || homeSettings?.brandName || "ALOM'S ENGLISH CENTER"}</Text><Text style={styles.studentIdBrandSub}>OFFICIAL STUDENT IDENTITY</Text></View>
               </View>
               <View style={styles.studentIdBody}>
                 {studentIdCard.student.photoUrl ? <Image source={{ uri: resolveImageUrl(studentIdCard.student.photoUrl) }} style={styles.studentIdPhoto} resizeMode="cover" /> : <View style={styles.studentIdPhotoFallback}><Text style={styles.studentIdPhotoInitial}>{(studentIdCard.student.name || 'S').charAt(0).toUpperCase()}</Text></View>}
