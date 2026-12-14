@@ -519,7 +519,7 @@ export function AdminDashboardView({
       )}
 
       {activeTab === 'categories' ? (
-        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
       ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
