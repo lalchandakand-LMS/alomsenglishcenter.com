@@ -146,6 +146,7 @@ export function AdminWebsiteCmsTab({
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
+  const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
   const selectCmsTab = (next: CmsSubTab) => { setCmsTab(next); setMobileSidebarOpen(false); };
@@ -682,7 +683,7 @@ export function AdminWebsiteCmsTab({
           <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
           {([
             { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Navigation',keywords:'header navigation navbar menu links dropdown হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'header_announcement',label:'Header Announcement',keywords:'header top strip promo banner announcement notice হেডার ঘোষণা',icon:<Megaphone className="h-4 w-4"/>},{id:'header_cta',label:'Header Quick Enroll Button',keywords:'header floating quick enroll cta button ভর্তি হেডার বাটন',icon:<MousePointerClick className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
-            { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'homepage section visibility order হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
+            { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Settings',keywords:'homepage settings section visibility order text content custom sections হোমপেজ সেটিংস',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
             { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'classroom_programmes',label:'Classroom Programme Cards',keywords:'classroom programme cards offline programmes class batch course শ্রেণি প্রোগ্রাম',icon:<GraduationCap className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
             { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_content',label:'Footer Content',keywords:'footer tagline copyright description text ফুটার কপিরাইট',icon:<Globe className="h-4 w-4"/>},{id:'footer_contact',label:'Footer Contact Info',keywords:'footer contact hotline phone email address যোগাযোগ ফোন ইমেইল',icon:<Phone className="h-4 w-4"/>},{id:'footer_social',label:'Footer Social Links',keywords:'footer social facebook youtube instagram links সোশ্যাল',icon:<Globe className="h-4 w-4"/>}]},
             { title: '5. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
@@ -690,6 +691,24 @@ export function AdminWebsiteCmsTab({
         </aside>
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div></div>
+          {cmsTab === 'homepage' && (
+            <nav aria-label="Homepage settings menu" className={`grid grid-cols-2 gap-2 rounded-2xl border p-3 sm:grid-cols-3 xl:grid-cols-5 ${panelCls}`}>
+              {([
+                ['visibility', 'Section Visibility', 'Show or hide homepage sections'],
+                ['order', 'Section Order', 'Arrange homepage section order'],
+                ['offline_highlights', 'Offline Highlights', 'Edit offline learning cards'],
+                ['custom_sections', 'Custom Sections', 'Create and manage custom blocks'],
+                ['section_content', 'Section Text & Copy', 'Edit Bangla and English content'],
+              ] as const).map(([key, label, description]) => (
+                <button key={key} type="button" onClick={() => setHomepageSubTab(key)}
+                  aria-pressed={homepageSubTab === key}
+                  className={`min-w-0 rounded-xl border px-3 py-3 text-left transition-colors ${homepageSubTab === key ? 'border-orange-400 bg-orange-500/15 text-orange-300 shadow-lg shadow-orange-950/20' : 'border-white/10 hover:border-orange-400/40 hover:bg-white/5'}`}>
+                  <span className="block text-xs font-extrabold">{label}</span>
+                  <span className={`mt-1 block text-[10px] leading-4 ${mutedText}`}>{description}</span>
+                </button>
+              ))}
+            </nav>
+          )}
           {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
@@ -785,7 +804,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'visibility' && (
         <div className="space-y-5" data-testid="admin-homepage-section-manager">
           <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
             <h3 className="text-base font-extrabold">Homepage Section Visibility</h3>
@@ -840,7 +859,7 @@ export function AdminWebsiteCmsTab({
       )}
 
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'order' && (
           
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-section-order">
             <div>
@@ -922,7 +941,7 @@ export function AdminWebsiteCmsTab({
           </div>
         )}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'offline_highlights' && (
         <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-offline-highlights-editor">
           <div>
             <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
@@ -963,7 +982,7 @@ export function AdminWebsiteCmsTab({
         </section>
       )}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'custom_sections' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
@@ -1029,7 +1048,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'section_content' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
             <div>
               <h3 className="text-base font-extrabold">Homepage Section Content (Bangla & English)</h3>
