@@ -265,7 +265,7 @@ mediaRouter.patch('/:filename', requireRole('admin'), async (req: AuthenticatedR
       return;
     }
 
-    const body = req.body as { name?: string; folder?: string };
+    const body = req.body as { name?: string; folder?: string; altText?: string };
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
     const folder = typeof body.folder === 'string'
       ? body.folder.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
@@ -284,7 +284,7 @@ mediaRouter.patch('/:filename', requireRole('admin'), async (req: AuthenticatedR
       return;
     }
 
-    const updatedAsset = { ...assets[index], name, folder };
+    const updatedAsset = { ...assets[index], name, folder, altText: typeof body.altText === 'string' ? body.altText.trim().slice(0, 180) : assets[index].altText };
     const updated: SiteSettings = {
       ...settings,
       mediaLibrary: assets.map((asset, assetIndex) => assetIndex === index ? updatedAsset : asset),
