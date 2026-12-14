@@ -188,7 +188,10 @@ function AdminLiveKitMonitor() {
 function isSafeAdmissionPhotoUrl(value?: string): boolean {
   if (!value) return false;
   try {
-    const parsed = new URL(value);
+    // Uploaded Media Library assets use same-origin /uploads paths.
+    const siteOrigin = 'https://alomsenglishcenter.com';
+    const parsed = new URL(value, siteOrigin);
+    if (parsed.origin === siteOrigin && parsed.pathname.startsWith('/uploads/')) return true;
     return ['http:', 'https:'].includes(parsed.protocol) && Boolean(parsed.hostname) &&
       !parsed.username && !parsed.password;
   } catch {
