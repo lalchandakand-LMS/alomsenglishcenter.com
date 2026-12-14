@@ -1543,6 +1543,7 @@ export function AdminWebsiteCmsTab({
       {(cmsTab === 'branches' || cmsTab === 'notices') && (
         <div className="space-y-6 text-xs">
           {cmsTab === 'branches' && (
+          <>
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">Campus Branches</h3>
@@ -1719,6 +1720,7 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          </>
           )}
           {cmsTab === 'notices' && (
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
