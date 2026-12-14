@@ -338,7 +338,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           const runtimeSettings = await getSiteSettings(db);
           const customAdminEntryPath = resolveCustomAdminEntryPath(runtimeSettings.securitySettings?.customAdminPath);
           const activeAdminEntryPath = customAdminEntryPath || '/admin-secret';
-          const isPrivateAdminEntry = req.path.replace(/\\/+$/, '') === activeAdminEntryPath;
+          const isPrivateAdminEntry = req.path.replace(/\/+$/, '') === activeAdminEntryPath;
           if (isPrivateAdminEntry) {
             res.setHeader('X-Robots-Tag', 'noindex, nofollow');
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
