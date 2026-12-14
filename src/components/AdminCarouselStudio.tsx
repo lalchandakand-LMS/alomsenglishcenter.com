@@ -10,6 +10,7 @@ type SlideStudioItem = HeroSliderItem & { startDate?: string; endDate?: string }
 type StudioTab = 'content' | 'media' | 'design' | 'schedule';
 interface Props {
   draft: SiteSettings;
+  publishedSlides: HeroSliderItem[];
   setDraft: Dispatch<SetStateAction<SiteSettings>>;
   lang: 'bn' | 'en';
 }
@@ -22,7 +23,7 @@ const positions = [
   { value: 'bottom-left', label: 'Bottom left' }, { value: 'bottom-center', label: 'Bottom' }, { value: 'bottom-right', label: 'Bottom right' },
 ] as const;
 
-export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
+export function AdminCarouselStudio({ draft, publishedSlides, setDraft, lang }: Props) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const slides = useMemo(() => [...(draft.heroSliders || [])].sort((a,b) => a.order-b.order) as SlideStudioItem[], [draft.heroSliders]);
   const [selectedId, setSelectedId] = useState(slides[0]?.id || '');
@@ -32,6 +33,10 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
   const [advanced, setAdvanced] = useState(false);
   const [dragId, setDragId] = useState<string|null>(null);
   const selected = slides.find(s => s.id === selectedId) || slides[0];
+  const isSlidePublished = (slide: HeroSliderItem) => {
+    const liveVersion = publishedSlides.find((item) => item.id === slide.id);
+    return Boolean(liveVersion && slide.active && JSON.stringify(liveVersion) === JSON.stringify(slide));
+  };
   const selectedIndex = selected ? slides.findIndex((slide) => slide.id === selected.id) : -1;
   const selectRelativeSlide = (direction: -1 | 1) => {
     if (!slides.length || selectedIndex < 0) return;
@@ -71,14 +76,14 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
       <div><h3 className="text-base font-extrabold">Live Slide Studio</h3><p className={`text-xs mt-1 ${mutedText}`}>Compact slide manager · live preview · focused editing</p></div>
       <button type="button" onClick={addSlide} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold"><Plus className="inline w-4 h-4 mr-1"/>Add slide</button>
     </header>
-    <div className="grid grid-cols-1 xl:grid-cols-[190px_minmax(320px,1.15fr)_minmax(300px,0.85fr)] gap-4 items-start">
-      <aside className={`rounded-2xl p-3 space-y-3 xl:sticky xl:top-4 ${panelCls}`}>
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)] gap-4 items-start">
+      <aside className={`xl:col-span-2 rounded-2xl p-3 space-y-3 ${panelCls}`}>
         <div className="flex items-center justify-between"><h4 className="text-xs font-extrabold">Slides <span className={mutedText}>({slides.length})</span></h4><button type="button" onClick={addSlide} title="Add slide" className="p-1.5 rounded-lg bg-orange-500/15 text-orange-400"><Plus className="w-4 h-4"/></button></div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-1 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2">
           {slides.map((slide,i)=><button key={slide.id} type="button" draggable onDragStart={()=>setDragId(slide.id)} onDragOver={e=>{if(dragId){e.preventDefault();}}} onDrop={e=>{e.preventDefault();if(dragId)reorder(dragId,slide.id);setDragId(null);}} onDragEnd={()=>setDragId(null)} onClick={()=>setSelectedId(slide.id)} className={`text-left rounded-xl border p-2 transition ${selected?.id===slide.id?'border-orange-400 ring-1 ring-orange-400/50 bg-orange-500/10':'border-white/10 hover:border-sky-400/50'}`}>
             <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-slate-900 mb-2">{slide.imageUrl?<img src={slide.imageUrl} alt="" className="w-full h-full object-cover"/>:<div className="w-full h-full flex items-center justify-center text-slate-500"><ImageIcon className="w-6 h-6"/></div>}<span className="absolute top-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] text-white">#{i+1}</span><span className={`absolute top-1 right-1 w-2 h-2 rounded-full ${slide.active?'bg-emerald-400':'bg-slate-500'}`}/></div>
             <div className="flex items-center gap-1"><GripVertical className="w-3 h-3 shrink-0 text-slate-400"/><span className="text-[10px] font-bold truncate flex-1">{slide.titleEn||slide.titleBn||'Untitled slide'}</span></div>
-            <span className={`text-[9px] ${slide.active?'text-emerald-500':'text-slate-500'}`}>{slide.active?'Live':'Draft'}</span>
+            <span className={`text-[9px] ${slide.active?'text-emerald-500':'text-slate-500'}`}>{isSlidePublished(slide)?'Live':'Draft'}</span>
           </button>)}
         </div>
       </aside>
