@@ -963,6 +963,8 @@ export interface SiteSettings {
     /** Discourage casual copying; browser-delivered assets can never be made fully secret. */
     protectContextMenu?: boolean;
     blockDevToolsShortcuts?: boolean;
+    /** Admin-selected private entry slug; returned only to authenticated Admin sessions. */
+    customAdminPath?: string;
   };
   /** Admin-controlled verification policy. SMS remains disabled until an approved delivery route is configured. */
   verificationSettings?: {
