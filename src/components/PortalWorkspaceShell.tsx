@@ -123,7 +123,7 @@ export function PortalWorkspaceShell({
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [expandedNavItems, setExpandedNavItems] = useState<string[]>(['settings']);
+  const [expandedNavItems, setExpandedNavItems] = useState<string[]>([]);
   useEffect(() => {
     const activeParent = navGroups.flatMap((group) => group.items).find((item) => item.children?.some((child) => child.id === activeTab));
     if (activeParent) setExpandedNavItems((current) => current.includes(activeParent.id) ? current : [...current, activeParent.id]);
