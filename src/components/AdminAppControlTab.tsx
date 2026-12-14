@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, Code, CreditCard, GraduationCap, MousePointer2, PauseCircle, Save, ShieldCheck, Smartphone, UserPlus, Video } from 'lucide-react';
+import { AlertTriangle, BookOpen, Code, CreditCard, GraduationCap, Image, MousePointer2, PauseCircle, Save, ShieldCheck, Smartphone, UserPlus, Video } from 'lucide-react';
 import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
 import { ImagePickerField } from './ImagePickerField';
 
