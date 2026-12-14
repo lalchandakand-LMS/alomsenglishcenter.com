@@ -17,6 +17,15 @@ import {
   ExternalLink,
   Sparkles,
   Trash2,
+  X,
+  Users,
+  Star,
+  Mail,
+  Phone,
+  MapPin,
+  Briefcase,
+  GraduationCap,
+  Languages,
 } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -147,6 +156,47 @@ export function AdminWebsiteCmsTab({
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [homeSectionDragId, setHomeSectionDragId] = useState<string | null>(null);
   const [layerPreviewMode, setLayerPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
+  const [teacherEditorTab, setTeacherEditorTab] = useState<'basic' | 'expertise' | 'contact'>('basic');
+  const [teacherEditorLanguage, setTeacherEditorLanguage] = useState<'en' | 'bn'>('en');
+  const [teacherSearch, setTeacherSearch] = useState('');
+  const [teacherEditorNotice, setTeacherEditorNotice] = useState<string | null>(null);
+  const teacherTagOptions = ['IELTS', 'Spoken English', 'Academic', 'HSC', 'SSC', 'Grammar & Writing', 'Kids English', 'Admission', 'Job Preparation'];
+  const updateTeacher = (id: string, patch: Partial<TeacherProfile>) => setDraft((current) => ({
+    ...current,
+    teachers: (current.teachers || []).map((teacher) => teacher.id === id ? { ...teacher, ...patch } : teacher),
+  }));
+  const splitTeacherTags = (value?: string) => (value || '').split(',').map((tag) => tag.trim()).filter(Boolean);
+  const toggleTeacherTag = (id: string, field: 'specialty' | 'subjects', tag: string) => {
+    const teacher = (draft.teachers || []).find((item) => item.id === id);
+    if (!teacher) return;
+    const current = splitTeacherTags(teacher[field]);
+    updateTeacher(id, { [field]: (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]).join(', ') });
+  };
+  const normalizeTeacherName = (value: string) => value.trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+  const mergeDuplicateTeachers = (name: string) => {
+    const matches = (draft.teachers || []).filter((teacher) => normalizeTeacherName(teacher.name) === normalizeTeacherName(name));
+    if (matches.length < 2) return;
+    if (!window.confirm(`Merge ${matches.length} profiles named “${matches[0].name}”? Existing non-empty details will be preserved and specialties combined.`)) return;
+    const [primary, ...duplicates] = matches;
+    const merged = { ...primary } as TeacherProfile;
+    const textFields = ['nameBn','title','titleBn','specialtyBn','bioBn','bioEn','qualifications','experienceYears','subjects','subjectsBn','email','phone','location','imageUrl'] as const;
+    for (const duplicate of duplicates) {
+      for (const field of textFields) {
+        const incoming = duplicate[field];
+        if (field === 'specialty' || field === 'subjects') continue;
+        if ((!merged[field] || String(merged[field]).trim() === '') && incoming) (merged as any)[field] = incoming;
+      }
+      merged.specialty = [...new Set([...splitTeacherTags(merged.specialty), ...splitTeacherTags(duplicate.specialty)])].join(', ');
+      merged.subjects = [...new Set([...splitTeacherTags(merged.subjects), ...splitTeacherTags(duplicate.subjects)])].join(', ');
+      merged.studentsCount = Math.max(merged.studentsCount || 0, duplicate.studentsCount || 0);
+      merged.rating = Math.max(merged.rating || 0, duplicate.rating || 0);
+      merged.active = merged.active || duplicate.active;
+    }
+    setDraft((current) => ({ ...current, teachers: (current.teachers || []).filter((teacher) => !duplicates.some((item) => item.id === teacher.id)).map((teacher) => teacher.id === primary.id ? merged : teacher) }));
+    setTeacherEditorNotice(`Merged ${matches.length} duplicate profiles into one mentor.`);
+  };
+
 
   const reorderArrayByIds = <T extends { id: string }>(
     items: T[],
@@ -1756,224 +1806,69 @@ export function AdminWebsiteCmsTab({
       {/* SUBTAB 4: CATEGORIES, FACULTY & FAQ */}
       {cmsTab === 'catalog_faculty' && (
         <div className="space-y-6 text-xs">
-          <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextTeacher: TeacherProfile = {
-                    id: `teacher-${Date.now()}`,
-                    name: 'New Instructor',
-                    nameBn: 'নতুন শিক্ষক',
-                    title: 'Senior English & IELTS Faculty',
-                    titleBn: 'সিনিয়র ইংরেজি ও IELTS শিক্ষক',
-                    specialty: 'IELTS & Spoken',
-                    specialtyBn: 'IELTS ও Spoken English',
-                    imageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
-                    studentsCount: 250,
-                    rating: 4.9,
-                    active: true,
-                  };
-                  setDraft({ ...draft, teachers: [...(draft.teachers || []), nextTeacher] });
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[#1CAB55] text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Mentor</span>
-              </button>
+          <section className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Compact directory · edit profiles in a focused side panel.</p></div>
+              <button type="button" onClick={() => {
+                const nextTeacher: TeacherProfile = { id: `teacher-${Date.now()}`, name: '', nameBn: '', title: '', titleBn: '', specialty: '', specialtyBn: '', imageUrl: '', studentsCount: 0, rating: 5, experienceYears: '', subjects: '', active: true };
+                setDraft((current) => ({ ...current, teachers: [...(current.teachers || []), nextTeacher] }));
+                setEditingTeacherId(nextTeacher.id); setTeacherEditorTab('basic'); setTeacherEditorLanguage('en');
+              }} className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4"/> Add Mentor</button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(draft.teachers || []).map((t) => {
-                const isDropTarget = dragOverKey === `teachers:${t.id}` && dragState?.id !== t.id;
-                return (
-                <div
-                  key={t.id}
-                  onDragOver={(e) => {
-                    if (dragState?.list !== 'teachers') return;
-                    e.preventDefault();
-                    if (dragOverKey !== `teachers:${t.id}`) {
-                      setDragOverKey(`teachers:${t.id}`);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    if (dragState?.list !== 'teachers') return;
-                    e.preventDefault();
-                    handleDropReorder('teachers', t.id);
-                  }}
-                  className={`rounded-xl border p-4 space-y-3 transition-all ${subPanelCls} ${
-                    isDropTarget ? 'ring-2 ring-emerald-400' : ''
-                  }`}
-                >
-                  <div
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = 'move';
-                      setDragState({ list: 'teachers', id: t.id });
-                    }}
-                    onDragEnd={() => {
-                      setDragState(null);
-                      setDragOverKey(null);
-                    }}
-                    title="Drag to reorder mentor"
-                    className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
-                  >
-                    <span className="font-bold inline-flex items-center gap-1.5">
-                      <GripVertical className={`w-3.5 h-3.5 ${mutedText}`} />
-                      <span>{t.name}</span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <label className="inline-flex items-center gap-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={t.active !== false}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              teachers: (draft.teachers || []).map((x) =>
-                                x.id === t.id ? { ...x, active: e.target.checked } : x
-                              ),
-                            })
-                          }
-                          className="accent-orange-500"
-                        />
-                        <span>Active</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!window.confirm(`Remove faculty profile "${t.name}"?`)) return;
-                          setDraft({
-                            ...draft,
-                            teachers: (draft.teachers || []).filter((x) => x.id !== t.id),
-                          });
-                        }}
-                        className="text-rose-400 hover:underline cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
+            {teacherEditorNotice && <p className="rounded-lg bg-emerald-500/10 text-emerald-500 px-3 py-2">{teacherEditorNotice}</p>}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <label className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/><input value={teacherSearch} onChange={(event) => setTeacherSearch(event.target.value)} placeholder="Search mentor name, expertise or branch..." className={`w-full h-10 pl-9 pr-3 rounded-xl border ${inputCls}`}/></label>
+              <span className={`inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-500/15 ${mutedText}`}><Users className="w-4 h-4"/> {(draft.teachers || []).length} mentors</span>
+            </div>
+            {(() => {
+              const allTeachers = draft.teachers || [];
+              const duplicateGroups = new Map<string, TeacherProfile[]>();
+              allTeachers.forEach((teacher) => { const key = normalizeTeacherName(teacher.name); if (!key) return; duplicateGroups.set(key, [...(duplicateGroups.get(key) || []), teacher]); });
+              const duplicates = [...duplicateGroups.values()].filter((group) => group.length > 1);
+              const filtered = allTeachers.filter((teacher) => !teacherSearch.trim() || [teacher.name, teacher.title, teacher.specialty, teacher.subjects, teacher.location].some((value) => (value || '').toLowerCase().includes(teacherSearch.trim().toLowerCase())));
+              return <>
+                {duplicates.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2"><p className="font-bold text-amber-500">{duplicates.length} possible duplicate mentor group(s) found</p>{duplicates.map((group) => <div key={group[0].id} className="flex flex-wrap items-center justify-between gap-2"><span>{group[0].name || 'Unnamed mentor'} · {group.length} profiles</span><button type="button" onClick={() => mergeDuplicateTeachers(group[0].name)} className="rounded-lg bg-amber-500 px-3 py-1.5 text-white font-bold">Merge duplicates</button></div>)}</div>}
+                {filtered.length === 0 ? <div className={`rounded-xl border border-dashed border-slate-500/25 p-8 text-center ${mutedText}`}>No mentor profiles match this search.</div> : <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+                  {filtered.map((teacher) => <article key={teacher.id} className={`rounded-2xl border p-4 flex flex-col items-center text-center gap-2 ${subPanelCls}`}>
+                    <div className="relative"><div className="w-24 h-24 rounded-full overflow-hidden ring-4 ring-orange-500/15 bg-slate-500/10">{teacher.imageUrl ? <img src={resolveCdnImageUrl(teacher.imageUrl)} alt={teacher.name} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-2xl font-black text-slate-400">{teacher.name?.slice(0,1) || '?'}</div>}</div><span className={`absolute bottom-0 right-0 w-4 h-4 rounded-full border-2 ${isDark ? 'border-slate-900' : 'border-white'} ${teacher.active === false ? 'bg-slate-400' : 'bg-emerald-500'}`}/></div>
+                    <div className="w-full min-w-0"><h4 className="font-extrabold text-sm truncate">{teacher.name || 'New Mentor'}</h4><p className={`mt-0.5 text-[11px] line-clamp-2 ${mutedText}`}>{teacher.title || 'Designation not set'}</p></div>
+                    <div className="flex flex-wrap justify-center gap-1 min-h-6">{splitTeacherTags(teacher.specialty).slice(0,3).map((tag) => <span key={tag} className="rounded-full bg-orange-500/10 text-orange-500 px-2 py-1 text-[9px] font-bold">{tag}</span>)}</div>
+                    <div className={`flex items-center justify-center gap-3 text-[10px] ${mutedText}`}><span className="inline-flex items-center gap-1"><Users className="w-3 h-3"/> {Number(teacher.studentsCount || 0).toLocaleString('en-US')} students</span><span className="inline-flex items-center gap-1"><Briefcase className="w-3 h-3"/> {teacher.experienceYears || '—'} yrs exp</span></div>
+                    <div className="w-full mt-1 flex items-center justify-between border-t border-slate-500/10 pt-3"><label className="inline-flex items-center gap-2 font-semibold"><input type="checkbox" checked={teacher.active !== false} onChange={(event) => updateTeacher(teacher.id,{active:event.target.checked})} className="accent-orange-500"/> Active</label><button type="button" onClick={() => { setEditingTeacherId(teacher.id); setTeacherEditorTab('basic'); setTeacherEditorLanguage('en'); }} className="rounded-lg bg-orange-500 px-3 py-2 text-white font-bold">Edit Profile</button></div>
+                  </article>)}
+                </div>}
+              </>;
+            })()}
+          </section>
+          {editingTeacherId && (() => {
+            const teacher = (draft.teachers || []).find((item) => item.id === editingTeacherId);
+            if (!teacher) return null;
+            const field = (label: string, key: keyof TeacherProfile, value: string | number, type: 'text' | 'number' = 'text', placeholder = '') => <label className="block space-y-1.5"><span className="font-bold">{label}</span><input type={type} value={value ?? ''} placeholder={placeholder} onChange={(event) => updateTeacher(teacher.id,{[key]:type === 'number' ? Number(event.target.value || 0) : event.target.value} as Partial<TeacherProfile>)} className={`w-full h-10 rounded-xl border px-3 ${inputCls}`}/></label>;
+            const textArea = (label: string, key: keyof TeacherProfile, value: string) => <label className="block space-y-1.5"><span className="font-bold">{label}</span><textarea rows={3} value={value || ''} onChange={(event) => updateTeacher(teacher.id,{[key]:event.target.value} as Partial<TeacherProfile>)} className={`w-full rounded-xl border p-3 ${inputCls}`}/></label>;
+            const activeTags = splitTeacherTags(teacher.specialty);
+            const subjectTags = splitTeacherTags(teacher.subjects);
+            return <div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/55 backdrop-blur-sm" onMouseDown={(event) => { if(event.target === event.currentTarget) setEditingTeacherId(null); }}>
+              <aside className={`h-full w-full max-w-2xl overflow-y-auto shadow-2xl border-l ${isDark ? 'bg-slate-950 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+                <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-500/15 px-5 py-4 backdrop-blur-xl bg-inherit"><div><h3 className="text-base font-extrabold">{teacher.name || 'New Mentor'}</h3><p className={`text-[10px] ${mutedText}`}>Mentor profile editor</p></div><button type="button" onClick={() => setEditingTeacherId(null)} aria-label="Close mentor editor" className="rounded-xl border border-slate-500/20 p-2"><X className="w-4 h-4"/></button></div>
+                <div className="p-5 space-y-5">
+                  <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row items-center gap-4 ${subPanelCls}`}>
+                    <div className="w-24 h-24 shrink-0 rounded-full overflow-hidden ring-4 ring-orange-500/15 bg-slate-500/10">{teacher.imageUrl ? <img src={resolveCdnImageUrl(teacher.imageUrl)} alt={teacher.name} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-2xl text-slate-400">AEC</div>}</div>
+                    <div className="flex-1 min-w-0 text-center sm:text-left"><p className="font-extrabold">Avatar & Live Card Preview</p><p className={`text-[10px] mt-1 ${mutedText}`}>{teacher.name || 'Mentor name'} · {teacher.title || 'Designation'}</p><p className={`text-[10px] mt-1 ${mutedText}`}>{activeTags.join(' · ') || 'Select expertise tags'} · {Number(teacher.studentsCount || 0).toLocaleString('en-US')} students · {teacher.experienceYears || '—'} yrs exp</p></div>
+                    <div className="w-full sm:w-44"><ImagePickerField label="Upload / Replace Avatar" value={teacher.imageUrl || ''} onChange={(url) => updateTeacher(teacher.id,{imageUrl:url})} isDark={isDark} folder="faculty"/></div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      value={t.name}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          teachers: (draft.teachers || []).map((x) =>
-                            x.id === t.id ? { ...x, name: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Teacher Name"
-                      className={`h-8 px-2.5 rounded border font-bold ${inputCls}`}
-                    />
-                    <input
-                      value={t.specialty}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          teachers: (draft.teachers || []).map((x) =>
-                            x.id === t.id ? { ...x, specialty: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Specialty"
-                      className={`h-8 px-2.5 rounded border ${inputCls}`}
-                    />
-                    <input
-                      value={t.title}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          teachers: (draft.teachers || []).map((x) =>
-                            x.id === t.id ? { ...x, title: e.target.value } : x
-                          ),
-                        })
-                      }
-                      placeholder="Designation / Bio"
-                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
-                    />
-                    <textarea
-                      value={t.bioBn || ''}
-                      onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioBn: e.target.value } : x) })}
-                      placeholder="পরিচিতি (বাংলা)"
-                      rows={2}
-                      className={`px-2.5 py-2 rounded border col-span-2 ${inputCls}`}
-                    />
-                    <textarea
-                      value={t.bioEn || ''}
-                      onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, bioEn: e.target.value } : x) })}
-                      placeholder="Biography (English)"
-                      rows={2}
-                      className={`px-2.5 py-2 rounded border col-span-2 ${inputCls}`}
-                    />
-                    {([
-                      ['nameBn', 'নাম (বাংলা)'], ['titleBn', 'পদবি (বাংলা)'],
-                      ['specialtyBn', 'বিশেষত্ব (বাংলা)'], ['qualifications', 'Qualifications'],
-                      ['experienceYears', 'Experience'], ['subjects', 'Subjects (comma separated)'],
-                      ['subjectsBn', 'বিষয়সমূহ (কমা দিয়ে)'], ['email', 'Public Email'],
-                      ['phone', 'Public Phone'], ['location', 'Location / Branch'],
-                    ] as const).map(([key, placeholder]) => (
-                      <input
-                        key={key}
-                        value={t[key] || ''}
-                        onChange={(e) => setDraft({ ...draft, teachers: (draft.teachers || []).map((x) => x.id === t.id ? { ...x, [key]: e.target.value } : x) })}
-                        placeholder={placeholder}
-                        className={`h-8 px-2.5 rounded border ${inputCls}`}
-                      />
-                    ))}
-                    <input
-                      type="number"
-                      value={t.studentsCount}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          teachers: (draft.teachers || []).map((x) =>
-                            x.id === t.id ? { ...x, studentsCount: Number(e.target.value || 0) } : x
-                          ),
-                        })
-                      }
-                      placeholder="Students"
-                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
-                    />
-                    <input
-                      type="number"
-                      step="0.1"
-                      max={5}
-                      value={t.rating}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          teachers: (draft.teachers || []).map((x) =>
-                            x.id === t.id ? { ...x, rating: Number(e.target.value || 4.9) } : x
-                          ),
-                        })
-                      }
-                      placeholder="Rating"
-                      className={`h-8 px-2.5 rounded border font-mono ${inputCls}`}
-                    />
-                  </div>
-                  <ImagePickerField
-                    label="Instructor Portrait"
-                    value={t.imageUrl}
-                    onChange={(url) =>
-                      setDraft({
-                        ...draft,
-                        teachers: (draft.teachers || []).map((x) =>
-                          x.id === t.id ? { ...x, imageUrl: url } : x
-                        ),
-                      })
-                    }
-                    isDark={isDark}
-                    folder="faculty"
-                  />
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-500/10 pb-3">{([{id:'basic',label:'Basic'},{id:'expertise',label:'Expertise & Stats'},{id:'contact',label:'Contact & Visibility'}] as const).map((item) => <button key={item.id} type="button" onClick={() => setTeacherEditorTab(item.id)} className={`rounded-xl px-3 py-2 font-bold ${teacherEditorTab === item.id ? 'bg-orange-500 text-white' : 'bg-slate-500/10'}`}>{item.label}</button>)}<span className="flex-1"/><button type="button" onClick={() => setTeacherEditorLanguage(teacherEditorLanguage === 'en' ? 'bn' : 'en')} className="rounded-xl border border-slate-500/20 px-3 py-2 inline-flex items-center gap-1.5"><Languages className="w-3.5 h-3.5"/>{teacherEditorLanguage.toUpperCase()}</button></div>
+                  {teacherEditorTab === 'basic' && <div className="space-y-4"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{teacherEditorLanguage === 'en' ? <>{field('Full Name (English)','name',teacher.name)}{field('Designation / Job Title (English)','title',teacher.title)}{field('Specialty Display (English)','specialty',teacher.specialty)}{textArea('Short Biography (English)','bioEn',teacher.bioEn || '')}</> : <>{field('পূর্ণ নাম (বাংলা)','nameBn',teacher.nameBn || '')}{field('পদবি (বাংলা)','titleBn',teacher.titleBn || '')}{field('বিশেষত্ব (বাংলা)','specialtyBn',teacher.specialtyBn || '')}{textArea('সংক্ষিপ্ত পরিচিতি (বাংলা)','bioBn',teacher.bioBn || '')}</>}</div></div>}
+                  {teacherEditorTab === 'expertise' && <div className="space-y-4">
+                    <div className="space-y-2"><p className="font-bold">Assigned Tracks / Expertise Tags</p><div className="flex flex-wrap gap-2">{teacherTagOptions.map((tag) => <button key={tag} type="button" onClick={() => toggleTeacherTag(teacher.id,'specialty',tag)} className={`rounded-full border px-3 py-1.5 ${activeTags.includes(tag) ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-500/20'}`}>{tag}</button>)}</div></div>
+                    <div className="space-y-2"><p className="font-bold">Subjects / Teaching Categories</p><div className="flex flex-wrap gap-2">{teacherTagOptions.map((tag) => <button key={tag} type="button" onClick={() => toggleTeacherTag(teacher.id,'subjects',tag)} className={`rounded-full border px-3 py-1.5 ${subjectTags.includes(tag) ? 'bg-sky-500 border-sky-500 text-white' : 'border-slate-500/20'}`}>{tag}</button>)}</div></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{field('Qualifications','qualifications',teacher.qualifications || '')}{field('Experience (years)','experienceYears',teacher.experienceYears || '')}{field('Students Count','studentsCount',teacher.studentsCount || 0,'number')}{field('Mentor Rating (out of 5)','rating',teacher.rating || 5,'number')}</div>
+                  </div>}
+                  {teacherEditorTab === 'contact' && <div className="space-y-4"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{field('Public Email','email',teacher.email || '')}{field('Public Phone','phone',teacher.phone || '')}{field('Branch / Location','location',teacher.location || '')}</div><label className="flex items-center justify-between rounded-xl border border-slate-500/15 p-3"><span className="font-bold">Profile visibility</span><span className="inline-flex items-center gap-2"><span className={teacher.active === false ? 'text-slate-400' : 'text-emerald-500'}>{teacher.active === false ? 'Inactive' : 'Active'}</span><input type="checkbox" checked={teacher.active !== false} onChange={(event) => updateTeacher(teacher.id,{active:event.target.checked})} className="w-5 h-5 accent-orange-500"/></span></label><div className="pt-4 border-t border-rose-500/20"><button type="button" onClick={() => { if (!window.confirm(`Remove mentor profile “${teacher.name}”? This change will be saved when you publish Site Settings.`)) return; setDraft((current) => ({...current,teachers:(current.teachers || []).filter((item) => item.id !== teacher.id)})); setEditingTeacherId(null); }} className="rounded-xl border border-rose-500/30 px-4 py-2.5 text-rose-500 font-bold inline-flex items-center gap-2"><Trash2 className="w-4 h-4"/> Remove Mentor Profile</button></div></div>}
+                  <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-500/15 bg-inherit py-4"><button type="button" onClick={() => setEditingTeacherId(null)} className="rounded-xl border border-slate-500/20 px-4 py-2.5 font-bold">Close</button><button type="button" onClick={() => { setEditingTeacherId(null); setTeacherEditorNotice('Mentor changes are saved in the Site Settings draft. Use Publish Live to apply them to the website.'); }} className="rounded-xl bg-orange-500 px-4 py-2.5 text-white font-bold">Done Editing</button></div>
                 </div>
-                );
-              })}
-            </div>
-          </div>
-
+              </aside>
+            </div>;
+          })()}
           {/* Testimonials CRUD */}
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
