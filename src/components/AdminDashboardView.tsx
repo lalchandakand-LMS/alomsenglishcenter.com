@@ -466,7 +466,7 @@ export function AdminDashboardView({
     },
   ];
 
-  const handleSaveSettings = async (override?: SiteSettings): Promise<boolean> => {
+  const handleSaveSettings = async (override?: Partial<SiteSettings>): Promise<boolean> => {
     setSavingSettings(true);
     setFeedback(null);
     try {
@@ -483,7 +483,7 @@ export function AdminDashboardView({
     }
   };
 
-  const handleSaveSecuritySettings = async (override?: SiteSettings): Promise<boolean> => {
+  const handleSaveSecuritySettings = async (override?: Partial<SiteSettings>): Promise<boolean> => {
     setSavingSettings(true);
     setFeedback(null);
     try {
@@ -556,6 +556,7 @@ export function AdminDashboardView({
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
         <AdminWebsiteCmsTab
           draft={cmsDraft}
+          published={siteSettings}
           setDraft={setCmsDraft}
           mode={activeTab}
           onSaveSettings={handleSaveSettings}
