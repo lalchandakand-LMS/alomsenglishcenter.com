@@ -717,14 +717,14 @@ adminRouter.post('/users', requireAdminPin, async (req: AuthenticatedRequest, re
     if (displayName.length < 2 || displayName.length > 100) {
       res.status(400).json({ error: 'Student name must be between 2 and 100 characters.' }); return;
     }
-    if (email.length > 191 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' }); return;
     }
     if (password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'Password must be between 8 and 128 characters.' }); return;
     }
-    const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
-    if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+    if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
       res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
     }
     const db = getDb();
