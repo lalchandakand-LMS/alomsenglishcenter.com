@@ -804,6 +804,15 @@ export const apiClient = {
 
   revokeUserSessions: (uid: string) =>
     request<{ revoked: boolean; uid: string }>(`/api/admin/users/${encodeURIComponent(uid)}/revoke-sessions`, { method: 'POST' }),
+  getUserSessions: (uid: string) =>
+    request<{ sessions: Array<{
+      id: string; deviceLabel: string; userAgent: string; createdAt: string;
+      lastSeenAt: string; expiresAt: string; revokedAt: string | null; active: boolean;
+    }> }>(`/api/admin/users/${encodeURIComponent(uid)}/sessions`),
+  revokeUserSession: (uid: string, sessionId: string) =>
+    request<{ revoked: boolean; uid: string; sessionId: string }>(
+      `/api/admin/users/${encodeURIComponent(uid)}/sessions/${encodeURIComponent(sessionId)}/revoke`, { method: 'POST' }
+    ),
 
   getStudentIdCards: () =>
     request<{ cards: Array<{
