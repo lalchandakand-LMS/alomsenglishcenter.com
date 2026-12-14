@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Settings,
   ShoppingBag,
   Smartphone,
   Tag,
