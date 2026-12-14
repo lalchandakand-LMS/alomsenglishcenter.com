@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
-import type { CampusItem, UserProfile } from '../types/lms';
+import type { CampusItem, SiteSettings, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
 
@@ -11,6 +11,7 @@ interface AuthModalProps {
   onAuthenticated: (user: UserProfile) => void;
   campuses?: CampusItem[];
   logoUrl?: string;
+  authPageSettings?: SiteSettings['authPageSettings'];
   lang: AppLanguage;
 }
 
@@ -21,9 +22,13 @@ export function AuthModal({
   onAuthenticated,
   campuses = [],
   logoUrl = '/aec-logo.png',
+  authPageSettings,
   lang,
 }: AuthModalProps) {
   const bn = lang === 'bn';
+  const authConfig = authPageSettings || { registrationEnabled: true, loginEnabled: true, welcomeTitleBn: 'ইংরেজি শেখা হোক আনন্দে!', welcomeTitleEn: 'Learn English. Unlock your world.', welcomeTextBn: 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।', welcomeTextEn: 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.', backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true };
+  const registrationEnabled = authConfig.registrationEnabled !== false;
+  const loginEnabled = authConfig.loginEnabled !== false;
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,13 +45,13 @@ export function AuthModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setMode(initialMode);
+    setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
     setError(null);
     setNotice(null);
     setVerificationPending(false);
     setVerificationCode('');
     setRecoveryStep(null); setRecoveryCode(''); setNewPassword('');
-  }, [initialMode, open]);
+  }, [initialMode, open, registrationEnabled]);
 
   if (!open) return null;
 
@@ -127,7 +132,7 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#071426] p-0 sm:p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-0 sm:p-4" style={{ backgroundColor: authConfig.backgroundColor || '#071426' }}
     >
       <div className="relative my-auto grid min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-2xl sm:min-h-[min(760px,calc(100vh-2rem))] sm:rounded-[2rem] lg:grid-cols-[0.95fr_1.05fr]">
         <button
@@ -139,7 +144,7 @@ export function AuthModal({
           <X className="h-5 w-5" />
         </button>
 
-        <aside className="relative hidden overflow-hidden bg-[#071b31] px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <aside className={`relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31' }}>
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
@@ -160,12 +165,10 @@ export function AuthModal({
                 {bn ? 'আপনার শেখার নতুন যাত্রা' : 'YOUR LEARNING JOURNEY STARTS HERE'}
               </span>
               <h1 className="mt-7 text-4xl font-black leading-[1.18] tracking-tight xl:text-5xl">
-                {bn ? <>ইংরেজি শেখা<br /><span className="text-emerald-300">হোক আনন্দে!</span></> : <>Learn English.<br /><span className="text-emerald-300">Unlock your world.</span></>}
+                {bn ? authConfig.welcomeTitleBn : authConfig.welcomeTitleEn}
               </h1>
               <p className="mt-6 max-w-sm text-base leading-8 text-slate-300">
-                {bn
-                  ? 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।'
-                  : 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.'}
+                {bn ? authConfig.welcomeTextBn : authConfig.welcomeTextEn}
               </p>
             </div>
           </div>
@@ -216,17 +219,17 @@ export function AuthModal({
 
             {!verificationPending && (
               <div className="mb-7 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5">
-                <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {bn ? 'লগইন' : 'Sign in'}
-                </button>
-                <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                </button>}
+                {registrationEnabled && <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {bn ? 'রেজিস্ট্রেশন' : 'Create account'}
-                </button>
+                </button>}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              {!verificationPending && mode === 'register' && (
+              {!verificationPending && registrationEnabled && mode === 'register' && (
                 <div>
                   <label className={labelClass}>{bn ? 'আপনার সম্পূর্ণ নাম' : 'Full name'}</label>
                   <div className="relative">
