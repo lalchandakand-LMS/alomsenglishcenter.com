@@ -501,7 +501,7 @@ export function AdminDashboardView({
   };
 
   return (
-    <div className="aec-admin-reference-theme">
+    <div className="aec-admin-reference-theme h-dvh min-h-0 w-full overflow-hidden">
       <PortalWorkspaceShell
       role={user.role}
       roleTitle={siteSettings.brandName || "Alom's English Center"}
