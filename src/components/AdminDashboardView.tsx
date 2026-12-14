@@ -725,6 +725,8 @@ function AdminOperationsPanels({
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
 
   // Course Editor State
+  const [courseEditorOpen, setCourseEditorOpen] = useState(false);
+  const [courseStatusFilter, setCourseStatusFilter] = useState<'all' | 'published' | 'draft' | 'trash'>('all');
   const [courseForm, setCourseForm] = useState({
     id: '',
     title: '',
@@ -941,6 +943,7 @@ function AdminOperationsPanels({
         thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
         published: true,
       });
+      setCourseEditorOpen(false);
       await onReload();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to save course.');
@@ -1774,12 +1777,40 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'courses' || tab === 'store') {
-    const visibleCourses = courses.filter(
-      (c) => (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)) && (!q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
-    );
+    const visibleCourses = courses.filter((c) => {
+      const belongsToTab = tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
+      const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
+      const matchesStatus = courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
+      return belongsToTab && matchesSearch && matchesStatus;
+    });
+    const activeCourses = courses.filter((c) => !c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)));
+    const publishedCount = activeCourses.filter((c) => c.published).length;
+    const draftCount = activeCourses.filter((c) => !c.published).length;
+    const trashedCount = courses.filter((c) => c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category))).length;
     return (
-      <div className="space-y-6">
-        <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
+      <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
+        <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-300/25 bg-orange-400/15 text-orange-300"><BookOpen className="h-6 w-6" /></div>
+              <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-200/80">{tab === 'store' ? 'AEC DIGITAL STORE' : 'AEC LEARNING MANAGEMENT'}</p><h2 className="mt-1 text-xl font-black sm:text-2xl">{tab === 'store' ? 'Book Store Management' : 'Course Management'}</h2><p className="mt-1 text-xs text-slate-300">{tab === 'store' ? 'Manage books, digital resources and inventory.' : 'Create, organize and publish your learning programmes.'}</p></div>
+            </div>
+            <button type="button" onClick={() => { setCourseForm((current) => ({ ...current, id: '' })); setCourseEditorOpen((open) => !open); }} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400"><Plus className="h-4 w-4" />{courseEditorOpen ? 'Close Editor' : tab === 'store' ? 'Add New Book' : 'Create New Course'}</button>
+          </div>
+        </section>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {[
+            { label: 'Total Items', value: activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
+            { label: 'Published', value: publishedCount, note: 'Visible to learners', icon: <Globe className="h-4 w-4" />, tone: 'text-emerald-600 bg-emerald-500/10' },
+            { label: 'Drafts', value: draftCount, note: 'Not yet published', icon: <ClipboardList className="h-4 w-4" />, tone: 'text-amber-600 bg-amber-500/10' },
+            { label: 'Trash', value: trashedCount, note: 'Archived items', icon: <Trash2 className="h-4 w-4" />, tone: 'text-rose-600 bg-rose-500/10' },
+          ].map((metric) => <article key={metric.label} className={`rounded-2xl border p-4 shadow-sm ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}><div className="flex items-center justify-between gap-2"><span className={`text-[11px] font-semibold ${mutedText}`}>{metric.label}</span><span className={`rounded-xl p-2 ${metric.tone}`}>{metric.icon}</span></div><p className={`mt-2 text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{metric.value}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{metric.note}</p></article>)}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-500/15 p-3">
+          <div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">({visibleCourses.length})</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search and filter your catalogue by publication status.</p></div>
+          <select aria-label="Filter catalogue by status" value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as typeof courseStatusFilter)} className={`h-9 rounded-xl border px-3 text-xs font-semibold ${inputCls}`}><option value="all">All items</option><option value="published">Published</option><option value="draft">Drafts</option><option value="trash">Trash</option></select>
+        </div>
+        {courseEditorOpen && <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold inline-flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-400" />
             <span>{courseForm.id ? `Edit ${tab === 'store' ? 'Book' : 'Course'} (${courseForm.id})` : tab === 'store' ? 'Add a Book / PDF' : 'Create New Course'}</span>
@@ -1943,17 +1974,13 @@ function AdminOperationsPanels({
               {tab === 'store' ? 'Save Book' : 'Save Course'}
             </button>
           </div>
-        </form>
-
-        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">{tab === 'store' ? 'Book Store Catalogue' : 'All Courses'} ({visibleCourses.length})</h3>
-          <div className="space-y-2.5">
+        </form>}
+        <div className={`grid grid-cols-1 gap-3 2xl:grid-cols-2`}>
             {visibleCourses.map((c) => (
-              <div
-                key={c.id}
-                className={`rounded-xl border p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}
-              >
-                <div className="min-w-0">
+              <article key={c.id} className={`overflow-hidden rounded-2xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}>
+                <div className="flex gap-3">
+                  <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-500/15 bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-slate-400"><BookOpen className="h-7 w-7" /></div>}</div>
+                  <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-bold truncate">{c.title}</span>
                     {c.trashed ? (
@@ -1973,9 +2000,14 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
                   </p>
-                  {tab === 'store' && <p className={`mt-1 text-[11px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
+                  <p className={`mt-1 line-clamp-2 text-[11px] ${mutedText}`}>{c.subtitle}</p>
+                  <div className={`mt-2 flex flex-wrap items-center gap-2 text-[10px] ${mutedText}`}><span className="rounded-full bg-sky-500/10 px-2 py-1">{c.category}</span><span>{c.level}</span><span>{c.enrolledCount || 0} enrolled</span></div>
+                  <p className="mt-2 text-sm font-black text-orange-500">{formatLocalizedBdt(c.priceBdt, lang)}{c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>{formatLocalizedBdt(c.originalPriceBdt, lang)}</span>}</p>
+                  {tab === 'store' && <p className={`mt-1 text-[10px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
                 </div>
-                <div className="flex items-center gap-2">
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/10 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
                   {tab === 'store' && (
                     <>
                       <button type="button" onClick={async () => { try { const result = await apiClient.getStoreInventoryHistory(c.id); const summary = result.movements.length ? result.movements.map((m) => `${new Date(m.createdAt).toLocaleString()} · ${m.action} ${m.quantity} · ${m.before} → ${m.after} · ${m.actorEmail}${m.note ? ` · ${m.note}` : ''}`).join('\\n') : 'No stock movements recorded yet.'; window.alert(`Inventory history — ${c.title}\\nCurrent stock: ${result.stockQuantity ?? 'Not initialized'}\\n\\n${summary}`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to load inventory history.'); } }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer">History</button>
@@ -1986,7 +2018,8 @@ function AdminOperationsPanels({
                   )}
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setCourseEditorOpen(true);
                       setCourseForm({
                         id: c.id,
                         title: c.title,
@@ -2008,8 +2041,8 @@ function AdminOperationsPanels({
                         durationLabel: c.durationLabel || '12 Weeks',
                         thumbnailUrl: c.thumbnailUrl || '',
                         published: c.published,
-                      })
-                    }
+                      });
+                    }}
                     className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
                   >
                     Edit
@@ -2043,7 +2076,7 @@ function AdminOperationsPanels({
                 </div>
               </div>
             ))}
-          </div>
+          {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
         </div>
       </div>
     );
