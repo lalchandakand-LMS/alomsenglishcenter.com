@@ -37,10 +37,6 @@ export function AdminCarouselStudio({ draft, publishedSlides, setDraft, lang }: 
     const liveVersion = publishedSlides.find((item) => item.id === slide.id);
     return Boolean(liveVersion && slide.active && JSON.stringify(liveVersion) === JSON.stringify(slide));
   };
-  const isSlidePublished = (slide: HeroSliderItem) => {
-    const liveVersion = publishedSlides.find((item) => item.id === slide.id);
-    return Boolean(liveVersion && slide.active && JSON.stringify(liveVersion) === JSON.stringify(slide));
-  };
   const selectedIndex = selected ? slides.findIndex((slide) => slide.id === selected.id) : -1;
   const selectRelativeSlide = (direction: -1 | 1) => {
     if (!slides.length || selectedIndex < 0) return;
