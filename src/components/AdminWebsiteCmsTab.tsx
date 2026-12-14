@@ -1133,7 +1133,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'carousel' && <AdminCarouselStudio draft={draft} setDraft={setDraft} lang={lang} />}
+      {cmsTab === 'carousel' && <AdminCarouselStudio draft={draft} publishedSlides={published.heroSliders || []} setDraft={setDraft} lang={lang} />}
 
       {cmsTab === 'hero' && (
         <div className={`rounded-2xl p-6 space-y-5 text-xs ${panelCls}`}>
