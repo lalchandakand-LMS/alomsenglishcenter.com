@@ -632,6 +632,50 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-live-background-controls">
+            <div>
+              <p className="text-xs font-extrabold">Homepage Live Background Studio</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Choose a live dark background style and fine-tune its colors. The starfield and sunrise remain layered above it.</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {([
+                { id: 'midnight', label: 'Midnight', start: '#020617', end: '#000000', glow: '#1D4ED8' },
+                { id: 'aurora', label: 'Aurora', start: '#031B2B', end: '#020617', glow: '#0D9488' },
+                { id: 'ocean', label: 'Deep Ocean', start: '#082F49', end: '#020617', glow: '#0284C7' },
+                { id: 'violet', label: 'Violet Night', start: '#1E1045', end: '#050510', glow: '#8B5CF6' },
+                { id: 'custom', label: 'Custom', start: theme.homepageBackgroundStart || '#020617', end: theme.homepageBackgroundEnd || '#000000', glow: theme.homepageBackgroundGlow || '#1D4ED8' },
+              ] as const).map((preset) => {
+                const active = (theme.homepageBackgroundPreset || 'midnight') === preset.id;
+                return <button key={preset.id} type="button" aria-pressed={active}
+                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), homepageBackgroundPreset: preset.id, homepageBackgroundStart: preset.start, homepageBackgroundEnd: preset.end, homepageBackgroundGlow: preset.glow } }))}
+                  className={`rounded-xl border p-3 text-left transition ${active ? 'border-orange-400 ring-1 ring-orange-400/40 bg-orange-500/10' : subPanelCls}`}>
+                  <span className="block h-8 rounded-lg mb-2" style={{ background: `radial-gradient(circle at 50% 20%, ${preset.glow}, transparent 65%), linear-gradient(180deg, ${preset.start}, ${preset.end})` }} />
+                  <span className="text-xs font-bold">{preset.label}</span>
+                  {active && <span className="block mt-1 text-[10px] text-orange-300">ACTIVE</span>}
+                </button>;
+              })}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {([
+                { key: 'homepageBackgroundStart', label: 'Top background color', fallback: '#020617' },
+                { key: 'homepageBackgroundEnd', label: 'Bottom background color', fallback: '#000000' },
+                { key: 'homepageBackgroundGlow', label: 'Ambient glow color', fallback: '#1D4ED8' },
+              ] as const).map((item) => {
+                const value = normalizeHexColor(String(theme[item.key] || item.fallback), item.fallback);
+                return <label key={item.key} className={`rounded-xl border p-3 text-xs font-semibold space-y-2 ${subPanelCls}`}>
+                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2">
+                    <input type="color" value={value} onChange={(event) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), homepageBackgroundPreset: 'custom', [item.key]: event.target.value.toUpperCase() } }))} className="h-9 w-10 bg-transparent" />
+                    <span className="font-mono">{value}</span>
+                  </span>
+                </label>;
+              })}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />Save Live Background</button>
+            </div>
+          </div>
+
           <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-portal-glass-controls">
             <div>
               <p className="text-xs font-extrabold">All Portal Glass Controls</p>
