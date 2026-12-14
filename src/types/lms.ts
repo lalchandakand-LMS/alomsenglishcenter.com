@@ -666,10 +666,6 @@ export interface ThemeColorsSettings {
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   primaryAccent: string;
   /** Admin dashboard reference artwork and palette, shared by web and native admin surfaces. */
-  /** Optional image used in the Admin dashboard's three-column reference hero. */
-  adminDashboardHeroImage?: string;
-  /** Optional campus/building artwork shown on the right side of the Admin welcome hero. */
-  adminDashboardCampusImage?: string;
   adminDashboardBackgroundImage?: string;
   adminDashboardOverlayOpacity?: number;
   adminDashboardPrimaryColor?: string;
@@ -820,9 +816,6 @@ export interface MobileAppControlSettings {
   maintenanceMode?: boolean;
   maintenanceMessageBn?: string;
   maintenanceMessageEn?: string;
-  websiteMaintenanceMode?: boolean;
-  websiteMaintenanceMessageBn?: string;
-  websiteMaintenanceMessageEn?: string;
   studentRegistrationEnabled?: boolean;
   courseCatalogEnabled?: boolean;
   liveClassesEnabled?: boolean;
@@ -934,6 +927,9 @@ export interface SiteSettings {
     hideAdminNavLink: boolean;
     requirePinAndOtp: boolean;
     adminContactEmail: string;
+    /** Discourage casual copying; browser-delivered assets can never be made fully secret. */
+    protectContextMenu?: boolean;
+    blockDevToolsShortcuts?: boolean;
   };
   /** Admin-controlled verification policy. SMS remains disabled until an approved delivery route is configured. */
   verificationSettings?: {
