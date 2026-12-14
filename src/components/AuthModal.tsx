@@ -26,7 +26,7 @@ export function AuthModal({
   lang,
 }: AuthModalProps) {
   const bn = lang === 'bn';
-  const authConfig = authPageSettings || { registrationEnabled: true, loginEnabled: true, welcomeTitleBn: 'ইংরেজি শেখা হোক আনন্দে!', welcomeTitleEn: 'Learn English. Unlock your world.', welcomeTextBn: 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।', welcomeTextEn: 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.', backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true };
+  const authConfig = authPageSettings || { registrationEnabled: true, loginEnabled: true, welcomeTitleBn: 'ইংরেজি শেখা হোক আনন্দে!', welcomeTitleEn: 'Learn English. Unlock your world.', welcomeTextBn: 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।', welcomeTextEn: 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.', backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true, promoImageUrl: '', promoImagePosition: 'cover' as const };
   const registrationEnabled = authConfig.registrationEnabled !== false;
   const loginEnabled = authConfig.loginEnabled !== false;
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -144,7 +144,7 @@ export function AuthModal({
           <X className="h-5 w-5" />
         </button>
 
-        <aside className={`relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31' }}>
+        <aside className={`relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
@@ -187,9 +187,9 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="flex items-center justify-center px-5 py-16 sm:px-10 lg:px-14">
+        <main className="flex min-h-full items-center justify-center px-5 py-16 sm:px-10 lg:px-14" style={{ color: '#fff' }}>
           <div className="w-full max-w-md">
-            <div className="mb-8 lg:hidden">
+            <div className={`mb-8 lg:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
