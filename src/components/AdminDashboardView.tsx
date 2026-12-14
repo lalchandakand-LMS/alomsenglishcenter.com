@@ -920,6 +920,7 @@ function AdminOperationsPanels({
     photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '',
     quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '',
   });
+  const [admissionPhotoUploading, setAdmissionPhotoUploading] = useState(false);
 
 
   // Coupon Form
@@ -2314,6 +2315,7 @@ function AdminOperationsPanels({
         <form onSubmit={async (event) => {
           event.preventDefault();
           try {
+            if (admissionPhotoUploading) throw new Error('Wait for the student photo upload to finish.');
             await adminApi.createAdmissionApplication(admissionDraft);
             setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' });
             onNotify('Admission application saved as Pending review.');
@@ -2326,13 +2328,65 @@ function AdminOperationsPanels({
             {([
               ['applicantName','Student full name'],['phone','Student phone'],['email','Student account email'],
               ['schoolName','School / Institution'],['className','Class / Grade'],['rollNumber','Roll number'],
-              ['photoUrl','Student photo URL'],['guardianName','Guardian name'],['guardianPhone','Guardian phone'],
+              ['guardianName','Guardian name'],['guardianPhone','Guardian phone'],
               ['guardianRelation','Guardian relation'],['quota','Quota / Scholarship'],['address','Full address'],
             ] as Array<[keyof typeof admissionDraft,string]>).map(([key,label]) => (
               <input key={key} required={key === 'applicantName' || key === 'phone'} type={key === 'email' ? 'email' : 'text'}
                 value={admissionDraft[key]} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, [key]: event.target.value }))}
                 placeholder={label} aria-label={label} className={`h-9 px-3 rounded-lg border ${inputCls}`} />
             ))}
+            <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-orange-400/40 bg-orange-500/5 p-3 space-y-2">
+              <label className="block text-xs font-bold text-orange-300">Student photo · PNG, JPG or WEBP · Max 5 MB</label>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label="Upload student admission photo"
+                  disabled={admissionPhotoUploading}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                      onNotify('Choose a PNG, JPG or WEBP image.');
+                      return;
+                    }
+                    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+                      onNotify('Student photo must be between 1 byte and 5 MB.');
+                      return;
+                    }
+                    setAdmissionPhotoUploading(true);
+                    try {
+                      const dataUrl = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Unable to read the selected image.'));
+                        reader.onerror = () => reject(new Error('Unable to read the selected image.'));
+                        reader.readAsDataURL(file);
+                      });
+                      const uploaded = await adminApi.uploadMedia({ dataUrl, filename: file.name, folder: 'admissions' });
+                      setAdmissionDraft((prev) => ({ ...prev, photoUrl: uploaded.url }));
+                      onNotify('Student photo uploaded to the Media Library.');
+                    } catch (error) {
+                      onNotify(error instanceof Error ? error.message : 'Unable to upload student photo.');
+                    } finally {
+                      setAdmissionPhotoUploading(false);
+                    }
+                  }}
+                  className="block max-w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:font-bold file:text-white"
+                />
+                {admissionPhotoUploading && <span className="text-xs text-orange-300">Uploading photo…</span>}
+                {admissionDraft.photoUrl && (
+                  <a href={admissionDraft.photoUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-xs text-sky-400 underline">Preview uploaded photo</a>
+                )}
+              </div>
+              <input
+                value={admissionDraft.photoUrl}
+                onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, photoUrl: event.target.value }))}
+                placeholder="Or paste an existing photo URL"
+                aria-label="Student photo URL"
+                className={`h-9 w-full px-3 rounded-lg border ${inputCls}`}
+              />
+            </div>
             <select value={admissionDraft.courseId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, courseId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
               <option value="">Select course for admission</option>
               {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
