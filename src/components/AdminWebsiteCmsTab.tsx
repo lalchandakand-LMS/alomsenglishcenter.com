@@ -702,6 +702,14 @@ export function AdminWebsiteCmsTab({
               <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Allow Student Registration</span><input type="checkbox" checked={auth.registrationEnabled} onChange={e=>updateAuth({registrationEnabled:e.target.checked})} /></label>
               <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Show Welcome / Promo Panel</span><input type="checkbox" checked={auth.promoPanelEnabled} onChange={e=>updateAuth({promoPanelEnabled:e.target.checked})} /></label>
             </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ImagePickerField label="Large Login / Registration Side Image" value={auth.promoImageUrl || ''} onChange={(promoImageUrl) => updateAuth({ promoImageUrl })} isDark={isDark} folder="auth-pages" />
+              <label className="block space-y-1 text-xs font-semibold">Image fit
+                <select value={auth.promoImagePosition || 'cover'} onChange={e=>updateAuth({promoImagePosition:e.target.value as 'cover'|'contain'})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}>
+                  <option value="cover">Cover — fill the panel</option><option value="contain">Contain — show full image</option>
+                </select>
+              </label>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1 text-xs font-semibold">Welcome title (বাংলা)<input value={auth.welcomeTitleBn} onChange={e=>updateAuth({welcomeTitleBn:e.target.value})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
               <label className="block space-y-1 text-xs font-semibold">Welcome title (English)<input value={auth.welcomeTitleEn} onChange={e=>updateAuth({welcomeTitleEn:e.target.value})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
