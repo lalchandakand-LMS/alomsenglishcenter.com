@@ -55,6 +55,7 @@ export interface PortalNavGroup {
     label: string;
     icon: ReactNode;
     badge?: number;
+    children?: Array<{ id: string; label: string; icon?: ReactNode; badge?: number }>;
   }>;
 }
 
@@ -122,6 +123,11 @@ export function PortalWorkspaceShell({
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [expandedNavItems, setExpandedNavItems] = useState<string[]>(['settings']);
+  useEffect(() => {
+    const activeParent = navGroups.flatMap((group) => group.items).find((item) => item.children?.some((child) => child.id === activeTab));
+    if (activeParent) setExpandedNavItems((current) => current.includes(activeParent.id) ? current : [...current, activeParent.id]);
+  }, [activeTab, navGroups]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileName, setProfileName] = useState(user?.displayName || userDisplayName);
@@ -326,45 +332,55 @@ export function PortalWorkspaceShell({
                 </p>
                 <nav aria-label={group.groupLabel} className="space-y-1">
                   {group.items.map((item) => {
-                    const active = activeTab === item.id;
+                    const active = activeTab === item.id || Boolean(item.children?.some((child) => child.id === activeTab));
+                    const hasChildren = Boolean(item.children?.length);
+                    const expanded = expandedNavItems.includes(item.id);
                     return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectTab(item.id);
-                          setMobileNavOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
-                          active
-                            ? (isSharedGlassWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
-                            : isSharedGlassWorkspace
-                              ? 'text-blue-50/85 hover:bg-white/10 hover:text-white'
-                              : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          {item.icon}
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {typeof item.badge === 'number' && item.badge > 0 ? (
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${
-                              active
-                                ? 'bg-white/25 text-white'
-                                : isDark
-                                  ? 'bg-white/10 text-slate-200'
-                                  : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {item.badge}
+                      <div key={item.id} className="space-y-1">
+                        <button
+                          type="button"
+                          aria-expanded={hasChildren ? expanded : undefined}
+                          onClick={() => {
+                            if (hasChildren) {
+                              setExpandedNavItems((current) => expanded ? current.filter((id) => id !== item.id) : [...current, item.id]);
+                              return;
+                            }
+                            onSelectTab(item.id);
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
+                            active
+                              ? (isSharedGlassWorkspace ? 'bg-gradient-to-r from-[#1CB7FF] via-[#246BFF] to-[#7A35F6] text-white shadow-[0_8px_22px_rgba(35,111,255,0.42)] ring-1 ring-cyan-200/30' : 'bg-gradient-to-r from-[#FF9F1C] to-[#F97316] text-white shadow-lg shadow-orange-500/25')
+                              : isSharedGlassWorkspace
+                                ? 'text-blue-50/85 hover:bg-white/10 hover:text-white'
+                                : isDark ? 'text-slate-300 hover:bg-white/[0.06] hover:text-white' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            {item.icon}
+                            <span className="truncate">{item.label}</span>
                           </span>
-                        ) : (
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 shrink-0 opacity-60 ${active ? 'text-white' : ''}`}
-                          />
+                          {typeof item.badge === 'number' && item.badge > 0 ? (
+                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${active ? 'bg-white/25 text-white' : isDark ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>
+                          ) : (
+                            <ChevronDown className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${expanded ? 'rotate-180' : ''} ${active ? 'text-white' : ''}`} />
+                          )}
+                        </button>
+                        {hasChildren && expanded && (
+                          <div className="ml-4 space-y-1 border-l border-orange-400/25 pl-3">
+                            {item.children!.map((child) => {
+                              const childActive = activeTab === child.id;
+                              return (
+                                <button key={child.id} type="button" onClick={() => { onSelectTab(child.id); setMobileNavOpen(false); }}
+                                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[11px] font-semibold transition ${childActive ? (isDark ? 'bg-orange-500/20 text-orange-200 ring-1 ring-orange-400/30' : 'bg-orange-50 text-orange-700 ring-1 ring-orange-200') : isDark ? 'text-slate-400 hover:bg-white/[0.06] hover:text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                                  <span className="flex min-w-0 items-center gap-2">{child.icon || <span className="h-1.5 w-1.5 rounded-full bg-current opacity-60" />}<span className="truncate">{child.label}</span></span>
+                                  {typeof child.badge === 'number' && child.badge > 0 && <span className="text-[10px] tabular-nums opacity-75">{child.badge}</span>}
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
                 </nav>
@@ -810,7 +826,7 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 space-y-6">
+        <main className="flex-none p-4 sm:p-6 space-y-6">
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >
