@@ -386,6 +386,9 @@ export interface CategoryDefinition {
   colorTo: string;
   active: boolean;
   order: number;
+  featured?: boolean;
+  descriptionBn?: string;
+  descriptionEn?: string;
 }
 
 export interface CourseLevelDefinition {
