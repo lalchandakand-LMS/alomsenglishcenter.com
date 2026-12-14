@@ -469,6 +469,23 @@ export function AdminDashboardView({
     }
   };
 
+  const handleSaveSecuritySettings = async (override?: SiteSettings): Promise<boolean> => {
+    setSavingSettings(true);
+    setFeedback(null);
+    try {
+      const saved = await apiClient.saveAdminSettings(override || cmsDraft);
+      setCmsDraft(saved);
+      await onSettingsSaved();
+      setFeedback('Security & Maintenance settings saved.');
+      return true;
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Unable to save settings.');
+      return false;
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   return (
     <div className="aec-admin-reference-theme">
       <PortalWorkspaceShell
@@ -532,7 +549,7 @@ export function AdminDashboardView({
           lang={lang}
         />
       ) : activeTab === 'app-control' ? (
-        <AdminAppControlTab draft={cmsDraft} onSaveSettings={handleSaveSettings} saving={savingSettings} lang={lang} />
+        <AdminAppControlTab draft={cmsDraft} onSaveSettings={handleSaveSecuritySettings} saving={savingSettings} lang={lang} />
       ) : activeTab === 'student-id-cards' ? (
         <AdminStudentIdCardsTab />
       ) : activeTab === 'updates' ? (

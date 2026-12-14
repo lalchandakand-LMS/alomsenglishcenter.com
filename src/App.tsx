@@ -66,7 +66,11 @@ export default function App() {
   const initialRoute = useMemo(
     () =>
       typeof window !== 'undefined'
-        ? parseInitialAppRoute(window.location.search, window.location.pathname)
+        ? parseInitialAppRoute(
+            window.location.search,
+            window.location.pathname,
+            (window as Window & { __AEC_SECRET_ADMIN_ENTRY__?: boolean }).__AEC_SECRET_ADMIN_ENTRY__ === true
+          )
         : { view: 'home' as AppView, courseId: null, isSecretAdmin: false },
     []
   );
@@ -348,9 +352,12 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
       if (view === 'admin') {
-        nextUrl.searchParams.set('view', 'admin');
-        nextUrl.searchParams.delete('admin');
-        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+        const privateAdminPath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
+        if (privateAdminPath) {
+          nextUrl.search = '';
+          nextUrl.pathname = privateAdminPath;
+          window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+        }
       } else if (view === 'landing-teachers') {
         nextUrl.search = '';
         nextUrl.pathname = '/teachers';
@@ -934,6 +941,9 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={async (authenticatedUser) => {
           setUser(authenticatedUser);
+          if (initialRoute.isSecretAdmin && authenticatedUser.role === 'admin') {
+            setActiveView('admin');
+          }
           await refreshStudentOverview();
         }}
         campuses={siteSettings.campuses || []}

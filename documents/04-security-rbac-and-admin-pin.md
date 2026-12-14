@@ -57,7 +57,10 @@ Branch assignment is not editable through self-service profile updates. Admin ma
 - Complete CSRF/Origin protection, session/device revocation, and production acceptance testing remain follow-up work.
 - Before production rollout, test real Resend delivery and the full registration → verification → login journey against the actual cPanel MySQL database.
 
-## 7. Secret Admin Access
+## 7. Private Admin Access
 
-- Direct path: /admin-secret or /?admin=secret.
-- Keyboard shortcut: Ctrl + Shift + A (Windows/Linux) or Cmd + Shift + A (macOS).
+- The owner can set a custom private URL in Admin → Website, App & Maintenance → Custom Private Admin URL. Leave it blank to use the hidden fallback path /admin-secret.
+- The active private route is served with noindex/no-follow and no-store headers. The configured slug is returned only in the authenticated Admin bootstrap; it is not included in public website settings.
+- Public query aliases such as ?view=admin and ?admin=secret do not open the Admin workspace. The server must explicitly authorize the private entry route before the frontend can render the Admin sign-in flow.
+- A private URL is an additional discovery barrier, not authentication. Admin login, server-side Admin role checks, and Admin PIN verification remain required.
+- After a successful URL change, the current Admin session navigates to the new route. The previous custom route stops opening the Admin sign-in screen.
