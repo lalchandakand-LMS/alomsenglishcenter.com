@@ -92,6 +92,7 @@ import {
 } from './PortalWorkspaceShell';
 
 interface AdminDashboardViewProps {
+  onChangeLang: (next: AppLanguage) => void;
   user: UserProfile | null;
   siteSettings: SiteSettings;
   notifications: AppNotification[];
@@ -203,6 +204,7 @@ export function AdminDashboardView({
   onBackHome,
   onNavigateView,
   onSettingsSaved,
+  onChangeLang,
   onProfileUpdated,
   lang,
 }: AdminDashboardViewProps) {
@@ -513,6 +515,7 @@ export function AdminDashboardView({
       logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl}
       glassSettings={cmsDraft.themeColors}
       lang={lang}
+       onChangeLang={onChangeLang}
       navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={(id) => setActiveTab(id as AdminTab)}
