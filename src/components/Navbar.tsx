@@ -326,17 +326,13 @@ export function Navbar({
             </button>
             {classMenuOpen && (
               <div className="absolute left-0 top-full pt-1.5 z-50 w-60">
-                <div className="rounded-2xl bg-white border border-slate-200 shadow-2xl p-2 text-slate-900">
+                <div className="rounded-2xl border border-emerald-300/25 bg-[#071426]/95 shadow-[0_16px_48px_rgba(0,0,0,.55),0_0_24px_rgba(16,185,129,.16)] p-2 text-white backdrop-blur-2xl">
                   {classLandingItems.map((lp) => (
                     <button
                       key={lp.id}
                       type="button"
                       onClick={() => handleNavClick(lp.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left ${
-                        activeView === lp.id
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'text-slate-800 hover:bg-emerald-50 hover:text-emerald-700'
-                      }`}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}
                     >
                       <span>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span>
                     </button>
@@ -345,7 +341,7 @@ export function Navbar({
                   <button
                     type="button"
                     onClick={() => handleSelectTrackAndScroll('Admission')}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer text-left"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"
                   >
                     {lang === 'bn' ? 'বিশ্ববিদ্যালয় এডমিশন ব্যাচ' : 'University Admission'}
                   </button>
@@ -375,7 +371,7 @@ export function Navbar({
             </button>
             {tracksOpen && (
               <div className="absolute left-0 top-full pt-1.5 z-50 w-64">
-                <div className="rounded-2xl bg-white border border-slate-200 shadow-2xl p-2 text-slate-900">
+                <div className="rounded-2xl border border-emerald-300/25 bg-[#071426]/95 shadow-[0_16px_48px_rgba(0,0,0,.55),0_0_24px_rgba(16,185,129,.16)] p-2 text-white backdrop-blur-2xl">
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {lang === 'bn' ? 'ইংরেজি ও স্কিলস পেজ' : 'English Landing Pages'}
                   </p>
@@ -384,7 +380,7 @@ export function Navbar({
                       key={lp.id}
                       type="button"
                       onClick={() => handleNavClick(lp.id)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer text-left"
+                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"
                     >
                       <span className="truncate">{lang === 'bn' ? lp.labelBn : lp.labelEn}</span>
                     </button>
@@ -409,7 +405,7 @@ export function Navbar({
                       key={cat.slug}
                       type="button"
                       onClick={() => handleSelectTrackAndScroll(cat.slug)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer text-left"
+                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"
                     >
                       <span className="truncate">{cat.label}</span>
                       <span className="text-[10px] font-mono text-emerald-600">{cat.badge}</span>
@@ -457,7 +453,7 @@ export function Navbar({
             </button>
             {portalsOpen && (
               <div className="absolute left-0 top-full pt-1.5 z-50 w-56">
-                <div className="rounded-2xl bg-white border border-slate-200 shadow-2xl p-2 text-slate-900">
+                <div className="rounded-2xl border border-emerald-300/25 bg-[#071426]/95 shadow-[0_16px_48px_rgba(0,0,0,.55),0_0_24px_rgba(16,185,129,.16)] p-2 text-white backdrop-blur-2xl">
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {lang === 'bn' ? 'রোল ও ভেরিফিকেশন প্যানেল' : 'Panels & Verification'}
                   </p>
