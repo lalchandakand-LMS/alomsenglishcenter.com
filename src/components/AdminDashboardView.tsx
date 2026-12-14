@@ -451,7 +451,7 @@ export function AdminDashboardView({
           label: lang === 'bn' ? 'সেটিংস' : 'Settings',
           icon: <Settings className="w-4 h-4" />,
           children: [
-            { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Slider & SEO', icon: <Globe className="w-3.5 h-3.5" /> },
+            { id: 'cms', label: lang === 'bn' ? 'সাইট সেটিংস' : 'Site Settings', icon: <Globe className="w-3.5 h-3.5" /> },
             { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-3.5 h-3.5" /> },
             { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Effects', icon: <Palette className="w-3.5 h-3.5" /> },
             { id: 'app-control', label: lang === 'bn' ? 'ওয়েবসাইট, অ্যাপ ও মেইনটেন্যান্স' : 'Website, App & Maintenance', icon: <Smartphone className="w-3.5 h-3.5" /> },
