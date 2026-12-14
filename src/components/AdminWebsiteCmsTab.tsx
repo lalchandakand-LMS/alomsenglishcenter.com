@@ -3007,12 +3007,14 @@ export function AdminWebsiteCmsTab({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold mb-1">HTML Meta Title</label>
+                <label className="block font-semibold mb-1">Website Browser &amp; Social Share Title</label>
                 <input
                   value={seo.siteTitle}
+                  maxLength={100}
                   onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, siteTitle: e.target.value } })}
                   className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
+                <p className={`mt-1 text-[11px] ${mutedText}`}>Controls the homepage browser title and Facebook, Messenger, WhatsApp and Twitter link-preview title. Save and publish CMS changes to apply.</p>
               </div>
               <div>
                 <label className="block font-semibold mb-1">HTTPS Asset CDN Base URL (optional)</label>

@@ -535,6 +535,8 @@ export default function App() {
       ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
       : titles[activeView] || brand;
     const title = pageSeo?.title?.trim() || defaultTitle;
+    const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
+    const documentTitle = activeView === 'home' ? homepageShareTitle : title + ' | ' + brand;
     const defaultDescription = course
       ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
       : activeView === 'landing-category'
@@ -545,7 +547,7 @@ export default function App() {
       ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
       : activeView === 'landing-teachers' ? '/teachers'
         : SEO_PROGRAM_PATHS[activeView] || (course ? '/course/' + course.id : '/');
-    document.title = title + ' | ' + brand;
+    document.title = documentTitle;
     const setMeta = (name: string, content: string) => {
       let el = document.head.querySelector('meta[name="' + name + '"]') as HTMLMetaElement | null;
       if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el); }
@@ -558,7 +560,8 @@ export default function App() {
     };
     setMeta('description', description);
     setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
-    setProperty('og:title', document.title);
+    setProperty('og:title', documentTitle);
+    setMeta('twitter:title', documentTitle);
     setProperty('og:description', description);
     setProperty('og:type', course ? 'article' : 'website');
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
@@ -617,7 +620,7 @@ export default function App() {
     if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
       window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
     }
-  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl]);
+  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl, siteSettings.seoMeta?.siteTitle]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse

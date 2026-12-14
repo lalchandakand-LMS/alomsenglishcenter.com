@@ -348,6 +348,15 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             return;
           }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          if (req.path === '/') {
+            const settings = await getSiteSettings(db);
+            const title = settings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
+            const description = settings.seoMeta?.metaDescription?.trim() || "Aloms English Center — English learning, IELTS and Spoken English courses in Bangladesh.";
+            const imageValue = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
+            const imageUrl = imageValue.startsWith('https://') || imageValue.startsWith('http://') ? imageValue : new URL(imageValue, publicSiteUrl).href;
+            const schema = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, description, url: publicSiteUrl };
+            html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema });
+          }
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
             '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
             '/programs/ssc': { key: 'landing-ssc', title: 'SSC English Preparation', description: 'Prepare for SSC English with structured lessons, practice, mock exams and expert guidance.' },
