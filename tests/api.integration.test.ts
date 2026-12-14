@@ -2931,18 +2931,42 @@ test('Admin can revoke every other user session with PIN protection and an audit
     method: 'POST', token: adminToken, pinToken: adminPinToken,
   });
   assert.equal(selfRevoke.status, 400, 'Admin cannot revoke their own active session');
+
+  const listed = await apiJson<{ sessions: Array<{ id: string; active: boolean; deviceLabel: string }> }>(
+    '/api/admin/users/' + login.data.user.uid + '/sessions',
+    { token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(listed.status, 200);
+  assert.equal(listed.data.sessions.length, 1, 'new logins must create a persistent device session');
+  assert.equal(listed.data.sessions[0].active, true);
+  assert.ok(listed.data.sessions[0].deviceLabel);
+
+  const revokeOne = await apiJson<{ revoked: boolean }>(
+    '/api/admin/users/' + login.data.user.uid + '/sessions/' + listed.data.sessions[0].id + '/revoke',
+    { method: 'POST', token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(revokeOne.status, 200);
+  assert.equal(revokeOne.data.revoked, true);
+  const afterSingleRevoke = await apiJson('/api/auth/me', { token: login.data.token });
+  assert.equal(afterSingleRevoke.status, 401, 'revoking one device must invalidate only that device token');
+
+  const secondLogin = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'nabila.student@example.com', password: 'StudentPass!2026' },
+  });
+  assert.equal(secondLogin.status, 200);
   const revoked = await apiJson<{ revoked: boolean; uid: string }>(
-    '/api/admin/users/' + login.data.user.uid + '/revoke-sessions',
+    '/api/admin/users/' + secondLogin.data.user.uid + '/revoke-sessions',
     { method: 'POST', token: adminToken, pinToken: adminPinToken },
   );
   assert.equal(revoked.status, 200);
   assert.equal(revoked.data.revoked, true);
-  const rejected = await apiJson('/api/auth/me', { token: login.data.token });
+  const rejected = await apiJson('/api/auth/me', { token: secondLogin.data.token });
   assert.equal(rejected.status, 401, 'previously issued token must be rejected after Admin revocation');
   const audit = await db.get<{ summary: string }>(
     "SELECT summary FROM activity_logs WHERE action_type = 'user_sessions_revoked' ORDER BY created_at DESC LIMIT 1"
   );
-  assert.ok(audit?.summary.includes(login.data.user.uid));
+  assert.ok(audit?.summary.includes(secondLogin.data.user.uid));
 });
 
 test('admin role or active-state changes revoke previously issued user sessions', async () => {
