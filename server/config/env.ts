@@ -70,11 +70,6 @@ export function loadOrCreateLocalSecret(
   }
 }
 
-export function resolvePrivateAdminEntryPath(value?: string): string | null {
-  const configured = value?.trim() || '';
-  return /^[a-f0-9]{64}$/i.test(configured) ? '/' + configured : null;
-}
-
 /** Validate an Admin-selected URL slug. This is a discovery barrier, never authentication. */
 export function resolveCustomAdminEntryPath(value?: string): string | null {
   const slug = (value || '').trim().replace(/^\\/+/, '').toLowerCase();
@@ -100,8 +95,6 @@ export const ENV = {
   sqlitePath: path.resolve(projectRoot, process.env.SQLITE_PATH || './storage/aloms-lms.sqlite'),
   sessionSecret: loadOrCreateLocalSecret('SESSION_SECRET'),
   updateSigningSecret: loadOrCreateLocalSecret('UPDATE_SIGNING_SECRET'),
-  // Optional high-entropy fallback; the Admin may also choose a private slug in settings.
-  privateAdminEntryPath: resolvePrivateAdminEntryPath(process.env.ADMIN_ROUTE_SECRET),
   adminInitialEmail: process.env.ADMIN_EMAIL || 'admin@alomsenglishcenter.com',
   adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD || '',
   adminInitialPin: process.env.ADMIN_INITIAL_PIN || '',
