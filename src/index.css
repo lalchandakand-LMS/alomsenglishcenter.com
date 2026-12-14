@@ -2691,3 +2691,8 @@
     transition: none !important;
   }
 }
+
+/* Optional, restrained Ken Burns motion for the public hero slider. */
+@keyframes aec-hero-slide-subtle-zoom { from { transform: scale(1); } to { transform: scale(1.055); } }
+.aec-hero-slide-image-zoom { animation: aec-hero-slide-subtle-zoom 8s ease-out both; transform-origin: center center; }
+@media (prefers-reduced-motion: reduce) { .aec-hero-slide-image-zoom { animation: none !important; } }
