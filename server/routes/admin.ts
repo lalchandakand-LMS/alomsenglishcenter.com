@@ -712,6 +712,10 @@ adminRouter.post('/users/:uid/sessions/:sessionId/revoke', requireAdminPin, asyn
     const uid = String(req.params.uid || '').trim();
     const sessionId = String(req.params.sessionId || '').trim();
     if (!uid || !sessionId) { res.status(400).json({ error: 'User and session IDs are required.' }); return; }
+    if (sessionId === req.sessionId) {
+      res.status(400).json({ error: 'You cannot revoke the device session currently being used for this Admin action.' });
+      return;
+    }
     const db = getDb();
     const now = new Date().toISOString();
     const target = await db.get<{ email: string }>('SELECT email FROM users WHERE uid = ?', [uid]);
