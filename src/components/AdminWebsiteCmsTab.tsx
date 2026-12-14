@@ -140,11 +140,16 @@ export function AdminWebsiteCmsTab({
   published,
   setDraft,
   mode,
-  onSaveSettings,
+  onSaveSettings: saveSettings,
   saving,
   lang,
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  // Confirm every explicit CMS save/publish action before persisting changes.
+  const onSaveSettings = async (override?: Partial<SiteSettings>): Promise<boolean> => {
+    if (!window.confirm('Are you sure you want to save these changes?')) return false;
+    return saveSettings(override);
+  };
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
