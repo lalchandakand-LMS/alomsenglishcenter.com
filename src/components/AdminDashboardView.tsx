@@ -826,6 +826,12 @@ function AdminOperationsPanels({
   const [verificationHistoryLoading, setVerificationHistoryLoading] = useState<string | null>(null);
   const [verificationHistoryHasMore, setVerificationHistoryHasMore] = useState<Record<string, boolean>>({});
   const [verificationHistoryOpen, setVerificationHistoryOpen] = useState<string | null>(null);
+  const [deviceSessions, setDeviceSessions] = useState<Record<string, Array<{
+    id: string; deviceLabel: string; userAgent: string; createdAt: string; lastSeenAt: string;
+    expiresAt: string; revokedAt: string | null; active: boolean;
+  }>>>({});
+  const [deviceSessionsOpen, setDeviceSessionsOpen] = useState<string | null>(null);
+  const [deviceSessionsLoading, setDeviceSessionsLoading] = useState<string | null>(null);
   useEffect(() => {
     if (!assignmentCourseId) { setAssignmentLessons([]); return; }
     adminApi.getCourseLessons(assignmentCourseId)
@@ -2877,6 +2883,25 @@ function AdminOperationsPanels({
                     Revoke All Sessions
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (deviceSessionsOpen === u.uid) { setDeviceSessionsOpen(null); return; }
+                    setDeviceSessionsOpen(u.uid);
+                    setDeviceSessionsLoading(u.uid);
+                    try {
+                      const result = await adminApi.getUserSessions(u.uid);
+                      setDeviceSessions((prev) => ({ ...prev, [u.uid]: result.sessions }));
+                    } catch (err) {
+                      onNotify(err instanceof Error ? err.message : 'Unable to load device sessions.');
+                    } finally {
+                      setDeviceSessionsLoading(null);
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-violet-500/15 text-violet-300 font-bold"
+                >
+                  {deviceSessionsOpen === u.uid ? 'Hide Devices' : 'View Devices'}
+                </button>
                 <select
                   aria-label={`Branch for ${u.email}`}
                   value={u.branchId || 'online'}
@@ -2940,6 +2965,40 @@ function AdminOperationsPanels({
                   {u.active ? 'Suspend' : 'Activate'}
                 </button>
               </div>
+              {deviceSessionsOpen === u.uid && (
+                <div className={`mt-3 rounded-xl border p-3 space-y-2 ${isDark ? 'border-white/10 bg-slate-950/30' : 'border-slate-200 bg-slate-50'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold">Signed-in devices · {deviceSessions[u.uid]?.filter((session) => session.active).length || 0} active</p>
+                    <button type="button" onClick={async () => {
+                      setDeviceSessionsLoading(u.uid);
+                      try { const result = await adminApi.getUserSessions(u.uid); setDeviceSessions((prev) => ({ ...prev, [u.uid]: result.sessions })); }
+                      catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to refresh device sessions.'); }
+                      finally { setDeviceSessionsLoading(null); }
+                    }} className="text-[11px] font-bold text-sky-400">Refresh</button>
+                  </div>
+                  {deviceSessionsLoading === u.uid ? <p className={mutedText}>Loading device sessions…</p>
+                    : (deviceSessions[u.uid] || []).length === 0 ? <p className={mutedText}>No tracked device sessions yet. Sessions created before this feature are not individually listed.</p>
+                    : (deviceSessions[u.uid] || []).map((session) => (
+                      <div key={session.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-500/10 pt-2">
+                        <div className="min-w-0">
+                          <p className="font-bold">{session.deviceLabel} <span className={session.active ? 'text-emerald-400' : 'text-slate-500'}>· {session.active ? 'Active' : session.revokedAt ? 'Revoked' : 'Expired / signed out'}</span></p>
+                          <p className={`text-[10px] ${mutedText}`}>Last seen: {new Date(session.lastSeenAt).toLocaleString()} · Created: {new Date(session.createdAt).toLocaleString()}</p>
+                        </div>
+                        {session.active && (
+                          <button type="button" onClick={async () => {
+                            if (!window.confirm(`Revoke only this ${session.deviceLabel} session for ${u.email}?`)) return;
+                            try {
+                              await adminApi.revokeUserSession(u.uid, session.id);
+                              const result = await adminApi.getUserSessions(u.uid);
+                              setDeviceSessions((prev) => ({ ...prev, [u.uid]: result.sessions }));
+                              onNotify(`Device session revoked for ${u.email}.`);
+                            } catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to revoke this device.'); }
+                          }} className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 font-bold">Revoke device</button>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

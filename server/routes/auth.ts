@@ -6,11 +6,11 @@ import {
   checkPersistentRateLimit,
   resetPersistentRateLimit,
   clearSessionCookie,
+  createTrackedSession,
   hashSecret,
   mapDbUserToProfile,
   requireAuth,
   setSessionCookie,
-  signSessionToken,
   verifySecret,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
@@ -241,7 +241,7 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
       throw new Error('This account cannot use social sign-in.');
     }
     const user = mapDbUserToProfile(userRow);
-    const token = signSessionToken(user.uid, user.role, undefined, Number(userRow.session_version ?? 0));
+    const { token } = await createTrackedSession(user.uid, user.role, Number(userRow.session_version ?? 0), req);
     setSessionCookie(res, token, req);
     oauthRedirect(res, 'social_auth', 'success');
   } catch (error) {
@@ -479,7 +479,7 @@ authRouter.post('/verify-email', async (req, res) => {
     await resetPersistentRateLimit(`verify-email:${email}`);
     await resetPersistentRateLimit(`verify-email-ip:${req.ip || 'local'}`);
     const user = mapDbUserToProfile({ ...userRow, email_verified: 1 });
-    const token = signSessionToken(user.uid, user.role);
+    const { token } = await createTrackedSession(user.uid, user.role, Number(userRow.session_version ?? 0), req);
     setSessionCookie(res, token, req);
     res.json({ verified: true, token, user });
   } catch {
@@ -674,7 +674,7 @@ authRouter.post('/login', async (req, res) => {
     }
 
     await resetPersistentRateLimit(rateKey);
-    const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
+    const { token } = await createTrackedSession(user.uid, user.role, Number(row.session_version ?? 0), req);
     setSessionCookie(res, token, req);
 
     res.json({ token, user });
@@ -692,6 +692,10 @@ authRouter.post('/logout', async (req: AuthenticatedRequest, res) => {
       await getDb().run(
         'UPDATE users SET session_version = session_version + 1 WHERE uid = ?',
         [req.user.uid]
+      );
+      await getDb().run(
+        'UPDATE user_sessions SET revoked_at = ?, revoked_by = ? WHERE user_uid = ? AND revoked_at IS NULL',
+        [new Date().toISOString(), 'self_logout', req.user.uid]
       );
     }
     clearSessionCookie(res);
@@ -803,7 +807,7 @@ authRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res)
     );
     if (body.newPassword && updated) {
       // Keep this device signed in with the new version while revoking all older sessions.
-      const token = signSessionToken(user.uid, user.role, undefined, Number(updated.session_version ?? 0));
+      const { token } = await createTrackedSession(user.uid, user.role, Number(updated.session_version ?? 0), req);
       setSessionCookie(res, token, req);
       res.json({ user: mapDbUserToProfile(updated), token });
       return;

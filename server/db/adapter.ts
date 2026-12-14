@@ -501,6 +501,28 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
         : 'ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0');
     }
 
+    // Persistent device/session registry used for per-device revocation in Admin.
+    if (db.client === 'mysql') {
+      await db.exec(`CREATE TABLE IF NOT EXISTS user_sessions (
+        id VARCHAR(96) PRIMARY KEY, user_uid VARCHAR(64) NOT NULL,
+        device_label VARCHAR(160) NOT NULL, user_agent VARCHAR(500) DEFAULT '',
+        created_at VARCHAR(64) NOT NULL, last_seen_at VARCHAR(64) NOT NULL,
+        expires_at VARCHAR(64) NOT NULL, revoked_at VARCHAR(64) DEFAULT NULL,
+        revoked_by VARCHAR(191) DEFAULT NULL, session_version INT UNSIGNED NOT NULL DEFAULT 0,
+        INDEX idx_user_sessions_user (user_uid, created_at),
+        INDEX idx_user_sessions_active (user_uid, revoked_at, expires_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    } else {
+      await db.exec(`CREATE TABLE IF NOT EXISTS user_sessions (
+        id TEXT PRIMARY KEY, user_uid TEXT NOT NULL, device_label TEXT NOT NULL,
+        user_agent TEXT DEFAULT '', created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL, revoked_at TEXT DEFAULT NULL, revoked_by TEXT DEFAULT NULL,
+        session_version INTEGER NOT NULL DEFAULT 0
+      )`);
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_uid, created_at)');
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_user_sessions_active ON user_sessions(user_uid, revoked_at, expires_at)');
+    }
+
     // Restore only missing verified channel-course rows before content migrations run.
     // Admission applications are additive and remain separate from course enrollments.
     // Create the table idempotently for legacy databases that were baselined past new migrations.

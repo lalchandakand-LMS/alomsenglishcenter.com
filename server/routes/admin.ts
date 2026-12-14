@@ -677,6 +677,65 @@ adminRouter.patch('/users/:uid/verification', requireAdminPin, async (req: Authe
   }
 });
 
+adminRouter.get('/users/:uid/sessions', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    if (!uid) { res.status(400).json({ error: 'User ID is required.' }); return; }
+    const db = getDb();
+    const target = await db.get<{ uid: string; session_version: number }>('SELECT uid, session_version FROM users WHERE uid = ?', [uid]);
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    const now = new Date().toISOString();
+    const sessions = await db.all<Record<string, unknown>>(
+      'SELECT id, device_label, user_agent, created_at, last_seen_at, expires_at, revoked_at, session_version FROM user_sessions WHERE user_uid = ? ORDER BY created_at DESC LIMIT 100',
+      [uid]
+    );
+    res.json({
+      sessions: sessions.map((session) => ({
+        id: String(session.id),
+        deviceLabel: String(session.device_label || 'Unknown device'),
+        userAgent: String(session.user_agent || ''),
+        createdAt: String(session.created_at),
+        lastSeenAt: String(session.last_seen_at),
+        expiresAt: String(session.expires_at),
+        revokedAt: session.revoked_at ? String(session.revoked_at) : null,
+        active: !session.revoked_at && String(session.expires_at) > now &&
+          Number(session.session_version) === Number(target.session_version),
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load device sessions.' });
+  }
+});
+
+adminRouter.post('/users/:uid/sessions/:sessionId/revoke', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    const sessionId = String(req.params.sessionId || '').trim();
+    if (!uid || !sessionId) { res.status(400).json({ error: 'User and session IDs are required.' }); return; }
+    if (sessionId === req.sessionId) {
+      res.status(400).json({ error: 'You cannot revoke the device session currently being used for this Admin action.' });
+      return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const target = await db.get<{ email: string }>('SELECT email FROM users WHERE uid = ?', [uid]);
+    if (!target) { res.status(404).json({ error: 'User not found.' }); return; }
+    const changed = await db.run(
+      'UPDATE user_sessions SET revoked_at = ?, revoked_by = ? WHERE id = ? AND user_uid = ? AND revoked_at IS NULL',
+      [now, req.user!.email, sessionId, uid]
+    );
+    if (changed.changes !== 1) { res.status(404).json({ error: 'Active device session not found. Refresh the device list.' }); return; }
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'user_session_revoked',
+        `Admin revoked session ${sessionId} for user ${uid} (${String(target.email || '')}).`, now]
+    );
+    res.json({ revoked: true, uid, sessionId });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to revoke this device session.' });
+  }
+});
+
 adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const uid = String(req.params.uid || '').trim();
@@ -694,6 +753,10 @@ adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: Aut
     await db.transaction(async (tx) => {
       const changed = await tx.run('UPDATE users SET session_version = session_version + 1 WHERE uid = ?', [uid]);
       if (changed.changes !== 1) throw new Error('Unable to revoke the user sessions.');
+      await tx.run(
+        'UPDATE user_sessions SET revoked_at = ?, revoked_by = ? WHERE user_uid = ? AND revoked_at IS NULL',
+        [now, req.user!.email, uid]
+      );
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'user_sessions_revoked',

@@ -8,6 +8,7 @@ export const SESSION_COOKIE_NAME = 'aec_lms_session';
 
 export interface AuthenticatedRequest extends Request {
   user?: UserProfile;
+  sessionId?: string;
 }
 
 export async function hashSecret(plain: string): Promise<string> {
@@ -42,19 +43,22 @@ interface SessionPayload {
   role: UserRole;
   exp: number;
   sessionVersion?: number;
+  sid?: string;
 }
 
 export function signSessionToken(
   uid: string,
   role: UserRole,
   ttlSeconds = 60 * 60 * 24 * 7,
-  sessionVersion = 0
+  sessionVersion = 0,
+  sessionId?: string
 ): string {
   const payload: SessionPayload = {
     uid,
     role,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
     sessionVersion,
+    ...(sessionId ? { sid: sessionId } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -62,6 +66,43 @@ export function signSessionToken(
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
+}
+
+export async function createTrackedSession(
+  uid: string,
+  role: UserRole,
+  sessionVersion: number,
+  req: Request,
+  ttlSeconds = 60 * 60 * 24 * 7
+): Promise<{ token: string; sessionId: string }> {
+  const db = getDb();
+  const sessionId = crypto.randomUUID();
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
+  // Keep a rolling 90-day device history without allowing the registry to grow forever.
+  const retentionCutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  await db.run('DELETE FROM user_sessions WHERE user_uid = ? AND created_at < ?', [uid, retentionCutoff]);
+  const userAgent = String(req.headers['user-agent'] || '').slice(0, 500);
+  const lowerAgent = userAgent.toLowerCase();
+  const browser = lowerAgent.includes('edg/') ? 'Edge'
+    : lowerAgent.includes('firefox/') ? 'Firefox'
+    : lowerAgent.includes('chrome/') && !lowerAgent.includes('chromium') ? 'Chrome'
+    : lowerAgent.includes('safari/') && !lowerAgent.includes('chrome/') ? 'Safari'
+    : lowerAgent.includes('okhttp') ? 'Android App'
+    : 'Unknown browser';
+  const device = lowerAgent.includes('android') ? 'Android'
+    : lowerAgent.includes('iphone') || lowerAgent.includes('ipad') ? 'iOS'
+    : lowerAgent.includes('windows') ? 'Windows'
+    : lowerAgent.includes('mac os') || lowerAgent.includes('macintosh') ? 'macOS'
+    : lowerAgent.includes('linux') ? 'Linux'
+    : 'Unknown device';
+  const deviceLabel = userAgent ? `${browser} on ${device}` : 'Unknown device';
+  await db.run(
+    'INSERT INTO user_sessions (id, user_uid, device_label, user_agent, created_at, last_seen_at, expires_at, revoked_at, revoked_by, session_version) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)',
+    [sessionId, uid, deviceLabel, userAgent, createdAt, createdAt, expiresAt, sessionVersion]
+  );
+  return { token: signSessionToken(uid, role, ttlSeconds, sessionVersion, sessionId), sessionId };
 }
 
 export function verifySessionToken(token: string): SessionPayload | null {
@@ -176,7 +217,19 @@ export async function attachUser(
       'SELECT * FROM users WHERE uid = ? AND active = 1',
       [payload.uid]
     );
-    if (row && Number(payload.sessionVersion ?? 0) === Number(row.session_version ?? 0)) {
+    let trackedSessionValid = true;
+    if (row && payload.sid) {
+      const session = await getDb().get<{ id: string }>(
+        'SELECT id FROM user_sessions WHERE id = ? AND user_uid = ? AND revoked_at IS NULL AND expires_at > ? AND session_version = ?',
+        [payload.sid, payload.uid, new Date().toISOString(), Number(payload.sessionVersion ?? 0)]
+      );
+      trackedSessionValid = Boolean(session);
+      if (trackedSessionValid) {
+        await getDb().run('UPDATE user_sessions SET last_seen_at = ? WHERE id = ?', [new Date().toISOString(), payload.sid]);
+      }
+      if (trackedSessionValid) req.sessionId = payload.sid;
+    }
+    if (row && trackedSessionValid && Number(payload.sessionVersion ?? 0) === Number(row.session_version ?? 0)) {
       if (String(row.role) === 'super_admin') {
         await getDb().run("UPDATE users SET role = 'admin' WHERE uid = ?", [payload.uid]);
         row.role = 'admin';
