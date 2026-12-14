@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Settings,
   ShoppingBag,
   Smartphone,
   Tag,
@@ -443,13 +444,20 @@ export function AdminDashboardView({
       ],
     },
     {
-      groupLabel: lang === 'bn' ? 'প্ল্যাটফর্ম কনফিগারেশন' : 'CMS & System',
+      groupLabel: lang === 'bn' ? 'সেটিংস' : 'Settings',
       items: [
-        { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
-        { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
-        { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
-        { id: 'app-control', label: lang === 'bn' ? 'ওয়েবসাইট, অ্যাপ ও মেইনটেন্যান্স' : 'Website, App & Maintenance', icon: <Smartphone className="w-4 h-4" /> },
-        { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
+        {
+          id: 'settings',
+          label: lang === 'bn' ? 'সেটিংস' : 'Settings',
+          icon: <Settings className="w-4 h-4" />,
+          children: [
+            { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Slider & SEO', icon: <Globe className="w-3.5 h-3.5" /> },
+            { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-3.5 h-3.5" /> },
+            { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Effects', icon: <Palette className="w-3.5 h-3.5" /> },
+            { id: 'app-control', label: lang === 'bn' ? 'ওয়েবসাইট, অ্যাপ ও মেইনটেন্যান্স' : 'Website, App & Maintenance', icon: <Smartphone className="w-3.5 h-3.5" /> },
+            { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-3.5 h-3.5" /> },
+          ],
+        },
       ],
     },
   ];

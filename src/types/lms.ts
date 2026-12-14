@@ -334,7 +334,10 @@ export interface HeroSliderItem {
   elements?: HeroSlideElement[];
   /** Per-slide visual controls configured in the Admin Slider Builder. */
   overlayOpacity?: number;
-  contentPosition?: "bottom-left" | "center" | "bottom-right";
+  contentPosition?: "top-left" | "top-center" | "top-right" | "center-left" | "center" | "center-right" | "bottom-left" | "bottom-center" | "bottom-right";
+  /** Optional campaign schedule; slides outside this local-date window are hidden. */
+  startDate?: string;
+  endDate?: string;
   imagePosition?: "top" | "center" | "bottom";
   titleScale?: "small" | "medium" | "large";
   titleColor?: string;

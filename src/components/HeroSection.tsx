@@ -70,12 +70,16 @@ export function HeroSection({
   const pageBg = '#000000';
   const animationsEnabled = theme.animationsEnabled !== false;
 
+  const todayLocal = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  })();
   const activeSliders: HeroSliderItem[] = (
     settings.heroSliders && settings.heroSliders.length > 0
       ? settings.heroSliders
       : SEED_SITE_SETTINGS.heroSliders || []
   )
-    .filter((s) => s.active)
+    .filter((s) => s.active && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
     .sort((a, b) => a.order - b.order);
 
   useEffect(() => {
@@ -93,7 +97,7 @@ export function HeroSection({
 
   const currentSlide = activeSliders[slideIdx];
   const slideContentPosition = currentSlide?.contentPosition || 'bottom-left';
-  const slideTextAlignment = slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'right' : 'left';
+  const slideTextAlignment = slideContentPosition.endsWith('right') ? 'right' : slideContentPosition.endsWith('center') || slideContentPosition === 'center' ? 'center' : 'left';
   const slideOverlayOpacity = Math.min(0.9, Math.max(0.15, (currentSlide?.overlayOpacity ?? 58) / 100));
   const slideTitleSize = currentSlide?.titleScale === 'large' ? 'text-xl sm:text-3xl lg:text-[34px]' : currentSlide?.titleScale === 'small' ? 'text-base sm:text-xl lg:text-[22px]' : 'text-lg sm:text-2xl lg:text-[26px]';
   const slideImagePosition = currentSlide?.imagePosition === 'top' ? 'center top' : currentSlide?.imagePosition === 'bottom' ? 'center bottom' : 'center center';
@@ -317,7 +321,7 @@ export function HeroSection({
                 backgroundImage: 'linear-gradient(100deg, #149353 0%, #1CAB55 100%)',
                 borderColor: '#1CAB55',
               }}
-              className="px-6 py-3 hover:brightness-110 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-all cursor-pointer shadow-[0_8px_28px_rgba(20,147,83,.28)]"
+              className="aec-hero-cta-glow px-6 py-3 hover:brightness-110 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-all cursor-pointer shadow-[0_8px_28px_rgba(20,147,83,.28)]"
             >
               <span>{exploreCta}</span>
               <ArrowRight className="w-4 h-4" />
@@ -408,7 +412,7 @@ export function HeroSection({
                         </div>
                       ))
                     ) : (
-                    <div className="absolute inset-0 p-5 sm:p-8 flex flex-col" style={{ justifyContent: slideContentPosition === 'center' ? 'center' : 'flex-end', alignItems: slideContentPosition === 'center' ? 'center' : slideContentPosition === 'bottom-right' ? 'flex-end' : 'flex-start', textAlign: slideTextAlignment }}>
+                    <div className="absolute inset-0 p-5 sm:p-8 flex flex-col" style={{ justifyContent: slideContentPosition.startsWith('top') ? 'flex-start' : slideContentPosition.startsWith('center') ? 'center' : 'flex-end', alignItems: slideContentPosition.endsWith('right') ? 'flex-end' : slideContentPosition.endsWith('center') || slideContentPosition === 'center' ? 'center' : 'flex-start', textAlign: slideTextAlignment }}>
                       {(lang === 'bn' ? currentSlide.badgeBn : currentSlide.badgeEn) && (
                         <span
                           style={{ backgroundColor: currentSlide.badgeBgColor || `${primaryAccent}35` }}

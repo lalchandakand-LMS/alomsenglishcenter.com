@@ -130,9 +130,20 @@
   inherits: false;
 }
 @keyframes aec-hero-card-sweep {
-  0% { transform: translate3d(-240px, 0, 0) rotate(23.47deg); }
-  62% { transform: translate3d(440px, 0, 0) rotate(23.47deg); }
-  100% { transform: translate3d(440px, 0, 0) rotate(23.47deg); }
+  0% { transform: translate3d(-180%, 0, 0) skewX(-18deg); opacity: 0; }
+  12% { opacity: .9; }
+  72% { opacity: .9; }
+  100% { transform: translate3d(520%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+@keyframes aec-hero-cta-sweep {
+  0%, 12% { transform: translateX(-160%) skewX(-20deg); opacity: 0; }
+  28% { opacity: .8; }
+  58% { opacity: .8; }
+  76%, 100% { transform: translateX(260%) skewX(-20deg); opacity: 0; }
+}
+@keyframes aec-hero-cta-pulse {
+  0%, 100% { box-shadow: 0 8px 28px rgba(20,147,83,.28), 0 0 0 rgba(255,255,255,0); }
+  50% { box-shadow: 0 8px 30px rgba(20,147,83,.42), 0 0 18px rgba(80,255,190,.22); }
 }
 @keyframes aec-hero-card-border-rotate {
   to { --aec-hero-card-angle: 360deg; }
@@ -171,13 +182,13 @@
   z-index: 20;
   top: -220px;
   left: 0;
-  width: 78px;
+  width: 34%;
   height: 620px;
   pointer-events: none;
   filter: blur(5px);
-  background: linear-gradient(270deg, transparent 0%, rgba(255,255,255,.48) 50%, transparent 100%);
-  transform: translate3d(-240px, 0, 0) rotate(23.47deg);
-  animation: aec-hero-card-sweep 2.6s linear 0s infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.82) 50%, rgba(255,255,255,.08) 80%, transparent 100%);
+  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+  animation: aec-hero-card-sweep 3.4s ease-in-out 0s infinite;
 }
 .aec-hero-track-card::before {
   content: "";
@@ -202,6 +213,22 @@
   transform: scale(1.05);
   box-shadow: inset 0 0 24px rgba(255,255,255,.16), 0 18px 38px rgba(0,0,0,.42), 0 0 24px rgba(255,178,90,.14);
   filter: brightness(1.08);
+}
+.aec-hero-cta-glow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  animation: aec-hero-cta-pulse 3.2s ease-in-out infinite;
+}
+.aec-hero-cta-glow::after {
+  content: "";
+  position: absolute;
+  inset: -35% auto -35% -55%;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
+  filter: blur(3px);
+  animation: aec-hero-cta-sweep 3.6s ease-in-out infinite;
 }
 .aec-hero-track-card--featured {
   box-shadow: inset 0 0 24px rgba(255,255,255,.12), 0 3px 0 #fe2601, 0 12px 30px rgba(0,0,0,.3);
@@ -273,7 +300,9 @@
   .aec-hero-track-card,
   .aec-hero-track-card::before,
   .aec-hero-track-card::after,
-  .aec-badge-gentle-bounce {
+  .aec-badge-gentle-bounce,
+  .aec-hero-cta-glow,
+  .aec-hero-cta-glow::after {
     animation: none !important;
     transition: none !important;
   }
