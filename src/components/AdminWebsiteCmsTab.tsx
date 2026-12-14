@@ -686,12 +686,13 @@ export function AdminWebsiteCmsTab({
       )}
 
       {cmsTab === 'auth_pages' && (() => {
-        const auth = draft.authPageSettings || {
+        const auth: NonNullable<SiteSettings['authPageSettings']> = draft.authPageSettings || {
           registrationEnabled: true, loginEnabled: true,
           welcomeTitleBn: 'ইংরেজি শেখা হোক আনন্দে!', welcomeTitleEn: 'Learn English. Unlock your world.',
           welcomeTextBn: 'IELTS, Spoken English ও একাডেমিক ইংরেজি—সব এক জায়গায়।',
           welcomeTextEn: 'Expert-led courses, live classes and practice in one place.',
           backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true,
+          promoImageUrl: '', promoImagePosition: 'cover',
         };
         const updateAuth = (patch: Partial<typeof auth>) => setDraft(prev => ({ ...prev, authPageSettings: { ...auth, ...patch } }));
         return (
