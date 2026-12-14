@@ -69,7 +69,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_content' | 'footer_contact' | 'footer_social' | 'header_settings' | 'header_announcement' | 'header_cta' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_content' | 'footer_contact' | 'footer_social' | 'header_settings' | 'header_announcement' | 'header_cta' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -159,7 +159,7 @@ export function AdminWebsiteCmsTab({
     header_cta: ['floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
     sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
     homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections'],
-    hero: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation', 'hotline', 'supportEmail'],
+    hero: ['heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation'],
     carousel: ['heroSliders', 'carouselSettings'],
     photo_story: ['photoStoryCarousel'],
     branches: ['campuses'],
@@ -2390,7 +2390,7 @@ export function AdminWebsiteCmsTab({
                   </>}
                 </aside>
               </div>
-              <p className={`text-[10px] ${mutedText}`}>Publish All CMS Changes to apply navigation updates. Student, Teacher, Guardian, Branch and Admin portal shortcuts remain role-protected.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-[10px] ${mutedText}`}>Student, Teacher, Guardian, Branch and Admin portal shortcuts remain role-protected.</p><button type="button" disabled={saving} onClick={() => void onSaveSettings({navigationMenus:draft.navigationMenus})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Navigation Menu'}</button></div>
             </>;
           })()}
         </div>
