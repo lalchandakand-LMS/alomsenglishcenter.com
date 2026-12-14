@@ -937,6 +937,7 @@ export default function App() {
           await refreshStudentOverview();
         }}
         campuses={siteSettings.campuses || []}
+        logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl || '/aec-logo.png'}
         lang={lang}
       />
 
