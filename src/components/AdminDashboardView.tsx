@@ -448,7 +448,7 @@ export function AdminDashboardView({
         { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট, স্লাইডার ও SEO' : 'Website, Carousel & SEO', icon: <Globe className="w-4 h-4" /> },
         { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Spotlight', icon: <Palette className="w-4 h-4" /> },
-        { id: 'app-control', label: lang === 'bn' ? 'মোবাইল অ্যাপ নিয়ন্ত্রণ' : 'Mobile App Control', icon: <Smartphone className="w-4 h-4" /> },
+        { id: 'app-control', label: lang === 'bn' ? 'ওয়েবসাইট, অ্যাপ ও মেইনটেন্যান্স' : 'Website, App & Maintenance', icon: <Smartphone className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-4 h-4" /> },
       ],
     },
