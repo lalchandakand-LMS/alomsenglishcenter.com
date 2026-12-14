@@ -264,7 +264,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass aec-admin-motion min-h-screen flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
+      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'h-dvh min-h-0 overflow-hidden' : 'min-h-screen'} flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
@@ -297,7 +297,7 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
           <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
@@ -427,7 +427,7 @@ export function PortalWorkspaceShell({
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className={`flex-1 min-w-0 flex flex-col ${role === 'admin' ? 'h-full min-h-0 overflow-hidden' : ''}`}>
         <header className={`sticky top-0 z-30 px-3 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
           <button
             type="button"
@@ -826,7 +826,7 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className="flex-none p-4 sm:p-6 space-y-6">
+        <main className={`${role === 'admin' ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-6 space-y-6`}>
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >
@@ -835,7 +835,7 @@ export function PortalWorkspaceShell({
         </main>
 
         <footer
-          className={`px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+          className={`shrink-0 px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
             isDark
               ? 'bg-[#060A17] border-white/10 text-slate-400'
               : 'bg-white border-slate-200 text-slate-500'
