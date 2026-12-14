@@ -80,6 +80,9 @@ export async function createTrackedSession(
   const now = new Date();
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
+  // Keep a rolling 90-day device history without allowing the registry to grow forever.
+  const retentionCutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  await db.run('DELETE FROM user_sessions WHERE user_uid = ? AND created_at < ?', [uid, retentionCutoff]);
   const userAgent = String(req.headers['user-agent'] || '').slice(0, 500);
   const lowerAgent = userAgent.toLowerCase();
   const browser = lowerAgent.includes('edg/') ? 'Edge'
