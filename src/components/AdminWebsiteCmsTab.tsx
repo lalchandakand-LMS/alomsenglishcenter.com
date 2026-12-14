@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useState, useRef, type Dispatch, type SetStateAction } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -13,6 +13,8 @@ import {
   Palette,
   Plus,
   Save,
+  Search,
+  ExternalLink,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -49,7 +51,7 @@ interface AdminWebsiteCmsTabProps {
   draft: SiteSettings;
   setDraft: Dispatch<SetStateAction<SiteSettings>>;
   mode: 'cms' | 'colors';
-  onSaveSettings: (override?: SiteSettings) => Promise<void>;
+  onSaveSettings: (override?: SiteSettings) => Promise<boolean>;
   saving: boolean;
   lang: AppLanguage;
 }
@@ -130,6 +132,12 @@ export function AdminWebsiteCmsTab({
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
+  const [settingsSearch, setSettingsSearch] = useState('');
+  const [dirtyTabs, setDirtyTabs] = useState<CmsSubTab[]>([]);
+  const selectCmsTab = (next: CmsSubTab) => { if (JSON.stringify(draft) !== initialSnapshot.current) setDirtyTabs((current) => current.includes(cmsTab) ? current : [...current, cmsTab]); setCmsTab(next); };
+  const initialSnapshot = useRef(JSON.stringify(draft));
+  const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
+  const hasUnsavedChanges = JSON.stringify(draft) !== initialSnapshot.current;
   const [carouselSaving, setCarouselSaving] = useState(false);
   const [carouselNotice, setCarouselNotice] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{
@@ -301,30 +309,7 @@ export function AdminWebsiteCmsTab({
     }));
   };
 
-  const handleSaveCarouselOnly = async () => {
-    setCarouselSaving(true);
-    setCarouselNotice(null);
-    try {
-      const saved = await apiClient.saveCarouselConfig({
-        heroSliders: slides,
-        carouselSettings: carouselCfg,
-      });
-      setDraft((prev) => ({
-        ...prev,
-        heroSliders: saved.heroSliders,
-        carouselSettings: saved.carouselSettings,
-      }));
-      setCarouselNotice(
-        lang === 'bn'
-          ? 'ক্যারোসেল স্লাইড, মোবাইল/ডেস্কটপ ছবি ও অ্যানিমেশন সেটিংস সেভ হয়েছে!'
-          : 'Carousel slides, desktop/mobile images, and animation settings saved!'
-      );
-    } catch (err) {
-      setCarouselNotice(err instanceof Error ? err.message : 'Unable to save carousel.');
-    } finally {
-      setCarouselSaving(false);
-    }
-  };
+
 
   if (mode === 'colors') {
     const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
@@ -594,53 +579,20 @@ export function AdminWebsiteCmsTab({
 
   return (
     <div className="space-y-6" data-testid="admin-website-cms">
-      <div className={`rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${panelCls}`}>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: 'auth_pages', label: 'Login & Registration', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'footer_social', label: 'Footer & Social Links', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'sunrise', label: 'Sunrise Animation Builder', icon: <Sparkles className="w-3.5 h-3.5" /> },
-              { id: 'carousel', label: 'Carousel & Sliders', icon: <ImageIcon className="w-3.5 h-3.5" /> },
-              { id: 'photo_story', label: 'Photo Story Carousel', icon: <ImageIcon className="w-3.5 h-3.5" /> },
-              { id: 'hero', label: 'Hero, Banner & Stats', icon: <Sparkles className="w-3.5 h-3.5" /> },
-              { id: 'campuses', label: 'Campuses & Notices', icon: <Building2 className="w-3.5 h-3.5" /> },
-              { id: 'catalog_faculty', label: 'Teachers & FAQ', icon: <Bell className="w-3.5 h-3.5" /> },
-              { id: 'storefront', label: 'Book Store', icon: <ImageIcon className="w-3.5 h-3.5" /> },
-              { id: 'landing_pages', label: 'Landing Pages', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'navigation', label: 'Navigation Menus', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'seo_security', label: 'SEO, Pixels & Security', icon: <Globe className="w-3.5 h-3.5" /> },
-              { id: 'loading_screen', label: 'Loading Screen & Logo', icon: <Sparkles className="w-3.5 h-3.5" /> },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setCmsTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                cmsTab === t.id
-                  ? 'bg-[#1CAB55] text-white shadow'
-                  : `${subPanelCls} hover:border-emerald-400/40`
-              }`}
-            >
-              {t.icon}
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          disabled={saving}
-          data-testid="save-all-cms-btn"
-          onClick={() => void onSaveSettings()}
-          className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <Save className="w-4 h-4" />
-          <span>{saving ? 'Saving CMS...' : 'Publish All CMS Changes'}</span>
-        </button>
-      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-[245px_minmax(0,1fr)] gap-5 items-start">
+        <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls}`}>
+          <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
+          {([
+            { title: 'Brand & Navigation', items: [{id:'loading_screen',label:'Logo & Loading Screen',icon:<Sparkles className="h-4 w-4"/>},{id:'navigation',label:'Navigation Menus',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',icon:<Sparkles className="h-4 w-4"/>}]},
+            { title: 'Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',icon:<ImageIcon className="h-4 w-4"/>}]},
+            { title: 'Institute & Pages', items: [{id:'campuses',label:'Campuses & Notices',icon:<Building2 className="h-4 w-4"/>},{id:'catalog_faculty',label:'Teachers & FAQ',icon:<Bell className="h-4 w-4"/>},{id:'storefront',label:'Book Store',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',icon:<Globe className="h-4 w-4"/>},{id:'footer_social',label:'Footer & Social Links',icon:<Globe className="h-4 w-4"/>}]},
+            { title: 'Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',icon:<Globe className="h-4 w-4"/>}]},
+          ] as const).map(group => { const matches=group.items.filter(item=>item.label.toLowerCase().includes(settingsSearch.trim().toLowerCase())); if(!matches.length)return null; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}>{group.title}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{(dirtyTabs.includes(item.id as CmsSubTab)||(hasUnsavedChanges&&cmsTab===item.id))&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
+        </aside>
+        <div className="min-w-0 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div><a href="/" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${subPanelCls}`}>Preview Site <ExternalLink className="h-3.5 w-3.5"/></a></div>
+          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">Website settings have changes waiting to be published.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>window.location.reload()} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const published=await onSaveSettings();if(published){initialSnapshot.current=JSON.stringify(draft);setDirtyTabs([]);setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
+          {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
       {cmsTab === 'loading_screen' && (
         <section className={`rounded-2xl p-4 sm:p-6 space-y-5 ${panelCls}`} data-testid="admin-loading-screen-settings">
@@ -2889,6 +2841,8 @@ export function AdminWebsiteCmsTab({
         </div>
       )}
 
+        </div>
+      </div>
     </div>
   );
 }

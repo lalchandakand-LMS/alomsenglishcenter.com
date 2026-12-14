@@ -725,6 +725,13 @@ export interface MediaAssetItem {
   url: string;
   folder: string;
   addedAtIso: string;
+  fileSize?: number;
+  format?: string;
+  dimensions?: string;
+  duplicateHash?: string;
+  usedIn?: string[];
+  missing?: boolean;
+  altText?: string;
 }
 
 export interface CustomHomepageSection {

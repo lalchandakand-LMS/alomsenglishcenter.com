@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Copy, Eye, EyeOff, GripVertical, Image as ImageIcon, Plus, Save, Trash2 } from 'lucide-react';
+import { Copy, GripVertical, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CarouselAnimationType, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
-import { apiClient } from '../lib/apiClient';
 import { ImagePickerField } from './ImagePickerField';
 import { usePortalTheme } from './PortalWorkspaceShell';
 
@@ -31,8 +30,6 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
   const [device, setDevice] = useState<'desktop'|'mobile'>('desktop');
   const [language, setLanguage] = useState<'en'|'bn'>(lang === 'bn' ? 'bn' : 'en');
   const [advanced, setAdvanced] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState('');
   const [dragId, setDragId] = useState<string|null>(null);
   const selected = slides.find(s => s.id === selectedId) || slides[0];
   const cfg = { ...SEED_SITE_SETTINGS.carouselSettings, ...(draft.carouselSettings || {}), animationType: draft.carouselSettings?.animationType === 'slide' ? 'slide' as const : 'fade' as const };
@@ -52,15 +49,6 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
     const [moved]=next.splice(from,1); next.splice(to,0,moved);
     setDraft(prev=>({...prev,heroSliders:next.map((s,i)=>({...s,order:i+1}))}));
   };
-  const save = async () => {
-    setSaving(true); setNotice('');
-    try {
-      const saved=await apiClient.saveCarouselConfig({ heroSliders:slides, carouselSettings:cfg });
-      setDraft(prev=>({...prev,heroSliders:saved.heroSliders,carouselSettings:saved.carouselSettings}));
-      setNotice(lang==='bn'?'স্লাইডার সেটিংস সফলভাবে সংরক্ষণ হয়েছে।':'Slider settings saved successfully.');
-    } catch(e) { setNotice(e instanceof Error?e.message:'Could not save slider settings.'); }
-    finally { setSaving(false); }
-  };
   const input = 'w-full min-w-0 rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 '+inputCls;
   const textField = (key:'badge'|'title'|'subtitle'|'cta') => {
     const suffix=language==='bn'?'Bn':'En';
@@ -75,9 +63,8 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
   return <section className="space-y-4" data-testid="admin-carousel-live-studio">
     <header className={`rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${panelCls}`}>
       <div><h3 className="text-base font-extrabold">Live Slide Studio</h3><p className={`text-xs mt-1 ${mutedText}`}>Compact slide manager · live preview · focused editing</p></div>
-      <div className="flex gap-2"><button type="button" onClick={addSlide} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold"><Plus className="inline w-4 h-4 mr-1"/>Add slide</button><button type="button" onClick={()=>void save()} disabled={saving} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1"/>{saving?'Saving…':'Save slider'}</button></div>
+      <button type="button" onClick={addSlide} className="px-3 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold"><Plus className="inline w-4 h-4 mr-1"/>Add slide</button>
     </header>
-    {notice&&<p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-500">{notice}</p>}
     <div className="grid grid-cols-1 xl:grid-cols-[190px_minmax(320px,1.15fr)_minmax(300px,0.85fr)] gap-4 items-start">
       <aside className={`rounded-2xl p-3 space-y-3 xl:sticky xl:top-4 ${panelCls}`}>
         <div className="flex items-center justify-between"><h4 className="text-xs font-extrabold">Slides <span className={mutedText}>({slides.length})</span></h4><button type="button" onClick={addSlide} title="Add slide" className="p-1.5 rounded-lg bg-orange-500/15 text-orange-400"><Plus className="w-4 h-4"/></button></div>
@@ -116,6 +103,13 @@ export function AdminCarouselStudio({ draft, setDraft, lang }: Props) {
         </>}
       </aside>
     </div>
-    <details className={`rounded-2xl p-4 ${panelCls}`}><summary className="cursor-pointer text-xs font-extrabold">Carousel playback settings</summary><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">{[['Autoplay',<input key="auto" type="checkbox" checked={cfg.autoplay} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,autoplay:e.target.checked}}))}/>],['Show arrows',<input key="arrows" type="checkbox" checked={cfg.showArrows} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,showArrows:e.target.checked}}))}/>],['Show dots',<input key="dots" type="checkbox" checked={cfg.showDots} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,showDots:e.target.checked}}))}/>]].map(([label,control])=><label key={String(label)} className={`rounded-xl p-3 flex items-center justify-between text-xs font-bold ${subPanelCls}`}>{label}{control}</label>)}<label className="text-xs font-bold">Transition<select value={cfg.animationType} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,animationType:e.target.value as CarouselAnimationType}}))} className={input}><option value="fade">Fade</option><option value="slide">Slide</option></select></label><label className="text-xs font-bold">Transition duration (ms)<input type="number" min="550" max="1600" value={cfg.transitionDurationMs||900} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,transitionDurationMs:Number(e.target.value)}}))} className={input}/></label><label className="text-xs font-bold">Autoplay interval (ms)<input type="number" min="2000" max="15000" value={cfg.intervalMs} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,intervalMs:Number(e.target.value)}}))} className={input}/></label></div></details>
+    <details className={`rounded-2xl p-4 ${panelCls}`}><summary className="cursor-pointer text-xs font-extrabold">Slider Behavior · Playback &amp; Animation</summary>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {([{label:'Autoplay',key:'autoplay',value:cfg.autoplay},{label:'Show arrows',key:'showArrows',value:cfg.showArrows},{label:'Show dots',key:'showDots',value:cfg.showDots},{label:'Side preview cards',key:'sidePreviewsEnabled',value:cfg.sidePreviewsEnabled ?? false}] as const).map(toggle=><button key={toggle.key} type="button" role="switch" aria-checked={toggle.value} onClick={()=>setDraft(p=>({...p,carouselSettings:{...cfg,[toggle.key]:!toggle.value}}))} className={`flex items-center justify-between rounded-xl border p-3 text-xs font-bold ${subPanelCls}`}><span>{toggle.label}</span><span className={`relative h-6 w-11 rounded-full transition ${toggle.value?'bg-emerald-500':'bg-slate-500'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${toggle.value?'left-6':'left-1'}`}/></span></button>)}
+        <label className="text-xs font-bold">Transition<select value={cfg.animationType} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,animationType:e.target.value as CarouselAnimationType}}))} className={input}><option value="fade">Fade</option><option value="slide">Slide</option></select></label>
+        <label className="block space-y-2 text-xs font-bold"><span className="flex justify-between"><span>Transition duration</span><span className="text-orange-400">{((cfg.transitionDurationMs||900)/1000).toFixed(1)}s</span></span><input type="range" min="0.55" max="1.6" step="0.05" value={(cfg.transitionDurationMs||900)/1000} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,transitionDurationMs:Math.round(Number(e.target.value)*1000)}}))} className="w-full accent-orange-500"/></label>
+        <label className="block space-y-2 text-xs font-bold"><span className="flex justify-between"><span>Autoplay interval</span><span className="text-orange-400">{(cfg.intervalMs/1000).toFixed(1)}s</span></span><input type="range" min="2" max="15" step="0.2" value={cfg.intervalMs/1000} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,intervalMs:Math.round(Number(e.target.value)*1000)}}))} className="w-full accent-orange-500"/></label>
+      </div>
+    </details>
   </section>;
 }
