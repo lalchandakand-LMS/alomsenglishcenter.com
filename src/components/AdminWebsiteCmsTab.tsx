@@ -1,4 +1,4 @@
-import { useState, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState, useRef, type Dispatch, type SetStateAction } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -49,9 +49,10 @@ import type { AppLanguage } from '../i18n/translations';
 
 interface AdminWebsiteCmsTabProps {
   draft: SiteSettings;
+  published: SiteSettings;
   setDraft: Dispatch<SetStateAction<SiteSettings>>;
   mode: 'cms' | 'colors';
-  onSaveSettings: (override?: SiteSettings) => Promise<boolean>;
+  onSaveSettings: (override?: Partial<SiteSettings>) => Promise<boolean>;
   saving: boolean;
   lang: AppLanguage;
 }
@@ -124,6 +125,7 @@ const THEME_PRESETS: Array<{
 
 export function AdminWebsiteCmsTab({
   draft,
+  published,
   setDraft,
   mode,
   onSaveSettings,
@@ -133,11 +135,32 @@ export function AdminWebsiteCmsTab({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [settingsSearch, setSettingsSearch] = useState('');
-  const [dirtyTabs, setDirtyTabs] = useState<CmsSubTab[]>([]);
-  const selectCmsTab = (next: CmsSubTab) => { if (JSON.stringify(draft) !== initialSnapshot.current) setDirtyTabs((current) => current.includes(cmsTab) ? current : [...current, cmsTab]); setCmsTab(next); };
-  const initialSnapshot = useRef(JSON.stringify(draft));
+  const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
+  const selectCmsTab = (next: CmsSubTab) => { setCmsTab(next); setMobileSidebarOpen(false); };
+  useEffect(() => { setPublishedSnapshot(JSON.stringify(published)); }, [published]);
+  const publishedState = JSON.parse(publishedSnapshot) as SiteSettings;
+  const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
+  const sectionFields: Record<CmsSubTab, Array<keyof SiteSettings>> = {
+    loading_screen: ['brandName', 'brandTaglineBn', 'brandTaglineEn', 'logoUrl', 'loadingScreen'],
+    navigation: ['navigationMenus', 'floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
+    sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
+    homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections', 'sectionCopy'],
+    hero: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation', 'hotline', 'supportEmail'],
+    carousel: ['heroSliders', 'carouselSettings'],
+    photo_story: ['photoStoryCarousel'],
+    campuses: ['campuses', 'notices'],
+    catalog_faculty: ['teachers', 'faqItems'],
+    storefront: ['storefrontSettings'],
+    landing_pages: ['landingPageCopy', 'landingPageSeo'],
+    footer_social: ['socialLinks', 'hotline', 'supportEmail', 'sectionCopy'],
+    auth_pages: ['authPageSettings', 'verificationSettings'],
+    seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
+  };
+  const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
+  const hasUnsavedChanges = dirtyKeys.length > 0;
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
-  const hasUnsavedChanges = JSON.stringify(draft) !== initialSnapshot.current;
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [carouselSaving, setCarouselSaving] = useState(false);
   const [carouselNotice, setCarouselNotice] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{
@@ -584,19 +607,24 @@ export function AdminWebsiteCmsTab({
 
   return (
     <div className="space-y-6" data-testid="admin-website-cms">
+      <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 px-3 py-2.5 backdrop-blur-xl">
+        <div className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => setMobileSidebarOpen(true)} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold xl:hidden" aria-label="Open settings menu">☰</button><span className="text-xs text-slate-400">Settings</span><span className="text-slate-500">/</span><span className="truncate text-xs font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</span></div>
+        <div className="flex items-center gap-3"><span className="hidden text-[10px] text-slate-400 sm:inline">{lastPublishedAt ? `Last published ${new Date(lastPublishedAt).toLocaleString()}` : 'Published settings'}</span><button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Preview Site <ExternalLink className="h-3.5 w-3.5"/></button></div>
+      </div>
       <div className="grid grid-cols-1 xl:grid-cols-[245px_minmax(0,1fr)] gap-5 items-start">
-        <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls}`}>
+        {mobileSidebarOpen && <button type="button" aria-label="Close settings menu" onClick={() => setMobileSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 xl:hidden" />}
+        <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls} ${mobileSidebarOpen ? "fixed inset-y-0 left-0 z-50 w-[min(88vw,320px)] overflow-y-auto shadow-2xl" : "hidden xl:block"}`}>
           <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
           {([
-            { title: 'Brand & Navigation', items: [{id:'loading_screen',label:'Logo & Loading Screen',icon:<Sparkles className="h-4 w-4"/>},{id:'navigation',label:'Navigation Menus',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',icon:<Sparkles className="h-4 w-4"/>}]},
-            { title: 'Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',icon:<ImageIcon className="h-4 w-4"/>}]},
-            { title: 'Institute & Pages', items: [{id:'campuses',label:'Campuses & Notices',icon:<Building2 className="h-4 w-4"/>},{id:'catalog_faculty',label:'Teachers & FAQ',icon:<Bell className="h-4 w-4"/>},{id:'storefront',label:'Book Store',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',icon:<Globe className="h-4 w-4"/>},{id:'footer_social',label:'Footer & Social Links',icon:<Globe className="h-4 w-4"/>}]},
-            { title: 'Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',icon:<Globe className="h-4 w-4"/>}]},
-          ] as const).map(group => { const matches=group.items.filter(item=>item.label.toLowerCase().includes(settingsSearch.trim().toLowerCase())); if(!matches.length)return null; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}>{group.title}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{(dirtyTabs.includes(item.id as CmsSubTab)||(hasUnsavedChanges&&cmsTab===item.id))&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
+            { title: '1. Brand & Navigation', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং' ,icon:<Sparkles className="h-4 w-4"/>},{id:'navigation',label:'Navigation Menus',keywords:'header links dropdown menu cta enroll now নেভিগেশন মেনু',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
+            { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'course categories featured photo story teachers faq bookstore হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
+            { title: '3. Institute & Pages', items: [{id:'campuses',label:'Campuses & Notices',keywords:'branch campus announcement notice hotline ক্যাম্পাস নোটিশ',icon:<Building2 className="h-4 w-4"/>},{id:'catalog_faculty',label:'Teachers & FAQ',keywords:'instructor mentor faq accordion শিক্ষক প্রশ্ন',icon:<Bell className="h-4 w-4"/>},{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_social',label:'Footer & Social Links',keywords:'facebook youtube support copyright social footer ফুটার',icon:<Globe className="h-4 w-4"/>}]},
+            { title: '4. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
+          ] as const).map(group => { const query=settingsSearch.trim().toLocaleLowerCase(); const matches=group.items.filter(item=>`${item.label} ${item.keywords}`.toLocaleLowerCase().includes(query)); if(!matches.length)return null; const groupDirty=matches.filter(item=>dirtySections.includes(item.id as CmsSubTab)).length; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}><span>{group.title}</span>{groupDirty>0&&<span className="normal-case text-amber-400">{groupDirty} unsaved</span>}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{dirtySections.includes(item.id as CmsSubTab)&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
         </aside>
         <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div><a href="/" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${subPanelCls}`}>Preview Site <ExternalLink className="h-3.5 w-3.5"/></a></div>
-          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">Website settings have changes waiting to be published.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>window.location.reload()} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const published=await onSaveSettings();if(published){initialSnapshot.current=JSON.stringify(draft);setDirtyTabs([]);setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div></div>
+          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
       {cmsTab === 'loading_screen' && (
@@ -626,7 +654,7 @@ export function AdminWebsiteCmsTab({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1.5 text-xs font-semibold"><span>Background color</span><div className={`flex items-center gap-2 rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={loadingConfig.backgroundColor} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, backgroundColor: e.target.value } }))} className="w-10 h-9 bg-transparent" /><span className="font-mono">{loadingConfig.backgroundColor}</span></div></label>
-                <label className="block space-y-1.5 text-xs font-semibold"><span>Animation speed: {loadingConfig.speedMs} ms</span><input type="range" min="600" max="3000" step="100" value={loadingConfig.speedMs} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, speedMs: Number(e.target.value) } }))} className="w-full accent-emerald-500" /></label>
+                <label className="block space-y-1.5 text-xs font-semibold"><span>Preloader duration: {(loadingConfig.speedMs / 1000).toFixed(1)}s</span><input type="range" min="400" max="2500" step="100" value={loadingConfig.speedMs} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, speedMs: Number(e.target.value) } }))} className="w-full accent-emerald-500" /></label>
               </div>
               <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Loading Screen Settings'}</button>
             </div>
@@ -1110,7 +1138,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'carousel' && <AdminCarouselStudio draft={draft} setDraft={setDraft} lang={lang} />}
+      {cmsTab === 'carousel' && <AdminCarouselStudio draft={draft} publishedSlides={published.heroSliders || []} setDraft={setDraft} lang={lang} />}
 
       {cmsTab === 'hero' && (
         <div className={`rounded-2xl p-6 space-y-5 text-xs ${panelCls}`}>
@@ -2724,6 +2752,12 @@ export function AdminWebsiteCmsTab({
 
         </div>
       </div>
+      {previewOpen && <div role="dialog" aria-modal="true" aria-label="Website preview" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6">
+        <div className="flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-sm font-extrabold text-white">Website Preview</p><p className="text-[10px] text-slate-400">Published website view</p></div><button type="button" onClick={() => setPreviewOpen(false)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white">Close</button></div>
+          <iframe title="Published website preview" src="/" className="min-h-0 flex-1 bg-white" />
+        </div>
+      </div>}
     </div>
   );
 }
