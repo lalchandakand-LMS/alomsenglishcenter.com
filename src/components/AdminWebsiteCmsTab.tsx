@@ -145,10 +145,29 @@ export function AdminWebsiteCmsTab({
   lang,
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
-  // Confirm every explicit CMS save/publish action before persisting changes.
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [saveResult, setSaveResult] = useState<'success' | 'error' | null>(null);
+  const pendingSaveResolver = useRef<((confirmed: boolean) => void) | null>(null);
+  // Show an in-app confirmation modal before every CMS save/publish action.
   const onSaveSettings = async (override?: Partial<SiteSettings>): Promise<boolean> => {
-    if (!window.confirm('Are you sure you want to save these changes?')) return false;
-    return saveSettings(override);
+    const confirmed = await new Promise<boolean>((resolve) => {
+      pendingSaveResolver.current = resolve;
+      setSaveConfirmOpen(true);
+    });
+    if (!confirmed) return false;
+    const saved = await saveSettings(override);
+    setSaveResult(saved ? 'success' : 'error');
+    return saved;
+  };
+  const confirmSaveChanges = () => {
+    pendingSaveResolver.current?.(true);
+    pendingSaveResolver.current = null;
+    setSaveConfirmOpen(false);
+  };
+  const cancelSaveChanges = () => {
+    pendingSaveResolver.current?.(false);
+    pendingSaveResolver.current = null;
+    setSaveConfirmOpen(false);
   };
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
@@ -2689,6 +2708,22 @@ export function AdminWebsiteCmsTab({
 
         </div>
       </div>
+      {saveConfirmOpen && <div className="fixed inset-0 z-[220] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={cancelSaveChanges}>
+        <div role="dialog" aria-modal="true" aria-labelledby="save-confirm-title" className="w-full max-w-md rounded-2xl border border-orange-400/30 bg-slate-950 p-6 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-orange-500/15 text-orange-400"><Save className="h-6 w-6" /></div>
+          <h3 id="save-confirm-title" className="text-center text-lg font-extrabold">Are you sure you want to save changes?</h3>
+          <p className="mt-2 text-center text-sm text-slate-300">Please confirm before saving these settings.</p>
+          <div className="mt-6 flex justify-center gap-3"><button type="button" onClick={cancelSaveChanges} className="rounded-xl border border-white/20 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/10">No</button><button type="button" onClick={confirmSaveChanges} className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-orange-400">Yes, Save</button></div>
+        </div>
+      </div>}
+      {saveResult && <div className="fixed inset-0 z-[221] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setSaveResult(null)}>
+        <div role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-950 p-6 text-center text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full ${saveResult === 'success' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`}>{saveResult === 'success' ? <span className="text-3xl">✓</span> : <X className="h-7 w-7" />}</div>
+          <h3 className="text-lg font-extrabold">{saveResult === 'success' ? 'Successfully Saved!' : 'Save Failed'}</h3>
+          <p className="mt-2 text-sm text-slate-300">{saveResult === 'success' ? 'Your changes have been saved successfully.' : 'Your changes could not be saved. Please try again.'}</p>
+          <button type="button" onClick={() => setSaveResult(null)} className="mt-5 rounded-xl bg-orange-500 px-6 py-2.5 text-sm font-extrabold text-white">OK</button>
+        </div>
+      </div>}
       {previewOpen && <div role="dialog" aria-modal="true" aria-label="Website preview" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6">
         <div className="flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-sm font-extrabold text-white">Website Preview</p><p className="text-[10px] text-slate-400">Published website view</p></div><button type="button" onClick={() => setPreviewOpen(false)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white">Close</button></div>
