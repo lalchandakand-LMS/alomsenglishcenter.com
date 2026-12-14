@@ -265,6 +265,33 @@ export default function App() {
     document.documentElement.style.setProperty('--aec-bengali-display', fontStacks[selected] || fontStacks.anek);
   }, [siteSettings.themeColors?.bengaliFont]);
 
+  // Optional visitor-side deterrents. These do not replace server-side security and
+  // are deliberately disabled for signed-in Admins so maintenance/debugging remains possible.
+  useEffect(() => {
+    const security = siteSettings.securitySettings;
+    if (!security || user?.role === 'admin') return;
+    const onContextMenu = (event: MouseEvent) => {
+      if (security.protectContextMenu) event.preventDefault();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!security.blockDevToolsShortcuts) return;
+      const key = event.key.toLowerCase();
+      const devToolsShortcut = key === 'f12'
+        || (event.ctrlKey && event.shiftKey && ['i', 'j', 'c'].includes(key))
+        || (event.ctrlKey && key === 'u');
+      if (devToolsShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [siteSettings.securitySettings, user?.role]);
+
   // Secret keyboard shortcut for Admins (Ctrl/Cmd/Alt + Shift + A)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -658,21 +685,6 @@ export default function App() {
       )}
 
       <main id="top" className={!isPortalWorkspace ? 'aec-public-dark' : undefined}>
-        {siteSettings.appSettings?.websiteMaintenanceMode && !isAdmin && activeView !== 'admin' ? (
-          <section className="relative flex min-h-[78vh] items-center justify-center overflow-hidden bg-[#050b1b] px-5 py-16 text-center text-white">
-            <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-cyan-500/15 blur-3xl" />
-            <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-20 h-80 w-80 rounded-full bg-orange-500/15 blur-3xl" />
-            <div className="relative z-10 mx-auto max-w-2xl rounded-3xl border border-cyan-300/20 bg-white/[0.06] p-8 shadow-[0_0_60px_rgba(14,165,233,.12)] backdrop-blur-xl sm:p-12">
-              <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-orange-300/30 bg-orange-400/10 text-3xl text-orange-300">⚙</div>
-              <p className="text-xs font-black uppercase tracking-[0.24em] text-cyan-300">Alom's English Center</p>
-              <h1 className="mt-4 text-3xl font-black sm:text-4xl">{lang === 'bn' ? 'ওয়েবসাইট রক্ষণাবেক্ষণ চলছে' : 'Website Under Maintenance'}</h1>
-              <p className="mt-4 text-sm leading-7 text-slate-300">{lang === 'bn' ? (siteSettings.appSettings.websiteMaintenanceMessageBn || 'ওয়েবসাইটটি সাময়িক রক্ষণাবেক্ষণে রয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।') : (siteSettings.appSettings.websiteMaintenanceMessageEn || 'Our website is temporarily under maintenance. Please check back shortly.')}</p>
-              <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-200"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />{lang === 'bn' ? 'শীঘ্রই ফিরে আসছি' : 'We will be back soon'}</div>
-            </div>
-          </section>
-        ) : (
-          <>
-
         {activeView === 'home' && (
           <>
             <HeroSection
@@ -910,8 +922,6 @@ export default function App() {
             onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
-        )}
-          </>
         )}
       </main>
 
