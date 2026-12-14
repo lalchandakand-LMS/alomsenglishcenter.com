@@ -2937,6 +2937,10 @@ test('Admin can revoke every other user session with PIN protection and an audit
     { token: adminToken, pinToken: adminPinToken },
   );
   assert.equal(listed.status, 200);
+  const noPinList = await apiJson('/api/admin/users/' + login.data.user.uid + '/sessions', {
+    token: adminToken, skipPinToken: true,
+  });
+  assert.equal(noPinList.status, 403, 'device listing must require Admin PIN');
   assert.ok(listed.data.sessions.length >= 1, 'new logins must create persistent device sessions');
   assert.equal(listed.data.sessions[0].active, true, 'the most recent login session should be active');
   assert.ok(listed.data.sessions[0].deviceLabel);
@@ -2949,6 +2953,11 @@ test('Admin can revoke every other user session with PIN protection and an audit
   assert.equal(revokeOne.data.revoked, true);
   const afterSingleRevoke = await apiJson('/api/auth/me', { token: login.data.token });
   assert.equal(afterSingleRevoke.status, 401, 'revoking one device must invalidate only that device token');
+  const remainingDevices = await apiJson<{ sessions: Array<{ active: boolean }> }>(
+    '/api/admin/users/' + login.data.user.uid + '/sessions',
+    { token: adminToken, pinToken: adminPinToken },
+  );
+  assert.ok(remainingDevices.data.sessions.some((session) => session.active), 'revoking one device must leave other device sessions active');
 
   const secondLogin = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/login', {
     method: 'POST',
