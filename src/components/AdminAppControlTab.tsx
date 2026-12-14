@@ -200,7 +200,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         <label className="block text-xs font-bold">{isBn ? 'Private URL নাম' : 'Private URL name'}</label>
         <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-900">
           <span className="shrink-0 text-xs text-slate-500">{typeof window !== 'undefined' ? window.location.origin : 'https://alomsenglishcenter.com'}/</span>
-          <input value={customAdminPath} onChange={(event) => setCustomAdminPath(event.target.value.toLowerCase().replace(/^\\/+/, ''))} maxLength={48} autoComplete="off" spellCheck={false} placeholder="my-private-admin" className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" aria-invalid={!customAdminPathValid} />
+          <input value={customAdminPath} onChange={(event) => setCustomAdminPath(event.target.value.toLowerCase().replace(/^\/+/, ''))} maxLength={48} autoComplete="off" spellCheck={false} placeholder="my-private-admin" className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" aria-invalid={!customAdminPathValid} />
         </div>
         <p className={`mt-2 text-[10px] ${customAdminPathValid ? 'text-slate-500' : 'text-rose-500'}`}>{customAdminPathValid ? (isBn ? '৬–৪৮ অক্ষর · a-z, 0-9 ও single hyphen' : '6–48 characters · a-z, 0-9 and single hyphens') : (isBn ? 'URL নামটি সঠিক নয় বা সংরক্ষিত route ব্যবহার করা হয়েছে।' : 'Invalid URL name or reserved route.')}</p>
       </section>
