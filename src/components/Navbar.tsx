@@ -195,21 +195,18 @@ export function Navbar({
     });
   }
 
-  // Only show a portal shortcut to the matching signed-in role.
-  // Admins retain their single Admin Console entry; public visitors see no private panels.
-  const portalNavItems: Array<{ id: AppView; label: string }> = !user
+  // Private portal navigation is visible to Admins only.
+  // Student, Teacher, Guardian, and Branch Manager users enter their own workspace
+  // through the authenticated role flow; visitors and non-admin users never see this menu.
+  const portalNavItems: Array<{ id: AppView; label: string }> = !isAdmin
     ? []
-    : isAdmin
-      ? [{ id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' }]
-      : user.role === 'student'
-        ? [{ id: 'my-learning', label: lang === 'bn' ? 'শিক্ষার্থী প্যানেল' : 'Student Panel' }]
-        : user.role === 'guardian'
-          ? [{ id: 'guardian', label: lang === 'bn' ? 'অভিভাবক প্যানেল' : 'Guardian Panel' }]
-          : user.role === 'branch_manager'
-            ? [{ id: 'branch-manager', label: lang === 'bn' ? 'ব্রাঞ্চ প্যানেল' : 'Branch Panel' }]
-            : user.role === 'teacher'
-              ? [{ id: 'teacher', label: lang === 'bn' ? 'শিক্ষক প্যানেল' : 'Teacher Panel' }]
-              : [];
+    : [
+        { id: 'my-learning', label: lang === 'bn' ? 'শিক্ষার্থী প্যানেল' : 'Student Portal' },
+        { id: 'teacher', label: lang === 'bn' ? 'শিক্ষক প্যানেল' : 'Teacher Portal' },
+        { id: 'guardian', label: lang === 'bn' ? 'অভিভাবক প্যানেল' : 'Guardian Portal' },
+        { id: 'branch-manager', label: lang === 'bn' ? 'ব্রাঞ্চ ম্যানেজার প্যানেল' : 'Branch Manager Portal' },
+        { id: 'admin', label: lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Console' },
+      ];
 
   const landingShortcutItems: Array<{ id: AppView; labelBn: string; labelEn: string }> = [
     ...classLandingItems,
@@ -411,7 +408,7 @@ export function Navbar({
             return item.href ? <a key={`${item.id}-${item.label}`} href={item.href} target={item.openInNewTab ? '_blank' : undefined} rel={item.openInNewTab ? 'noopener noreferrer' : undefined} style={style} className={className}>{item.label}</a> : <button key={item.id} type="button" onClick={() => handleNavItemClick(item)} style={style} className={className}>{item.label}</button>;
           })}
 
-          <div
+          {isAdmin && portalNavItems.length > 0 && <div
             className="relative"
             onMouseEnter={() => openMenuOnHover('portals')}
             onMouseLeave={() => setPortalsOpen(false)}
@@ -450,7 +447,7 @@ export function Navbar({
                 </div>
               </div>
             )}
-          </div>
+          </div>}
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -779,9 +776,9 @@ export function Navbar({
               </button>
             ))}
           </div>
-          <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            {lang === 'bn' ? 'প্যানেল ও নেভিগেশন' : 'Portals & Navigation'}
-          </p>
+          {isAdmin && portalNavItems.length > 0 && <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {lang === 'bn' ? 'অ্যাডমিন প্যানেল নেভিগেশন' : 'Admin Portal Navigation'}
+          </p>}
           {navItems.map((item) => {
             const isActive = !item.scrollTarget && activeView === item.id;
             return (
