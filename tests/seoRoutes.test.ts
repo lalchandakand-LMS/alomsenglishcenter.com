@@ -10,6 +10,9 @@ test('custom Admin URL accepts safe slugs and rejects reserved or malformed path
   assert.equal(resolveCustomAdminEntryPath('AEC-Owner-2026'), '/aec-owner-2026');
   assert.equal(resolveCustomAdminEntryPath('admin'), null);
   assert.equal(resolveCustomAdminEntryPath('api'), null);
+  assert.equal(resolveCustomAdminEntryPath('free-lessons'), null);
+  assert.equal(resolveCustomAdminEntryPath('programs'), null);
+  assert.equal(resolveCustomAdminEntryPath('admin-secret'), null);
   assert.equal(resolveCustomAdminEntryPath('short'), null);
   assert.equal(resolveCustomAdminEntryPath('my--admin'), null);
   assert.equal(resolveCustomAdminEntryPath('../admin'), null);
