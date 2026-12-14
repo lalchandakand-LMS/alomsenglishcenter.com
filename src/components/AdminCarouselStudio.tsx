@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Copy, GripVertical, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { CarouselAnimationType, HeroSliderItem, SiteSettings } from '../types/lms';
+import type { CarouselAnimationType, HeroSliderItem, MediaAssetItem, SiteSettings } from '../types/lms';
+import { apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { ImagePickerField } from './ImagePickerField';
 import { usePortalTheme } from './PortalWorkspaceShell';
@@ -32,7 +33,11 @@ export function AdminCarouselStudio({ draft, publishedSlides, setDraft, lang }: 
   const [language, setLanguage] = useState<'en'|'bn'>(lang === 'bn' ? 'bn' : 'en');
   const [advanced, setAdvanced] = useState(false);
   const [dragId, setDragId] = useState<string|null>(null);
+  const [mediaAssets, setMediaAssets] = useState<MediaAssetItem[]>([]);
+  useEffect(() => { let active = true; void apiClient.getMediaLibrary().then((assets) => { if (active) setMediaAssets(assets); }).catch(() => undefined); return () => { active = false; }; }, []);
   const selected = slides.find(s => s.id === selectedId) || slides[0];
+  const selectedMediaAssets = mediaAssets.filter((asset) => [selected?.imageUrl, selected?.mobileImageUrl].includes(asset.url));
+  const formatMediaSize = (bytes?: number) => !Number.isFinite(bytes) || !bytes ? 'Size unavailable' : bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
   const isSlidePublished = (slide: HeroSliderItem) => {
     const liveVersion = publishedSlides.find((item) => item.id === slide.id);
     return Boolean(liveVersion && slide.active && JSON.stringify(liveVersion) === JSON.stringify(slide));
@@ -121,7 +126,7 @@ export function AdminCarouselStudio({ draft, publishedSlides, setDraft, lang }: 
     </div>
     <details className={`rounded-2xl p-4 ${panelCls}`}><summary className="cursor-pointer text-xs font-extrabold">Slider Behavior · Playback &amp; Animation</summary>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {([{label:'Autoplay',key:'autoplay',value:cfg.autoplay},{label:'Show arrows',key:'showArrows',value:cfg.showArrows},{label:'Show dots',key:'showDots',value:cfg.showDots},{label:'Side preview cards',key:'sidePreviewsEnabled',value:cfg.sidePreviewsEnabled ?? false}] as const).map(toggle=><button key={toggle.key} type="button" role="switch" aria-checked={toggle.value} onClick={()=>setDraft(p=>({...p,carouselSettings:{...cfg,[toggle.key]:!toggle.value}}))} className={`flex items-center justify-between rounded-xl border p-3 text-xs font-bold ${subPanelCls}`}><span>{toggle.label}</span><span className={`relative h-6 w-11 rounded-full transition ${toggle.value?'bg-emerald-500':'bg-slate-500'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${toggle.value?'left-6':'left-1'}`}/></span></button>)}
+        {([{label:'Autoplay',key:'autoplay',value:cfg.autoplay},{label:'Show arrows',key:'showArrows',value:cfg.showArrows},{label:'Show dots',key:'showDots',value:cfg.showDots},{label:'Side preview cards',key:'sidePreviewsEnabled',value:cfg.sidePreviewsEnabled ?? false},{label:'Subtle image zoom',key:'subtleZoomEnabled',value:cfg.subtleZoomEnabled ?? false}] as const).map(toggle=><button key={toggle.key} type="button" role="switch" aria-checked={toggle.value} onClick={()=>setDraft(p=>({...p,carouselSettings:{...cfg,[toggle.key]:!toggle.value}}))} className={`flex items-center justify-between rounded-xl border p-3 text-xs font-bold ${subPanelCls}`}><span>{toggle.label}</span><span className={`relative h-6 w-11 rounded-full transition ${toggle.value?'bg-emerald-500':'bg-slate-500'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${toggle.value?'left-6':'left-1'}`}/></span></button>)}
         <label className="text-xs font-bold">Transition<select value={cfg.animationType} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,animationType:e.target.value as CarouselAnimationType}}))} className={input}><option value="fade">Fade</option><option value="slide">Slide</option></select></label>
         <label className="block space-y-2 text-xs font-bold"><span className="flex justify-between"><span>Transition duration</span><span className="text-orange-400">{((cfg.transitionDurationMs||900)/1000).toFixed(1)}s</span></span><input type="range" min="0.3" max="1.6" step="0.1" value={(cfg.transitionDurationMs||900)/1000} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,transitionDurationMs:Math.round(Number(e.target.value)*1000)}}))} className="w-full accent-orange-500"/></label>
         <label className="block space-y-2 text-xs font-bold"><span className="flex justify-between"><span>Autoplay interval</span><span className="text-orange-400">{(cfg.intervalMs/1000).toFixed(1)}s</span></span><input type="range" min="2" max="10" step="0.2" value={cfg.intervalMs/1000} onChange={e=>setDraft(p=>({...p,carouselSettings:{...cfg,intervalMs:Math.round(Number(e.target.value)*1000)}}))} className="w-full accent-orange-500"/></label>
