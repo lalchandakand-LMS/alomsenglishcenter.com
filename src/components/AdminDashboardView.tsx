@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Award,
@@ -238,6 +238,69 @@ export function AdminDashboardView({
 
   const isAdminUser = Boolean(user && user.role === 'admin');
 
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [saveResult, setSaveResult] = useState<'success' | 'error' | null>(null);
+  const [saveActionBusy, setSaveActionBusy] = useState(false);
+  const pendingAdminAction = useRef<{ run: () => Promise<unknown>; resolve: (value: unknown) => void; reject: (reason: unknown) => void; label: string } | null>(null);
+  const adminApi = useMemo(() => {
+    const confirmedMethods = new Set([
+      'saveAdminSettings', 'saveAdminCourse', 'updateTeacherLesson', 'addTeacherLesson',
+      'reorderTeacherLessons', 'updateTeacherCourseModule', 'recordAttendance', 'updateAttendance',
+      'updateAssignment', 'createAssignment', 'gradeSubmission', 'updateExamQuestion',
+      'addExamQuestion', 'createExam', 'toggleExamActive', 'updateExam', 'updateLiveClass',
+      'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'verifyPayment',
+      'createAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
+      'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
+      'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
+      'addGuardianReport', 'toggleCertificateRevoke',
+    ]);
+    return new Proxy(apiClient, {
+      get(target, property) {
+        const original = Reflect.get(target, property, target);
+        if (typeof original !== 'function') return original;
+        const method = String(property);
+        const bound = original.bind(target);
+        if (!confirmedMethods.has(method)) return bound;
+        return (...args: unknown[]) => new Promise((resolve, reject) => {
+          if (pendingAdminAction.current) {
+            reject(new Error('Another admin action is awaiting confirmation.'));
+            return;
+          }
+          pendingAdminAction.current = {
+            run: () => Promise.resolve(bound(...args)),
+            resolve,
+            reject,
+            label: method.replace(/([A-Z])/g, ' $1').replace(/^./, (value) => value.toUpperCase()),
+          };
+          setSaveConfirmOpen(true);
+        });
+      },
+    });
+  }, []);
+  const confirmAdminAction = async () => {
+    const pending = pendingAdminAction.current;
+    if (!pending || saveActionBusy) return;
+    setSaveActionBusy(true);
+    setSaveConfirmOpen(false);
+    try {
+      const result = await pending.run();
+      pending.resolve(result);
+      setSaveResult('success');
+    } catch (error) {
+      pending.reject(error);
+      setSaveResult('error');
+    } finally {
+      pendingAdminAction.current = null;
+      setSaveActionBusy(false);
+    }
+  };
+  const cancelAdminAction = () => {
+    const pending = pendingAdminAction.current;
+    pendingAdminAction.current = null;
+    setSaveConfirmOpen(false);
+    pending?.reject(new Error('Action cancelled by administrator.'));
+  };
+
   const loadOverview = useCallback(async () => {
     if (!isAdminUser) {
       setLoading(false);
@@ -247,7 +310,7 @@ export function AdminDashboardView({
     try {
       const now = new Date();
       const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const ov = await apiClient.getAdminOverview(localToday);
+      const ov = await adminApi.getAdminOverview(localToday);
       setPinRequired(false);
       setAnalyticsSummary(ov.analytics);
       setUsers(ov.users);
@@ -256,7 +319,7 @@ export function AdminDashboardView({
       // Assignment data is a secondary admin workspace feed. A temporary failure here
       // must not prevent core dashboard, finance, attendance, and CMS data from loading.
       try {
-        const teachingOverview = await apiClient.getTeacherOverview();
+        const teachingOverview = await adminApi.getTeacherOverview();
         setAssignments(teachingOverview.assignments);
         setAssignmentSubmissions(teachingOverview.submissions);
       } catch {
@@ -265,7 +328,7 @@ export function AdminDashboardView({
         setFeedback('Admin records loaded, but assignment data could not be refreshed. Use Refresh to try again.');
       }
       const examGroups = await Promise.all(ov.courses.map(async (course) => {
-        try { return await apiClient.getCourseExams(course.id); } catch { return []; }
+        try { return await adminApi.getCourseExams(course.id); } catch { return []; }
       }));
       setExams(examGroups.flat());
       setCoupons(ov.coupons);
@@ -300,7 +363,7 @@ export function AdminDashboardView({
     setPinBusy(true);
     setPinError(null);
     try {
-      await apiClient.verifyAdminPin(pinInput.trim());
+      await adminApi.verifyAdminPin(pinInput.trim());
       setPinInput('');
       setPinRequired(false);
       await loadOverview();
@@ -470,7 +533,7 @@ export function AdminDashboardView({
     setSavingSettings(true);
     setFeedback(null);
     try {
-      const saved = await apiClient.saveAdminSettings(override || cmsDraft);
+      const saved = await adminApi.saveAdminSettings(override || cmsDraft);
       setCmsDraft(saved);
       await onSettingsSaved();
       setFeedback('Platform CMS, Carousel, SEO & Configuration settings saved.');
@@ -487,7 +550,7 @@ export function AdminDashboardView({
     setSavingSettings(true);
     setFeedback(null);
     try {
-      const saved = await apiClient.saveAdminSettings(override || cmsDraft);
+      const saved = await adminApi.saveAdminSettings(override || cmsDraft);
       setCmsDraft(saved);
       await onSettingsSaved();
       setFeedback('Security & Maintenance settings saved.');
@@ -537,6 +600,28 @@ export function AdminDashboardView({
         </button>
       }
     >
+
+      {saveConfirmOpen && <div className="fixed inset-0 z-[230] grid place-items-center overflow-y-auto bg-[#020617]/85 p-4 backdrop-blur-md" onClick={cancelAdminAction}>
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-save-confirm-title" className="relative w-full max-w-[460px] overflow-hidden rounded-[28px] border border-orange-300/25 bg-gradient-to-b from-slate-900 via-slate-950 to-[#080d1d] p-7 text-white shadow-[0_30px_100px_rgba(0,0,0,.7),0_0_55px_rgba(249,115,22,.16)]" onClick={(event) => event.stopPropagation()}>
+          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-orange-500/15 blur-3xl" />
+          <div className="relative flex items-center justify-between"><span className="rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.2em] text-orange-200">Secure Admin Action</span><span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">AEC Control Center</span></div>
+          <div className="relative mx-auto mt-6 grid h-20 w-20 place-items-center rounded-[26px] border border-orange-300/30 bg-gradient-to-br from-orange-400/25 to-amber-500/5 text-orange-300 shadow-[0_0_35px_rgba(249,115,22,.2)]"><ShieldCheck className="h-9 w-9" /></div>
+          <h3 id="admin-save-confirm-title" className="relative mt-5 text-center text-2xl font-black">Are you sure?</h3>
+          <p className="relative mt-2 text-center text-sm leading-6 text-slate-300">Confirm before applying this change to your website or LMS.</p>
+          <div className="relative mt-5 rounded-2xl border border-cyan-300/15 bg-cyan-300/[.06] p-4"><p className="text-[10px] font-black uppercase tracking-widest text-cyan-200">Action to confirm</p><p className="mt-1 text-sm font-extrabold text-white">{pendingAdminAction.current?.label || 'Save changes'}</p></div>
+          <div className="relative mt-6 grid grid-cols-2 gap-3"><button type="button" onClick={cancelAdminAction} className="rounded-xl border border-white/15 bg-white/[.04] px-4 py-3 text-sm font-bold text-slate-200 hover:bg-white/10">No, Go Back</button><button type="button" onClick={() => void confirmAdminAction()} disabled={saveActionBusy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-4 py-3 text-sm font-black text-white shadow-lg shadow-orange-950/40 disabled:opacity-60"><ShieldCheck className="h-4 w-4" /> Yes, Confirm</button></div>
+          <p className="relative mt-4 text-center text-[10px] text-slate-500">Your unsaved form data will remain available if you go back.</p>
+        </div>
+      </div>}
+      {saveResult && <div className="fixed inset-0 z-[231] grid place-items-center bg-[#020617]/85 p-4 backdrop-blur-md" onClick={() => setSaveResult(null)}>
+        <div role="alertdialog" aria-modal="true" aria-labelledby="admin-save-result-title" className="relative w-full max-w-[400px] rounded-[28px] border border-white/15 bg-gradient-to-b from-slate-900 to-slate-950 p-7 text-center text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className={`mx-auto mb-5 grid h-20 w-20 place-items-center rounded-[26px] border ${saveResult === 'success' ? 'border-emerald-300/25 bg-emerald-400/10 text-emerald-300' : 'border-rose-300/25 bg-rose-400/10 text-rose-300'}`}>{saveResult === 'success' ? <CheckCircle2 className="h-10 w-10" /> : <XCircle className="h-10 w-10" />}</div>
+          <span className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest ${saveResult === 'success' ? 'border-emerald-300/20 bg-emerald-300/10 text-emerald-200' : 'border-rose-300/20 bg-rose-300/10 text-rose-200'}`}>{saveResult === 'success' ? 'Completed successfully' : 'Action failed'}</span>
+          <h3 id="admin-save-result-title" className="mt-4 text-2xl font-black">{saveResult === 'success' ? 'Successfully Saved!' : 'Could Not Save'}</h3>
+          <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-slate-300">{saveResult === 'success' ? 'Your admin changes have been saved successfully.' : 'The action was not completed. Please review the message on the page and try again.'}</p>
+          <button type="button" onClick={() => setSaveResult(null)} className={`mt-6 w-full rounded-xl px-5 py-3 text-sm font-black text-white ${saveResult === 'success' ? 'bg-gradient-to-r from-emerald-600 to-teal-500' : 'bg-gradient-to-r from-rose-600 to-red-500'}`}>Continue</button>
+        </div>
+      </div>}
       {feedback && (
         <div
           data-testid="admin-feedback-banner"
@@ -684,7 +769,7 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
-  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
+  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof adminApi.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [clockNow, setClockNow] = useState(() => new Date());
   useEffect(() => {
@@ -695,7 +780,7 @@ function AdminOperationsPanels({
     let active = true;
     const refreshSystemHealth = async () => {
       try {
-        const status = await apiClient.getHealth();
+        const status = await adminApi.getHealth();
         if (active) {
           setSystemHealth(status);
           setSystemHealthError(false);
@@ -728,7 +813,7 @@ function AdminOperationsPanels({
   const [verificationHistoryOpen, setVerificationHistoryOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!assignmentCourseId) { setAssignmentLessons([]); return; }
-    apiClient.getCourseLessons(assignmentCourseId)
+    adminApi.getCourseLessons(assignmentCourseId)
       .then((result) => setAssignmentLessons(result.lessons))
       .catch(() => setAssignmentLessons([]));
   }, [assignmentCourseId]);
@@ -787,7 +872,7 @@ function AdminOperationsPanels({
   }, [courses, lessonCourseId]);
   useEffect(() => {
     if (!lessonCourseId) { setCourseLessons([]); return; }
-    apiClient.getCourseLessons(lessonCourseId).then((result) => setCourseLessons(result.lessons)).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to load course lectures.'));
+    adminApi.getCourseLessons(lessonCourseId).then((result) => setCourseLessons(result.lessons)).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to load course lectures.'));
   }, [lessonCourseId, onNotify]);
 
   // Payment Filter
@@ -852,7 +937,7 @@ function AdminOperationsPanels({
   };
   const refreshCourseLessons = async () => {
     if (!lessonCourseId) return;
-    const result = await apiClient.getCourseLessons(lessonCourseId);
+    const result = await adminApi.getCourseLessons(lessonCourseId);
     setCourseLessons(result.lessons);
   };
   const saveAdminLesson = async (event: React.FormEvent) => {
@@ -860,8 +945,8 @@ function AdminOperationsPanels({
     if (!lessonCourseId) return;
     try {
       const payload = { ...lessonDraft, quizQuestions: lessonQuizQuestions };
-      if (editingLessonId) await apiClient.updateTeacherLesson(editingLessonId, payload);
-      else await apiClient.addTeacherLesson(lessonCourseId, payload);
+      if (editingLessonId) await adminApi.updateTeacherLesson(editingLessonId, payload);
+      else await adminApi.addTeacherLesson(lessonCourseId, payload);
       resetLessonDraft();
       await refreshCourseLessons();
       onNotify('Lecture saved successfully.');
@@ -872,7 +957,7 @@ function AdminOperationsPanels({
   const deleteAdminLesson = async (lessonId: string) => {
     if (!window.confirm('Delete this lecture? Student progress linked to this lecture may be affected.')) return;
     try {
-      await apiClient.deleteTeacherLesson(lessonId);
+      await adminApi.deleteTeacherLesson(lessonId);
       await refreshCourseLessons();
       onNotify('Lecture deleted.');
     } catch (error) {
@@ -881,7 +966,7 @@ function AdminOperationsPanels({
   };
   const persistLessonOrder = async (next: Lesson[]) => {
     try {
-      await apiClient.reorderTeacherLessons(lessonCourseId, next.map((lesson) => lesson.id));
+      await adminApi.reorderTeacherLessons(lessonCourseId, next.map((lesson) => lesson.id));
       setCourseLessons(next);
     } catch (error) {
       onNotify(error instanceof Error ? error.message : 'Unable to reorder lectures.');
@@ -910,7 +995,7 @@ function AdminOperationsPanels({
     const nextTitle = window.prompt('Rename module / chapter', moduleTitle)?.trim();
     if (!nextTitle || nextTitle === moduleTitle) return;
     try {
-      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, nextTitle);
+      await adminApi.updateTeacherCourseModule(lessonCourseId, moduleTitle, nextTitle);
       await refreshCourseLessons();
       onNotify('Module renamed successfully.');
     } catch (error) {
@@ -921,7 +1006,7 @@ function AdminOperationsPanels({
     const targetTitle = window.prompt('Move these lectures into which module? (Use an existing or new module name)', 'General')?.trim();
     if (!targetTitle || targetTitle === moduleTitle) return;
     try {
-      await apiClient.updateTeacherCourseModule(lessonCourseId, moduleTitle, targetTitle);
+      await adminApi.updateTeacherCourseModule(lessonCourseId, moduleTitle, targetTitle);
       await refreshCourseLessons();
       onNotify(`Moved lectures from “${moduleTitle}” into “${targetTitle}”. No lessons were deleted.`);
     } catch (error) {
@@ -933,7 +1018,7 @@ function AdminOperationsPanels({
     e.preventDefault();
     try {
       const slug = courseForm.id.trim() || sanitizeSlug(courseForm.title);
-      await apiClient.saveAdminCourse({ ...courseForm, id: slug });
+      await adminApi.saveAdminCourse({ ...courseForm, id: slug });
       onNotify(`Course "${courseForm.title}" saved successfully.`);
       setCourseForm({
         id: '',
@@ -983,7 +1068,7 @@ function AdminOperationsPanels({
           const course = courses.find((item) => item.id === courseId);
           if (!course) { onNotify('Please select a valid course.'); return; }
           try {
-            await apiClient.recordAttendance({
+            await adminApi.recordAttendance({
               studentEmail,
               courseTitle: course.title,
               sessionDate: String(data.get('sessionDate') || ''),
@@ -1005,7 +1090,7 @@ function AdminOperationsPanels({
           {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No active student accounts are available.</p>}
         </form>
         <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
-          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await apiClient.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendance.slice(0,100).map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await adminApi.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
           {attendance.length === 0 && <p className={`text-center py-6 text-xs ${mutedText}`}>No attendance records yet.</p>}
         </section>
       </div>
@@ -1030,11 +1115,11 @@ function AdminOperationsPanels({
           };
           try {
             if (editingAssignment) {
-              await apiClient.updateAssignment(editingAssignment.id, payload);
+              await adminApi.updateAssignment(editingAssignment.id, payload);
               setEditingAssignment(null);
               onNotify('Assignment updated successfully.');
             } else {
-              await apiClient.createAssignment({
+              await adminApi.createAssignment({
                 ...payload,
               });
               form.reset();
@@ -1070,7 +1155,7 @@ function AdminOperationsPanels({
             {assignments.length === 0 && <p className={`rounded-xl border border-dashed p-5 text-center text-xs ${mutedText}`}>No assignments created yet.</p>}
           </div>
           <div className="border-t border-slate-500/20 pt-3 space-y-2"><h3 className="text-xs font-extrabold">Student Submissions</h3>
-            {assignmentSubmissions.map((submission) => <form key={submission.id} onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { await apiClient.gradeSubmission(submission.id, Number(data.get('grade')), String(data.get('feedback') || '')); onNotify('Submission graded successfully.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to grade submission.'); } }} className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
+            {assignmentSubmissions.map((submission) => <form key={submission.id} onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); try { await adminApi.gradeSubmission(submission.id, Number(data.get('grade')), String(data.get('feedback') || '')); onNotify('Submission graded successfully.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to grade submission.'); } }} className={`rounded-xl border p-3 space-y-2 ${subPanelCls}`}>
               <div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-bold">{submission.assignmentTitle || 'Assignment'} · {submission.studentName || submission.studentEmail || 'Student'}</p><p className={`text-[11px] ${mutedText}`}>{submission.submittedAt} · {submission.status}</p></div>{submission.attachmentUrl && <a href={submission.attachmentUrl} target="_blank" rel="noreferrer" className="text-xs text-blue-500 underline">View attachment</a>}</div>
               <p className="text-xs whitespace-pre-wrap break-words">{submission.submissionText}</p>
               <div className="grid grid-cols-[100px_1fr_auto] gap-2"><input name="grade" type="number" min="0" max={assignments.find((item) => item.id === submission.assignmentId)?.maxMarks || 100} defaultValue={submission.grade ?? ''} required placeholder="Marks" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><input name="feedback" defaultValue={submission.feedback || ''} placeholder="Teacher feedback" className={`h-9 px-2 rounded-lg border ${inputCls}`} /><button type="submit" className="px-3 rounded-lg bg-blue-600 text-white text-xs font-bold">Save grade</button></div>
@@ -1084,12 +1169,12 @@ function AdminOperationsPanels({
 
   if (tab === 'exams') {
     const reloadExamEditor = async (examId: string) => {
-      const result = await apiClient.getExamRunner(examId);
+      const result = await adminApi.getExamRunner(examId);
       setExamEditor(result.exam);
     };
     const openExamEditor = async (exam: Exam) => {
       try {
-        const result = await apiClient.getExamRunner(exam.id);
+        const result = await adminApi.getExamRunner(exam.id);
         setExamEditor(result.exam);
         setExamForm({
           title: result.exam.title,
@@ -1124,10 +1209,10 @@ function AdminOperationsPanels({
           marks: questionForm.marks,
         };
         if (editingQuestionId) {
-          await apiClient.updateExamQuestion(examEditor.id, editingQuestionId, payload);
+          await adminApi.updateExamQuestion(examEditor.id, editingQuestionId, payload);
           onNotify('Question updated successfully.');
         } else {
-          await apiClient.addExamQuestion(examEditor.id, payload);
+          await adminApi.addExamQuestion(examEditor.id, payload);
           onNotify('Question added successfully.');
         }
         await reloadExamEditor(examEditor.id);
@@ -1140,7 +1225,7 @@ function AdminOperationsPanels({
     const confirmDeleteQuestion = async (questionId: string) => {
       if (!examEditor) return;
       try {
-        await apiClient.deleteExamQuestion(examEditor.id, questionId);
+        await adminApi.deleteExamQuestion(examEditor.id, questionId);
         await reloadExamEditor(examEditor.id);
         setPendingDeleteQuestionId(null);
         if (editingQuestionId === questionId) setEditingQuestionId(null);
@@ -1158,7 +1243,7 @@ function AdminOperationsPanels({
           const courseId = String(data.get('courseId') || '');
           const options = [0, 1, 2, 3].map((i) => String(data.get(`option${i}`) || '').trim());
           try {
-            await apiClient.createExam({
+            await adminApi.createExam({
               courseId,
               title: String(data.get('title') || '').trim(),
               titleBn: String(data.get('titleBn') || '').trim(),
@@ -1216,7 +1301,7 @@ function AdminOperationsPanels({
                 <div className="min-w-0"><p className="text-xs font-bold">{exam.title}</p><p className={`text-[11px] ${mutedText}`}>{courses.find((course) => course.id === exam.courseId)?.title || exam.courseId} · {exam.questionCount ?? exam.questions?.length ?? 0} questions · {exam.durationMinutes} min · Pass {exam.passMarkPercent}%</p></div>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => void openExamEditor(exam)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-600">Edit / Questions</button>
-                  <button type="button" onClick={async () => { try { await apiClient.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
+                  <button type="button" onClick={async () => { try { await adminApi.toggleExamActive(exam.id); onNotify(`Exam "${exam.title}" status updated.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update exam.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${exam.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{exam.active ? 'Published · Disable' : 'Disabled · Enable'}</button>
                 </div>
               </div>
             ))}
@@ -1231,7 +1316,7 @@ function AdminOperationsPanels({
               <form onSubmit={async (event) => {
                 event.preventDefault();
                 try {
-                  await apiClient.updateExam(examEditor.id, examForm);
+                  await adminApi.updateExam(examEditor.id, examForm);
                   await reloadExamEditor(examEditor.id);
                   onNotify('Exam details updated successfully.');
                 } catch (error) {
@@ -1307,11 +1392,11 @@ function AdminOperationsPanels({
               meetingLink: liveClassMode === 'external' ? String(data.get('meetingLink') || '').trim() : undefined,
             };
             if (editingLiveClass) {
-              await apiClient.updateLiveClass(editingLiveClass.id, payload);
+              await adminApi.updateLiveClass(editingLiveClass.id, payload);
               onNotify('Live class updated successfully.');
               setEditingLiveClass(null);
             } else {
-              await apiClient.createLiveClass(payload);
+              await adminApi.createLiveClass(payload);
               onNotify('Live class created successfully.');
             }
             form.reset();
@@ -1391,7 +1476,7 @@ function AdminOperationsPanels({
                 {(item.classMode === 'p2p' || item.classMode === 'livekit') && (
                   <button type="button" onClick={async () => {
                     try {
-                      const started = await apiClient.startLiveClassroom(item.id, item.classMode === 'livekit' ? 'livekit' : 'p2p');
+                      const started = await adminApi.startLiveClassroom(item.id, item.classMode === 'livekit' ? 'livekit' : 'p2p');
                       setActiveLiveRoom({ ...item, active: true, classMode: started.mode });
                       await onReload();
                     } catch (error) {
@@ -1405,8 +1490,8 @@ function AdminOperationsPanels({
                 {(
                   <button type="button" onClick={async () => {
                     try {
-                      if ((item.classMode === 'p2p' || item.classMode === 'livekit') && item.active) await apiClient.endLiveClassroom(item.id);
-                      else await apiClient.toggleLiveClass(item.id);
+                      if ((item.classMode === 'p2p' || item.classMode === 'livekit') && item.active) await adminApi.endLiveClassroom(item.id);
+                      else await adminApi.toggleLiveClass(item.id);
                       onNotify(`Live class "${item.title}" ${item.active ? 'disabled' : 'enabled'}.`);
                       await onReload();
                     } catch (error) {
@@ -1418,7 +1503,7 @@ function AdminOperationsPanels({
                 )}
                 <button type="button" onClick={async () => {
                   try {
-                    await apiClient.deleteLiveClass(item.id);
+                    await adminApi.deleteLiveClass(item.id);
                     onNotify('Live class deleted.');
                     if (editingLiveClass?.id === item.id) setEditingLiveClass(null);
                     await onReload();
@@ -1444,7 +1529,7 @@ function AdminOperationsPanels({
           const form = event.currentTarget;
           const data = new FormData(form);
           try {
-            await apiClient.createCourseBatch({
+            await adminApi.createCourseBatch({
               courseId: String(data.get('courseId') || ''),
               name: String(data.get('name') || '').trim(),
               startsAt: String(data.get('startsAt') || ''),
@@ -1473,7 +1558,7 @@ function AdminOperationsPanels({
             const enrolledCount = enrollments.filter((item) => item.batchId === batch.id && ['active','completed'].includes(item.status || 'active')).length;
             return <div key={batch.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
               <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
-              <button type="button" onClick={async () => { try { await apiClient.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
+              <button type="button" onClick={async () => { try { await adminApi.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
             </div>;
           })}
         </section>
@@ -2005,8 +2090,8 @@ function AdminOperationsPanels({
                     <td className="px-4 py-3"><div className="flex min-w-0 items-center gap-3"><div className="h-[54px] w-24 shrink-0 overflow-hidden rounded-lg bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy"/> : <div className="flex h-full items-center justify-center"><BookOpen className="h-5 w-5 text-slate-400"/></div>}</div><div className="min-w-0"><p className="max-w-[320px] truncate text-xs font-extrabold">{c.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{c.category} · {c.level}</p></div></div></td>
                     <td className="px-3 py-3 text-xs font-semibold tabular-nums">{enrolled.toLocaleString('en-US')}</td>
                     <td className="px-3 py-3"><p className="text-xs font-extrabold tabular-nums">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'}</p>{c.originalPriceBdt > c.priceBdt && <p className={`mt-0.5 text-[10px] line-through tabular-nums ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</p>}</td>
-                    <td className="px-3 py-3"><button type="button" disabled={Boolean(c.trashed)} onClick={async () => { try { await apiClient.saveAdminCourse({ ...c, published: !c.published }); onNotify(`${c.title} ${c.published ? 'moved to drafts' : 'published'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update course status.'); } }} className={`rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-40 ${c.published ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</button></td>
-                    <td className="px-4 py-3"><div className="flex items-center justify-end gap-1.5"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm({ id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',learningOutcomes:c.learningOutcomes||[],requirements:c.requirements||[],targetAudience:c.targetAudience||[],seoTitle:c.seoTitle||'',seoDescription:c.seoDescription||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,stockQuantity:c.stockQuantity??0,lowStockThreshold:c.lowStockThreshold??5,durationLabel:c.durationLabel||'12 Weeks',thumbnailUrl:c.thumbnailUrl||'',published:c.published }); }} className="rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-bold text-sky-500">Edit</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><div className="relative"><button type="button" aria-label={`More actions for ${c.title}`} aria-expanded={openCourseMenuId===c.id} onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id ? null : c.id)} className="rounded-lg border border-slate-500/20 p-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className={`absolute right-0 top-9 z-30 w-48 rounded-xl border p-1.5 shadow-xl ${isDark ? 'border-white/15 bg-slate-950' : 'border-slate-200 bg-white'}`}><button type="button" onClick={() => { setOpenCourseMenuId(null); if(c.published) window.open(`/course/${encodeURIComponent(c.id)}`,'_blank','noopener,noreferrer'); else onNotify('Publish this course before opening its student preview.'); }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Student Preview</button><button type="button" onClick={async () => { setOpenCourseMenuId(null); try { const copyId=`${sanitizeSlug(c.title)}-copy-${Date.now()}`; await apiClient.saveAdminCourse({ ...c, id:copyId, title:`${c.title} (Copy)`, published:false, trashed:false, enrolledCount:0 }); onNotify('Draft copy created.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to duplicate course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Duplicate as Draft</button>{!c.trashed && <button type="button" onClick={async () => { setOpenCourseMenuId(null); try { await apiClient.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Unpublish</button>}<button type="button" onClick={async () => { setOpenCourseMenuId(null); if(enrolled>0 && !c.trashed) { onNotify(`This course has ${enrolled.toLocaleString('en-US')} enrolled students. Unpublish it first; direct trash is blocked for student safety.`); return; } if(!window.confirm(c.trashed ? `Permanently delete “${c.title}”? This cannot be undone.` : `Move “${c.title}” to Trash?`)) return; try { await apiClient.deleteAdminCourse(c.id,Boolean(c.trashed)); onNotify(c.trashed ? 'Course permanently deleted.' : 'Course moved to Trash.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to move course to Trash.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">Move to Trash</button></div>}</div></div></td>
+                    <td className="px-3 py-3"><button type="button" disabled={Boolean(c.trashed)} onClick={async () => { try { await adminApi.saveAdminCourse({ ...c, published: !c.published }); onNotify(`${c.title} ${c.published ? 'moved to drafts' : 'published'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update course status.'); } }} className={`rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-40 ${c.published ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</button></td>
+                    <td className="px-4 py-3"><div className="flex items-center justify-end gap-1.5"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm({ id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',learningOutcomes:c.learningOutcomes||[],requirements:c.requirements||[],targetAudience:c.targetAudience||[],seoTitle:c.seoTitle||'',seoDescription:c.seoDescription||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,stockQuantity:c.stockQuantity??0,lowStockThreshold:c.lowStockThreshold??5,durationLabel:c.durationLabel||'12 Weeks',thumbnailUrl:c.thumbnailUrl||'',published:c.published }); }} className="rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-bold text-sky-500">Edit</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><div className="relative"><button type="button" aria-label={`More actions for ${c.title}`} aria-expanded={openCourseMenuId===c.id} onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id ? null : c.id)} className="rounded-lg border border-slate-500/20 p-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className={`absolute right-0 top-9 z-30 w-48 rounded-xl border p-1.5 shadow-xl ${isDark ? 'border-white/15 bg-slate-950' : 'border-slate-200 bg-white'}`}><button type="button" onClick={() => { setOpenCourseMenuId(null); if(c.published) window.open(`/course/${encodeURIComponent(c.id)}`,'_blank','noopener,noreferrer'); else onNotify('Publish this course before opening its student preview.'); }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Student Preview</button><button type="button" onClick={async () => { setOpenCourseMenuId(null); try { const copyId=`${sanitizeSlug(c.title)}-copy-${Date.now()}`; await adminApi.saveAdminCourse({ ...c, id:copyId, title:`${c.title} (Copy)`, published:false, trashed:false, enrolledCount:0 }); onNotify('Draft copy created.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to duplicate course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Duplicate as Draft</button>{!c.trashed && <button type="button" onClick={async () => { setOpenCourseMenuId(null); try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Unpublish</button>}<button type="button" onClick={async () => { setOpenCourseMenuId(null); if(enrolled>0 && !c.trashed) { onNotify(`This course has ${enrolled.toLocaleString('en-US')} enrolled students. Unpublish it first; direct trash is blocked for student safety.`); return; } if(!window.confirm(c.trashed ? `Permanently delete “${c.title}”? This cannot be undone.` : `Move “${c.title}” to Trash?`)) return; try { await adminApi.deleteAdminCourse(c.id,Boolean(c.trashed)); onNotify(c.trashed ? 'Course permanently deleted.' : 'Course moved to Trash.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to move course to Trash.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">Move to Trash</button></div>}</div></div></td>
                   </tr>;
                 })}
               </tbody>
@@ -2018,7 +2103,7 @@ function AdminOperationsPanels({
               const enrolled = enrollments.filter((item) => item.courseId === c.id && ['active','completed'].includes(item.status || 'active')).length || c.enrolledCount || 0;
               return <article key={c.id} className={`overflow-hidden rounded-2xl border shadow-sm ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}>
                 <div className="relative aspect-video bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy"/> : <div className="flex h-full items-center justify-center"><BookOpen className="h-8 w-8 text-slate-400"/></div>}<span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${c.published ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</span></div>
-                <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-extrabold">{c.title}</h3><p className={`text-[11px] ${mutedText}`}>{c.category} · {c.level} · {enrolled.toLocaleString('en-US')} students</p><p className="text-sm font-black tabular-nums text-orange-500">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'} {c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</span>}</p><div className="flex flex-wrap gap-2 border-t border-slate-500/10 pt-3"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm((current) => ({ ...current, id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,thumbnailUrl:c.thumbnailUrl||'',published:c.published })); }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-[10px] font-bold text-sky-500">Edit Course</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><button type="button" onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id?null:c.id)} className="rounded-lg border border-slate-500/20 px-2 py-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className="flex flex-wrap gap-2"><button type="button" onClick={async () => { try { await apiClient.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-amber-500">Unpublish</button><button type="button" onClick={async () => { if(enrolled>0){onNotify('Unpublish this course before moving it to Trash.');return;} if(!window.confirm(`Move “${c.title}” to Trash?`))return; try { await apiClient.deleteAdminCourse(c.id,false); await onReload(); } catch(error){onNotify(error instanceof Error?error.message:'Unable to move course.');} setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-rose-500 disabled:opacity-40">Move to Trash</button></div>}</div>
+                <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-extrabold">{c.title}</h3><p className={`text-[11px] ${mutedText}`}>{c.category} · {c.level} · {enrolled.toLocaleString('en-US')} students</p><p className="text-sm font-black tabular-nums text-orange-500">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'} {c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</span>}</p><div className="flex flex-wrap gap-2 border-t border-slate-500/10 pt-3"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm((current) => ({ ...current, id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,thumbnailUrl:c.thumbnailUrl||'',published:c.published })); }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-[10px] font-bold text-sky-500">Edit Course</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><button type="button" onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id?null:c.id)} className="rounded-lg border border-slate-500/20 px-2 py-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className="flex flex-wrap gap-2"><button type="button" onClick={async () => { try { await adminApi.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-amber-500">Unpublish</button><button type="button" onClick={async () => { if(enrolled>0){onNotify('Unpublish this course before moving it to Trash.');return;} if(!window.confirm(`Move “${c.title}” to Trash?`))return; try { await adminApi.deleteAdminCourse(c.id,false); await onReload(); } catch(error){onNotify(error instanceof Error?error.message:'Unable to move course.');} setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-rose-500 disabled:opacity-40">Move to Trash</button></div>}</div>
                 </div>
               </article>;
             })}
@@ -2162,7 +2247,7 @@ function AdminOperationsPanels({
                     data-testid={`verify-payment-${p.id}`}
                     onClick={async () => {
                       try {
-                        await apiClient.verifyPayment(p.id, 'verified');
+                        await adminApi.verifyPayment(p.id, 'verified');
                         onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
                         await onReload();
                       } catch (err) {
@@ -2181,7 +2266,7 @@ function AdminOperationsPanels({
                     onClick={async () => {
                       if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
                       try {
-                        await apiClient.verifyPayment(p.id, 'rejected');
+                        await adminApi.verifyPayment(p.id, 'rejected');
                         onNotify(`Payment ${p.txId} marked rejected.`);
                         await onReload();
                       } catch (err) {
@@ -2209,7 +2294,7 @@ function AdminOperationsPanels({
         <form onSubmit={async (event) => {
           event.preventDefault();
           try {
-            await apiClient.createAdmissionApplication(admissionDraft);
+            await adminApi.createAdmissionApplication(admissionDraft);
             setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' });
             onNotify('Admission application saved as Pending review.');
             await onReload();
@@ -2258,7 +2343,7 @@ function AdminOperationsPanels({
                   if (userId === null) return;
                   const reviewNote = window.prompt('Optional approval note:', '') || '';
                   try {
-                    await apiClient.reviewAdmissionApplication(application.id, { status: 'approved', userId: userId.trim() || application.email || '', reviewNote });
+                    await adminApi.reviewAdmissionApplication(application.id, { status: 'approved', userId: userId.trim() || application.email || '', reviewNote });
                     onNotify('Application approved and linked to the existing course enrollment.');
                     await onReload();
                   } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to approve application.'); }
@@ -2267,7 +2352,7 @@ function AdminOperationsPanels({
                   if (!window.confirm('Reject this admission application?')) return;
                   const reviewNote = window.prompt('Reason for rejection:', '') || '';
                   try {
-                    await apiClient.reviewAdmissionApplication(application.id, { status: 'rejected', reviewNote });
+                    await adminApi.reviewAdmissionApplication(application.id, { status: 'rejected', reviewNote });
                     onNotify('Admission application rejected.');
                     await onReload();
                   } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject application.'); }
@@ -2280,7 +2365,7 @@ function AdminOperationsPanels({
           onSubmit={async (e) => {
             e.preventDefault();
             try {
-              await apiClient.grantEnrollment(grantUser, grantCourseId);
+              await adminApi.grantEnrollment(grantUser, grantCourseId);
               onNotify(`Granted enrollment access to ${grantUser}.`);
               setGrantUser('');
               await onReload();
@@ -2354,7 +2439,7 @@ function AdminOperationsPanels({
                       <div className="flex gap-2 sm:col-span-3">
                         <button type="button" onClick={async () => {
                           try {
-                            await apiClient.updateEnrollment(enr.id, enrollmentEditForm);
+                            await adminApi.updateEnrollment(enr.id, enrollmentEditForm);
                             setEditingEnrollmentId(null);
                             onNotify('Enrollment details updated.');
                             await onReload();
@@ -2377,7 +2462,7 @@ function AdminOperationsPanels({
                   onClick={async () => {
                     const nextStatus = enr.status === 'suspended' ? 'active' : 'suspended';
                     try {
-                      await apiClient.updateEnrollmentStatus(enr.id, nextStatus);
+                      await adminApi.updateEnrollmentStatus(enr.id, nextStatus);
                       onNotify(`Enrollment ${enr.id} updated to ${nextStatus}.`);
                       await onReload();
                     } catch (err) {
@@ -2404,7 +2489,7 @@ function AdminOperationsPanels({
           onSubmit={async (e) => {
             e.preventDefault();
             try {
-              await apiClient.saveCoupon({
+              await adminApi.saveCoupon({
                 code: couponCode.trim().toUpperCase(),
                 discountPercent: couponDiscount,
                 expiresAt: couponExpires || undefined,
@@ -2473,7 +2558,7 @@ function AdminOperationsPanels({
                 onClick={async () => {
                   if (!window.confirm(`Delete coupon "${cpn.code}"? Students will no longer be able to use it.`)) return;
                   try {
-                    await apiClient.deleteCoupon(cpn.id);
+                    await adminApi.deleteCoupon(cpn.id);
                     onNotify(`Deleted coupon ${cpn.code}.`);
                     await onReload();
                   } catch (err) {
@@ -2538,7 +2623,7 @@ function AdminOperationsPanels({
                         setVerificationHistoryOpen(u.uid);
                         setVerificationHistoryLoading(u.uid);
                         try {
-                          const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, 0);
+                          const result = await adminApi.getTeacherVerificationHistory(u.uid, 50, 0);
                           setVerificationHistory((current) => ({ ...current, [u.uid]: result.events }));
                           setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
                         } catch (err) {
@@ -2584,7 +2669,7 @@ function AdminOperationsPanels({
                               setVerificationHistoryLoading(u.uid);
                               try {
                                 const currentEvents = verificationHistory[u.uid] || [];
-                                const result = await apiClient.getTeacherVerificationHistory(u.uid, 50, currentEvents.length);
+                                const result = await adminApi.getTeacherVerificationHistory(u.uid, 50, currentEvents.length);
                                 setVerificationHistory((current) => ({ ...current, [u.uid]: [...currentEvents, ...result.events] }));
                                 setVerificationHistoryHasMore((current) => ({ ...current, [u.uid]: result.hasMore }));
                               } catch (err) {
@@ -2604,13 +2689,13 @@ function AdminOperationsPanels({
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={async () => {
                           if (!window.confirm(`Approve teacher verification for ${u.displayName}?`)) return;
-                          try { await apiClient.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload(); }
+                          try { await adminApi.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload(); }
                           catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to approve teacher verification.'); }
                         }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
                         <button type="button" onClick={async () => {
                           const note = window.prompt('Reason for rejecting this teacher verification:')?.trim();
                           if (!note) return;
-                          try { await apiClient.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload(); }
+                          try { await adminApi.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload(); }
                           catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to reject teacher verification.'); }
                         }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
                       </div>
@@ -2639,7 +2724,7 @@ function AdminOperationsPanels({
                         type="button"
                         onClick={async () => {
                           try {
-                            await apiClient.updateUserRole(u.uid, userEditForm);
+                            await adminApi.updateUserRole(u.uid, userEditForm);
                             setEditingUserId(null);
                             onNotify(`Updated profile for ${u.email}.`);
                             await onReload();
@@ -2679,7 +2764,7 @@ function AdminOperationsPanels({
                     onClick={async () => {
                       if (!window.confirm(`Revoke every active session for ${u.email}? They will need to sign in again.`)) return;
                       try {
-                        await apiClient.revokeUserSessions(u.uid);
+                        await adminApi.revokeUserSessions(u.uid);
                         onNotify(`All active sessions for ${u.email} were revoked.`);
                       } catch (err) {
                         onNotify(err instanceof Error ? err.message : 'Unable to revoke user sessions.');
@@ -2696,7 +2781,7 @@ function AdminOperationsPanels({
                   value={u.branchId || 'online'}
                   onChange={async (e) => {
                     try {
-                      await apiClient.updateUserRole(u.uid, { branchId: e.target.value });
+                      await adminApi.updateUserRole(u.uid, { branchId: e.target.value });
                       onNotify(`Updated ${u.email} branch to ${e.target.value}.`);
                       await onReload();
                     } catch (err) {
@@ -2719,7 +2804,7 @@ function AdminOperationsPanels({
                     const nextRole = e.target.value as UserRole;
                     if (!window.confirm(`Change ${u.email}'s role from ${u.role} to ${nextRole}?${nextRole === 'admin' ? ' This grants full Admin access.' : ''}`)) return;
                     try {
-                      await apiClient.updateUserRole(u.uid, { role: nextRole });
+                      await adminApi.updateUserRole(u.uid, { role: nextRole });
                       onNotify(`Updated ${u.email} role to ${e.target.value}.`);
                       await onReload();
                     } catch (err) {
@@ -2742,7 +2827,7 @@ function AdminOperationsPanels({
                     const action = u.active ? 'suspend' : 'reactivate';
                     if (!window.confirm(`Are you sure you want to ${action} ${u.email}?`)) return;
                     try {
-                      await apiClient.updateUserRole(u.uid, { active: !u.active });
+                      await adminApi.updateUserRole(u.uid, { active: !u.active });
                       onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
                       await onReload();
                     } catch (err) {
@@ -2770,7 +2855,7 @@ function AdminOperationsPanels({
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                await apiClient.saveBranchManager(bmForm);
+                await adminApi.saveBranchManager(bmForm);
                 onNotify(`Branch Manager ${bmForm.name} saved.`);
                 setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' });
                 await onReload();
@@ -2831,7 +2916,7 @@ function AdminOperationsPanels({
                   onClick={async () => {
                     if (!window.confirm(`Remove branch manager "${bm.name}" from this directory?`)) return;
                     try {
-                      await apiClient.deleteBranchManager(bm.id);
+                      await adminApi.deleteBranchManager(bm.id);
                       onNotify(`Removed branch manager ${bm.name}.`);
                       await onReload();
                     } catch (err) {
@@ -2855,10 +2940,10 @@ function AdminOperationsPanels({
               e.preventDefault();
               try {
                 if (grForm.id) {
-                  await apiClient.updateGuardianReport(grForm.id, grForm);
+                  await adminApi.updateGuardianReport(grForm.id, grForm);
                   onNotify(`Guardian progress report for ${grForm.studentEmail} updated.`);
                 } else {
-                  await apiClient.addGuardianReport(grForm);
+                  await adminApi.addGuardianReport(grForm);
                   onNotify(`Linked live progress report for ${grForm.studentEmail}.`);
                 }
                 setGrForm({
@@ -2941,7 +3026,7 @@ function AdminOperationsPanels({
                         onClick={async () => {
                           if (!window.confirm(`Delete the guardian report for ${gr.studentName}?`)) return;
                           try {
-                            await apiClient.deleteGuardianReport(gr.id);
+                            await adminApi.deleteGuardianReport(gr.id);
                             onNotify('Guardian report deleted.');
                             await onReload();
                           } catch (err) {
@@ -2981,7 +3066,7 @@ function AdminOperationsPanels({
               type="button"
               onClick={async () => {
                 try {
-                  await apiClient.toggleCertificateRevoke(cert.certId, !cert.revoked);
+                  await adminApi.toggleCertificateRevoke(cert.certId, !cert.revoked);
                   onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
                   await onReload();
                 } catch (err) {
