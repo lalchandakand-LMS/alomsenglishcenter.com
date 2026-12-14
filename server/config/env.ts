@@ -74,7 +74,7 @@ export function loadOrCreateLocalSecret(
 export function resolveCustomAdminEntryPath(value?: string): string | null {
   const slug = (value || '').trim().replace(/^\/+/, '').toLowerCase();
   if (slug.length < 6 || slug.length > 48 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
-  const reserved = new Set(['admin', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager']);
+  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
   if (reserved.has(slug)) return null;
   return '/' + slug;
 }
