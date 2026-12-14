@@ -142,6 +142,7 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
   const rawState = String(req.query.state || '');
   const cookieState = cookies.aec_oauth_state || '';
   const [stateValue, signature] = cookieState.split(/\.(?=[^.]+$)/);
+  const oauthMode = rawState.split('.')[1] === 'register' ? 'register' : 'login';
   const expectedProvider = rawState.split('.')[0];
   if (!rawState || rawState !== stateValue || expectedProvider !== provider || !safeEqualText(signature || '', oauthStateSignature(rawState))) {
     res.setHeader('Set-Cookie', 'aec_oauth_state=; Path=/api/auth/oauth; HttpOnly; SameSite=Lax; Max-Age=0');
@@ -155,6 +156,10 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
   }
   try {
     const settings = await getOAuthSettings();
+    if ((oauthMode === 'login' && !settings.loginEnabled) || (oauthMode === 'register' && !settings.registrationEnabled)) {
+      oauthRedirect(res, 'social_auth_error', 'Login or registration is currently disabled.');
+      return;
+    }
     if (!settings[provider === 'google' ? 'googleEnabled' : 'facebookEnabled']) {
       oauthRedirect(res, 'social_auth_error', 'This social sign-in provider is currently disabled.');
       return;
@@ -218,7 +223,7 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
         const now = new Date().toISOString();
         await db.run(
           'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at, avatar_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)',
-          [uid, uid, email, `oauth$ ${crypto.randomBytes(32).toString('hex')}`, displayName || email.split('@')[0], '', 'student', 'online', now, avatarUrl]
+          [uid, uid, email, `oauth${crypto.randomBytes(32).toString('hex')}`, displayName || email.split('@')[0], '', 'student', 'online', now, avatarUrl]
         );
         userRow = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
       } else if (Number(userRow.email_verified ?? 1) !== 1) {
