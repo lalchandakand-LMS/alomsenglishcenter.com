@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   GraduationCap,
+  Globe,
   Maximize2,
   Menu,
   Minimize2,
