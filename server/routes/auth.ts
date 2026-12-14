@@ -54,6 +54,16 @@ authRouter.post('/register', async (req, res) => {
   const body = (req.body || {}) as {
     email?: unknown; password?: unknown; displayName?: unknown; phone?: unknown; branchId?: unknown;
   };
+  let authSiteSettings: Record<string, unknown> = {};
+  try {
+    const settingsRow = await getDb().get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+    authSiteSettings = JSON.parse(String(settingsRow?.setting_json || '{}')) as Record<string, unknown>;
+  } catch { authSiteSettings = {}; }
+  const authPageSettings = (authSiteSettings.authPageSettings || {}) as Record<string, unknown>;
+  if (authPageSettings.registrationEnabled === false) {
+    res.status(403).json({ error: 'Student registration is currently closed. Please contact Alom’s English Center.' });
+    return;
+  }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
