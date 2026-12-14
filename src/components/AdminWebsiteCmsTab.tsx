@@ -140,11 +140,40 @@ export function AdminWebsiteCmsTab({
   published,
   setDraft,
   mode,
-  onSaveSettings,
+  onSaveSettings: saveSettings,
   saving,
   lang,
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [saveResult, setSaveResult] = useState<'success' | 'error' | null>(null);
+  const pendingSaveResolver = useRef<((confirmed: boolean) => void) | null>(null);
+  // Show an in-app confirmation modal before every CMS save/publish action.
+  const onSaveSettings = async (override?: Partial<SiteSettings>): Promise<boolean> => {
+    const confirmed = await new Promise<boolean>((resolve) => {
+      pendingSaveResolver.current = resolve;
+      setSaveConfirmOpen(true);
+    });
+    if (!confirmed) return false;
+    try {
+      const saved = await saveSettings(override);
+      setSaveResult(saved ? 'success' : 'error');
+      return saved;
+    } catch {
+      setSaveResult('error');
+      return false;
+    }
+  };
+  const confirmSaveChanges = () => {
+    pendingSaveResolver.current?.(true);
+    pendingSaveResolver.current = null;
+    setSaveConfirmOpen(false);
+  };
+  const cancelSaveChanges = () => {
+    pendingSaveResolver.current?.(false);
+    pendingSaveResolver.current = null;
+    setSaveConfirmOpen(false);
+  };
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
@@ -2684,6 +2713,33 @@ export function AdminWebsiteCmsTab({
 
         </div>
       </div>
+      {saveConfirmOpen && <div className="fixed inset-0 z-[220] flex items-center justify-center overflow-y-auto bg-[#020617]/80 p-4 backdrop-blur-md" onClick={cancelSaveChanges}>
+        <div role="dialog" aria-modal="true" aria-labelledby="save-confirm-title" className="relative w-full max-w-[460px] overflow-hidden rounded-[28px] border border-orange-300/25 bg-gradient-to-b from-slate-900 via-slate-950 to-[#080d1d] text-white shadow-[0_30px_100px_rgba(0,0,0,0.65),0_0_55px_rgba(249,115,22,0.14)]" onClick={(event) => event.stopPropagation()}>
+          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-orange-500/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full bg-cyan-500/10 blur-3xl" />
+          <div className="relative border-b border-white/10 bg-white/[0.035] px-6 pb-5 pt-6 sm:px-8">
+            <div className="flex items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-orange-200"><Sparkles className="h-3.5 w-3.5" /> Secure action</span><span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Admin Control Center</span></div>
+            <div className="mx-auto mt-6 flex h-[76px] w-[76px] items-center justify-center rounded-[26px] border border-orange-300/30 bg-gradient-to-br from-orange-400/25 to-amber-500/5 text-orange-300 shadow-[0_0_35px_rgba(249,115,22,0.2)]"><Save className="h-9 w-9" /></div>
+            <h3 id="save-confirm-title" className="mt-5 text-center text-[22px] font-black leading-tight tracking-tight sm:text-2xl">Ready to save your changes?</h3>
+            <p className="mx-auto mt-2 max-w-sm text-center text-sm leading-6 text-slate-300">Please review your updates. Once confirmed, your settings will be saved to the website.</p>
+          </div>
+          <div className="relative px-6 py-5 sm:px-8">
+            <div className="flex items-start gap-3 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.06] p-3.5"><span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-300/10 text-cyan-200"><Globe className="h-4 w-4" /></span><div><p className="text-xs font-extrabold text-slate-100">Website settings update</p><p className="mt-1 text-[11px] leading-5 text-slate-400">Your changes will take effect according to the existing publish settings.</p></div></div>
+            <div className="mt-5 grid grid-cols-2 gap-3"><button type="button" onClick={cancelSaveChanges} className="rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-sm font-bold text-slate-200 transition hover:border-white/30 hover:bg-white/10">No, Go Back</button><button type="button" onClick={confirmSaveChanges} className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-4 py-3 text-sm font-black text-white shadow-lg shadow-orange-950/40 transition hover:-translate-y-0.5 hover:from-orange-400 hover:to-amber-300 focus:outline-none focus:ring-2 focus:ring-orange-300 focus:ring-offset-2 focus:ring-offset-slate-950"><Save className="h-4 w-4 transition group-hover:scale-110" /> Yes, Save Changes</button></div>
+            <p className="mt-4 text-center text-[10px] font-medium tracking-wide text-slate-500">Your unsaved work stays here if you choose to go back.</p>
+          </div>
+        </div>
+      </div>}
+      {saveResult && <div className="fixed inset-0 z-[221] flex items-center justify-center overflow-y-auto bg-[#020617]/85 p-4 backdrop-blur-md" onClick={() => setSaveResult(null)}>
+        <div role="alertdialog" aria-modal="true" aria-labelledby="save-result-title" className="relative w-full max-w-[410px] overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-b from-slate-900 to-slate-950 p-7 text-center text-white shadow-[0_30px_100px_rgba(0,0,0,0.7)]" onClick={(event) => event.stopPropagation()}>
+          <div className={`pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full blur-3xl ${saveResult === 'success' ? 'bg-emerald-400/15' : 'bg-rose-400/15'}`} />
+          <div className={`relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-[26px] border ${saveResult === 'success' ? 'border-emerald-300/25 bg-emerald-400/10 text-emerald-300 shadow-[0_0_35px_rgba(16,185,129,0.13)]' : 'border-rose-300/25 bg-rose-400/10 text-rose-300'}`}>{saveResult === 'success' ? <span className="text-4xl font-black">✓</span> : <X className="h-9 w-9" />}</div>
+          <span className={`relative inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${saveResult === 'success' ? 'border-emerald-300/20 bg-emerald-300/10 text-emerald-200' : 'border-rose-300/20 bg-rose-300/10 text-rose-200'}`}>{saveResult === 'success' ? 'All changes secured' : 'Action not completed'}</span>
+          <h3 id="save-result-title" className="relative mt-4 text-2xl font-black tracking-tight">{saveResult === 'success' ? 'Successfully Saved!' : 'Save Failed'}</h3>
+          <p className="relative mx-auto mt-2 max-w-xs text-sm leading-6 text-slate-300">{saveResult === 'success' ? 'Your changes have been saved successfully. Your latest settings are now up to date.' : 'We could not save your changes. Your draft is still available—please try again.'}</p>
+          <button type="button" onClick={() => setSaveResult(null)} className={`relative mt-6 w-full rounded-xl px-5 py-3 text-sm font-black text-white shadow-lg transition hover:-translate-y-0.5 ${saveResult === 'success' ? 'bg-gradient-to-r from-emerald-600 to-teal-500 shadow-emerald-950/40' : 'bg-gradient-to-r from-rose-600 to-red-500 shadow-rose-950/40'}`}>{saveResult === 'success' ? 'Continue to Admin Panel' : 'Close and Review'}</button>
+        </div>
+      </div>}
       {previewOpen && <div role="dialog" aria-modal="true" aria-label="Website preview" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6">
         <div className="flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-sm font-extrabold text-white">Website Preview</p><p className="text-[10px] text-slate-400">Published website view</p></div><button type="button" onClick={() => setPreviewOpen(false)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white">Close</button></div>
