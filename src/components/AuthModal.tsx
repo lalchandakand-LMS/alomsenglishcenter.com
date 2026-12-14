@@ -56,6 +56,15 @@ export function AuthModal({
   }, [open]);
 
   useEffect(() => {
+    setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
+    setError(null);
+    setNotice(null);
+    setVerificationPending(false);
+    setVerificationCode('');
+    setRecoveryStep(null); setRecoveryCode(''); setNewPassword('');
+  }, [initialMode, open, registrationEnabled]);
+
+  useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const socialError = params.get('social_auth_error');
@@ -68,15 +77,6 @@ export function AuthModal({
       window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
     }
   }, [bn, open]);
-
-  useEffect(() => {
-    setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
-    setError(null);
-    setNotice(null);
-    setVerificationPending(false);
-    setVerificationCode('');
-    setRecoveryStep(null); setRecoveryCode(''); setNewPassword('');
-  }, [initialMode, open, registrationEnabled]);
 
   if (!open) return null;
 
