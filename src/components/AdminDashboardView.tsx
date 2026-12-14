@@ -663,6 +663,7 @@ export function AdminDashboardView({
       ) : (
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
+          adminApi={adminApi}
           analyticsSummary={analyticsSummary}
           adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
           tab={activeTab}
@@ -705,6 +706,7 @@ export function AdminDashboardView({
 
 function AdminOperationsPanels({
   currentAdminUid,
+  adminApi,
   analyticsSummary,
   adminHeroImage,
   tab,
@@ -737,6 +739,7 @@ function AdminOperationsPanels({
   lang,
 }: {
   currentAdminUid: string;
+  adminApi: typeof apiClient;
   analyticsSummary: AdminAnalyticsSummary | null;
   adminHeroImage?: string;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
@@ -769,7 +772,7 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
-  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof adminApi.getHealth>> | null>(null);
+  const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [clockNow, setClockNow] = useState(() => new Date());
   useEffect(() => {
