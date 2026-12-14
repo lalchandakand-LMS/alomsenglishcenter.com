@@ -27,6 +27,8 @@ import {
   Briefcase,
   GraduationCap,
   Languages,
+  Megaphone,
+  MousePointerClick,
 } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
@@ -1206,33 +1208,6 @@ export function AdminWebsiteCmsTab({
       {cmsTab === 'hero' && (
         <div className={`rounded-2xl p-6 space-y-5 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold">Brand Identity, Announcement Bar &amp; Hero Copy</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block font-semibold mb-1">Brand Name</label>
-              <input
-                value={draft.brandName}
-                onChange={(e) => setDraft({ ...draft, brandName: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Hotline</label>
-              <input
-                value={draft.hotline}
-                onChange={(e) => setDraft({ ...draft, hotline: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`}
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Support Email</label>
-              <input
-                value={draft.supportEmail}
-                onChange={(e) => setDraft({ ...draft, supportEmail: e.target.value })}
-                className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-              />
-            </div>
-          </div>
-
 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
