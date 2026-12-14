@@ -385,7 +385,7 @@ export function AdminWebsiteCmsTab({
               const selected = (theme.bengaliFont || 'anek') === font.value;
               return (
                 <button key={font.value} type="button" aria-pressed={selected}
-                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...theme, bengaliFont: font.value } }))}
+                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFont: font.value } }))}
                   className={`rounded-xl border p-4 text-left transition-colors ${selected ? 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/30' : subPanelCls}`}>
                   <span className="block text-lg font-bold" style={{ fontFamily: font.value === 'tiro' ? '"Tiro Bangla", serif' : font.value === 'hind' ? '"Hind Siliguri", sans-serif' : font.value === 'noto' ? '"Noto Sans Bengali", sans-serif' : '"Anek Bangla", sans-serif' }}>বাংলা শিখুন</span>
                   <span className="block mt-2 text-xs font-extrabold">{font.name}</span>
@@ -410,7 +410,7 @@ export function AdminWebsiteCmsTab({
                   setDraft((prev) => ({
                     ...prev,
                     themeColors: {
-                      ...theme,
+                      ...(prev.themeColors || theme),
                       ...preset.colors,
                     },
                   }))
@@ -436,7 +436,7 @@ export function AdminWebsiteCmsTab({
                         setDraft((prev) => ({
                           ...prev,
                           themeColors: {
-                            ...theme,
+                            ...(prev.themeColors || theme),
                             [key]: e.target.value.toUpperCase(),
                           },
                         }))
@@ -449,7 +449,7 @@ export function AdminWebsiteCmsTab({
                         setDraft((prev) => ({
                           ...prev,
                           themeColors: {
-                            ...theme,
+                            ...(prev.themeColors || theme),
                             [key]: e.target.value,
                           },
                         }))
@@ -465,12 +465,20 @@ export function AdminWebsiteCmsTab({
           <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-dashboard-reference-settings">
             <div>
               <p className="text-xs font-extrabold">Admin Dashboard · Reference Graphics</p>
-              <p className={`text-[11px] mt-1 ${mutedText}`}>Use the supplied AEC dashboard artwork as the visual reference. Upload or select the building/background image; the default dashboard layout and navy/orange/neon palette remain intact.</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Use the AEC reference artwork for the Admin hero. The first image is shown as the campus/building on the right side of the welcome banner; the background image remains behind the full dashboard.</p>
             </div>
+            <ImagePickerField
+              label="Admin Dashboard Campus / Building Image"
+              value={theme.adminDashboardCampusImage || theme.adminDashboardHeroImage || ''}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), adminDashboardCampusImage: url } }))}
+              isDark={isDark}
+              folder="admin-dashboard"
+              placeholder="Upload the AEC campus/building image shown on the right side of the Admin welcome banner"
+            />
             <ImagePickerField
               label="Admin Dashboard Background / AEC Building Image"
               value={theme.adminDashboardBackgroundImage || ''}
-              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardBackgroundImage: url } }))}
+              onChange={(url) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), adminDashboardBackgroundImage: url } }))}
               isDark={isDark}
               folder="admin-dashboard"
               placeholder="Upload the AEC building/dashboard background image"
@@ -478,13 +486,13 @@ export function AdminWebsiteCmsTab({
             <label className="block space-y-2">
               <span className="flex items-center justify-between gap-3 text-xs font-semibold"><span>Background overlay darkness</span><span className="font-mono text-orange-300">{Math.round((theme.adminDashboardOverlayOpacity ?? 0.72) * 100)}%</span></span>
               <input type="range" min="35" max="92" step="1" value={Math.round((theme.adminDashboardOverlayOpacity ?? 0.72) * 100)}
-                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardOverlayOpacity: Number(e.target.value) / 100 } }))}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), adminDashboardOverlayOpacity: Number(e.target.value) / 100 } }))}
                 className="w-full accent-orange-500" />
             </label>
             <label className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${panelCls}`}>
               <span className="font-semibold text-xs">Dashboard animations and glow effects</span>
               <input type="checkbox" checked={theme.adminDashboardAnimationsEnabled !== false}
-                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, adminDashboardAnimationsEnabled: e.target.checked } }))}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), adminDashboardAnimationsEnabled: e.target.checked } }))}
                 className="w-4 h-4 accent-orange-500" />
             </label>
           </div>
@@ -531,14 +539,14 @@ export function AdminWebsiteCmsTab({
                 <input type="range" min={control.min} max={control.max} step={control.step} value={control.value}
                   onChange={(e) => {
                     const value = Number(e.target.value);
-                    setDraft((prev) => ({ ...prev, themeColors: { ...theme, [control.key]: control.key === 'portalGlassOpacity' ? value / 100 : control.key === 'portalGlassBlurPx' ? value : value / 100 } }));
+                    setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), [control.key]: control.key === 'portalGlassOpacity' ? value / 100 : control.key === 'portalGlassBlurPx' ? value : value / 100 } }));
                   }} className="w-full accent-orange-500" />
               </label>
             ))}
             <label className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${panelCls}`}>
               <span className="font-semibold">Mouse-follow spotlight (desktop)</span>
               <input type="checkbox" checked={theme.portalGlassMouseFollowEnabled !== false}
-                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...theme, portalGlassMouseFollowEnabled: e.target.checked } }))}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), portalGlassMouseFollowEnabled: e.target.checked } }))}
                 className="w-4 h-4 accent-orange-500" />
             </label>
           </div>
@@ -568,7 +576,7 @@ export function AdminWebsiteCmsTab({
                     setDraft((prev) => ({
                       ...prev,
                       themeColors: {
-                        ...theme,
+                        ...(prev.themeColors || theme),
                         [toggle.key]: e.target.checked,
                       },
                     }))
