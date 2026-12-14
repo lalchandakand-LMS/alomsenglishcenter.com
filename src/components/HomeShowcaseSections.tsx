@@ -1282,16 +1282,18 @@ export function HomeShowcaseSections({
 
           <div>
             <p className="text-sm font-bold text-white mb-3">
-              {lang === 'bn' ? 'ক্যাম্পাস ঠিকানা' : 'Dhaka Campuses'}
+              {lang === 'bn' ? 'আমাদের ক্যাম্পাসসমূহ' : 'Our Campuses'}
             </p>
-            <div className="space-y-2 text-slate-400">
-              {campuses.slice(0, 4).map((c) => (
-                <p key={c.id}>
-                  <span className="text-white font-semibold">
-                    {lang === 'bn' ? c.nameBn : c.nameEn}:
-                  </span>{' '}
-                  {lang === 'bn' ? c.addressBn : c.addressEn}
-                </p>
+            <div className="space-y-3 text-slate-400">
+              {campuses.map((campus) => (
+                <div key={campus.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-1.5">
+                  <p className="font-bold text-white">{lang === 'bn' ? campus.nameBn : campus.nameEn}</p>
+                  <p className="leading-relaxed">{lang === 'bn' ? campus.addressBn : campus.addressEn}</p>
+                  {campus.city?.trim() && <p>{lang === 'bn' ? 'শহর' : 'City'}: {campus.city}</p>}
+                  {campus.phone?.trim() && (
+                    <p>{lang === 'bn' ? 'ফোন' : 'Phone'}: <a href={`tel:${campus.phone.trim()}`} className="text-orange-300 hover:text-orange-200">{campus.phone}</a></p>
+                  )}
+                </div>
               ))}
             </div>
           </div>
