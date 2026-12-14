@@ -140,7 +140,7 @@ export function AdminWebsiteCmsTab({
   published,
   setDraft,
   mode,
-  onSaveSettings: saveSettings,
+  onSaveSettings,
   saving,
   lang,
 }: AdminWebsiteCmsTabProps) {
