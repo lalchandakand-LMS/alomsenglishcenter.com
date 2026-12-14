@@ -848,6 +848,18 @@ export interface SiteSettings {
   brandName: string;
   brandTaglineBn?: string;
   brandTaglineEn?: string;
+  /** Admin-controlled website login and registration presentation. */
+  authPageSettings?: {
+    registrationEnabled: boolean;
+    loginEnabled: boolean;
+    welcomeTitleBn: string;
+    welcomeTitleEn: string;
+    welcomeTextBn: string;
+    welcomeTextEn: string;
+    backgroundColor: string;
+    accentColor: string;
+    promoPanelEnabled: boolean;
+  };
   hotline: string;
   supportEmail: string;
   logoUrl?: string;
