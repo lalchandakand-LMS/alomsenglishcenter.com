@@ -674,6 +674,7 @@ export function AdminDashboardView({
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           users={users}
+          onUsersChange={setUsers}
           courses={courses}
           liveClasses={liveClasses}
           exams={exams}
@@ -750,6 +751,7 @@ function AdminOperationsPanels({
   searchQuery: string;
   onSearchChange: (value: string) => void;
   users: UserProfile[];
+  onUsersChange: (users: UserProfile[]) => void;
   courses: Course[];
   liveClasses: LiveClass[];
   exams: Exam[];
@@ -1827,7 +1829,7 @@ function AdminOperationsPanels({
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
             { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট দেখুন' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
-            <button key={action.id} type="button" onClick={() => { if (action.id === 'users') { setActiveTab('users'); setAddStudentOpen(true); } else if (action.id === 'analytics') { setActiveTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+            <button key={action.id} type="button" onClick={() => { if (action.id === 'users') { setAddStudentOpen(true); onSelectTab('users'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
               <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
             </button>
@@ -1860,7 +1862,6 @@ function AdminOperationsPanels({
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
-                <p className="text-blue-200/80">Version: {systemHealth?.version || '—'}</p>
                 <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
               </div>
             </div>
@@ -2605,7 +2606,7 @@ function AdminOperationsPanels({
           setCreatingStudent(true);
           try {
             const created = await adminApi.createAdminStudent(newStudent);
-            setUsers((current) => [created, ...current]);
+            onUsersChange([created, ...users]);
             setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online' });
             setAddStudentOpen(false);
             onNotify(`Student account created for ${created.displayName}. Share the temporary password securely with the student.`);
