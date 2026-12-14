@@ -859,6 +859,8 @@ export interface SiteSettings {
     backgroundColor: string;
     accentColor: string;
     promoPanelEnabled: boolean;
+    promoImageUrl: string;
+    promoImagePosition: 'cover' | 'contain';
   };
   hotline: string;
   supportEmail: string;
