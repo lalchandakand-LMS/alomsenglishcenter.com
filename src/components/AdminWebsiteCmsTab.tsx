@@ -66,7 +66,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_settings' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -151,21 +151,29 @@ export function AdminWebsiteCmsTab({
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
   const sectionFields: Record<CmsSubTab, Array<keyof SiteSettings>> = {
     loading_screen: ['brandName', 'brandTaglineBn', 'brandTaglineEn', 'logoUrl', 'loadingScreen'],
-    navigation: ['navigationMenus', 'floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
+    header_settings: ['navigationMenus', 'floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
     sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
-    homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections', 'sectionCopy'],
+    homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections'],
     hero: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation', 'hotline', 'supportEmail'],
     carousel: ['heroSliders', 'carouselSettings'],
     photo_story: ['photoStoryCarousel'],
-    campuses: ['campuses', 'notices'],
-    catalog_faculty: ['teachers', 'faqItems'],
+    branches: ['campuses', 'offlinePrograms'],
+    notices: ['notices'],
+    faculty: ['teachers'],
+    testimonials: ['testimonials'],
+    faq: ['faqItems'],
     storefront: ['storefrontSettings'],
     landing_pages: ['landingPageCopy', 'landingPageSeo'],
-    footer_social: ['socialLinks', 'hotline', 'supportEmail', 'sectionCopy'],
+    footer_settings: ['socialLinks', 'hotline', 'supportEmail'],
     auth_pages: ['authPageSettings', 'verificationSettings'],
     seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
   };
+  const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn'] as const;
+  const footerCopyKeys = ['footerTaglineBn','footerTaglineEn','footerCopyrightBn','footerCopyrightEn'] as const;
+  const isSectionCopyDirty = (keys: readonly (keyof NonNullable<SiteSettings['sectionCopy']>)[]) => keys.some((key) => draft.sectionCopy?.[key] !== publishedState.sectionCopy?.[key]);
   const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
+  if (isSectionCopyDirty(homepageCopyKeys)) dirtySections.push('homepage');
+  if (isSectionCopyDirty(footerCopyKeys)) dirtySections.push('footer_settings');
   const hasUnsavedChanges = dirtyKeys.length > 0;
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -665,10 +673,11 @@ export function AdminWebsiteCmsTab({
         <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls} ${mobileSidebarOpen ? "fixed inset-y-0 left-0 z-50 w-[min(88vw,320px)] overflow-y-auto shadow-2xl" : "hidden xl:block"}`}>
           <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
           {([
-            { title: '1. Brand & Navigation', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং' ,icon:<Sparkles className="h-4 w-4"/>},{id:'navigation',label:'Navigation Menus',keywords:'header links dropdown menu cta enroll now নেভিগেশন মেনু',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
-            { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'course categories featured photo story teachers faq bookstore হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
-            { title: '3. Institute & Pages', items: [{id:'campuses',label:'Campuses & Notices',keywords:'branch campus announcement notice hotline ক্যাম্পাস নোটিশ',icon:<Building2 className="h-4 w-4"/>},{id:'catalog_faculty',label:'Teachers & FAQ',keywords:'instructor mentor faq accordion শিক্ষক প্রশ্ন',icon:<Bell className="h-4 w-4"/>},{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_social',label:'Footer & Social Links',keywords:'facebook youtube support copyright social footer ফুটার',icon:<Globe className="h-4 w-4"/>}]},
-            { title: '4. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
+            { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Settings',keywords:'header navigation navbar menu links dropdown cta হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
+            { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'homepage section visibility order হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
+            { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
+            { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_settings',label:'Footer Settings',keywords:'footer social copyright contact tagline ফוטר ফুটার',icon:<Globe className="h-4 w-4"/>}]},
+            { title: '5. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
           ] as const).map(group => { const query=settingsSearch.trim().toLocaleLowerCase(); const matches=group.items.filter(item=>`${item.label} ${item.keywords}`.toLocaleLowerCase().includes(query)); if(!matches.length)return null; const groupDirty=matches.filter(item=>dirtySections.includes(item.id as CmsSubTab)).length; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}><span>{group.title}</span>{groupDirty>0&&<span className="normal-case text-amber-400">{groupDirty} unsaved</span>}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{dirtySections.includes(item.id as CmsSubTab)&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
         </aside>
         <div className="min-w-0 space-y-5">
@@ -1026,7 +1035,6 @@ export function AdminWebsiteCmsTab({
               { title: 'Study Resources', fields: [['resourcesHeadingBn', 'Heading (BN)'], ['resourcesHeadingEn', 'Heading (EN)'], ['resourcesSubBn', 'Description (BN)'], ['resourcesSubEn', 'Description (EN)']] },
               { title: 'Teachers & Faculty', fields: [['teachersHeadingBn', 'Heading (BN)'], ['teachersHeadingEn', 'Heading (EN)'], ['teachersSubBn', 'Description (BN)'], ['teachersSubEn', 'Description (EN)']] },
               { title: 'Student Outcomes', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)']] },
-              { title: 'Website Footer', fields: [['footerTaglineBn', 'Tagline (BN)'], ['footerTaglineEn', 'Tagline (EN)'], ['footerCopyrightBn', 'Copyright (BN)'], ['footerCopyrightEn', 'Copyright (EN)']] },
             ] as const).map((group) => (
               <section key={group.title} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
                 <h4 className="font-bold">{group.title}</h4>
@@ -1532,8 +1540,10 @@ export function AdminWebsiteCmsTab({
       )}
 
       {/* SUBTAB 3: CAMPUSES & GLOBAL NOTICES */}
-      {cmsTab === 'campuses' && (
+      {(cmsTab === 'branches' || cmsTab === 'notices') && (
         <div className="space-y-6 text-xs">
+          {cmsTab === 'branches' && (
+          <>
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">Campus Branches</h3>
@@ -1710,6 +1720,9 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          </>
+          )}
+          {cmsTab === 'notices' && (
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">Global Notices &amp; Announcements</h3>
@@ -1832,12 +1845,14 @@ export function AdminWebsiteCmsTab({
               ))}
             </div>
           </div>
+          )}
         </div>
       )}
 
-      {/* SUBTAB 4: CATEGORIES, FACULTY & FAQ */}
-      {cmsTab === 'catalog_faculty' && (
+      {/* Separate Faculty, Testimonials and FAQ managers */}
+      {(cmsTab === 'faculty' || cmsTab === 'testimonials' || cmsTab === 'faq') && (
         <div className="space-y-6 text-xs">
+          {cmsTab === 'faculty' && (
           <section className={`rounded-2xl p-5 sm:p-6 space-y-4 ${panelCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Compact directory · edit profiles in a focused side panel.</p></div>
@@ -1872,7 +1887,8 @@ export function AdminWebsiteCmsTab({
               </>;
             })()}
           </section>
-          {editingTeacherId && (() => {
+          )}
+          {cmsTab === 'faculty' && editingTeacherId && (() => {
             const teacher = (draft.teachers || []).find((item) => item.id === editingTeacherId);
             if (!teacher) return null;
             const field = (label: string, key: keyof TeacherProfile, value: string | number, type: 'text' | 'number' = 'text', placeholder = '') => <label className="block space-y-1.5"><span className="font-bold">{label}</span><input type={type} value={value ?? ''} placeholder={placeholder} onChange={(event) => updateTeacher(teacher.id,{[key]:type === 'number' ? Number(event.target.value || 0) : event.target.value} as Partial<TeacherProfile>)} className={`w-full h-10 rounded-xl border px-3 ${inputCls}`}/></label>;
@@ -1901,6 +1917,8 @@ export function AdminWebsiteCmsTab({
               </aside>
             </div>;
           })()}
+          {cmsTab === 'testimonials' && (
+          <>
           {/* Testimonials CRUD */}
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between">
@@ -2095,6 +2113,9 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          </>
+          )}
+          {cmsTab === 'faq' && (
           <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">FAQ Accordion Items</h3>
@@ -2195,6 +2216,7 @@ export function AdminWebsiteCmsTab({
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 
@@ -2313,7 +2335,7 @@ export function AdminWebsiteCmsTab({
         </div>
       )}
 
-      {cmsTab === 'navigation' && (
+      {cmsTab === 'header_settings' && (
         <div className="space-y-4" data-testid="admin-navigation-menu-builder">
           {(() => {
             const items = [...(draft.navigationMenus ?? DEFAULT_NAVIGATION_MENU)].sort((a,b) => a.order-b.order);
@@ -2580,12 +2602,18 @@ export function AdminWebsiteCmsTab({
         </div>
       )}
 
-      {cmsTab === 'footer_social' && (
-        <div className="space-y-5" data-testid="admin-footer-social-settings">
+      {cmsTab === 'footer_settings' && (
+        <div className="space-y-5" data-testid="admin-footer-settings">
+          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div><h3 className="text-base font-extrabold">Footer Content</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the footer tagline and copyright text independently from homepage content.</p></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {([['footerTaglineBn','Footer Tagline (Bangla)'],['footerTaglineEn','Footer Tagline (English)'],['footerCopyrightBn','Copyright Text (Bangla)'],['footerCopyrightEn','Copyright Text (English)']] as const).map(([key,label]) => <label key={key} className="block space-y-1.5 text-xs font-semibold"><span>{label}</span><input value={sectionCopy[key]} onChange={(event) => setDraft((prev) => ({...prev,sectionCopy:{...sectionCopy,[key]:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}/></label>)}
+            </div>
+          </section>
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-extrabold">Website Footer & Social Media</h3>
+                <h3 className="text-base font-extrabold">Footer Settings & Social Links</h3>
                 <p className={`text-xs mt-1 ${mutedText}`}>Add official profile links, choose which icons appear, and publish them in the public website footer.</p>
               </div>
               <button type="button" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { id: `social-${Date.now()}`, platform: 'facebook', label: 'Facebook', url: '', active: true }] }))} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2">
@@ -2637,7 +2665,7 @@ export function AdminWebsiteCmsTab({
             </div>
             <div className="flex justify-end">
               <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2">
-                <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer & Social Links'}
+                <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Settings'}
               </button>
             </div>
           </div>
