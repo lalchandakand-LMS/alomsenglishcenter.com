@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
 import type { CampusItem, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
