@@ -17,6 +17,12 @@ import {
 import { isSafeImageSrc } from '../../src/utils/lmsLogic.js';
 import { hashVerificationCode, sendPasswordResetCode, sendVerificationCode } from '../services/emailVerification.js';
 
+/** Native app sessions are limited to learner and teacher accounts; Website Admin remains web-only. */
+export function isAllowedNativeAppRole(role: unknown): boolean {
+  const normalizedRole = String(role || '').trim().toLowerCase();
+  return normalizedRole === 'student' || normalizedRole === 'teacher';
+}
+
 const DEFAULT_VERIFICATION_SETTINGS = {
   emailEnabled: true, smsEnabled: false, smsRouteConfigured: false,
   otpExpiryMinutes: 10, maxAttempts: 5, resendCooldownSeconds: 60, resendLimitPerWindow: 3,
@@ -184,6 +190,12 @@ authRouter.post('/verify-email', async (req, res) => {
       'SELECT * FROM users WHERE email = ? AND active = 1', [email]
     );
     if (!userRow) { res.status(400).json({ error: 'Invalid or expired verification code.' }); return; }
+    // Reject native-app Admin verification before consuming the OTP or activating the account.
+    // Admin access remains exclusive to the Website Admin control center.
+    if (req.get('X-AEC-Client') === 'mobile' && !isAllowedNativeAppRole(userRow.role)) {
+      res.status(403).json({ error: 'Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।' });
+      return;
+    }
     if (Number(userRow.email_verified ?? 1) === 1) {
       res.status(409).json({ error: 'This email is already verified. Please sign in.' }); return;
     }
@@ -436,8 +448,13 @@ authRouter.post('/login', async (req, res) => {
       return;
     }
 
-    await resetPersistentRateLimit(rateKey);
     const user = mapDbUserToProfile(row);
+    if (req.get('X-AEC-Client') === 'mobile' && !isAllowedNativeAppRole(user.role)) {
+      res.status(403).json({ error: 'Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে।' });
+      return;
+    }
+
+    await resetPersistentRateLimit(rateKey);
     const token = signSessionToken(user.uid, user.role, undefined, Number(row.session_version ?? 0));
     setSessionCookie(res, token, req);
 
