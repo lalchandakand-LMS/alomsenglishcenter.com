@@ -146,6 +146,7 @@ export function AdminWebsiteCmsTab({
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
+  const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
   const selectCmsTab = (next: CmsSubTab) => { setCmsTab(next); setMobileSidebarOpen(false); };
@@ -690,6 +691,24 @@ export function AdminWebsiteCmsTab({
         </aside>
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div></div>
+          {cmsTab === 'homepage' && (
+            <nav aria-label="Homepage settings menu" className={`grid grid-cols-2 gap-2 rounded-2xl border p-3 sm:grid-cols-3 xl:grid-cols-5 ${panelCls}`}>
+              {([
+                ['visibility', 'Section Visibility', 'Show or hide homepage sections'],
+                ['order', 'Section Order', 'Arrange homepage section order'],
+                ['offline_highlights', 'Offline Highlights', 'Edit offline learning cards'],
+                ['custom_sections', 'Custom Sections', 'Create and manage custom blocks'],
+                ['section_content', 'Section Text & Copy', 'Edit Bangla and English content'],
+              ] as const).map(([key, label, description]) => (
+                <button key={key} type="button" onClick={() => setHomepageSubTab(key)}
+                  aria-pressed={homepageSubTab === key}
+                  className={`min-w-0 rounded-xl border px-3 py-3 text-left transition-colors ${homepageSubTab === key ? 'border-orange-400 bg-orange-500/15 text-orange-300 shadow-lg shadow-orange-950/20' : 'border-white/10 hover:border-orange-400/40 hover:bg-white/5'}`}>
+                  <span className="block text-xs font-extrabold">{label}</span>
+                  <span className={`mt-1 block text-[10px] leading-4 ${mutedText}`}>{description}</span>
+                </button>
+              ))}
+            </nav>
+          )}
           {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
@@ -785,7 +804,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'visibility' && (
         <div className="space-y-5" data-testid="admin-homepage-section-manager">
           <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
             <h3 className="text-base font-extrabold">Homepage Section Visibility</h3>
@@ -840,7 +859,7 @@ export function AdminWebsiteCmsTab({
       )}
 
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'order' && (
           
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-section-order">
             <div>
@@ -922,7 +941,7 @@ export function AdminWebsiteCmsTab({
           </div>
         )}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'offline_highlights' && (
         <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-offline-highlights-editor">
           <div>
             <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
@@ -963,7 +982,7 @@ export function AdminWebsiteCmsTab({
         </section>
       )}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'custom_sections' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">Custom Homepage Sections</h3><p className={`text-xs mt-1 ${mutedText}`}>Create extra content sections without replacing the existing slider or homepage modules.</p></div>
@@ -1029,7 +1048,7 @@ export function AdminWebsiteCmsTab({
         );
       })()}
 
-      {cmsTab === 'homepage' && (
+      {cmsTab === 'homepage' && homepageSubTab === 'section_content' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-homepage-copy-editor">
             <div>
               <h3 className="text-base font-extrabold">Homepage Section Content (Bangla & English)</h3>
