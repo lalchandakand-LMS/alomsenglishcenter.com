@@ -693,6 +693,7 @@ export function AdminWebsiteCmsTab({
           welcomeTextEn: 'Expert-led courses, live classes and practice in one place.',
           backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true,
           promoImageUrl: '', promoImagePosition: 'cover',
+          socialLogin: { googleEnabled: false, facebookEnabled: false },
         };
         const updateAuth = (patch: Partial<typeof auth>) => setDraft(prev => ({ ...prev, authPageSettings: { ...auth, ...patch } }));
         return (
@@ -702,6 +703,12 @@ export function AdminWebsiteCmsTab({
               <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Allow Login</span><input type="checkbox" checked={auth.loginEnabled} onChange={e=>updateAuth({loginEnabled:e.target.checked})} /></label>
               <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Allow Student Registration</span><input type="checkbox" checked={auth.registrationEnabled} onChange={e=>updateAuth({registrationEnabled:e.target.checked})} /></label>
               <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Show Welcome / Promo Panel</span><input type="checkbox" checked={auth.promoPanelEnabled} onChange={e=>updateAuth({promoPanelEnabled:e.target.checked})} /></label>
+            </div>
+            <div className={`rounded-2xl border p-4 space-y-3 ${subPanelCls}`}>
+              <div><h3 className="text-sm font-extrabold">Social Login Providers</h3><p className={`mt-1 text-xs ${mutedText}`}>Enable Google or Facebook sign-in. Provider credentials must be added to the server environment before the buttons become available.</p></div>
+              <label className="flex items-center justify-between gap-3 text-sm font-bold"><span>Allow Continue with Google</span><input type="checkbox" checked={auth.socialLogin?.googleEnabled === true} onChange={e=>updateAuth({socialLogin:{googleEnabled:e.target.checked,facebookEnabled:auth.socialLogin?.facebookEnabled === true}})} /></label>
+              <label className="flex items-center justify-between gap-3 text-sm font-bold"><span>Allow Continue with Facebook</span><input type="checkbox" checked={auth.socialLogin?.facebookEnabled === true} onChange={e=>updateAuth({socialLogin:{googleEnabled:auth.socialLogin?.googleEnabled === true,facebookEnabled:e.target.checked}})} /></label>
+              <p className={`text-[11px] ${mutedText}`}>Required server variables: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, FACEBOOK_APP_ID and FACEBOOK_APP_SECRET.</p>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <ImagePickerField label="Large Login / Registration Side Image" value={auth.promoImageUrl || ''} onChange={(promoImageUrl) => updateAuth({ promoImageUrl })} isDark={isDark} folder="auth-pages" />
