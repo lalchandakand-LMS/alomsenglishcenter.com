@@ -48,7 +48,201 @@ async function getVerificationSettings(): Promise<VerificationSettings> {
   };
 }
 
+
+type OAuthProvider = 'google' | 'facebook';
+function oauthCallbackUrl(provider: OAuthProvider): string {
+  return new URL(`/api/auth/oauth/${provider}/callback`, ENV.appUrl).toString();
+}
+function oauthProviderConfigured(provider: OAuthProvider): boolean {
+  return provider === 'google'
+    ? Boolean(ENV.googleOAuthClientId && ENV.googleOAuthClientSecret)
+    : Boolean(ENV.facebookAppId && ENV.facebookAppSecret);
+}
+async function getOAuthSettings(): Promise<{ googleEnabled: boolean; facebookEnabled: boolean; registrationEnabled: boolean; loginEnabled: boolean }> {
+  let saved: Record<string, unknown> = {};
+  try {
+    const row = await getDb().get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+    saved = JSON.parse(String(row?.setting_json || '{}')) as Record<string, unknown>;
+  } catch { saved = {}; }
+  const auth = (saved.authPageSettings || {}) as Record<string, unknown>;
+  const social = (auth.socialLogin || {}) as Record<string, unknown>;
+  return {
+    googleEnabled: social.googleEnabled === true && oauthProviderConfigured('google'),
+    facebookEnabled: social.facebookEnabled === true && oauthProviderConfigured('facebook'),
+    registrationEnabled: auth.registrationEnabled !== false,
+    loginEnabled: auth.loginEnabled !== false,
+  };
+}
+function oauthStateSignature(value: string): string {
+  return crypto.createHmac('sha256', ENV.sessionSecret).update(value).digest('base64url');
+}
+function safeEqualText(a: string, b: string): boolean {
+  const left = Buffer.from(a); const right = Buffer.from(b);
+  return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
+}
+function oauthRedirect(res: import('express').Response, key: string, message: string): void {
+  const target = new URL('/', ENV.appUrl);
+  target.searchParams.set(key, message);
+  res.redirect(303, target.toString());
+}
+
 export const authRouter = Router();
+
+
+/** Public capability endpoint exposes availability only; OAuth secrets never leave the server. */
+authRouter.get('/providers', async (_req, res) => {
+  const settings = await getOAuthSettings();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ google: settings.googleEnabled, facebook: settings.facebookEnabled });
+});
+
+authRouter.get('/oauth/:provider', async (req, res) => {
+  const provider = String(req.params.provider || '').toLowerCase() as OAuthProvider;
+  if (provider !== 'google' && provider !== 'facebook') { res.status(404).send('Unknown sign-in provider.'); return; }
+  const settings = await getOAuthSettings();
+  const mode = req.query.mode === 'register' ? 'register' : 'login';
+  if ((mode === 'login' && !settings.loginEnabled) || (mode === 'register' && !settings.registrationEnabled)) {
+    oauthRedirect(res, 'social_auth_error', 'This sign-in option is currently unavailable.');
+    return;
+  }
+  if (!settings[provider === 'google' ? 'googleEnabled' : 'facebookEnabled']) {
+    oauthRedirect(res, 'social_auth_error', 'This social sign-in provider is not configured yet.');
+    return;
+  }
+  const nonce = crypto.randomBytes(24).toString('base64url');
+  const state = `${provider}.${mode}.${nonce}`;
+  const signature = oauthStateSignature(state);
+  const secure = ENV.appUrl.startsWith('https://');
+  res.setHeader('Set-Cookie', `aec_oauth_state=${encodeURIComponent(state + '.' + signature)}; Path=/api/auth/oauth; HttpOnly; SameSite=Lax; Max-Age=600${secure ? '; Secure' : ''}`);
+  const redirectUri = oauthCallbackUrl(provider);
+  const authorization = provider === 'google'
+    ? new URL('https://accounts.google.com/o/oauth2/v2/auth')
+    : new URL('https://www.facebook.com/v21.0/dialog/oauth');
+  authorization.searchParams.set('client_id', provider === 'google' ? ENV.googleOAuthClientId : ENV.facebookAppId);
+  authorization.searchParams.set('redirect_uri', redirectUri);
+  authorization.searchParams.set('response_type', 'code');
+  authorization.searchParams.set('state', state);
+  if (provider === 'google') {
+    authorization.searchParams.set('scope', 'openid email profile');
+    authorization.searchParams.set('prompt', 'select_account');
+  } else {
+    authorization.searchParams.set('scope', 'email,public_profile');
+  }
+  res.redirect(302, authorization.toString());
+});
+
+authRouter.get('/oauth/:provider/callback', async (req, res) => {
+  const provider = String(req.params.provider || '').toLowerCase() as OAuthProvider;
+  if (provider !== 'google' && provider !== 'facebook') { res.status(404).send('Unknown sign-in provider.'); return; }
+  const cookies = (req.headers.cookie || '').split(';').reduce<Record<string, string>>((all, part) => {
+    const index = part.indexOf('=');
+    if (index > 0) all[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
+    return all;
+  }, {});
+  const rawState = String(req.query.state || '');
+  const cookieState = cookies.aec_oauth_state || '';
+  const [stateValue, signature] = cookieState.split(/\.(?=[^.]+$)/);
+  const expectedProvider = rawState.split('.')[0];
+  if (!rawState || rawState !== stateValue || expectedProvider !== provider || !safeEqualText(signature || '', oauthStateSignature(rawState))) {
+    res.setHeader('Set-Cookie', 'aec_oauth_state=; Path=/api/auth/oauth; HttpOnly; SameSite=Lax; Max-Age=0');
+    oauthRedirect(res, 'social_auth_error', 'Social sign-in session expired. Please try again.');
+    return;
+  }
+  res.setHeader('Set-Cookie', 'aec_oauth_state=; Path=/api/auth/oauth; HttpOnly; SameSite=Lax; Max-Age=0');
+  if (req.query.error || typeof req.query.code !== 'string') {
+    oauthRedirect(res, 'social_auth_error', 'Social sign-in was cancelled or could not be completed.');
+    return;
+  }
+  try {
+    const settings = await getOAuthSettings();
+    if (!settings[provider === 'google' ? 'googleEnabled' : 'facebookEnabled']) {
+      oauthRedirect(res, 'social_auth_error', 'This social sign-in provider is currently disabled.');
+      return;
+    }
+    const redirectUri = oauthCallbackUrl(provider);
+    let providerId = ''; let email = ''; let displayName = ''; let avatarUrl = ''; let emailVerified = false;
+    if (provider === 'google') {
+      const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: String(req.query.code), client_id: ENV.googleOAuthClientId,
+          client_secret: ENV.googleOAuthClientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code',
+        }),
+      });
+      if (!tokenResponse.ok) throw new Error('Google token exchange failed.');
+      const tokenData = await tokenResponse.json() as { access_token?: string };
+      if (!tokenData.access_token) throw new Error('Google did not return an access token.');
+      const profileResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokenData.access_token}` } });
+      if (!profileResponse.ok) throw new Error('Google profile could not be verified.');
+      const profile = await profileResponse.json() as { sub?: string; email?: string; email_verified?: boolean; name?: string; picture?: string };
+      providerId = String(profile.sub || ''); email = String(profile.email || '').trim().toLowerCase();
+      displayName = String(profile.name || '').trim(); avatarUrl = String(profile.picture || '');
+      emailVerified = profile.email_verified === true;
+    } else {
+      const tokenResponse = await fetch('https://graph.facebook.com/v21.0/oauth/access_token', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: String(req.query.code), client_id: ENV.facebookAppId,
+          client_secret: ENV.facebookAppSecret, redirect_uri: redirectUri,
+        }),
+      });
+      if (!tokenResponse.ok) throw new Error('Facebook token exchange failed.');
+      const tokenData = await tokenResponse.json() as { access_token?: string };
+      if (!tokenData.access_token) throw new Error('Facebook did not return an access token.');
+      const profileUrl = new URL('https://graph.facebook.com/me');
+      profileUrl.searchParams.set('fields', 'id,name,email,picture.type(large)');
+      profileUrl.searchParams.set('access_token', tokenData.access_token);
+      const profileResponse = await fetch(profileUrl);
+      if (!profileResponse.ok) throw new Error('Facebook profile could not be verified.');
+      const profile = await profileResponse.json() as { id?: string; email?: string; name?: string; picture?: { data?: { url?: string } } };
+      providerId = String(profile.id || ''); email = String(profile.email || '').trim().toLowerCase();
+      displayName = String(profile.name || '').trim(); avatarUrl = String(profile.picture?.data?.url || '');
+      // Facebook only returns an email address after the user grants email permission.
+      emailVerified = Boolean(email);
+    }
+    if (!providerId || !email || !emailVerified || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('A verified email address is required from your social account.');
+    }
+    const db = getDb();
+    const identity = await db.get<{ user_uid: string }>(
+      'SELECT user_uid FROM oauth_identities WHERE provider = ? AND provider_user_id = ?', [provider, providerId]
+    );
+    let userRow: Record<string, unknown> | undefined;
+    if (identity) {
+      userRow = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ? AND active = 1', [identity.user_uid]);
+    } else {
+      userRow = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE email = ?', [email]);
+      if (!userRow) {
+        if (!settings.registrationEnabled) throw new Error('Student registration is currently closed.');
+        const uid = `usr-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+        const now = new Date().toISOString();
+        await db.run(
+          'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at, avatar_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)',
+          [uid, uid, email, `oauth$ ${crypto.randomBytes(32).toString('hex')}`, displayName || email.split('@')[0], '', 'student', 'online', now, avatarUrl]
+        );
+        userRow = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+      } else if (Number(userRow.email_verified ?? 1) !== 1) {
+        throw new Error('Please verify your existing email account before linking social sign-in.');
+      }
+      if (!userRow || !['student', 'teacher'].includes(String(userRow.role))) {
+        throw new Error('Social sign-in is available for Student and Teacher accounts only.');
+      }
+      await db.run(
+        'INSERT INTO oauth_identities (provider, provider_user_id, user_uid, email, created_at) VALUES (?, ?, ?, ?, ?)',
+        [provider, providerId, String(userRow.uid), email, new Date().toISOString()]
+      );
+    }
+    if (!userRow || Number(userRow.active ?? 1) !== 1 || !['student', 'teacher'].includes(String(userRow.role))) {
+      throw new Error('This account cannot use social sign-in.');
+    }
+    const user = mapDbUserToProfile(userRow);
+    const token = signSessionToken(user.uid, user.role, undefined, Number(userRow.session_version ?? 0));
+    setSessionCookie(res, token, req);
+    oauthRedirect(res, 'social_auth', 'success');
+  } catch (error) {
+    oauthRedirect(res, 'social_auth_error', error instanceof Error ? error.message : 'Social sign-in failed. Please try again.');
+  }
+});
 
 authRouter.post('/register', async (req, res) => {
   const body = (req.body || {}) as {
