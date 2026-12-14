@@ -861,6 +861,7 @@ export interface SiteSettings {
     promoPanelEnabled: boolean;
     promoImageUrl: string;
     promoImagePosition: 'cover' | 'contain';
+    socialLogin?: { googleEnabled: boolean; facebookEnabled: boolean };
   };
   hotline: string;
   supportEmail: string;
