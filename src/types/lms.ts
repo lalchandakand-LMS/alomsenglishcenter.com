@@ -824,6 +824,19 @@ export interface MobileAppControlSettings {
   paymentsEnabled?: boolean;
   teacherPortalEnabled?: boolean;
   [key: string]: unknown;
+  /** Website Admin-managed native app branding, shared through the public bootstrap settings. */
+  appName?: string;
+  appTaglineBn?: string;
+  appTaglineEn?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  logoUrl?: string;
+  launcherIconUrl?: string;
+  splashEnabled?: boolean;
+  splashLogoUrl?: string;
+  splashTextBn?: string;
+  splashTextEn?: string;
+  splashBackgroundColor?: string;
 }
 
 export interface SiteSettings {
