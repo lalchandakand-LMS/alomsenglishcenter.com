@@ -519,7 +519,7 @@ export function AdminDashboardView({
       )}
 
       {activeTab === 'categories' ? (
-        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
       ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
@@ -1499,6 +1499,8 @@ function AdminOperationsPanels({
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
     const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
+    const batchCount = batches.filter((item) => item.active !== false).length;
+    const heroTeacher = users.find((item) => item.role === 'teacher' && item.avatarUrl);
     const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
       date.setDate(1);
@@ -1527,37 +1529,36 @@ function AdminOperationsPanels({
     };
     const statCards = [
       { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
-      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'ওয়েবসাইটে প্রকাশিত কোর্স' : 'Courses visible on the website', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
       { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
-      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? paySummary.verifiedRevenueBdt, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
+      { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
+      { id: 'batches' as AdminTab, label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batchCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় কোর্স ব্যাচ' : 'Active course batches', trend: trendLabel(countByMonth(batches)), points: sparklinePoints(countByMonth(batches)), icon: <Users className="w-6 h-6" /> },
     ];
     return (
       <div className="space-y-6" data-testid="admin-analytics-dashboard">
-        <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
-          <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
-          <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
-          <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[1.05fr_.78fr_1.18fr] lg:gap-2 lg:px-0 lg:py-0">
-            <div className="relative z-10 px-2 py-3 sm:px-4 lg:pl-7">
-              <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,.95)]" />
-                Alom's English Center · LMS
-              </p>
-              <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
-                {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
-                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Admin'}!</span>
-              </h2>
-              <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
-                {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
-              </p>
+        <section className="aec-admin-reference-hero aec-admin-reference-banner relative isolate grid min-h-[190px] overflow-hidden rounded-3xl border p-0 shadow-2xl">
+          <div className="aec-admin-banner-glow pointer-events-none absolute inset-0" />
+          <div className="relative z-10 grid min-h-[190px] items-center gap-3 p-4 sm:grid-cols-[150px_1fr_1fr] sm:p-5 lg:grid-cols-[210px_1.1fr_1fr]">
+            <div className="relative mx-auto h-32 w-32 overflow-hidden rounded-2xl border-2 border-white/60 bg-white/15 shadow-[0_0_28px_rgba(42,145,255,.38)] sm:h-36 sm:w-full">
+              <img src={heroTeacher?.avatarUrl || adminHeroArtwork} alt={heroTeacher?.displayName || "Alom's English Center"} className="h-full w-full object-cover" loading="eager" />
+              <span className="absolute bottom-2 left-2 rounded-full bg-[#ffd21f] px-3 py-1 text-[9px] font-black text-[#09235b]">AEC · LMS</span>
             </div>
-            <div className="relative z-10 mx-auto w-full max-w-[250px] rounded-2xl border border-blue-200/25 bg-[#0B1D43]/75 px-5 py-4 text-center shadow-[0_0_26px_rgba(37,99,235,.22)] backdrop-blur-xl">
-              <p className="inline-flex items-center gap-2 text-[10px] font-bold text-blue-100"><CalendarDays className="h-3.5 w-3.5 text-amber-300" />{clockNow.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-              <p className="mt-2 text-2xl font-black tabular-nums text-white sm:text-3xl">{clockNow.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
-              <p className={`mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-rose-300' : 'text-amber-200'}`}><i className={`h-2 w-2 rounded-full ${systemHealth?.ok ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]' : systemHealthError ? 'bg-rose-400' : 'bg-amber-300 animate-pulse'}`} />{systemHealth?.ok ? (lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্ট্যাটাস পাওয়া যায়নি' : 'Server status unavailable') : (lang === 'bn' ? 'সার্ভার পরীক্ষা হচ্ছে…' : 'Checking server…')}</p>
+            <div className="min-w-0 px-1 text-white sm:px-3">
+              <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-cyan-100"><span className="animate-live-dot h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,.9)]" />Alom's English Center LMS</p>
+              <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back, Admin!'} <span className="animate-wave inline-block text-[#ffdb36]">👋</span></h2>
+              <p className="mt-1 text-lg font-extrabold text-white/95">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Admin'}</p>
+              <p className="mt-2 text-xs font-semibold text-blue-100">{lang === 'bn' ? 'Dream Big… Learn Better… আপনার শিক্ষা কেন্দ্র পরিচালনা করুন।' : '"Dream Big… Learn Better…" · Manage your English Center with excellence.'}</p>
+              <button type="button" onClick={() => onSelectTab('analytics')} className="btn-shine mt-3 rounded-full bg-[#ffd21f] px-5 py-2 text-[11px] font-black text-[#08245f] shadow-[0_0_22px_rgba(255,210,31,.38)] transition hover:scale-105">{lang === 'bn' ? 'ড্যাশবোর্ড দেখুন →' : 'View Dashboard →'}</button>
             </div>
-            <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 lg:h-full lg:rounded-none">
-              <img src={adminHeroImage || adminHeroArtwork} alt={lang === 'bn' ? 'Alom’s English Center ভবন' : "Alom's English Center campus"} className="aec-admin-building h-full w-full object-cover object-center" loading="eager" />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06122d]/45 via-transparent to-transparent" />
+            <div className="relative hidden h-full min-h-[150px] items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-[#06194b]/30 px-4 text-center sm:flex">
+              <img src={adminHeroImage || adminHeroArtwork} alt="Alom's English Center campus" className="aec-admin-campus-image absolute inset-0 h-full w-full object-cover opacity-65" loading="eager" />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#06215b]/75 via-[#092b70]/35 to-[#06194b]/70" />
+              <div className="relative z-10 max-w-xs text-white">
+                <p className="text-2xl font-black italic leading-tight">“Your Success</p>
+                <p className="mt-1 text-3xl font-black italic text-[#ffda28]">Our Mission”</p>
+                <span className="mx-auto mt-3 block h-1 w-24 rounded-full bg-gradient-to-r from-cyan-300 via-white to-yellow-300 shadow-[0_0_14px_rgba(255,255,255,.8)]" />
+                <p className="mt-3 text-[10px] font-bold tracking-wide text-blue-50">{clockNow.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                <p className="mt-1 text-xs font-black text-white">{clockNow.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })} · {systemHealth?.ok ? 'LIVE ONLINE' : 'SYSTEM CHECK'}</p>
+              </div>
             </div>
           </div>
         </section>
@@ -1572,7 +1573,7 @@ function AdminOperationsPanels({
                 onClick={() => onSelectTab(card.id)}
                 aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
                 data-tone={cardTones[index]}
-                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`}
+                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} animate-fade-up relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`} style={{ animationDelay: `${index * 75}ms` }}
               >
                 <div className="aec-admin-stat-wave" aria-hidden="true" />
                 <div className="relative z-10 flex items-center justify-between gap-3">
@@ -1658,7 +1659,7 @@ function AdminOperationsPanels({
               return (
                 <>
                   <div className="my-5 flex items-center justify-center">
-                    <div className="relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
+                    <div className="aec-admin-donut relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
                       <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-[#081735] text-center text-white shadow-inner">
                         <strong className="text-3xl font-black">{total}</strong><span className="text-[9px] font-bold text-blue-100">{lang === 'bn' ? 'কোর্স' : 'Courses'}</span>
                       </div>
@@ -1717,7 +1718,7 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
-              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
+              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`aec-admin-health-gauge relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
                 <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
               </div>
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">

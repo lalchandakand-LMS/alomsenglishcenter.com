@@ -2123,3 +2123,384 @@
 @media (prefers-reduced-motion: reduce) {
   .aec-admin-quick-action::after { transition: none; transform: none; }
 }
+
+
+/* Supplied AEC Admin dashboard reference: bright glass canvas, blue navigation and luminous cards. */
+.aec-admin-reference-theme {
+  background:
+    radial-gradient(ellipse at 7% 0%, rgba(115, 126, 255, .24), transparent 34rem),
+    radial-gradient(ellipse at 88% 8%, rgba(65, 163, 255, .20), transparent 36rem),
+    radial-gradient(ellipse at 58% 100%, rgba(169, 119, 255, .20), transparent 40rem),
+    linear-gradient(135deg, #edf1ff 0%, #fbfcff 48%, #e9edff 100%) !important;
+  color: #15234b !important;
+}
+.aec-admin-reference-theme .aec-portal-glass,
+.aec-admin-reference-theme .aec-portal-glass > main {
+  background: transparent !important;
+}
+.aec-admin-reference-theme .aec-admin-reference-banner {
+  min-height: 190px;
+  border-color: rgba(93, 143, 255, .42) !important;
+  background:
+    radial-gradient(ellipse at 60% 20%, rgba(0, 190, 255, .36), transparent 42%),
+    linear-gradient(112deg, #061b55 0%, #063c9a 52%, #071c5c 100%) !important;
+  box-shadow: 0 16px 42px rgba(31, 77, 180, .24), 0 0 28px rgba(61, 151, 255, .16), inset 0 1px 0 rgba(255,255,255,.24) !important;
+}
+.aec-admin-reference-theme .aec-admin-banner-glow::before,
+.aec-admin-reference-theme .aec-admin-banner-glow::after {
+  content: "";
+  position: absolute;
+  width: 65%;
+  height: 140%;
+  top: -20%;
+  border: 2px solid rgba(80, 202, 255, .20);
+  border-radius: 50%;
+  transform: rotate(-13deg);
+  box-shadow: 0 0 24px rgba(37, 173, 255, .24), inset 0 0 24px rgba(37, 173, 255, .12);
+}
+.aec-admin-reference-theme .aec-admin-banner-glow::before { left: 18%; }
+.aec-admin-reference-theme .aec-admin-banner-glow::after { left: 35%; border-color: rgba(255, 211, 50, .16); }
+.aec-admin-reference-theme .aec-admin-stat-card {
+  min-height: 132px;
+  border-radius: 20px !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 12px 25px rgba(24, 58, 150, .18), 0 0 20px rgba(91, 139, 255, .14);
+}
+.aec-admin-reference-theme .aec-admin-glass-panel {
+  background: rgba(255,255,255,.82) !important;
+  border: 1px solid rgba(128, 151, 230, .30) !important;
+  color: #15234b !important;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 10px 28px rgba(54, 77, 145, .12), inset 0 1px 0 rgba(255,255,255,.95) !important;
+}
+.aec-admin-reference-theme .aec-admin-glass-panel .text-blue-200,
+.aec-admin-reference-theme .aec-admin-glass-panel .text-blue-100\/65,
+.aec-admin-reference-theme .aec-admin-glass-panel .text-cyan-200,
+.aec-admin-reference-theme .aec-admin-glass-panel .text-emerald-300,
+.aec-admin-reference-theme .aec-admin-glass-panel .text-amber-200,
+.aec-admin-reference-theme .aec-admin-glass-panel .text-white {
+  color: #172b5b !important;
+}
+.aec-admin-reference-theme .aec-admin-glass-panel .bg-blue-950\/40,
+.aec-admin-reference-theme .aec-admin-glass-panel .bg-blue-950\/60,
+.aec-admin-reference-theme .aec-admin-glass-panel .bg-\[\#081735\] {
+  background: rgba(230, 237, 255, .92) !important;
+}
+.aec-admin-reference-theme .aec-admin-course-tile {
+  background: rgba(239, 244, 255, .92) !important;
+  color: #172b5b !important;
+}
+.aec-admin-reference-theme .aec-admin-course-tile .text-white { color: #172b5b !important; }
+.aec-admin-reference-theme .aec-admin-quick-action { border-radius: 14px; }
+.aec-admin-reference-theme:has(.aec-admin-dark) {
+  background:
+    radial-gradient(ellipse at 7% 0%, rgba(38, 93, 220, .18), transparent 34rem),
+    radial-gradient(ellipse at 88% 8%, rgba(55, 118, 255, .15), transparent 36rem),
+    linear-gradient(145deg, #050a18 0%, #081329 48%, #070d1c 100%) !important;
+  color: #f8fbff !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel {
+  background: rgba(13, 29, 67, .88) !important;
+  color: #f1f5ff !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-blue-200,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-blue-100\/65,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-cyan-200,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-emerald-300,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-amber-200,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel .text-white {
+  color: #f1f5ff !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-reference-theme .aec-admin-banner-glow::before,
+  .aec-admin-reference-theme .aec-admin-banner-glow::after { animation: none !important; }
+}
+
+
+/* AEC Admin neon glass specification — dark navy is the first-use appearance. */
+:root {
+  --bg-deep: #040816;
+  --bg-sidebar: #070d20;
+  --glass-bg: rgba(12, 22, 48, 0.58);
+  --glass-border: rgba(56, 189, 248, 0.25);
+  --neon-blue: #2563eb;
+  --neon-cyan: #22d3ee;
+  --neon-green: #10b981;
+  --neon-purple: #a855f7;
+  --neon-orange: #f97316;
+  --neon-amber: #fbbf24;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) {
+  background-color: var(--bg-deep) !important;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.28), transparent 38%),
+    radial-gradient(circle at 88% 12%, rgba(249, 115, 22, 0.22), transparent 36%),
+    radial-gradient(circle at 60% 55%, rgba(168, 85, 247, 0.16), transparent 45%),
+    radial-gradient(circle at 15% 92%, rgba(251, 146, 60, 0.18), transparent 38%) !important;
+  background-attachment: fixed !important;
+}
+.aec-admin-dark .aec-admin-glass-panel {
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 16px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 24px rgba(14, 165, 233, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.aec-admin-dark .aec-admin-glass-panel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 0 32px rgba(14, 165, 233, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--blue {
+  background: linear-gradient(135deg, rgba(37, 99, 235, .85), rgba(14, 165, 233, .45)) !important;
+  border: 1px solid rgba(96, 165, 250, .7) !important;
+  box-shadow: 0 0 28px rgba(37, 99, 235, .45), inset 0 1px 0 rgba(255,255,255,.3) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--green {
+  background: linear-gradient(135deg, rgba(16, 185, 129, .85), rgba(34, 197, 94, .42)) !important;
+  border: 1px solid rgba(74, 222, 128, .7) !important;
+  box-shadow: 0 0 28px rgba(16, 185, 129, .42), inset 0 1px 0 rgba(255,255,255,.3) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--purple {
+  background: linear-gradient(135deg, rgba(147, 51, 234, .88), rgba(217, 70, 239, .45)) !important;
+  border: 1px solid rgba(216, 180, 254, .65) !important;
+  box-shadow: 0 0 28px rgba(168, 85, 247, .45), inset 0 1px 0 rgba(255,255,255,.3) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--orange {
+  background: linear-gradient(135deg, rgba(249, 115, 22, .9), rgba(251, 191, 36, .48)) !important;
+  border: 1px solid rgba(253, 186, 116, .75) !important;
+  box-shadow: 0 0 28px rgba(249, 115, 22, .48), inset 0 1px 0 rgba(255,255,255,.35) !important;
+}
+.aec-admin-dark #portal-navigation button.bg-gradient-to-r {
+  background: linear-gradient(90deg, #f97316, #fbbf24) !important;
+  box-shadow: 0 0 20px rgba(249, 115, 22, .55) !important;
+}
+.aec-admin-dark .aec-admin-campus-image,
+.aec-admin-dark .aec-admin-hero-photo img {
+  -webkit-mask-image: linear-gradient(to left, black 55%, transparent 100%);
+  mask-image: linear-gradient(to left, black 55%, transparent 100%);
+}
+.aec-admin-dark .tabular-nums { font-variant-numeric: tabular-nums; }
+
+@keyframes aec-admin-wave-hand {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(18deg); }
+  40% { transform: rotate(-10deg); }
+  60% { transform: rotate(16deg); }
+  80% { transform: rotate(-6deg); }
+}
+.aec-admin-dark .animate-wave { transform-origin: 70% 70%; animation: aec-admin-wave-hand 2.2s ease-in-out infinite; }
+@keyframes aec-admin-live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .75); }
+  50% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+}
+.aec-admin-dark .animate-live-dot { animation: aec-admin-live-pulse 1.8s infinite; }
+@keyframes aec-admin-shine-sweep {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(220%) skewX(-20deg); }
+}
+.aec-admin-dark .btn-shine { position: relative; overflow: hidden; }
+.aec-admin-dark .btn-shine::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+.aec-admin-dark .btn-shine:hover::after { animation: aec-admin-shine-sweep .75s ease; }
+@keyframes aec-admin-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.aec-admin-dark .animate-fade-up { animation: aec-admin-fade-up .55s cubic-bezier(.22, 1, .36, 1) forwards; }
+@keyframes aec-admin-glow-breathe {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(34, 211, 238, .55)); }
+  50% { filter: drop-shadow(0 0 22px rgba(16, 185, 129, .85)); }
+}
+.aec-admin-dark .animate-glow-breathe { animation: aec-admin-glow-breathe 3s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-dark .animate-wave,
+  .aec-admin-dark .animate-live-dot,
+  .aec-admin-dark .btn-shine:hover::after,
+  .aec-admin-dark .animate-fade-up,
+  .aec-admin-dark .animate-glow-breathe,
+  .aec-admin-dark .aec-admin-glass-panel {
+    animation: none !important;
+    transition: none !important;
+  }
+  .aec-admin-dark .aec-admin-glass-panel:hover { transform: none; }
+}
+
+/* Quick-action tiles use the same short shine sweep as the supplied reference. */
+.aec-admin-dark .aec-admin-quick-action:hover::after {
+  animation: aec-admin-shine-sweep .75s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-dark .aec-admin-quick-action:hover::after { animation: none !important; }
+}
+
+
+/* Reference fidelity pass: corner flares, rim lighting and chart glow. */
+.aec-admin-reference-theme {
+  position: relative;
+  isolation: isolate;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) {
+  background-color: var(--bg-deep) !important;
+  background-image:
+    radial-gradient(ellipse 42rem 30rem at 9% 2%, rgba(37, 99, 235, .25), transparent 72%),
+    radial-gradient(ellipse 36rem 28rem at 96% 8%, rgba(249, 115, 22, .19), transparent 70%),
+    radial-gradient(ellipse 42rem 30rem at 58% 55%, rgba(168, 85, 247, .15), transparent 72%),
+    radial-gradient(ellipse 30rem 24rem at 4% 100%, rgba(249, 115, 22, .20), transparent 70%),
+    linear-gradient(145deg, #040816 0%, #071127 52%, #040816 100%) !important;
+  background-attachment: fixed !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::before,
+.aec-admin-reference-theme:has(.aec-admin-dark)::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  width: min(42vw, 34rem);
+  height: min(42vw, 34rem);
+  border-radius: 9999px;
+  filter: blur(72px);
+  opacity: .34;
+  mix-blend-mode: screen;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::before {
+  top: -12rem;
+  right: -9rem;
+  background: radial-gradient(circle, rgba(37, 99, 235, .75) 0%, rgba(249, 115, 22, .24) 38%, transparent 72%);
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::after {
+  bottom: -15rem;
+  left: -12rem;
+  background: radial-gradient(circle, rgba(249, 115, 22, .62) 0%, rgba(168, 85, 247, .22) 42%, transparent 72%);
+}
+.aec-admin-dark {
+  position: relative;
+  z-index: 1;
+}
+.aec-admin-dark .aec-admin-glass-panel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(56, 189, 248, .34) !important;
+  box-shadow:
+    0 0 26px rgba(14, 165, 233, .16),
+    0 10px 32px rgba(2, 8, 23, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .18) !important;
+}
+.aec-admin-dark .aec-admin-glass-panel::before,
+.aec-admin-dark .aec-admin-stat-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 3%, rgba(255,255,255,.68) 48%, rgba(34,211,238,.55) 72%, transparent 98%);
+  opacity: .82;
+}
+.aec-admin-dark .aec-admin-stat-card {
+  border-radius: 18px !important;
+  isolation: isolate;
+  box-shadow:
+    0 0 28px rgba(37, 99, 235, .28),
+    inset 0 1px 0 rgba(255,255,255,.38),
+    inset 0 -1px 0 rgba(255,255,255,.10) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--blue { box-shadow: 0 0 30px rgba(37,99,235,.48), inset 0 1px 0 rgba(255,255,255,.38) !important; }
+.aec-admin-dark .aec-admin-stat-card--green { box-shadow: 0 0 30px rgba(16,185,129,.45), inset 0 1px 0 rgba(255,255,255,.38) !important; }
+.aec-admin-dark .aec-admin-stat-card--purple { box-shadow: 0 0 30px rgba(168,85,247,.48), inset 0 1px 0 rgba(255,255,255,.38) !important; }
+.aec-admin-dark .aec-admin-stat-card--orange { box-shadow: 0 0 30px rgba(249,115,22,.50), inset 0 1px 0 rgba(255,255,255,.40) !important; }
+.aec-admin-dark .aec-admin-stat-card > .relative.z-10 > span:first-child {
+  filter: drop-shadow(0 0 7px rgba(255,255,255,.72)) drop-shadow(0 0 13px rgba(34,211,238,.34));
+}
+.aec-admin-dark #portal-navigation {
+  position: relative;
+  isolation: isolate;
+}
+.aec-admin-dark #portal-navigation::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  left: -5rem;
+  bottom: -4rem;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(249,115,22,.28), rgba(251,191,36,.10) 36%, transparent 72%);
+  filter: blur(26px);
+  mix-blend-mode: screen;
+}
+.aec-admin-dark #portal-navigation button.bg-gradient-to-r {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255,214,153,.52);
+  background: linear-gradient(100deg, #f97316 0%, #fb923c 48%, #fbbf24 100%) !important;
+  box-shadow: 0 0 22px rgba(249,115,22,.58), inset 0 1px 0 rgba(255,255,255,.38) !important;
+}
+.aec-admin-dark #portal-navigation button.bg-gradient-to-r::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.28) 48%, transparent 72%);
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+.aec-admin-dark #portal-navigation button.bg-gradient-to-r:hover::after {
+  animation: aec-admin-shine-sweep .8s ease;
+}
+.aec-admin-dark .aec-admin-quick-action {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 0 18px rgba(34,211,238,.12), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.aec-admin-dark .aec-admin-quick-action::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 0;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.34), transparent);
+  transform: translateX(-130%) skewX(-20deg);
+}
+.aec-admin-dark .aec-admin-quick-action:hover::after {
+  animation: aec-admin-shine-sweep .75s ease;
+}
+.aec-admin-dark .aec-admin-quick-action:hover {
+  box-shadow: 0 0 24px rgba(34,211,238,.24), inset 0 1px 0 rgba(255,255,255,.24);
+}
+.aec-admin-dark .aec-admin-glass-panel svg polyline {
+  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 8px rgba(34,211,238,.38));
+}
+.aec-admin-dark .aec-admin-glass-panel svg circle {
+  filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 7px rgba(255,255,255,.38));
+}
+.aec-admin-dark .aec-admin-donut {
+  filter: drop-shadow(0 0 8px rgba(34,211,238,.45)) drop-shadow(0 0 17px rgba(168,85,247,.25));
+  animation: aec-admin-glow-breathe 3.2s ease-in-out infinite;
+}
+.aec-admin-dark .aec-admin-health-gauge {
+  filter: drop-shadow(0 0 8px rgba(34,211,238,.48)) drop-shadow(0 0 16px rgba(16,185,129,.32));
+  animation: aec-admin-glow-breathe 3s ease-in-out infinite;
+}
+.aec-admin-dark .aec-admin-health-gauge span {
+  text-shadow: 0 0 10px currentColor, 0 0 18px rgba(16,185,129,.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-reference-theme:has(.aec-admin-dark)::before,
+  .aec-admin-reference-theme:has(.aec-admin-dark)::after,
+  .aec-admin-dark .aec-admin-donut,
+  .aec-admin-dark .aec-admin-health-gauge {
+    animation: none !important;
+  }
+  .aec-admin-dark #portal-navigation button.bg-gradient-to-r:hover::after,
+  .aec-admin-dark .aec-admin-quick-action:hover::after {
+    animation: none !important;
+  }
+}
