@@ -1285,7 +1285,7 @@ export function HomeShowcaseSections({
               {lang === 'bn' ? 'আমাদের ক্যাম্পাসসমূহ' : 'Our Campuses'}
             </p>
             <div className="space-y-3 text-slate-400">
-              {campuses.map((campus) => (
+              {campuses.filter((campus) => campus.footerVisible !== false).map((campus) => (
                 <div key={campus.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-3 space-y-1.5">
                   <p className="font-bold text-white">{lang === 'bn' ? campus.nameBn : campus.nameEn}</p>
                   <p className="leading-relaxed">{lang === 'bn' ? campus.addressBn : campus.addressEn}</p>
