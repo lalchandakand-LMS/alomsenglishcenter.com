@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { ENV } from '../config/env.js';
-import { getDb } from '../db/adapter.js';
+import { getDb, type SqlParam } from '../db/adapter.js';
 import { requireAuth, requireRole, verifyAdminPinGrant, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getSiteSettings } from './catalog.js';
 import type { MediaAssetItem, SiteSettings } from '../../src/types/lms.js';
@@ -54,7 +54,7 @@ async function getMediaUsage(asset: MediaAssetItem, settings: SiteSettings): Pro
   const usage: string[] = [];
   if (JSON.stringify(contentSettings).includes(filename)) usage.push('Website CMS / Homepage');
   const db = getDb();
-  const checks: Array<{ label: string; sql: string; params: unknown[] }> = [
+  const checks: Array<{ label: string; sql: string; params: SqlParam[] }> = [
     { label: 'Courses', sql: 'SELECT id FROM courses WHERE thumbnail_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
     { label: 'Lessons', sql: 'SELECT id FROM lessons WHERE video_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
     { label: 'User profiles', sql: 'SELECT id FROM users WHERE avatar_url LIKE ? OR teacher_document_url LIKE ? LIMIT 1', params: [`%${filename}%`, `%${filename}%`] },
