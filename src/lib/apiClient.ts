@@ -781,7 +781,7 @@ export const apiClient = {
       body: JSON.stringify({ dataUrl }),
     }),
 
-  updateMedia: (filename: string, payload: { name: string; folder: string }) =>
+  updateMedia: (filename: string, payload: { name: string; folder: string; altText?: string }) =>
     request<{ asset: MediaAssetItem }>(`/api/media/${encodeURIComponent(filename)}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
