@@ -667,6 +667,10 @@ export interface ThemeColorsSettings {
   primaryAccent: string;
   /** Admin dashboard reference artwork and palette, shared by web and native admin surfaces. */
   adminDashboardBackgroundImage?: string;
+  /** Image shown in the Admin dashboard welcome hero (campus/building). */
+  adminDashboardCampusImage?: string;
+  /** Backward-compatible alias for the Admin dashboard hero image. */
+  adminDashboardHeroImage?: string;
   adminDashboardOverlayOpacity?: number;
   adminDashboardPrimaryColor?: string;
   adminDashboardAccentColor?: string;
