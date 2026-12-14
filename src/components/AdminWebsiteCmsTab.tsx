@@ -51,7 +51,7 @@ interface AdminWebsiteCmsTabProps {
   draft: SiteSettings;
   setDraft: Dispatch<SetStateAction<SiteSettings>>;
   mode: 'cms' | 'colors';
-  onSaveSettings: (override?: SiteSettings) => Promise<void>;
+  onSaveSettings: (override?: SiteSettings) => Promise<boolean>;
   saving: boolean;
   lang: AppLanguage;
 }
@@ -589,7 +589,7 @@ export function AdminWebsiteCmsTab({
         </aside>
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div><a href="/" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${subPanelCls}`}>Preview Site <ExternalLink className="h-3.5 w-3.5"/></a></div>
-          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">Website settings have changes waiting to be published.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>window.location.reload()} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{await onSaveSettings();initialSnapshot.current=JSON.stringify(draft);setLastPublishedAt(new Date().toISOString());}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
+          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">Website settings have changes waiting to be published.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>window.location.reload()} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const published=await onSaveSettings();if(published){initialSnapshot.current=JSON.stringify(draft);setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
       {cmsTab === 'loading_screen' && (
