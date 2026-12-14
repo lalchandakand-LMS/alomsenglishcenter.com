@@ -546,7 +546,7 @@ export function AdminDashboardView({
       )}
 
       {activeTab === 'categories' ? (
-        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={async () => { await handleSaveSettings(cmsDraft); }} lang={lang} />
       ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
@@ -589,7 +589,7 @@ export function AdminDashboardView({
           payments={payments}
           paymentGateways={cmsDraft.paymentGateways || []}
           onPaymentGatewaysChange={(paymentGateways) => setCmsDraft((prev) => ({ ...prev, paymentGateways }))}
-          onSavePaymentSettings={() => handleSaveSettings(cmsDraft)}
+          onSavePaymentSettings={async () => { await handleSaveSettings(cmsDraft); }}
           enrollments={enrollments}
           admissionApplications={admissionApplications}
           batches={batches}
