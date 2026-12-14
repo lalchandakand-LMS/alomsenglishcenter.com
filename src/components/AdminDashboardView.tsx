@@ -2021,7 +2021,6 @@ function AdminOperationsPanels({
           </div>
         )}
         {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
-        </div>
       </div>
     );
   }
