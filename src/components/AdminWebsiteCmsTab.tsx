@@ -53,7 +53,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'campuses' | 'catalog_faculty' | 'storefront' | 'landing_pages' | 'navigation' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -597,6 +597,7 @@ export function AdminWebsiteCmsTab({
         <div className="flex flex-wrap gap-2">
           {(
             [
+              { id: 'auth_pages', label: 'Login & Registration', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'homepage', label: 'Homepage Sections', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'footer_social', label: 'Footer & Social Links', icon: <Globe className="w-3.5 h-3.5" /> },
               { id: 'sunrise', label: 'Sunrise Animation Builder', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -683,6 +684,54 @@ export function AdminWebsiteCmsTab({
           <p className={`text-[11px] ${mutedText}`}>The loader is delayed briefly to avoid flicker on fast requests. Reduced-motion preferences are respected.</p>
         </section>
       )}
+
+      {cmsTab === 'auth_pages' && (() => {
+        const auth: NonNullable<SiteSettings['authPageSettings']> = draft.authPageSettings || {
+          registrationEnabled: true, loginEnabled: true,
+          welcomeTitleBn: 'ইংরেজি শেখা হোক আনন্দে!', welcomeTitleEn: 'Learn English. Unlock your world.',
+          welcomeTextBn: 'IELTS, Spoken English ও একাডেমিক ইংরেজি—সব এক জায়গায়।',
+          welcomeTextEn: 'Expert-led courses, live classes and practice in one place.',
+          backgroundColor: '#071b31', accentColor: '#f97316', promoPanelEnabled: true,
+          promoImageUrl: '', promoImagePosition: 'cover',
+          socialLogin: { googleEnabled: false, facebookEnabled: false },
+        };
+        const updateAuth = (patch: Partial<typeof auth>) => setDraft(prev => ({ ...prev, authPageSettings: { ...auth, ...patch } }));
+        return (
+          <section className={`rounded-2xl p-4 sm:p-6 space-y-5 ${panelCls}`} data-testid="admin-auth-page-settings">
+            <div><h2 className="text-lg font-extrabold">Login & Registration Page Controls</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage authentication page availability, bilingual welcome copy and visual colors. Changes are shared by desktop and mobile layouts.</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Allow Login</span><input type="checkbox" checked={auth.loginEnabled} onChange={e=>updateAuth({loginEnabled:e.target.checked})} /></label>
+              <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Allow Student Registration</span><input type="checkbox" checked={auth.registrationEnabled} onChange={e=>updateAuth({registrationEnabled:e.target.checked})} /></label>
+              <label className={`flex items-center justify-between rounded-xl border p-3 ${subPanelCls}`}><span className="text-sm font-bold">Show Welcome / Promo Panel</span><input type="checkbox" checked={auth.promoPanelEnabled} onChange={e=>updateAuth({promoPanelEnabled:e.target.checked})} /></label>
+            </div>
+            <div className={`rounded-2xl border p-4 space-y-3 ${subPanelCls}`}>
+              <div><h3 className="text-sm font-extrabold">Social Login Providers</h3><p className={`mt-1 text-xs ${mutedText}`}>Enable Google or Facebook sign-in. Provider credentials must be added to the server environment before the buttons become available.</p></div>
+              <label className="flex items-center justify-between gap-3 text-sm font-bold"><span>Allow Continue with Google</span><input type="checkbox" checked={auth.socialLogin?.googleEnabled === true} onChange={e=>updateAuth({socialLogin:{googleEnabled:e.target.checked,facebookEnabled:auth.socialLogin?.facebookEnabled === true}})} /></label>
+              <label className="flex items-center justify-between gap-3 text-sm font-bold"><span>Allow Continue with Facebook</span><input type="checkbox" checked={auth.socialLogin?.facebookEnabled === true} onChange={e=>updateAuth({socialLogin:{googleEnabled:auth.socialLogin?.googleEnabled === true,facebookEnabled:e.target.checked}})} /></label>
+              <p className={`text-[11px] ${mutedText}`}>Required server variables: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, FACEBOOK_APP_ID and FACEBOOK_APP_SECRET.</p>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ImagePickerField label="Large Login / Registration Side Image" value={auth.promoImageUrl || ''} onChange={(promoImageUrl) => updateAuth({ promoImageUrl })} isDark={isDark} folder="auth-pages" />
+              <label className="block space-y-1 text-xs font-semibold">Image fit
+                <select value={auth.promoImagePosition || 'cover'} onChange={e=>updateAuth({promoImagePosition:e.target.value as 'cover'|'contain'})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`}>
+                  <option value="cover">Cover — fill the panel</option><option value="contain">Contain — show full image</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-xs font-semibold">Welcome title (বাংলা)<input value={auth.welcomeTitleBn} onChange={e=>updateAuth({welcomeTitleBn:e.target.value})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
+              <label className="block space-y-1 text-xs font-semibold">Welcome title (English)<input value={auth.welcomeTitleEn} onChange={e=>updateAuth({welcomeTitleEn:e.target.value})} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} /></label>
+              <label className="block space-y-1 text-xs font-semibold">Welcome text (বাংলা)<textarea value={auth.welcomeTextBn} onChange={e=>updateAuth({welcomeTextBn:e.target.value})} className={`w-full min-h-24 rounded-lg border p-3 ${inputCls}`} /></label>
+              <label className="block space-y-1 text-xs font-semibold">Welcome text (English)<textarea value={auth.welcomeTextEn} onChange={e=>updateAuth({welcomeTextEn:e.target.value})} className={`w-full min-h-24 rounded-lg border p-3 ${inputCls}`} /></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1 text-xs font-semibold">Page background color<div className={`flex items-center gap-2 rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={auth.backgroundColor} onChange={e=>updateAuth({backgroundColor:e.target.value})}/><span className="font-mono">{auth.backgroundColor}</span></div></label>
+              <label className="block space-y-1 text-xs font-semibold">Accent color<div className={`flex items-center gap-2 rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={auth.accentColor} onChange={e=>updateAuth({accentColor:e.target.value})}/><span className="font-mono">{auth.accentColor}</span></div></label>
+            </div>
+            <button type="button" disabled={saving} onClick={()=>void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1"/>{saving?'Saving...':'Save Login & Registration Settings'}</button>
+          </section>
+        );
+      })()}
 
       {cmsTab === 'homepage' && (
         <div className="space-y-5" data-testid="admin-homepage-section-manager">

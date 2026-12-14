@@ -94,6 +94,10 @@ export const ENV = {
   studyCoachModel: process.env.STUDY_COACH_MODEL?.trim() || '',
   resendApiKey: process.env.RESEND_API_KEY?.trim() || '',
   emailFrom: process.env.EMAIL_FROM?.trim() || '',
+  googleOAuthClientId: process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() || '',
+  googleOAuthClientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() || '',
+  facebookAppId: process.env.FACEBOOK_APP_ID?.trim() || '',
+  facebookAppSecret: process.env.FACEBOOK_APP_SECRET?.trim() || '',
   uploadDir: path.join(projectRoot, 'storage', 'uploads'),
   backupDir: path.join(projectRoot, 'storage', 'backups'),
 } as const;
