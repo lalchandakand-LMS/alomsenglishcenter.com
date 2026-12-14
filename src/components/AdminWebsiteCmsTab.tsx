@@ -67,7 +67,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_content' | 'footer_contact' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_content' | 'footer_contact' | 'footer_social' | 'header_settings' | 'header_announcement' | 'header_cta' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -152,7 +152,9 @@ export function AdminWebsiteCmsTab({
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
   const sectionFields: Record<CmsSubTab, Array<keyof SiteSettings>> = {
     loading_screen: ['brandName', 'brandTaglineBn', 'brandTaglineEn', 'logoUrl', 'loadingScreen'],
-    header_settings: ['navigationMenus', 'floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
+    header_settings: ['navigationMenus'],
+    header_announcement: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'featuredCouponCode'],
+    header_cta: ['floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
     sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
     homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections'],
     hero: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation', 'hotline', 'supportEmail'],
@@ -677,7 +679,7 @@ export function AdminWebsiteCmsTab({
         <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls} ${mobileSidebarOpen ? "fixed inset-y-0 left-0 z-50 w-[min(88vw,320px)] overflow-y-auto shadow-2xl" : "hidden xl:block"}`}>
           <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
           {([
-            { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Settings',keywords:'header navigation navbar menu links dropdown cta হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
+            { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Navigation',keywords:'header navigation navbar menu links dropdown হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'header_announcement',label:'Header Announcement',keywords:'header top strip promo banner announcement notice হেডার ঘোষণা',icon:<Megaphone className="h-4 w-4"/>},{id:'header_cta',label:'Header Quick Enroll Button',keywords:'header floating quick enroll cta button ভর্তি হেডার বাটন',icon:<MousePointerClick className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
             { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'homepage section visibility order হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
             { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'classroom_programmes',label:'Classroom Programme Cards',keywords:'classroom programme cards offline programmes class batch course শ্রেণি প্রোগ্রাম',icon:<GraduationCap className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
             { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_content',label:'Footer Content',keywords:'footer tagline copyright description text ফুটার কপিরাইট',icon:<Globe className="h-4 w-4"/>},{id:'footer_contact',label:'Footer Contact Info',keywords:'footer contact hotline phone email address যোগাযোগ ফোন ইমেইল',icon:<Phone className="h-4 w-4"/>},{id:'footer_social',label:'Footer Social Links',keywords:'footer social facebook youtube instagram links সোশ্যাল',icon:<Globe className="h-4 w-4"/>}]},
@@ -1231,63 +1233,7 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
-          <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
-            <div className="flex items-center justify-between">
-              <span className="font-bold">Top Promotional Strip</span>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.announcementActive}
-                  onChange={(e) => setDraft({ ...draft, announcementActive: e.target.checked })}
-                  className="w-4 h-4 accent-orange-500"
-                />
-                <span>Active</span>
-              </label>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">Banner Text (EN)</label>
-                <input
-                  value={draft.announcementText}
-                  onChange={(e) => setDraft({ ...draft, announcementText: e.target.value })}
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Banner Text (BN)</label>
-                <input
-                  value={draft.announcementTextBn || ''}
-                  onChange={(e) => setDraft({ ...draft, announcementTextBn: e.target.value })}
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Featured Promo Code</label>
-                <input
-                  value={draft.featuredCouponCode || ''}
-                  onChange={(e) =>
-                    setDraft({ ...draft, featuredCouponCode: e.target.value.toUpperCase() })
-                  }
-                  className={`w-full h-9 px-3 rounded-lg border font-mono uppercase ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Banner CTA (EN / BN)</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={draft.announcementCta}
-                    onChange={(e) => setDraft({ ...draft, announcementCta: e.target.value })}
-                    className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
-                  />
-                  <input
-                    value={draft.announcementCtaBn || ''}
-                    onChange={(e) => setDraft({ ...draft, announcementCtaBn: e.target.value })}
-                    className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1441,40 +1387,7 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
-          <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
-            <div className="flex items-center justify-between">
-              <span className="font-bold">Floating Quick-Enroll CTA</span>
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={draft.floatingEnrollActive !== false}
-                  onChange={(e) => setDraft({ ...draft, floatingEnrollActive: e.target.checked })}
-                  className="w-4 h-4 accent-orange-500"
-                />
-                <span>Active</span>
-              </label>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">Floating Button Label (EN)</label>
-                <input
-                  value={draft.floatingEnrollEn || ''}
-                  onChange={(e) => setDraft({ ...draft, floatingEnrollEn: e.target.value })}
-                  placeholder="Quick Enroll"
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Floating Button Label (BN)</label>
-                <input
-                  value={draft.floatingEnrollBn || ''}
-                  onChange={(e) => setDraft({ ...draft, floatingEnrollBn: e.target.value })}
-                  placeholder="দ্রুত ভর্তি হোন"
-                  className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
-                />
-              </div>
-            </div>
-          </div>
+
 
           <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
             <p className="font-bold">Impact Counter Metrics</p>
@@ -2338,6 +2251,115 @@ export function AdminWebsiteCmsTab({
               <Save className="w-4 h-4" />{saving ? 'Saving...' : 'Save Landing Page Content'}
             </button>
           </div>
+        </div>
+      )}
+
+      {cmsTab === 'header_announcement' && (
+        <div className="space-y-5" data-testid="admin-header-announcement-settings">
+          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div><h3 className="text-base font-extrabold">Header Announcement Strip</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the single promotional strip displayed at the top of the public website header.</p></div>
+                        <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
+              <div className="flex items-center justify-between">
+                <span className="font-bold">Top Promotional Strip</span>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.announcementActive}
+                    onChange={(e) => setDraft({ ...draft, announcementActive: e.target.checked })}
+                    className="w-4 h-4 accent-orange-500"
+                  />
+                  <span>Active</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Banner Text (EN)</label>
+                  <input
+                    value={draft.announcementText}
+                    onChange={(e) => setDraft({ ...draft, announcementText: e.target.value })}
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Banner Text (BN)</label>
+                  <input
+                    value={draft.announcementTextBn || ''}
+                    onChange={(e) => setDraft({ ...draft, announcementTextBn: e.target.value })}
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Featured Promo Code</label>
+                  <input
+                    value={draft.featuredCouponCode || ''}
+                    onChange={(e) =>
+                      setDraft({ ...draft, featuredCouponCode: e.target.value.toUpperCase() })
+                    }
+                    className={`w-full h-9 px-3 rounded-lg border font-mono uppercase ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Banner CTA (EN / BN)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={draft.announcementCta}
+                      onChange={(e) => setDraft({ ...draft, announcementCta: e.target.value })}
+                      className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                    />
+                    <input
+                      value={draft.announcementCtaBn || ''}
+                      onChange={(e) => setDraft({ ...draft, announcementCtaBn: e.target.value })}
+                      className={`h-9 px-2.5 rounded-lg border ${inputCls}`}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({announcementText:draft.announcementText,announcementTextBn:draft.announcementTextBn,announcementCta:draft.announcementCta,announcementCtaBn:draft.announcementCtaBn,announcementActive:draft.announcementActive,featuredCouponCode:draft.featuredCouponCode})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Header Announcement'}</button></div>
+          </section>
+        </div>
+      )}
+
+      {cmsTab === 'header_cta' && (
+        <div className="space-y-5" data-testid="admin-header-cta-settings">
+          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div><h3 className="text-base font-extrabold">Header Quick Enroll Button</h3><p className={`mt-1 text-xs ${mutedText}`}>Control the floating quick-enrollment button and its Bangla/English labels.</p></div>
+                        <div className={`rounded-xl p-4 border space-y-3 ${subPanelCls}`}>
+              <div className="flex items-center justify-between">
+                <span className="font-bold">Floating Quick-Enroll CTA</span>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.floatingEnrollActive !== false}
+                    onChange={(e) => setDraft({ ...draft, floatingEnrollActive: e.target.checked })}
+                    className="w-4 h-4 accent-orange-500"
+                  />
+                  <span>Active</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Floating Button Label (EN)</label>
+                  <input
+                    value={draft.floatingEnrollEn || ''}
+                    onChange={(e) => setDraft({ ...draft, floatingEnrollEn: e.target.value })}
+                    placeholder="Quick Enroll"
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Floating Button Label (BN)</label>
+                  <input
+                    value={draft.floatingEnrollBn || ''}
+                    onChange={(e) => setDraft({ ...draft, floatingEnrollBn: e.target.value })}
+                    placeholder="দ্রুত ভর্তি হোন"
+                    className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({floatingEnrollBn:draft.floatingEnrollBn,floatingEnrollEn:draft.floatingEnrollEn,floatingEnrollActive:draft.floatingEnrollActive})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Quick Enroll Button'}</button></div>
+          </section>
         </div>
       )}
 
