@@ -1543,14 +1543,14 @@ function AdminOperationsPanels({
               <span className="absolute bottom-2 left-2 rounded-full bg-[#ffd21f] px-3 py-1 text-[9px] font-black text-[#09235b]">AEC · LMS</span>
             </div>
             <div className="min-w-0 px-1 text-white sm:px-3">
-              <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-cyan-100"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,.9)]" />Alom's English Center LMS</p>
-              <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back, Admin!'} <span className="text-[#ffdb36]">👋</span></h2>
+              <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-cyan-100"><span className="animate-live-dot h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,.9)]" />Alom's English Center LMS</p>
+              <h2 className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back, Admin!'} <span className="animate-wave inline-block text-[#ffdb36]">👋</span></h2>
               <p className="mt-1 text-lg font-extrabold text-white/95">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Admin'}</p>
               <p className="mt-2 text-xs font-semibold text-blue-100">{lang === 'bn' ? 'Dream Big… Learn Better… আপনার শিক্ষা কেন্দ্র পরিচালনা করুন।' : '"Dream Big… Learn Better…" · Manage your English Center with excellence.'}</p>
-              <button type="button" onClick={() => onSelectTab('analytics')} className="mt-3 rounded-full bg-[#ffd21f] px-5 py-2 text-[11px] font-black text-[#08245f] shadow-[0_0_22px_rgba(255,210,31,.38)] transition hover:scale-105">{lang === 'bn' ? 'ড্যাশবোর্ড দেখুন →' : 'View Dashboard →'}</button>
+              <button type="button" onClick={() => onSelectTab('analytics')} className="btn-shine mt-3 rounded-full bg-[#ffd21f] px-5 py-2 text-[11px] font-black text-[#08245f] shadow-[0_0_22px_rgba(255,210,31,.38)] transition hover:scale-105">{lang === 'bn' ? 'ড্যাশবোর্ড দেখুন →' : 'View Dashboard →'}</button>
             </div>
             <div className="relative hidden h-full min-h-[150px] items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-[#06194b]/30 px-4 text-center sm:flex">
-              <img src={adminHeroImage || adminHeroArtwork} alt="Alom's English Center campus" className="absolute inset-0 h-full w-full object-cover opacity-65" loading="eager" />
+              <img src={adminHeroImage || adminHeroArtwork} alt="Alom's English Center campus" className="aec-admin-campus-image absolute inset-0 h-full w-full object-cover opacity-65" loading="eager" />
               <div className="absolute inset-0 bg-gradient-to-r from-[#06215b]/75 via-[#092b70]/35 to-[#06194b]/70" />
               <div className="relative z-10 max-w-xs text-white">
                 <p className="text-2xl font-black italic leading-tight">“Your Success</p>
@@ -1573,7 +1573,7 @@ function AdminOperationsPanels({
                 onClick={() => onSelectTab(card.id)}
                 aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
                 data-tone={cardTones[index]}
-                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`}
+                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} animate-fade-up relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`} style={{ animationDelay: `${index * 75}ms` }}
               >
                 <div className="aec-admin-stat-wave" aria-hidden="true" />
                 <div className="relative z-10 flex items-center justify-between gap-3">
