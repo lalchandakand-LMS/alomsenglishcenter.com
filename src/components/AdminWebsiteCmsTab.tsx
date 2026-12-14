@@ -1192,6 +1192,21 @@ export function AdminWebsiteCmsTab({
                 {scenes.length === 0 && <p className={`text-xs ${mutedText}`}>No sunrise designs yet. Select Add New Sunrise to create your first design.</p>}
               </div>
             </div>
+            {selected && (
+                <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+                  <h4 className="text-sm font-extrabold">Live design preview</h4>
+                  <style>{`@keyframes aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} {
+                    0% { transform: translate(-50%, ${Math.round(getSunriseMotionConfig(selected).riseDistancePx * 0.48)}px); opacity: .02; }
+                    100% { transform: translate(-50%, -18px); opacity: 1; }
+                  }`}</style>
+                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: 'linear-gradient(180deg, #020617, #071426)' }}>
+                    <div className="absolute rounded-full" style={{ width: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), height: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), left: `${getSunriseMotionConfig(selected).sunPositionX}%`, bottom: '15%', transform: `translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px)`, animation: `aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} ${getSunriseMotionConfig(selected).durationSeconds}s ${getSunriseMotionConfig(selected).easing} ${getSunriseMotionConfig(selected).delaySeconds}s 1 forwards`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48 * getSunriseMotionConfig(selected).glowIntensity / 28)}px ${selected.glowColor}99` }} />
+                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${getSunriseMotionConfig(selected).horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
+                  </div>
+                  <p className={`text-[11px] ${mutedText}`}>Preview matches the live dark hero: the sun rises once, settles above the horizon and stays visible. Changes are not public until you publish.</p>
+                  <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
+                </div>
+            )}
             <div className={`rounded-2xl p-5 space-y-4 ${panelCls}`} data-testid="admin-starfield-controls">
               <div>
                 <h3 className="text-sm font-extrabold">Live Background Star Controls</h3>
@@ -1232,19 +1247,7 @@ export function AdminWebsiteCmsTab({
                     <div className={`rounded-lg border p-3 ${subPanelCls}`}><span className="block text-xs font-semibold">Motion behavior</span><p className={`mt-1 text-[11px] ${mutedText}`}>Rise once, then remain visible. Continuous looping is disabled to match the approved homepage motion.</p></div>
                   </div>
                 </div>
-                <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
-                  <h4 className="text-sm font-extrabold">Live design preview</h4>
-                  <style>{`@keyframes aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} {
-                    0% { transform: translate(-50%, ${Math.round(getSunriseMotionConfig(selected).riseDistancePx * 0.48)}px); opacity: .02; }
-                    100% { transform: translate(-50%, -18px); opacity: 1; }
-                  }`}</style>
-                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: 'linear-gradient(180deg, #020617, #071426)' }}>
-                    <div className="absolute rounded-full" style={{ width: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), height: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), left: `${getSunriseMotionConfig(selected).sunPositionX}%`, bottom: '15%', transform: `translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px)`, animation: `aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} ${getSunriseMotionConfig(selected).durationSeconds}s ${getSunriseMotionConfig(selected).easing} ${getSunriseMotionConfig(selected).delaySeconds}s 1 forwards`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48 * getSunriseMotionConfig(selected).glowIntensity / 28)}px ${selected.glowColor}99` }} />
-                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${getSunriseMotionConfig(selected).horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
-                  </div>
-                  <p className={`text-[11px] ${mutedText}`}>Preview matches the live dark hero: the sun rises once, settles above the horizon and stays visible. Changes are not public until you publish.</p>
-                  <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
-                </div>
+
               </>
             )}
           </div>
