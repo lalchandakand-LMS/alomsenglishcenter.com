@@ -766,6 +766,9 @@ export interface NavigationMenuItem {
   labelEn: string;
   active: boolean;
   order: number;
+  destinationType?: 'internal' | 'external';
+  customUrl?: string;
+  openInNewTab?: boolean;
 }
 
 export interface SunriseScene {
