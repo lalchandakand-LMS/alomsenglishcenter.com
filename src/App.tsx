@@ -929,6 +929,7 @@ export default function App() {
             onBackHome={() => handleNavigateView('home')}
             onNavigateView={handleNavigateView}
             onSettingsSaved={refreshBootstrap}
+            onChangeLang={handleLanguageChange}
             onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
