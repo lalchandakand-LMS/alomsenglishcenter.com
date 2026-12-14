@@ -2615,7 +2615,7 @@ export function AdminWebsiteCmsTab({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {([['footerTaglineBn','Footer Tagline (Bangla)'],['footerTaglineEn','Footer Tagline (English)'],['footerCopyrightBn','Copyright Text (Bangla)'],['footerCopyrightEn','Copyright Text (English)']] as const).map(([key,label]) => <label key={key} className="block space-y-1.5 text-xs font-semibold"><span>{label}</span><input value={sectionCopy[key]} onChange={(event) => setDraft((prev) => ({...prev,sectionCopy:{...prev.sectionCopy,[key]:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}/></label>)}
             </div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({sectionCopy: draft.sectionCopy})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Content'}</button></div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({sectionCopy: {...publishedState.sectionCopy, footerTaglineBn: draft.sectionCopy?.footerTaglineBn, footerTaglineEn: draft.sectionCopy?.footerTaglineEn, footerCopyrightBn: draft.sectionCopy?.footerCopyrightBn, footerCopyrightEn: draft.sectionCopy?.footerCopyrightEn}})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Content'}</button></div>
           </section>
         </div>
       )}
