@@ -43,6 +43,31 @@ export function AuthModal({
   const [newPassword, setNewPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [socialProviders, setSocialProviders] = useState<{ google: boolean; facebook: boolean }>({ google: false, facebook: false });
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch('/api/auth/providers', { credentials: 'same-origin' })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && data) setSocialProviders({ google: data.google === true, facebook: data.facebook === true }); })
+      .catch(() => { if (active) setSocialProviders({ google: false, facebook: false }); });
+    return () => { active = false; };
+  }, [open]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const socialError = params.get('social_auth_error');
+    const socialSuccess = params.get('social_auth');
+    if (socialError) setError(socialError);
+    if (socialSuccess === 'success') setNotice(bn ? 'সোশ্যাল অ্যাকাউন্ট দিয়ে সফলভাবে লগইন হয়েছে।' : 'You signed in successfully with your social account.');
+    if (socialError || socialSuccess) {
+      params.delete('social_auth_error'); params.delete('social_auth');
+      const query = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+    }
+  }, [bn]);
 
   useEffect(() => {
     setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
@@ -225,6 +250,16 @@ export function AuthModal({
                 {registrationEnabled && <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {bn ? 'রেজিস্ট্রেশন' : 'Create account'}
                 </button>}
+              </div>
+            )}
+
+            {!verificationPending && !recoveryStep && (socialProviders.google || socialProviders.facebook) && (
+              <div className="mb-6 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {socialProviders.google && <a href={`/api/auth/oauth/google?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"><span className="text-xl font-black text-[#4285F4]">G</span>{bn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}</a>}
+                  {socialProviders.facebook && <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-[#1877F2] bg-[#1877F2] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]"><span className="text-xl font-black">f</span>{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</a>}
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />{bn ? 'অথবা ইমেইল দিয়ে' : 'or continue with email'}<span className="h-px flex-1 bg-slate-200" /></div>
               </div>
             )}
 
