@@ -136,7 +136,7 @@ export function AdminWebsiteCmsTab({
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
-  const selectCmsTab = (next: CmsSubTab) => setCmsTab(next);
+  const selectCmsTab = (next: CmsSubTab) => { setCmsTab(next); setMobileSidebarOpen(false); };
   useEffect(() => { setPublishedSnapshot(JSON.stringify(published)); }, [published]);
   const publishedState = JSON.parse(publishedSnapshot) as SiteSettings;
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
@@ -159,6 +159,8 @@ export function AdminWebsiteCmsTab({
   const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
   const hasUnsavedChanges = dirtyKeys.length > 0;
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [carouselSaving, setCarouselSaving] = useState(false);
   const [carouselNotice, setCarouselNotice] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{
@@ -600,8 +602,13 @@ export function AdminWebsiteCmsTab({
 
   return (
     <div className="space-y-6" data-testid="admin-website-cms">
+      <div className="mb-4 flex min-h-12 flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 px-3 py-2.5 backdrop-blur-xl">
+        <div className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => setMobileSidebarOpen(true)} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold xl:hidden" aria-label="Open settings menu">☰</button><span className="text-xs text-slate-400">Settings</span><span className="text-slate-500">/</span><span className="truncate text-xs font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</span></div>
+        <div className="flex items-center gap-3"><span className="hidden text-[10px] text-slate-400 sm:inline">{lastPublishedAt ? `Last published ${new Date(lastPublishedAt).toLocaleString()}` : 'Published settings'}</span><button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Preview Site <ExternalLink className="h-3.5 w-3.5"/></button></div>
+      </div>
       <div className="grid grid-cols-1 xl:grid-cols-[245px_minmax(0,1fr)] gap-5 items-start">
-        <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls}`}>
+        {mobileSidebarOpen && <button type="button" aria-label="Close settings menu" onClick={() => setMobileSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/60 xl:hidden" />}
+        <aside className={`rounded-2xl border p-3 xl:sticky xl:top-4 ${panelCls} ${mobileSidebarOpen ? "fixed inset-y-0 left-0 z-50 w-[min(88vw,320px)] overflow-y-auto shadow-2xl" : "hidden xl:block"}`}>
           <label className="relative mb-4 block"><Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} /><input value={settingsSearch} onChange={(event) => setSettingsSearch(event.target.value)} placeholder="Search settings..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`} /></label>
           {([
             { title: '1. Brand & Navigation', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং' ,icon:<Sparkles className="h-4 w-4"/>},{id:'navigation',label:'Navigation Menus',keywords:'header links dropdown menu cta enroll now নেভিগেশন মেনু',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
@@ -612,7 +619,7 @@ export function AdminWebsiteCmsTab({
         </aside>
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold">{cmsTab.replaceAll('_',' ').replace(/\b\w/g,s=>s.toUpperCase())}</h2><p className={`mt-1 text-xs ${mutedText}`}>Manage your website settings from one workspace.</p></div><a href="/" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${subPanelCls}`}>Preview Site <ExternalLink className="h-3.5 w-3.5"/></a></div>
-          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">Website settings have changes waiting to be published.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
+          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
       {cmsTab === 'loading_screen' && (
@@ -2864,6 +2871,12 @@ export function AdminWebsiteCmsTab({
 
         </div>
       </div>
+      {previewOpen && <div role="dialog" aria-modal="true" aria-label="Website preview" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 sm:p-6">
+        <div className="flex h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl">
+          <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3"><div><p className="text-sm font-extrabold text-white">Website Preview</p><p className="text-[10px] text-slate-400">Published website view</p></div><button type="button" onClick={() => setPreviewOpen(false)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold text-white">Close</button></div>
+          <iframe title="Published website preview" src="/" className="min-h-0 flex-1 bg-white" />
+        </div>
+      </div>}
     </div>
   );
 }
