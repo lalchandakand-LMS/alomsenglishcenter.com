@@ -462,7 +462,7 @@ export function AdminDashboardView({
     },
   ];
 
-  const handleSaveSettings = async (override?: SiteSettings) => {
+  const handleSaveSettings = async (override?: SiteSettings): Promise<boolean> => {
     setSavingSettings(true);
     setFeedback(null);
     try {
@@ -470,8 +470,10 @@ export function AdminDashboardView({
       setCmsDraft(saved);
       await onSettingsSaved();
       setFeedback('Platform CMS, Carousel, SEO & Configuration settings saved.');
+      return true;
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Unable to save settings.');
+      return false;
     } finally {
       setSavingSettings(false);
     }
