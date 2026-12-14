@@ -48,11 +48,76 @@ function detectImageExtension(buf: Buffer, declaredMime: string): string | null 
   return detectedMime === declaredMime ? extension : null;
 }
 
+async function getMediaUsage(asset: MediaAssetItem, settings: SiteSettings): Promise<string[]> {
+  const filename = path.basename(asset.url);
+  const { mediaLibrary: _mediaLibrary, ...contentSettings } = settings;
+  const usage: string[] = [];
+  if (JSON.stringify(contentSettings).includes(filename)) usage.push('Website CMS / Homepage');
+  const db = getDb();
+  const checks: Array<{ label: string; sql: string; params: unknown[] }> = [
+    { label: 'Courses', sql: 'SELECT id FROM courses WHERE thumbnail_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
+    { label: 'Lessons', sql: 'SELECT id FROM lessons WHERE video_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
+    { label: 'User profiles', sql: 'SELECT id FROM users WHERE avatar_url LIKE ? OR teacher_document_url LIKE ? LIMIT 1', params: [`%${filename}%`, `%${filename}%`] },
+    { label: 'Admission applications', sql: 'SELECT id FROM admission_applications WHERE photo_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
+    { label: 'Assignments', sql: 'SELECT id FROM assignment_submissions WHERE attachment_url LIKE ? LIMIT 1', params: [`%${filename}%`] },
+  ];
+  for (const check of checks) {
+    try { if (await db.get(check.sql, check.params)) usage.push(check.label); } catch { /* Optional table/column on older installations. */ }
+  }
+  return usage;
+}
+
+function readImageDimensions(buffer: Buffer): { width: number; height: number } | undefined {
+  if (buffer.length >= 24 && buffer.subarray(0, 4).toString('hex') === '89504e47') {
+    return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+  }
+  if (buffer.length >= 30 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP') {
+    const kind = buffer.subarray(12, 16).toString('ascii');
+    if (kind === 'VP8X') return { width: 1 + buffer.readUIntLE(24, 3), height: 1 + buffer.readUIntLE(27, 3) };
+    if (kind === 'VP8 ') return { width: buffer.readUInt16LE(26) & 0x3fff, height: buffer.readUInt16LE(28) & 0x3fff };
+    if (kind === 'VP8L' && buffer.length >= 25) {
+      const b1 = buffer[21], b2 = buffer[22], b3 = buffer[23], b4 = buffer[24];
+      return { width: 1 + (((b2 & 0x3f) << 8) | b1), height: 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6)) };
+    }
+  }
+  if (buffer.length > 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 9 < buffer.length) {
+      if (buffer[offset] !== 0xff) { offset += 1; continue; }
+      const marker = buffer[offset + 1];
+      const length = buffer.readUInt16BE(offset + 2);
+      if ([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf].includes(marker)) {
+        return { width: buffer.readUInt16BE(offset + 7), height: buffer.readUInt16BE(offset + 5) };
+      }
+      if (length < 2) break;
+      offset += 2 + length;
+    }
+  }
+  return undefined;
+}
+
 mediaRouter.get('/library', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
     if (req.user?.role === 'admin' && !(await hasAdminMediaPin(req, res))) return;
     const settings = await getSiteSettings();
-    res.json({ assets: settings.mediaLibrary || [] });
+    const assets = await Promise.all((settings.mediaLibrary || []).map(async (asset) => {
+      const filename = path.basename(asset.url);
+      const fullPath = path.join(ENV.uploadDir, filename);
+      if (!fs.existsSync(fullPath)) return { ...asset, fileSize: 0, format: path.extname(filename).slice(1).toUpperCase(), usedIn: [], missing: true };
+      const buffer = fs.readFileSync(fullPath);
+      const dimensions = readImageDimensions(buffer);
+      const usedIn = await getMediaUsage(asset, settings);
+      return {
+        ...asset,
+        fileSize: buffer.length,
+        format: path.extname(filename).slice(1).toUpperCase(),
+        ...(dimensions ? { dimensions: `${dimensions.width}×${dimensions.height}` } : {}),
+        duplicateHash: crypto.createHash('sha256').update(buffer).digest('hex'),
+        usedIn,
+        missing: false,
+      };
+    }));
+    res.json({ assets });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load media library.' });
   }
