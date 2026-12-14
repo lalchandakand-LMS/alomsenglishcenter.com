@@ -145,9 +145,9 @@ export function Navbar({
   const mapNavigationItems = (group: NavigationMenuItem['group']) =>
     configuredNavigation
       .filter((item) => item.group === group)
-      .map((item) => ({ id: item.view, labelBn: item.labelBn, labelEn: item.labelEn }));
+      .map((item) => ({ id: item.view, labelBn: item.labelBn, labelEn: item.labelEn, href: item.destinationType === 'external' ? item.customUrl : undefined, openInNewTab: item.openInNewTab }));
 
-  const classLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> =
+  const classLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string; href?: string; openInNewTab?: boolean }> =
     hasCustomNavigation
       ? mapNavigationItems('class')
       : [
@@ -156,7 +156,7 @@ export function Navbar({
           { id: 'landing-hsc', labelBn: 'এইচএসসি (HSC 26/27/28)', labelEn: 'HSC Batches' },
         ];
 
-  const englishLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string }> =
+  const englishLandingItems: Array<{ id: AppView; labelBn: string; labelEn: string; href?: string; openInNewTab?: boolean }> =
     hasCustomNavigation
       ? mapNavigationItems('english')
       : [
@@ -168,12 +168,12 @@ export function Navbar({
   // Keep the most-used public destinations visible in the desktop header,
   // matching the supplied AEC navigation reference. Role-specific workspaces
   // remain grouped under Portals.
-  const primaryNavItems: Array<{ id: AppView; label: string; scrollTarget?: string }> = hasCustomNavigation
+  const primaryNavItems: Array<{ id: AppView; label: string; scrollTarget?: string; href?: string; openInNewTab?: boolean }> = hasCustomNavigation
     ? configuredNavigation
         .filter((item) => item.group === 'primary')
         .map((item) => ({
           id: /teacher|শিক্ষক/i.test(`${item.labelBn} ${item.labelEn}`) ? 'landing-teachers' as AppView : item.view,
-          label: lang === 'bn' ? item.labelBn : item.labelEn,
+          label: lang === 'bn' ? item.labelBn : item.labelEn,\n          href: item.destinationType === 'external' ? item.customUrl : undefined,\n          openInNewTab: item.openInNewTab,
         }))
     : [
         { id: 'landing-store', label: lang === 'bn' ? 'বুক স্টোর' : 'Store' },
@@ -328,14 +328,7 @@ export function Navbar({
               <div className="absolute left-0 top-full pt-1.5 z-50 w-60">
                 <div className="rounded-2xl border border-emerald-300/25 bg-[#071426]/95 shadow-[0_16px_48px_rgba(0,0,0,.55),0_0_24px_rgba(16,185,129,.16)] p-2 text-white backdrop-blur-2xl">
                   {classLandingItems.map((lp) => (
-                    <button
-                      key={lp.id}
-                      type="button"
-                      onClick={() => handleNavClick(lp.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}
-                    >
-                      <span>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span>
-                    </button>
+                    {lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full block px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10">{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}><span>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>}
                   ))}
                   <div className="my-1 border-t border-slate-100" />
                   <button
@@ -376,14 +369,7 @@ export function Navbar({
                     {lang === 'bn' ? 'ইংরেজি ও স্কিলস পেজ' : 'English Landing Pages'}
                   </p>
                   {englishLandingItems.map((lp) => (
-                    <button
-                      key={lp.id}
-                      type="button"
-                      onClick={() => handleNavClick(lp.id)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"
-                    >
-                      <span className="truncate">{lang === 'bn' ? lp.labelBn : lp.labelEn}</span>
-                    </button>
+                    {lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full block px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10">{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"><span className="truncate">{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>}
                   ))}
                   <div className="my-1.5 border-t border-slate-100" />
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -417,22 +403,10 @@ export function Navbar({
           </div>
 
           {primaryNavItems.map((item) => {
-            const isActive = !item.scrollTarget && activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavItemClick(item)}
-                style={
-                  isActive && !item.scrollTarget
-                    ? { color: primaryAccent, borderColor: primaryAccent }
-                    : { color: navbarText, borderColor: 'transparent' }
-                }
-                className="text-xs xl:text-[13px] font-semibold whitespace-nowrap shrink-0 py-1 border-b-2 hover:opacity-80 cursor-pointer"
-              >
-                {item.label}
-              </button>
-            );
+            const isActive = !item.scrollTarget && !item.href && activeView === item.id;
+            const style = isActive ? { color: primaryAccent, borderColor: primaryAccent } : { color: navbarText, borderColor: 'transparent' };
+            const className = "text-xs xl:text-[13px] font-semibold whitespace-nowrap shrink-0 py-1 border-b-2 hover:opacity-80 cursor-pointer";
+            return item.href ? <a key={`${item.id}-${item.label}`} href={item.href} target={item.openInNewTab ? '_blank' : undefined} rel={item.openInNewTab ? 'noopener noreferrer' : undefined} style={style} className={className}>{item.label}</a> : <button key={item.id} type="button" onClick={() => handleNavItemClick(item)} style={style} className={className}>{item.label}</button>;
           })}
 
           <div
