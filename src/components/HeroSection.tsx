@@ -321,7 +321,7 @@ export function HeroSection({
                 backgroundImage: 'linear-gradient(100deg, #149353 0%, #1CAB55 100%)',
                 borderColor: '#1CAB55',
               }}
-              className="px-6 py-3 hover:brightness-110 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-all cursor-pointer shadow-[0_8px_28px_rgba(20,147,83,.28)]"
+              className="aec-hero-cta-glow px-6 py-3 hover:brightness-110 border text-white text-xs sm:text-sm font-bold rounded-full inline-flex items-center gap-2 transition-all cursor-pointer shadow-[0_8px_28px_rgba(20,147,83,.28)]"
             >
               <span>{exploreCta}</span>
               <ArrowRight className="w-4 h-4" />
