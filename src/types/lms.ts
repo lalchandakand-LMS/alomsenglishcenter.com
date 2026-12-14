@@ -673,6 +673,11 @@ export interface ThemeColorsSettings {
   /** Admin-selected global Bengali font preset. */
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   primaryAccent: string;
+  /** Admin-controlled live homepage hero background palette. */
+  homepageBackgroundPreset?: 'midnight' | 'aurora' | 'ocean' | 'violet' | 'custom';
+  homepageBackgroundStart?: string;
+  homepageBackgroundEnd?: string;
+  homepageBackgroundGlow?: string;
   /** Admin dashboard reference artwork and palette, shared by web and native admin surfaces. */
   adminDashboardCampusImage?: string;
   adminDashboardHeroImage?: string;
