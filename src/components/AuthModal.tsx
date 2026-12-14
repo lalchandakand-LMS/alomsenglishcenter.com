@@ -56,7 +56,7 @@ export function AuthModal({
   }, [open]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!open || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const socialError = params.get('social_auth_error');
     const socialSuccess = params.get('social_auth');
@@ -67,7 +67,7 @@ export function AuthModal({
       const query = params.toString();
       window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
     }
-  }, [bn]);
+  }, [bn, open]);
 
   useEffect(() => {
     setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
