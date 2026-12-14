@@ -179,8 +179,8 @@ export async function verifyStudentEmail(email: string, code: string) {
     body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }),
   });
   if (!result.token || !result.user) throw new Error('The server returned an incomplete verification response.');
-  if (!['student', 'teacher'].includes(result.user.role)) {
-    throw new Error('Admin account পরিচালনার জন্য Website Admin ব্যবহার করুন। এই App-এ Student ও Teacher account ব্যবহার করা যাবে.');
+  if (!['student', 'teacher', 'admin'].includes(result.user.role)) {
+    throw new Error('এই অ্যাপে আপাতত Student, Teacher ও Admin account ব্যবহার করা যাবে।');
   }
   await sessionStore.save(result.token);
   return result.user;
