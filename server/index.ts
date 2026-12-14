@@ -353,7 +353,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const title = settings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
             const description = settings.seoMeta?.metaDescription?.trim() || "Aloms English Center — English learning, IELTS and Spoken English courses in Bangladesh.";
             const imageValue = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
-            const imageUrl = /^https?:\\/\\//i.test(imageValue) ? imageValue : new URL(imageValue, publicSiteUrl).href;
+            const imageUrl = imageValue.startsWith('https://') || imageValue.startsWith('http://') ? imageValue : new URL(imageValue, publicSiteUrl).href;
             const schema = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, description, url: publicSiteUrl };
             html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema });
           }
