@@ -10,6 +10,7 @@ interface AuthModalProps {
   onClose: () => void;
   onAuthenticated: (user: UserProfile) => void;
   campuses?: CampusItem[];
+  logoUrl?: string;
   lang: AppLanguage;
 }
 
@@ -19,6 +20,7 @@ export function AuthModal({
   onClose,
   onAuthenticated,
   campuses = [],
+  logoUrl = '/aec-logo.png',
   lang,
 }: AuthModalProps) {
   const bn = lang === 'bn';
@@ -143,8 +145,8 @@ export function AuthModal({
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div className="relative z-10">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400 text-[#062238] shadow-lg shadow-emerald-950/40">
-                <GraduationCap className="h-7 w-7" />
+              <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg shadow-emerald-950/40">
+                <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
               <div>
                 <p className="text-lg font-black tracking-tight">ALOM’S</p>
@@ -185,8 +187,8 @@ export function AuthModal({
         <main className="flex items-center justify-center px-5 py-16 sm:px-10 lg:px-14">
           <div className="w-full max-w-md">
             <div className="mb-8 lg:hidden">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#08243b] text-emerald-300 shadow-lg">
-                <GraduationCap className="h-8 w-8" />
+              <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
+                <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
               <p className="mt-3 text-center text-lg font-black tracking-tight text-slate-900">ALOM’S ENGLISH CENTER</p>
               <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Learn • Practice • Achieve</p>
