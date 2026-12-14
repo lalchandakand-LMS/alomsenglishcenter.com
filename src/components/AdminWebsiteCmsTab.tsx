@@ -67,7 +67,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_settings' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_content' | 'footer_contact' | 'footer_social' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -166,7 +166,9 @@ export function AdminWebsiteCmsTab({
     faq: ['faqItems'],
     storefront: ['storefrontSettings'],
     landing_pages: ['landingPageCopy', 'landingPageSeo'],
-    footer_settings: ['socialLinks', 'hotline', 'supportEmail'],
+    footer_content: [],
+    footer_contact: ['hotline', 'supportEmail'],
+    footer_social: ['socialLinks'],
     auth_pages: ['authPageSettings', 'verificationSettings'],
     seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
   };
@@ -175,7 +177,7 @@ export function AdminWebsiteCmsTab({
   const isSectionCopyDirty = (keys: readonly (keyof NonNullable<SiteSettings['sectionCopy']>)[]) => keys.some((key) => draft.sectionCopy?.[key] !== publishedState.sectionCopy?.[key]);
   const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
   if (isSectionCopyDirty(homepageCopyKeys)) dirtySections.push('homepage');
-  if (isSectionCopyDirty(footerCopyKeys)) dirtySections.push('footer_settings');
+  if (isSectionCopyDirty(footerCopyKeys)) dirtySections.push('footer_content');
   const hasUnsavedChanges = dirtyKeys.length > 0;
   const [lastPublishedAt, setLastPublishedAt] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -678,7 +680,7 @@ export function AdminWebsiteCmsTab({
             { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Settings',keywords:'header navigation navbar menu links dropdown cta হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
             { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'homepage section visibility order হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
             { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'classroom_programmes',label:'Classroom Programme Cards',keywords:'classroom programme cards offline programmes class batch course শ্রেণি প্রোগ্রাম',icon:<GraduationCap className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
-            { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_settings',label:'Footer Settings',keywords:'footer social copyright contact tagline ফוטר ফুটার',icon:<Globe className="h-4 w-4"/>}]},
+            { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_content',label:'Footer Content',keywords:'footer tagline copyright description text ফুটার কপিরাইট',icon:<Globe className="h-4 w-4"/>},{id:'footer_contact',label:'Footer Contact Info',keywords:'footer contact hotline phone email address যোগাযোগ ফোন ইমেইল',icon:<Phone className="h-4 w-4"/>},{id:'footer_social',label:'Footer Social Links',keywords:'footer social facebook youtube instagram links সোশ্যাল',icon:<Globe className="h-4 w-4"/>}]},
             { title: '5. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
           ] as const).map(group => { const query=settingsSearch.trim().toLocaleLowerCase(); const matches=group.items.filter(item=>`${item.label} ${item.keywords}`.toLocaleLowerCase().includes(query)); if(!matches.length)return null; const groupDirty=matches.filter(item=>dirtySections.includes(item.id as CmsSubTab)).length; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}><span>{group.title}</span>{groupDirty>0&&<span className="normal-case text-amber-400">{groupDirty} unsaved</span>}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{dirtySections.includes(item.id as CmsSubTab)&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
         </aside>
@@ -2606,72 +2608,60 @@ export function AdminWebsiteCmsTab({
         </div>
       )}
 
-      {cmsTab === 'footer_settings' && (
-        <div className="space-y-5" data-testid="admin-footer-settings">
+      {cmsTab === 'footer_content' && (
+        <div className="space-y-5" data-testid="admin-footer-content-settings">
           <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-            <div><h3 className="text-base font-extrabold">Footer Content</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the footer tagline and copyright text independently from homepage content.</p></div>
+            <div><h3 className="text-base font-extrabold">Footer Content</h3><p className={`mt-1 text-xs ${mutedText}`}>Edit the Bangla and English footer tagline and copyright text. This page only controls footer text.</p></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {([['footerTaglineBn','Footer Tagline (Bangla)'],['footerTaglineEn','Footer Tagline (English)'],['footerCopyrightBn','Copyright Text (Bangla)'],['footerCopyrightEn','Copyright Text (English)']] as const).map(([key,label]) => <label key={key} className="block space-y-1.5 text-xs font-semibold"><span>{label}</span><input value={sectionCopy[key]} onChange={(event) => setDraft((prev) => ({...prev,sectionCopy:{...sectionCopy,[key]:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}/></label>)}
+              {([['footerTaglineBn','Footer Tagline (Bangla)'],['footerTaglineEn','Footer Tagline (English)'],['footerCopyrightBn','Copyright Text (Bangla)'],['footerCopyrightEn','Copyright Text (English)']] as const).map(([key,label]) => <label key={key} className="block space-y-1.5 text-xs font-semibold"><span>{label}</span><input value={sectionCopy[key]} onChange={(event) => setDraft((prev) => ({...prev,sectionCopy:{...prev.sectionCopy,[key]:event.target.value}}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}/></label>)}
             </div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({sectionCopy: draft.sectionCopy})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Content'}</button></div>
           </section>
+        </div>
+      )}
+
+      {cmsTab === 'footer_contact' && (
+        <div className="space-y-5" data-testid="admin-footer-contact-settings">
+          <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
+            <div><h3 className="text-base font-extrabold">Footer Contact Information</h3><p className={`mt-1 text-xs ${mutedText}`}>Manage the phone hotline and support email displayed in the public website footer.</p></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label className="block space-y-1.5 text-xs font-semibold"><span>Hotline / Phone</span><input value={draft.hotline || ''} onChange={(event) => setDraft((prev) => ({...prev,hotline:event.target.value}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="+880..." /></label>
+              <label className="block space-y-1.5 text-xs font-semibold"><span>Support Email</span><input type="email" value={draft.supportEmail || ''} onChange={(event) => setDraft((prev) => ({...prev,supportEmail:event.target.value}))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} placeholder="support@example.com" /></label>
+            </div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({hotline:draft.hotline,supportEmail:draft.supportEmail})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Contact Information'}</button></div>
+          </section>
+        </div>
+      )}
+
+      {cmsTab === 'footer_social' && (
+        <div className="space-y-5" data-testid="admin-footer-social-settings">
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-extrabold">Footer Settings & Social Links</h3>
-                <p className={`text-xs mt-1 ${mutedText}`}>Add official profile links, choose which icons appear, and publish them in the public website footer.</p>
-              </div>
-              <button type="button" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { id: `social-${Date.now()}`, platform: 'facebook', label: 'Facebook', url: '', active: true }] }))} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2">
-                <Plus className="w-4 h-4" /> Add Social Link
-              </button>
+              <div><h3 className="text-base font-extrabold">Footer Social Links</h3><p className={`text-xs mt-1 ${mutedText}`}>Add, edit, reorder and show or hide each official social profile independently.</p></div>
+              <button type="button" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { id: `social-${Date.now()}`, platform: 'facebook', label: 'Facebook', url: '', active: true }] }))} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Social Link</button>
             </div>
             {(draft.socialLinks || []).length === 0 && <p className={`text-xs ${mutedText}`}>No social profiles added. Use “Add Social Link” to add your official pages.</p>}
             <div className="space-y-3">
               {(draft.socialLinks || []).map((link, index) => (
                 <div key={link.id} className={`grid grid-cols-1 md:grid-cols-[150px_1fr_2fr_auto_auto_auto] gap-3 items-end rounded-xl border p-3 ${subPanelCls}`}>
-                  <label className="block text-xs font-semibold space-y-1">
-                    <span>Platform</span>
-                    <select value={link.platform} onChange={(e) => {
-                      const platform = e.target.value as NonNullable<SiteSettings['socialLinks']>[number]['platform'];
-                      const label = ({ facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', telegram: 'Telegram', x: 'X', threads: 'Threads', pinterest: 'Pinterest', vimeo: 'Vimeo', website: 'Website' } as const)[platform];
-                      setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, platform, label } : item) }));
-                    }} className={`w-full h-10 rounded-lg border px-2 ${inputCls}`}>
-                      <option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="whatsapp">WhatsApp</option><option value="linkedin">LinkedIn</option><option value="telegram">Telegram</option><option value="x">X / Twitter</option><option value="threads">Threads</option><option value="pinterest">Pinterest</option><option value="vimeo">Vimeo</option><option value="website">Website</option>
-                    </select>
-                  </label>
-                  <label className="block text-xs font-semibold space-y-1">
-                    <span>Display Name</span>
-                    <input value={link.label} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, label: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="Facebook" />
-                  </label>
-                  <label className="block text-xs font-semibold space-y-1">
-                    <span>Profile URL</span>
-                    <input type="url" value={link.url} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, url: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="https://..." />
-                  </label>
-                  <label className="flex items-center justify-center gap-2 text-xs font-semibold h-10 px-2">
-                    <input type="checkbox" checked={link.active} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, active: e.target.checked } : item) }))} className="w-4 h-4 accent-emerald-500" /> Show
-                  </label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Platform</span><select value={link.platform} onChange={(e) => {
+                    const platform = e.target.value as NonNullable<SiteSettings['socialLinks']>[number]['platform'];
+                    const label = ({ facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', telegram: 'Telegram', x: 'X', threads: 'Threads', pinterest: 'Pinterest', vimeo: 'Vimeo', website: 'Website' } as const)[platform];
+                    setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, platform, label } : item) }));
+                  }} className={`w-full h-10 rounded-lg border px-2 ${inputCls}`}><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="whatsapp">WhatsApp</option><option value="linkedin">LinkedIn</option><option value="telegram">Telegram</option><option value="x">X / Twitter</option><option value="threads">Threads</option><option value="pinterest">Pinterest</option><option value="vimeo">Vimeo</option><option value="website">Website</option></select></label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Display Name</span><input value={link.label} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, label: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="Facebook" /></label>
+                  <label className="block text-xs font-semibold space-y-1"><span>Profile URL</span><input type="url" value={link.url} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, url: e.target.value } : item) }))} className={`w-full h-10 rounded-lg border px-3 ${inputCls}`} placeholder="https://..." /></label>
+                  <label className="flex items-center justify-center gap-2 text-xs font-semibold h-10 px-2"><input type="checkbox" checked={link.active} onChange={(e) => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).map((item) => item.id === link.id ? { ...item, active: e.target.checked } : item) }))} className="w-4 h-4 accent-emerald-500" /> Show</label>
                   <div className="flex items-center gap-1">
-                    <button type="button" aria-label={`Move ${link.label} up`} title="Move up" disabled={index === 0}
-                      onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, socialLinks: items }; })}
-                      className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30" ><ArrowUp className="w-4 h-4 mx-auto" /></button>
-                    <button type="button" aria-label={`Move ${link.label} down`} title="Move down" disabled={index === (draft.socialLinks || []).length - 1}
-                      onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, socialLinks: items }; })}
-                      className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30" ><ArrowDown className="w-4 h-4 mx-auto" /></button>
+                    <button type="button" aria-label={`Move ${link.label} up`} title="Move up" disabled={index === 0} onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...prev, socialLinks: items }; })} className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30"><ArrowUp className="w-4 h-4 mx-auto" /></button>
+                    <button type="button" aria-label={`Move ${link.label} down`} title="Move down" disabled={index === (draft.socialLinks || []).length - 1} onClick={() => setDraft((prev) => { const items = [...(prev.socialLinks || [])]; [items[index], items[index + 1]] = [items[index + 1], items[index]]; return { ...prev, socialLinks: items }; })} className="h-9 w-8 rounded-lg hover:bg-white/10 disabled:opacity-30"><ArrowDown className="w-4 h-4 mx-auto" /></button>
                   </div>
-                  <button type="button" aria-label={`Remove ${link.label || 'social link'}`} title="Remove link" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).filter((item) => item.id !== link.id) }))} className="h-10 w-10 rounded-lg text-rose-400 hover:bg-rose-500/10 flex items-center justify-center">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <button type="button" aria-label={`Remove ${link.label || 'social link'}`} title="Remove link" onClick={() => setDraft((prev) => ({ ...prev, socialLinks: (prev.socialLinks || []).filter((item) => item.id !== link.id) }))} className="h-10 w-10 rounded-lg text-rose-400 hover:bg-rose-500/10 flex items-center justify-center"><Trash2 className="w-4 h-4" /></button>
                 </div>
               ))}
             </div>
-            <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}>
-              <p className="font-bold mb-1">Publishing</p>
-              <p className={mutedText}>Use “Publish All CMS Changes” above to save. Active links with a valid http/https address appear in the footer; hidden or empty links are not shown.</p>
-            </div>
-            <div className="flex justify-end">
-              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2">
-                <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Footer Settings'}
-              </button>
-            </div>
+            <div className={`rounded-xl border p-3 text-xs ${subPanelCls}`}><p className="font-bold mb-1">Publishing</p><p className={mutedText}>Only active links with a valid http/https address appear in the public footer.</p></div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings({socialLinks:draft.socialLinks})} className="px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Social Links'}</button></div>
           </div>
         </div>
       )}
