@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
 import { injectSeoMetadata } from '../server/index.js';
+import { resolveCustomAdminEntryPath } from '../server/config/env.js';
+
+test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
+  assert.equal(resolveCustomAdminEntryPath('my-private-admin'), '/my-private-admin');
+  assert.equal(resolveCustomAdminEntryPath('/my-private-admin'), '/my-private-admin');
+  assert.equal(resolveCustomAdminEntryPath('AEC-Owner-2026'), '/aec-owner-2026');
+  assert.equal(resolveCustomAdminEntryPath('admin'), null);
+  assert.equal(resolveCustomAdminEntryPath('api'), null);
+  assert.equal(resolveCustomAdminEntryPath('short'), null);
+  assert.equal(resolveCustomAdminEntryPath('my--admin'), null);
+  assert.equal(resolveCustomAdminEntryPath('../admin'), null);
+  assert.equal(resolveCustomAdminEntryPath(''), null);
+});
+
+test('private Admin entry requires the server-injected authorization flag', () => {
+  assert.equal(parseInitialAppRoute('', '/', true).view, 'admin');
+  assert.equal(parseInitialAppRoute('', '/', true).isSecretAdmin, true);
+  assert.equal(parseInitialAppRoute('', '/admin-secret').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/portal-control-x').view, 'home');
+  assert.equal(parseInitialAppRoute('?admin=secret', '/').view, 'home');
+  assert.equal(parseInitialAppRoute('?view=admin', '/').view, 'home');
+});
 
 test('SEO category paths resolve to the category landing view', () => {
   assert.equal(parseInitialAppRoute('', '/courses').view, 'landing-category');
