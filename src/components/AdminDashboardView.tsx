@@ -1659,7 +1659,7 @@ function AdminOperationsPanels({
               return (
                 <>
                   <div className="my-5 flex items-center justify-center">
-                    <div className="relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
+                    <div className="aec-admin-donut relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
                       <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-[#081735] text-center text-white shadow-inner">
                         <strong className="text-3xl font-black">{total}</strong><span className="text-[9px] font-bold text-blue-100">{lang === 'bn' ? 'কোর্স' : 'Courses'}</span>
                       </div>
@@ -1718,7 +1718,7 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
-              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
+              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`aec-admin-health-gauge relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
                 <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
               </div>
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">
