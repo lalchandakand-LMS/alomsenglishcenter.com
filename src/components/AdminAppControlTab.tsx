@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, BookOpen, Code, CreditCard, GraduationCap, MousePointer2, PauseCircle, Save, ShieldCheck, Smartphone, UserPlus, Video } from 'lucide-react';
 import type { MobileAppControlSettings, SiteSettings } from '../types/lms';
+import { ImagePickerField } from './ImagePickerField';
 
 interface AdminAppControlTabProps {
   draft: SiteSettings;
@@ -31,15 +32,34 @@ const controls: Array<{ key: keyof typeof defaults; titleBn: string; titleEn: st
   { key: 'teacherPortalEnabled', titleBn: 'Teacher Portal', titleEn: 'Teacher Portal', descriptionBn: 'Native App-এর Teacher Portal access নিয়ন্ত্রণ করুন।', descriptionEn: 'Control Teacher Portal access in the native app.', icon: GraduationCap },
 ];
 
+const appDefaults: Required<Pick<MobileAppControlSettings,
+  'appName' | 'appTaglineBn' | 'appTaglineEn' | 'primaryColor' | 'accentColor' |
+  'splashBackgroundColor' | 'splashEnabled' | 'splashTextBn' | 'splashTextEn'>> = {
+  appName: "Alom's English Center",
+  appTaglineBn: 'শিখুন • অনুশীলন করুন • এগিয়ে যান',
+  appTaglineEn: 'Learn. Practice. Achieve.',
+  primaryColor: '#c45a12',
+  accentColor: '#ff7900',
+  splashBackgroundColor: '#FF7900',
+  splashEnabled: true,
+  splashTextBn: 'শিখুন • অনুশীলন করুন • এগিয়ে যান',
+  splashTextEn: 'Learn. Practice. Achieve.',
+};
+
+function safeAssetUrl(value: string): boolean {
+  return !value.trim() || value.trim().startsWith('/') || /^https:\/\//i.test(value.trim());
+}
+
+
 export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: AdminAppControlTabProps) {
-  const [values, setValues] = useState<MobileAppControlSettings>({ ...defaults, ...(draft.appSettings || {}) });
+  const [values, setValues] = useState<MobileAppControlSettings>({ ...defaults, ...appDefaults, ...(draft.appSettings || {}) });
   const [messageBn, setMessageBn] = useState(draft.appSettings?.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
   const [messageEn, setMessageEn] = useState(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
   const [protectContextMenu, setProtectContextMenu] = useState(draft.securitySettings?.protectContextMenu ?? true);
   const [blockDevToolsShortcuts, setBlockDevToolsShortcuts] = useState(draft.securitySettings?.blockDevToolsShortcuts ?? true);
 
   useEffect(() => {
-    setValues({ ...defaults, ...(draft.appSettings || {}) });
+    setValues({ ...defaults, ...appDefaults, ...(draft.appSettings || {}) });
     setMessageBn(draft.appSettings?.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
     setMessageEn(draft.appSettings?.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
     setProtectContextMenu(draft.securitySettings?.protectContextMenu ?? true);
@@ -48,6 +68,43 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
   const isBn = lang === 'bn';
   const update = (key: keyof typeof defaults, value: boolean) => setValues((current) => ({ ...current, [key]: value }));
+
+  const updateText = (key: keyof MobileAppControlSettings, value: string | boolean) => setValues((current) => ({ ...current, [key]: value }));
+  const save = () => {
+    const appName = String(values.appName || '').trim();
+    const colorKeys = ['primaryColor', 'accentColor', 'splashBackgroundColor'] as const;
+    if (appName.length < 2 || appName.length > 80) {
+      window.alert(isBn ? 'App Name ২ থেকে ৮০ অক্ষরের মধ্যে দিন।' : 'App Name must be between 2 and 80 characters.');
+      return;
+    }
+    if (colorKeys.some((key) => !/^#[0-9a-fA-F]{6}$/.test(String(values[key] || '')))) {
+      window.alert(isBn ? 'সব রং #RRGGBB ফরম্যাটে দিন।' : 'Enter all colors in #RRGGBB format.');
+      return;
+    }
+    if (!safeAssetUrl(String(values.logoUrl || '')) || !safeAssetUrl(String(values.launcherIconUrl || '')) || !safeAssetUrl(String(values.splashLogoUrl || ''))) {
+      window.alert(isBn ? 'ছবির URL অবশ্যই https:// অথবা /uploads/ দিয়ে শুরু হতে হবে।' : 'Image URLs must start with https:// or a site-relative / path.');
+      return;
+    }
+    void onSaveSettings({
+      ...draft,
+      appSettings: {
+        ...(draft.appSettings || {}),
+        ...values,
+        appName,
+        maintenanceMessageBn: messageBn.trim(),
+        maintenanceMessageEn: messageEn.trim(),
+      },
+      securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts },
+    });
+  };
+
+  const textField = (key: keyof MobileAppControlSettings, label: string, placeholder = '') => (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{label}</span>
+      <input value={String(values[key] ?? '')} onChange={(event) => updateText(key, event.target.value)} placeholder={placeholder}
+        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+    </label>
+  );
 
   return (
     <section className="space-y-5">
@@ -63,6 +120,20 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <p>{isBn ? 'গুরুত্বপূর্ণ: Maintenance Mode চালু করলে Public Website ও Native App maintenance-এ যাবে; Admin access চালু থাকবে। অন্য feature switch-গুলো শুধু Native App-এর জন্য। Website ও App একই Admin account ব্যবহার করে—আলাদা Admin তৈরি হয় না।' : 'Important: Maintenance Mode pauses the public website and app while preserving Admin sign-in and Admin control access. Browser-side protection only discourages casual inspection; it cannot fully hide code delivered to a browser.'}</p>
       </div>
+
+      <section className="rounded-2xl border border-orange-500/20 bg-white/70 p-4 shadow-sm dark:bg-slate-950/35">
+        <div className="mb-4 flex items-center gap-2"><Image className="h-5 w-5 text-orange-600" /><div><h3 className="text-sm font-black">{isBn ? 'App Branding ও পরিচিতি' : 'App Branding & Identity'}</h3><p className="text-[11px] text-slate-500">{isBn ? 'এখান থেকেই Website Media Library থেকে ছবি বেছে নিন অথবা নতুন ছবি আপলোড করুন।' : 'Choose an existing image or upload a new one directly from the Website Media Library.'}</p></div></div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {textField('appName', isBn ? 'App Name' : 'App Name')}
+          {textField('appTaglineBn', 'বাংলা Tagline')}
+          {textField('appTaglineEn', 'English Tagline')}
+          <ImagePickerField label={isBn ? 'App Logo' : 'App Logo'} value={String(values.logoUrl || '')} onChange={(url) => updateText('logoUrl', url)} isDark={false} folder="site-branding" />
+          <ImagePickerField label={isBn ? 'Launcher Icon' : 'Launcher Icon'} value={String(values.launcherIconUrl || '')} onChange={(url) => updateText('launcherIconUrl', url)} isDark={false} compactIconMode folder="site-branding" />
+          {textField('primaryColor', isBn ? 'Primary Color (#RRGGBB)' : 'Primary Color (#RRGGBB)')}
+          {textField('accentColor', isBn ? 'Accent Color (#RRGGBB)' : 'Accent Color (#RRGGBB)')}
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">{isBn ? 'Logo ও রং App-এর runtime branding-এ ব্যবহৃত হবে। Launcher icon পরিবর্তন হলে নতুন Android/iOS build ও store release প্রয়োজন হবে।' : 'Logo and colors are runtime branding settings. Launcher icon changes require a new Android/iOS build and store release.'}</p>
+      </section>
 
       <div className="grid gap-3 xl:grid-cols-2">
         {controls.map((item) => {
@@ -108,7 +179,7 @@ export function AdminAppControlTab({ draft, onSaveSettings, saving, lang }: Admi
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
         <p className="text-[11px] text-slate-500">{isBn ? 'Save করলে Website Admin ও Native App একই server settings থেকে আপডেট পাবে।' : 'Saving updates the shared server settings used by Website Admin and the Native App.'}</p>
-        <button type="button" disabled={saving} onClick={() => void onSaveSettings({ ...draft, appSettings: { ...(draft.appSettings || {}), ...values, maintenanceMessageBn: messageBn.trim(), maintenanceMessageEn: messageEn.trim() }, securitySettings: { ...(draft.securitySettings || { hideAdminNavLink: true, requirePinAndOtp: true, adminContactEmail: '' }), protectContextMenu, blockDevToolsShortcuts } })} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={saving} onClick={save} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-900/15 hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-50">
           <Save className="h-4 w-4" />{saving ? (isBn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (isBn ? 'Save Security & Maintenance Settings' : 'Save Settings')}
         </button>
       </div>
