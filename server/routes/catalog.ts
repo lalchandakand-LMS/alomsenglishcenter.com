@@ -184,6 +184,9 @@ catalogRouter.get('/bootstrap', async (req: AuthenticatedRequest, res) => {
           req.user?.role === 'admin'
             ? settings.securitySettings?.adminContactEmail || settings.supportEmail
             : '',
+        ...(req.user?.role === 'admin' && settings.securitySettings?.customAdminPath
+          ? { customAdminPath: settings.securitySettings.customAdminPath }
+          : {}),
       },
     };
 
