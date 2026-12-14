@@ -938,6 +938,7 @@ export default function App() {
         }}
         campuses={siteSettings.campuses || []}
         logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl || '/aec-logo.png'}
+        authPageSettings={siteSettings.authPageSettings}
         lang={lang}
       />
 
