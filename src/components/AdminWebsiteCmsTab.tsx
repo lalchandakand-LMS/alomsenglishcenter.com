@@ -621,7 +621,7 @@ export function AdminWebsiteCmsTab({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1.5 text-xs font-semibold"><span>Background color</span><div className={`flex items-center gap-2 rounded-lg border p-2 ${subPanelCls}`}><input type="color" value={loadingConfig.backgroundColor} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, backgroundColor: e.target.value } }))} className="w-10 h-9 bg-transparent" /><span className="font-mono">{loadingConfig.backgroundColor}</span></div></label>
-                <label className="block space-y-1.5 text-xs font-semibold"><span>Animation speed: {loadingConfig.speedMs} ms</span><input type="range" min="400" max="2500" step="100" value={loadingConfig.speedMs} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, speedMs: Number(e.target.value) } }))} className="w-full accent-emerald-500" /></label>
+                <label className="block space-y-1.5 text-xs font-semibold"><span>Preloader duration: {(loadingConfig.speedMs / 1000).toFixed(1)}s</span><input type="range" min="400" max="2500" step="100" value={loadingConfig.speedMs} onChange={(e) => setDraft((prev) => ({ ...prev, loadingScreen: { ...loadingConfig, speedMs: Number(e.target.value) } }))} className="w-full accent-emerald-500" /></label>
               </div>
               <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Loading Screen Settings'}</button>
             </div>
