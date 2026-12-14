@@ -704,6 +704,27 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
     await db.run('DELETE FROM assignment_submissions WHERE id = ?', [submissionId]);
   }
 
+  // CMS settings may hold image URLs without a relational database column.
+  // Keep the complete original settings document and restore it even if the guard assertion fails.
+  const originalSettingsRow = await db.get<{ setting_json: string }>(
+    "SELECT setting_json FROM site_settings WHERE setting_key = 'main'"
+  );
+  assert.ok(originalSettingsRow, 'The integration seed must include main site settings');
+  const cmsSettings = JSON.parse(originalSettingsRow.setting_json) as Record<string, unknown>;
+  try {
+    cmsSettings.mediaSafetyRegressionReference = upload.data.url;
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [JSON.stringify(cmsSettings), new Date().toISOString()]
+    );
+    await assertDeleteBlocked('a homepage/CMS settings image');
+  } finally {
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [originalSettingsRow.setting_json, new Date().toISOString()]
+    );
+  }
+
   const deleted = await apiJson('/api/media/' + encodeURIComponent(filename), {
     method: 'DELETE',
     token: adminToken,
