@@ -2331,3 +2331,11 @@
   }
   .aec-admin-dark .aec-admin-glass-panel:hover { transform: none; }
 }
+
+/* Quick-action tiles use the same short shine sweep as the supplied reference. */
+.aec-admin-dark .aec-admin-quick-action:hover::after {
+  animation: aec-admin-shine-sweep .75s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-dark .aec-admin-quick-action:hover::after { animation: none !important; }
+}
