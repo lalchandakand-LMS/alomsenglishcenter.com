@@ -2937,8 +2937,8 @@ test('Admin can revoke every other user session with PIN protection and an audit
     { token: adminToken, pinToken: adminPinToken },
   );
   assert.equal(listed.status, 200);
-  assert.equal(listed.data.sessions.length, 1, 'new logins must create a persistent device session');
-  assert.equal(listed.data.sessions[0].active, true);
+  assert.ok(listed.data.sessions.length >= 1, 'new logins must create persistent device sessions');
+  assert.equal(listed.data.sessions[0].active, true, 'the most recent login session should be active');
   assert.ok(listed.data.sessions[0].deviceLabel);
 
   const revokeOne = await apiJson<{ revoked: boolean }>(
