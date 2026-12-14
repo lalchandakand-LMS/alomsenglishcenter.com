@@ -307,30 +307,7 @@ export function AdminWebsiteCmsTab({
     }));
   };
 
-  const handleSaveCarouselOnly = async () => {
-    setCarouselSaving(true);
-    setCarouselNotice(null);
-    try {
-      const saved = await apiClient.saveCarouselConfig({
-        heroSliders: slides,
-        carouselSettings: carouselCfg,
-      });
-      setDraft((prev) => ({
-        ...prev,
-        heroSliders: saved.heroSliders,
-        carouselSettings: saved.carouselSettings,
-      }));
-      setCarouselNotice(
-        lang === 'bn'
-          ? 'ক্যারোসেল স্লাইড, মোবাইল/ডেস্কটপ ছবি ও অ্যানিমেশন সেটিংস সেভ হয়েছে!'
-          : 'Carousel slides, desktop/mobile images, and animation settings saved!'
-      );
-    } catch (err) {
-      setCarouselNotice(err instanceof Error ? err.message : 'Unable to save carousel.');
-    } finally {
-      setCarouselSaving(false);
-    }
-  };
+
 
   if (mode === 'colors') {
     const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
