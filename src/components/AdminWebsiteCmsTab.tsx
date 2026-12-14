@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type Dispatch, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -1895,7 +1896,7 @@ export function AdminWebsiteCmsTab({
             const textArea = (label: string, key: keyof TeacherProfile, value: string) => <label className="block space-y-1.5"><span className="font-bold">{label}</span><textarea rows={3} value={value || ''} onChange={(event) => updateTeacher(teacher.id,{[key]:event.target.value} as Partial<TeacherProfile>)} className={`w-full rounded-xl border p-3 ${inputCls}`}/></label>;
             const activeTags = splitTeacherTags(teacher.specialty);
             const subjectTags = splitTeacherTags(teacher.subjects);
-            return <div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/55 backdrop-blur-sm" onMouseDown={(event) => { if(event.target === event.currentTarget) setEditingTeacherId(null); }}>
+            return createPortal(<div className="fixed inset-0 z-[100] flex justify-end bg-slate-950/55 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if(event.target === event.currentTarget) setEditingTeacherId(null); }}>
               <aside className={`h-full w-full max-w-2xl overflow-y-auto shadow-2xl border-l ${isDark ? 'bg-slate-950 border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
                 <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-500/15 px-5 py-4 backdrop-blur-xl bg-inherit"><div><h3 className="text-base font-extrabold">{teacher.name || 'New Mentor'}</h3><p className={`text-[10px] ${mutedText}`}>Mentor profile editor</p></div><button type="button" onClick={() => setEditingTeacherId(null)} aria-label="Close mentor editor" className="rounded-xl border border-slate-500/20 p-2"><X className="w-4 h-4"/></button></div>
                 <div className="p-5 space-y-5">
@@ -1915,7 +1916,7 @@ export function AdminWebsiteCmsTab({
                   <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-500/15 bg-inherit py-4"><button type="button" onClick={() => setEditingTeacherId(null)} className="rounded-xl border border-slate-500/20 px-4 py-2.5 font-bold">Close</button><button type="button" onClick={() => { setEditingTeacherId(null); setTeacherEditorNotice('Mentor changes are saved in the Site Settings draft. Use Publish Live to apply them to the website.'); }} className="rounded-xl bg-orange-500 px-4 py-2.5 text-white font-bold">Done Editing</button></div>
                 </div>
               </aside>
-            </div>;
+            </div>, document.body);
           })()}
           {cmsTab === 'testimonials' && (
           <>
