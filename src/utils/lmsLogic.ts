@@ -731,14 +731,11 @@ export function summarizeCourseContentBreakdown(
 
 export function parseInitialAppRoute(
   search: string,
-  pathname = '/'
+  pathname = '/',
+  isPrivateAdminEntry = false
 ): { view: AppView; courseId: string | null; isSecretAdmin: boolean } {
   const params = new URLSearchParams(search);
-  if (
-    params.get('admin') === 'secret' ||
-    pathname.startsWith('/admin-secret') ||
-    pathname.startsWith('/portal-control-x')
-  ) {
+  if (isPrivateAdminEntry) {
     return { view: 'admin', courseId: null, isSecretAdmin: true };
   }
   const courseParam = params.get('course')?.trim();
@@ -790,7 +787,6 @@ export function parseInitialAppRoute(
     'landing-teachers': 'landing-teachers',
     category: 'landing-category',
     'landing-category': 'landing-category',
-    admin: 'admin',
     'live-classes': 'live-classes',
     'my-learning': 'my-learning',
     teacher: 'teacher',
