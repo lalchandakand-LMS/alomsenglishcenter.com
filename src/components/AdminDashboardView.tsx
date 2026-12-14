@@ -15,6 +15,10 @@ import {
   GraduationCap,
   KeyRound,
   Lock,
+  LayoutGrid,
+  List,
+  MoreHorizontal,
+  Search,
   Palette,
   Plus,
   RefreshCw,
@@ -578,6 +582,7 @@ export function AdminDashboardView({
           tab={activeTab}
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           users={users}
           courses={courses}
           liveClasses={liveClasses}
@@ -619,6 +624,7 @@ function AdminOperationsPanels({
   tab,
   onSelectTab,
   searchQuery,
+  onSearchChange,
   users,
   courses,
   liveClasses,
@@ -650,6 +656,7 @@ function AdminOperationsPanels({
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
+  onSearchChange: (value: string) => void;
   users: UserProfile[];
   courses: Course[];
   liveClasses: LiveClass[];
@@ -729,6 +736,10 @@ function AdminOperationsPanels({
   // Course Editor State
   const [courseEditorOpen, setCourseEditorOpen] = useState(false);
   const [courseStatusFilter, setCourseStatusFilter] = useState<'all' | 'published' | 'draft' | 'trash'>('all');
+  const [courseCategoryFilter, setCourseCategoryFilter] = useState('all');
+  const [courseSort, setCourseSort] = useState<'enrolled' | 'price' | 'newest'>('enrolled');
+  const [courseView, setCourseView] = useState<'table' | 'grid'>('table');
+  const [openCourseMenuId, setOpenCourseMenuId] = useState<string | null>(null);
   const [courseForm, setCourseForm] = useState({
     id: '',
     title: '',
@@ -1783,13 +1794,13 @@ function AdminOperationsPanels({
       const belongsToTab = tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
       const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
       const matchesStatus = courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
-      return belongsToTab && matchesSearch && matchesStatus;
-    });
+      const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
+      return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
+    }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
     const activeCourses = courses.filter((c) => !c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)));
     const publishedCount = activeCourses.filter((c) => c.published).length;
     const draftCount = activeCourses.filter((c) => !c.published).length;
-    const trashedCount = courses.filter((c) => c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category))).length;
-    return (
+        return (
       <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
         <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1802,16 +1813,21 @@ function AdminOperationsPanels({
         </section>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { label: 'Total Items', value: activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
+            { label: 'Total Courses', value: activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
             { label: 'Published', value: publishedCount, note: 'Visible to learners', icon: <Globe className="h-4 w-4" />, tone: 'text-emerald-600 bg-emerald-500/10' },
             { label: 'Drafts', value: draftCount, note: 'Not yet published', icon: <ClipboardList className="h-4 w-4" />, tone: 'text-amber-600 bg-amber-500/10' },
-            { label: 'Trash', value: trashedCount, note: 'Archived items', icon: <Trash2 className="h-4 w-4" />, tone: 'text-rose-600 bg-rose-500/10' },
-          ].map((metric) => <article key={metric.label} className={`rounded-2xl border p-4 shadow-sm ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}><div className="flex items-center justify-between gap-2"><span className={`text-[11px] font-semibold ${mutedText}`}>{metric.label}</span><span className={`rounded-xl p-2 ${metric.tone}`}>{metric.icon}</span></div><p className={`mt-2 text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{metric.value}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{metric.note}</p></article>)}
+            { label: 'Total Enrollments', value: enrollments.filter((item) => activeCourses.some((course) => course.id === item.courseId) && ['active','completed'].includes(item.status || 'active')).length, note: 'Active and completed', icon: <Users className="h-4 w-4" />, tone: 'text-violet-600 bg-violet-500/10' },
+          ].map((metric) => <article key={metric.label} className={`rounded-2xl border p-3 shadow-sm sm:p-4 ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}><div className="flex items-center justify-between gap-2"><span className={`text-[11px] font-semibold ${mutedText}`}>{metric.label}</span><span className={`rounded-xl p-2 ${metric.tone}`}>{metric.icon}</span></div><p className={`mt-2 text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{metric.value.toLocaleString('en-US')}</p></article>)}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-500/15 p-3">
-          <div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">({visibleCourses.length})</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search and filter your catalogue by publication status.</p></div>
-          <select aria-label="Filter catalogue by status" value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as typeof courseStatusFilter)} className={`h-9 rounded-xl border px-3 text-xs font-semibold ${inputCls}`}><option value="all">All items</option><option value="published">Published</option><option value="draft">Drafts</option><option value="trash">Trash</option></select>
-        </div>
+        <section className={`space-y-3 rounded-2xl border p-3 ${isDark ? 'border-white/10 bg-slate-900/45' : 'border-slate-200 bg-white'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">({visibleCourses.length})</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search, filter and sort your catalogue.</p></div><div className="flex items-center gap-1 rounded-xl border border-slate-500/20 p-1"><button type="button" onClick={() => setCourseView('table')} aria-pressed={courseView === 'table'} className={`rounded-lg p-2 ${courseView === 'table' ? 'bg-orange-500 text-white' : mutedText}`} title="Table view"><List className="h-4 w-4"/></button><button type="button" onClick={() => setCourseView('grid')} aria-pressed={courseView === 'grid'} className={`rounded-lg p-2 ${courseView === 'grid' ? 'bg-orange-500 text-white' : mutedText}`} title="Grid view"><LayoutGrid className="h-4 w-4"/></button></div></div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))]">
+            <label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input aria-label="Search courses" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search course, category, instructor..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`}/></label>
+            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{[...new Set(activeCourses.map((course) => course.category))].sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
+            <select aria-label="Filter courses by status" value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as typeof courseStatusFilter)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="trash">Trash</option></select>
+            <select aria-label="Sort courses" value={courseSort} onChange={(event) => setCourseSort(event.target.value as typeof courseSort)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="enrolled">Most Enrolled</option><option value="price">Price: Low to High</option><option value="newest">Newest</option></select>
+          </div>
+        </section>
         {courseEditorOpen && <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold inline-flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-400" />
@@ -1977,110 +1993,37 @@ function AdminOperationsPanels({
             </button>
           </div>
         </form>}
-        <div className={`grid grid-cols-1 gap-3 2xl:grid-cols-2`}>
-            {visibleCourses.map((c) => (
-              <article key={c.id} className={`overflow-hidden rounded-2xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}>
-                <div className="flex gap-3">
-                  <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-500/15 bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-slate-400"><BookOpen className="h-7 w-7" /></div>}</div>
-                  <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold truncate">{c.title}</span>
-                    {c.trashed ? (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
-                        Trashed
-                      </span>
-                    ) : c.published ? (
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                        Published
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                        Draft
-                      </span>
-                    )}
-                  </div>
-                  <p className={`text-[11px] font-mono ${mutedText}`}>
-                    {c.category} · {formatLocalizedBdt(c.priceBdt, lang)} · {c.enrolledCount || 0} enrolled
-                  </p>
-                  <p className={`mt-1 line-clamp-2 text-[11px] ${mutedText}`}>{c.subtitle}</p>
-                  <div className={`mt-2 flex flex-wrap items-center gap-2 text-[10px] ${mutedText}`}><span className="rounded-full bg-sky-500/10 px-2 py-1">{c.category}</span><span>{c.level}</span><span>{c.enrolledCount || 0} enrolled</span></div>
-                  <p className="mt-2 text-sm font-black text-orange-500">{formatLocalizedBdt(c.priceBdt, lang)}{c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>{formatLocalizedBdt(c.originalPriceBdt, lang)}</span>}</p>
-                  {tab === 'store' && <p className={`mt-1 text-[10px] font-bold ${c.stockQuantity === null || c.stockQuantity === undefined ? 'text-amber-400' : c.stockQuantity <= 0 ? 'text-rose-400' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? 'text-amber-400' : 'text-emerald-400'}`}>{c.stockQuantity === null || c.stockQuantity === undefined ? 'Opening stock not set' : c.stockQuantity <= 0 ? 'Out of Stock' : c.stockQuantity <= (c.lowStockThreshold ?? 5) ? `Low Stock · ${c.stockQuantity} left` : `Stock In · ${c.stockQuantity} available`}</p>}
+        {courseView === 'table' ? (
+          <div className={`overflow-x-auto rounded-2xl border ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+            <table className="w-full min-w-[850px] text-left">
+              <thead className={isDark ? 'bg-slate-950/70 text-slate-400' : 'bg-slate-50 text-slate-500'}><tr className="text-[10px] uppercase tracking-wider"><th className="px-4 py-3">Course</th><th className="px-3 py-3">Students</th><th className="px-3 py-3">Price</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+              <tbody className="divide-y divide-slate-500/10">
+                {visibleCourses.map((c) => {
+                  const enrolled = enrollments.filter((item) => item.courseId === c.id && ['active','completed'].includes(item.status || 'active')).length || c.enrolledCount || 0;
+                  return <tr key={c.id} className={isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50/80'}>
+                    <td className="px-4 py-3"><div className="flex min-w-0 items-center gap-3"><div className="h-[54px] w-24 shrink-0 overflow-hidden rounded-lg bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy"/> : <div className="flex h-full items-center justify-center"><BookOpen className="h-5 w-5 text-slate-400"/></div>}</div><div className="min-w-0"><p className="max-w-[320px] truncate text-xs font-extrabold">{c.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{c.category} · {c.level}</p></div></div></td>
+                    <td className="px-3 py-3 text-xs font-semibold tabular-nums">{enrolled.toLocaleString('en-US')}</td>
+                    <td className="px-3 py-3"><p className="text-xs font-extrabold tabular-nums">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'}</p>{c.originalPriceBdt > c.priceBdt && <p className={`mt-0.5 text-[10px] line-through tabular-nums ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</p>}</td>
+                    <td className="px-3 py-3"><button type="button" disabled={Boolean(c.trashed)} onClick={async () => { try { await apiClient.saveAdminCourse({ ...c, published: !c.published }); onNotify(`${c.title} ${c.published ? 'moved to drafts' : 'published'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update course status.'); } }} className={`rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-40 ${c.published ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</button></td>
+                    <td className="px-4 py-3"><div className="flex items-center justify-end gap-1.5"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm({ id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',learningOutcomes:c.learningOutcomes||[],requirements:c.requirements||[],targetAudience:c.targetAudience||[],seoTitle:c.seoTitle||'',seoDescription:c.seoDescription||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,stockQuantity:c.stockQuantity??0,lowStockThreshold:c.lowStockThreshold??5,durationLabel:c.durationLabel||'12 Weeks',thumbnailUrl:c.thumbnailUrl||'',published:c.published }); }} className="rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-[10px] font-bold text-sky-500">Edit</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-2.5 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><div className="relative"><button type="button" aria-label={`More actions for ${c.title}`} aria-expanded={openCourseMenuId===c.id} onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id ? null : c.id)} className="rounded-lg border border-slate-500/20 p-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className={`absolute right-0 top-9 z-30 w-48 rounded-xl border p-1.5 shadow-xl ${isDark ? 'border-white/15 bg-slate-950' : 'border-slate-200 bg-white'}`}><button type="button" onClick={() => { setOpenCourseMenuId(null); if(c.published) window.open(`/course/${encodeURIComponent(c.id)}`,'_blank','noopener,noreferrer'); else onNotify('Publish this course before opening its student preview.'); }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Student Preview</button><button type="button" onClick={async () => { setOpenCourseMenuId(null); try { const copyId=`${sanitizeSlug(c.title)}-copy-${Date.now()}`; await apiClient.saveAdminCourse({ ...c, id:copyId, title:`${c.title} (Copy)`, published:false, trashed:false, enrolledCount:0 }); onNotify('Draft copy created.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to duplicate course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Duplicate as Draft</button>{!c.trashed && <button type="button" onClick={async () => { setOpenCourseMenuId(null); try { await apiClient.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] hover:bg-slate-500/10">Unpublish</button>}<button type="button" onClick={async () => { setOpenCourseMenuId(null); if(enrolled>0 && !c.trashed) { onNotify(`This course has ${enrolled.toLocaleString('en-US')} enrolled students. Unpublish it first; direct trash is blocked for student safety.`); return; } if(!window.confirm(c.trashed ? `Permanently delete “${c.title}”? This cannot be undone.` : `Move “${c.title}” to Trash?`)) return; try { await apiClient.deleteAdminCourse(c.id,Boolean(c.trashed)); onNotify(c.trashed ? 'Course permanently deleted.' : 'Course moved to Trash.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to move course to Trash.'); } }} className="block w-full rounded-lg px-3 py-2 text-left text-[11px] text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">Move to Trash</button></div>}</div></div></td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {visibleCourses.map((c) => {
+              const enrolled = enrollments.filter((item) => item.courseId === c.id && ['active','completed'].includes(item.status || 'active')).length || c.enrolledCount || 0;
+              return <article key={c.id} className={`overflow-hidden rounded-2xl border shadow-sm ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}>
+                <div className="relative aspect-video bg-slate-800/10">{c.thumbnailUrl ? <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy"/> : <div className="flex h-full items-center justify-center"><BookOpen className="h-8 w-8 text-slate-400"/></div>}<span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${c.published ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'}`}>{c.trashed ? 'Trashed' : c.published ? 'Published' : 'Draft'}</span></div>
+                <div className="space-y-2 p-4"><h3 className="line-clamp-2 min-h-10 text-sm font-extrabold">{c.title}</h3><p className={`text-[11px] ${mutedText}`}>{c.category} · {c.level} · {enrolled.toLocaleString('en-US')} students</p><p className="text-sm font-black tabular-nums text-orange-500">{c.priceBdt > 0 ? `৳${c.priceBdt.toLocaleString('en-US')}` : 'Free'} {c.originalPriceBdt > c.priceBdt && <span className={`ml-2 text-[10px] font-medium line-through ${mutedText}`}>৳{c.originalPriceBdt.toLocaleString('en-US')}</span>}</p><div className="flex flex-wrap gap-2 border-t border-slate-500/10 pt-3"><button type="button" onClick={() => { setCourseEditorOpen(true); setCourseForm((current) => ({ ...current, id:c.id,title:c.title,titleBn:c.titleBn||'',subtitle:c.subtitle,description:c.description||'',category:c.category,level:c.level,instructorName:c.instructorName,priceBdt:c.priceBdt,originalPriceBdt:c.originalPriceBdt||c.priceBdt,thumbnailUrl:c.thumbnailUrl||'',published:c.published })); }} className="rounded-lg bg-sky-500/15 px-3 py-1.5 text-[10px] font-bold text-sky-500">Edit Course</button><button type="button" onClick={() => { setLessonCourseId(c.id); onSelectTab('lessons'); }} className="rounded-lg bg-violet-500/15 px-3 py-1.5 text-[10px] font-bold text-violet-500">Lessons</button><button type="button" onClick={() => setOpenCourseMenuId(openCourseMenuId===c.id?null:c.id)} className="rounded-lg border border-slate-500/20 px-2 py-1.5"><MoreHorizontal className="h-4 w-4"/></button>{openCourseMenuId===c.id && <div className="flex flex-wrap gap-2"><button type="button" onClick={async () => { try { await apiClient.saveAdminCourse({ ...c, published:false }); onNotify('Course unpublished.'); await onReload(); } catch(error) { onNotify(error instanceof Error ? error.message : 'Unable to unpublish course.'); } setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-amber-500">Unpublish</button><button type="button" onClick={async () => { if(enrolled>0){onNotify('Unpublish this course before moving it to Trash.');return;} if(!window.confirm(`Move “${c.title}” to Trash?`))return; try { await apiClient.deleteAdminCourse(c.id,false); await onReload(); } catch(error){onNotify(error instanceof Error?error.message:'Unable to move course.');} setOpenCourseMenuId(null); }} className="text-[10px] font-bold text-rose-500 disabled:opacity-40">Move to Trash</button></div>}</div>
                 </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/10 pt-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {tab === 'store' && (
-                    <>
-                      <button type="button" onClick={async () => { try { const result = await apiClient.getStoreInventoryHistory(c.id); const summary = result.movements.length ? result.movements.map((m) => `${new Date(m.createdAt).toLocaleString()} · ${m.action} ${m.quantity} · ${m.before} → ${m.after} · ${m.actorEmail}${m.note ? ` · ${m.note}` : ''}`).join('\\n') : 'No stock movements recorded yet.'; window.alert(`Inventory history — ${c.title}\\nCurrent stock: ${result.stockQuantity ?? 'Not initialized'}\\n\\n${summary}`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to load inventory history.'); } }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer">History</button>
-                      {c.stockQuantity === null || c.stockQuantity === undefined ? <button type="button" onClick={async () => { const raw = window.prompt('Enter verified opening stock quantity (0 or more).'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 0) { onNotify('Enter a whole number zero or greater.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'set', quantity, note: 'Verified opening stock count' }); onNotify('Opening stock set.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to set opening stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer">Set Opening Stock</button> : null}
-                      <button type="button" disabled={c.stockQuantity === null || c.stockQuantity === undefined} onClick={async () => { const raw = window.prompt('How many units are arriving?'); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1) { onNotify('Enter a whole number greater than zero.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_in', quantity, note: 'Admin stock received' }); onNotify('Stock In recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to add stock.'); } }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer">Stock In</button>
-                      <button type="button" disabled={!Number.isFinite(c.stockQuantity) || c.stockQuantity === null || c.stockQuantity === undefined || c.stockQuantity < 1} onClick={async () => { const raw = window.prompt(`How many units should be removed? Available: ${c.stockQuantity ?? 0}`); if (raw === null) return; const quantity = Number(raw); if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > (c.stockQuantity ?? 0)) { onNotify('Enter a valid quantity within available stock.'); return; } try { await apiClient.updateStoreInventory(c.id, { action: 'stock_out', quantity, note: 'Admin stock adjustment' }); onNotify('Stock Out recorded.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to remove stock.'); } }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold cursor-pointer disabled:opacity-40">Stock Out</button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCourseEditorOpen(true);
-                      setCourseForm({
-                        id: c.id,
-                        title: c.title,
-                        titleBn: c.titleBn || '',
-                        subtitle: c.subtitle,
-                        description: c.description || '',
-                        learningOutcomes: c.learningOutcomes || [],
-                        requirements: c.requirements || [],
-                        targetAudience: c.targetAudience || [],
-                        seoTitle: c.seoTitle || '',
-                        seoDescription: c.seoDescription || '',
-                        category: c.category,
-                        level: c.level,
-                        instructorName: c.instructorName,
-                        priceBdt: c.priceBdt,
-                        originalPriceBdt: c.originalPriceBdt || c.priceBdt,
-                        stockQuantity: c.stockQuantity ?? 0,
-                        lowStockThreshold: c.lowStockThreshold ?? 5,
-                        durationLabel: c.durationLabel || '12 Weeks',
-                        thumbnailUrl: c.thumbnailUrl || '',
-                        published: c.published,
-                      });
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold cursor-pointer"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!c.published || Boolean(c.trashed)}
-                    onClick={() => window.open(`/course/${encodeURIComponent(c.id)}`, '_blank', 'noopener,noreferrer')}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    title={c.published ? 'Open the student-facing course page' : 'Publish this course to preview its public page'}
-                  >
-                    Student Preview
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const action = c.trashed ? 'permanently delete' : 'move to trash';
-                      if (!window.confirm(`Are you sure you want to ${action} the course "${c.title}"?${c.trashed ? ' This cannot be undone.' : ''}`)) return;
-                      try {
-                        await apiClient.deleteAdminCourse(c.id, Boolean(c.trashed));
-                        onNotify(c.trashed ? `Deleted ${c.title} permanently.` : `Moved ${c.title} to trash.`);
-                        await onReload();
-                      } catch (err) {
-                        onNotify(err instanceof Error ? err.message : 'Unable to update course.');
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white font-bold cursor-pointer"
-                  >
-                    {c.trashed ? 'Delete Permanently' : 'Trash'}
-                  </button>
-                </div>
-              </div>
-              </article>
-            ))}
-          {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
-        </div>
+              </article>;
+            })}
+          </div>
+        )}
+        {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
       </div>
     );
   }
