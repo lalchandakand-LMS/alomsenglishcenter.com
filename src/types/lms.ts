@@ -361,6 +361,8 @@ export interface CarouselSettings {
   imageFit?: 'contain' | 'cover';
   /** Show clickable previous/next slide previews on wide desktop layouts. */
   sidePreviewsEnabled?: boolean;
+  /** Add a restrained Ken Burns-style zoom to the active public banner image. */
+  subtleZoomEnabled?: boolean;
   showArrows: boolean;
   showDots: boolean;
 }
