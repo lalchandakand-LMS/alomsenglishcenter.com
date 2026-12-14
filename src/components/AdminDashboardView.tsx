@@ -718,6 +718,7 @@ function AdminOperationsPanels({
   searchQuery,
   onSearchChange,
   users,
+  onUsersChange,
   courses,
   liveClasses,
   exams,
