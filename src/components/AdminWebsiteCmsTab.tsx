@@ -1518,6 +1518,7 @@ export function AdminWebsiteCmsTab({
                     phone: '+8801711000000',
                     active: true,
                     suspended: false,
+                    footerVisible: true,
                   };
                   setDraft({ ...draft, campuses: [...(draft.campuses || []), next] });
                 }}
@@ -1566,6 +1567,19 @@ export function AdminWebsiteCmsTab({
                       </button>
                     </div>
                   </div>
+                  <label className="flex items-center justify-between gap-3 rounded-lg border border-orange-500/20 bg-orange-500/5 px-3 py-2">
+                    <span className="font-semibold">Show this active branch in website footer</span>
+                    <input
+                      type="checkbox"
+                      checked={c.footerVisible !== false}
+                      disabled={c.active === false || c.suspended === true}
+                      onChange={(e) => setDraft((prev) => ({
+                        ...prev,
+                        campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, footerVisible: e.target.checked } : item),
+                      }))}
+                      className="h-4 w-4 accent-orange-500"
+                    />
+                  </label>
                   <ImagePickerField
                     label="Branch card image"
                     value={c.imageUrl || ''}
