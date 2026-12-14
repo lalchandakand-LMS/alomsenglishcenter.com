@@ -1529,6 +1529,7 @@ function AdminOperationsPanels({
     };
     const statCards = [
       { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
+      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
       { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
       { id: 'batches' as AdminTab, label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batchCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় কোর্স ব্যাচ' : 'Active course batches', trend: trendLabel(countByMonth(batches)), points: sparklinePoints(countByMonth(batches)), icon: <Users className="w-6 h-6" /> },
     ];
