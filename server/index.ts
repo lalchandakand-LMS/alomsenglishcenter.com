@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
-import { ENV, PLATFORM_VERSION } from './config/env.js';
+import { ENV, PLATFORM_VERSION, resolveCustomAdminEntryPath } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
 import { createAppControlMiddleware } from './middleware/appControls.js';
@@ -334,9 +334,17 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
         try {
+          const isAuthenticatedAdmin = (req as AuthenticatedRequest).user?.role === 'admin';
           const runtimeSettings = await getSiteSettings(db);
+          const customAdminEntryPath = resolveCustomAdminEntryPath(runtimeSettings.securitySettings?.customAdminPath);
+          const activeAdminEntryPath = customAdminEntryPath || ENV.privateAdminEntryPath || '/admin-secret';
+          const isPrivateAdminEntry = req.path === activeAdminEntryPath;
+          if (isPrivateAdminEntry) {
+            res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
           const maintenance = runtimeSettings.appSettings?.maintenanceMode === true;
-          const adminEntry = (req as AuthenticatedRequest).user?.role === 'admin' || req.path === '/admin-secret';
+          const adminEntry = isAuthenticatedAdmin || isPrivateAdminEntry;
           if (maintenance && !adminEntry) {
             const bangla = (req.get('accept-language') || '').toLowerCase().includes('bn');
             const message = bangla
@@ -344,10 +352,17 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               : (runtimeSettings.appSettings?.maintenanceMessageEn || 'The website is temporarily under maintenance. Please try again shortly.');
             const safeMessage = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             res.status(503).setHeader('Retry-After', '300');
-            res.type('html').send('<!doctype html><html lang="' + (bangla ? 'bn' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Maintenance | Alom\'s English Center</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#3b2113,#080d19 65%);color:#fff;font:16px system-ui,sans-serif}.card{max-width:560px;margin:24px;padding:40px;border:1px solid #f9731644;border-radius:24px;background:#ffffff0d;text-align:center;box-shadow:0 20px 80px #0008}h1{color:#fb923c}p{line-height:1.8;color:#e2e8f0}.btn{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ea580c;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><h1>' + (bangla ? 'সাময়িক রক্ষণাবেক্ষণ' : 'We will be back soon') + '</h1><p>' + safeMessage + '</p><a class="btn" href="/admin-secret">' + (bangla ? 'অ্যাডমিন লগইন' : 'Admin Sign In') + '</a></main></body></html>');
+            res.type('html').send('<!doctype html><html lang="' + (bangla ? 'bn' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Maintenance | Alom\'s English Center</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#3b2113,#080d19 65%);color:#fff;font:16px system-ui,sans-serif}.card{max-width:560px;margin:24px;padding:40px;border:1px solid #f9731644;border-radius:24px;background:#ffffff0d;text-align:center;box-shadow:0 20px 80px #0008}h1{color:#fb923c}p{line-height:1.8;color:#e2e8f0}.btn{display:inline-block;margin-top:18px;padding:12px 22px;border-radius:12px;background:#ea580c;color:white;text-decoration:none;font-weight:700}</style></head><body><main class="card"><h1>' + (bangla ? 'সাময়িক রক্ষণাবেক্ষণ' : 'We will be back soon') + '</h1><p>' + safeMessage + '</p></main></body></html>');
             return;
           }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          if (isPrivateAdminEntry || isAuthenticatedAdmin) {
+            const runtimeFlags = [
+              isPrivateAdminEntry ? 'window.__AEC_SECRET_ADMIN_ENTRY__=true;' : '',
+              isAuthenticatedAdmin ? 'window.__AEC_ADMIN_ENTRY_PATH__=' + JSON.stringify(activeAdminEntryPath) + ';' : '',
+            ].filter(Boolean).join('');
+            html = html.replace('</head>', '<script>' + runtimeFlags + '</script></head>');
+          }
           if (req.path === '/') {
             const settings = await getSiteSettings(db);
             const title = settings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
