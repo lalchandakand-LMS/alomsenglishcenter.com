@@ -385,7 +385,7 @@ export function HeroSection({
                           currentSlide.mobileImageUrl && isSafeImageSrc(currentSlide.mobileImageUrl)
                             ? 'hidden md:block'
                             : 'block'
-                        } w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        } w-full h-full ${carouselCfg.subtleZoomEnabled && animationsEnabled && !prefersReducedMotion ? 'aec-hero-slide-image-zoom' : ''} ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                         style={{ objectPosition: slideImagePosition }}
                       />
                     )}
@@ -395,7 +395,7 @@ export function HeroSection({
                         src={resolveCdnImageUrl(currentSlide.mobileImageUrl, cdnBaseUrl)}
                         alt={lang === 'bn' ? currentSlide.titleBn : currentSlide.titleEn}
                         referrerPolicy="no-referrer"
-                        className={`md:hidden w-full h-full ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                        className={`md:hidden w-full h-full ${carouselCfg.subtleZoomEnabled && animationsEnabled && !prefersReducedMotion ? 'aec-hero-slide-image-zoom' : ''} ${sliderImageFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                         style={{ objectPosition: slideImagePosition }}
                       />
                     )}
