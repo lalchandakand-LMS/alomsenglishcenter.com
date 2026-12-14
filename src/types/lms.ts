@@ -666,6 +666,8 @@ export interface ThemeColorsSettings {
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   primaryAccent: string;
   /** Admin dashboard reference artwork and palette, shared by web and native admin surfaces. */
+  adminDashboardCampusImage?: string;
+  adminDashboardHeroImage?: string;
   adminDashboardBackgroundImage?: string;
   adminDashboardOverlayOpacity?: number;
   adminDashboardPrimaryColor?: string;
