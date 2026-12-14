@@ -8,6 +8,7 @@ export const SESSION_COOKIE_NAME = 'aec_lms_session';
 
 export interface AuthenticatedRequest extends Request {
   user?: UserProfile;
+  sessionId?: string;
 }
 
 export async function hashSecret(plain: string): Promise<string> {
@@ -223,6 +224,7 @@ export async function attachUser(
       if (trackedSessionValid) {
         await getDb().run('UPDATE user_sessions SET last_seen_at = ? WHERE id = ?', [new Date().toISOString(), payload.sid]);
       }
+      if (trackedSessionValid) req.sessionId = payload.sid;
     }
     if (row && trackedSessionValid && Number(payload.sessionVersion ?? 0) === Number(row.session_version ?? 0)) {
       if (String(row.role) === 'super_admin') {
