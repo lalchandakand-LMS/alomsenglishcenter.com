@@ -184,7 +184,6 @@ export function AdminWebsiteCmsTab({
     for (const duplicate of duplicates) {
       for (const field of textFields) {
         const incoming = duplicate[field];
-        if (field === 'specialty' || field === 'subjects') continue;
         if ((!merged[field] || String(merged[field]).trim() === '') && incoming) (merged as any)[field] = incoming;
       }
       merged.specialty = [...new Set([...splitTeacherTags(merged.specialty), ...splitTeacherTags(duplicate.specialty)])].join(', ');
