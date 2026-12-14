@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   GraduationCap,
+  Globe,
   Maximize2,
   Menu,
   Minimize2,
@@ -70,6 +71,7 @@ interface PortalWorkspaceShellProps {
   logoUrl?: string;
   glassSettings?: ThemeColorsSettings;
   lang: AppLanguage;
+  onChangeLang?: (next: AppLanguage) => void;
   navGroups: PortalNavGroup[];
   activeTab: string;
   onSelectTab: (tabId: string) => void;
@@ -97,6 +99,7 @@ export function PortalWorkspaceShell({
   logoUrl = '/aec-logo.png',
   glassSettings,
   lang,
+  onChangeLang,
   navGroups,
   activeTab,
   onSelectTab,
@@ -465,6 +468,23 @@ export function PortalWorkspaceShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {role === 'admin' && onChangeLang && (
+              <button
+                type="button"
+                data-testid="admin-language-switch"
+                onClick={() => onChangeLang(lang === 'bn' ? 'en' : 'bn')}
+                aria-label={lang === 'bn' ? 'Switch Admin Panel to English' : 'অ্যাডমিন প্যানেল বাংলায় পরিবর্তন করুন'}
+                title={lang === 'bn' ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                  isDark
+                    ? 'border-cyan-300/30 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/20'
+                    : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" />
+                {lang === 'bn' ? 'English' : 'বাংলা'}
+              </button>
+            )}
             {headerActions}
 
             <button
@@ -846,8 +866,12 @@ export function PortalWorkspaceShell({
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               System Online
             </span>
-            <span>|</span>
-            <span>Version: v{CURRENT_APP_VERSION}</span>
+            {role !== 'admin' && (
+              <>
+                <span>|</span>
+                <span>Version: v{CURRENT_APP_VERSION}</span>
+              </>
+            )}
           </div>
           <span>Powered by {brandName}</span>
         </footer>

@@ -66,8 +66,22 @@ export function HeroSection({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
-  // Public homepage must stay dark even when an old saved theme contains a light page color.
-  const pageBg = '#000000';
+  // Admin-controlled live homepage background palette.
+  const backgroundPresets = {
+    midnight: { start: '#020617', end: '#000000', glow: '#1D4ED8' },
+    aurora: { start: '#031B2B', end: '#020617', glow: '#0D9488' },
+    ocean: { start: '#082F49', end: '#020617', glow: '#0284C7' },
+    violet: { start: '#1E1045', end: '#050510', glow: '#8B5CF6' },
+    custom: { start: '#020617', end: '#000000', glow: '#1D4ED8' },
+  } as const;
+  const selectedBackground = backgroundPresets[theme.homepageBackgroundPreset || 'midnight'] || backgroundPresets.midnight;
+  const backgroundStart = theme.homepageBackgroundStart || selectedBackground.start;
+  const backgroundEnd = theme.homepageBackgroundEnd || selectedBackground.end;
+  const backgroundGlow = theme.homepageBackgroundGlow || selectedBackground.glow;
+  const pageBackgroundStyle = {
+    backgroundColor: backgroundEnd,
+    backgroundImage: `radial-gradient(ellipse at 50% 8%, ${backgroundGlow}66 0%, transparent 52%), linear-gradient(180deg, ${backgroundStart} 0%, ${backgroundEnd} 100%)`,
+  };
   const animationsEnabled = theme.animationsEnabled !== false;
 
   const todayLocal = (() => {
@@ -168,13 +182,13 @@ export function HeroSection({
   };
 
   return (
-    <section style={{ backgroundColor: pageBg }} className="relative overflow-hidden text-white">
+    <section style={pageBackgroundStyle} className="relative overflow-hidden text-white">
       <SpotlightSurface
         spotlightColor={spotlightColor}
         intensityAlpha={0.2}
         enabled={spotlightEnabled}
         colorfulBorder={colorfulBorderEnabled}
-        style={{ backgroundColor: pageBg }}
+        style={pageBackgroundStyle}
         className="relative pt-7 pb-14 sm:pt-10 sm:pb-16 overflow-hidden"
         data-testid="hero-spotlight-section"
       >

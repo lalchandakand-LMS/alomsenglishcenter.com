@@ -632,6 +632,50 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-live-background-controls">
+            <div>
+              <p className="text-xs font-extrabold">Homepage Live Background Studio</p>
+              <p className={`text-[11px] mt-1 ${mutedText}`}>Choose a live dark background style and fine-tune its colors. The starfield and sunrise remain layered above it.</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {([
+                { id: 'midnight', label: 'Midnight', start: '#020617', end: '#000000', glow: '#1D4ED8' },
+                { id: 'aurora', label: 'Aurora', start: '#031B2B', end: '#020617', glow: '#0D9488' },
+                { id: 'ocean', label: 'Deep Ocean', start: '#082F49', end: '#020617', glow: '#0284C7' },
+                { id: 'violet', label: 'Violet Night', start: '#1E1045', end: '#050510', glow: '#8B5CF6' },
+                { id: 'custom', label: 'Custom', start: theme.homepageBackgroundStart || '#020617', end: theme.homepageBackgroundEnd || '#000000', glow: theme.homepageBackgroundGlow || '#1D4ED8' },
+              ] as const).map((preset) => {
+                const active = (theme.homepageBackgroundPreset || 'midnight') === preset.id;
+                return <button key={preset.id} type="button" aria-pressed={active}
+                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), homepageBackgroundPreset: preset.id, homepageBackgroundStart: preset.start, homepageBackgroundEnd: preset.end, homepageBackgroundGlow: preset.glow } }))}
+                  className={`rounded-xl border p-3 text-left transition ${active ? 'border-orange-400 ring-1 ring-orange-400/40 bg-orange-500/10' : subPanelCls}`}>
+                  <span className="block h-8 rounded-lg mb-2" style={{ background: `radial-gradient(circle at 50% 20%, ${preset.glow}, transparent 65%), linear-gradient(180deg, ${preset.start}, ${preset.end})` }} />
+                  <span className="text-xs font-bold">{preset.label}</span>
+                  {active && <span className="block mt-1 text-[10px] text-orange-300">ACTIVE</span>}
+                </button>;
+              })}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {([
+                { key: 'homepageBackgroundStart', label: 'Top background color', fallback: '#020617' },
+                { key: 'homepageBackgroundEnd', label: 'Bottom background color', fallback: '#000000' },
+                { key: 'homepageBackgroundGlow', label: 'Ambient glow color', fallback: '#1D4ED8' },
+              ] as const).map((item) => {
+                const value = normalizeHexColor(String(theme[item.key] || item.fallback), item.fallback);
+                return <label key={item.key} className={`rounded-xl border p-3 text-xs font-semibold space-y-2 ${subPanelCls}`}>
+                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2">
+                    <input type="color" value={value} onChange={(event) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), homepageBackgroundPreset: 'custom', [item.key]: event.target.value.toUpperCase() } }))} className="h-9 w-10 bg-transparent" />
+                    <span className="font-mono">{value}</span>
+                  </span>
+                </label>;
+              })}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-4 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />Save Live Background</button>
+            </div>
+          </div>
+
           <div className={`rounded-xl border p-4 space-y-4 ${subPanelCls}`} data-testid="admin-portal-glass-controls">
             <div>
               <p className="text-xs font-extrabold">All Portal Glass Controls</p>
@@ -738,7 +782,7 @@ export function AdminWebsiteCmsTab({
               ))}
             </nav>
           )}
-          {hasUnsavedChanges&&<div className={`sticky top-2 z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/95 px-4 py-3 text-white shadow-xl backdrop-blur`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
+          {hasUnsavedChanges&&<div className={`sticky top-0 z-50 -mx-4 -mt-4 mb-5 flex flex-wrap items-center justify-between gap-3 border-x-0 border-t-0 border-b border-amber-400/30 bg-[#241507] px-4 py-3 text-white shadow-xl sm:-mx-6 sm:-mt-6 sm:px-6`}><div><p className="text-xs font-extrabold text-amber-300">Unsaved changes</p><p className="text-[11px] opacity-75">{dirtySections.length} section(s) have unsaved changes.</p></div><div className="flex items-center gap-2"><button type="button" onClick={()=>setDraft(publishedState)} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Discard</button><button type="button" disabled={saving} onClick={async()=>{const patch = Object.fromEntries(dirtyKeys.map((key) => [key, draft[key]])) as Partial<SiteSettings>;const saved=await onSaveSettings(patch);if(saved){setPublishedSnapshot(JSON.stringify(draft));setLastPublishedAt(new Date().toISOString());}}} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50">{saving?'Publishing…':'Publish Live'}</button></div></div>}
           {lastPublishedAt&&<p className={`text-[10px] ${mutedText}`}>Last published {new Date(lastPublishedAt).toLocaleString()}</p>}
 
       {cmsTab === 'loading_screen' && (
@@ -1192,6 +1236,21 @@ export function AdminWebsiteCmsTab({
                 {scenes.length === 0 && <p className={`text-xs ${mutedText}`}>No sunrise designs yet. Select Add New Sunrise to create your first design.</p>}
               </div>
             </div>
+            {selected && (
+                <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
+                  <h4 className="text-sm font-extrabold">Live design preview</h4>
+                  <style>{`@keyframes aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} {
+                    0% { transform: translate(-50%, ${Math.round(getSunriseMotionConfig(selected).riseDistancePx * 0.48)}px); opacity: .02; }
+                    100% { transform: translate(-50%, -18px); opacity: 1; }
+                  }`}</style>
+                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: 'linear-gradient(180deg, #020617, #071426)' }}>
+                    <div className="absolute rounded-full" style={{ width: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), height: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), left: `${getSunriseMotionConfig(selected).sunPositionX}%`, bottom: '15%', transform: `translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px)`, animation: `aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} ${getSunriseMotionConfig(selected).durationSeconds}s ${getSunriseMotionConfig(selected).easing} ${getSunriseMotionConfig(selected).delaySeconds}s 1 forwards`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48 * getSunriseMotionConfig(selected).glowIntensity / 28)}px ${selected.glowColor}99` }} />
+                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${getSunriseMotionConfig(selected).horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
+                  </div>
+                  <p className={`text-[11px] ${mutedText}`}>Preview matches the live dark hero: the sun rises once, settles above the horizon and stays visible. Changes are not public until you publish.</p>
+                  <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
+                </div>
+            )}
             <div className={`rounded-2xl p-5 space-y-4 ${panelCls}`} data-testid="admin-starfield-controls">
               <div>
                 <h3 className="text-sm font-extrabold">Live Background Star Controls</h3>
@@ -1232,19 +1291,7 @@ export function AdminWebsiteCmsTab({
                     <div className={`rounded-lg border p-3 ${subPanelCls}`}><span className="block text-xs font-semibold">Motion behavior</span><p className={`mt-1 text-[11px] ${mutedText}`}>Rise once, then remain visible. Continuous looping is disabled to match the approved homepage motion.</p></div>
                   </div>
                 </div>
-                <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
-                  <h4 className="text-sm font-extrabold">Live design preview</h4>
-                  <style>{`@keyframes aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} {
-                    0% { transform: translate(-50%, ${Math.round(getSunriseMotionConfig(selected).riseDistancePx * 0.48)}px); opacity: .02; }
-                    100% { transform: translate(-50%, -18px); opacity: 1; }
-                  }`}</style>
-                  <div className="relative overflow-hidden rounded-xl border border-white/10" style={{ height: 190, background: 'linear-gradient(180deg, #020617, #071426)' }}>
-                    <div className="absolute rounded-full" style={{ width: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), height: Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48), left: `${getSunriseMotionConfig(selected).sunPositionX}%`, bottom: '15%', transform: `translate(-50%, ${getSunriseMotionConfig(selected).riseDistancePx}px)`, animation: `aec-sunrise-admin-preview-${selected.id.replace(/[^a-zA-Z0-9_-]/g, '')} ${getSunriseMotionConfig(selected).durationSeconds}s ${getSunriseMotionConfig(selected).easing} ${getSunriseMotionConfig(selected).delaySeconds}s 1 forwards`, background: `radial-gradient(circle at 35% 30%, #FFF7D6, ${selected.glowColor} 55%, #F97316)`, boxShadow: `0 0 ${Math.round(getSunriseMotionConfig(selected).sunSizePx * 0.48 * getSunriseMotionConfig(selected).glowIntensity / 28)}px ${selected.glowColor}99` }} />
-                    <div className="absolute inset-x-0 bottom-0" style={{ height: `${getSunriseMotionConfig(selected).horizonHeight}%`, background: `linear-gradient(180deg, ${selected.horizonColor}00, ${selected.horizonColor})` }} />
-                  </div>
-                  <p className={`text-[11px] ${mutedText}`}>Preview matches the live dark hero: the sun rises once, settles above the horizon and stays visible. Changes are not public until you publish.</p>
-                  <button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold disabled:opacity-50"><Save className="inline w-4 h-4 mr-1" />{saving ? 'Saving...' : 'Save Sunrise Designs'}</button>
-                </div>
+
               </>
             )}
           </div>
