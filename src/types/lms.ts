@@ -417,6 +417,8 @@ export interface CampusItem {
   phone?: string;
   active?: boolean;
   suspended?: boolean;
+  /** Whether this active branch should be listed in the public website footer. */
+  footerVisible?: boolean;
 }
 
 export interface OfflineProgramCard {
