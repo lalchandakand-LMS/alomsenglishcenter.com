@@ -2047,6 +2047,33 @@ export function AdminWebsiteCmsTab({
                       placeholder="Address EN"
                       className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
                     />
+                    <input
+                      value={c.addressBn || ''}
+                      onChange={(e) => setDraft((prev) => ({
+                        ...prev,
+                        campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, addressBn: e.target.value } : item),
+                      }))}
+                      placeholder="Address BN"
+                      className={`h-8 px-2.5 rounded border col-span-2 ${inputCls}`}
+                    />
+                    <input
+                      value={c.city || ''}
+                      onChange={(e) => setDraft((prev) => ({
+                        ...prev,
+                        campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, city: e.target.value } : item),
+                      }))}
+                      placeholder="City"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
+                    <input
+                      value={c.phone || ''}
+                      onChange={(e) => setDraft((prev) => ({
+                        ...prev,
+                        campuses: (prev.campuses || []).map((item) => item.id === c.id ? { ...item, phone: e.target.value } : item),
+                      }))}
+                      placeholder="Phone"
+                      className={`h-8 px-2.5 rounded border ${inputCls}`}
+                    />
                   </div>
                 </div>
               ))}
