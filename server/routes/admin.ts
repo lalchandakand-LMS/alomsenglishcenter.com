@@ -10,6 +10,7 @@ import {
   checkPersistentRateLimit,
   resetPersistentRateLimit,
   verifySecret,
+  hashSecret,
   type AuthenticatedRequest,
 } from '../middleware/auth.js';
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
@@ -702,6 +703,58 @@ adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: Aut
     res.json({ revoked: true, uid });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to revoke user sessions.' });
+  }
+});
+
+adminRouter.post('/users', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = (req.body || {}) as { displayName?: unknown; email?: unknown; phone?: unknown; password?: unknown; branchId?: unknown };
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const branchId = typeof body.branchId === 'string' && body.branchId.trim() ? body.branchId.trim() : 'online';
+    if (displayName.length < 2 || displayName.length > 100) {
+      res.status(400).json({ error: 'Student name must be between 2 and 100 characters.' }); return;
+    }
+    if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' }); return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Password must be between 8 and 128 characters.' }); return;
+    }
+    const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+    if (phone && !/^\d{8,15}$/.test(normalizedPhone)) {
+      res.status(400).json({ error: 'Please enter a valid mobile number.' }); return;
+    }
+    const db = getDb();
+    const existing = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', [email]);
+    if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
+    if (normalizedPhone) {
+      const duplicatePhone = await db.get<{ uid: string }>(
+        `SELECT uid FROM users WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ? LIMIT 1`,
+        [normalizedPhone]
+      );
+      if (duplicatePhone) { res.status(409).json({ error: 'This mobile number is already linked to another account.' }); return; }
+    }
+    const uid = `usr-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    const now = new Date().toISOString();
+    const passwordHash = await hashSecret(password);
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, email, passwordHash, displayName, phone, 'student', branchId, now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, req.user!.email, 'admin', 'admin_student_created', `Admin created student account for ${displayName} (${email}).`, now]
+      );
+    });
+    const created = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+    if (!created) { res.status(500).json({ error: 'Student account was created but could not be loaded. Refresh the user list.' }); return; }
+    res.status(201).json({ user: mapDbUserToProfile(created) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create student account.' });
   }
 });
 

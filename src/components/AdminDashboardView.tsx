@@ -253,7 +253,7 @@ export function AdminDashboardView({
       'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'verifyPayment',
       'createAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
-      'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
+      'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
       'addGuardianReport', 'toggleCertificateRevoke',
     ]);
     return new Proxy(apiClient, {
@@ -674,6 +674,7 @@ export function AdminDashboardView({
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           users={users}
+          onUsersChange={setUsers}
           courses={courses}
           liveClasses={liveClasses}
           exams={exams}
@@ -717,6 +718,7 @@ function AdminOperationsPanels({
   searchQuery,
   onSearchChange,
   users,
+  onUsersChange,
   courses,
   liveClasses,
   exams,
@@ -750,6 +752,7 @@ function AdminOperationsPanels({
   searchQuery: string;
   onSearchChange: (value: string) => void;
   users: UserProfile[];
+  onUsersChange: (users: UserProfile[]) => void;
   courses: Course[];
   liveClasses: LiveClass[];
   exams: Exam[];
@@ -824,6 +827,9 @@ function AdminOperationsPanels({
       .catch(() => setAssignmentLessons([]));
   }, [assignmentCourseId]);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
+  const [newStudent, setNewStudent] = useState({ displayName: '', email: '', phone: '', password: '', branchId: 'online' });
+  const [creatingStudent, setCreatingStudent] = useState(false);
 
   // Course Editor State
   const [courseEditorOpen, setCourseEditorOpen] = useState(false);
@@ -1630,8 +1636,8 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'analytics') {
-    const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
-    const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
+    const studentCount = users.filter((item) => item.role === 'student').length;
+    const teacherCount = users.filter((item) => item.role === 'teacher').length;
     const batchCount = batches.filter((item) => item.active !== false).length;
     const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
@@ -1824,7 +1830,7 @@ function AdminOperationsPanels({
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
             { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট দেখুন' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
-            <button key={action.id} type="button" onClick={() => onSelectTab(action.id)} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+            <button key={action.id} type="button" onClick={() => { if (action.id === 'users') { setAddStudentOpen(true); onSelectTab('users'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
               <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
             </button>
@@ -1857,7 +1863,6 @@ function AdminOperationsPanels({
               <div className="min-w-0 space-y-2 text-[10px] font-semibold">
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
-                <p className="text-blue-200/80">Version: {systemHealth?.version || '—'}</p>
                 <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
               </div>
             </div>
@@ -2593,7 +2598,31 @@ function AdminOperationsPanels({
     );
     return (
       <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
-        <h3 className="text-base font-extrabold">User Accounts &amp; Role Assignment ({filtered.length})</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-base font-extrabold">User Accounts &amp; Role Assignment ({filtered.length})</h3><p className={mutedText}>Students: {users.filter((item) => item.role === 'student').length} · Teachers: {users.filter((item) => item.role === 'teacher').length}</p></div>
+          <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>
+        </div>
+        {addStudentOpen && <form className={`grid grid-cols-1 gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2 xl:grid-cols-3 ${subPanelCls}`} onSubmit={async (event) => {
+          event.preventDefault();
+          setCreatingStudent(true);
+          try {
+            const created = await adminApi.createAdminStudent(newStudent);
+            onUsersChange([created, ...users]);
+            setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online' });
+            setAddStudentOpen(false);
+            onNotify(`Student account created for ${created.displayName}. Share the temporary password securely with the student.`);
+          } catch (error) {
+            onNotify(error instanceof Error ? error.message : 'Unable to create student account.');
+          } finally { setCreatingStudent(false); }
+        }}>
+          <label className="space-y-1"><span className="block font-bold">Student full name *</span><input required minLength={2} maxLength={100} value={newStudent.displayName} onChange={(event) => setNewStudent((current) => ({ ...current, displayName: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="space-y-1"><span className="block font-bold">Email address *</span><input required type="email" maxLength={191} value={newStudent.email} onChange={(event) => setNewStudent((current) => ({ ...current, email: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="space-y-1"><span className="block font-bold">Mobile number</span><input type="tel" value={newStudent.phone} onChange={(event) => setNewStudent((current) => ({ ...current, phone: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="space-y-1"><span className="block font-bold">Initial password * (min 8 characters)</span><input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={newStudent.password} onChange={(event) => setNewStudent((current) => ({ ...current, password: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="space-y-1"><span className="block font-bold">Branch</span><select value={newStudent.branchId} onChange={(event) => setNewStudent((current) => ({ ...current, branchId: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="online">Online</option>{campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}</select></label>
+          <div className="flex items-end gap-2"><button type="submit" disabled={creatingStudent} className="h-10 rounded-lg bg-orange-600 px-4 font-extrabold text-white disabled:opacity-50">{creatingStudent ? 'Creating…' : 'Create Student Account'}</button><button type="button" onClick={() => setAddStudentOpen(false)} className="h-10 rounded-lg border border-slate-500/30 px-4 font-bold">Cancel</button></div>
+          <p className={`sm:col-span-2 xl:col-span-3 text-[10px] ${mutedText}`}>The account is created as a verified Student account. Give the initial password to the student privately and ask them to change it after signing in.</p>
+        </form>}
         <div className="space-y-2">
           {filtered.map((u) => (
             <div

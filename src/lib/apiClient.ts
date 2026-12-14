@@ -860,6 +860,9 @@ export const apiClient = {
       }
     ),
 
+  createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string }) =>
+    request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
+
   updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(uid)}/role`, {
       method: 'PATCH',
