@@ -67,7 +67,7 @@ interface AdminWebsiteCmsTabProps {
   lang: AppLanguage;
 }
 
-type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_settings' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
+type CmsSubTab = 'auth_pages' | 'homepage' | 'footer_settings' | 'sunrise' | 'carousel' | 'photo_story' | 'hero' | 'branches' | 'classroom_programmes' | 'notices' | 'faculty' | 'testimonials' | 'faq' | 'storefront' | 'landing_pages' | 'header_settings' | 'seo_security' | 'loading_screen';
 
 const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-store', group: 'primary', view: 'landing-store', labelBn: 'বুক স্টোর', labelEn: 'Store', active: true, order: 1 },
@@ -158,7 +158,8 @@ export function AdminWebsiteCmsTab({
     hero: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation', 'hotline', 'supportEmail'],
     carousel: ['heroSliders', 'carouselSettings'],
     photo_story: ['photoStoryCarousel'],
-    branches: ['campuses', 'offlinePrograms'],
+    branches: ['campuses'],
+    classroom_programmes: ['offlinePrograms'],
     notices: ['notices'],
     faculty: ['teachers'],
     testimonials: ['testimonials'],
@@ -676,7 +677,7 @@ export function AdminWebsiteCmsTab({
           {([
             { title: '1. Brand & Header', items: [{id:'loading_screen',label:'Logo & Loading Screen',keywords:'logo institute name brand tagline preloader loader duration লোগো নাম ব্র্যান্ড লোডিং',icon:<Sparkles className="h-4 w-4"/>},{id:'header_settings',label:'Header Settings',keywords:'header navigation navbar menu links dropdown cta হেডার নেভিগেশন',icon:<Globe className="h-4 w-4"/>},{id:'sunrise',label:'Sunrise Animation',keywords:'sun ambient sky সূর্যোদয় অ্যানিমেশন',icon:<Sparkles className="h-4 w-4"/>}]},
             { title: '2. Homepage & Media', items: [{id:'homepage',label:'Homepage Sections',keywords:'homepage section visibility order হোমপেজ সেকশন',icon:<Globe className="h-4 w-4"/>},{id:'hero',label:'Hero, Banner & Stats',keywords:'students counter courses success rate announcement banner hero পরিসংখ্যান',icon:<ImageIcon className="h-4 w-4"/>},{id:'carousel',label:'Carousel & Sliders',keywords:'slide studio banner image autoplay transition slider স্লাইডার',icon:<ImageIcon className="h-4 w-4"/>},{id:'photo_story',label:'Photo Story Carousel',keywords:'campus events seminar classroom gallery ছবি গ্যালারি',icon:<ImageIcon className="h-4 w-4"/>}]},
-            { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
+            { title: '3. Separate Content Managers', items: [{id:'branches',label:'Branch Management',keywords:'branch campus location address branch image শাখা ক্যাম্পাস',icon:<Building2 className="h-4 w-4"/>},{id:'classroom_programmes',label:'Classroom Programme Cards',keywords:'classroom programme cards offline programmes class batch course শ্রেণি প্রোগ্রাম',icon:<GraduationCap className="h-4 w-4"/>},{id:'notices',label:'Notice Management',keywords:'notice announcement date branch নোটিশ ঘোষণা',icon:<Bell className="h-4 w-4"/>},{id:'faculty',label:'Faculty Mentor Profiles',keywords:'teacher mentor faculty profile expertise শিক্ষক মেন্টর',icon:<Users className="h-4 w-4"/>},{id:'testimonials',label:'Student & Parent Testimonials',keywords:'student parent review quote testimonial অভিমত রিভিউ',icon:<Star className="h-4 w-4"/>},{id:'faq',label:'FAQ Accordion Items',keywords:'faq questions answers accordion প্রশ্ন উত্তর',icon:<Eye className="h-4 w-4"/>}]},
             { title: '4. Pages & Footer', items: [{id:'storefront',label:'Book Store',keywords:'books delivery fee shop store বই ডেলিভারি',icon:<ImageIcon className="h-4 w-4"/>},{id:'landing_pages',label:'Landing Pages',keywords:'campaign hsc ielts admission urls ল্যান্ডিং পেজ',icon:<Globe className="h-4 w-4"/>},{id:'footer_settings',label:'Footer Settings',keywords:'footer social copyright contact tagline ফוטר ফুটার',icon:<Globe className="h-4 w-4"/>}]},
             { title: '5. Access & SEO', items: [{id:'auth_pages',label:'Login & Registration',keywords:'student signup login otp google sign in registration লগইন রেজিস্ট্রেশন',icon:<Globe className="h-4 w-4"/>},{id:'seo_security',label:'SEO, Pixels & Security',keywords:'meta title description facebook pixel analytics maintenance mode নিরাপত্তা',icon:<Globe className="h-4 w-4"/>}]},
           ] as const).map(group => { const query=settingsSearch.trim().toLocaleLowerCase(); const matches=group.items.filter(item=>`${item.label} ${item.keywords}`.toLocaleLowerCase().includes(query)); if(!matches.length)return null; const groupDirty=matches.filter(item=>dirtySections.includes(item.id as CmsSubTab)).length; return <section key={group.title} className="mb-4 last:mb-0"><h3 className={`mb-2 px-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider ${mutedText}`}><span>{group.title}</span>{groupDirty>0&&<span className="normal-case text-amber-400">{groupDirty} unsaved</span>}</h3><div className="space-y-1">{matches.map(item=><button key={item.id} type="button" onClick={()=>selectCmsTab(item.id as CmsSubTab)} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${cmsTab===item.id?'bg-orange-500/15 text-orange-500 ring-1 ring-orange-500/25':'hover:bg-white/5'}`}>{item.icon}<span className="min-w-0 flex-1">{item.label}</span>{dirtySections.includes(item.id as CmsSubTab)&&<span className="h-2 w-2 rounded-full bg-amber-400" title="Unsaved changes"/>}</button>)}</div></section>;})}
@@ -1541,7 +1542,7 @@ export function AdminWebsiteCmsTab({
       )}
 
       {/* SUBTAB 3: CAMPUSES & GLOBAL NOTICES */}
-      {(cmsTab === 'branches' || cmsTab === 'notices') && (
+      {(cmsTab === 'branches' || cmsTab === 'classroom_programmes' || cmsTab === 'notices') && (
         <div className="space-y-6 text-xs">
           {cmsTab === 'branches' && (
           <>
@@ -1692,6 +1693,9 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
+          </>
+          )}
+          {cmsTab === 'classroom_programmes' && (
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
             <div className="flex items-center justify-between gap-3">
               <div><h3 className="text-base font-extrabold">Classroom Programme Cards</h3><p className="mt-1 text-[11px] text-slate-400">Manage all programme cards displayed on the homepage. Reuses the existing CMS and Media Library.</p></div>
@@ -1721,7 +1725,6 @@ export function AdminWebsiteCmsTab({
             </div>
           </div>
 
-          </>
           )}
           {cmsTab === 'notices' && (
           <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
