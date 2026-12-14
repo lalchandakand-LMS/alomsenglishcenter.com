@@ -2575,3 +2575,119 @@
     padding-inline: clamp(1.5rem, 2vw, 2.25rem);
   }
 }
+
+
+/* AEC Admin visual parity pass: deep navy glass workspace with crisp neon edges.
+   Scoped to the Admin reference shell; other role portals and the light theme are untouched. */
+.aec-admin-reference-theme:has(.aec-admin-dark) {
+  color: #f4f8ff !important;
+  background:
+    radial-gradient(ellipse at 12% 4%, rgba(20, 93, 190, .22), transparent 34rem),
+    radial-gradient(ellipse at 92% 12%, rgba(13, 148, 196, .16), transparent 32rem),
+    radial-gradient(ellipse at 52% 100%, rgba(249, 115, 22, .10), transparent 42rem),
+    linear-gradient(135deg, #050b18 0%, #09162c 52%, #071124 100%) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div {
+  background: transparent !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > aside {
+  background:
+    radial-gradient(circle at 20% 0%, rgba(28, 115, 220, .20), transparent 19rem),
+    linear-gradient(180deg, rgba(7, 20, 43, .98), rgba(5, 13, 29, .98)) !important;
+  border-right: 1px solid rgba(56, 189, 248, .22) !important;
+  box-shadow: 12px 0 36px rgba(0, 0, 0, .28), inset -1px 0 0 rgba(255,255,255,.035) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div > header {
+  background: rgba(7, 18, 39, .88) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, .20) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18) !important;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div > main {
+  color: #f4f8ff !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-reference-hero {
+  border-color: rgba(56, 189, 248, .34) !important;
+  background:
+    radial-gradient(ellipse at 78% 10%, rgba(249, 115, 22, .22), transparent 28%),
+    radial-gradient(ellipse at 52% 100%, rgba(14, 165, 233, .22), transparent 44%),
+    linear-gradient(112deg, #061329 0%, #0a2a54 52%, #07152e 100%) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .36), 0 0 30px rgba(14, 165, 233, .16), inset 0 1px 0 rgba(255,255,255,.12) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel {
+  color: #edf6ff !important;
+  background:
+    linear-gradient(145deg, rgba(16, 39, 76, .88), rgba(7, 20, 43, .90)) !important;
+  border: 1px solid rgba(56, 189, 248, .22) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255,255,255,.075), 0 0 20px rgba(14, 165, 233, .055) !important;
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel h3,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel h4 {
+  color: #f8fbff !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel p,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel span {
+  text-shadow: none;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card {
+  min-height: 148px;
+  border-color: rgba(255,255,255,.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 14px 32px rgba(0,0,0,.28), 0 0 22px rgba(56,189,248,.12) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card--blue {
+  background: linear-gradient(135deg, #0755a8 0%, #087ec1 54%, #123b80 100%) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card--green {
+  background: linear-gradient(135deg, #05634e 0%, #079b78 54%, #075a67 100%) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card--purple {
+  background: linear-gradient(135deg, #542b9b 0%, #7945c9 54%, #3a347e 100%) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card--orange {
+  background: linear-gradient(135deg, #a83b0b 0%, #e36a12 54%, #9a4a0b 100%) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card:hover {
+  filter: brightness(1.10);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 18px 38px rgba(0,0,0,.34), 0 0 30px rgba(34,211,238,.20) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-course-tile {
+  border-color: rgba(56, 189, 248, .24) !important;
+  background: rgba(7, 23, 49, .72) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 8px 22px rgba(0,0,0,.24) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-course-tile:hover {
+  border-color: rgba(34, 211, 238, .68) !important;
+  box-shadow: 0 0 22px rgba(34, 211, 238, .20) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-health-gauge {
+  filter: drop-shadow(0 0 10px rgba(34,211,238,.42)) drop-shadow(0 0 18px rgba(16,185,129,.24));
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action {
+  border-color: rgba(255,255,255,.24) !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action--blue { background: linear-gradient(110deg, #064a9e, #087fc4) !important; }
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action--green { background: linear-gradient(110deg, #05644b, #0a9a72) !important; }
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action--purple { background: linear-gradient(110deg, #4b268e, #8145c9) !important; }
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action--orange { background: linear-gradient(110deg, #a53c0a, #ec7415) !important; }
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-quick-action--cyan { background: linear-gradient(110deg, #056b8c, #0b9db7) !important; }
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass input,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass select,
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass textarea {
+  color-scheme: dark;
+}
+@media (max-width: 1023px) {
+  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > aside {
+    box-shadow: 18px 0 48px rgba(0,0,0,.42) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-stat-card,
+  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-glass-panel,
+  .aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-course-tile {
+    transition: none !important;
+  }
+}
