@@ -256,8 +256,8 @@ export function HomeShowcaseSections({
   };
   const safeAdmissionBanner = {
     ...admissionBanner,
-    subBn: sanitizeRetiredCampusCopy(safeAdmissionBanner.subBn, campuses, 'bn'),
-    subEn: sanitizeRetiredCampusCopy(safeAdmissionBanner.subEn, campuses, 'en'),
+    subBn: sanitizeRetiredCampusCopy(admissionBanner.subBn, campuses, 'bn'),
+    subEn: sanitizeRetiredCampusCopy(admissionBanner.subEn, campuses, 'en'),
   };
   const testimonials = settings.testimonials || [];
   const visibleTestimonials = testimonials.filter(
