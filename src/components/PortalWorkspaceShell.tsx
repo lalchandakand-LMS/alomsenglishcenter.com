@@ -57,6 +57,7 @@ export interface PortalNavGroup {
     label: string;
     icon: ReactNode;
     badge?: number;
+    badgeTone?: 'danger';
     children?: Array<{ id: string; label: string; icon?: ReactNode; badge?: number }>;
   }>;
 }
@@ -373,7 +374,7 @@ export function PortalWorkspaceShell({
                             <span className="truncate">{item.label}</span>
                           </span>
                           {typeof item.badge === 'number' && item.badge > 0 ? (
-                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${active ? 'bg-white/25 text-white' : isDark ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>
+                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${item.badgeTone === 'danger' ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/30' : active ? 'bg-white/25 text-white' : isDark ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>
                           ) : (
                             <ChevronDown className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${expanded ? 'rotate-180' : ''} ${active ? 'text-white' : ''}`} />
                           )}
