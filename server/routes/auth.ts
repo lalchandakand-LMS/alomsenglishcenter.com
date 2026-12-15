@@ -641,11 +641,11 @@ authRouter.post('/login', async (req, res) => {
       res.status(400).json({ error: 'Email or mobile number and password are required.' });
       return;
     }
-    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(identifier))) {
+    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))) {
       res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
-    if (!/@/.test(identifier) && !/^\\d{8,15}$/.test(normalizedPhone)) {
+    if (!/@/.test(identifier) && !/^\d{8,15}$/.test(normalizedPhone)) {
       res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
