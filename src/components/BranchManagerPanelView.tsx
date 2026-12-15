@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   Building2,
   CalendarCheck,
+  Clock,
+  Phone,
+  Users,
+  Wallet,
+  TrendingUp,
+  Pin,
+  ClipboardList,
   CheckCircle2,
   CreditCard,
   LayoutDashboard,
@@ -40,7 +47,7 @@ interface BranchManagerPanelViewProps {
   lang: AppLanguage;
 }
 
-type BranchTab = 'overview' | 'attendance' | 'admissions' | 'notices';
+type BranchTab = 'overview' | 'attendance' | 'admissions' | 'notices' | 'daily-report';
 
 function BranchTabContent({
   tab,
@@ -51,6 +58,7 @@ function BranchTabContent({
   admissions,
   notices,
   onReload,
+  onSelectTab,
   lang,
 }: {
   tab: BranchTab;
@@ -71,9 +79,12 @@ function BranchTabContent({
   }>;
   notices: NonNullable<SiteSettings['notices']>;
   onReload: () => Promise<void>;
+  onSelectTab: (tab: BranchTab) => void;
   lang: AppLanguage;
 }) {
   const { panelCls, subPanelCls, inputCls, mutedText, heroBannerCls } = usePortalTheme();
+  const isBn = lang === 'bn';
+  const t = (bn: string, en: string) => isBn ? bn : en;
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const q = searchQuery.trim().toLowerCase();
   const assignedBranchName =
@@ -167,26 +178,37 @@ function BranchTabContent({
       )}
 
       {tab === 'overview' && (
-        <>
-          <div className={`rounded-2xl p-6 ${heroBannerCls}`}>
-            <p className="text-xs font-bold text-amber-400 uppercase">Branch Operations Portal</p>
-            <h1 className="mt-1 text-2xl font-extrabold">Campus Attendance, Admissions &amp; Notices</h1>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className={`rounded-2xl p-5 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Active Campuses</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-emerald-400">{branches.length}</p>
-            </div>
-            <div className={`rounded-2xl p-5 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Attendance Records</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-sky-400">{attendance.length}</p>
-            </div>
-            <div className={`rounded-2xl p-5 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Recent Admissions</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-amber-400">{admissions.length}</p>
+        <div className="space-y-6">
+          <div className={`rounded-2xl p-5 sm:p-6 ${heroBannerCls} relative overflow-hidden`}>
+            <div className="absolute -right-8 -top-10 h-44 w-44 rounded-full bg-cyan-400/10 blur-3xl pointer-events-none"/>
+            <div className="relative flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="text-[11px] font-bold uppercase tracking-[.18em] text-cyan-300">{t('ব্রাঞ্চ অপারেশনস','BRANCH OPERATIONS')}</p><h1 className="mt-1 text-xl sm:text-2xl font-extrabold">{t('ব্রাঞ্চ ম্যানেজার ড্যাশবোর্ড','Branch Manager Dashboard')}</h1><p className={`mt-1 text-xs ${mutedText}`}>{assignedBranchName}</p></div>
+                <div className="flex items-center gap-2 rounded-xl border border-cyan-300/20 bg-slate-950/30 px-3 py-2"><Clock className="h-4 w-4 text-cyan-300"/><div><p className="text-xs font-bold tabular-nums">{new Date(now).toLocaleTimeString(isBn?'bn-BD':'en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</p><p className="text-[10px] text-slate-400">{new Date(now).toLocaleDateString(isBn?'bn-BD':'en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</p></div></div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-300">{t('ক্যাম্পাস','CAMPUS')}<select value={user.role==='admin'?'all':user.branchId||''} disabled={user.role!=='admin'} className="h-9 rounded-lg border border-white/15 bg-slate-950/60 px-3 text-xs text-white disabled:opacity-90">{user.role==='admin'&&<option value="all">{t('সব ক্যাম্পাস','All Campuses')}</option>}{branches.filter((b)=>user.role==='admin'||b.id===user.branchId).map((b)=><option key={b.id} value={b.id}>{isBn?b.nameBn||b.nameEn:b.nameEn}</option>)}</select></label>
+                <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('attendance')} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-[11px] font-extrabold text-slate-950"><CalendarCheck className="h-3.5 w-3.5"/>{t('+ উপস্থিতি নিন','+ Take Attendance')}</button><button type="button" onClick={()=>onSelectTab('admissions')} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-[11px] font-extrabold text-slate-950"><Users className="h-3.5 w-3.5"/>{t('+ নতুন ভর্তি','+ New Admission')}</button><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-extrabold text-emerald-300"><Megaphone className="h-3.5 w-3.5"/>{t('+ নোটিশ দিন','+ Post Notice')}</button></div>
+              </div>
             </div>
           </div>
-        </>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের উপস্থিতি','Today’s Attendance')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><CalendarCheck className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(todayAttendancePercent,lang)}%</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(todayPresent,lang)} / {toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ডে উপস্থিত','records present')}</p></div>
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সক্রিয় ক্যাম্পাস','Active Campuses')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-cyan-400/10 text-cyan-300"><Building2 className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(activeBranches.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('অনুমোদিত ক্যাম্পাস','Accessible active campuses')}</p></div>
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সাম্প্রতিক ভর্তি','Recent Admissions')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-amber-400/10 text-amber-300"><Users className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(monthAdmissions.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('এই মাসে · ফলোআপ বাকি','This month · pending follow-ups')} {toLocalizedDigits(pendingAdmissions.length,lang)}</p></div>
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের কালেকশন','Today’s Collection')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-orange-400/10 text-orange-300"><Wallet className="h-4 w-4"/></span></div><p className="mt-2 text-xl font-black font-mono tabular-nums">{formatLocalizedBdt(todayCollection,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(pendingAdmissions.length,lang)} {t('টি পেমেন্ট ফলোআপ বাকি','payments pending follow-up')}</p></div>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <section className={`xl:col-span-7 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('সাম্প্রতিক ভর্তি ও পেমেন্ট','Recent Admissions & Payments')}</h2><button type="button" onClick={()=>onSelectTab('admissions')} className="text-[11px] font-bold text-cyan-300">{t('সব দেখুন','View all')} →</button></div>
+              <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2">{t('শিক্ষার্থী','Student')}</th><th className="pb-2">{t('কোর্স / ব্যাচ','Course / Batch')}</th><th className="pb-2">{t('পরিমাণ','Amount')}</th><th className="pb-2">{t('স্ট্যাটাস','Status')}</th><th className="pb-2">{t('যোগাযোগ','Contact')}</th></tr></thead><tbody>{recentAdmissions.slice(0,6).map((ad)=><tr key={ad.id} className="border-t border-white/5"><td className="py-3 pr-2"><p className="font-bold">{ad.studentName}</p><p className="text-[10px] text-slate-400">{ad.studentEmail}</p></td><td className="py-3 pr-2">{ad.courseTitle}</td><td className="py-3 pr-2 font-mono">{formatLocalizedBdt(ad.amountBdt,lang)}</td><td className="py-3 pr-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${['paid','verified','success','completed'].includes(ad.status.toLowerCase())?'bg-emerald-400/10 text-emerald-300':'bg-amber-400/10 text-amber-300'}`}>{ad.status}</span></td><td className="py-3"><a href={`mailto:${ad.studentEmail}`} className="inline-flex items-center gap-1 text-cyan-300"><Phone className="h-3 w-3"/>{t('ইমেইল','Email')}</a></td></tr>)}</tbody></table>{recentAdmissions.length===0&&<p className={`py-6 text-center text-xs ${mutedText}`}>{t('এখনো কোনো ভর্তি/পেমেন্ট রেকর্ড নেই।','No admission or payment records yet.')}</p>}</div>
+            </section>
+            <section className={`xl:col-span-5 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('আজকের উপস্থিতির সারাংশ','Today’s Attendance Overview')}</h2><span className="text-[10px] text-slate-400">{toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ড','records')}</span></div>
+              {[{label:t('উপস্থিত','Present'),count:todayPresent,color:'bg-emerald-400'},{label:t('অনুপস্থিত','Absent'),count:todayAbsent,color:'bg-rose-400'},{label:t('দেরিতে','Late'),count:todayLate,color:'bg-amber-400'}].map((item)=><div key={item.label}><div className="mb-1 flex justify-between text-[11px]"><span>{item.label}</span><span className="font-mono tabular-nums">{toLocalizedDigits(item.count,lang)}</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className={`h-full rounded-full ${item.color}`} style={{width:`${todayAttendance.length?item.count/todayAttendance.length*100:0}%`}}/></div></div>)}
+              <div className="rounded-xl border border-dashed border-cyan-300/20 p-3"><p className="text-xs font-bold">{t('আজকের ব্যাচ শিডিউল','Today’s Batch Schedule')}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{t('ব্যাচ, রুম ও শিক্ষক বরাদ্দের শিডিউল ডেটা এখনো Branch API-তে নেই। তাই এখানে কোনো অনুমানভিত্তিক ক্লাস দেখানো হচ্ছে না।','Batch, room and teacher schedule data is not yet available in the Branch API. No sample classes are shown.')}</p><button type="button" onClick={()=>onSelectTab('attendance')} className="mt-3 rounded-lg bg-cyan-500 px-3 py-2 text-[10px] font-extrabold text-slate-950">{t('উপস্থিতি নিন','Mark Attendance')}</button></div>
+            </section>
+          </div>
+          <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('ক্যাম্পাস নোটিশ','Campus Notices')}</h2><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300"><Plus className="h-3.5 w-3.5"/>{t('নতুন নোটিশ','New Notice')}</button></div>{activeNotices.slice(0,5).map((n)=><div key={n.id} className={`rounded-xl p-3 ${subPanelCls}`}><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{isBn?n.titleBn:n.titleEn}</p>{n.pinned&&<span className="inline-flex items-center gap-1 text-[10px] text-amber-300"><Pin className="h-3 w-3"/>{t('পিন করা','Pinned')}</span>}</div><p className={`mt-1 text-[10px] ${mutedText}`}>{isBn?n.bodyBn:n.bodyEn}</p><p className="mt-2 text-[10px] text-slate-500">{n.dateLabel} · {t('মেয়াদ নির্ধারিত নয়','No expiry configured')}</p></div>)}{activeNotices.length===0&&<p className={`text-xs ${mutedText}`}>{t('এই ক্যাম্পাসে কোনো সক্রিয় নোটিশ নেই।','No active notices for this campus.')}</p>}</section>
+        </div>
       )}
 
       {tab === 'attendance' && (
