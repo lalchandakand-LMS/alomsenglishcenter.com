@@ -68,10 +68,8 @@ export function LuxuryDhakaClock({ now, lang }: LuxuryDhakaClockProps) {
               <feGaussianBlur stdDeviation="2.2" />
             </filter>
           </defs>
-          <circle cx="110" cy="110" r="108" fill="#05080e" />
-          <circle cx="110" cy="110" r="104" fill="url(#aec-watch-gold)" />
-          <circle cx="110" cy="110" r="98" fill="#111722" stroke="#f8df9b" strokeWidth="1.2" />
-          <circle cx="110" cy="110" r="91" fill="url(#aec-watch-dial)" stroke="#6e552e" strokeWidth="1" />
+          <circle cx="110" cy="110" r="98" fill="#111722" />
+          <circle cx="110" cy="110" r="91" fill="url(#aec-watch-dial)" stroke="#344154" strokeWidth=".8" />
           <circle cx="110" cy="110" r="84" fill="none" stroke="#d5b16b" strokeOpacity=".22" strokeWidth=".7" />
           {Array.from({ length: 60 }, (_, index) => {
             const major = index % 5 === 0;

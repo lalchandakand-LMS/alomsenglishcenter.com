@@ -1804,6 +1804,21 @@
   filter: saturate(1.06) contrast(1.02);
   animation: aec-admin-building-float 7s ease-in-out infinite;
 }
+.aec-admin-hero-photo::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 0;
+  width: min(42%, 240px);
+  pointer-events: none;
+  background: linear-gradient(90deg, #06122d 0%, rgba(6,18,45,.82) 18%, rgba(6,18,45,.38) 58%, transparent 100%);
+}
+.aec-admin-reference-theme .aec-admin-hero-photo::before {
+  background: linear-gradient(90deg, #071329 0%, color-mix(in srgb, #071329 82%, transparent) 20%, color-mix(in srgb, #071329 36%, transparent) 60%, transparent 100%);
+}
+@media (max-width: 1023px) {
+  .aec-admin-hero-photo::before { width: 24%; }
+}
 .aec-admin-hero-slogan {
   text-shadow: 0 4px 18px rgba(0, 0, 0, .42);
 }
@@ -2306,8 +2321,7 @@
   background: linear-gradient(90deg, #f97316, #fbbf24) !important;
   box-shadow: 0 0 20px rgba(249, 115, 22, .55) !important;
 }
-.aec-admin-dark .aec-admin-campus-image,
-.aec-admin-dark .aec-admin-hero-photo img {
+.aec-admin-dark .aec-admin-campus-image {
   -webkit-mask-image: linear-gradient(to left, black 55%, transparent 100%);
   mask-image: linear-gradient(to left, black 55%, transparent 100%);
 }
@@ -2740,20 +2754,18 @@
 
 /* AEC original luxury watch face — premium dark enamel and warm metal. */
 .aec-luxury-clock {
-  border: 1px solid rgba(230, 190, 112, .24);
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(207, 164, 83, .16), transparent 58%),
-    linear-gradient(145deg, rgba(11, 24, 43, .94), rgba(4, 11, 23, .96));
-  box-shadow: 0 14px 38px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 239, 190, .12), 0 0 24px rgba(197, 153, 74, .09);
-  backdrop-filter: blur(16px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .aec-watch-bezel {
   width: min(100%, 190px);
   aspect-ratio: 1;
-  padding: 4px;
+  padding: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, #fff0bd 0%, #9b6c2c 18%, #f4d98e 34%, #6e4b20 55%, #e6c477 74%, #755022 100%);
-  box-shadow: 0 8px 20px rgba(0,0,0,.42), 0 0 18px rgba(221, 178, 91, .18), inset 0 1px 2px rgba(255,255,255,.6);
+  background: transparent;
+  box-shadow: none;
 }
 .aec-watch-face {
   display: block;
@@ -2786,4 +2798,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-watch-second-hand { transition: none; }
+}
+
+
+/* Admin dashboard cards: remove awkward rounded corners for a clean, crisp finish. */
+.aec-admin-reference-theme .aec-admin-stat-card,
+.aec-admin-reference-theme .aec-admin-glass-panel,
+.aec-admin-reference-theme .aec-admin-course-tile,
+.aec-admin-reference-theme .aec-tilt3d-card__inner {
+  border-radius: 0 !important;
 }
