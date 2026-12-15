@@ -209,7 +209,7 @@ function StudentTabContent({
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className={`rounded-2xl p-4 ${panelCls}`}>
+          <div className={`aec-student-kpi rounded-2xl p-4 ${panelCls}`}>
             <p className={`text-[11px] font-semibold ${mutedText}`}>
               {lang === 'bn' ? 'ভর্তিকৃত কোর্স' : 'Enrolled Courses'}
             </p>
@@ -250,7 +250,7 @@ function StudentTabContent({
             </h2>
             {filteredEnrollments.length === 0 ? (
               <div className={`rounded-xl border border-dashed border-cyan-300/30 p-4 text-center ${subPanelCls}`}><p className={`text-xs ${mutedText}`}>
-                {lang === 'bn' ? 'এখনো কোনো কোর্সে ভর্তি হননি।' : 'You have not enrolled in a course yet.'}
+                {lang === 'bn' ? 'এখনো কোনো কোর্সে ভর্তি হননি।' : 'You have not enrolled in a course yet.'}</p>
                 <button type="button" onClick={onExploreCourses} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-orange-500 to-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950">{lang === 'bn' ? 'কোর্স দেখুন' : 'Explore Courses'} <ArrowRight className="h-3.5 w-3.5" /></button>
               </div>
             ) : (
@@ -262,11 +262,9 @@ function StudentTabContent({
                     key={enr.id}
                     className={`rounded-xl p-4 flex items-center justify-between gap-3 ${subPanelCls}`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{course.title}</p>
-                      <p className={`text-xs ${mutedText}`}>
-                        {enr.status.toUpperCase()} · {enr.progressPercent}% Complete
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img src={resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl)} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
+                      <div className="min-w-0 flex-1"><p className="text-sm font-bold truncate">{course.title}</p><p className={`text-xs ${mutedText}`}>{enr.status.toUpperCase()} · {enr.progressPercent}% Complete</p><div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/50"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" style={{ width: `${Math.max(0, Math.min(100, enr.progressPercent))}%` }} /></div></div>
                     </div>
                     <button
                       type="button"
