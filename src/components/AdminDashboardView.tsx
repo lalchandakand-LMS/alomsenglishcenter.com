@@ -89,6 +89,7 @@ import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import { Tilt3DCard } from './Tilt3DCard';
+import { DashboardCharts } from './DashboardCharts';
 import { LuxuryDhakaClock } from './LuxuryDhakaClock';
 import {
   PortalWorkspaceShell,
@@ -759,100 +760,8 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
 }
 
 
-type AdminAnalyticsRange = '30d' | '90d' | '6m' | '12m';
-
 function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
-  const [range, setRange] = useState<AdminAnalyticsRange>('6m');
-  const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const refresh = useCallback(async (selectedRange: AdminAnalyticsRange) => {
-    setLoading(true);
-    setError('');
-    try {
-      setData(await apiClient.getAdminAnalyticsOverview(selectedRange));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Analytics could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => { void refresh(range); }, [range, refresh]);
-
-  const trend = data?.trend || [];
-  const maxValue = Math.max(1, ...trend.flatMap((item) => [item.students, item.enrollments, item.courseViews]));
-  const xFor = (index: number) => trend.length <= 1 ? 320 : 42 + (index / (trend.length - 1)) * 556;
-  const yFor = (value: number) => 196 - (value / maxValue) * 150;
-  const pointsFor = (key: 'students' | 'enrollments' | 'courseViews') =>
-    trend.map((item, index) => `${xFor(index)},${yFor(item[key])}`).join(' ');
-  const formatBucket = (bucket: string) => {
-    const date = new Date(bucket.length === 7 ? `${bucket}-01T12:00:00Z` : `${bucket}T12:00:00Z`);
-    return date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', bucket.length === 7
-      ? { month: 'short', year: '2-digit' }
-      : { day: 'numeric', month: 'short' });
-  };
-  const totals = {
-    students: trend.reduce((sum, item) => sum + item.students, 0),
-    enrollments: trend.reduce((sum, item) => sum + item.enrollments, 0),
-    courseViews: trend.reduce((sum, item) => sum + item.courseViews, 0),
-  };
-  const rangeLabels: Record<AdminAnalyticsRange, string> = {
-    '30d': lang === 'bn' ? 'শেষ ৩০ দিন' : 'Last 30 Days',
-    '90d': lang === 'bn' ? 'শেষ ৯০ দিন' : 'Last 90 Days',
-    '6m': lang === 'bn' ? 'শেষ ৬ মাস' : 'Last 6 Months',
-    '12m': lang === 'bn' ? 'শেষ ১২ মাস' : 'Last 12 Months',
-  };
-  const series = [
-    { key: 'students' as const, label: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students', color: '#22D3EE' },
-    { key: 'enrollments' as const, label: lang === 'bn' ? 'ভর্তি' : 'Enrollments', color: '#F97316' },
-    { key: 'courseViews' as const, label: lang === 'bn' ? 'কোর্স ভিউ' : 'Course Views', color: '#A78BFA' },
-  ];
-  return (
-    <section className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`} data-testid="admin-analytics-overview">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3>
-          <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'শিক্ষার্থী, ভর্তি এবং কোর্স ভিউ—সরাসরি ডেটাবেস থেকে' : 'Students, enrollments and course views · live database trends'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="admin-analytics-range" className={`text-[10px] font-bold ${mutedText}`}>{lang === 'bn' ? 'সময়' : 'Period'}</label>
-          <select id="admin-analytics-range" value={range} onChange={(event) => setRange(event.target.value as AdminAnalyticsRange)} className="rounded-lg border border-blue-400/25 bg-slate-900/80 px-3 py-2 text-[10px] font-bold text-white outline-none focus:border-orange-400">
-            {(Object.keys(rangeLabels) as AdminAnalyticsRange[]).map((key) => <option key={key} value={key}>{rangeLabels[key]}</option>)}
-          </select>
-          <button type="button" onClick={() => void refresh(range)} disabled={loading} className="rounded-lg border border-orange-400/30 px-3 py-2 text-[10px] font-bold text-orange-500 disabled:opacity-50">
-            {loading ? (lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…') : (lang === 'bn' ? 'রিফ্রেশ' : 'Refresh')}
-          </button>
-        </div>
-      </div>
-      {error && <p role="alert" className="mb-3 rounded-lg border border-rose-500/25 bg-rose-500/10 p-3 text-xs text-rose-500">{error}</p>}
-      <div className="mb-4 grid grid-cols-3 gap-2">
-        {series.map((item) => <div key={item.key} className="min-w-0 rounded-xl border border-white/10 bg-slate-950/25 p-3">
-          <p className={`truncate text-[10px] font-semibold ${mutedText}`}>{item.label}</p>
-          <p className="mt-1 text-xl font-black tabular-nums" style={{ color: item.color }}>{totals[item.key].toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>
-        </div>)}
-      </div>
-      <div className="relative">
-        {loading && !data && <p className={`py-16 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'অ্যানালিটিক্স ডেটা লোড হচ্ছে…' : 'Loading analytics data…'}</p>}
-        {data && trend.length > 0 && <>
-          <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-semibold">
-            {series.map((item) => <span key={item.key} className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span>)}
-          </div>
-          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং কোর্স ভিউয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and course views'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`}>
-            {[46, 96, 146, 196].map((y) => <line key={y} x1="36" y1={y} x2="604" y2={y} stroke="currentColor" opacity=".12" strokeDasharray="4 5" />)}
-            {series.map((item) => <polyline key={item.key} points={pointsFor(item.key)} fill="none" stroke={item.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />)}
-            {trend.map((item, index) => <g key={item.bucket}>
-              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(item[line.key])} r="4" fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {item[line.key].toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
-              {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill="currentColor" opacity=".7" fontSize="10">{formatBucket(item.bucket)}</text>}
-            </g>)}
-          </svg>
-          {totals.students === 0 && totals.enrollments === 0 && totals.courseViews === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
-        </>}
-        {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
-      </div>
-      <p className={`mt-3 text-[10px] leading-5 ${mutedText}`}>{lang === 'bn' ? 'নতুন শিক্ষার্থী = নিবন্ধনের তারিখ; ভর্তি = ভর্তি রেকর্ডের তারিখ; কোর্স ভিউ = পাবলিক কোর্স ডিটেইল পেজের ট্র্যাক করা ভিজিট। কোর্স ভিউ ট্র্যাকিং চালুর আগের ভিজিট অন্তর্ভুক্ত নয়।' : 'New students use account creation dates; enrollments use enrollment dates; course views count tracked visits to public course detail pages. Course views are available only from when tracking was enabled.'}</p>
-      {data?.sampledAt && <p className={`mt-1 text-right text-[9px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ আপডেট: ' : 'Updated: '}{new Date(data.sampledAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>}
-    </section>
-  );
+  return <DashboardCharts lang={lang} panelCls={panelCls} mutedText={mutedText} />;
 }
 
 function AdminOperationsPanels({
