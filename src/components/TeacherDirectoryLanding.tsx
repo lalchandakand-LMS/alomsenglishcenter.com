@@ -68,7 +68,8 @@ export function TeacherDirectoryLanding({settings,lang,onBack}:TeacherDirectoryL
  const cdnBaseUrl=settings.seoMeta?.cdnBaseUrl;
  const teachers=settings.teachers||SEED_SITE_SETTINGS.teachers||[];
  const activeTeachers=useMemo(()=>teachers.filter(t=>t.active!==false).slice().sort((a,b)=>Number(b.isFeatured===true)-Number(a.isFeatured===true)||(a.displayOrder??999)-(b.displayOrder??999)||a.name.localeCompare(b.name)),[teachers]);
- const featured=activeTeachers.find(t=>t.isFeatured===true || t.name.trim().toLocaleLowerCase()==='zahangir alom');
+ const founder=activeTeachers.find(t=>t.name.trim().toLocaleLowerCase()==='zahangir alom');
+ const featured=founder || activeTeachers.find(t=>t.isFeatured===true);
  const faculty=activeTeachers.filter(t=>t.id!==featured?.id);
  const campusOptions=useMemo(()=>Array.from(new Set(activeTeachers.map(t=>t.campusLabel||t.location).filter((x):x is string=>Boolean(x)))),[activeTeachers]);
  const filtered=useMemo(()=>faculty.filter(t=>{
