@@ -836,9 +836,9 @@ export const apiClient = {
   trackPublicPageView: (path: string) =>
     request<void>('/api/visitor/track', { method: 'POST', body: JSON.stringify({ path }) }),
 
-  getAdminAnalyticsOverview: (range: '30d' | '90d' | '6m' | '12m') =>
+  getAdminAnalyticsOverview: (range: '7d' | '30d' | '3m' | '12m') =>
     request<{
-      range: '30d' | '90d' | '6m' | '12m';
+      range: '7d' | '30d' | '3m' | '12m';
       interval: 'day' | 'month';
       trend: Array<{ bucket: string; students: number; enrollments: number; courseViews: number }>;
       sampledAt: string;
