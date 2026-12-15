@@ -148,7 +148,7 @@ export function HomeShowcaseSections({
     name: '',
     phone: '',
     track: 'IELTS Mastery',
-    branch: 'Uttara Campus',
+    branch: '',
   });
   const [trialBusy, setTrialBusy] = useState(false);
   const [trialSubmitted, setTrialSubmitted] = useState(false);
@@ -214,6 +214,11 @@ export function HomeShowcaseSections({
     settings.campuses || [],
     branchManagers
   );
+  useEffect(() => {
+    if (campuses.length && !campuses.some((campus) => campus.nameEn === trialForm.branch)) {
+      setTrialForm((previous) => ({ ...previous, branch: campuses[0].nameEn }));
+    }
+  }, [campuses, trialForm.branch]);
   const offlinePrograms = settings.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms!;
   const onlineFeatures = settings.onlineFeatures || SEED_SITE_SETTINGS.onlineFeatures!;
   const offlineHighlights = settings.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights!;
@@ -1404,10 +1409,12 @@ export function HomeShowcaseSections({
                   <div>
                     <label className="block font-semibold mb-1">Campus</label>
                     <select
+                      required
                       value={trialForm.branch}
                       onChange={(e) => setTrialForm({ ...trialForm, branch: e.target.value })}
                       className="w-full h-10 px-3 rounded-lg bg-black/50 border border-white/15 text-white"
                     >
+                      <option value="" disabled>{lang === 'bn' ? 'ক্যাম্পাস নির্বাচন করুন' : 'Select a campus'}</option>
                       {campuses.map((c) => (
                         <option key={c.id} value={c.nameEn}>
                           {lang === 'bn' ? c.nameBn : c.nameEn}
