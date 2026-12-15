@@ -1847,20 +1847,38 @@ function AdminOperationsPanels({
             {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
           </div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
-            <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
-            <div className="mb-4 flex items-center gap-3">
-              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`aec-admin-health-gauge relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
-                <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
+          <section className={`aec-admin-glass-panel glow-panel aec-system-health-panel relative min-w-0 overflow-hidden p-5 ${panelCls}`} data-testid="admin-system-health">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
+              <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[9px] font-extrabold ${systemHealth?.ok ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-amber-400/30 bg-amber-400/10 text-amber-200'}`}>
+                <i className={`h-1.5 w-1.5 rounded-full ${systemHealth?.ok ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                {systemHealth?.ok ? (lang === 'bn' ? 'চমৎকার' : 'Excellent') : systemHealthError ? (lang === 'bn' ? 'যাচাই ব্যর্থ' : 'Check failed') : (lang === 'bn' ? 'যাচাই চলছে' : 'Checking')}
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="relative h-28 w-28 shrink-0" role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার ও ডেটাবেস সংযোগ সচল' : 'Server and database connection healthy') : (lang === 'bn' ? 'সিস্টেম যাচাই সম্পূর্ণ হয়নি' : 'System check is not complete')}>
+                <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90 overflow-visible">
+                  <defs><linearGradient id="aecHealthGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#22d3ee"/><stop offset="58%" stopColor="#10b981"/><stop offset="100%" stopColor="#4ade80"/></linearGradient></defs>
+                  <circle cx="56" cy="56" r="46" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="10"/>
+                  <circle cx="56" cy="56" r="46" fill="none" stroke={systemHealth?.ok ? 'url(#aecHealthGradient)' : '#f59e0b'} strokeWidth="10" strokeLinecap="round" strokeDasharray={289.03} strokeDashoffset={systemHealth?.ok ? 0 : 289.03} className="aec-health-gauge-ring"/>
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <strong className="font-mono text-2xl font-black tabular-nums text-white">{systemHealth?.ok ? '100%' : systemHealthError ? '—' : '…'}</strong>
+                  <span className="mt-0.5 text-[8px] font-bold uppercase tracking-wider text-emerald-300">{systemHealth?.ok ? 'HEALTHY' : 'STATUS'}</span>
+                </div>
               </div>
-              <div className="min-w-0 space-y-2 text-[10px] font-semibold">
-                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
-                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
-                <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
+              <div className="min-w-0 flex-1 space-y-2.5 text-[10px] font-semibold">
+                <div className="flex min-w-0 items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 ${systemHealth?.ok ? 'text-emerald-400' : 'text-amber-300'}`} fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="m4.5 8 2.2 2.2 4.8-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="truncate">{systemHealth?.ok ? 'Server Online' : 'Server status unconfirmed'}</span></div>
+                <div className="flex min-w-0 items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 ${systemHealth?.ok ? 'text-emerald-400' : 'text-amber-300'}`} fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="m4.5 8 2.2 2.2 4.8-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="truncate">{systemHealth?.ok ? `Database OK · ${systemHealth.dbClient}` : 'Database status unconfirmed'}</span></div>
+                <div className="flex min-w-0 items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-amber-300" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 4.5v4m0 2.5h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg><span className="truncate">{lang === 'bn' ? 'Backup: আলাদা করে যাচাই প্রয়োজন' : 'Backup: verification required'}</span></div>
+                <div className="flex min-w-0 items-center gap-2 whitespace-nowrap"><svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-emerald-400" fill="none"><path d="M8 1.5 13 3.5v4c0 3.2-2.1 5.6-5 7-2.9-1.4-5-3.8-5-7v-4l5-2Z" stroke="currentColor"/><path d="m5.5 7.8 1.7 1.7 3.4-3.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/></svg><span className="truncate">{lang === 'bn' ? 'Admin PIN সুরক্ষা সক্রিয়' : 'Admin PIN protection active'}</span></div>
               </div>
             </div>
-            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
-          </div>
+            <div className="aec-health-equalizer mt-4 flex h-6 items-end gap-1" aria-hidden="true">
+              {Array.from({ length: 20 }, (_, index) => <i key={index} className="aec-eq-bar-live min-w-0 flex-1 rounded-t-sm" style={{ animationDelay: `${(index % 6) * 0.18}s` }} />)}
+            </div>
+            <button type="button" onClick={() => onSelectTab('updates')} className="mt-3 w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'Backup ও Restore যাচাই করুন →' : 'Verify Backup & Restore →'}</button>
+          </section>
 
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
