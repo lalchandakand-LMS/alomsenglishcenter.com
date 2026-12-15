@@ -51,6 +51,18 @@ import { AecLoadingOverlay } from './components/AecLoadingOverlay';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
 const SEO_SITE_URL = 'https://alomsenglishcenter.com';
+
+/** Resolve the private Admin URL even when the visitor loaded the homepage before signing in. */
+function getAdminEntryPath(settings: SiteSettings): string {
+  const runtimePath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
+  if (runtimePath && /^\/[a-z0-9-]+$/i.test(runtimePath)) return runtimePath;
+  const slug = (settings.securitySettings?.customAdminPath || '').trim().replace(/^\/+/, '').toLowerCase();
+  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
+  if (slug.length >= 6 && slug.length <= 48 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reserved.has(slug)) {
+    return '/' + slug;
+  }
+  return '/admin-secret';
+}
 function seoSlug(value: string): string {
   return value.normalize('NFKD').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -362,12 +374,11 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const nextUrl = new URL(window.location.href);
       if (view === 'admin') {
-        const privateAdminPath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
-        if (privateAdminPath) {
-          nextUrl.search = '';
-          nextUrl.pathname = privateAdminPath;
-          window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
-        }
+        // Keep the private Admin route in the address bar even when this browser
+        // session started as a visitor and the server did not inject a runtime path.
+        nextUrl.search = '';
+        nextUrl.pathname = getAdminEntryPath(siteSettings);
+        window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
       } else if (view === 'landing-teachers') {
         nextUrl.search = '';
         nextUrl.pathname = '/teachers';
