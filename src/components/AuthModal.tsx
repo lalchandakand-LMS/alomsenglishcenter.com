@@ -259,7 +259,7 @@ export function AuthModal({
                   {socialProviders.google && <a href={`/api/auth/oauth/google?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"><span className="text-xl font-black text-[#4285F4]">G</span>{bn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}</a>}
                   {socialProviders.facebook && <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-[#1877F2] bg-[#1877F2] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]"><span className="text-xl font-black">f</span>{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</a>}
                 </div>
-                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />{bn ? 'অথবা ইমেইল দিয়ে' : 'or continue with email'}<span className="h-px flex-1 bg-slate-200" /></div>
+                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />{bn ? 'অথবা ইমেইল / মোবাইল দিয়ে' : 'or continue with email / mobile'}<span className="h-px flex-1 bg-slate-200" /></div>
               </div>
             )}
 
@@ -276,10 +276,10 @@ export function AuthModal({
 
               {(!verificationPending || recoveryStep) && (
                 <div>
-                  <label className={labelClass}>{bn ? 'ইমেইল ঠিকানা' : 'Email address'}</label>
+                  <label className={labelClass}>{bn ? (mode === 'login' && !recoveryStep ? 'ইমেইল বা মোবাইল নম্বর' : 'ইমেইল ঠিকানা') : (mode === 'login' && !recoveryStep ? 'Email or mobile number' : 'Email address')}</label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={inputClass} />
+                    <input type={mode === 'login' && !recoveryStep ? 'text' : 'email'} required autoComplete={mode === 'login' && !recoveryStep ? 'username' : 'email'} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={mode === 'login' && !recoveryStep ? (bn ? 'ইমেইল / 01XXXXXXXXX' : 'Email / 01XXXXXXXXX') : 'name@example.com'} className={inputClass} />
                   </div>
                 </div>
               )}
@@ -347,7 +347,7 @@ export function AuthModal({
               </button>
             </form>
 
-            {!verificationPending && !recoveryStep && mode === 'login' && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
+            {!verificationPending && !recoveryStep && mode === 'login' && email.includes('@') && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
             {recoveryStep && <button type="button" onClick={() => { setRecoveryStep(null); setError(null); setNotice(null); }} className="mt-3 w-full text-center text-sm font-bold text-slate-500">{bn ? 'লগইনে ফিরে যান' : 'Back to sign in'}</button>}
             <div className="mt-7 flex items-center justify-center gap-2 text-xs text-slate-400">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />

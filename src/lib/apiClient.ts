@@ -230,10 +230,10 @@ export const apiClient = {
       method: 'POST', body: JSON.stringify({ email, code, password }),
     }),
 
-  login: async (email: string, password: string) => {
+  login: async (identifier: string, password: string) => {
     const res = await request<{ token: string; user: UserProfile }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ identifier, password }),
     });
     setStoredToken(res.token);
     return res.user;
@@ -889,7 +889,7 @@ export const apiClient = {
       }
     ),
 
-  createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string }) =>
+  createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
 
   updateUserRole: (uid: string, patch: { role?: UserRole; active?: boolean; branchId?: string; displayName?: string; phone?: string }) =>

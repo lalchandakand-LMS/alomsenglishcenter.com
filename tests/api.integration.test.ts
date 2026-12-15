@@ -188,7 +188,7 @@ test('1b. API rejects cross-origin cookie mutations and allows same-origin reque
     cookie,
     origin: baseUrl,
   });
-  assert.equal(sameOrigin.status, 200);
+  assert.equal(sameOrigin.status, 200, `same-origin logout failed: ${JSON.stringify(sameOrigin.data)}`);
   assert.equal(sameOrigin.data.ok, true);
 
   // Logout now revokes this token server-side; sign back in for the remaining Admin integration tests.

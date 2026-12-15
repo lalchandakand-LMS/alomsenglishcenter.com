@@ -987,7 +987,7 @@ function AdminOperationsPanels({
   }, [assignmentCourseId]);
   const [userEditForm, setUserEditForm] = useState({ displayName: '', phone: '' });
   const [addStudentOpen, setAddStudentOpen] = useState(false);
-  const [newStudent, setNewStudent] = useState({ displayName: '', email: '', phone: '', password: '', branchId: 'online' });
+  const [newStudent, setNewStudent] = useState<{ displayName: string; email: string; phone: string; password: string; branchId: string; role: 'student' | 'teacher' | 'branch_manager' }>({ displayName: '', email: '', phone: '', password: '', branchId: 'online', role: 'student' });
   const [creatingStudent, setCreatingStudent] = useState(false);
 
   // Course Editor State
@@ -2781,7 +2781,7 @@ function AdminOperationsPanels({
           <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({filtered.length})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only accounts assigned the Teacher role are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
           <div className="flex items-center gap-2">
             {tab === 'teachers' && <button type="button" onClick={() => { void onReload(); }} className="rounded-xl border border-slate-400/25 px-3 py-2.5 text-xs font-bold">↻ Refresh</button>}
-            {tab === 'students' && <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>}
+            {tab === 'students' && <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Account'}</button>}
           </div>
         </div>
         {tab === 'students' && addStudentOpen && <form className={`grid grid-cols-1 gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2 xl:grid-cols-3 ${subPanelCls}`} onSubmit={async (event) => {
@@ -2790,7 +2790,7 @@ function AdminOperationsPanels({
           try {
             const created = await adminApi.createAdminStudent(newStudent);
             onUsersChange([created, ...users]);
-            setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online' });
+            setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online', role: 'student' });
             setAddStudentOpen(false);
             onNotify(`Student account created for ${created.displayName}. Share the temporary password securely with the student.`);
           } catch (error) {
@@ -2798,12 +2798,13 @@ function AdminOperationsPanels({
           } finally { setCreatingStudent(false); }
         }}>
           <label className="space-y-1"><span className="block font-bold">Student full name *</span><input required minLength={2} maxLength={100} value={newStudent.displayName} onChange={(event) => setNewStudent((current) => ({ ...current, displayName: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="space-y-1"><span className="block font-bold">Account role *</span><select required value={newStudent.role} onChange={(event) => setNewStudent((current) => ({ ...current, role: event.target.value as 'student' | 'teacher' | 'branch_manager', branchId: event.target.value === 'branch_manager' && current.branchId === 'online' ? (campuses[0]?.id || '') : current.branchId }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="student">Student — self registration allowed</option><option value="teacher">Teacher — Admin created</option><option value="branch_manager">Branch Manager — Admin created</option></select></label>
           <label className="space-y-1"><span className="block font-bold">Email address *</span><input required type="email" maxLength={191} value={newStudent.email} onChange={(event) => setNewStudent((current) => ({ ...current, email: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
           <label className="space-y-1"><span className="block font-bold">Mobile number</span><input type="tel" value={newStudent.phone} onChange={(event) => setNewStudent((current) => ({ ...current, phone: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
           <label className="space-y-1"><span className="block font-bold">Initial password * (min 8 characters)</span><input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={newStudent.password} onChange={(event) => setNewStudent((current) => ({ ...current, password: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
-          <label className="space-y-1"><span className="block font-bold">Branch</span><select value={newStudent.branchId} onChange={(event) => setNewStudent((current) => ({ ...current, branchId: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="online">Online</option>{campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}</select></label>
-          <div className="flex items-end gap-2"><button type="submit" disabled={creatingStudent} className="h-10 rounded-lg bg-orange-600 px-4 font-extrabold text-white disabled:opacity-50">{creatingStudent ? 'Creating…' : 'Create Student Account'}</button><button type="button" onClick={() => setAddStudentOpen(false)} className="h-10 rounded-lg border border-slate-500/30 px-4 font-bold">Cancel</button></div>
-          <p className={`sm:col-span-2 xl:col-span-3 text-[10px] ${mutedText}`}>The account is created as a verified Student account. Give the initial password to the student privately and ask them to change it after signing in.</p>
+          <label className="space-y-1"><span className="block font-bold">Branch</span><select value={newStudent.branchId} onChange={(event) => setNewStudent((current) => ({ ...current, branchId: event.target.value }))} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}><option value="online" disabled={newStudent.role === 'branch_manager'}>Online</option>{campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}</select></label>
+          <div className="flex items-end gap-2"><button type="submit" disabled={creatingStudent} className="h-10 rounded-lg bg-orange-600 px-4 font-extrabold text-white disabled:opacity-50">{creatingStudent ? 'Creating…' : `Create ${newStudent.role === 'branch_manager' ? 'Branch Manager' : newStudent.role === 'teacher' ? 'Teacher' : 'Student'} Account`}</button><button type="button" onClick={() => setAddStudentOpen(false)} className="h-10 rounded-lg border border-slate-500/30 px-4 font-bold">Cancel</button></div>
+          <p className={`sm:col-span-2 xl:col-span-3 text-[10px] ${mutedText}`}>Student accounts may self-register. Teacher and Branch Manager accounts can only be created here by Admin; Branch Manager accounts are restricted to the selected campus. Share initial passwords privately.</p>
         </form>}
         <div className="space-y-2">
           {tab === 'teachers' && filtered.length === 0 && (

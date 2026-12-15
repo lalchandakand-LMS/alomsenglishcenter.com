@@ -771,14 +771,21 @@ adminRouter.post('/users/:uid/revoke-sessions', requireAdminPin, async (req: Aut
 
 adminRouter.post('/users', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const body = (req.body || {}) as { displayName?: unknown; email?: unknown; phone?: unknown; password?: unknown; branchId?: unknown };
+    const body = (req.body || {}) as { displayName?: unknown; email?: unknown; phone?: unknown; password?: unknown; branchId?: unknown; role?: unknown };
     const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const branchId = typeof body.branchId === 'string' && body.branchId.trim() ? body.branchId.trim() : 'online';
+    const role = typeof body.role === 'string' ? body.role : 'student';
+    if (!['student', 'teacher', 'branch_manager'].includes(role)) {
+      res.status(400).json({ error: 'Admin-created accounts can only be Student, Teacher, or Branch Manager.' }); return;
+    }
+    if (role === 'branch_manager' && branchId === 'online') {
+      res.status(400).json({ error: 'Select a specific campus for a Branch Manager account.' }); return;
+    }
     if (displayName.length < 2 || displayName.length > 100) {
-      res.status(400).json({ error: 'Student name must be between 2 and 100 characters.' }); return;
+      res.status(400).json({ error: 'Full name must be between 2 and 100 characters.' }); return;
     }
     if (email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' }); return;
@@ -806,11 +813,11 @@ adminRouter.post('/users', requireAdminPin, async (req: AuthenticatedRequest, re
     await db.transaction(async (tx) => {
       await tx.run(
         'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
-        [uid, uid, email, passwordHash, displayName, phone, 'student', branchId, now]
+        [uid, uid, email, passwordHash, displayName, phone, role, branchId, now]
       );
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, req.user!.email, 'admin', 'admin_student_created', `Admin created student account for ${displayName} (${email}).`, now]
+        [`log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, req.user!.email, 'admin', 'admin_user_created', `Admin created ${role} account for ${displayName} (${email}) assigned to ${branchId}.`, now]
       );
     });
     const created = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);

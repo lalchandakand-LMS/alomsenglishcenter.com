@@ -80,8 +80,8 @@ function safeEqualText(a: string, b: string): boolean {
   const left = Buffer.from(a); const right = Buffer.from(b);
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
-function oauthRedirect(res: import('express').Response, key: string, message: string): void {
-  const target = new URL('/', ENV.appUrl);
+function oauthRedirect(res: import('express').Response, key: string, message: string, path = '/'): void {
+  const target = new URL(path, ENV.appUrl);
   target.searchParams.set(key, message);
   res.redirect(303, target.toString());
 }
@@ -243,7 +243,7 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
     const user = mapDbUserToProfile(userRow);
     const { token } = await createTrackedSession(user.uid, user.role, Number(userRow.session_version ?? 0), req);
     setSessionCookie(res, token, req);
-    oauthRedirect(res, 'social_auth', 'success');
+    oauthRedirect(res, 'social_auth', 'success', user.role === 'teacher' ? '/teacher' : '/student');
   } catch (error) {
     oauthRedirect(res, 'social_auth_error', error instanceof Error ? error.message : 'Social sign-in failed. Please try again.');
   }
@@ -628,16 +628,29 @@ authRouter.post('/login', async (req, res) => {
       res.status(403).json({ error: 'Login is temporarily unavailable. Please contact Alom’s English Center.' });
       return;
     }
-    const body = (req.body || {}) as { email?: unknown; password?: unknown };
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const body = (req.body || {}) as { identifier?: unknown; email?: unknown; password?: unknown };
+    // Backward-compatible with older clients that still send { email }.
+    const identifier = typeof body.identifier === 'string'
+      ? body.identifier.trim()
+      : typeof body.email === 'string' ? body.email.trim() : '';
+    const normalizedIdentifier = identifier.toLowerCase();
+    const normalizedPhone = identifier.replace(/[\s()+-]/g, '');
     const password = typeof body.password === 'string' ? body.password : '';
 
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required.' });
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Email or mobile number and password are required.' });
+      return;
+    }
+    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))) {
+      res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
+      return;
+    }
+    if (!/@/.test(identifier) && !/^\d{8,15}$/.test(normalizedPhone)) {
+      res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
 
-    const rateKey = `login:${req.ip || 'local'}:${email}`;
+    const rateKey = `login:${req.ip || 'local'}:${normalizedIdentifier}`;
     const limit = await checkPersistentRateLimit(rateKey, 10, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
@@ -648,11 +661,21 @@ authRouter.post('/login', async (req, res) => {
 
     const db = getDb();
     const row = await db.get<Record<string, unknown>>(
-      'SELECT * FROM users WHERE email = ?',
-      [email]
+      `SELECT * FROM users
+       WHERE LOWER(email) = ?
+          OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ?
+       ORDER BY CASE WHEN LOWER(email) = ? THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [normalizedIdentifier, normalizedPhone, normalizedIdentifier]
     );
     if (!row || Number(row.active ?? 1) !== 1) {
       res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+    // A phone number is a login credential only after ownership verification.
+    // Until the SMS OTP provider is configured, unverified phone numbers must not authenticate.
+    if (!/@/.test(identifier) && Number(row.phone_verified ?? 0) !== 1) {
+      res.status(401).json({ error: 'This mobile number has not been verified. Please sign in with your email until phone OTP is enabled.' });
       return;
     }
 

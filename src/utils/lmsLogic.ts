@@ -788,6 +788,7 @@ export function parseInitialAppRoute(
     category: 'landing-category',
     'landing-category': 'landing-category',
     'live-classes': 'live-classes',
+    student: 'my-learning',
     'my-learning': 'my-learning',
     teacher: 'teacher',
     'branch-manager': 'branch-manager',
