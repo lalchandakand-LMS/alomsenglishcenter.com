@@ -672,6 +672,12 @@ authRouter.post('/login', async (req, res) => {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
+    // A phone number is a login credential only after ownership verification.
+    // Until the SMS OTP provider is configured, unverified phone numbers must not authenticate.
+    if (!/@/.test(identifier) && Number(row.phone_verified ?? 0) !== 1) {
+      res.status(401).json({ error: 'This mobile number has not been verified. Please sign in with your email until phone OTP is enabled.' });
+      return;
+    }
 
     const valid = await verifySecret(password, String(row.password_hash || ''));
     if (!valid) {
