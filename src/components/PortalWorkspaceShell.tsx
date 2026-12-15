@@ -834,7 +834,7 @@ export function PortalWorkspaceShell({
         >
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className="aec-admin-live-pulse h-2 w-2 rounded-full bg-emerald-400" />
               System Online
             </span>
             <span>|</span>
