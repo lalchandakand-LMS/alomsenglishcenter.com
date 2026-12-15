@@ -321,7 +321,7 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
           <div className="flex h-16 items-center gap-3 px-2 py-0 mb-3">
@@ -465,11 +465,7 @@ export function PortalWorkspaceShell({
             aria-controls="portal-navigation"
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen(true)}
-            className={`shrink-0 p-2 rounded-xl border lg:hidden ${
-              isSharedGlassWorkspace
-                ? isDark ? 'border-orange-300/20 bg-[#302014] text-orange-100' : 'border-orange-200 bg-orange-50 text-orange-800'
-                : isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'
-            }`}
+            className={`shrink-0 p-2 rounded-xl border lg:hidden ${isDark ? 'bg-slate-900/70 border-sky-400/20 text-sky-100 hover:border-sky-400/50' : 'bg-white/80 border-sky-300/40 text-slate-700 hover:border-sky-500/60'}`}
           >
             <Menu className="w-4 h-4" />
           </button>
@@ -652,7 +648,7 @@ export function PortalWorkspaceShell({
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0">{(userDisplayName || 'AC').slice(0, 2).toUpperCase()}</div>
                   )}
                   <div className="hidden xl:block leading-tight max-w-[130px] text-left">
-                    <p className="text-xs font-bold truncate">{userDisplayName.replace(/\\s*\\(Admin\\)\\s*$/i, '')}</p>
+                    <p className="text-xs font-bold truncate">{userDisplayName.replace(/\s*\(Admin\)\s*$/i, '')}</p>
                     <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'সুপার অ্যাডমিন' : 'Super Admin') : roleBadgeLabel}</p>
                   </div>
                   <ChevronDown className={`w-4 h-4 ${mutedText} transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
@@ -660,7 +656,7 @@ export function PortalWorkspaceShell({
                 {profileMenuOpen && (
                   <div role="menu" data-testid="portal-profile-menu" className={`absolute right-0 mt-2 z-50 w-60 overflow-hidden rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl ${isDark ? 'border-sky-400/20 bg-slate-950/95 text-slate-100' : 'border-sky-300/40 bg-white/95 text-slate-800'}`}>
                     <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); openProfileModal(); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'প্রোফাইল' : 'Profile'}</span></button>
-                    <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); if (role === 'admin') onSelectTab('updates'); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'সেটিংস' : 'Settings'}</span></button>
+                    <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); if (role === 'admin') onSelectTab('app-control'); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'সেটিংস' : 'Settings'}</span></button>
                     <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); onNavigateView?.(role === 'admin' ? 'my-learning' : 'home'); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'পোর্টাল পরিবর্তন' : 'Switch Portal'}</span></button>
                     {role === 'admin' && (
                       <>
