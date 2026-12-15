@@ -61,7 +61,7 @@ function FacultyCard({teacher,lang,accent,cdnBaseUrl,onOpen}:{teacher:TeacherPro
    </div>
    <div className="mt-auto flex items-center gap-2 pt-4">
     <button type="button" onClick={onOpen} className="flex-1 rounded-xl px-3 py-3 text-xs font-extrabold text-white shadow-sm transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101a2c]" style={{background:accent}}>{lang==='bn'?'প্রোফাইল দেখুন':'View Profile'}</button>
-    {teacher.phone&&<a href={`tel:${teacher.phone.replace(/[^+\\d]/g,'')}`} aria-label={lang==='bn'?'ফোনে যোগাযোগ':'Call teacher'} className="rounded-xl border border-white/15 p-3 text-slate-200 transition-colors hover:border-orange-300/40 hover:bg-orange-400/10"><Phone className="h-4 w-4"/></a>}
+    {teacher.phone&&<a href={`tel:${teacher.phone.replace(/[^+\d]/g,'')}`} aria-label={lang==='bn'?'ফোনে যোগাযোগ':'Call teacher'} className="rounded-xl border border-white/15 p-3 text-slate-200 transition-colors hover:border-orange-300/40 hover:bg-orange-400/10"><Phone className="h-4 w-4"/></a>}
     {!teacher.phone&&teacher.email&&<a href={`mailto:${teacher.email}`} aria-label="Email teacher" className="rounded-xl border border-white/15 p-3 text-slate-200 transition-colors hover:border-orange-300/40 hover:bg-orange-400/10"><Mail className="h-4 w-4"/></a>}
    </div>
   </div>
