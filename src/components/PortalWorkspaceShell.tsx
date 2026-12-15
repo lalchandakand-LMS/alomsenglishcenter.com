@@ -63,6 +63,7 @@ export interface PortalNavGroup {
 interface PortalWorkspaceShellProps {
   role: UserRole;
   roleTitle: string;
+  roleBadgeOverride?: string;
   roleSubtitle: string;
   user?: UserProfile;
   userDisplayName: string;
@@ -91,6 +92,7 @@ interface PortalWorkspaceShellProps {
 export function PortalWorkspaceShell({
   role,
   roleTitle,
+  roleBadgeOverride,
   roleSubtitle,
   user,
   userDisplayName,
@@ -246,8 +248,8 @@ export function PortalWorkspaceShell({
     : isDark ? 'border border-sky-400/20 bg-gradient-to-r from-[#09122C] via-[#0B173D] to-[#081534] text-white' : 'border border-slate-200 bg-gradient-to-r from-sky-50 via-white to-amber-50 text-slate-900 shadow-sm';
   const heroSubCls = isDark || isSharedGlassWorkspace ? 'text-slate-200' : 'text-slate-600';
 
-  const roleBadgeLabel =
-    role === 'student'
+  const roleBadgeLabel = roleBadgeOverride ||
+    (role === 'student'
       ? lang === 'bn'
         ? 'স্টুডেন্ট'
         : 'Student'
@@ -263,7 +265,7 @@ export function PortalWorkspaceShell({
             ? lang === 'bn'
               ? 'ব্রাঞ্চ ম্যানেজার'
               : 'Branch Manager'
-            : 'Admin';
+            : 'Admin');
 
   return (
     <div
