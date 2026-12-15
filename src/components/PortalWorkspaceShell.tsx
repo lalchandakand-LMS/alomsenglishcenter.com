@@ -857,11 +857,15 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className={`${role === 'admin' ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-6 space-y-6`}>
+        <main className={`${role === 'admin' ? 'flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-6 space-y-6`}>
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >
-            <div className={isDark ? 'text-slate-100' : 'text-slate-900'}>{children}</div>
+            <div className={`min-w-0 w-full max-w-full ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              <div className={role === 'admin' ? 'aec-admin-workspace-content min-w-0 w-full max-w-full' : 'min-w-0 w-full'}>
+                {children}
+              </div>
+            </div>
           </PortalThemeContext.Provider>
         </main>
 
