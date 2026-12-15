@@ -581,8 +581,8 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
       id: 'faq-1',
       questionBn: '১) আলমস ইংলিশ সেন্টারে কীভাবে অনলাইন ও অফলাইন ক্লাস করা যায়?',
       questionEn: '1) How can I join both online live batches and offline campus classes?',
-      answerBn: 'কোর্স কার্ডে ভর্তি হয়ে অনলাইন ড্যাশবোর্ড থেকে লাইভ ও রেকর্ডেড ক্লাস করতে পারবেন, অথবা উত্তরা, পান্থপথ ও মিরপুর-১০ ক্যাম্পাসে সরাসরি উপস্থিত হয়ে অফলাইন ব্যাচে অংশ নিতে পারবেন।',
-      answerEn: 'Enroll online for instant recorded & interactive Zoom/LMS sessions, or pick your nearest branch (Uttara, Panthapath, Mirpur-10) for multimedia classroom batches.',
+      answerBn: 'কোর্স কার্ডে ভর্তি হয়ে অনলাইন ড্যাশবোর্ড থেকে লাইভ ও রেকর্ডেড ক্লাস করতে পারবেন, অথবা আপনার নিকটস্থ সক্রিয় ক্যাম্পাসে সরাসরি উপস্থিত হয়ে অফলাইন ব্যাচে অংশ নিতে পারবেন।',
+      answerEn: 'Enroll online for instant recorded & interactive Zoom/LMS sessions, or pick an active nearby campus for multimedia classroom batches.',
       active: true,
       order: 1,
     },
@@ -1212,9 +1212,9 @@ export const SEED_CERTIFICATES: Certificate[] = [
 ];
 
 export const SEED_BRANCH_MANAGERS: BranchManagerProfile[] = [
-  { id: 'bm-uttara-campus', email: 'uttara.manager@alomsenglishcenter.com', name: 'Tariqul Islam', phone: '+8801711002233', branchName: 'Uttara Campus', city: 'Dhaka', active: true },
-  { id: 'bm-panthapath-campus', email: 'panthapath.manager@alomsenglishcenter.com', name: 'Sadia Afrin', phone: '+8801711004455', branchName: 'Panthapath Campus', city: 'Dhaka', active: true },
-  { id: 'bm-mirpur-10-campus', email: 'mirpur.manager@alomsenglishcenter.com', name: 'Rakibul Hasan', phone: '+8801711006677', branchName: 'Mirpur-10 Campus', city: 'Dhaka', active: true },
+  { id: 'bm-uttara-campus', email: 'uttara.manager@alomsenglishcenter.com', name: 'Tariqul Islam', phone: '', branchName: 'Uttara Campus', city: 'Dhaka', active: true },
+  { id: 'bm-panthapath-campus', email: 'panthapath.manager@alomsenglishcenter.com', name: 'Sadia Afrin', phone: '', branchName: 'Panthapath Campus', city: 'Dhaka', active: true },
+  { id: 'bm-mirpur-10-campus', email: 'mirpur.manager@alomsenglishcenter.com', name: 'Rakibul Hasan', phone: '', branchName: 'Mirpur-10 Campus', city: 'Dhaka', active: true },
 ];
 
 export const SEED_GUARDIAN_REPORTS: GuardianReport[] = [
