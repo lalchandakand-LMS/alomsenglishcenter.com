@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Bell,
@@ -127,6 +127,18 @@ export function PortalWorkspaceShell({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [expandedNavItems, setExpandedNavItems] = useState<string[]>([]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (role !== 'admin') return;
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, [role]);
   useEffect(() => {
     const activeParent = navGroups.flatMap((group) => group.items).find((item) => item.children?.some((child) => child.id === activeTab));
     if (activeParent) setExpandedNavItems((current) => current.includes(activeParent.id) ? current : [...current, activeParent.id]);
@@ -409,9 +421,9 @@ export function PortalWorkspaceShell({
             >
               <GraduationCap className={`w-5 h-5 ${isSharedGlassWorkspace ? 'text-cyan-200' : isDark ? 'text-sky-300' : 'text-sky-600'}`} />
             </div>
-            <p className="text-xs font-extrabold">{roleTitle}</p>
+            <p className="text-xs font-extrabold">{role === 'admin' ? (lang === 'bn' ? 'ইংরেজি শিখুন' : 'Learn English') : roleTitle}</p>
             <p className={`text-[11px] mb-3 truncate ${isDark || isSharedGlassWorkspace ? 'text-sky-200/80' : 'text-slate-600'}`}>
-              {roleSubtitle}
+              {role === 'admin' ? (lang === 'bn' ? 'আপনার ভবিষ্যৎ গড়ুন' : 'Build Your Future') : roleSubtitle}
             </p>
             <button
               type="button"
@@ -449,11 +461,12 @@ export function PortalWorkspaceShell({
           <div className="relative flex-1 max-w-md">
             <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${mutedText}`} />
             <input
+              ref={searchInputRef}
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange?.(e.target.value)}
               placeholder={
-                lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
+                role === 'admin' ? (lang === 'bn' ? 'যেকোনো কিছু খুঁজুন... (Ctrl + K)' : 'Search anything... (Ctrl + K)') : (lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...')
               }
               className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
                 isSharedGlassWorkspace
