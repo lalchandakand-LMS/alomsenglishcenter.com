@@ -1112,10 +1112,12 @@ adminRouter.post('/coupons', requireAdminPin, async (req: AuthenticatedRequest, 
     const now = new Date().toISOString();
     let couponId = id;
     let action = 'coupon_created';
+    let created = true;
     await db.transaction(async (tx) => {
       const existing = await tx.get<{ id: string }>('SELECT id FROM coupons WHERE UPPER(code) = ?', [code]);
       if (existing) {
         couponId = existing.id;
+        created = false;
         action = 'coupon_updated';
         await tx.run('UPDATE coupons SET discount_percent = ?, active = ?, expires_at = ? WHERE id = ?', [
           discount,
@@ -1135,7 +1137,7 @@ adminRouter.post('/coupons', requireAdminPin, async (req: AuthenticatedRequest, 
           action, `Coupon ${code} ${action === 'coupon_created' ? 'created' : 'updated'} (discount ${discount}%, active ${body.active === false ? 'no' : 'yes'})`, now]
       );
     });
-    res.status(201).json({ id: couponId, code, discountPercent: discount });
+    res.status(created ? 201 : 200).json({ id: couponId, code, discountPercent: discount });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save coupon.' });
   }
