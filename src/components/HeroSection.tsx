@@ -88,12 +88,8 @@ export function HeroSection({
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   })();
-  const activeSliders: HeroSliderItem[] = (
-    settings.heroSliders && settings.heroSliders.length > 0
-      ? settings.heroSliders
-      : SEED_SITE_SETTINGS.heroSliders || []
-  )
-    .filter((s) => s.active && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
+  const activeSliders: HeroSliderItem[] = (settings.heroSliders || [])
+    .filter((s) => s.active && isSafeImageSrc(s.imageUrl) && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
     .sort((a, b) => a.order - b.order);
 
   useEffect(() => {
@@ -117,7 +113,7 @@ export function HeroSection({
   const slideImagePosition = currentSlide?.imagePosition === 'top' ? 'center top' : currentSlide?.imagePosition === 'bottom' ? 'center bottom' : 'center center';
   const previousSlide = activeSliders.length > 1 ? activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length] : undefined;
   const nextSlide = activeSliders.length > 1 ? activeSliders[(slideIdx + 1) % activeSliders.length] : undefined;
-  const sliderImageFit = carouselCfg.imageFit === 'cover' ? 'cover' : 'contain';
+  const sliderImageFit = carouselCfg.imageFit === 'contain' ? 'contain' : 'cover';
   // Keep the main banner uncropped by default; side previews remain optional and desktop-only.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
