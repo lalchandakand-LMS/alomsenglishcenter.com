@@ -98,7 +98,7 @@ function isVerifiedCampusPhone(phone?: string): boolean {
 
 function noticeBelongsToActiveCampus(branchName: string | undefined, campuses: SiteSettings['campuses']): boolean {
   if (!branchName?.trim()) return true;
-  const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\\s\\-–—]+/g, ' ');
+  const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\s\-–—]+/g, ' ');
   const target = normalize(branchName);
   return (campuses || []).some((campus) => {
     const names = [campus.nameBn, campus.nameEn].filter(Boolean).map(normalize);
@@ -108,7 +108,7 @@ function noticeBelongsToActiveCampus(branchName: string | undefined, campuses: S
 
 function sanitizeRetiredCampusCopy(value: string | undefined, campuses: SiteSettings['campuses'], lang: AppLanguage): string {
   if (!value) return '';
-  const retiredBranchPattern = /উত্তরা|পান্থপথ|মিরপুর\\s*[-–]?\\s*১০|uttara|panthapath|mirpur\\s*[-–]?\\s*10/i;
+  const retiredBranchPattern = /উত্তরা|পান্থপথ|মিরপুর\s*[-–]?\s*১০|uttara|panthapath|mirpur\s*[-–]?\s*10/i;
   if (!retiredBranchPattern.test(value)) return value;
   const activeNames = (campuses || []).map((campus) => `${campus.nameBn} ${campus.nameEn}`).join(' ');
   if (retiredBranchPattern.test(activeNames)) return value;
