@@ -832,6 +832,9 @@ export const apiClient = {
       verifyUrl: string;
     }> }>('/api/admin/student-id-cards'),
 
+  trackPublicPageView: (path: string) =>
+    request<void>('/api/visitor/track', { method: 'POST', body: JSON.stringify({ path }) }),
+
   getAdminVisitorAnalytics: () =>
     request<{
       totalViews: number; uniqueVisitors: number; todayViews: number; todayUniqueVisitors: number;
