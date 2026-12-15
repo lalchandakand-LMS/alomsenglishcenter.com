@@ -2799,3 +2799,12 @@
 @media (prefers-reduced-motion: reduce) {
   .aec-watch-second-hand { transition: none; }
 }
+
+
+/* Admin dashboard cards: remove awkward rounded corners for a clean, crisp finish. */
+.aec-admin-reference-theme .aec-admin-stat-card,
+.aec-admin-reference-theme .aec-admin-glass-panel,
+.aec-admin-reference-theme .aec-admin-course-tile,
+.aec-admin-reference-theme .aec-tilt3d-card__inner {
+  border-radius: 0 !important;
+}
