@@ -2808,3 +2808,163 @@
 .aec-admin-reference-theme .aec-tilt3d-card__inner {
   border-radius: 0 !important;
 }
+
+
+/* AEC 3D Neon Control Center — dashboard visual layer. */
+.aec-admin-reference-theme:has(.aec-admin-dark) {
+  font-family: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+  background-color: #030714 !important;
+  background-image:
+    radial-gradient(ellipse at 8% 8%, rgba(37, 99, 235, .30), transparent 34rem),
+    radial-gradient(ellipse at 94% 10%, rgba(249, 115, 22, .24), transparent 32rem),
+    radial-gradient(ellipse at 52% 46%, rgba(124, 58, 237, .18), transparent 38rem),
+    radial-gradient(ellipse at 92% 92%, rgba(34, 211, 238, .17), transparent 34rem),
+    radial-gradient(ellipse at 8% 94%, rgba(234, 88, 12, .18), transparent 32rem),
+    linear-gradient(118deg, transparent 0 18%, rgba(56, 189, 248, .055) 18.2%, transparent 18.7% 57%, rgba(249, 115, 22, .05) 57.2%, transparent 57.7%),
+    linear-gradient(154deg, transparent 0 36%, rgba(168, 85, 247, .045) 36.2%, transparent 36.7% 78%, rgba(34, 211, 238, .045) 78.2%, transparent 78.7%),
+    linear-gradient(145deg, #030714 0%, #071329 52%, #030714 100%) !important;
+  background-attachment: fixed !important;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::before,
+.aec-admin-reference-theme:has(.aec-admin-dark)::after {
+  mix-blend-mode: screen;
+  filter: blur(48px);
+  opacity: .42;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::before {
+  width: 32rem;
+  height: 32rem;
+  top: -8rem;
+  left: -12rem;
+  background: radial-gradient(circle, rgba(56, 189, 248, .46), rgba(37, 99, 235, .12) 42%, transparent 72%);
+  animation: aec-neon-flare-drift 7.5s ease-in-out infinite alternate;
+}
+.aec-admin-reference-theme:has(.aec-admin-dark)::after {
+  width: 34rem;
+  height: 34rem;
+  right: -14rem;
+  bottom: -10rem;
+  background: radial-gradient(circle, rgba(168, 85, 247, .38), rgba(249, 115, 22, .10) 48%, transparent 74%);
+  animation: aec-neon-flare-drift 8.2s ease-in-out -3.5s infinite alternate;
+}
+.aec-admin-dark .aec-admin-glass-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, .26) !important;
+  background:
+    linear-gradient(145deg, rgba(13, 27, 57, .90), rgba(7, 15, 34, .86)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+  box-shadow:
+    0 0 16px rgba(34, 211, 238, .12),
+    0 0 38px rgba(37, 99, 235, .12),
+    inset 0 1px 0 rgba(255, 255, 255, .10),
+    inset 0 -1px 0 rgba(168, 85, 247, .18) !important;
+}
+.aec-admin-dark .aec-admin-glass-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(115deg, rgba(255,255,255,.82), rgba(56,189,248,.78), rgba(37,99,235,.76), rgba(168,85,247,.72), rgba(251,191,36,.62), rgba(255,255,255,.50));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.aec-admin-dark .aec-admin-glass-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: -45%;
+  width: 34%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.95), rgba(56,189,248,.88), transparent);
+  box-shadow: 0 0 12px rgba(56,189,248,.55);
+  animation: aec-admin-panel-glint 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.aec-admin-dark .aec-admin-stat-card {
+  border-radius: 0 !important;
+  transform-style: preserve-3d;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.26), inset 0 -7px 0 rgba(0,0,0,.20), 0 14px 30px rgba(0,0,0,.30);
+  animation: aec-admin-kpi-edge-pulse 4s ease-in-out infinite;
+}
+.aec-admin-dark .aec-admin-stat-card--blue {
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(34,211,238,.65), transparent 42%), linear-gradient(145deg, #1e3a8a 0%, #1d4ed8 48%, #0284c7 78%, #22d3ee 100%) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--green {
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(74,222,128,.55), transparent 42%), linear-gradient(145deg, #064e3b 0%, #059669 48%, #10b981 78%, #4ade80 100%) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--purple {
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(244,114,182,.55), transparent 42%), linear-gradient(145deg, #4c1d95 0%, #7e22ce 48%, #a855f7 78%, #f472b6 100%) !important;
+}
+.aec-admin-dark .aec-admin-stat-card--orange {
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(250,204,21,.58), transparent 42%), linear-gradient(145deg, #9a3412 0%, #ea580c 48%, #f97316 78%, #facc15 100%) !important;
+}
+.aec-admin-dark .aec-admin-stat-card::after {
+  animation: none;
+}
+.aec-admin-dark .aec-admin-stat-card:hover::after {
+  animation: aec-admin-shine-sweep .7s ease-out both;
+}
+.aec-admin-dark .aec-admin-stat-card .relative.z-10 > span:first-child {
+  transform: translateZ(24px);
+}
+.aec-admin-dark .aec-admin-stat-card .relative.z-10 p {
+  transform: translateZ(16px);
+}
+.aec-admin-dark .aec-admin-stat-card:hover {
+  filter: brightness(1.08) saturate(1.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.36), inset 0 -7px 0 rgba(0,0,0,.24), 0 0 24px rgba(34,211,238,.22), 0 20px 42px rgba(0,0,0,.38);
+}
+.aec-admin-dark .aec-admin-health-gauge {
+  animation: aec-admin-glow-breathe 2.8s ease-in-out infinite;
+}
+.aec-admin-dark .aec-admin-reference-hero .aec-admin-hero-slogan {
+  text-shadow: 0 0 22px rgba(56,189,248,.22), 0 4px 18px rgba(0,0,0,.55);
+}
+.aec-admin-dark .aec-admin-reference-hero .animate-pulse {
+  animation: aec-admin-live-pulse 1.8s ease-in-out infinite;
+}
+@keyframes aec-neon-flare-drift {
+  0%, 100% { transform: translate3d(0,0,0) scale(.94); opacity: .72; }
+  50% { transform: translate3d(22px,-16px,0) scale(1.10); opacity: 1; }
+}
+@keyframes aec-admin-panel-glint {
+  0%, 8% { left: -45%; opacity: 0; }
+  18%, 78% { opacity: .9; }
+  100% { left: 115%; opacity: 0; }
+}
+@keyframes aec-admin-shine-sweep {
+  from { left: -45%; opacity: 0; }
+  18% { opacity: .9; }
+  to { left: 125%; opacity: 0; }
+}
+@keyframes aec-admin-kpi-edge-pulse {
+  0%, 100% { filter: saturate(1); }
+  50% { filter: saturate(1.10) brightness(1.025); }
+}
+@keyframes aec-admin-glow-breathe {
+  0%, 100% { filter: drop-shadow(0 0 5px rgba(34,211,238,.18)); }
+  50% { filter: drop-shadow(0 0 14px rgba(16,185,129,.48)); }
+}
+@keyframes aec-admin-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .55; transform: scale(.86); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-reference-theme:has(.aec-admin-dark)::before,
+  .aec-admin-reference-theme:has(.aec-admin-dark)::after,
+  .aec-admin-dark .aec-admin-glass-panel::after,
+  .aec-admin-dark .aec-admin-stat-card,
+  .aec-admin-dark .aec-admin-health-gauge,
+  .aec-admin-dark .aec-admin-reference-hero .animate-pulse {
+    animation: none !important;
+  }
+  .aec-admin-dark .aec-admin-stat-card:hover::after { animation: none !important; }
+}
