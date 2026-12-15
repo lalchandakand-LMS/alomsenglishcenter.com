@@ -111,6 +111,14 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CourseCategory | string>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  useEffect(() => {
+    const privateViews: AppView[] = ['admin', 'classroom', 'my-learning', 'teacher-studio', 'branch-manager', 'guardian', 'certificate-verification'];
+    if (privateViews.includes(activeView)) return;
+    void apiClient.trackPublicPageView(window.location.pathname).catch(() => {
+      // Visitor analytics must never interrupt public navigation.
+    });
+  }, [activeView, landingCategorySlug, selectedCourse?.id]);
+
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [classroomLessons, setClassroomLessons] = useState<Lesson[]>([]);
   const [initialLessonId, setInitialLessonId] = useState<string | undefined>(undefined);
