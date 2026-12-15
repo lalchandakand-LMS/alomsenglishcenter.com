@@ -2132,7 +2132,6 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
       start.setUTCDate(start.getUTCDate() - (range === '30d' ? 29 : 89));
     }
     const startKey = start.toISOString().slice(0, 10);
-    const bucketExpression = `SUBSTR(${'created_at'}, 1, ${bucketLength})`;
     const db = getDb();
     const [students, enrollments, courseViews] = await Promise.all([
       db.all<{ bucket: string; total: number | string }>(
