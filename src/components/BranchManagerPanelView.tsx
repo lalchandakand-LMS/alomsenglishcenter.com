@@ -357,6 +357,7 @@ export function BranchManagerPanelView({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [admissions, setAdmissions] = useState<Array<{
     id: string;
+    branchId: string;
     txId: string;
     studentName: string;
     studentEmail: string;
