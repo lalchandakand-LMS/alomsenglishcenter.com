@@ -2978,3 +2978,14 @@
 .aec-portal-sidebar-scroll::-webkit-scrollbar-track { background:rgba(15,23,42,.38); border-radius:999px; }
 .aec-portal-sidebar-scroll::-webkit-scrollbar-thumb { background:linear-gradient(180deg,rgba(34,211,238,.65),rgba(100,116,139,.72)); border-radius:999px; border:1px solid rgba(15,23,42,.5); }
 @media (prefers-reduced-motion:reduce) { .aec-branch-kpi::after { transition:none; } }
+
+
+/* Teacher Studio operational dashboard */
+.aec-teacher-kpi { position:relative; isolation:isolate; overflow:hidden; border-color:rgba(103,232,249,.22); background-image:linear-gradient(135deg,rgba(34,211,238,.08),transparent 55%,rgba(124,58,237,.06)); box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(2,8,23,.18); transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease; }
+.aec-teacher-kpi::after { content:""; position:absolute; inset:0 auto 0 0; width:2px; background:linear-gradient(180deg,#22d3ee,#a78bfa,#f97316); opacity:.9; }
+.aec-teacher-kpi:hover { transform:translateY(-3px); border-color:rgba(103,232,249,.5); box-shadow:0 0 24px rgba(34,211,238,.12),inset 0 1px 0 rgba(255,255,255,.1); }
+.aec-teacher-kpi-icon { display:inline-flex; width:38px; height:38px; align-items:center; justify-content:center; border-radius:999px; border:1px solid currentColor; background:rgba(255,255,255,.07); box-shadow:0 0 18px currentColor; }
+.aec-teacher-emerald { color:#6ee7b7; } .aec-teacher-rose { color:#fda4af; } .aec-teacher-amber { color:#fcd34d; } .aec-teacher-sky { color:#7dd3fc; }
+.aec-teacher-widget { border-color:rgba(103,232,249,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 28px rgba(2,8,23,.14); }
+.aec-teacher-quick-actions { padding:12px; border:1px solid rgba(103,232,249,.14); border-radius:16px; background:rgba(2,8,23,.18); }
+@media (prefers-reduced-motion:reduce) { .aec-teacher-kpi { transition:none; } .aec-teacher-kpi:hover { transform:none; } }

@@ -15,6 +15,10 @@ import {
   ShieldCheck,
   Trash2,
   Video,
+  Play,
+  FileText,
+  CalendarDays,
+  Clock3,
 } from 'lucide-react';
 import type {
   AppNotification,
@@ -58,7 +62,7 @@ interface TeacherPanelViewProps {
   lang: AppLanguage;
 }
 
-type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'assignments' | 'attendance' | 'verification';
+type TeacherTab = 'overview' | 'courses' | 'lessons' | 'live' | 'exams' | 'question-bank' | 'assignments' | 'attendance' | 'verification';
 
 function TeacherTabContent({
   tab,
@@ -72,6 +76,7 @@ function TeacherTabContent({
   submissions,
   attendance,
   onReload,
+  onSelectTab,
   lang,
 }: {
   tab: TeacherTab;
@@ -85,6 +90,7 @@ function TeacherTabContent({
   submissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
   onReload: () => Promise<void>;
+  onSelectTab: (tab: TeacherTab) => void;
   lang: AppLanguage;
 }) {
   const { panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls } =
@@ -95,8 +101,18 @@ function TeacherTabContent({
   const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const q = searchQuery.trim().toLowerCase();
+  const dateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const todayKey = dateKey(clockNow);
+  const todayLiveClasses = liveClasses.filter((item) => item.active && !item.trashed && dateKey(item.scheduledIso) === todayKey).sort((a,b) => Date.parse(a.scheduledIso)-Date.parse(b.scheduledIso));
+  const todayAttendance = attendance.filter((item) => dateKey(item.sessionDate) === todayKey);
+  const pendingScripts = submissions.filter((item) => item.status === 'submitted');
+  const weeklyAttendance = Array.from({length:7},(_,index) => { const d = new Date(clockNow); d.setDate(d.getDate()-(6-index)); const key = dateKey(d.getTime()); return { key, label: d.toLocaleDateString('en-US',{weekday:'short'}), count: attendance.filter((item) => dateKey(item.sessionDate) === key).length }; });
+  const weeklyMax = Math.max(1,...weeklyAttendance.map((item) => item.count));
+  const teacherCourses = courses.filter((course) => !course.trashed).slice(0,8);
 
   // Course creation
   const [courseDraft, setCourseDraft] = useState({
@@ -565,31 +581,61 @@ function TeacherTabContent({
       {tab === 'overview' && (
         <>
           <div className={`rounded-2xl p-6 ${heroBannerCls}`}>
-            <p className="text-xs font-bold text-amber-400 uppercase">Teacher Studio</p>
-            <h1 className="mt-1 text-2xl font-extrabold">{user.displayName} — Faculty Workspace</h1>
-            <p className={`mt-1 text-xs ${heroSubCls}`}>
-              Manage curriculum modules, video lessons, live classes, question banks, and assignments.
-            </p>
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+              <div className="min-w-0"><p className="text-xs font-bold text-amber-300 uppercase tracking-widest">Teacher Studio</p>
+                <h1 className="mt-1 text-2xl font-extrabold">{user.displayName} — Faculty Workspace</h1>
+                <p className={`mt-1 text-xs ${heroSubCls}`}>Manage curriculum modules, video lessons, live classes, question banks, and assignments.</p>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 xl:justify-end">
+                <div className="rounded-xl border border-white/20 bg-slate-950/20 px-4 py-2.5 min-w-[190px]"><div className="flex items-center gap-2 text-cyan-200"><Clock3 className="h-4 w-4"/><span className="text-[10px] font-bold uppercase tracking-widest">Live date & time</span></div><p className="mt-1 text-xl font-black font-mono tabular-nums">{new Date(clockNow).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</p><p className="text-[10px] text-blue-100/80">{new Date(clockNow).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div>
+                <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>todayLiveClasses[0]?setActiveLiveRoom(todayLiveClasses[0]):onSelectTab('live')} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2.5 text-[10px] font-extrabold text-white"><Play className="h-3.5 w-3.5"/>Go Live</button><button type="button" onClick={()=>onSelectTab('lessons')} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-300 px-3 py-2.5 text-[10px] font-extrabold text-slate-950"><Plus className="h-3.5 w-3.5"/>Upload Lesson</button><button type="button" onClick={()=>onSelectTab('exams')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-2.5 text-[10px] font-extrabold text-white"><Plus className="h-3.5 w-3.5"/>Create Exam</button></div>
+              </div>
+            </div>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className={`rounded-2xl p-4 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Courses</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-emerald-400">{courses.length}</p>
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+              {[
+                {label:'Active Courses',value:courses.filter((c)=>c.published&&!c.trashed).length,sub:'Published courses',icon:<BookOpen className="h-5 w-5"/>,tone:'emerald'},
+                {label:'Scheduled Today',value:todayLiveClasses.length,sub:'Live sessions today',icon:<Radio className="h-5 w-5"/>,tone:'rose'},
+                {label:'Running Exams',value:exams.filter((e)=>e.active).length,sub:'Active timed exams',icon:<HelpCircle className="h-5 w-5"/>,tone:'amber'},
+                {label:'Scripts Left',value:pendingScripts.length,sub:'Submissions awaiting grades',icon:<ClipboardCheck className="h-5 w-5"/>,tone:'sky'},
+              ].map((item)=><div key={item.label} className={`aec-teacher-kpi rounded-2xl p-4 ${panelCls}`}>
+                <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold tracking-wide">{item.label}</span><span className={`aec-teacher-kpi-icon aec-teacher-${item.tone}`}>{item.icon}</span></div>
+                <p className="mt-3 text-3xl font-black font-mono tabular-nums">{item.value}</p>
+                <p className={`mt-1 text-[10px] ${mutedText}`}>{item.sub}</p>
+              </div>)}
             </div>
-            <div className={`rounded-2xl p-4 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Live Classes</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-rose-400">{liveClasses.length}</p>
-            </div>
-            <div className={`rounded-2xl p-4 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Active Exams</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-amber-400">{exams.length}</p>
-            </div>
-            <div className={`rounded-2xl p-4 ${panelCls}`}>
-              <p className={`text-xs ${mutedText}`}>Pending Grading</p>
-              <p className="mt-1 text-2xl font-extrabold font-mono text-sky-400">
-                {submissions.filter((s) => s.status === 'submitted').length}
-              </p>
-            </div>
+
+          </div>
+          <div className="aec-teacher-quick-actions flex flex-wrap gap-2">
+            {[
+              {label:'Upload Video / Note',icon:<FileText className="h-4 w-4"/>,tab:'lessons' as TeacherTab},
+              {label:'Schedule Live',icon:<CalendarPlus className="h-4 w-4"/>,tab:'live' as TeacherTab},
+              {label:'New Timed Exam',icon:<HelpCircle className="h-4 w-4"/>,tab:'exams' as TeacherTab},
+              {label:'Create Assignment',icon:<ClipboardCheck className="h-4 w-4"/>,tab:'assignments' as TeacherTab},
+              {label:'Mark Attendance',icon:<CalendarCheck className="h-4 w-4"/>,tab:'attendance' as TeacherTab},
+            ].map((item)=><button key={item.tab} type="button" onClick={()=>onSelectTab(item.tab)} className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/20 bg-cyan-400/10 px-3 py-2.5 text-[11px] font-bold text-cyan-100 hover:bg-cyan-400/20"><Plus className="h-3.5 w-3.5"/>{item.icon}{item.label}</button>)}
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
+              <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Today's Live Classes</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Schedule, enrolled seats and classroom access</p></div><button type="button" onClick={()=>onSelectTab('live')} className="text-[11px] font-bold text-cyan-300">All classes →</button></div>
+              {todayLiveClasses.length ? <div className="space-y-2">{todayLiveClasses.slice(0,4).map((item)=><div key={item.id} className={`flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl p-3 ${subPanelCls}`}><div className="rounded-xl bg-rose-500/15 p-2.5 text-rose-300"><Radio className="h-5 w-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-extrabold truncate">{item.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{new Date(item.scheduledIso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · {item.instructorName}</p><p className={`text-[10px] ${mutedText}`}>{courses.find((c)=>c.id===item.courseId)?.title || item.track} · {item.seatsBooked} / {item.seatsTotal} enrolled</p><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold ${todayAttendance.some((a)=>a.courseId===item.courseId)?'bg-emerald-400/15 text-emerald-300':'bg-amber-400/15 text-amber-300'}`}>{todayAttendance.some((a)=>a.courseId===item.courseId)?'Attendance Marked':'Attendance Pending'}</span></div><button type="button" onClick={()=>setActiveLiveRoom(item)} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2 text-[10px] font-extrabold text-white"><Play className="h-3.5 w-3.5"/>Go Live</button></div>)}</div> : <div className={`rounded-xl border border-dashed border-white/15 p-6 text-center ${mutedText}`}><CalendarDays className="mx-auto h-6 w-6 mb-2 opacity-60"/><p className="text-xs font-bold">No live classes scheduled today</p><button type="button" onClick={()=>onSelectTab('live')} className="mt-3 text-[11px] font-bold text-cyan-300">+ Schedule a class</button></div>}
+            </section>
+            <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
+              <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Grading Queue</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Assignment submissions waiting for review</p></div><span className="rounded-full bg-amber-400/15 px-2.5 py-1 text-[10px] font-bold text-amber-300">{pendingScripts.length} pending</span></div>
+              {pendingScripts.length ? <div className="space-y-2">{pendingScripts.slice(0,5).map((item)=><div key={item.id} className={`flex items-center gap-3 rounded-xl p-3 ${subPanelCls}`}><div className="rounded-lg bg-amber-400/15 p-2 text-amber-300"><ClipboardCheck className="h-4 w-4"/></div><div className="min-w-0 flex-1"><p className="text-xs font-bold truncate">{item.assignmentTitle || 'Assignment submission'}</p><p className={`text-[10px] ${mutedText}`}>{item.studentName || item.studentEmail || 'Student'} · {new Date(item.submittedAt).toLocaleDateString('en-GB')}</p></div><button type="button" onClick={()=>onSelectTab('assignments')} className="rounded-lg bg-amber-400 px-3 py-2 text-[10px] font-extrabold text-slate-950">Grade Now</button></div>)}</div> : <div className="rounded-xl border border-dashed border-emerald-400/25 bg-emerald-400/5 p-7 text-center"><CheckCircle2 className="mx-auto h-7 w-7 text-emerald-400 mb-2"/><p className="text-sm font-extrabold text-emerald-300">All caught up!</p><p className={`mt-1 text-[10px] ${mutedText}`}>No assignment scripts are waiting for grading.</p></div>}
+            </section>
+            <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
+              <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">My Courses Quick Access</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Your published course workspace</p></div><button type="button" onClick={()=>onSelectTab('courses')} className="text-[11px] font-bold text-cyan-300">Manage all →</button></div>
+              {teacherCourses.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{teacherCourses.map((course)=><div key={course.id} className={`overflow-hidden rounded-xl border border-white/10 ${subPanelCls}`}><div className="h-24 bg-slate-900/60">{course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover"/> : <div className="h-full flex items-center justify-center text-cyan-300"><BookOpen className="h-7 w-7"/></div>}</div><div className="p-3"><p className="text-xs font-extrabold line-clamp-1">{course.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{course.enrolledCount || 0} students · {course.lessonCount || 0} lessons</p><div className="mt-3 flex gap-2"><button type="button" onClick={()=>{setSelectedCourseId(course.id);onSelectTab('lessons');}} className="flex-1 rounded-lg bg-cyan-500/15 px-2 py-2 text-[10px] font-bold text-cyan-200">+ Add Lesson</button><button type="button" onClick={()=>{setSelectedCourseId(course.id);onSelectTab('courses');}} className="flex-1 rounded-lg border border-white/10 px-2 py-2 text-[10px] font-bold">Manage</button></div></div></div>)}</div> : <div className={`rounded-xl border border-dashed border-white/15 p-6 text-center text-xs ${mutedText}`}>No courses assigned yet. Create or request a course assignment.</div>}
+            </section>
+            <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
+              <div><h2 className="text-sm font-extrabold">Attendance & Performance Snapshot</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Today's attendance records and last 7 days activity</p></div>
+              <div className="grid grid-cols-3 gap-2">{[{label:'Present',value:todayAttendance.filter((a)=>a.status==='present').length,color:'text-emerald-300'},{label:'Late',value:todayAttendance.filter((a)=>a.status==='late').length,color:'text-amber-300'},{label:'Absent',value:todayAttendance.filter((a)=>a.status==='absent').length,color:'text-rose-300'}].map((item)=><div key={item.label} className={`rounded-xl p-3 text-center ${subPanelCls}`}><p className={`text-xl font-black font-mono ${item.color}`}>{item.value}</p><p className={`text-[10px] ${mutedText}`}>{item.label}</p></div>)}</div>
+              <div className="flex items-end justify-between gap-2 h-24">{weeklyAttendance.map((day)=><div key={day.key} className="flex-1 flex flex-col items-center justify-end gap-1 h-full"><span className="text-[9px] font-mono">{day.count}</span><div className="w-full max-w-7 rounded-t-md bg-gradient-to-t from-blue-600 to-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.25)]" style={{height:`${Math.max(5,(day.count/weeklyMax)*68)}px`}}/><span className={`text-[9px] ${mutedText}`}>{day.label}</span></div>)}</div>
+              <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${subPanelCls}`}><span className={`text-[10px] ${mutedText}`}>Today's class attendance records</span><strong className="text-sm font-mono">{todayAttendance.length}</strong></div>
+              <button type="button" onClick={()=>onSelectTab('attendance')} className="text-[11px] font-bold text-cyan-300">Open attendance register →</button>
+            </section>
           </div>
         </>
       )}
@@ -1185,7 +1231,7 @@ function TeacherTabContent({
         </div>
       )}
 
-      {tab === 'exams' && (
+      {(tab === 'exams' || tab === 'question-bank') && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form onSubmit={handleCreateExam} className={`rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
@@ -1428,7 +1474,6 @@ export function TeacherPanelView({
   onNavigateView,
   onRefreshBootstrap,
   onProfileUpdated,
-  lang,
 }: TeacherPanelViewProps) {
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1488,7 +1533,7 @@ export function TeacherPanelView({
           <Lock className="w-9 h-9 text-rose-600 mx-auto mb-3" />
           <h1 className="text-xl font-extrabold text-slate-900">Teacher Role Required (403)</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Access denied. Your current role is <strong>{user.role}</strong>. Ask Super Admin to promote your account.
+            Access denied. Your current role is <strong>{user.role}</strong>. Ask an administrator to update your role.
           </p>
           <button type="button" onClick={onBackHome} className="mt-5 px-5 py-2.5 bg-slate-900 text-white text-sm font-bold rounded-lg cursor-pointer">
             Back to Home
@@ -1509,6 +1554,7 @@ export function TeacherPanelView({
         ...(user.role === 'teacher' ? [{ id: 'verification', label: 'Verification', icon: <ShieldCheck className="w-4 h-4" />, badge: user.teacherVerificationStatus === 'pending' ? 1 : undefined }] : []),
         { id: 'live', label: 'Live Classes', icon: <Radio className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'exams', label: 'Timed Exams', icon: <HelpCircle className="w-4 h-4" />, badge: exams.length },
+        { id: 'question-bank', label: 'Question Bank', icon: <FileText className="w-4 h-4" /> },
         { id: 'assignments', label: 'Assignments', icon: <ClipboardCheck className="w-4 h-4" />, badge: submissions.length },
       ],
     },
@@ -1518,6 +1564,7 @@ export function TeacherPanelView({
     <PortalWorkspaceShell
       role={user.role}
       roleTitle="Teacher Studio"
+      roleBadgeOverride="Teacher"
       roleSubtitle={user.email}
       user={user}
       userDisplayName={user.displayName}
@@ -1525,7 +1572,7 @@ export function TeacherPanelView({
       brandName={siteSettings?.brandName}
       logoUrl={siteSettings?.seoMeta?.logoUrl}
       glassSettings={siteSettings?.themeColors}
-      lang={lang}
+      lang="en"
       navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={(id) => setActiveTab(id as TeacherTab)}
@@ -1556,7 +1603,8 @@ export function TeacherPanelView({
         submissions={submissions}
         attendance={attendance}
         onReload={loadTeacherData}
-        lang={lang}
+        onSelectTab={setActiveTab}
+        lang="en"
       />
     </PortalWorkspaceShell>
   );
