@@ -3000,3 +3000,58 @@
 .aec-teacher-widget { border-color:rgba(103,232,249,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 28px rgba(2,8,23,.14); }
 .aec-teacher-quick-actions { padding:12px; border:1px solid rgba(103,232,249,.14); border-radius:16px; background:rgba(2,8,23,.18); }
 @media (prefers-reduced-motion:reduce) { .aec-teacher-kpi { transition:none; } .aec-teacher-kpi:hover { transform:none; } }
+
+
+/* Pure-CSS three-layer cosmic neon canvas for the Admin workspace */
+ .aec-neon-canvas {
+  position: relative;
+  isolation: isolate;
+}
+.aec-neon-canvas:has(.aec-admin-dark) {
+  background-color: #030714;
+  background-image:
+    radial-gradient(ellipse 46% 40% at 18% 8%, rgba(37, 99, 235, 0.62), rgba(14, 165, 233, 0.24) 45%, transparent 72%),
+    radial-gradient(ellipse 42% 38% at 94% 12%, rgba(249, 115, 22, 0.56), rgba(251, 191, 36, 0.22) 40%, transparent 70%),
+    radial-gradient(ellipse 44% 38% at 54% 48%, rgba(168, 85, 247, 0.36), rgba(59, 130, 246, 0.18) 50%, transparent 75%),
+    radial-gradient(ellipse 40% 34% at 86% 88%, rgba(34, 211, 238, 0.38), transparent 68%),
+    radial-gradient(ellipse 38% 36% at 6% 96%, rgba(251, 146, 60, 0.68), rgba(249, 115, 22, 0.28) 42%, transparent 72%),
+    linear-gradient(128deg, transparent 22%, rgba(56, 189, 248, 0.16) 27%, rgba(255, 255, 255, 0.08) 28%, transparent 31%),
+    linear-gradient(138deg, transparent 62%, rgba(249, 115, 22, 0.18) 66%, rgba(251, 191, 36, 0.09) 67%, transparent 71%),
+    linear-gradient(48deg, transparent 40%, rgba(168, 85, 247, 0.15) 45%, transparent 49%),
+    #030714;
+  background-attachment: fixed;
+}
+.aec-neon-canvas .light-flare-orange {
+  background: radial-gradient(circle, rgba(255, 237, 213, 0.85) 0%, rgba(251, 146, 60, 0.72) 22%, rgba(234, 88, 12, 0.45) 46%, transparent 74%);
+  filter: blur(42px);
+  mix-blend-mode: screen;
+}
+.aec-neon-canvas .light-flare-blue {
+  background: radial-gradient(circle, rgba(224, 242, 254, 0.75) 0%, rgba(56, 189, 248, 0.62) 26%, rgba(37, 99, 235, 0.36) 54%, transparent 74%);
+  filter: blur(46px);
+  mix-blend-mode: screen;
+}
+.aec-neon-canvas .light-flare-purple {
+  background: radial-gradient(circle, rgba(245, 208, 254, 0.55) 0%, rgba(192, 132, 252, 0.48) 30%, rgba(126, 34, 206, 0.28) 58%, transparent 76%);
+  filter: blur(50px);
+  mix-blend-mode: screen;
+}
+.aec-neon-canvas:not(:has(.aec-admin-dark)) .light-flare-blue,
+.aec-neon-canvas:not(:has(.aec-admin-dark)) .light-flare-purple,
+.aec-neon-canvas:not(:has(.aec-admin-dark)) .light-flare-orange { display: none; }
+.aec-neon-canvas .light-flare-blue,
+.aec-neon-canvas .light-flare-purple,
+.aec-neon-canvas .light-flare-orange {
+  animation: flare-drift 7.5s ease-in-out infinite;
+}
+@keyframes flare-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -14px, 0) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-neon-canvas .light-flare-blue,
+  .aec-neon-canvas .light-flare-purple,
+  .aec-neon-canvas .light-flare-orange {
+    animation: none !important;
+  }
+}
