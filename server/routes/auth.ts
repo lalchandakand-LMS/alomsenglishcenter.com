@@ -628,16 +628,29 @@ authRouter.post('/login', async (req, res) => {
       res.status(403).json({ error: 'Login is temporarily unavailable. Please contact Alom’s English Center.' });
       return;
     }
-    const body = (req.body || {}) as { email?: unknown; password?: unknown };
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const body = (req.body || {}) as { identifier?: unknown; email?: unknown; password?: unknown };
+    // Backward-compatible with older clients that still send { email }.
+    const identifier = typeof body.identifier === 'string'
+      ? body.identifier.trim()
+      : typeof body.email === 'string' ? body.email.trim() : '';
+    const normalizedIdentifier = identifier.toLowerCase();
+    const normalizedPhone = identifier.replace(/[\\s()+-]/g, '');
     const password = typeof body.password === 'string' ? body.password : '';
 
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required.' });
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Email or mobile number and password are required.' });
+      return;
+    }
+    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier))) {
+      res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
+      return;
+    }
+    if (!/@/.test(identifier) && !/^\\d{8,15}$/.test(normalizedPhone)) {
+      res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
 
-    const rateKey = `login:${req.ip || 'local'}:${email}`;
+    const rateKey = `login:${req.ip || 'local'}:${normalizedIdentifier}`;
     const limit = await checkPersistentRateLimit(rateKey, 10, 15 * 60 * 1000);
     if (!limit.allowed) {
       res.status(429).json({
@@ -648,8 +661,12 @@ authRouter.post('/login', async (req, res) => {
 
     const db = getDb();
     const row = await db.get<Record<string, unknown>>(
-      'SELECT * FROM users WHERE email = ?',
-      [email]
+      `SELECT * FROM users
+       WHERE LOWER(email) = ?
+          OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ?
+       ORDER BY CASE WHEN LOWER(email) = ? THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [normalizedIdentifier, normalizedPhone, normalizedIdentifier]
     );
     if (!row || Number(row.active ?? 1) !== 1) {
       res.status(401).json({ error: 'Invalid email or password.' });
