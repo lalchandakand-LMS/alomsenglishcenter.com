@@ -126,6 +126,7 @@ interface AdminDashboardViewProps {
   onNavigateView: (view: AppView) => void;
   onSettingsSaved: () => Promise<void>;
   onProfileUpdated?: (user: UserProfile) => void;
+  onSignOut: () => void;
   lang: AppLanguage;
 }
 
