@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Award, BookOpen, BriefcaseBusiness, GraduationCap, Mail, MapPin, Phone, Search, Star, Users, X, PlayCircle, UserPlus } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, Mail, MapPin, Phone, Search, Star, Users, X, PlayCircle, UserPlus } from 'lucide-react';
 import type { SiteSettings, TeacherProfile } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
@@ -16,7 +16,7 @@ const categories: { id: FacultyCategory; en: string; bn: string; terms: string[]
  {id:'job',en:'Job / Admission',bn:'চাকরি / ভর্তি',terms:['job','admission','career','bc s','bank']},
 ];
 function splitList(value?: string): string[] { return (value || '').split(/[,，\n]/).map(x=>x.trim()).filter(Boolean); }
-function teacherText(t: TeacherProfile, lang: AppLanguage) { return [t.name,t.nameBn,t.title,t.titleBn,t.specialty,t.specialtyBn,t.subjects,t.subjectsBn,t.bioBn,t.bioEn,t.campusLabel,t.location].filter(Boolean).join(' ').toLocaleLowerCase(); }
+function teacherText(t: TeacherProfile) { return [t.name,t.nameBn,t.title,t.titleBn,t.specialty,t.specialtyBn,t.subjects,t.subjectsBn,t.bioBn,t.bioEn,t.campusLabel,t.location].filter(Boolean).join(' ').toLocaleLowerCase(); }
 function videoEmbed(url?: string) {
  if(!url) return '';
  try {
@@ -72,13 +72,13 @@ export function TeacherDirectoryLanding({settings,lang,onBack}:TeacherDirectoryL
  const faculty=activeTeachers.filter(t=>t.id!==featured?.id);
  const campusOptions=useMemo(()=>Array.from(new Set(activeTeachers.map(t=>t.campusLabel||t.location).filter((x):x is string=>Boolean(x)))),[activeTeachers]);
  const filtered=useMemo(()=>faculty.filter(t=>{
-  const text=teacherText(t,lang), term=query.trim().toLocaleLowerCase();
+  const text=teacherText(t), term=query.trim().toLocaleLowerCase();
   const categoryMatch=category==='all'||categories.find(c=>c.id===category)?.terms.some(k=>text.includes(k));
   const label=t.campusLabel||t.location||'Online';
   const campusMatch=campus==='all'||(campus==='online'?/online|লাইভ|অনলাইন/i.test(label):label.toLocaleLowerCase().includes(campus.toLocaleLowerCase()));
   return categoryMatch&&campusMatch&&(!term||text.includes(term));
  }),[faculty,category,campus,query,lang]);
- const featuredMatches=featured&&(!query.trim()||teacherText(featured,lang).includes(query.trim().toLocaleLowerCase()));
+ const featuredMatches=featured&&(!query.trim()||teacherText(featured).includes(query.trim().toLocaleLowerCase()));
  const featuredBio=featured?(lang==='bn'?featured.bioBn||featured.bioEn:featured.bioEn||featured.bioBn):'';
  const video=videoEmbed(selected?.demoVideoUrl);
  const campusFilterOptions=campusOptions.map(label=>({value:label,label}));
