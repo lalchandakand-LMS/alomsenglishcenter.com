@@ -80,8 +80,8 @@ function safeEqualText(a: string, b: string): boolean {
   const left = Buffer.from(a); const right = Buffer.from(b);
   return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
 }
-function oauthRedirect(res: import('express').Response, key: string, message: string): void {
-  const target = new URL('/', ENV.appUrl);
+function oauthRedirect(res: import('express').Response, key: string, message: string, path = '/'): void {
+  const target = new URL(path, ENV.appUrl);
   target.searchParams.set(key, message);
   res.redirect(303, target.toString());
 }
@@ -243,7 +243,7 @@ authRouter.get('/oauth/:provider/callback', async (req, res) => {
     const user = mapDbUserToProfile(userRow);
     const { token } = await createTrackedSession(user.uid, user.role, Number(userRow.session_version ?? 0), req);
     setSessionCookie(res, token, req);
-    oauthRedirect(res, 'social_auth', 'success');
+    oauthRedirect(res, 'social_auth', 'success', user.role === 'teacher' ? '/teacher' : '/student');
   } catch (error) {
     oauthRedirect(res, 'social_auth_error', error instanceof Error ? error.message : 'Social sign-in failed. Please try again.');
   }
