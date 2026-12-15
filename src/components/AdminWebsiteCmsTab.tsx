@@ -153,13 +153,13 @@ export function AdminWebsiteCmsTab({
   useEffect(() => { setPublishedSnapshot(JSON.stringify(published)); }, [published]);
   const publishedState = JSON.parse(publishedSnapshot) as SiteSettings;
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
-  const sectionFields: Record<CmsSubTab, Array<keyof SiteSettings>> = {
+  const sectionFields: Record<string, Array<keyof SiteSettings>> = {
     loading_screen: ['brandName', 'brandTaglineBn', 'brandTaglineEn', 'logoUrl', 'loadingScreen'],
     header_settings: ['navigationMenus'],
     header_announcement: ['announcementText', 'announcementTextBn', 'announcementCta', 'announcementCtaBn', 'announcementActive', 'featuredCouponCode'],
     header_cta: ['floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
     sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
-    homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections'],
+    homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections', 'offlineHighlights'],
     hero: ['heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation'],
     carousel: ['heroSliders', 'carouselSettings'],
     photo_story: ['photoStoryCarousel'],
@@ -177,6 +177,7 @@ export function AdminWebsiteCmsTab({
     developer_info: ['developerInfo'],
     auth_pages: ['authPageSettings', 'verificationSettings'],
     seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
+    colors: ['themeColors'],
   };
   const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn'] as const;
   const footerCopyKeys = ['footerTaglineBn','footerTaglineEn','footerCopyrightBn','footerCopyrightEn'] as const;
