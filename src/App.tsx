@@ -115,7 +115,8 @@ export default function App() {
 
   useEffect(() => {
     const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|teacher-studio|verify-cert)(?:\/|$)/i.test(window.location.pathname);
-    if (activeView === 'admin' || privatePath) return;
+    const privateView = ['admin', 'classroom', 'live-classes', 'my-learning', 'teacher', 'guardian', 'branch-manager', 'verify-cert'].includes(activeView);
+    if (privateView || privatePath) return;
     void apiClient.trackPublicPageView(window.location.pathname).catch(() => {
       // Visitor analytics must never interrupt public navigation.
     });
