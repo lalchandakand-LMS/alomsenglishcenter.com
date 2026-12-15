@@ -1948,7 +1948,10 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
             <CourseDistributionDonut courses={courses} lang={lang} />
-          </div>          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
+          </div>
+
+          <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-3`}>
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
             <div className="space-y-3">
               {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-white/10 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-cyan-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
               {logs.length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'সাম্প্রতিক কোনো কার্যক্রম নেই।' : 'No recent activities recorded.'}</p>}
