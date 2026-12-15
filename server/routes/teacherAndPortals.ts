@@ -1097,6 +1097,7 @@ portalsRouter.get(
         })),
         admissions: branchPayments.map((t) => ({
           id: String(t.id),
+          branchId: String(t.branch_id || ''),
           txId: String(t.tx_id),
           studentName: String(t.student_name),
           studentEmail: String(t.student_email),
