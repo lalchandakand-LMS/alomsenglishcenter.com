@@ -1261,7 +1261,7 @@ export function HomeShowcaseSections({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
           <div>
-            <p className="text-base font-extrabold text-white">{settings.brandName}</p>
+            <div className="flex items-center gap-3"><img src="/aec-logo.png" alt="Alom’s English Center logo" className="h-11 w-11 shrink-0 rounded-xl border border-white/10 bg-white/5 object-contain p-1" /><p className="text-base font-extrabold text-white">{settings.brandName}</p></div>
             <p className="mt-2 text-slate-400 leading-relaxed">
               {lang === 'bn' ? copy.footerTaglineBn : copy.footerTaglineEn}
             </p>
@@ -1286,17 +1286,17 @@ export function HomeShowcaseSections({
                     <button
                       type="button"
                       onClick={() => onNavigateView?.(v)}
-                      className="hover:text-emerald-400 cursor-pointer"
+                      className="hover:text-orange-300 cursor-pointer"
                     >
                       {v === 'landing-hsc'
-                        ? 'HSC Batches'
+                        ? (lang === 'bn' ? 'এইচএসসি ব্যাচ' : 'HSC Batches')
                         : v === 'landing-ssc'
-                          ? 'SSC Batches'
+                          ? (lang === 'bn' ? 'এসএসসি ব্যাচ' : 'SSC Batches')
                           : v === 'landing-class'
-                            ? 'Class 5–12'
+                            ? (lang === 'bn' ? '৫ম–১২শ শ্রেণি' : 'Class 5–12')
                             : v === 'landing-english'
-                              ? 'Spoken & IELTS'
-                              : 'Book Store'}
+                              ? (lang === 'bn' ? 'স্পোকেন ও আইইএলটিএস' : 'Spoken & IELTS')
+                              : (lang === 'bn' ? 'বুক স্টোর' : 'Book Store')}
                     </button>
                   </li>
                 )
@@ -1318,16 +1318,16 @@ export function HomeShowcaseSections({
                       className="hover:text-emerald-400 cursor-pointer"
                     >
                       {v === 'my-learning'
-                        ? 'Student Panel'
+                        ? (lang === 'bn' ? 'শিক্ষার্থী প্যানেল' : 'Student Panel')
                         : v === 'live-classes'
-                          ? 'Live Classes'
+                          ? (lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes')
                           : v === 'teacher'
-                            ? 'Teacher Panel'
+                            ? (lang === 'bn' ? 'শিক্ষক প্যানেল' : 'Teacher Panel')
                             : v === 'branch-manager'
-                              ? 'Branch Portal'
+                              ? (lang === 'bn' ? 'শাখা পোর্টাল' : 'Branch Portal')
                               : v === 'guardian'
-                                ? 'Guardian Portal'
-                                : 'Verify Certificate'}
+                                ? (lang === 'bn' ? 'অভিভাবক পোর্টাল' : 'Guardian Portal')
+                                : (lang === 'bn' ? 'সার্টিফিকেট যাচাই' : 'Verify Certificate')}
                     </button>
                   </li>
                 )
@@ -1346,7 +1346,7 @@ export function HomeShowcaseSections({
                   <p className="leading-relaxed">{lang === 'bn' ? campus.addressBn : campus.addressEn}</p>
                   {campus.city?.trim() && <p>{lang === 'bn' ? 'শহর' : 'City'}: {campus.city}</p>}
                   {isVerifiedCampusPhone(campus.phone) && (
-                    <p>{lang === 'bn' ? 'ফোন' : 'Phone'}: <a href={`tel:${campus.phone.trim()}`} className="text-orange-300 hover:text-orange-200">{campus.phone}</a></p>
+                    <p>{lang === 'bn' ? 'ফোন' : 'Phone'}: <a href={`tel:${campus.phone.replace(/^(?:phone|hotline|ফোন|হটলাইন)\s*:\s*/i, '').trim()}`} className="text-orange-300 hover:text-orange-200">{campus.phone.replace(/^(?:phone|hotline|ফোন|হটলাইন)\s*:\s*/i, '').trim()}</a></p>
                   )}
                 </div>
               ))}
@@ -1366,7 +1366,14 @@ export function HomeShowcaseSections({
             })}
           </div>
         )}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-slate-400" data-testid="footer-legal-links">
+          <a href="/privacy-policy" className="transition hover:text-orange-300">{lang === 'bn' ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</a>
+          <span aria-hidden="true">•</span>
+          <a href="/terms" className="transition hover:text-orange-300">{lang === 'bn' ? 'ব্যবহারের শর্তাবলি' : 'Terms'}</a>
+          <span aria-hidden="true">•</span>
+          <a href="/refund-policy" className="transition hover:text-orange-300">{lang === 'bn' ? 'রিফান্ড নীতি' : 'Refund Policy'}</a>
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-4 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
           {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
         {settings.developerInfo?.enabled && settings.developerInfo.name?.trim() && (
