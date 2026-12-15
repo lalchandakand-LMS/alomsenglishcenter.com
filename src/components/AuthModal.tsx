@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, ShieldCheck, Sparkles, User, UserPlus, X } from 'lucide-react';
 import type { CampusItem, SiteSettings, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
@@ -32,6 +32,7 @@ export function AuthModal({
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [branchId, setBranchId] = useState(campuses[0]?.id || 'camp-uttara');
@@ -54,6 +55,13 @@ export function AuthModal({
       .catch(() => { if (active) setSocialProviders({ google: false, facebook: false }); });
     return () => { active = false; };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, busy, onClose]);
 
   useEffect(() => {
     setMode(initialMode === 'register' && !registrationEnabled ? 'login' : initialMode);
@@ -149,8 +157,8 @@ export function AuthModal({
     }
   };
 
-  const inputClass = 'w-full h-12 rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:bg-slate-100';
-  const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
+  const inputClass = 'w-full h-12 rounded-xl border border-cyan-300/15 bg-[#0a1730] pl-11 pr-12 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-4 focus:ring-cyan-400/10 disabled:bg-slate-900';
+  const labelClass = 'mb-2 block text-sm font-semibold text-slate-200';
 
   return (
     <div
@@ -159,12 +167,12 @@ export function AuthModal({
       aria-labelledby="auth-modal-heading"
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-0 sm:p-4" style={{ backgroundColor: authConfig.backgroundColor || '#071426' }}
     >
-      <div className="relative my-auto grid min-h-screen w-full max-w-6xl overflow-hidden bg-white shadow-2xl sm:min-h-[min(760px,calc(100vh-2rem))] sm:rounded-[2rem] lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="relative my-auto grid w-full max-w-[920px] grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-cyan-300/15 bg-[#060f26] shadow-[0_24px_90px_rgba(0,0,0,.55)] md:grid-cols-2 md:max-h-[calc(100vh-2rem)]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
           onClick={onClose}
-          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 shadow-sm transition hover:bg-slate-100"
+          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-slate-950/55 text-slate-200 shadow-lg backdrop-blur-md transition hover:border-cyan-300/40 hover:bg-slate-800"
         >
           <X className="h-5 w-5" />
         </button>
@@ -184,7 +192,7 @@ export function AuthModal({
               </div>
             </div>
 
-            <div className="mt-24 max-w-md">
+            <div className="mt-12 max-w-md">
               <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-xs font-bold text-emerald-200">
                 <Sparkles className="h-4 w-4" />
                 {bn ? 'আপনার শেখার নতুন যাত্রা' : 'YOUR LEARNING JOURNEY STARTS HERE'}
@@ -198,7 +206,7 @@ export function AuthModal({
             </div>
           </div>
 
-          <div className="relative z-10 grid grid-cols-2 gap-3">
+          <div className="relative z-10 mt-12 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 backdrop-blur">
               <BookOpen className="mb-3 h-5 w-5 text-emerald-300" />
               <p className="text-sm font-bold">{bn ? 'গোছানো কোর্স' : 'Structured courses'}</p>
@@ -212,28 +220,28 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="flex min-h-full items-center justify-center px-5 py-16 sm:px-10 lg:px-14" style={{ color: '#fff' }}>
+        <main className="flex h-full min-h-[560px] flex-col justify-center overflow-y-auto p-8 text-white">
           <div className="w-full max-w-md">
             <div className={`mb-8 lg:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
-              <p className="mt-3 text-center text-lg font-black tracking-tight text-slate-900">ALOM’S ENGLISH CENTER</p>
-              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Learn • Practice • Achieve</p>
+              <p className="mt-3 text-center text-lg font-black tracking-tight text-white">ALOM’S ENGLISH CENTER</p>
+              <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Learn • Practice • Achieve</p>
             </div>
 
             <div className="mb-7">
-              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-700">
+              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-cyan-300">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড রিকভারি' : 'PASSWORD RECOVERY') : verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
               </p>
-              <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-slate-900">
+              <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-white">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড পুনরুদ্ধার করুন' : 'Recover your password') : verificationPending
                   ? (bn ? 'ইমেইল যাচাই করুন' : 'Verify your email')
                   : mode === 'login'
                     ? (bn ? 'আবার ফিরে আসায় স্বাগতম!' : 'Welcome back!')
                     : (bn ? 'আপনার অ্যাকাউন্ট তৈরি করুন' : 'Create your account')}
               </h2>
-              <p className="mt-3 text-sm leading-6 text-slate-500">
+              <p className="mt-3 text-sm leading-6 text-slate-400">
                 {recoveryStep ? (bn ? 'ইমেইলে পাঠানো কোড ও নতুন পাসওয়ার্ড লিখুন।' : 'Enter your recovery code and choose a new password.') : verificationPending
                   ? (bn ? 'আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন।' : 'Enter the 6-digit code we sent to your email address.')
                   : mode === 'login'
@@ -243,8 +251,8 @@ export function AuthModal({
             </div>
 
             {!verificationPending && (
-              <div className="mb-7 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5">
-                {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+              <div className="mb-7 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[.04] p-1.5">
+                {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-cyan-400/15 text-cyan-200 shadow-sm' : 'text-slate-400 hover:text-white'}`}>
                   {bn ? 'লগইন' : 'Sign in'}
                 </button>}
                 {registrationEnabled && <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
@@ -253,10 +261,10 @@ export function AuthModal({
               </div>
             )}
 
-            {!verificationPending && !recoveryStep && (socialProviders.google || socialProviders.facebook) && (
+            {!verificationPending && !recoveryStep && socialProviders.facebook && (
               <div className="mb-6 space-y-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {socialProviders.google && <a href={`/api/auth/oauth/google?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"><span className="text-xl font-black text-[#4285F4]">G</span>{bn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}</a>}
+                  
                   {socialProviders.facebook && <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-[#1877F2] bg-[#1877F2] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]"><span className="text-xl font-black">f</span>{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</a>}
                 </div>
                 <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />{bn ? 'অথবা ইমেইল / মোবাইল দিয়ে' : 'or continue with email / mobile'}<span className="h-px flex-1 bg-slate-200" /></div>
@@ -308,11 +316,11 @@ export function AuthModal({
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <label className={labelClass + ' mb-0'}>{bn ? 'পাসওয়ার্ড' : 'Password'}</label>
-                    <span className="text-[11px] font-medium text-slate-400">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>
+                    {mode === 'register' && <span className="text-[11px] font-medium text-slate-400">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>}
                   </div>
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type="password" required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} />
+                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} /><button type="button" aria-label={showPassword ? (bn ? "পাসওয়ার্ড লুকান" : "Hide password") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-cyan-300"><Eye className="h-4 w-4" />{showPassword ? <EyeOff className="h-4 w-4" /> : null}</button>
                   </div>
                 </div>
               )}
@@ -334,7 +342,7 @@ export function AuthModal({
               {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
-              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#079653] px-5 py-4 text-sm font-extrabold text-white shadow-lg shadow-emerald-700/20 transition hover:-translate-y-0.5 hover:bg-[#067d46] hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-5 py-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-orange-500/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
                 {recoveryStep || verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
                 {busy
                   ? (bn ? 'অপেক্ষা করুন...' : 'Please wait...')
@@ -345,6 +353,7 @@ export function AuthModal({
                       ? (bn ? 'নিরাপদে লগইন করুন' : 'Sign in securely')
                       : (bn ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create my account')}
               </button>
+              {!verificationPending && !recoveryStep && socialProviders.google && <a href={"/api/auth/oauth/google?mode=" + mode} className="mt-3 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[.06] px-4 text-sm font-bold text-slate-100 transition hover:bg-white/10"><span className="text-xl font-black text-[#4285F4]">G</span>{bn ? "Google দিয়ে লগইন করুন" : "Continue with Google"}</a>}
             </form>
 
             {!verificationPending && !recoveryStep && mode === 'login' && email.includes('@') && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
