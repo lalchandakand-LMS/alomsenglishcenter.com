@@ -2707,6 +2707,7 @@
 .aec-tilt3d-card__inner {
   position: relative;
   height: 100%;
+  border-radius: 1rem;
   transform: rotateX(var(--aec-tilt-x, 0deg)) rotateY(var(--aec-tilt-y, 0deg));
   transform-style: preserve-3d;
   transition: transform 180ms cubic-bezier(.2,.7,.2,1);
