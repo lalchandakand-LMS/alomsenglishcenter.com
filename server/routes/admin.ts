@@ -2108,6 +2108,82 @@ adminRouter.delete('/assignments/:assignmentId', requireAdminPin, async (req, re
 });
 
 
+/** Database-backed Admin Analytics Overview trend series. */
+adminRouter.get('/analytics-overview', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const requestedRange = String(req.query.range || '6m');
+    const range = (['30d', '90d', '6m', '12m'] as const).includes(requestedRange as '30d' | '90d' | '6m' | '12m')
+      ? requestedRange as '30d' | '90d' | '6m' | '12m'
+      : null;
+    if (!range) {
+      res.status(400).json({ error: 'Unsupported analytics range.' });
+      return;
+    }
+
+    const now = new Date();
+    const monthly = range === '6m' || range === '12m';
+    const interval = monthly ? 'month' : 'day';
+    const bucketLength = monthly ? 7 : 10;
+    const start = new Date(now);
+    if (monthly) {
+      start.setUTCDate(1);
+      start.setUTCMonth(start.getUTCMonth() - (range === '6m' ? 5 : 11));
+    } else {
+      start.setUTCDate(start.getUTCDate() - (range === '30d' ? 29 : 89));
+    }
+    const startKey = start.toISOString().slice(0, 10);
+    const bucketExpression = `SUBSTR(${'created_at'}, 1, ${bucketLength})`;
+    const db = getDb();
+    const [students, enrollments, courseViews] = await Promise.all([
+      db.all<{ bucket: string; total: number | string }>(
+        `SELECT SUBSTR(created_at, 1, ${bucketLength}) AS bucket, COUNT(*) AS total
+         FROM users WHERE role = 'student' AND created_at >= ?
+         GROUP BY SUBSTR(created_at, 1, ${bucketLength}) ORDER BY bucket ASC`,
+        [startKey]
+      ),
+      db.all<{ bucket: string; total: number | string }>(
+        `SELECT SUBSTR(enrolled_at, 1, ${bucketLength}) AS bucket, COUNT(*) AS total
+         FROM enrollments WHERE enrolled_at >= ?
+         GROUP BY SUBSTR(enrolled_at, 1, ${bucketLength}) ORDER BY bucket ASC`,
+        [startKey]
+      ),
+      db.all<{ bucket: string; total: number | string }>(
+        `SELECT SUBSTR(viewed_at, 1, ${bucketLength}) AS bucket, COUNT(*) AS total
+         FROM public_page_views
+         WHERE page_path LIKE '/course/%' AND viewed_at >= ?
+         GROUP BY SUBSTR(viewed_at, 1, ${bucketLength}) ORDER BY bucket ASC`,
+        [startKey]
+      ),
+    ]);
+    const byBucket = (rows: Array<{ bucket: string; total: number | string }>) =>
+      new Map(rows.map((row) => [row.bucket, Number(row.total || 0)]));
+    const studentMap = byBucket(students);
+    const enrollmentMap = byBucket(enrollments);
+    const courseViewMap = byBucket(courseViews);
+    const trend: Array<{ bucket: string; students: number; enrollments: number; courseViews: number }> = [];
+    if (monthly) {
+      const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      for (let index = 0; index < (range === '6m' ? 6 : 12); index += 1) {
+        const bucket = cursor.toISOString().slice(0, 7);
+        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      }
+    } else {
+      const cursor = new Date(start);
+      const dayCount = range === '30d' ? 30 : 90;
+      for (let index = 0; index < dayCount; index += 1) {
+        const bucket = cursor.toISOString().slice(0, 10);
+        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ range, interval, trend, sampledAt: now.toISOString() });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Analytics overview could not be loaded.' });
+  }
+});
+
 /** Private website and post/page visitor analytics. */
 adminRouter.get('/visitor-analytics', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
   try {
