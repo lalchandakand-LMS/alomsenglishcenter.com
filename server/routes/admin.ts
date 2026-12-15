@@ -2118,9 +2118,9 @@ adminRouter.delete('/assignments/:assignmentId', requireAdminPin, async (req, re
 /** Database-backed Admin Analytics Overview trend series. */
 adminRouter.get('/analytics-overview', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const requestedRange = String(req.query.range || '6m');
-    const range = (['30d', '90d', '6m', '12m'] as const).includes(requestedRange as '30d' | '90d' | '6m' | '12m')
-      ? requestedRange as '30d' | '90d' | '6m' | '12m'
+    const requestedRange = String(req.query.range || '30d');
+    const range = (['7d', '30d', '3m', '12m'] as const).includes(requestedRange as '7d' | '30d' | '3m' | '12m')
+      ? requestedRange as '7d' | '30d' | '3m' | '12m'
       : null;
     if (!range) {
       res.status(400).json({ error: 'Unsupported analytics range.' });
@@ -2128,15 +2128,15 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
     }
 
     const now = new Date();
-    const monthly = range === '6m' || range === '12m';
+    const monthly = range === '3m' || range === '12m';
     const interval = monthly ? 'month' : 'day';
     const bucketLength = monthly ? 7 : 10;
     const start = new Date(now);
     if (monthly) {
       start.setUTCDate(1);
-      start.setUTCMonth(start.getUTCMonth() - (range === '6m' ? 5 : 11));
+      start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 2 : 11));
     } else {
-      start.setUTCDate(start.getUTCDate() - (range === '30d' ? 29 : 89));
+      start.setUTCDate(start.getUTCDate() - (range === '7d' ? 6 : 29));
     }
     const startKey = start.toISOString().slice(0, 10);
     const db = getDb();
@@ -2169,14 +2169,14 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
     const trend: Array<{ bucket: string; students: number; enrollments: number; courseViews: number }> = [];
     if (monthly) {
       const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
-      for (let index = 0; index < (range === '6m' ? 6 : 12); index += 1) {
+      for (let index = 0; index < (range === '3m' ? 3 : 12); index += 1) {
         const bucket = cursor.toISOString().slice(0, 7);
         trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
         cursor.setUTCMonth(cursor.getUTCMonth() + 1);
       }
     } else {
       const cursor = new Date(start);
-      const dayCount = range === '30d' ? 30 : 90;
+      const dayCount = range === '7d' ? 7 : 30;
       for (let index = 0; index < dayCount; index += 1) {
         const bucket = cursor.toISOString().slice(0, 10);
         trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
