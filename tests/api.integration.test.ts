@@ -188,7 +188,6 @@ test('1b. API rejects cross-origin cookie mutations and allows same-origin reque
     cookie,
     origin: baseUrl,
   });
-  console.log('same-origin logout diagnostic', sameOrigin);
   assert.equal(sameOrigin.status, 200, `same-origin logout failed: ${JSON.stringify(sameOrigin.data)}`);
   assert.equal(sameOrigin.data.ok, true);
 
