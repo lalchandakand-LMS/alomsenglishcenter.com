@@ -3162,3 +3162,7 @@
 @keyframes aec-admin-eq-bounce { 0%,100% { transform:scaleY(.45); opacity:.55; } 50% { transform:scaleY(1); opacity:1; } }
 @keyframes aec-admin-panel-glint { 0%,8% { left:-38%; opacity:0; } 18%,76% { opacity:.85; } 100% { left:112%; opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .aec-admin-neon-canvas::before,.aec-admin-neon-canvas .light-flare-blue,.aec-admin-neon-canvas .light-flare-purple,.aec-admin-neon-canvas .light-flare-orange,.aec-admin-dark .aec-admin-glass-panel::after,.aec-admin-dark .glow-panel::after,.aec-admin-dark .aec-admin-stat-card,.aec-admin-dark .aec-admin-equalizer i { animation:none !important; transition:none !important; } }
+
+.aec-admin-wave-hand { transform-origin:70% 75%; animation:aec-admin-wave-hand 2.4s ease-in-out infinite; }
+.aec-admin-live-pulse { animation:aec-admin-live-pulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion:reduce) { .aec-admin-wave-hand,.aec-admin-live-pulse { animation:none !important; } }
