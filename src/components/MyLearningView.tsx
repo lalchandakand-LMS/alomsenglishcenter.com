@@ -217,13 +217,11 @@ function StudentTabContent({
               {toLocalizedDigits(enrollments.length, lang)}
             </p>
           </div>
-          <div className={`rounded-2xl p-4 ${panelCls}`}>
+          <div className={`aec-student-kpi rounded-2xl p-4 ${panelCls}`}>
             <p className={`text-[11px] font-semibold ${mutedText}`}>
               {lang === 'bn' ? 'গড় অগ্রগতি' : 'Avg Progress'}
             </p>
-            <p className="mt-1 text-2xl font-extrabold font-mono text-amber-400">
-              {toLocalizedDigits(avgProgress, lang)}%
-            </p>
+            <div className="mt-2 flex items-center gap-3"><div className="relative h-12 w-12 shrink-0"><svg viewBox="0 0 48 48" className="h-full w-full -rotate-90"><circle cx="24" cy="24" r="19" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="5"/><circle cx="24" cy="24" r="19" fill="none" stroke="#fbbf24" strokeWidth="5" strokeLinecap="round" strokeDasharray={119.38} strokeDashoffset={119.38 * (1 - avgProgress / 100)}/></svg><span className="absolute inset-0 flex items-center justify-center text-[10px] font-black tabular-nums">{toLocalizedDigits(avgProgress, lang)}%</span></div><span className="text-[10px] text-amber-300">{lang === 'bn' ? 'সামগ্রিক অগ্রগতি' : 'Overall progress'}</span></div>
           </div>
           <div className={`rounded-2xl p-4 ${panelCls}`}>
             <p className={`text-[11px] font-semibold ${mutedText}`}>
