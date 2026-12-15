@@ -90,6 +90,7 @@ import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import { Tilt3DCard } from './Tilt3DCard';
 import { DashboardCharts } from './DashboardCharts';
+import { CourseDistributionChart } from './CourseDistributionChart';
 import { LuxuryDhakaClock } from './LuxuryDhakaClock';
 import {
   PortalWorkspaceShell,
@@ -1796,42 +1797,16 @@ function AdminOperationsPanels({
 
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
-          <AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3>
-            <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী কোর্স' : 'Courses grouped by category'}</p>
-            {(() => {
-              const activeCourses = courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category));
-              const grouped = Array.from(activeCourses.reduce((map, course) => map.set(course.category || 'Other', (map.get(course.category || 'Other') || 0) + 1), new Map<string, number>()).entries())
-                .sort((left, right) => right[1] - left[1]).slice(0, 5);
-              const palette = ['#168BFF', '#FF8A00', '#FBBF24', '#10D68B', '#A855F7'];
-              const total = grouped.reduce((sum, item) => sum + item[1], 0);
-              let cursor = 0;
-              const gradient = grouped.map((item, index) => {
-                const start = cursor;
-                cursor += total ? (item[1] / total) * 100 : 0;
-                return `${palette[index]} ${start}% ${cursor}%`;
-              }).join(', ');
-              return (
-                <>
-                  <div className="my-5 flex items-center justify-center">
-                    <div className="aec-admin-donut relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
-                      <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-[#081735] text-center text-white shadow-inner">
-                        <strong className="text-3xl font-black">{total}</strong><span className="text-[9px] font-bold text-blue-100">{lang === 'bn' ? 'কোর্স' : 'Courses'}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="space-y-2.5 text-[10px]">
-                    {grouped.map((item, index) => <div key={item[0]} className="flex items-center justify-between gap-2"><span className="inline-flex min-w-0 items-center gap-2"><i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: palette[index] }} /><span className="truncate">{item[0]}</span></span><strong className="tabular-nums">{total ? Math.round(item[1] / total * 100) : 0}%</strong></div>)}
-                    {grouped.length === 0 && <p className={mutedText}>{lang === 'bn' ? 'প্রকাশিত কোর্স এখনো নেই।' : 'No published courses yet.'}</p>}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <div className="xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
+          <div className="xl:col-span-4"><CourseDistributionChart
+            courses={courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category))}
+            lang={lang}
+            panelCls={panelCls}
+            mutedText={mutedText}
+          /></div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-3`}>
             <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
             <div className="space-y-3">
               {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-white/10 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-cyan-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
