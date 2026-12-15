@@ -91,7 +91,7 @@ function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number
 }
 
 function isVerifiedCampusPhone(phone?: string): boolean {
-  const digits = (phone || '').replace(/\\D/g, '');
+  const digits = (phone || '').replace(/\D/g, '');
   const unverified = new Set(['16910', '8801711002233', '8801711004455', '8801711006677', '01711002233', '01711004455', '01711006677']);
   return digits.length >= 10 && !unverified.has(digits);
 }
