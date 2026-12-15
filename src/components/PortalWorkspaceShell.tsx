@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   Bell,
@@ -87,6 +87,7 @@ interface PortalWorkspaceShellProps {
   onNavigateView?: (view: AppView) => void;
   onVisitWebsite: () => void;
   onProfileUpdated?: (user: UserProfile) => void;
+  onSignOut?: () => void;
   headerActions?: ReactNode;
   children: ReactNode;
 }
@@ -116,6 +117,7 @@ export function PortalWorkspaceShell({
   onNavigateView,
   onVisitWebsite,
   onProfileUpdated,
+  onSignOut,
   headerActions,
   children,
 }: PortalWorkspaceShellProps) {
@@ -138,6 +140,8 @@ export function PortalWorkspaceShell({
   }, [activeTab, navGroups]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [profileName, setProfileName] = useState(user?.displayName || userDisplayName);
   const [profilePhone, setProfilePhone] = useState(user?.phone || '');
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(user?.avatarUrl || userAvatarUrl || '');
@@ -195,6 +199,18 @@ export function PortalWorkspaceShell({
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  useEffect(() => {
+    const onSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (event.key === 'Escape') setProfileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onSearchShortcut);
+    return () => window.removeEventListener('keydown', onSearchShortcut);
   }, []);
 
   const toggleTheme = () => {
@@ -305,10 +321,10 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
-          <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
+          <div className="flex h-16 items-center gap-3 px-2 py-0 mb-3">
             <img
               src={safeLogo}
               alt={brandName}
@@ -449,33 +465,31 @@ export function PortalWorkspaceShell({
             aria-controls="portal-navigation"
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen(true)}
-            className={`shrink-0 p-2 rounded-xl border lg:hidden ${
-              isSharedGlassWorkspace
-                ? isDark ? 'border-orange-300/20 bg-[#302014] text-orange-100' : 'border-orange-200 bg-orange-50 text-orange-800'
-                : isDark ? 'border-white/10 bg-[#0D1631] text-slate-200' : 'border-slate-200 bg-slate-100 text-slate-700'
-            }`}
+            className={`shrink-0 p-2 rounded-xl border lg:hidden ${isDark ? 'bg-slate-900/70 border-sky-400/20 text-sky-100 hover:border-sky-400/50' : 'bg-white/80 border-sky-300/40 text-slate-700 hover:border-sky-500/60'}`}
           >
             <Menu className="w-4 h-4" />
           </button>
           <div className="relative flex-1 max-w-md">
             <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${mutedText}`} />
             <input
+              ref={searchInputRef}
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange?.(e.target.value)}
               placeholder={
                 lang === 'bn' ? 'যেকোনো রেকর্ড বা কোর্স খুঁজুন...' : 'Search records, courses, actions...'
               }
-              className={`w-full h-10 pl-10 pr-4 rounded-full text-xs border focus:outline-none ${
+              className={`w-full h-10 pl-10 pr-16 rounded-full text-xs border focus:outline-none ${
                 isSharedGlassWorkspace
                   ? isDark
-                    ? 'bg-[#2B1B11] border-orange-300/20 text-white placeholder:text-orange-100/50 focus:border-orange-400'
-                    : 'bg-orange-50 border-orange-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                    ? 'bg-slate-900/70 border-sky-400/20 text-white placeholder:text-slate-400 focus:border-sky-400/50'
+                    : 'bg-white/80 border-sky-300/40 text-slate-900 placeholder:text-slate-500 focus:border-sky-500'
                   : isDark
-                    ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-amber-400'
-                    : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-orange-500'
+                    ? 'bg-[#0C142B] border-white/10 text-white placeholder:text-slate-400 focus:border-sky-400'
+                    : 'bg-slate-100 border-slate-200 text-slate-900 placeholder:text-slate-500 focus:border-sky-500'
               }`}
             />
+            <kbd className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${isDark ? 'border-sky-300/20 bg-slate-950/70 text-slate-400' : 'border-slate-300 bg-slate-100 text-slate-500'}`}>Ctrl K</kbd>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -498,79 +512,29 @@ export function PortalWorkspaceShell({
             )}
             {headerActions}
 
-            {role === 'admin' && <button
-              type="button"
-              onClick={() =>
-                updateStatus === 'update-available' ? void applySafeUpdate() : void checkSafeUpdate()
-              }
-              data-testid="portal-safe-update-btn"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
-                updateStatus === 'update-available'
-                  ? (isSharedGlassWorkspace ? 'bg-orange-600 border-orange-500 text-white' : 'bg-emerald-600 border-emerald-500 text-white')
-                  : isSharedGlassWorkspace
-                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
-                    : isDark
-                      ? 'bg-[#0D1631] border-white/15 text-emerald-300 hover:bg-white/10'
-                      : 'bg-slate-100 border-slate-200 text-emerald-700 hover:bg-slate-200'
-              }`}
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`}
-              />
-              <span>
-                {updateStatus === 'checking'
-                  ? lang === 'bn'
-                    ? 'চেক হচ্ছে...'
-                    : 'Checking...'
-                  : updateStatus === 'update-available'
-                    ? lang === 'bn'
-                      ? 'নিরাপদ আপডেট দিন'
-                      : 'Apply Safe Update'
-                    : updateStatus === 'up-to-date'
-                      ? lang === 'bn'
-                        ? `আপডেটেড v${CURRENT_APP_VERSION}`
-                        : `Up-to-date v${CURRENT_APP_VERSION}`
-                      : lang === 'bn'
-                        ? 'সেফ আপডেট'
-                        : 'Safe Update'}
-              </span>
-            </button>}
+
 
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle Dark or Light Mode"
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
-                isSharedGlassWorkspace
-                  ? isDark
-                    ? 'bg-orange-500/15 border-orange-300/25 text-orange-200 hover:bg-orange-500/25'
-                    : 'bg-orange-50 border-orange-200 text-orange-800 hover:bg-orange-100'
-                  : isDark
-                    ? 'bg-[#0D1631] border-white/15 text-amber-300 hover:bg-white/10'
-                    : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
-              }`}
+              aria-label={lang === 'bn' ? 'লাইট বা ডার্ক মোড পরিবর্তন করুন' : 'Toggle Light or Dark Mode'}
+              title={lang === 'bn' ? 'থিম পরিবর্তন' : 'Change theme'}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${isDark ? 'bg-slate-900/70 border-sky-400/20 text-sky-100 hover:border-sky-400/50' : 'bg-white/80 border-sky-300/40 text-slate-800 hover:border-sky-500/60'}`}
             >
               {isDark ? (
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
               ) : (
                 <Moon className="w-3.5 h-3.5 text-indigo-600" />
               )}
-              <span className="hidden md:inline">{isDark ? 'Light' : 'Dark'}</span>
+              <span className="hidden md:inline">{isDark ? (lang === 'bn' ? 'লাইট' : 'Light') : (lang === 'bn' ? 'ডার্ক' : 'Dark')}</span>
             </button>
 
             <button
               type="button"
               onClick={toggleFullscreen}
-              aria-label="Toggle Fullscreen"
-              className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${
-                isSharedGlassWorkspace
-                  ? isDark
-                    ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
-                    : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
-                  : isDark
-                    ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-slate-700'
-              }`}
+              aria-label={lang === 'bn' ? 'পূর্ণ পর্দা চালু বা বন্ধ করুন' : 'Toggle Fullscreen'}
+              title={lang === 'bn' ? 'পূর্ণ পর্দা' : 'Fullscreen'}
+              className={`p-2 rounded-xl border cursor-pointer hidden sm:flex ${isDark ? 'bg-slate-900/70 border-sky-400/20 text-sky-100 hover:border-sky-400/50' : 'bg-white/80 border-sky-300/40 text-slate-700 hover:border-sky-500/60'}`}
             >
               {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
@@ -580,16 +544,9 @@ export function PortalWorkspaceShell({
                 type="button"
                 data-testid="portal-notif-bell"
                 onClick={() => setNotifOpen((p) => !p)}
-                aria-label="Notifications"
-                className={`relative p-2 rounded-xl border cursor-pointer ${
-                  isSharedGlassWorkspace
-                    ? isDark
-                      ? 'border-orange-300/20 bg-[#302014] text-orange-100 hover:bg-orange-500/20'
-                      : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
-                    : isDark
-                      ? 'border-white/10 bg-[#0D1631] text-slate-300 hover:text-white'
-                      : 'border-slate-200 bg-slate-100 text-slate-700'
-                }`}
+                aria-label={lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'}
+                title={lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications'}
+                className={`relative p-2 rounded-xl border cursor-pointer ${isDark ? 'bg-slate-900/70 border-sky-400/20 text-sky-100 hover:border-sky-400/50' : 'bg-white/80 border-sky-300/40 text-slate-700 hover:border-sky-500/60'}`}
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
@@ -675,52 +632,51 @@ export function PortalWorkspaceShell({
             </div>
 
             {user && onProfileUpdated ? (
-              <button
-                type="button"
-                onClick={openProfileModal}
-                data-testid="portal-profile-btn"
-                title={lang === 'bn' ? 'প্রোফাইল ও ছবি এডিট করুন' : 'Edit Profile & Photo'}
-                className={`flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border transition-colors cursor-pointer ${
-                  isDark
-                    ? 'border-white/10 hover:border-amber-400/50 bg-[#0D1631]'
-                    : 'border-slate-200 hover:border-amber-400 bg-slate-50'
-                }`}
-              >
-                {safeAvatar ? (
-                  <img
-                    src={safeAvatar}
-                    alt={userDisplayName}
-                    referrerPolicy="no-referrer"
-                    className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                    {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                  data-testid="portal-profile-btn"
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="menu"
+                  title={lang === 'bn' ? 'প্রোফাইল মেনু' : 'Profile menu'}
+                  className={`flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border transition-colors cursor-pointer ${isDark ? 'border-sky-400/20 hover:border-sky-400/50 bg-slate-900/70' : 'border-sky-300/40 hover:border-sky-500/60 bg-white/80'}`}
+                >
+                  {safeAvatar ? (
+                    <img src={safeAvatar} alt={userDisplayName} referrerPolicy="no-referrer" className="w-8 h-8 rounded-full object-cover object-top scale-125 border border-sky-300/30 shrink-0" />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0">{(userDisplayName || 'AC').slice(0, 2).toUpperCase()}</div>
+                  )}
+                  <div className="hidden xl:block leading-tight max-w-[130px] text-left">
+                    <p className="text-xs font-bold truncate">{userDisplayName.replace(/\s*\(Admin\)\s*$/i, '')}</p>
+                    <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'সুপার অ্যাডমিন' : 'Super Admin') : roleBadgeLabel}</p>
+                  </div>
+                  <ChevronDown className={`w-4 h-4 ${mutedText} transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {profileMenuOpen && (
+                  <div role="menu" data-testid="portal-profile-menu" className={`absolute right-0 mt-2 z-50 w-60 overflow-hidden rounded-2xl border p-1.5 shadow-2xl backdrop-blur-xl ${isDark ? 'border-sky-400/20 bg-slate-950/95 text-slate-100' : 'border-sky-300/40 bg-white/95 text-slate-800'}`}>
+                    <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); openProfileModal(); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'প্রোফাইল' : 'Profile'}</span></button>
+                    <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); if (role === 'admin') onSelectTab('app-control'); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'সেটিংস' : 'Settings'}</span></button>
+                    <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); onNavigateView?.(role === 'admin' ? 'my-learning' : 'home'); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold hover:bg-sky-400/10"><span>{lang === 'bn' ? 'পোর্টাল পরিবর্তন' : 'Switch Portal'}</span></button>
+                    {role === 'admin' && (
+                      <>
+                        <div className="my-1 border-t border-sky-400/15" />
+                        <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); updateStatus === 'update-available' ? void applySafeUpdate() : void checkSafeUpdate(); }} className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-sky-300 hover:bg-sky-400/10">
+                          <span>{updateStatus === 'checking' ? (lang === 'bn' ? 'আপডেট পরীক্ষা হচ্ছে...' : 'Checking update...') : updateStatus === 'update-available' ? (lang === 'bn' ? 'নিরাপদ আপডেট প্রয়োগ করুন' : 'Apply Safe Update') : lang === 'bn' ? 'সিস্টেম আপডেট পরীক্ষা' : 'Check Safe Update'}</span>
+                          <RefreshCw className={`h-3.5 w-3.5 ${updateStatus === 'checking' ? 'animate-spin' : ''}`} />
+                        </button>
+                      </>
+                    )}
+                    {onSignOut && <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); onSignOut(); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-rose-300 hover:bg-rose-400/10">{lang === 'bn' ? 'লগ আউট' : 'Logout'}</button>}
                   </div>
                 )}
-                <div className="hidden xl:block leading-tight max-w-[130px] text-left">
-                  <p className="text-xs font-bold truncate">{userDisplayName}</p>
-                  <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
-                </div>
-                <Pencil className={`w-3 h-3 hidden sm:block ${mutedText}`} />
-              </button>
+              </div>
             ) : (
               <div className="flex items-center gap-2 pl-1">
-                {safeAvatar ? (
-                  <img
-                    src={safeAvatar}
-                    alt={userDisplayName}
-                    referrerPolicy="no-referrer"
-                    className="w-8 h-8 rounded-full object-cover border border-amber-400/40 shrink-0"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                    {(userDisplayName || 'AC').slice(0, 2).toUpperCase()}
-                  </div>
-                )}
+                {safeAvatar ? <img src={safeAvatar} alt={userDisplayName} referrerPolicy="no-referrer" className="w-8 h-8 rounded-full object-cover object-top scale-125 border border-sky-300/30 shrink-0" /> : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0">{(userDisplayName || 'AC').slice(0, 2).toUpperCase()}</div>}
                 <div className="hidden xl:block leading-tight max-w-[130px]">
                   <p className="text-xs font-bold truncate">{userDisplayName}</p>
-                  <p className={`text-[10px] truncate ${mutedText}`}>{roleBadgeLabel}</p>
+                  <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'সুপার অ্যাডমিন' : 'Super Admin') : roleBadgeLabel}</p>
                 </div>
               </div>
             )}

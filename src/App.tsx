@@ -1012,6 +1012,7 @@ export default function App() {
             onSettingsSaved={refreshBootstrap}
             onChangeLang={handleLanguageChange}
             onProfileUpdated={(updated) => setUser(updated)}
+            onSignOut={handleSignOut}
             lang={lang}
           />
         )}
