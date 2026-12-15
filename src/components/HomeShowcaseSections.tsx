@@ -2,8 +2,6 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
-  ShieldCheck,
-  FileText,
   ChevronLeft,
   ChevronRight,
   Award,
