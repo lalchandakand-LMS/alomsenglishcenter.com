@@ -1936,7 +1936,7 @@ function AdminOperationsPanels({
                 <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,.95)]" />
                 Alom's English Center · LMS
               </p>
-              <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl"><span className="aec-admin-wave-hand mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/25 bg-amber-400/10 align-middle text-2xl shadow-[0_0_24px_rgba(251,191,36,.2)]" aria-hidden="true">👋</span>
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
                 <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Admin'}!</span>
               </h2>
@@ -1995,7 +1995,7 @@ function AdminOperationsPanels({
           </div>
 
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-3`}>
-            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
+            <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('audit-logs')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
             <div className="space-y-3">
               {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-white/10 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-cyan-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
               {logs.length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'সাম্প্রতিক কোনো কার্যক্রম নেই।' : 'No recent activities recorded.'}</p>}
@@ -2018,8 +2018,8 @@ function AdminOperationsPanels({
           ))}
         </section>
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_.8fr_1fr]">
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-6`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
               {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 6).map((course, index) => (
@@ -2035,7 +2035,7 @@ function AdminOperationsPanels({
             {courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).length === 0 && <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'প্রকাশিত কোর্স নেই।' : 'No published courses yet.'}</p>}
           </div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-3`}>
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
               <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা সফল' : 'Server health check passed') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা ব্যর্থ' : 'Server health check failed') : (lang === 'bn' ? 'সার্ভার পরীক্ষা চলছে' : 'Checking server health')} className="aec-admin-health-gauge relative flex h-28 w-28 shrink-0 items-center justify-center">
@@ -2052,7 +2052,7 @@ function AdminOperationsPanels({
             <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>\n            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
           </div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
+          <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-3`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'আসন্ন ক্লাস' : 'Upcoming Classes'}</h3><button type="button" onClick={() => onSelectTab('live-classes')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
             <div className="space-y-3">
               {(() => {
