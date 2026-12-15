@@ -92,18 +92,19 @@ function BranchTabContent({
     user.branchId ||
     'Assigned Branch';
   const [now, setNow] = useState(() => Date.now());
+  const [selectedBranchId, setSelectedBranchId] = useState(user.role === 'admin' ? 'all' : user.branchId || '');
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const localDateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   const todayKey = localDateKey(now);
   const monthKey = todayKey.slice(0,7);
-  const scopedAttendance = attendance.filter((a) => user.role === 'admin' || a.branchId === user.branchId || a.branchName === assignedBranchName);
-  const scopedAdmissions = admissions;
+  const scopedAttendance = attendance.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId || (selectedBranchId === user.branchId && a.branchName === assignedBranchName));
+  const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' || a.branchId === selectedBranchId);
   const todayAttendance = scopedAttendance.filter((a) => localDateKey(a.sessionDate) === todayKey);
   const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
   const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
   const todayAbsent = todayAttendance.filter((a) => a.status === 'absent').length;
   const todayAttendancePercent = todayAttendance.length ? Math.round(((todayPresent + todayLate) / todayAttendance.length) * 100) : 0;
-  const activeBranches = branches.filter((b) => b.active !== false && !b.suspended && (user.role === 'admin' || b.id === user.branchId));
+  const activeBranches = branches.filter((b) => b.active !== false && !b.suspended && (selectedBranchId === 'all' ? user.role === 'admin' : b.id === selectedBranchId));
   const monthAdmissions = scopedAdmissions.filter((a) => localDateKey(a.createdAt).slice(0,7) === monthKey);
   const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
   const recentAdmissions = [...scopedAdmissions].sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt));
@@ -206,7 +207,7 @@ function BranchTabContent({
                 <div className="flex items-center gap-2 rounded-xl border border-cyan-300/20 bg-slate-950/30 px-3 py-2"><Clock className="h-4 w-4 text-cyan-300"/><div><p className="text-xs font-bold tabular-nums">{new Date(now).toLocaleTimeString(isBn?'bn-BD':'en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</p><p className="text-[10px] text-slate-400">{new Date(now).toLocaleDateString(isBn?'bn-BD':'en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</p></div></div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-300">{t('ক্যাম্পাস','CAMPUS')}<select value={user.role==='admin'?'all':user.branchId||''} disabled={user.role!=='admin'} className="h-9 rounded-lg border border-white/15 bg-slate-950/60 px-3 text-xs text-white disabled:opacity-90">{user.role==='admin'&&<option value="all">{t('সব ক্যাম্পাস','All Campuses')}</option>}{branches.filter((b)=>user.role==='admin'||b.id===user.branchId).map((b)=><option key={b.id} value={b.id}>{isBn?b.nameBn||b.nameEn:b.nameEn}</option>)}</select></label>
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-300">{t('ক্যাম্পাস','CAMPUS')}<select value={selectedBranchId} onChange={(e)=>setSelectedBranchId(e.target.value)} disabled={user.role!=='admin'} className="h-9 rounded-lg border border-white/15 bg-slate-950/60 px-3 text-xs text-white disabled:opacity-90">{user.role==='admin'&&<option value="all">{t('সব ক্যাম্পাস','All Campuses')}</option>}{branches.filter((b)=>user.role==='admin'||b.id===user.branchId).map((b)=><option key={b.id} value={b.id}>{isBn?b.nameBn||b.nameEn:b.nameEn}</option>)}</select></label>
                 <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('attendance')} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-[11px] font-extrabold text-slate-950"><CalendarCheck className="h-3.5 w-3.5"/>{t('+ উপস্থিতি নিন','+ Take Attendance')}</button><button type="button" onClick={()=>onSelectTab('admissions')} className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-[11px] font-extrabold text-slate-950"><Users className="h-3.5 w-3.5"/>{t('ভর্তি ও ফি দেখুন','View Admissions')}</button><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-extrabold text-emerald-300"><Megaphone className="h-3.5 w-3.5"/>{t('+ নোটিশ দিন','+ Post Notice')}</button></div>
               </div>
             </div>
