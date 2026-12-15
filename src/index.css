@@ -2968,3 +2968,13 @@
   }
   .aec-admin-dark .aec-admin-stat-card:hover::after { animation: none !important; }
 }
+
+
+/* Branch Manager premium operational dashboard */
+.aec-branch-kpi { position:relative; overflow:hidden; isolation:isolate; background-image:linear-gradient(135deg,rgba(34,211,238,.075),transparent 55%,rgba(249,115,22,.065)); border-color:rgba(103,232,249,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 30px rgba(2,8,23,.18); }
+.aec-branch-kpi::after { content:""; position:absolute; inset:0 auto 0 0; width:2px; background:linear-gradient(180deg,#22d3ee,#10b981,#f97316); opacity:.9; }
+.aec-portal-sidebar-scroll { scrollbar-width:thin; scrollbar-color:rgba(100,116,139,.72) rgba(15,23,42,.38); }
+.aec-portal-sidebar-scroll::-webkit-scrollbar { width:6px; }
+.aec-portal-sidebar-scroll::-webkit-scrollbar-track { background:rgba(15,23,42,.38); border-radius:999px; }
+.aec-portal-sidebar-scroll::-webkit-scrollbar-thumb { background:linear-gradient(180deg,rgba(34,211,238,.65),rgba(100,116,139,.72)); border-radius:999px; border:1px solid rgba(15,23,42,.5); }
+@media (prefers-reduced-motion:reduce) { .aec-branch-kpi::after { transition:none; } }
