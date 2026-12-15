@@ -63,6 +63,16 @@ function getAdminEntryPath(settings: SiteSettings): string {
   }
   return '/admin-secret';
 }
+function getRolePortalDestination(role: UserProfile['role'], settings: SiteSettings): { view: AppView; path: string } {
+  switch (role) {
+    case 'student': return { view: 'my-learning', path: '/student' };
+    case 'teacher': return { view: 'teacher', path: '/teacher' };
+    case 'guardian': return { view: 'guardian', path: '/guardian' };
+    case 'branch_manager': return { view: 'branch-manager', path: '/branch-manager' };
+    case 'admin': return { view: 'admin', path: getAdminEntryPath(settings) };
+    default: return { view: 'home', path: '/' };
+  }
+}
 function seoSlug(value: string): string {
   return value.normalize('NFKD').toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -366,8 +376,15 @@ export default function App() {
       if (!user) {
         setAuthModalMode('login');
         setAuthModalOpen(true);
+        setActiveView('home');
+      } else {
+        const destination = getRolePortalDestination(user.role, siteSettings);
+        setActiveView(destination.view);
+        const nextUrl = new URL(window.location.href);
+        nextUrl.search = '';
+        nextUrl.pathname = destination.path;
+        window.history.replaceState({ ...window.history.state, aecView: destination.view }, '', nextUrl);
       }
-      setActiveView('home');
       return;
     }
     if (view === 'course-detail' && !selectedCourse && courses[0]) {
@@ -382,6 +399,10 @@ export default function App() {
         nextUrl.search = '';
         nextUrl.pathname = getAdminEntryPath(siteSettings);
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
+      } else if (view === 'my-learning' || view === 'teacher' || view === 'guardian' || view === 'branch-manager') {
+        nextUrl.search = '';
+        nextUrl.pathname = view === 'my-learning' ? '/student' : view === 'branch-manager' ? '/branch-manager' : '/' + view;
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
       } else if (view === 'landing-teachers') {
         nextUrl.search = '';
         nextUrl.pathname = '/teachers';
@@ -541,13 +562,20 @@ export default function App() {
     };
     const requiredRoles = allowedRoles[activeView];
     if (requiredRoles && (!user || !requiredRoles.includes(user.role))) {
-      setActiveView('home');
       if (!user) {
+        setActiveView('home');
         setAuthModalMode('login');
         setAuthModalOpen(true);
+      } else {
+        const destination = getRolePortalDestination(user.role, siteSettings);
+        setActiveView(destination.view);
+        const nextUrl = new URL(window.location.href);
+        nextUrl.search = '';
+        nextUrl.pathname = destination.path;
+        window.history.replaceState({ ...window.history.state, aecView: destination.view }, '', nextUrl);
       }
     }
-  }, [activeView, installerState.checked, authChecked, user]);
+  }, [activeView, installerState.checked, authChecked, user, siteSettings]);
 
 
   useEffect(() => {
@@ -995,9 +1023,12 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={async (authenticatedUser) => {
           setUser(authenticatedUser);
-          if (initialRoute.isSecretAdmin && authenticatedUser.role === 'admin') {
-            setActiveView('admin');
-          }
+          const destination = getRolePortalDestination(authenticatedUser.role, siteSettings);
+          setActiveView(destination.view);
+          const nextUrl = new URL(window.location.href);
+          nextUrl.search = '';
+          nextUrl.pathname = destination.path;
+          window.history.replaceState({ ...window.history.state, aecView: destination.view }, '', nextUrl);
           await refreshStudentOverview();
         }}
         campuses={siteSettings.campuses || []}
