@@ -321,7 +321,7 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[264px] max-w-[86vw] overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-[236px] lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
           <div className="flex h-16 items-center gap-3 px-2 py-0 mb-3">
@@ -813,7 +813,7 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className={`${role === 'admin' ? 'flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-6 space-y-6`}>
+        <main className={`${role === 'admin' ? 'flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-5 space-y-4`}>
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >
@@ -837,14 +837,10 @@ export function PortalWorkspaceShell({
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
               System Online
             </span>
-            {role !== 'admin' && (
-              <>
-                <span>|</span>
-                <span>Version: v{CURRENT_APP_VERSION}</span>
-              </>
-            )}
+            <span>|</span>
+            <span>Version: v{CURRENT_APP_VERSION}</span>
           </div>
-          <span>Powered by {brandName}</span>
+          <span>Powered by AEC · {brandName}</span>
         </footer>
       </div>
     </div>
