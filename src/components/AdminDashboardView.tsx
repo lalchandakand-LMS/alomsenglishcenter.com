@@ -93,6 +93,7 @@ import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import { Tilt3DCard } from './Tilt3DCard';
+import { CourseDistributionDonut } from './DashboardCharts';
 import { LuxuryDhakaClock } from './LuxuryDhakaClock';
 import {
   PortalWorkspaceShell,
@@ -818,6 +819,7 @@ type AdminAnalyticsRange = '30d' | '90d' | '6m' | '12m';
 
 function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
   const [range, setRange] = useState<AdminAnalyticsRange>('6m');
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -892,14 +894,16 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
           <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-semibold">
             {series.map((item) => <span key={item.key} className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span>)}
           </div>
-          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং কোর্স ভিউয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and course views'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`}>
+          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং কোর্স ভিউয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and course views'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)}>
             {[46, 96, 146, 196].map((y) => <line key={y} x1="36" y1={y} x2="604" y2={y} stroke="currentColor" opacity=".12" strokeDasharray="4 5" />)}
+            {hoverIndex !== null && trend[hoverIndex] && <line x1={xFor(hoverIndex)} y1="38" x2={xFor(hoverIndex)} y2="202" stroke="#f8fafc" strokeOpacity=".72" strokeDasharray="4 5" strokeWidth="1.5" pointerEvents="none" />}
             {series.map((item) => <polyline key={item.key} points={pointsFor(item.key)} fill="none" stroke={item.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />)}
-            {trend.map((item, index) => <g key={item.bucket}>
-              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(item[line.key])} r="4" fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {item[line.key].toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
-              {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill="currentColor" opacity=".7" fontSize="10">{formatBucket(item.bucket)}</text>}
+            {trend.map((item, index) => <g key={item.bucket} onMouseEnter={() => setHoverIndex(index)} onFocus={() => setHoverIndex(index)} onBlur={() => setHoverIndex(null)} tabIndex={0} role="button" aria-label={formatBucket(item.bucket)}>
+              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(item[line.key])} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {item[line.key].toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
+              {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill={hoverIndex === index ? "#f8fafc" : "currentColor"} opacity={hoverIndex === index ? 1 : .7} fontSize="10">{formatBucket(item.bucket)}</text>}
             </g>)}
           </svg>
+          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-violet-300">{lang === 'bn' ? 'কোর্স ভিউ' : 'Course Views'}: {trend[hoverIndex].courseViews.toLocaleString()}</p></div>}
           {totals.students === 0 && totals.enrollments === 0 && totals.courseViews === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
@@ -1914,7 +1918,7 @@ function AdminOperationsPanels({
           {statCards.map((card, index) => {
             const cardTones = ['blue', 'green', 'purple', 'orange'];
             return (
-              <Tilt3DCard key={card.label} className="h-full">
+              <Tilt3DCard key={card.label} className="h-full" maxTilt={9}>
                 <button
                 type="button"
                 onClick={() => onSelectTab(card.id)}
@@ -1942,42 +1946,14 @@ function AdminOperationsPanels({
 
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
-          <AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
-            <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3>
-            <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী কোর্স' : 'Courses grouped by category'}</p>
-            {(() => {
-              const activeCourses = courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category));
-              const grouped = Array.from(activeCourses.reduce((map, course) => map.set(course.category || 'Other', (map.get(course.category || 'Other') || 0) + 1), new Map<string, number>()).entries())
-                .sort((left, right) => right[1] - left[1]).slice(0, 5);
-              const palette = ['#168BFF', '#FF8A00', '#FBBF24', '#10D68B', '#A855F7'];
-              const total = grouped.reduce((sum, item) => sum + item[1], 0);
-              let cursor = 0;
-              const gradient = grouped.map((item, index) => {
-                const start = cursor;
-                cursor += total ? (item[1] / total) * 100 : 0;
-                return `${palette[index]} ${start}% ${cursor}%`;
-              }).join(', ');
-              return (
-                <>
-                  <div className="my-5 flex items-center justify-center">
-                    <div className="aec-admin-donut relative flex h-36 w-36 items-center justify-center rounded-full shadow-[0_0_28px_rgba(22,139,255,.22)]" style={{ background: total ? `conic-gradient(${gradient})` : 'conic-gradient(#334155 0 100%)' }}>
-                      <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full bg-[#081735] text-center text-white shadow-inner">
-                        <strong className="text-3xl font-black">{total}</strong><span className="text-[9px] font-bold text-blue-100">{lang === 'bn' ? 'কোর্স' : 'Courses'}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="space-y-2.5 text-[10px]">
-                    {grouped.map((item, index) => <div key={item[0]} className="flex items-center justify-between gap-2"><span className="inline-flex min-w-0 items-center gap-2"><i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: palette[index] }} /><span className="truncate">{item[0]}</span></span><strong className="tabular-nums">{total ? Math.round(item[1] / total * 100) : 0}%</strong></div>)}
-                    {grouped.length === 0 && <p className={mutedText}>{lang === 'bn' ? 'প্রকাশিত কোর্স এখনো নেই।' : 'No published courses yet.'}</p>}
-                  </div>
-                </>
-              );
-            })()}
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
+          <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
+            <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
+            <CourseDistributionDonut courses={courses} lang={lang} />
           </div>
 
-          <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
+          <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-3`}>
             <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক কার্যক্রম' : 'Recent Activities'}</h3><button type="button" onClick={() => onSelectTab('updates')} className="text-[10px] font-bold text-blue-400">{lang === 'bn' ? 'সব দেখুন' : 'View All'} →</button></div>
             <div className="space-y-3">
               {logs.slice(0, 5).map((log, index) => <div key={log.id} className="flex gap-2.5 border-b border-white/10 pb-2 last:border-0"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${['bg-emerald-500','bg-blue-500','bg-violet-500','bg-orange-500','bg-cyan-500'][index]}`}><Activity className="h-3.5 w-3.5 text-white" /></span><div className="min-w-0"><p className="text-[10px] font-bold">{log.summary}</p><p className={`mt-0.5 truncate text-[9px] ${mutedText}`}>{log.actorEmail}</p></div></div>)}
@@ -1994,10 +1970,10 @@ function AdminOperationsPanels({
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
             { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট দেখুন' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
-            <button key={action.id} type="button" onClick={() => { if (action.id === 'students') { setAddStudentOpen(true); onSelectTab('students'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+            <Tilt3DCard key={action.id} maxTilt={10} className="h-full"><button type="button" onClick={() => { if (action.id === 'students') { setAddStudentOpen(true); onSelectTab('students'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
               <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
-            </button>
+            </button></Tilt3DCard>
           ))}
         </section>
 
