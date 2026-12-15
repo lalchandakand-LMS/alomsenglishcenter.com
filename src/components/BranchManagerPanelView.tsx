@@ -6,9 +6,7 @@ import {
   Phone,
   Users,
   Wallet,
-  TrendingUp,
   Pin,
-  ClipboardList,
   CheckCircle2,
   CreditCard,
   LayoutDashboard,
@@ -91,6 +89,25 @@ function BranchTabContent({
     branches.find((b) => b.id === user.branchId)?.nameEn ||
     branches[0]?.nameEn ||
     'Uttara Main Campus';
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  const localDateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const todayKey = localDateKey(now);
+  const monthKey = todayKey.slice(0,7);
+  const scopedAttendance = attendance.filter((a) => user.role === 'admin' || a.branchId === user.branchId || a.branchName === assignedBranchName);
+  const scopedAdmissions = admissions;
+  const todayAttendance = scopedAttendance.filter((a) => localDateKey(a.sessionDate) === todayKey);
+  const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
+  const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
+  const todayAbsent = todayAttendance.filter((a) => a.status === 'absent').length;
+  const todayAttendancePercent = todayAttendance.length ? Math.round(((todayPresent + todayLate) / todayAttendance.length) * 100) : 0;
+  const activeBranches = branches.filter((b) => b.active !== false && !b.suspended && (user.role === 'admin' || b.id === user.branchId));
+  const monthAdmissions = scopedAdmissions.filter((a) => localDateKey(a.createdAt).slice(0,7) === monthKey);
+  const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
+  const recentAdmissions = [...scopedAdmissions].sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  const todayCollection = scopedAdmissions.filter((a) => localDateKey(a.createdAt) === todayKey && ['paid','verified','success','completed','approved'].includes(a.status.toLowerCase())).reduce((sum,a) => sum + a.amountBdt, 0);
+  const activeNotices = notices.filter((n) => n.active && (!n.branchName || n.branchName === assignedBranchName));
+
   const [attForm, setAttForm] = useState({
     studentEmail: '',
     courseTitle: 'IELTS Academic & GT Band 8.0 Complete Mastery',
