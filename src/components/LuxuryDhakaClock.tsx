@@ -27,6 +27,7 @@ export function LuxuryDhakaClock({ now, lang }: LuxuryDhakaClockProps) {
   const hourAngle = ((hour % 12) + minute / 60) * 30;
   const minuteAngle = (minute + second / 60) * 6;
   const secondAngle = second * 6;
+  const dayOfMonth = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit' }).format(now));
   const dateLabel = new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', {
     timeZone: 'Asia/Dhaka',
     weekday: 'long',
@@ -98,7 +99,7 @@ export function LuxuryDhakaClock({ now, lang }: LuxuryDhakaClockProps) {
           <text x="110" y="68" textAnchor="middle" className="aec-watch-brand">A E C</text>
           <text x="110" y="78" textAnchor="middle" className="aec-watch-caption">DHAKA • BANGLADESH</text>
           <rect x="143" y="101" width="24" height="17" rx="3" fill="#e9d7a9" stroke="#9b783d" strokeWidth="1" />
-          <text x="155" y="113" textAnchor="middle" className="aec-watch-date">{twoDigits(value('day') || now.getUTCDate())}</text>
+          <text x="155" y="113" textAnchor="middle" className="aec-watch-date">{twoDigits(dayOfMonth)}</text>
           <g transform={`rotate(${hourAngle} 110 110)`}>
             <path d="M110 113 L105.5 108 L108 69 Q110 63 112 69 L114.5 108 Z" fill="#000" opacity=".5" filter="url(#aec-watch-shadow)" />
             <path d="M110 110 L104.8 105 L108.1 68 Q110 63 111.9 68 L115.2 105 Z" fill="url(#aec-watch-gold)" stroke="#f8e7b4" strokeWidth=".65" />
