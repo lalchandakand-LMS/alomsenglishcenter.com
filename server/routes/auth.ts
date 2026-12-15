@@ -634,14 +634,14 @@ authRouter.post('/login', async (req, res) => {
       ? body.identifier.trim()
       : typeof body.email === 'string' ? body.email.trim() : '';
     const normalizedIdentifier = identifier.toLowerCase();
-    const normalizedPhone = identifier.replace(/[\\s()+-]/g, '');
+    const normalizedPhone = identifier.replace(/[\s()+-]/g, '');
     const password = typeof body.password === 'string' ? body.password : '';
 
     if (!identifier || !password) {
       res.status(400).json({ error: 'Email or mobile number and password are required.' });
       return;
     }
-    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier))) {
+    if (identifier.length > 191 || (/@/.test(identifier) && !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(identifier))) {
       res.status(400).json({ error: 'Enter a valid email address or mobile number.' });
       return;
     }
