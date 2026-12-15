@@ -90,6 +90,12 @@ function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number
   }
 }
 
+function isVerifiedCampusPhone(phone?: string): boolean {
+  const digits = (phone || '').replace(/\\D/g, '');
+  const unverified = new Set(['16910', '8801711002233', '8801711004455', '8801711006677', '01711002233', '01711004455', '01711006677']);
+  return digits.length >= 10 && !unverified.has(digits);
+}
+
 function getNoticeGradient(idx: number): string {
   switch (idx % 4) {
     case 0:
@@ -205,7 +211,7 @@ export function HomeShowcaseSections({
   };
 
   const campuses = filterActiveStorefrontBranches(
-    settings.campuses || SEED_SITE_SETTINGS.campuses!,
+    settings.campuses || [],
     branchManagers
   );
   const offlinePrograms = settings.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms!;
@@ -216,7 +222,7 @@ export function HomeShowcaseSections({
     ...SEED_SITE_SETTINGS.admissionBanner!,
     ...(settings.admissionBanner || {}),
   };
-  const testimonials = settings.testimonials || SEED_SITE_SETTINGS.testimonials!;
+  const testimonials = settings.testimonials || [];
   const visibleTestimonials = testimonials.filter(
     (item) => item.active !== false && (item.quoteBn || item.quoteEn)
   );
@@ -504,7 +510,7 @@ export function HomeShowcaseSections({
             </p>
           </div>
 
-          <div className="relative z-10 mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="relative z-10 mx-auto mt-8 grid max-w-4xl grid-cols-1 justify-center gap-3 sm:grid-cols-2">
             {campuses.map((camp, idx) => {
               const branchName = lang === 'bn' ? camp.nameBn : camp.nameEn;
               const branchAddress = lang === 'bn' ? camp.addressBn : camp.addressEn;
@@ -606,7 +612,7 @@ export function HomeShowcaseSections({
             </div>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="aec-home-course-grid mt-7 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredCourses.map((course) => {
               const enr = enrolledMap.get(course.id);
               return (
@@ -855,7 +861,7 @@ export function HomeShowcaseSections({
       </motion.section>
 
       {/* SECTION 7: FACULTY MENTOR SHOWCASE */}
-      {(settings.teachers || SEED_SITE_SETTINGS.teachers || []).filter((t) => t.active).length > 0 && (
+      {(settings.teachers || []).filter((t) => t.active).length > 0 && (
         <motion.section {...revealMotion} data-aec-home-section="teachers" id="home-teachers" style={sectionOrderStyle('teachers')} hidden={settings.homeSectionVisibility?.teachers === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6 scroll-mt-28">
           <div className="rounded-3xl border border-white/10 bg-[#0A0D18] p-6 sm:p-10">
             <div className="text-center max-w-2xl mx-auto">
@@ -866,8 +872,8 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? copy.teachersSubBn : copy.teachersSubEn}
               </p>
             </div>
-            <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {(settings.teachers || SEED_SITE_SETTINGS.teachers || [])
+            <div className="mx-auto mt-7 grid max-w-5xl grid-cols-[repeat(auto-fit,minmax(min(100%,230px),260px))] justify-center gap-4">
+              {(settings.teachers || [])
                 .filter((t) => t.active)
                 .map((teacher) => (
                   <div
@@ -1290,7 +1296,7 @@ export function HomeShowcaseSections({
                   <p className="font-bold text-white">{lang === 'bn' ? campus.nameBn : campus.nameEn}</p>
                   <p className="leading-relaxed">{lang === 'bn' ? campus.addressBn : campus.addressEn}</p>
                   {campus.city?.trim() && <p>{lang === 'bn' ? 'শহর' : 'City'}: {campus.city}</p>}
-                  {campus.phone?.trim() && (
+                  {isVerifiedCampusPhone(campus.phone) && (
                     <p>{lang === 'bn' ? 'ফোন' : 'Phone'}: <a href={`tel:${campus.phone.trim()}`} className="text-orange-300 hover:text-orange-200">{campus.phone}</a></p>
                   )}
                 </div>
