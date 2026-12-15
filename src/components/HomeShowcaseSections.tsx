@@ -1220,9 +1220,7 @@ export function HomeShowcaseSections({
             <p className="mt-2 text-slate-400 leading-relaxed">
               {lang === 'bn' ? copy.footerTaglineBn : copy.footerTaglineEn}
             </p>
-            <p className="mt-3 font-mono text-emerald-400 font-bold">
-              Hotline: {settings.hotline}
-            </p>
+            {isVerifiedCampusPhone(settings.hotline) && <p className="mt-3 font-mono text-emerald-400 font-bold">Hotline: {settings.hotline}</p>}
             <p className="mt-1 text-slate-400">{settings.supportEmail}</p>
           </div>
 
