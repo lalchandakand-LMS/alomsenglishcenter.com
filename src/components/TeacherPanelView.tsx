@@ -619,7 +619,7 @@ function TeacherTabContent({
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
               <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Today's Live Classes</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Schedule, enrolled seats and classroom access</p></div><button type="button" onClick={()=>onSelectTab('live')} className="text-[11px] font-bold text-cyan-300">All classes →</button></div>
-              {todayLiveClasses.length ? <div className="space-y-2">{todayLiveClasses.slice(0,4).map((item)=><div key={item.id} className={`flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl p-3 ${subPanelCls}`}><div className="rounded-xl bg-rose-500/15 p-2.5 text-rose-300"><Radio className="h-5 w-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-extrabold truncate">{item.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{new Date(item.scheduledIso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · {item.instructorName}</p><p className={`text-[10px] ${mutedText}`}>{courses.find((c)=>c.id===item.courseId)?.title || item.track} · {item.seatsBooked} / {item.seatsTotal} enrolled</p></div><button type="button" onClick={()=>setActiveLiveRoom(item)} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2 text-[10px] font-extrabold text-white"><Play className="h-3.5 w-3.5"/>Go Live</button></div>)}</div> : <div className={`rounded-xl border border-dashed border-white/15 p-6 text-center ${mutedText}`}><CalendarDays className="mx-auto h-6 w-6 mb-2 opacity-60"/><p className="text-xs font-bold">No live classes scheduled today</p><button type="button" onClick={()=>onSelectTab('live')} className="mt-3 text-[11px] font-bold text-cyan-300">+ Schedule a class</button></div>}
+              {todayLiveClasses.length ? <div className="space-y-2">{todayLiveClasses.slice(0,4).map((item)=><div key={item.id} className={`flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl p-3 ${subPanelCls}`}><div className="rounded-xl bg-rose-500/15 p-2.5 text-rose-300"><Radio className="h-5 w-5"/></div><div className="min-w-0 flex-1"><p className="text-xs font-extrabold truncate">{item.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{new Date(item.scheduledIso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · {item.instructorName}</p><p className={`text-[10px] ${mutedText}`}>{courses.find((c)=>c.id===item.courseId)?.title || item.track} · {item.seatsBooked} / {item.seatsTotal} enrolled</p><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold ${todayAttendance.some((a)=>a.courseId===item.courseId)?'bg-emerald-400/15 text-emerald-300':'bg-amber-400/15 text-amber-300'}`}>{todayAttendance.some((a)=>a.courseId===item.courseId)?'Attendance Marked':'Attendance Pending'}</span></div><button type="button" onClick={()=>setActiveLiveRoom(item)} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2 text-[10px] font-extrabold text-white"><Play className="h-3.5 w-3.5"/>Go Live</button></div>)}</div> : <div className={`rounded-xl border border-dashed border-white/15 p-6 text-center ${mutedText}`}><CalendarDays className="mx-auto h-6 w-6 mb-2 opacity-60"/><p className="text-xs font-bold">No live classes scheduled today</p><button type="button" onClick={()=>onSelectTab('live')} className="mt-3 text-[11px] font-bold text-cyan-300">+ Schedule a class</button></div>}
             </section>
             <section className={`aec-teacher-widget rounded-2xl p-5 space-y-4 ${panelCls}`}>
               <div className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Grading Queue</h2><p className={`mt-1 text-[10px] ${mutedText}`}>Assignment submissions waiting for review</p></div><span className="rounded-full bg-amber-400/15 px-2.5 py-1 text-[10px] font-bold text-amber-300">{pendingScripts.length} pending</span></div>
@@ -1474,7 +1474,6 @@ export function TeacherPanelView({
   onNavigateView,
   onRefreshBootstrap,
   onProfileUpdated,
-  lang,
 }: TeacherPanelViewProps) {
   const [activeTab, setActiveTab] = useState<TeacherTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1534,7 +1533,7 @@ export function TeacherPanelView({
           <Lock className="w-9 h-9 text-rose-600 mx-auto mb-3" />
           <h1 className="text-xl font-extrabold text-slate-900">Teacher Role Required (403)</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Access denied. Your current role is <strong>{user.role}</strong>. Ask Super Admin to promote your account.
+            Access denied. Your current role is <strong>{user.role}</strong>. Ask an administrator to update your role.
           </p>
           <button type="button" onClick={onBackHome} className="mt-5 px-5 py-2.5 bg-slate-900 text-white text-sm font-bold rounded-lg cursor-pointer">
             Back to Home
