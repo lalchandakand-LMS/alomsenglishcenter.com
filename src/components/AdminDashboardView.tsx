@@ -89,6 +89,7 @@ import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
 import { Tilt3DCard } from './Tilt3DCard';
+import { LuxuryDhakaClock } from './LuxuryDhakaClock';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -1704,10 +1705,9 @@ function AdminOperationsPanels({
                 {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
               </p>
             </div>
-            <div className="relative z-10 mx-auto w-full max-w-[250px] rounded-2xl border border-blue-200/25 bg-[#0B1D43]/75 px-5 py-4 text-center shadow-[0_0_26px_rgba(37,99,235,.22)] backdrop-blur-xl">
-              <p className="inline-flex items-center gap-2 text-[10px] font-bold text-blue-100"><CalendarDays className="h-3.5 w-3.5 text-amber-300" />{clockNow.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-              <p className="mt-2 text-2xl font-black tabular-nums text-white sm:text-3xl">{clockNow.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
-              <p className={`mt-1 inline-flex items-center gap-1.5 text-[10px] font-bold ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-rose-300' : 'text-amber-200'}`}><i className={`h-2 w-2 rounded-full ${systemHealth?.ok ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]' : systemHealthError ? 'bg-rose-400' : 'bg-amber-300 animate-pulse'}`} />{systemHealth?.ok ? (lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্ট্যাটাস পাওয়া যায়নি' : 'Server status unavailable') : (lang === 'bn' ? 'সার্ভার পরীক্ষা হচ্ছে…' : 'Checking server…')}</p>
+            <div className="relative z-10 mx-auto w-full max-w-[250px]">
+              <LuxuryDhakaClock now={clockNow} lang={lang} />
+              <p className={`mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-rose-300' : 'text-amber-200'}`}><i className={`h-2 w-2 rounded-full ${systemHealth?.ok ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]' : systemHealthError ? 'bg-rose-400' : 'bg-amber-300 animate-pulse'}`} />{systemHealth?.ok ? (lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্ট্যাটাস পাওয়া যায়নি' : 'Server status unavailable') : (lang === 'bn' ? 'সার্ভার পরীক্ষা হচ্ছে…' : 'Checking server…')}</p>
             </div>
             <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 lg:h-full lg:rounded-none">
               <img src={adminHeroImage || adminHeroArtwork} alt={lang === 'bn' ? 'Alom’s English Center ভবন' : "Alom's English Center campus"} className="aec-admin-building h-full w-full object-cover object-center" loading="eager" />
