@@ -870,12 +870,12 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
 
   const trend = data?.trend || [];
   const revenueForBucket = (bucket: string) => payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt || '').slice(0, bucket.length) === bucket).reduce((sum, payment) => sum + payment.amountBdt, 0);
-  const maxValue = Math.max(1, ...trend.flatMap((item) => [item.students, item.enrollments, revenueForBucket(item.bucket)]));
+  const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => key === 'revenue' ? revenueForBucket(item.bucket) : item[key]));
   const xFor = (index: number) => trend.length <= 1 ? 320 : 42 + (index / (trend.length - 1)) * 556;
-  const yFor = (value: number) => 196 - (value / maxValue) * 150;
+  const yFor = (value: number, key: 'students' | 'enrollments' | 'revenue') => 196 - (value / maxFor(key)) * 150;
   const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => key === 'revenue' ? revenueForBucket(trend[index].bucket) : trend[index][key];
   const pathFor = (key: 'students' | 'enrollments' | 'revenue') => {
-    const points = trend.map((_, index) => ({ x: xFor(index), y: yFor(valueFor(key, index)) }));
+    const points = trend.map((_, index) => ({ x: xFor(index), y: yFor(valueFor(key, index), key) }));
     if (!points.length) return '';
     return points.reduce((path, point, index) => {
       if (index === 0) return `M ${point.x} ${point.y}`;
@@ -941,7 +941,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
             <defs><filter id="aec-neon-line-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter><linearGradient id="aec-analytics-area-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22D3EE" stopOpacity=".18" /><stop offset="100%" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
             {series.map((item) => <g key={item.key}><path d={pathFor(item.key) + ` L ${xFor(Math.max(0, trend.length - 1))} 202 L ${xFor(0)} 202 Z`} fill={item.key === 'students' ? 'url(#aec-analytics-area-cyan)' : item.color} opacity={item.key === 'students' ? 1 : .045} /><path d={pathFor(item.key)} fill="none" stroke={item.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" filter="url(#aec-neon-line-glow)" /></g>)}
             {trend.map((item, index) => <g key={item.bucket} onMouseEnter={() => setHoverIndex(index)} onFocus={() => setHoverIndex(index)} onBlur={() => setHoverIndex(null)} tabIndex={0} role="button" aria-label={formatBucket(item.bucket)}>
-              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(valueFor(line.key, index))} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {line.key === 'revenue' ? formatLocalizedBdt(valueFor(line.key, index), lang) : valueFor(line.key, index).toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
+              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(valueFor(line.key, index), line.key)} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {line.key === 'revenue' ? formatLocalizedBdt(valueFor(line.key, index), lang) : valueFor(line.key, index).toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
               {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill={hoverIndex === index ? "#f8fafc" : "currentColor"} opacity={hoverIndex === index ? 1 : .7} fontSize="10">{formatBucket(item.bucket)}</text>}
             </g>)}
           </svg>
@@ -1893,8 +1893,7 @@ function AdminOperationsPanels({
   if (tab === 'analytics') {
     const studentCount = users.filter((item) => item.role === 'student').length;
     const teacherCount = users.filter((item) => item.role === 'teacher').length;
-    const batchCount = batches.filter((item) => item.active !== false).length;
-    const trendMonths = Array.from({ length: 6 }, (_, index) => {
+      const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
       date.setDate(1);
       date.setMonth(date.getMonth() - (5 - index));
