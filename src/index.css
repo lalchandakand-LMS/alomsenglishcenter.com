@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Anek Bangla", "Plus Jakarta Sans", "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
-  --font-sans: "Noto Sans Bengali", "DM Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -29,7 +29,7 @@
   }
 
   :lang(bn) {
-    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
+    font-family: var(--aec-bengali-font, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
     letter-spacing: 0;
   }
 
@@ -3144,3 +3144,21 @@
 .aec-admin-workspace-content :where(th, td) {
   overflow-wrap: anywhere;
 }
+
+/* AEC Admin Neon Glass Blueprint — unified dashboard canvas and responsive geometry. */
+.aec-admin-neon-canvas { position:relative; isolation:isolate; background-color:#030714 !important; background-image:radial-gradient(ellipse at 4% 4%,rgba(37,99,235,.22),transparent 31%),radial-gradient(ellipse at 96% 5%,rgba(249,115,22,.18),transparent 29%),radial-gradient(ellipse at 48% 42%,rgba(168,85,247,.12),transparent 36%),radial-gradient(ellipse at 92% 88%,rgba(34,211,238,.16),transparent 30%),radial-gradient(ellipse at 4% 96%,rgba(249,115,22,.12),transparent 27%); }
+.aec-admin-neon-canvas::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.42; background:linear-gradient(128deg,transparent 0 31%,rgba(56,189,248,.11) 31.08%,transparent 31.22% 100%),linear-gradient(138deg,transparent 0 61%,rgba(249,115,22,.09) 61.08%,transparent 61.2% 100%),linear-gradient(48deg,transparent 0 72%,rgba(168,85,247,.10) 72.08%,transparent 72.2% 100%); }
+.aec-admin-neon-canvas .light-flare-blue,.aec-admin-neon-canvas .light-flare-purple,.aec-admin-neon-canvas .light-flare-orange { animation:flare-drift 7.5s ease-in-out infinite; }
+.aec-admin-reference-theme .aec-admin-glass-panel,.aec-admin-reference-theme .glow-panel { border-radius:16px !important; backdrop-filter:blur(16px); }
+.aec-admin-dark .aec-admin-glass-panel,.aec-admin-dark .glow-panel { background:linear-gradient(145deg,rgba(10,22,54,.84),rgba(5,11,28,.92)) !important; border:1px solid rgba(56,189,248,.24) !important; box-shadow:0 12px 30px rgba(0,0,0,.22),0 0 16px rgba(56,189,248,.08),inset 0 1px 0 rgba(255,255,255,.07) !important; }
+.aec-admin-dark .aec-admin-glass-panel::before,.aec-admin-dark .glow-panel::before { content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; background:linear-gradient(115deg,rgba(255,255,255,.5),rgba(56,189,248,.65),rgba(59,130,246,.4),rgba(168,85,247,.42),rgba(249,115,22,.42)); -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0); -webkit-mask-composite:xor; mask-composite:exclude; opacity:.48; }
+.aec-admin-dark .aec-admin-glass-panel::after,.aec-admin-dark .glow-panel::after { content:""; position:absolute; top:0; left:-38%; width:36%; height:2.5px; pointer-events:none; background:linear-gradient(90deg,transparent,rgba(255,255,255,.92),rgba(34,211,238,.95),transparent); filter:drop-shadow(0 0 6px rgba(34,211,238,.55)); animation:aec-admin-panel-glint 5.2s ease-in-out infinite; }
+.aec-admin-dark .aec-admin-stat-card { border-radius:16px !important; min-height:148px; box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -6px 0 rgba(0,0,0,.2),0 14px 30px rgba(0,0,0,.3); animation:aec-admin-kpi-edge-pulse 4s ease-in-out infinite; }
+.aec-admin-dark .aec-admin-stat-card:hover { transform:translateY(-2px) scale(1.008); }
+.aec-admin-dark .aec-tilt3d-card { perspective:950px; }
+.aec-admin-dark .aec-tilt3d-card__inner { transition:transform 220ms ease,filter 220ms ease; }
+.aec-admin-dark .aec-admin-equalizer { display:flex; height:28px; align-items:end; justify-content:space-between; gap:3px; overflow:hidden; }
+.aec-admin-dark .aec-admin-equalizer i { display:block; width:4px; min-height:4px; border-radius:999px; background:linear-gradient(180deg,#22d3ee,#0ea5e9 65%,#34d399); box-shadow:0 0 8px rgba(34,211,238,.3); animation:aec-admin-eq-bounce 1.8s ease-in-out infinite; }
+@keyframes aec-admin-eq-bounce { 0%,100% { transform:scaleY(.45); opacity:.55; } 50% { transform:scaleY(1); opacity:1; } }
+@keyframes aec-admin-panel-glint { 0%,8% { left:-38%; opacity:0; } 18%,76% { opacity:.85; } 100% { left:112%; opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .aec-admin-neon-canvas::before,.aec-admin-neon-canvas .light-flare-blue,.aec-admin-neon-canvas .light-flare-purple,.aec-admin-neon-canvas .light-flare-orange,.aec-admin-dark .aec-admin-glass-panel::after,.aec-admin-dark .glow-panel::after,.aec-admin-dark .aec-admin-stat-card,.aec-admin-dark .aec-admin-equalizer i { animation:none !important; transition:none !important; } }
