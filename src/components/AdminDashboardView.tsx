@@ -20,9 +20,12 @@ import {
   History,
   IdCard,
   Image as ImageIcon,
+  Info,
   KeyRound,
   Layers,
   LayoutDashboard,
+  LayoutGrid,
+  List,
   Lock,
   Megaphone,
   MoreHorizontal,
@@ -236,6 +239,7 @@ export function AdminDashboardView({
   onProfileUpdated,
   lang,
 }: AdminDashboardViewProps) {
+  const { panelCls, mutedText } = usePortalTheme();
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinRequired, setPinRequired] = useState(false);
