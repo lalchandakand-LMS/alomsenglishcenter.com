@@ -14,10 +14,11 @@ export function CourseDistributionDonut({ courses, lang }: { courses: Course[]; 
         const category = (course.category || 'Other').trim() || 'Other';
         counts.set(category, (counts.get(category) || 0) + 1);
       });
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 6)
-      .map(([name, count], index) => ({ name, count, color: DONUT_COLORS[index] }));
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const visible = ranked.length > 6
+      ? [...ranked.slice(0, 5), ['Other', ranked.slice(5).reduce((sum, item) => sum + item[1], 0)] as [string, number]]
+      : ranked;
+    return visible.map(([name, count], index) => ({ name, count, color: DONUT_COLORS[index] }));
   }, [courses]);
   const total = segments.reduce((sum, segment) => sum + segment.count, 0);
   const radius = 49;
