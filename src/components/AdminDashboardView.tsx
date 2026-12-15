@@ -129,6 +129,7 @@ interface AdminDashboardViewProps {
 type AdminTab =
   | 'analytics'
   | 'visitor-analytics'
+  | 'audit-logs'
   | 'guardians'
   | 'trash'
   | 'courses'
@@ -552,7 +553,7 @@ export function AdminDashboardView({
         { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-4 h-4" /> },
         { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" /> },
+        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: users.filter((item) => item.role === 'admin').length },
       ],
     },
     {
@@ -562,7 +563,8 @@ export function AdminDashboardView({
         { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'app-control', label: lang === 'bn' ? 'সেটিংস' : 'Settings', icon: <Settings className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'ব্যাকআপ ও রিস্টোর' : 'Backup & Restore', icon: <DatabaseBackup className="w-4 h-4" /> },
-        { id: 'trash', label: lang === 'bn' ? 'ট্র্যাশ' : 'Trash', icon: <Trash2 className="w-4 h-4" />, badge: trashedItemsCount },
+        { id: 'audit-logs', label: lang === 'bn' ? 'অডিট লগ' : 'Audit Logs', icon: <History className="w-4 h-4" /> },
+        { id: 'trash', label: lang === 'bn' ? 'ট্র্যাশ' : 'Trash', icon: <Trash2 className="w-4 h-4" />, badge: trashedItemsCount, badgeTone: 'danger' },
       ],
     },
   ];
@@ -2283,6 +2285,18 @@ function AdminOperationsPanels({
         )}
         {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
       </div>
+    );
+  }
+
+  if (tab === 'audit-logs') {
+    return (
+      <section className={`rounded-2xl border p-5 sm:p-6 ${panelCls}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'অডিট লগ' : 'Audit Logs'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'অ্যাডমিন কার্যক্রমের রেকর্ড' : 'Recorded administrator activity'}</p></div>
+          <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{logs.length} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
+        </div>
+        {logs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400"><th className="px-3 py-3">{lang === 'bn' ? 'কার্যক্রম' : 'Activity'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাক্টর' : 'Actor'}</th><th className="px-3 py-3">{lang === 'bn' ? 'সময়' : 'Time'}</th></tr></thead><tbody>{logs.map((log) => <tr key={log.id} className="border-b border-white/5 last:border-0"><td className="px-3 py-3 font-semibold">{log.summary}</td><td className={`px-3 py-3 ${mutedText}`}>{log.actorEmail || '—'}</td><td className={`px-3 py-3 tabular-nums ${mutedText}`}>{log.createdAt || '—'}</td></tr>)}</tbody></table></div> : <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো অডিট রেকর্ড নেই।' : 'No audit records yet.'}</p>}
+      </section>
     );
   }
 
