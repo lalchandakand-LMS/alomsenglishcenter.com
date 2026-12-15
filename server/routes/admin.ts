@@ -2106,3 +2106,44 @@ adminRouter.delete('/assignments/:assignmentId', requireAdminPin, async (req, re
     res.json({ deleted: req.params.assignmentId });
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete assignment.' }); }
 });
+
+
+/** Private website and post/page visitor analytics. */
+adminRouter.get('/visitor-analytics', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const today = new Date().toISOString().slice(0, 10);
+    const totals = await db.get<{ total: number | string; unique_total: number | string; today_total: number | string; today_unique: number | string }>(
+      `SELECT COUNT(*) AS total, COUNT(DISTINCT visitor_hash) AS unique_total,
+              SUM(CASE WHEN SUBSTR(viewed_at, 1, 10) = ? THEN 1 ELSE 0 END) AS today_total,
+              COUNT(DISTINCT CASE WHEN SUBSTR(viewed_at, 1, 10) = ? THEN visitor_hash ELSE NULL END) AS today_unique
+       FROM public_page_views`, [today, today]
+    );
+    const pages = await db.all<{ page_path: string; views: number | string; unique_views: number | string; last_viewed_at: string }>(
+      `SELECT page_path, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS unique_views, MAX(viewed_at) AS last_viewed_at
+       FROM public_page_views GROUP BY page_path ORDER BY views DESC LIMIT 20`
+    );
+    const daily = await db.all<{ day: string; views: number | string; visitors: number | string }>(
+      `SELECT SUBSTR(viewed_at, 1, 10) AS day, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+       FROM public_page_views WHERE viewed_at >= ? GROUP BY SUBSTR(viewed_at, 1, 10) ORDER BY day ASC`,
+      [new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)]
+    );
+    const monthly = await db.all<{ month: string; views: number | string; visitors: number | string }>(
+      `SELECT SUBSTR(viewed_at, 1, 7) AS month, COUNT(*) AS views, COUNT(DISTINCT visitor_hash) AS visitors
+       FROM public_page_views WHERE viewed_at >= ? GROUP BY SUBSTR(viewed_at, 1, 7) ORDER BY month ASC`,
+      [new Date(Date.now() - 364 * 86400000).toISOString().slice(0, 10)]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      totalViews: Number(totals?.total || 0),
+      uniqueVisitors: Number(totals?.unique_total || 0),
+      todayViews: Number(totals?.today_total || 0),
+      todayUniqueVisitors: Number(totals?.today_unique || 0),
+      popularPages: pages.map((row) => ({ path: row.page_path, views: Number(row.views || 0), uniqueViews: Number(row.unique_views || 0), lastViewedAt: row.last_viewed_at })),
+      daily: daily.map((row) => ({ date: row.day, views: Number(row.views || 0), visitors: Number(row.visitors || 0) })),
+      monthly: monthly.map((row) => ({ month: row.month, views: Number(row.views || 0), visitors: Number(row.visitors || 0) })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Visitor analytics could not be loaded.' });
+  }
+});
