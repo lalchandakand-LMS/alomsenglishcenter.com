@@ -2968,3 +2968,33 @@
   }
   .aec-admin-dark .aec-admin-stat-card:hover::after { animation: none !important; }
 }
+
+
+/* Admin System Health neon meter */
+.aec-system-health-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(34,211,238,.9), rgba(74,222,128,.9), transparent);
+  background-size: 220% 100%;
+  animation: aec-health-rim-glide 5s linear infinite;
+}
+@keyframes aec-health-rim-glide { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+.aec-health-gauge-ring { filter: drop-shadow(0 0 5px rgba(34,211,238,.55)) drop-shadow(0 0 10px rgba(16,185,129,.3)); animation: aec-health-glow-breathe 2.8s ease-in-out infinite; }
+@keyframes aec-health-glow-breathe {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(34,211,238,.35)) drop-shadow(0 0 7px rgba(16,185,129,.2)); }
+  50% { filter: drop-shadow(0 0 9px rgba(34,211,238,.75)) drop-shadow(0 0 15px rgba(16,185,129,.55)); }
+}
+.aec-eq-bar-live {
+  height: 72%;
+  transform-origin: bottom center;
+  background: linear-gradient(180deg, #67e8f9 0%, #34d399 48%, #059669 100%);
+  box-shadow: 0 0 7px rgba(16,185,129,.35);
+  animation: aec-eq-bar-motion 1.05s ease-in-out infinite alternate;
+}
+@keyframes aec-eq-bar-motion { from { transform: scaleY(.72); opacity: .7; } to { transform: scaleY(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .aec-health-gauge-ring, .aec-eq-bar-live, .aec-system-health-panel::before { animation: none !important; }
+}
