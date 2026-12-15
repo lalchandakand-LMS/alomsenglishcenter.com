@@ -7,6 +7,7 @@ import {
   Users,
   Wallet,
   Pin,
+  ClipboardList,
   CheckCircle2,
   CreditCard,
   LayoutDashboard,
@@ -28,7 +29,7 @@ import {
   usePortalTheme,
   type PortalNavGroup,
 } from './PortalWorkspaceShell';
-import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 
 interface BranchManagerPanelViewProps {
   user: UserProfile | null;
@@ -88,8 +89,8 @@ function BranchTabContent({
   const q = searchQuery.trim().toLowerCase();
   const assignedBranchName =
     branches.find((b) => b.id === user.branchId)?.nameEn ||
-    branches[0]?.nameEn ||
-    'Uttara Main Campus';
+    user.branchId ||
+    'Assigned Branch';
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
   const localDateKey = (value: string | number) => { const d = new Date(value); if (Number.isNaN(d.getTime())) return ''; return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
@@ -213,7 +214,7 @@ function BranchTabContent({
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের উপস্থিতি','Today’s Attendance')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-400/10 text-emerald-300"><CalendarCheck className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(todayAttendancePercent,lang)}%</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(todayPresent,lang)} / {toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ডে উপস্থিত','records present')}</p></div>
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সক্রিয় ক্যাম্পাস','Active Campuses')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-cyan-400/10 text-cyan-300"><Building2 className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(activeBranches.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('অনুমোদিত ক্যাম্পাস','Accessible active campuses')}</p></div>
-            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সাম্প্রতিক ভর্তি','Recent Admissions')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-amber-400/10 text-amber-300"><Users className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(monthAdmissions.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('এই মাসে · ফলোআপ বাকি','This month · pending follow-ups')} {toLocalizedDigits(pendingAdmissions.length,lang)}</p></div>
+            <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('সাম্প্রতিক ভর্তি','Recent Admissions')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-amber-400/10 text-amber-300"><Users className="h-4 w-4"/></span></div><p className="mt-2 text-2xl font-black font-mono tabular-nums">{toLocalizedDigits(monthAdmissions.length,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{t('এই মাসের পেমেন্ট রেকর্ড · ফলোআপ বাকি','This month payment records · pending follow-ups')} {toLocalizedDigits(pendingAdmissions.length,lang)}</p></div>
             <div className={`aec-branch-kpi rounded-2xl p-4 ${panelCls}`}><div className="flex items-center justify-between"><p className={`text-xs ${mutedText}`}>{t('আজকের কালেকশন','Today’s Collection')}</p><span className="grid h-9 w-9 place-items-center rounded-full bg-orange-400/10 text-orange-300"><Wallet className="h-4 w-4"/></span></div><p className="mt-2 text-xl font-black font-mono tabular-nums">{formatLocalizedBdt(todayCollection,lang)}</p><p className="mt-1 text-[10px] text-slate-400">{toLocalizedDigits(pendingAdmissions.length,lang)} {t('টি পেমেন্ট ফলোআপ বাকি','payments pending follow-up')}</p></div>
           </div>
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -242,7 +243,7 @@ function BranchTabContent({
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">{t('শিক্ষার্থীর উপস্থিতি নথিভুক্ত করুন','Log Student Attendance')}</h2>
             <p className={`text-[11px] ${mutedText}`}>{t('ইমেইল যাচাইয়ের পর নিবন্ধিত অ্যাকাউন্ট থেকে শিক্ষার্থীর নাম আসবে।','The student name is loaded from the registered account after email verification.')}</p>
-            <input required type="email" placeholder="{t('নিবন্ধিত শিক্ষার্থীর ইমেইল *','Registered Student Email *')}" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <input required type="email" placeholder={t('নিবন্ধিত শিক্ষার্থীর ইমেইল *','Registered Student Email *')} value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <p className={`text-[11px] ${mutedText}`}>{t('সার্ভার আপনার নির্ধারিত ব্রাঞ্চ যাচাই করে শিক্ষার্থীর তথ্য মিলিয়ে নেবে।','The server verifies your assigned branch and student membership.')}</p>
             <input required placeholder={t('কোর্স / ব্যাচ','Course / Batch')} value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <div className="grid grid-cols-2 gap-2">
