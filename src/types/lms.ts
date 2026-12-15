@@ -865,6 +865,16 @@ export interface MobileAppControlSettings {
 }
 
 export interface SiteSettings {
+  /** Optional public developer attribution managed entirely from the Admin CMS. */
+  developerInfo?: {
+    enabled: boolean;
+    name: string;
+    role?: string;
+    descriptionBn?: string;
+    descriptionEn?: string;
+    websiteUrl?: string;
+    profileUrl?: string;
+  };
   /** Native mobile app branding and runtime controls, shared with Admin. */
   appSettings?: MobileAppControlSettings;
   brandName: string;

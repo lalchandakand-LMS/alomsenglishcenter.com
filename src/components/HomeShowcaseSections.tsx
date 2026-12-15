@@ -1314,6 +1314,17 @@ export function HomeShowcaseSections({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
           {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
+        {settings.developerInfo?.enabled && settings.developerInfo.name?.trim() && (
+          <div className="mx-auto mt-3 max-w-7xl px-4 text-center text-[10px] text-slate-500" data-testid="public-developer-credit">
+            <span>{lang === 'bn' ? 'ওয়েবসাইট ডেভেলপমেন্ট:' : 'Website developed by'} </span>
+            {settings.developerInfo.websiteUrl && /^https?:\/\//i.test(settings.developerInfo.websiteUrl.trim()) ? (
+              <a href={settings.developerInfo.websiteUrl.trim()} target="_blank" rel="noopener noreferrer" className="text-orange-300 hover:text-orange-200">{settings.developerInfo.name}</a>
+            ) : <span className="text-slate-300">{settings.developerInfo.name}</span>}
+            {settings.developerInfo.role?.trim() && <span> · {settings.developerInfo.role}</span>}
+            {(lang === 'bn' ? settings.developerInfo.descriptionBn : settings.developerInfo.descriptionEn)?.trim() && <span> — {(lang === 'bn' ? settings.developerInfo.descriptionBn : settings.developerInfo.descriptionEn)?.trim()}</span>}
+            {settings.developerInfo.profileUrl && /^https?:\/\//i.test(settings.developerInfo.profileUrl.trim()) && <a href={settings.developerInfo.profileUrl.trim()} target="_blank" rel="noopener noreferrer" className="ml-2 text-orange-300 hover:text-orange-200">{lang === 'bn' ? 'প্রোফাইল' : 'Portfolio'}</a>}
+          </div>
+        )}
       </motion.footer>
 
       {/* FREE TRIAL BOOKING MODAL */}
