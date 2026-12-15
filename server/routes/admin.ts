@@ -2118,7 +2118,7 @@ adminRouter.delete('/assignments/:assignmentId', requireAdminPin, async (req, re
 /** Database-backed Admin Analytics Overview trend series. */
 adminRouter.get('/analytics-overview', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const requestedRange = String(req.query.range || '6m');
+    const requestedRange = String(req.query.range || '30d');
     const range = (['7d', '30d', '3m', '12m'] as const).includes(requestedRange as '7d' | '30d' | '3m' | '12m')
       ? requestedRange as '7d' | '30d' | '3m' | '12m'
       : null;
