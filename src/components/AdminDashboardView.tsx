@@ -2047,11 +2047,11 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'courses' || tab === 'store') {
+  if (tab === 'courses' || tab === 'store' || tab === 'trash') {
     const visibleCourses = courses.filter((c) => {
-      const belongsToTab = tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
+      const belongsToTab = tab === 'trash' ? true : tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
       const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
-      const matchesStatus = courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
+      const matchesStatus = tab === 'trash' ? Boolean(c.trashed) : courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
       const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
       return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
     }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
@@ -2808,12 +2808,14 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'students' || tab === 'teachers' || tab === 'users') {
+  if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
     const roleScopedUsers = tab === 'students'
       ? users.filter((u) => u.role === 'student')
       : tab === 'teachers'
         ? users.filter((u) => u.role === 'teacher')
-        : users.filter((u) => !['student', 'teacher'].includes(u.role));
+        : tab === 'guardians'
+          ? users.filter((u) => u.role === 'guardian')
+          : users.filter((u) => !['student', 'teacher', 'guardian'].includes(u.role));
     const filtered = roleScopedUsers.filter(
       (u) =>
         !q ||
