@@ -857,6 +857,7 @@ export default function App() {
             attendanceRecords={attendanceRecords}
             examAttempts={examAttempts}
             assignmentSubmissions={assignmentSubmissions}
+            liveClasses={liveClasses}
             notifications={notifications}
             seenNotificationIds={seenNotificationIds}
             siteSettings={siteSettings}
