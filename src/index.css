@@ -2696,3 +2696,42 @@
 @keyframes aec-hero-slide-subtle-zoom { from { transform: scale(1); } to { transform: scale(1.055); } }
 .aec-hero-slide-image-zoom { animation: aec-hero-slide-subtle-zoom 8s ease-out both; transform-origin: center center; }
 @media (prefers-reduced-motion: reduce) { .aec-hero-slide-image-zoom { animation: none !important; } }
+
+
+/* Reusable pointer-tracked 3D tilt for Admin dashboard cards. */
+.aec-tilt3d-card {
+  min-width: 0;
+  height: 100%;
+  perspective: 1000px;
+}
+.aec-tilt3d-card__inner {
+  position: relative;
+  height: 100%;
+  transform: rotateX(var(--aec-tilt-x, 0deg)) rotateY(var(--aec-tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(.2,.7,.2,1);
+  will-change: transform;
+}
+.aec-tilt3d-card__inner::after {
+  content: "";
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(300px circle at var(--aec-tilt-glare-x, 50%) var(--aec-tilt-glare-y, 50%), rgba(255,255,255,.22), rgba(34,211,238,.08) 34%, transparent 68%);
+  mix-blend-mode: screen;
+  transition: opacity 180ms ease;
+}
+.aec-tilt3d-card[data-tilt-active="true"] .aec-tilt3d-card__inner::after {
+  opacity: .72;
+}
+@media (hover: none), (pointer: coarse) {
+  .aec-tilt3d-card__inner { transform: none !important; transition: none; }
+  .aec-tilt3d-card__inner::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-tilt3d-card__inner { transform: none !important; transition: none !important; will-change: auto; }
+  .aec-tilt3d-card__inner::after { display: none; }
+}
