@@ -8,7 +8,7 @@ import type {
   AppNotification, AppView, GuardianReport, SiteSettings, UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
-import { PortalWorkspaceShell, type PortalNavGroup } from './PortalWorkspaceShell';
+import { PortalWorkspaceShell } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
 interface GuardianPanelViewProps {
