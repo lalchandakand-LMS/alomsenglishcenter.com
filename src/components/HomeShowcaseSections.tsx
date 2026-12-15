@@ -241,10 +241,10 @@ export function HomeShowcaseSections({
   const safeCenterSubBn = sanitizeRetiredCampusCopy(copy.centerSubBn, campuses, 'bn');
   const safeCenterSubEn = sanitizeRetiredCampusCopy(copy.centerSubEn, campuses, 'en');
   const publicWhatsApp = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'whatsapp' && /^https?:\\/\\//i.test(link.url.trim())
+    link.active && link.platform === 'whatsapp' && /^https?:\/\//i.test(link.url.trim())
   );
   const publicYouTube = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'youtube' && /^https?:\\/\\//i.test(link.url.trim())
+    link.active && link.platform === 'youtube' && /^https?:\/\//i.test(link.url.trim())
   );
 
   useEffect(() => {
