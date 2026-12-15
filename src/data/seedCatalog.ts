@@ -383,52 +383,7 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     protectContextMenu: true,
     blockDevToolsShortcuts: true,
   },
-  campuses: [
-    {
-      id: 'camp-uttara',
-      nameBn: 'উত্তরা ব্রাঞ্চ',
-      nameEn: 'Uttara Campus',
-      addressBn: 'লিফট: ৮, হাউজ: ২, রোড: ৭, সেক্টর: ৩, উত্তরা, ঢাকা',
-      addressEn: 'Lift 8, House 2, Road 7, Sector 3, Uttara, Dhaka',
-      city: 'Dhaka',
-      phone: '+8801711002233',
-      active: true,
-      suspended: false,
-    },
-    {
-      id: 'camp-panthapath',
-      nameBn: 'পান্থপথ ব্রাঞ্চ',
-      nameEn: 'Panthapath Campus',
-      addressBn: 'লিফট: ২, হাউজ: ১৪৭/এ/২, গ্রীন রোড, পান্থপথ, ঢাকা',
-      addressEn: 'Lift 2, House 147/A/2, Green Road, Panthapath, Dhaka',
-      city: 'Dhaka',
-      phone: '+8801711004455',
-      active: true,
-      suspended: false,
-    },
-    {
-      id: 'camp-mirpur',
-      nameBn: 'মিরপুর-১০ ব্রাঞ্চ',
-      nameEn: 'Mirpur-10 Campus',
-      addressBn: 'লিফট: ৭, প্লট: ১১৪, সেনপাড়া পর্বতা, মিরপুর-১০, ঢাকা',
-      addressEn: 'Lift 7, Plot 114, Senpara Parbata, Mirpur-10, Dhaka',
-      city: 'Dhaka',
-      phone: '+8801711006677',
-      active: true,
-      suspended: false,
-    },
-    {
-      id: 'camp-online',
-      nameBn: 'অনলাইন লাইভ স্টুডিও',
-      nameEn: 'Online Live Studio',
-      addressBn: 'সারাদেশের ৬৪ জেলা থেকে সরাসরি Zoom ও LMS ক্লাসরুমে অংশ নিন',
-      addressEn: 'Interactive Zoom & LMS Classroom across all 64 districts',
-      city: 'Nationwide',
-      phone: '16910',
-      active: true,
-      suspended: false,
-    },
-  ],
+  campuses: [],
   offlinePrograms: [
     { id: 'prog-kids', titleBn: "Kids' English", titleEn: "Kids' English", audienceBn: 'কেজি থেকে ৫ম শ্রেণি', audienceEn: 'For KG - Class 5', category: 'Kids English', imageUrl: '/src/assets/images/course_kids_english_1795966049784.jpg', highlighted: true },
     { id: 'prog-junior', titleBn: 'Spoken Junior', titleEn: 'Spoken Junior', audienceBn: '৬ষ্ঠ থেকে ১০ম শ্রেণি', audienceEn: 'For Class 6 - 10', category: 'Spoken English', imageUrl: '/src/assets/images/course_spoken_english_1795966048554.jpg', highlighted: true },
@@ -620,81 +575,7 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
       { id: 'story-study', url: '/src/assets/images/study_notes_mocktest_1795970288489.jpg', altBn: 'স্টাডি নোট ও মক টেস্ট', altEn: 'Study notes and mock tests', active: true },
     ],
   },
-  testimonials: [
-    {
-      id: 'test-1',
-      quoteBn:
-        'IELTS Mastery ব্যাচে যুক্ত হওয়ার আগে আমার রাইটিং স্কোর ৬.০-তে আটকে ছিল। আলমগীর স্যারের স্ট্রাকচার অনুসরণ করে ৮ সপ্তাহে ব্যান্ড ৭.৫ পেয়েছি।',
-      quoteEn:
-        "Before joining the IELTS Mastery batch, my Writing Task 2 score was stuck at 6.0. Following Alomgir Sir's paragraph blueprint helped me achieve Band 7.5 in 8 weeks.",
-      nameBn: 'মাহমুদুল হাসান রাফি',
-      nameEn: 'Mahmudul Hasan Rafi',
-      roleBn: 'IELTS ব্যান্ড ৭.৫ · ঢাকা বিশ্ববিদ্যালয়',
-      roleEn: 'IELTS Band 7.5 · University of Dhaka',
-    },
-    {
-      id: 'test-2',
-      quoteBn:
-        'অফিস মিটিংয়ে আগে বাংলা থেকে অনুবাদ করে ইংরেজি বলতে হতো। স্পোকেন ইংলিশ বুটক্যাম্প মাত্র তিন সপ্তাহে আমার কথা বলার জড়তা কাটিয়ে দিয়েছে।',
-      quoteEn:
-        'I used to hesitate during client meetings because I translated everything from Bangla. The Spoken English Bootcamp gave me ready-to-use conversation frames within three weeks.',
-      nameBn: 'তাসনিম তাবাসসুম',
-      nameEn: 'Tasnim Tabassum',
-      roleBn: 'প্রোডাক্ট অ্যানালিস্ট · ঢাকা',
-      roleEn: 'Product Analyst · Dhaka',
-    },
-    {
-      id: 'test-3',
-      quoteBn:
-        'আমার মেয়ে ৫ম শ্রেণিতে পড়ে। Kids Phonics ক্লাসগুলোতে খেলার ছলে শেখানো হয় বলে সে এখন নিজেই ইংরেজি গল্প পড়ে শোনায়।',
-      quoteEn:
-        'My daughter is in Grade 5 and used to shy away from reading aloud. Kids Phonics turned pronunciation into joyful games and now she reads storybooks fluently.',
-      nameBn: 'ফারহানা আক্তার',
-      nameEn: 'Farhana Akter',
-      roleBn: 'অভিভাবক · উত্তরা, ঢাকা',
-      roleEn: 'Guardian · Uttara, Dhaka',
-    },
-    {
-      id: 'test-4',
-      quoteBn:
-        'HSC ইংরেজি ১ম ও ২য় পত্রের মডিফায়ার ও কানেক্টরস নিয়ে খুব ভয়ে ছিলাম। A+ ব্যাচের নোটস আর লাইভ কুইজ বোর্ড পরীক্ষায় দারুণ কাজে দিয়েছে।',
-      quoteEn:
-        'Modifiers and connectors in HSC English used to cost me marks. The live board-pattern quizzes and clear Bangla explanations boosted my confidence completely.',
-      nameBn: 'তানজিদ করিম',
-      nameEn: 'Tanzid Karim',
-      roleBn: 'HSC শিক্ষার্থী · মিরপুর, ঢাকা',
-      roleEn: 'HSC Student · Mirpur, Dhaka',
-    },
-  ],
-  teachers: [
-    { id: 't-alomgir', name: 'Alomgir Hossain', title: 'Founder & Lead IELTS Strategist (Band 8.5)', specialty: 'IELTS', studentsCount: 4850, rating: 4.9, active: true, imageUrl: '/src/assets/images/teacher_mentor_studio_1795970287988.jpg' },
-    { id: 't-nusrat', name: 'Nusrat Jahan', title: 'Senior Spoken & Phonetics Coach', specialty: 'Spoken English', studentsCount: 3420, rating: 4.9, active: true, imageUrl: '/src/assets/images/course_spoken_english_1795966048554.jpg' },
-    { id: 't-tanvir', name: 'Tanvir Ahmed', title: 'Academic Board Mentor (DU)', specialty: 'Academic (SSC/HSC)', studentsCount: 2910, rating: 4.8, active: true, imageUrl: '/src/assets/images/course_grammar_writing_1795966049746.jpg' },
-    { id: 't-farhana', name: 'Farhana Yasmin', title: 'Young Learners & Phonics Specialist', specialty: 'Kids English', studentsCount: 1270, rating: 4.9, active: true, imageUrl: '/src/assets/images/course_kids_english_1795966049784.jpg' },
-  ],
-  notices: [
-    {
-      id: 'not-winter-20',
-      titleBn: 'শীতকালীন IELTS ও স্পোকেন ব্যাচে ২০% বিশেষ ছাড় চলছে!',
-      titleEn: 'Winter IELTS & Spoken Cohort: 20% Off with ALOM20',
-      bodyBn: 'নতুন অনলাইন ও অফলাইন ব্যাচের ক্লাস আগামী সপ্তাহ থেকে শুরু হচ্ছে। কোড ALOM20 ব্যবহার করে ভর্তি নিশ্চিত করুন।',
-      bodyEn: 'Upcoming live & campus batches begin next week. Apply ALOM20 at checkout for 20% instant fee waiver.',
-      pinned: true,
-      active: true,
-      dateLabel: '30 Nov 2026',
-    },
-    {
-      id: 'not-uttara-mock',
-      titleBn: 'উত্তরা ক্যাম্পাস: ফ্রি স্পিকিং ও রিডিং মক টেস্ট প্রতি শুক্রবার',
-      titleEn: 'Uttara Campus: Free IELTS Mock & Speaking Clinic Every Friday',
-      bodyBn: 'রেজিস্ট্রেশনকৃত শিক্ষার্থীরা ব্রাঞ্চ ম্যানেজারের মাধ্যমে আসন নিশ্চিত করে সরাসরি মক টেস্ট দিতে পারবেন।',
-      bodyEn: 'Registered learners can book a seat via their Branch Desk for weekly examiner-style feedback.',
-      branchName: 'Uttara Campus',
-      pinned: false,
-      active: true,
-      dateLabel: '29 Nov 2026',
-    },
-  ],
+  testimonials: [],
   faqItems: [
     {
       id: 'faq-1',
