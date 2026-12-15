@@ -128,6 +128,8 @@ type AdminTab =
   | 'enrollments'
   | 'student-id-cards'
   | 'coupons'
+  | 'students'
+  | 'teachers'
   | 'users'
   | 'branches'
   | 'certificates'
@@ -515,7 +517,9 @@ export function AdminDashboardView({
     {
       groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Branches',
       items: [
-        { id: 'users', label: lang === 'bn' ? 'ব্যবহারকারী ও অনুমতি' : 'Users & RBAC', icon: <Users className="w-4 h-4" />, badge: users.length },
+        { id: 'students', label: lang === 'bn' ? 'শিক্ষার্থী তালিকা' : 'Student List', icon: <Users className="w-4 h-4" />, badge: users.filter((item) => item.role === 'student').length },
+        { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক তালিকা' : 'Teacher List', icon: <GraduationCap className="w-4 h-4" />, badge: users.filter((item) => item.role === 'teacher').length },
+        { id: 'users', label: lang === 'bn' ? 'অন্যান্য ব্যবহারকারী ও অনুমতি' : 'Other Users & RBAC', icon: <ShieldCheck className="w-4 h-4" />, badge: users.filter((item) => !['student', 'teacher'].includes(item.role)).length },
         { id: 'branches', label: lang === 'bn' ? 'শাখা ও অভিভাবক' : 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
         { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট ও লগ' : 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
       ],
@@ -1816,8 +1820,8 @@ function AdminOperationsPanels({
       return values.map((value, index) => `${index * 24 + 2},${27 - (value / max) * 23}`).join(' ');
     };
     const statCards = [
-      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
-      { id: 'users' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
+      { id: 'students' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
+      { id: 'teachers' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
       { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
       { id: 'batches' as AdminTab, label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batchCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় কোর্স ব্যাচ' : 'Active course batches', trend: trendLabel(countByMonth(batches)), points: sparklinePoints(countByMonth(batches)), icon: <Users className="w-6 h-6" /> },
     ];
@@ -1930,12 +1934,12 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" aria-label="Quick actions">
           {[
             { id: 'courses' as AdminTab, label: lang === 'bn' ? 'কোর্স যোগ' : 'Add Course', detail: lang === 'bn' ? 'নতুন কোর্স তৈরি' : 'Create new course', icon: <BookOpen className="h-5 w-5" />, tone: 'blue' },
-            { id: 'users' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', detail: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'Register new student', icon: <Users className="h-5 w-5" />, tone: 'green' },
+            { id: 'students' as AdminTab, label: lang === 'bn' ? 'শিক্ষার্থী যোগ' : 'Add Student', detail: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'Register new student', icon: <Users className="h-5 w-5" />, tone: 'green' },
             { id: 'live-classes' as AdminTab, label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Start Live Class', detail: lang === 'bn' ? 'ক্লাস শুরু করুন' : 'Go live now', icon: <Activity className="h-5 w-5" />, tone: 'purple' },
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
             { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট দেখুন' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
-            <button key={action.id} type="button" onClick={() => { if (action.id === 'users') { setAddStudentOpen(true); onSelectTab('users'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+            <button key={action.id} type="button" onClick={() => { if (action.id === 'students') { setAddStudentOpen(true); onSelectTab('students'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
               <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
             </button>
@@ -2752,8 +2756,13 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'users') {
-    const filtered = users.filter(
+  if (tab === 'students' || tab === 'teachers' || tab === 'users') {
+    const roleScopedUsers = tab === 'students'
+      ? users.filter((u) => u.role === 'student')
+      : tab === 'teachers'
+        ? users.filter((u) => u.role === 'teacher')
+        : users.filter((u) => !['student', 'teacher'].includes(u.role));
+    const filtered = roleScopedUsers.filter(
       (u) =>
         !q ||
         u.email.toLowerCase().includes(q) ||
@@ -2763,8 +2772,8 @@ function AdminOperationsPanels({
     return (
       <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="text-base font-extrabold">User Accounts &amp; Role Assignment ({filtered.length})</h3><p className={mutedText}>Students: {users.filter((item) => item.role === 'student').length} · Teachers: {users.filter((item) => item.role === 'teacher').length}</p></div>
-          <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>
+          <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({filtered.length})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only teacher accounts are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
+          {tab === 'students' && <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>}
         </div>
         {addStudentOpen && <form className={`grid grid-cols-1 gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2 xl:grid-cols-3 ${subPanelCls}`} onSubmit={async (event) => {
           event.preventDefault();
