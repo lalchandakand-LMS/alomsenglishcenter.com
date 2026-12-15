@@ -492,7 +492,7 @@ export function Navbar({
                   onNavigate('home');
                   window.setTimeout(() => onSearchSubmit?.(), 50);
                 }}
-                className="hidden xl:flex items-center relative w-36 2xl:w-44"
+                className="hidden xl:flex items-center relative w-28 2xl:w-36"
               >
                 <label htmlFor="header-course-search" className="sr-only">
                   {t.hero.searchPlaceholder}
