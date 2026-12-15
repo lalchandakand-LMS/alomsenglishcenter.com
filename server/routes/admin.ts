@@ -1098,7 +1098,7 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
   }
 });
 
-adminRouter.post('/coupons', requireAdminPin, async (req, res) => {
+adminRouter.post('/coupons', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { code?: string; discountPercent?: number; expiresAt?: string; active?: boolean };
     const code = (body.code || '').trim().toUpperCase();
@@ -1110,30 +1110,56 @@ adminRouter.post('/coupons', requireAdminPin, async (req, res) => {
     const db = getDb();
     const id = `cpn-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     const now = new Date().toISOString();
-    const existing = await db.get<{ id: string }>('SELECT id FROM coupons WHERE UPPER(code) = ?', [code]);
-    if (existing) {
-      await db.run('UPDATE coupons SET discount_percent = ?, active = ?, expires_at = ? WHERE id = ?', [
-        discount,
-        body.active === false ? 0 : 1,
-        (body.expiresAt || '').trim(),
-        existing.id,
-      ]);
-      res.json({ id: existing.id, code, discountPercent: discount });
-    } else {
-      await db.run(
-        'INSERT INTO coupons (id, code, discount_percent, active, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [id, code, discount, body.active === false ? 0 : 1, (body.expiresAt || '').trim(), now]
+    let couponId = id;
+    let action = 'coupon_created';
+    await db.transaction(async (tx) => {
+      const existing = await tx.get<{ id: string }>('SELECT id FROM coupons WHERE UPPER(code) = ?', [code]);
+      if (existing) {
+        couponId = existing.id;
+        action = 'coupon_updated';
+        await tx.run('UPDATE coupons SET discount_percent = ?, active = ?, expires_at = ? WHERE id = ?', [
+          discount,
+          body.active === false ? 0 : 1,
+          (body.expiresAt || '').trim(),
+          existing.id,
+        ]);
+      } else {
+        await tx.run(
+          'INSERT INTO coupons (id, code, discount_percent, active, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [id, code, discount, body.active === false ? 0 : 1, (body.expiresAt || '').trim(), now]
+        );
+      }
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+          action, `Coupon ${code} ${action === 'coupon_created' ? 'created' : 'updated'} (discount ${discount}%, active ${body.active === false ? 'no' : 'yes'})`, now]
       );
-      res.status(201).json({ id, code, discountPercent: discount });
-    }
+    });
+    res.status(201).json({ id: couponId, code, discountPercent: discount });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save coupon.' });
   }
 });
 
-adminRouter.delete('/coupons/:couponId', requireAdminPin, async (req, res) => {
+adminRouter.delete('/coupons/:couponId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    await getDb().run('DELETE FROM coupons WHERE id = ?', [req.params.couponId]);
+    const db = getDb();
+    const now = new Date().toISOString();
+    const deleted = await db.transaction(async (tx) => {
+      const coupon = await tx.get<{ id: string; code: string }>('SELECT id, code FROM coupons WHERE id = ?', [req.params.couponId]);
+      if (!coupon) return false;
+      await tx.run('DELETE FROM coupons WHERE id = ?', [req.params.couponId]);
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
+          'coupon_deleted', `Coupon ${coupon.code} deleted`, now]
+      );
+      return true;
+    });
+    if (!deleted) {
+      res.status(404).json({ error: 'Coupon not found.' });
+      return;
+    }
     res.json({ deleted: req.params.couponId });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete coupon.' });
