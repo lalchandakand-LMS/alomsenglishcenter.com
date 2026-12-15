@@ -468,6 +468,12 @@ export interface TeacherProfile {
   email?: string;
   phone?: string;
   location?: string;
+  /** Public directory ordering and featured mentor placement. */
+  isFeatured?: boolean;
+  displayOrder?: number;
+  campusLabel?: string;
+  demoVideoUrl?: string;
+  courseIds?: string;
   active: boolean;
 }
 
