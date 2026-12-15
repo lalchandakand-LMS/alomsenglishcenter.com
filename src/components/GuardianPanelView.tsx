@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award, CalendarCheck, CalendarDays, ClipboardList, CreditCard, Download,
-  FileText, GraduationCap, LayoutDashboard, Lock, MessageCircle, Phone,
+  Award, CalendarCheck, CalendarDays, CreditCard, Download,
+  FileText, LayoutDashboard, Lock, MessageCircle, Phone,
   Receipt, TrendingUp, Users, Wallet, Bell, BookOpen,
 } from 'lucide-react';
 import type {
@@ -34,9 +34,8 @@ const formatDate = (value: string) => {
 };
 
 function GuardianContent({
-  reports, hotline, userName,
-}: { reports: GuardianReport[]; hotline: string; userName: string }) {
-  const [activeTab, setActiveTab] = useState('overview');
+  reports, hotline, userName, activeTab,
+}: { reports: GuardianReport[]; hotline: string; userName: string; activeTab: string }) {
   const [selectedStudent, setSelectedStudent] = useState('');
   const students = useMemo(() => {
     const unique = new Map<string, GuardianReport>();
@@ -62,17 +61,6 @@ function GuardianContent({
   const paidCount = studentReports.filter((report) => report.feeStatus === 'Paid').length;
   const phone = digits(hotline);
   const whatsapp = phone ? `https://wa.me/${phone.startsWith('0') ? `88${phone}` : phone}` : '';
-  const navGroups: PortalNavGroup[] = [{
-    groupLabel: 'অভিভাবক সেবা',
-    items: [
-      { id: 'overview', label: 'ড্যাশবোর্ড / ওভারভিউ', icon: <LayoutDashboard className="w-4 h-4" /> },
-      { id: 'attendance', label: 'উপস্থিতির হিসাব', icon: <CalendarCheck className="w-4 h-4" /> },
-      { id: 'results', label: 'পরীক্ষা ও ফলাফল', icon: <Award className="w-4 h-4" /> },
-      { id: 'fees', label: 'ফি ও পেমেন্ট রসিদ', icon: <Wallet className="w-4 h-4" /> },
-      { id: 'routine', label: 'ক্লাস রুটিন ও নোটিশ', icon: <Bell className="w-4 h-4" /> },
-      { id: 'contact', label: 'শিক্ষক / অ্যাডভাইজর যোগাযোগ', icon: <MessageCircle className="w-4 h-4" /> },
-    ],
-  }];
   const panel = 'rounded-2xl border border-cyan-300/15 bg-[#0D1D43] p-5 text-slate-100 shadow-xl shadow-blue-950/20';
   const subPanel = 'rounded-xl border border-blue-200/10 bg-[#102653] p-4';
   const muted = 'text-xs text-blue-100/60';
@@ -189,6 +177,7 @@ export function GuardianPanelView({
   onNavigateView, onProfileUpdated,
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
+  const [activeTab, setActiveTab] = useState('overview');
   const [loadError, setLoadError] = useState('');
   const allowed = user?.role === 'guardian' || user?.role === 'admin';
 
@@ -220,7 +209,7 @@ export function GuardianPanelView({
         {id:'routine',label:'রুটিন ও নোটিশ',icon:<Bell className="h-4 w-4"/>},
         {id:'contact',label:'যোগাযোগ',icon:<MessageCircle className="h-4 w-4"/>},
       ]}]}
-      activeTab="overview" onSelectTab={() => {}}
+      activeTab={activeTab} onSelectTab={setActiveTab}
       notifications={notifications} seenNotificationIds={seenNotificationIds}
       onMarkNotificationSeen={onMarkNotificationSeen}
       onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
@@ -228,7 +217,7 @@ export function GuardianPanelView({
       onProfileUpdated={onProfileUpdated}
     >
       {loadError && <p role="alert" className="mb-3 rounded-xl border border-rose-300/20 bg-rose-500/10 p-3 text-sm text-rose-200">রিপোর্ট লোড হয়নি: {loadError}</p>}
-      <GuardianContent reports={reports} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName}/>
+      <GuardianContent reports={reports} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab}/>
     </PortalWorkspaceShell>
   );
 }
