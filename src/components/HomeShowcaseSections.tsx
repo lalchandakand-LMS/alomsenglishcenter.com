@@ -96,6 +96,27 @@ function isVerifiedCampusPhone(phone?: string): boolean {
   return digits.length >= 10 && !unverified.has(digits);
 }
 
+function noticeBelongsToActiveCampus(branchName: string | undefined, campuses: SiteSettings['campuses']): boolean {
+  if (!branchName?.trim()) return true;
+  const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\s\-–—]+/g, ' ');
+  const target = normalize(branchName);
+  return (campuses || []).some((campus) => {
+    const names = [campus.nameBn, campus.nameEn].filter(Boolean).map(normalize);
+    return names.some((name) => name === target || name.includes(target) || target.includes(name));
+  });
+}
+
+function sanitizeRetiredCampusCopy(value: string | undefined, campuses: SiteSettings['campuses'], lang: AppLanguage): string {
+  if (!value) return '';
+  const retiredBranchPattern = /উত্তরা|পান্থপথ|মিরপুর\s*[-–]?\s*১০|uttara|panthapath|mirpur\s*[-–]?\s*10/i;
+  if (!retiredBranchPattern.test(value)) return value;
+  const activeNames = (campuses || []).map((campus) => `${campus.nameBn} ${campus.nameEn}`).join(' ');
+  if (retiredBranchPattern.test(activeNames)) return value;
+  return lang === 'bn'
+    ? 'সারাদেশ থেকে অনলাইন লাইভ ক্লাসে যুক্ত হোন, অথবা সরাসরি ক্লাসের জন্য বর্তমানে চালু থাকা ক্যাম্পাস বেছে নিন।'
+    : 'Join live online classes nationwide or choose a currently active campus for in-person learning.';
+}
+
 function getNoticeGradient(idx: number): string {
   switch (idx % 4) {
     case 0:
@@ -214,6 +235,18 @@ export function HomeShowcaseSections({
     settings.campuses || [],
     branchManagers
   );
+  const visibleNotices = (settings.notices || []).filter((notice) =>
+    notice.active && noticeBelongsToActiveCampus(notice.branchName, campuses)
+  );
+  const safeCenterSubBn = sanitizeRetiredCampusCopy(copy.centerSubBn, campuses, 'bn');
+  const safeCenterSubEn = sanitizeRetiredCampusCopy(copy.centerSubEn, campuses, 'en');
+  const publicWhatsApp = (settings.socialLinks || []).find((link) =>
+    link.active && link.platform === 'whatsapp' && /^https?:\/\//i.test(link.url.trim())
+  );
+  const publicYouTube = (settings.socialLinks || []).find((link) =>
+    link.active && link.platform === 'youtube' && /^https?:\/\//i.test(link.url.trim())
+  );
+
   useEffect(() => {
     if (campuses.length && !campuses.some((campus) => campus.nameEn === trialForm.branch)) {
       setTrialForm((previous) => ({ ...previous, branch: campuses[0].nameEn }));
@@ -226,6 +259,11 @@ export function HomeShowcaseSections({
   const admissionBanner = {
     ...SEED_SITE_SETTINGS.admissionBanner!,
     ...(settings.admissionBanner || {}),
+  };
+  const safeAdmissionBanner = {
+    ...admissionBanner,
+    subBn: sanitizeRetiredCampusCopy(admissionBanner.subBn, campuses, 'bn'),
+    subEn: sanitizeRetiredCampusCopy(admissionBanner.subEn, campuses, 'en'),
   };
   const testimonials = settings.testimonials || [];
   const visibleTestimonials = testimonials.filter(
@@ -511,7 +549,7 @@ export function HomeShowcaseSections({
               {lang === 'bn' ? copy.centerHeadingBn : (copy.centerHeadingEn || 'The new joy of learning English in the classroom')}
             </h2>
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-slate-300">
-              {lang === 'bn' ? copy.centerSubBn : copy.centerSubEn}
+              {lang === 'bn' ? safeCenterSubBn : safeCenterSubEn}
             </p>
           </div>
 
@@ -892,7 +930,11 @@ export function HomeShowcaseSections({
                       className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-emerald-400/50"
                     />
                     <p className="text-sm font-extrabold text-white">{teacher.name}</p>
-                    <p className="text-xs font-semibold text-emerald-400">{teacher.specialty}</p>
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {teacher.specialty.split(/[;,|•]/).map((subject) => subject.trim()).filter(Boolean).slice(0, 3).map((subject) => (
+                        <span key={subject} className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">{subject}</span>
+                      ))}
+                    </div>
                     <p className="text-[11px] text-slate-400">{teacher.title}</p>
                   </div>
                 ))}
@@ -1054,16 +1096,14 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 10: NOTICE BOARD */}
-      {(settings.notices || SEED_SITE_SETTINGS.notices || []).filter((n) => n.active).length > 0 && (
+      {visibleNotices.length > 0 && (
         <motion.section {...revealMotion} data-aec-home-section="notices" style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#080B13] p-6 sm:p-8">
             <h2 className="text-xl font-extrabold mb-4">
               {lang === 'bn' ? 'ক্যাম্পাস নোটিশ ও ব্যাচ আপডেট' : 'Campus Notice Board'}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {(settings.notices || SEED_SITE_SETTINGS.notices || [])
-                .filter((n) => n.active)
-                .slice(0, 6)
+              {visibleNotices.slice(0, 6)
                 .map((notice, idx) => (
                   <div
                     key={notice.id}
@@ -1086,22 +1126,22 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
-      {admissionBanner.headlineEn && (
+      {safeAdmissionBanner.headlineEn && (
         <motion.section {...revealMotion} data-aec-home-section="admission" style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl bg-gradient-to-r from-[#0B2D1F] via-[#0B1730] to-[#261115] border border-emerald-400/20 p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="max-w-xl">
               <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold text-emerald-300 mb-3">
-                {lang === 'bn' ? admissionBanner.badgeBn : admissionBanner.badgeEn}
+                {lang === 'bn' ? safeAdmissionBanner.badgeBn : safeAdmissionBanner.badgeEn}
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold">
-                {lang === 'bn' ? admissionBanner.headlineBn : admissionBanner.headlineEn}
+                {lang === 'bn' ? safeAdmissionBanner.headlineBn : admissionBanner.headlineEn}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-200">
                 {lang === 'bn' ? admissionBanner.subBn : admissionBanner.subEn}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <BobbingEnrollButton
-                  label={lang === 'bn' ? admissionBanner.ctaBn : admissionBanner.ctaEn}
+                  label={lang === 'bn' ? safeAdmissionBanner.ctaBn : safeAdmissionBanner.ctaEn}
                   onClick={onOpenEnrollCatalog}
                   accentColor={primaryAccent}
                   animated={animationsEnabled}
@@ -1109,7 +1149,7 @@ export function HomeShowcaseSections({
                 <PWAInstallButton variant="banner" lang={lang} />
               </div>
             </div>
-            {admissionBanner.imageUrl && isSafeImageSrc(admissionBanner.imageUrl) && (
+            {safeAdmissionBanner.imageUrl && isSafeImageSrc(admissionBanner.imageUrl) && (
               <img
                 src={resolveCdnImageUrl(admissionBanner.imageUrl, cdnBaseUrl)}
                 alt={lang === 'bn' ? admissionBanner.headlineBn : admissionBanner.headlineEn}
@@ -1227,6 +1267,12 @@ export function HomeShowcaseSections({
             </p>
             {isVerifiedCampusPhone(settings.hotline) && <p className="mt-3 font-mono text-emerald-400 font-bold">Hotline: {settings.hotline}</p>}
             <p className="mt-1 text-slate-400">{settings.supportEmail}</p>
+            {(publicWhatsApp || publicYouTube) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {publicWhatsApp && <a href={publicWhatsApp.url.trim()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-2 text-[11px] font-bold text-emerald-200 hover:bg-emerald-400/20"><MessageCircle className="h-3.5 w-3.5" />WhatsApp-এ কথা বলুন</a>}
+                {publicYouTube && <a href={publicYouTube.url.trim()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/25 bg-rose-400/10 px-3 py-2 text-[11px] font-bold text-rose-200 hover:bg-rose-400/20"><Youtube className="h-3.5 w-3.5" />YouTube ক্লাস দেখুন</a>}
+              </div>
+            )}
           </div>
 
           <div>
