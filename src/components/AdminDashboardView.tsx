@@ -237,6 +237,7 @@ export function AdminDashboardView({
   onSettingsSaved,
   onChangeLang,
   onProfileUpdated,
+  onSignOut,
   lang,
 }: AdminDashboardViewProps) {
   const { panelCls, mutedText } = usePortalTheme();
@@ -638,15 +639,18 @@ export function AdminDashboardView({
       onNavigateView={onNavigateView}
       onVisitWebsite={onBackHome}
       onProfileUpdated={onProfileUpdated}
+      onSignOut={onSignOut}
       headerActions={
         <button
           type="button"
           onClick={() => void loadOverview()}
           disabled={loading}
-          className="px-3 py-1.5 rounded-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer border border-orange-400/40 shadow-sm shadow-orange-950/20"
+          aria-label={lang === 'bn' ? 'ড্যাশবোর্ড রিফ্রেশ করুন' : 'Refresh dashboard'}
+          title={lang === 'bn' ? 'রিফ্রেশ' : 'Refresh'}
+          data-testid="admin-refresh-btn"
+          className="h-9 w-9 rounded-xl border border-sky-400/20 bg-slate-900/70 text-sky-100 hover:border-sky-400/50 hover:bg-slate-900 disabled:opacity-50 inline-flex items-center justify-center transition-colors"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       }
     >
