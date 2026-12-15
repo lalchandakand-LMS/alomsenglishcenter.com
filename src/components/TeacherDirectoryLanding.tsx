@@ -34,29 +34,35 @@ function FacultyCard({teacher,lang,accent,cdnBaseUrl,onOpen}:{teacher:TeacherPro
  const badge=lang==='bn'?teacher.specialtyBn||teacher.specialty:teacher.specialty;
  const subjects=splitList(lang==='bn'?teacher.subjectsBn||teacher.subjects:teacher.subjects||teacher.subjectsBn);
  const campus=teacher.campusLabel || teacher.location || (lang==='bn'?'অনলাইন':'Online');
- return <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0D1424] shadow-[0_18px_60px_rgba(0,0,0,.22)] transition duration-300 hover:-translate-y-1 hover:border-orange-400/40">
-  <div className="relative bg-gradient-to-br from-slate-800 to-slate-950 px-5 pt-6">
-   <div className="absolute inset-0 opacity-25" style={{background:`radial-gradient(circle at 50% 0%, ${accent} 0%, transparent 68%)`}}/>
-   <img src={image} alt={name} loading="lazy" referrerPolicy="no-referrer" className="relative mx-auto aspect-[4/3] w-full max-w-[250px] rounded-2xl border border-white/10 object-cover object-top shadow-xl"/>
-   <div className="relative mx-auto mt-3 w-fit max-w-full truncate rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[11px] font-bold text-white">{badge || (lang==='bn'?'শিক্ষক':'Faculty')}</div>
+ return <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-[1.65rem] border border-white/10 bg-gradient-to-b from-[#142039] to-[#0a1221] shadow-[0_14px_42px_rgba(0,0,0,.22)] transition-[border-color,box-shadow] duration-200 hover:border-orange-400/35 hover:shadow-[0_18px_48px_rgba(249,115,22,.10)]">
+  <div className="relative overflow-hidden bg-[#101a2c] p-4 pb-0">
+   <div className="pointer-events-none absolute inset-0" style={{background:`radial-gradient(ellipse at 50% 0%, ${accent}22 0%, transparent 66%)`}}/>
+   <div className="relative mx-auto aspect-[4/3] w-full max-w-[260px] overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-[0_12px_30px_rgba(0,0,0,.28)]">
+    <img src={image} alt={name} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover object-[center_25%]"/>
+   </div>
+   <div className="relative mx-auto mt-3 flex min-h-7 max-w-full items-center justify-center">
+    <span className="max-w-full truncate rounded-full border border-orange-300/20 bg-orange-400/10 px-3 py-1 text-[10px] font-extrabold tracking-wide text-orange-200">{badge || (lang==='bn'?'শিক্ষক':'FACULTY')}</span>
+   </div>
    <div className="h-4"/>
   </div>
-  <div className="flex flex-1 flex-col p-5">
-   <div className="text-center"><h3 className="text-lg font-extrabold tracking-tight text-white">{name}</h3><p className="mt-1 line-clamp-1 text-sm text-slate-400">{title}</p>
-    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-300">
-     <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400"/>{Number(teacher.rating||0).toFixed(1)}</span>
-     {teacher.experienceYears&&<span>{lang==='bn'?'অভিজ্ঞতা':'Experience'} {teacher.experienceYears} {lang==='bn'?'বছর':'yrs'}</span>}
-     <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3"/>{campus}</span>
-    </div>
+  <div className="flex flex-1 flex-col px-5 pb-5 pt-2">
+   <div className="text-center">
+    <h3 className="line-clamp-1 text-lg font-extrabold tracking-tight text-white">{name}</h3>
+    <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-slate-400">{title}</p>
    </div>
-   <div className="mt-4 flex min-h-[52px] flex-wrap content-start justify-center gap-1.5">
-    {subjects.slice(0,3).map(s=><span key={s} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-200">{s}</span>)}
-    {subjects.length>3&&<span className="rounded-full bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold text-orange-300">+{subjects.length-3} {lang==='bn'?'আরও':'more'}</span>}
+   <div className="mt-3 flex min-h-8 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-y border-white/[.07] py-2 text-[11px] text-slate-300">
+    <span className="inline-flex items-center gap-1"><Star className="h-3 w-3 fill-amber-400 text-amber-400"/>{Number(teacher.rating||0).toFixed(1)}</span>
+    {teacher.experienceYears&&<span>{lang==='bn'?'অভিজ্ঞতা':'Experience'} {teacher.experienceYears} {lang==='bn'?'বছর':'yrs'}</span>}
+    <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-orange-300"/><span className="max-w-[125px] truncate">{campus}</span></span>
    </div>
-   <div className="mt-auto flex items-center gap-2 pt-5">
-    <button type="button" onClick={onOpen} className="flex-1 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white transition hover:brightness-110" style={{background:accent}}>{lang==='bn'?'প্রোফাইল দেখুন':'View Profile'}</button>
-    {teacher.phone&&<a href={`tel:${teacher.phone.replace(/[^+\d]/g,'')}`} aria-label={lang==='bn'?'ফোনে যোগাযোগ':'Call teacher'} className="rounded-xl border border-white/15 p-2.5 text-slate-200 hover:bg-white/10"><Phone className="h-4 w-4"/></a>}
-    {!teacher.phone&&teacher.email&&<a href={`mailto:${teacher.email}`} aria-label="Email teacher" className="rounded-xl border border-white/15 p-2.5 text-slate-200 hover:bg-white/10"><Mail className="h-4 w-4"/></a>}
+   <div className="mt-4 flex min-h-[54px] flex-wrap content-start justify-center gap-1.5">
+    {subjects.slice(0,3).map(s=><span key={s} className="rounded-lg border border-white/[.08] bg-white/[.045] px-2.5 py-1 text-[10px] text-slate-200">{s}</span>)}
+    {subjects.length>3&&<span className="rounded-lg border border-orange-400/15 bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold text-orange-200">+{subjects.length-3} {lang==='bn'?'আরও':'more'}</span>}
+   </div>
+   <div className="mt-auto flex items-center gap-2 pt-4">
+    <button type="button" onClick={onOpen} className="flex-1 rounded-xl px-3 py-3 text-xs font-extrabold text-white shadow-sm transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#101a2c]" style={{background:accent}}>{lang==='bn'?'প্রোফাইল দেখুন':'View Profile'}</button>
+    {teacher.phone&&<a href={`tel:${teacher.phone.replace(/[^+\\d]/g,'')}`} aria-label={lang==='bn'?'ফোনে যোগাযোগ':'Call teacher'} className="rounded-xl border border-white/15 p-3 text-slate-200 transition-colors hover:border-orange-300/40 hover:bg-orange-400/10"><Phone className="h-4 w-4"/></a>}
+    {!teacher.phone&&teacher.email&&<a href={`mailto:${teacher.email}`} aria-label="Email teacher" className="rounded-xl border border-white/15 p-3 text-slate-200 transition-colors hover:border-orange-300/40 hover:bg-orange-400/10"><Mail className="h-4 w-4"/></a>}
    </div>
   </div>
  </article>;
@@ -97,8 +103,8 @@ export function TeacherDirectoryLanding({settings,lang,onBack}:TeacherDirectoryL
    </div>
   </section>
   {featured&&featuredMatches&&<section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14"><div className="mb-4 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.18em]" style={{color:accent}}><Award className="h-4 w-4"/> {lang==='bn'?'প্রতিষ্ঠাতা ও প্রধান মেন্টর':'Founder Spotlight'}</div>
-   <article className="grid overflow-hidden rounded-3xl border border-orange-400/30 bg-gradient-to-br from-[#18243a] to-[#0b1220] shadow-[0_25px_90px_rgba(0,0,0,.35)] lg:grid-cols-[minmax(260px,380px)_1fr]">
-    <div className="relative min-h-[250px] bg-slate-900"><img src={isSafeImageSrc(featured.imageUrl)?resolveCdnImageUrl(featured.imageUrl,cdnBaseUrl):'/aec-logo.png'} alt={featured.name} className="absolute inset-0 h-full w-full object-cover object-top"/><div className="absolute inset-0 bg-gradient-to-t from-[#0b1220] via-transparent to-transparent lg:bg-gradient-to-r"/></div>
+   <article className="grid overflow-hidden rounded-[2rem] border border-orange-400/25 bg-[linear-gradient(135deg,#17243b_0%,#101a2d_58%,#0b1220_100%)] shadow-[0_24px_70px_rgba(0,0,0,.32)] lg:grid-cols-[minmax(260px,340px)_1fr]">
+    <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden bg-[#0b1425] p-6 sm:p-8"><div className="pointer-events-none absolute inset-0" style={{background:`radial-gradient(ellipse at 50% 20%, ${accent}30 0%, transparent 70%)`}}/><div className="relative aspect-[4/5] w-full max-w-[250px] overflow-hidden rounded-[1.5rem] border border-orange-300/20 bg-slate-900 shadow-[0_18px_50px_rgba(0,0,0,.4)]"><img src={isSafeImageSrc(featured.imageUrl)?resolveCdnImageUrl(featured.imageUrl,cdnBaseUrl):'/aec-logo.png'} alt={featured.name} className="h-full w-full object-cover object-[center_20%]"/></div></div>
     <div className="flex flex-col justify-center p-6 sm:p-9"><span className="w-fit rounded-full border border-orange-400/30 bg-orange-400/10 px-3 py-1 text-[11px] font-bold text-orange-200">Founder &amp; Lead Mentor</span><h2 className="mt-4 text-3xl font-black">{lang==='bn'?featured.nameBn||featured.name:featured.name}</h2><p className="mt-1 text-sm font-semibold text-orange-300">{lang==='bn'?featured.titleBn||featured.title:featured.title}</p>{featuredBio&&<p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300">{featuredBio}</p>}
      <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-300"><span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400"/>{Number(featured.rating||0).toFixed(1)}</span><span>{featured.experienceYears||''} {lang==='bn'?'বছরের অভিজ্ঞতা':'years experience'}</span><span><MapPin className="mr-1 inline h-3.5 w-3.5"/>{featured.campusLabel||featured.location||'Online'}</span></div>
      <div className="mt-6 flex flex-wrap gap-3"><button onClick={()=>setSelected(featured)} className="rounded-xl bg-orange-500 px-5 py-3 text-sm font-extrabold text-white">{lang==='bn'?'সম্পূর্ণ প্রোফাইল':'Full Profile'}</button>{videoEmbed(featured.demoVideoUrl)&&<button onClick={()=>setSelected(featured)} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-sm font-bold"><PlayCircle className="h-4 w-4"/> Demo Class</button>}{openCourses(featured).map(id=><a key={id} href={`/courses?course=${encodeURIComponent(id)}`} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-bold">{lang==='bn'?'কোর্স দেখুন':'View Course'}</a>)}</div>
