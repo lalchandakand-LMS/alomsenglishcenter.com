@@ -910,6 +910,7 @@ export default function App() {
             onNavigateView={handleNavigateView}
             onRefreshBootstrap={refreshBootstrap}
             onProfileUpdated={(updated) => setUser(updated)}
+            onChangeLang={setLang}
             lang={lang}
           />
         )}
