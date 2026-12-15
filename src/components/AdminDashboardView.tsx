@@ -88,6 +88,7 @@ import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
+import { Tilt3DCard } from './Tilt3DCard';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -1719,13 +1720,13 @@ function AdminOperationsPanels({
           {statCards.map((card, index) => {
             const cardTones = ['blue', 'green', 'purple', 'orange'];
             return (
-              <button
-                key={card.label}
+              <Tilt3DCard key={card.label} className="h-full">
+                <button
                 type="button"
                 onClick={() => onSelectTab(card.id)}
                 aria-label={`${card.label}: ${card.value}. ${lang === 'bn' ? 'বিস্তারিত দেখুন' : 'Open details'}`}
                 data-tone={cardTones[index]}
-                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} animate-fade-up relative isolate overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`} style={{ animationDelay: `${index * 75}ms` }}
+                className={`aec-admin-stat-card aec-admin-stat-card--${cardTones[index]} animate-fade-up relative isolate h-full w-full overflow-hidden rounded-2xl border border-white/35 p-5 text-left text-white shadow-xl transition hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300`} style={{ animationDelay: `${index * 75}ms` }}
               >
                 <div className="aec-admin-stat-wave" aria-hidden="true" />
                 <div className="relative z-10 flex items-center justify-between gap-3">
@@ -1739,7 +1740,8 @@ function AdminOperationsPanels({
                   <svg viewBox="0 0 124 30" role="img" aria-label={lang === 'bn' ? 'গত ছয় মাসের প্রবণতা' : 'Six-month activity sparkline'} className="h-8 w-24 shrink-0 overflow-visible"><polyline points={card.points} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </div>
                 <span className="absolute right-3 top-3 text-sm text-white/80" aria-hidden="true">↗</span>
-              </button>
+                </button>
+              </Tilt3DCard>
             );
           })}
         </section>
