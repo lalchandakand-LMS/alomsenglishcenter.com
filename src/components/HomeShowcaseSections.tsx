@@ -240,6 +240,12 @@ export function HomeShowcaseSections({
   );
   const safeCenterSubBn = sanitizeRetiredCampusCopy(copy.centerSubBn, campuses, 'bn');
   const safeCenterSubEn = sanitizeRetiredCampusCopy(copy.centerSubEn, campuses, 'en');
+  const publicWhatsApp = (settings.socialLinks || []).find((link) =>
+    link.active && link.platform === 'whatsapp' && /^https?:\\/\\//i.test(link.url.trim())
+  );
+  const publicYouTube = (settings.socialLinks || []).find((link) =>
+    link.active && link.platform === 'youtube' && /^https?:\\/\\//i.test(link.url.trim())
+  );
 
   useEffect(() => {
     if (campuses.length && !campuses.some((campus) => campus.nameEn === trialForm.branch)) {
@@ -924,7 +930,11 @@ export function HomeShowcaseSections({
                       className="w-20 h-20 rounded-full object-cover mx-auto border-2 border-emerald-400/50"
                     />
                     <p className="text-sm font-extrabold text-white">{teacher.name}</p>
-                    <p className="text-xs font-semibold text-emerald-400">{teacher.specialty}</p>
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {teacher.specialty.split(/[;,|•]/).map((subject) => subject.trim()).filter(Boolean).slice(0, 3).map((subject) => (
+                        <span key={subject} className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">{subject}</span>
+                      ))}
+                    </div>
                     <p className="text-[11px] text-slate-400">{teacher.title}</p>
                   </div>
                 ))}
@@ -1257,6 +1267,12 @@ export function HomeShowcaseSections({
             </p>
             {isVerifiedCampusPhone(settings.hotline) && <p className="mt-3 font-mono text-emerald-400 font-bold">Hotline: {settings.hotline}</p>}
             <p className="mt-1 text-slate-400">{settings.supportEmail}</p>
+            {(publicWhatsApp || publicYouTube) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {publicWhatsApp && <a href={publicWhatsApp.url.trim()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3 py-2 text-[11px] font-bold text-emerald-200 hover:bg-emerald-400/20"><MessageCircle className="h-3.5 w-3.5" />WhatsApp-এ কথা বলুন</a>}
+                {publicYouTube && <a href={publicYouTube.url.trim()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/25 bg-rose-400/10 px-3 py-2 text-[11px] font-bold text-rose-200 hover:bg-rose-400/20"><Youtube className="h-3.5 w-3.5" />YouTube ক্লাস দেখুন</a>}
+              </div>
+            )}
           </div>
 
           <div>
