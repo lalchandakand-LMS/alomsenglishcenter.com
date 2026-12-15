@@ -300,7 +300,7 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[min(86vw,18rem)] overflow-y-auto flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
           <div className="flex items-center gap-3 px-2 py-2.5 mb-3">
@@ -487,7 +487,7 @@ export function PortalWorkspaceShell({
             )}
             {headerActions}
 
-            <button
+            {role === 'admin' && <button
               type="button"
               onClick={() =>
                 updateStatus === 'update-available' ? void applySafeUpdate() : void checkSafeUpdate()
@@ -523,7 +523,7 @@ export function PortalWorkspaceShell({
                         ? 'সেফ আপডেট'
                         : 'Safe Update'}
               </span>
-            </button>
+            </button>}
 
             <button
               type="button"
