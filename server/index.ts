@@ -1,4 +1,5 @@
-import fs from 'node:fs';\nimport crypto from 'node:crypto';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type Express } from 'express';
@@ -199,9 +200,9 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
 
   // Count successful public HTML page visits only. API, assets and private portals are excluded.
   app.use((req, res, next) => {
-    const pathname = req.path.replace(/\\/+$/, '') || '/';
+    const pathname = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const acceptsHtml = String(req.headers.accept || '').includes('text/html');
-    const privatePath = /^\\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|verify-cert)(?:\\/|$)/i.test(pathname);
+    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pathname);
     if (req.method !== 'GET' || !acceptsHtml || privatePath || pathname.includes('.')) {
       next();
       return;
