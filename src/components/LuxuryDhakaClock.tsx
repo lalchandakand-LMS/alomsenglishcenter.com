@@ -1,4 +1,4 @@
-import type { AppLanguage } from '../types/lms';
+import type { AppLanguage } from '../i18n/translations';
 
 interface LuxuryDhakaClockProps {
   now: Date;
