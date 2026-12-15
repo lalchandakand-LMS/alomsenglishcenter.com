@@ -1832,7 +1832,7 @@ export function AdminWebsiteCmsTab({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h3 className="text-base font-extrabold">Faculty Mentor Profiles</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Compact directory · edit profiles in a focused side panel.</p></div>
               <button type="button" onClick={() => {
-                const nextTeacher: TeacherProfile = { id: `teacher-${Date.now()}`, name: '', nameBn: '', title: '', titleBn: '', specialty: '', specialtyBn: '', imageUrl: '', studentsCount: 0, rating: 5, experienceYears: '', subjects: '', isFeatured: false, displayOrder: (current.teachers || []).reduce((max, item) => Math.max(max, Number(item.displayOrder || 0)), 0) + 1, campusLabel: '', demoVideoUrl: '', bioEn: '', active: true };
+                const nextTeacher: TeacherProfile = { id: `teacher-${Date.now()}`, name: '', nameBn: '', title: '', titleBn: '', specialty: '', specialtyBn: '', imageUrl: '', studentsCount: 0, rating: 5, experienceYears: '', subjects: '', isFeatured: false, displayOrder: (draft.teachers || []).reduce((max, item) => Math.max(max, Number(item.displayOrder || 0)), 0) + 1, campusLabel: '', demoVideoUrl: '', bioEn: '', active: true };
                 setDraft((current) => ({ ...current, teachers: [...(current.teachers || []), nextTeacher] }));
                 setEditingTeacherId(nextTeacher.id); setTeacherEditorTab('basic'); setTeacherEditorLanguage('en');
               }} className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold inline-flex items-center gap-2"><Plus className="w-4 h-4"/> Add Mentor</button>
