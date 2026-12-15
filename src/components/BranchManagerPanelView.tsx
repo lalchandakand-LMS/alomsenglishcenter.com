@@ -42,6 +42,7 @@ interface BranchManagerPanelViewProps {
   onNavigateView: (view: AppView) => void;
   onRefreshBootstrap: () => Promise<void>;
   onProfileUpdated?: (user: UserProfile) => void;
+  onChangeLang: (next: AppLanguage) => void;
   lang: AppLanguage;
 }
 
@@ -239,29 +240,29 @@ function BranchTabContent({
       {tab === 'attendance' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Log Student Attendance</h2>
-            <p className={`text-[11px] ${mutedText}`}>The student name is loaded from the registered account after email verification.</p>
-            <input required type="email" placeholder="Registered Student Email *" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <p className={`text-[11px] ${mutedText}`}>The server uses your assigned branch and checks that the student belongs to it.</p>
-            <input required placeholder="Course / Batch" value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <h2 className="text-sm font-extrabold">{t('শিক্ষার্থীর উপস্থিতি নথিভুক্ত করুন','Log Student Attendance')}</h2>
+            <p className={`text-[11px] ${mutedText}`}>{t('ইমেইল যাচাইয়ের পর নিবন্ধিত অ্যাকাউন্ট থেকে শিক্ষার্থীর নাম আসবে।','The student name is loaded from the registered account after email verification.')}</p>
+            <input required type="email" placeholder="{t('নিবন্ধিত শিক্ষার্থীর ইমেইল *','Registered Student Email *')}" value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <p className={`text-[11px] ${mutedText}`}>{t('সার্ভার আপনার নির্ধারিত ব্রাঞ্চ যাচাই করে শিক্ষার্থীর তথ্য মিলিয়ে নেবে।','The server verifies your assigned branch and student membership.')}</p>
+            <input required placeholder={t('কোর্স / ব্যাচ','Course / Batch')} value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <div className="grid grid-cols-2 gap-2">
               <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="offline">Offline</option>
-                <option value="online">Online</option>
+                <option value="offline">{t('অফলাইন','Offline')}</option>
+                <option value="online">{t('অনলাইন','Online')}</option>
               </select>
               <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
-                <option value="present">Present</option>
-                <option value="late">Late</option>
-                <option value="absent">Absent</option>
+                <option value="present">{t('উপস্থিত','Present')}</option>
+                <option value="late">{t('দেরিতে','Late')}</option>
+                <option value="absent">{t('অনুপস্থিত','Absent')}</option>
               </select>
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
-              Save Attendance
+              {t('উপস্থিতি সংরক্ষণ','Save Attendance')}
             </button>
           </form>
 
           <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
+            <h2 className="text-sm font-extrabold">{t('উপস্থিতি রেজিস্টার','Attendance Register')} ({filteredAttendance.length})</h2>
             {filteredAttendance.map((a) => (
               <div key={a.id} className={`rounded-xl p-3 flex items-center justify-between text-xs ${subPanelCls}`}>
                 <div>
@@ -277,7 +278,7 @@ function BranchTabContent({
 
       {tab === 'admissions' && (
         <div className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
-          <h2 className="text-sm font-extrabold">Branch Admissions &amp; Fee Logs ({filteredAdmissions.length})</h2>
+          <h2 className="text-sm font-extrabold">{t('ব্রাঞ্চ ভর্তি ও ফি রেকর্ড','Branch Admissions & Fee Logs')} ({filteredAdmissions.length})</h2>
           {filteredAdmissions.map((ad) => (
             <div key={ad.id} className={`rounded-xl p-3.5 flex flex-wrap items-center justify-between text-xs ${subPanelCls}`}>
               <div>
@@ -296,7 +297,7 @@ function BranchTabContent({
       {tab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handlePublishNotice} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Publish Branch Notice</h2>
+            <h2 className="text-sm font-extrabold">{t('ব্রাঞ্চ নোটিশ প্রকাশ','Publish Branch Notice')}</h2>
             <select
               value={noticeForm.branchName}
               disabled={user.role === 'branch_manager'}
@@ -307,17 +308,17 @@ function BranchTabContent({
                 <option key={b.id} value={b.nameEn}>{b.nameEn}</option>
               ))}
             </select>
-            <input required placeholder="Notice Title (EN) *" value={noticeForm.titleEn} onChange={(e) => setNoticeForm({ ...noticeForm, titleEn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <input placeholder="Notice Title (BN)" value={noticeForm.titleBn} onChange={(e) => setNoticeForm({ ...noticeForm, titleBn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <textarea required rows={3} placeholder="Notice Body (EN) *" value={noticeForm.bodyEn} onChange={(e) => setNoticeForm({ ...noticeForm, bodyEn: e.target.value })} className={`w-full p-2.5 rounded-lg border ${inputCls}`} />
+            <input required placeholder="{t('নোটিশের শিরোনাম (ইংরেজি) *','Notice Title (EN) *')}" value={noticeForm.titleEn} onChange={(e) => setNoticeForm({ ...noticeForm, titleEn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <input placeholder="{t('নোটিশের শিরোনাম (বাংলা)','Notice Title (BN)')}" value={noticeForm.titleBn} onChange={(e) => setNoticeForm({ ...noticeForm, titleBn: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <textarea required rows={3} placeholder="{t('নোটিশের বিবরণ (ইংরেজি) *','Notice Body (EN) *')}" value={noticeForm.bodyEn} onChange={(e) => setNoticeForm({ ...noticeForm, bodyEn: e.target.value })} className={`w-full p-2.5 rounded-lg border ${inputCls}`} />
             <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
               <Plus className="w-4 h-4" />
-              <span>Publish Notice</span>
+              <span>{t('নোটিশ প্রকাশ করুন','Publish Notice')}</span>
             </button>
           </form>
 
           <div className={`lg:col-span-7 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Active Notices ({filteredNotices.length})</h2>
+            <h2 className="text-sm font-extrabold">{t('সক্রিয় নোটিশ','Active Notices')} ({filteredNotices.length})</h2>
             {filteredNotices.map((n) => (
               <div key={n.id} className={`rounded-xl p-3.5 text-xs ${subPanelCls}`}>
                 <p className="text-[10px] font-mono text-amber-400">{n.branchName} · {n.dateLabel}</p>
@@ -344,6 +345,7 @@ export function BranchManagerPanelView({
   onNavigateView,
   onRefreshBootstrap,
   onProfileUpdated,
+  onChangeLang,
   lang,
 }: BranchManagerPanelViewProps) {
   const [activeTab, setActiveTab] = useState<BranchTab>('overview');
@@ -440,6 +442,7 @@ export function BranchManagerPanelView({
       logoUrl={siteSettings?.seoMeta?.logoUrl}
       glassSettings={siteSettings?.themeColors}
       lang={lang}
+      onChangeLang={onChangeLang}
       navGroups={navGroups}
       activeTab={activeTab}
       onSelectTab={(id) => setActiveTab(id as BranchTab)}
