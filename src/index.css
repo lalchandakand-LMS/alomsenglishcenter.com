@@ -2696,3 +2696,94 @@
 @keyframes aec-hero-slide-subtle-zoom { from { transform: scale(1); } to { transform: scale(1.055); } }
 .aec-hero-slide-image-zoom { animation: aec-hero-slide-subtle-zoom 8s ease-out both; transform-origin: center center; }
 @media (prefers-reduced-motion: reduce) { .aec-hero-slide-image-zoom { animation: none !important; } }
+
+
+/* Reusable pointer-tracked 3D tilt for Admin dashboard cards. */
+.aec-tilt3d-card {
+  min-width: 0;
+  height: 100%;
+  perspective: 1000px;
+}
+.aec-tilt3d-card__inner {
+  position: relative;
+  height: 100%;
+  border-radius: 1rem;
+  transform: rotateX(var(--aec-tilt-x, 0deg)) rotateY(var(--aec-tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(.2,.7,.2,1);
+  will-change: transform;
+}
+.aec-tilt3d-card__inner::after {
+  content: "";
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(300px circle at var(--aec-tilt-glare-x, 50%) var(--aec-tilt-glare-y, 50%), rgba(255,255,255,.22), rgba(34,211,238,.08) 34%, transparent 68%);
+  mix-blend-mode: screen;
+  transition: opacity 180ms ease;
+}
+.aec-tilt3d-card[data-tilt-active="true"] .aec-tilt3d-card__inner::after {
+  opacity: .72;
+}
+@media (hover: none), (pointer: coarse) {
+  .aec-tilt3d-card__inner { transform: none !important; transition: none; }
+  .aec-tilt3d-card__inner::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-tilt3d-card__inner { transform: none !important; transition: none !important; will-change: auto; }
+  .aec-tilt3d-card__inner::after { display: none; }
+}
+
+
+/* AEC original luxury watch face — premium dark enamel and warm metal. */
+.aec-luxury-clock {
+  border: 1px solid rgba(230, 190, 112, .24);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(207, 164, 83, .16), transparent 58%),
+    linear-gradient(145deg, rgba(11, 24, 43, .94), rgba(4, 11, 23, .96));
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 239, 190, .12), 0 0 24px rgba(197, 153, 74, .09);
+  backdrop-filter: blur(16px);
+}
+.aec-watch-bezel {
+  width: min(100%, 190px);
+  aspect-ratio: 1;
+  padding: 4px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fff0bd 0%, #9b6c2c 18%, #f4d98e 34%, #6e4b20 55%, #e6c477 74%, #755022 100%);
+  box-shadow: 0 8px 20px rgba(0,0,0,.42), 0 0 18px rgba(221, 178, 91, .18), inset 0 1px 2px rgba(255,255,255,.6);
+}
+.aec-watch-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.35));
+}
+.aec-watch-numeral {
+  fill: #f3dfad;
+  font: 600 10px Georgia, serif;
+}
+.aec-watch-brand {
+  fill: #f0d79e;
+  font: 700 8px Georgia, serif;
+  letter-spacing: 2px;
+}
+.aec-watch-caption {
+  fill: #cbb17e;
+  font: 500 3.8px Arial, sans-serif;
+  letter-spacing: .8px;
+}
+.aec-watch-date {
+  fill: #302514;
+  font: 700 9px 'JetBrains Mono', monospace;
+}
+.aec-watch-second-hand {
+  transition: transform .22s cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-watch-second-hand { transition: none; }
+}
