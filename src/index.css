@@ -816,10 +816,21 @@
 }
 
 /* Public homepage navigation follows the supplied final-navbar reference. */
-.aec-public-header {
-  background: rgba(255, 255, 255, 0.97);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+ .aec-public-header {
+  background: rgba(7, 20, 38, 0.90);
+  border-bottom-color: rgba(255,255,255,.12);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+.aec-public-header .aec-public-nav-row { color: #f8fafc; }
+.aec-public-header input { color: #f8fafc; }
+.aec-public-header input::placeholder { color: rgba(226,232,240,.62); }
+.aec-home-course-grid > :last-child:nth-child(3n + 1) { grid-column: 2; }
+@media (max-width: 1023px) {
+  .aec-home-course-grid > :last-child:nth-child(3n + 1) { grid-column: auto; }
+}
+@media (max-width: 767px) {
+  .aec-home-course-grid > :last-child:nth-child(2n + 1) { grid-column: 1 / -1; width: min(100%, 420px); justify-self: center; }
 }
 .aec-public-nav-row {
   min-height: 60px;

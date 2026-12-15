@@ -88,12 +88,8 @@ export function HeroSection({
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   })();
-  const activeSliders: HeroSliderItem[] = (
-    settings.heroSliders && settings.heroSliders.length > 0
-      ? settings.heroSliders
-      : SEED_SITE_SETTINGS.heroSliders || []
-  )
-    .filter((s) => s.active && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
+  const activeSliders: HeroSliderItem[] = (settings.heroSliders || [])
+    .filter((s) => s.active && isSafeImageSrc(s.imageUrl) && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
     .sort((a, b) => a.order - b.order);
 
   useEffect(() => {
@@ -117,7 +113,7 @@ export function HeroSection({
   const slideImagePosition = currentSlide?.imagePosition === 'top' ? 'center top' : currentSlide?.imagePosition === 'bottom' ? 'center bottom' : 'center center';
   const previousSlide = activeSliders.length > 1 ? activeSliders[(slideIdx - 1 + activeSliders.length) % activeSliders.length] : undefined;
   const nextSlide = activeSliders.length > 1 ? activeSliders[(slideIdx + 1) % activeSliders.length] : undefined;
-  const sliderImageFit = carouselCfg.imageFit === 'cover' ? 'cover' : 'contain';
+  const sliderImageFit = carouselCfg.imageFit === 'contain' ? 'contain' : 'cover';
   // Keep the main banner uncropped by default; side previews remain optional and desktop-only.
   const configuredAnimationMode: string = carouselCfg.animationType || 'fade';
   const animationMode = configuredAnimationMode === 'slide' ? 'slide' : 'fade';
@@ -298,9 +294,6 @@ export function HeroSection({
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-white">
                           <TrackIcon className="h-[14px] w-[14px]" />
                         </span>
-                      </span>
-                      <span className="relative z-10 block text-center text-[24px] font-black leading-none tracking-tight text-white drop-shadow-sm">
-                        {track.code}
                       </span>
                     </span>
                     <span className="mt-2 block min-h-[20px] w-full text-center text-[14px] font-semibold leading-tight text-white">

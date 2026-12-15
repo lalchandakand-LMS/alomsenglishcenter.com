@@ -116,6 +116,7 @@ export default function App() {
     } catch { return 'all'; }
   });
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(SEED_SITE_SETTINGS);
+  const [bootstrapStatus, setBootstrapStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [courses, setCourses] = useState<Course[]>(SEED_COURSES);
   const [courseBatches, setCourseBatches] = useState<CourseBatch[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>(SEED_LIVE_CLASSES);
@@ -186,6 +187,7 @@ export default function App() {
       setCourseBatches(data.courseBatches || []);
       setLiveClasses(data.liveClasses);
       setBranchManagers(data.branchManagers || []);
+      setBootstrapStatus('ready');
 
       if (initialRoute.courseId && !initialCourseAppliedRef.current) {
         const match = data.courses.find((c) => c.id === initialRoute.courseId);
@@ -196,7 +198,8 @@ export default function App() {
         }
       }
     } catch {
-      // fallback to seed state if offline
+      // Never expose seed/demo content as live public data when bootstrap fails.
+      setBootstrapStatus((current) => current === 'ready' ? current : 'error');
     }
   }, [initialRoute.courseId]);
 
@@ -663,6 +666,34 @@ export default function App() {
     activeView === 'landing-skills' ||
     activeView === 'landing-free' ||
     activeView === 'landing-store';
+
+  if (bootstrapStatus !== 'ready' && !(installerState.checked && installerState.needsSetup)) {
+    return (
+      <div className="min-h-screen bg-[#030712] px-4 py-16 text-white" role="status" aria-live="polite">
+        <div className="mx-auto max-w-5xl animate-pulse">
+          <div className="mb-8 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-full bg-white/10" />
+            <div className="h-5 w-48 rounded bg-white/10" />
+          </div>
+          <div className="h-56 rounded-3xl border border-white/10 bg-white/[0.04]" />
+          <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 rounded-2xl border border-white/10 bg-white/[0.04]" />)}
+          </div>
+          <div className="mt-6 grid gap-4 lg:grid-cols-3">
+            <div className="h-64 rounded-2xl bg-white/[0.04]" />
+            <div className="h-64 rounded-2xl bg-white/[0.04]" />
+            <div className="h-64 rounded-2xl bg-white/[0.04]" />
+          </div>
+          {bootstrapStatus === 'error' && (
+            <div className="mt-8 text-center">
+              <p className="text-sm text-amber-200">ওয়েবসাইটের আসল তথ্য লোড করা যায়নি। ডেমো তথ্য দেখানো হচ্ছে না।</p>
+              <button type="button" onClick={() => { setBootstrapStatus('loading'); void refreshBootstrap(); }} className="mt-3 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15">আবার চেষ্টা করুন</button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const scrollToCatalog = () => handleNavigateCategory('all');
 

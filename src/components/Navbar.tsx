@@ -132,8 +132,10 @@ export function Navbar({
   const showAnnouncement = Boolean(settings?.announcementActive && announcementText && !announcementDismissed);
   const theme = settings?.themeColors;
   const primaryAccent = normalizeHexColor(theme?.primaryAccent, '#1CAB55');
-  const navbarBg = normalizeHexColor(theme?.navbarBg, '#FFFFFF');
-  const navbarText = normalizeHexColor(theme?.navbarText, '#0F172A');
+  const configuredNavbarBg = normalizeHexColor(theme?.navbarBg, '#071426');
+  const configuredNavbarText = normalizeHexColor(theme?.navbarText, '#F8FAFC');
+  const navbarBg = /^#(?:fff|ffffff)$/i.test(configuredNavbarBg) ? 'rgba(7,20,38,0.9)' : configuredNavbarBg;
+  const navbarText = /^#(?:0f172a|111827|000|000000)$/i.test(configuredNavbarText) ? '#F8FAFC' : configuredNavbarText;
 
   const unreadCount = countUnreadNotifications(notifications, seenNotificationIds);
   const seenSet = new Set(seenNotificationIds);
@@ -283,7 +285,7 @@ export function Navbar({
     <header
       ref={headerRef}
       style={{ backgroundColor: navbarBg, color: navbarText }}
-      className="aec-public-header sticky top-0 z-40 backdrop-blur border-b border-slate-200/80 shadow-[0_4px_18px_rgba(15,23,42,0.06)]"
+      className="aec-public-header sticky top-0 z-40 border-b border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.28)] backdrop-blur-2xl"
     >
       <div className="aec-public-nav-row max-w-[1440px] mx-auto px-2.5 sm:px-4 h-[60px] flex items-center justify-between gap-1.5 sm:gap-2">
         <a
@@ -458,7 +460,7 @@ export function Navbar({
                   type="button"
                   aria-label="Search courses"
                   onClick={() => setSearchPopoverOpen((p) => !p)}
-                  className="p-1.5 sm:p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                  className="p-1.5 sm:p-2 rounded-lg bg-white/10 hover:bg-white/15 text-white cursor-pointer"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -469,7 +471,7 @@ export function Navbar({
                       setSearchPopoverOpen(false);
                       onSearchSubmit?.();
                     }}
-                    className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white border border-slate-200 shadow-2xl p-2.5 z-50 text-slate-900"
+                    className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[#071426]/95 border border-white/15 shadow-2xl p-2.5 z-50 text-white backdrop-blur-xl"
                   >
                     <input
                       type="search"
@@ -477,7 +479,7 @@ export function Navbar({
                       value={searchQuery}
                       onChange={(e) => onSearchChange(e.target.value)}
                       placeholder={lang === 'bn' ? 'কোর্স খুঁজুন...' : 'Search courses...'}
-                      className="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-500"
                     />
                   </form>
                 )}
@@ -490,12 +492,12 @@ export function Navbar({
                   onNavigate('home');
                   window.setTimeout(() => onSearchSubmit?.(), 50);
                 }}
-                className="hidden xl:flex items-center relative w-36 2xl:w-44"
+                className="hidden xl:flex items-center relative w-28 2xl:w-36"
               >
                 <label htmlFor="header-course-search" className="sr-only">
                   {t.hero.searchPlaceholder}
                 </label>
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-300 absolute left-3 pointer-events-none" />
                 <input
                   id="header-course-search"
                   type="search"
@@ -504,10 +506,10 @@ export function Navbar({
                   onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={lang === 'bn' ? 'কোর্স বা স্কিল খুঁজুন...' : 'Search courses...'}
-                  className="w-full h-9 pl-8 pr-3 rounded-full bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  className="w-full h-9 pl-8 pr-3 rounded-full bg-white/10 border border-white/15 text-xs text-white placeholder:text-slate-300 focus:outline-none focus:border-emerald-400 focus:bg-white/15"
                 />
                 {searchFocused && (
-                  <div className="absolute left-0 top-full mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl p-2.5 z-50 text-slate-900">
+                  <div className="absolute left-0 top-full mt-2 w-60 rounded-2xl bg-[#071426]/95 border border-white/15 shadow-xl p-2.5 z-50 text-white backdrop-blur-xl">
                     <p className="text-[10px] font-bold uppercase text-slate-400 px-1.5 mb-1.5">
                       {lang === 'bn' ? 'জনপ্রিয় সার্চ' : 'Popular Searches'}
                     </p>

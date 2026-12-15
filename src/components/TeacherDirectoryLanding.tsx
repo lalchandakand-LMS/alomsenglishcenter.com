@@ -79,7 +79,7 @@ function TeacherCard({ teacher, lang, accent, cdnBaseUrl }: {
           <div className="mt-4">
             <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-slate-500">{lang === 'bn' ? 'যে বিষয়গুলো পড়ান' : 'Teaching areas'}</p>
             <div className="flex flex-wrap gap-1.5">
-              {subjects.map((subject) => <span key={subject} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200">{subject}</span>)}
+              {subjects.slice(0, 3).map((subject) => <span key={subject} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200">{subject}</span>)}
             </div>
           </div>
         )}
