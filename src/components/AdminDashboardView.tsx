@@ -1784,7 +1784,9 @@ function AdminOperationsPanels({
           })}
         </section>
 
-        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />\n\n        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
+        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
+
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
             <div className="mb-4 flex items-center justify-between gap-2">
               <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী, ভর্তি ও যাচাইকৃত আয়ের প্রবণতা' : 'Students, enrollments and verified revenue · last six months'}</p></div>
