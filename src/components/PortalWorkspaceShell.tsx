@@ -5,6 +5,7 @@ import {
   CheckCheck,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   GraduationCap,
   Globe,
   Maximize2,
@@ -56,6 +57,7 @@ export interface PortalNavGroup {
     label: string;
     icon: ReactNode;
     badge?: number;
+    badgeTone?: 'danger';
     children?: Array<{ id: string; label: string; icon?: ReactNode; badge?: number }>;
   }>;
 }
@@ -129,6 +131,7 @@ export function PortalWorkspaceShell({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [expandedNavItems, setExpandedNavItems] = useState<string[]>([]);
+  const [collapsedNavGroups, setCollapsedNavGroups] = useState<string[]>([]);
   useEffect(() => {
     const activeParent = navGroups.flatMap((group) => group.items).find((item) => item.children?.some((child) => child.id === activeTab));
     if (activeParent) setExpandedNavItems((current) => current.includes(activeParent.id) ? current : [...current, activeParent.id]);
@@ -330,12 +333,17 @@ export function PortalWorkspaceShell({
           </div>
 
           <div className="space-y-4">
-            {navGroups.map((group) => (
+            {navGroups.map((group) => {
+              const groupCollapsed = collapsedNavGroups.includes(group.groupLabel);
+              return (
               <div key={group.groupLabel}>
-                <p className={`px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider ${isSharedGlassWorkspace ? 'text-blue-100/55' : mutedText}`}>
-                  {group.groupLabel}
-                </p>
-                <nav aria-label={group.groupLabel} className="space-y-1">
+                <button type="button" aria-expanded={!groupCollapsed}
+                  onClick={() => setCollapsedNavGroups((current) => groupCollapsed ? current.filter((label) => label !== group.groupLabel) : [...current, group.groupLabel])}
+                  className={`mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider transition hover:bg-white/5 ${isSharedGlassWorkspace ? 'text-blue-100/65' : mutedText}`}>
+                  <span>{group.groupLabel}</span>
+                  <ChevronRight className={`h-3.5 w-3.5 transition-transform ${groupCollapsed ? '' : 'rotate-90'}`} />
+                </button>
+                {!groupCollapsed && <nav aria-label={group.groupLabel} className="space-y-1">
                   {group.items.map((item) => {
                     const active = activeTab === item.id || Boolean(item.children?.some((child) => child.id === activeTab));
                     const hasChildren = Boolean(item.children?.length);
@@ -366,7 +374,7 @@ export function PortalWorkspaceShell({
                             <span className="truncate">{item.label}</span>
                           </span>
                           {typeof item.badge === 'number' && item.badge > 0 ? (
-                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${active ? 'bg-white/25 text-white' : isDark ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>
+                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums ${item.badgeTone === 'danger' ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/30' : active ? 'bg-white/25 text-white' : isDark ? 'bg-white/10 text-slate-200' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>
                           ) : (
                             <ChevronDown className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${expanded ? 'rotate-180' : ''} ${active ? 'text-white' : ''}`} />
                           )}
@@ -388,9 +396,10 @@ export function PortalWorkspaceShell({
                       </div>
                     );
                   })}
-                </nav>
+                </nav>}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

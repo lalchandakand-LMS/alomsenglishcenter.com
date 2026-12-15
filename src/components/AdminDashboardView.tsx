@@ -1,41 +1,53 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  Download,
-  Eye,
-  TrendingUp,
-  UserCheck,
-  Info,
   Award,
-  Image as ImageIcon,
-  IdCard,
   BarChart3,
   BookOpen,
   Building2,
+  CalendarCheck,
   CheckCircle2,
-  CalendarDays,
   ClipboardList,
   CreditCard,
+  DatabaseBackup,
+  Download,
+  Eye,
+  FileCheck2,
+  FolderKanban,
   Globe,
   GraduationCap,
+  HeartHandshake,
+  History,
+  IdCard,
+  Image as ImageIcon,
+  Info,
   KeyRound,
-  Lock,
+  Layers,
+  LayoutDashboard,
   LayoutGrid,
   List,
+  Lock,
+  Megaphone,
   MoreHorizontal,
-  Search,
   Palette,
   Plus,
   Printer,
   RefreshCw,
-  ShieldCheck,
+  Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Smartphone,
   Tag,
+  TicketPercent,
   Trash2,
+  TrendingUp,
   UploadCloud,
+  UserCheck,
+  UserPlus,
   Users,
+  UsersRound,
+  Video,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -119,6 +131,10 @@ interface AdminDashboardViewProps {
 
 type AdminTab =
   | 'analytics'
+  | 'visitor-analytics'
+  | 'audit-logs'
+  | 'guardians'
+  | 'trash'
   | 'courses'
   | 'categories'
   | 'store'
@@ -223,6 +239,7 @@ export function AdminDashboardView({
   onProfileUpdated,
   lang,
 }: AdminDashboardViewProps) {
+  const { panelCls, mutedText } = usePortalTheme();
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinRequired, setPinRequired] = useState(false);
@@ -498,52 +515,60 @@ export function AdminDashboardView({
   }
 
   const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const activeCourses = courses.filter((course) => !course.trashed && !isStoreProductCategory(course.category));
+  const trashedItemsCount = courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
     {
-      groupLabel: lang === 'bn' ? 'অ্যানালিটিক্স ও পরিচালনা' : 'Operations',
+      groupLabel: lang === 'bn' ? 'মূল মেনু' : 'Main',
       items: [
-        { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড ও পরিসংখ্যান' : 'Analytics Overview', icon: <BarChart3 className="w-4 h-4" /> },
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courses.filter((course) => !isStoreProductCategory(course.category)).length },
-        { id: 'categories', label: lang === 'bn' ? 'কোর্স ক্যাটাগরি' : 'Course Categories', icon: <Tag className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
-        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courses.filter((course) => isStoreProductCategory(course.category) && !course.trashed).length },
-        { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <BookOpen className="w-4 h-4" /> },
-        { id: 'batches', label: lang === 'bn' ? 'কোর্স ব্যাচ' : 'Course Batches', icon: <Users className="w-4 h-4" />, badge: batches.length },
-        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarDays className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
-        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <GraduationCap className="w-4 h-4" />, badge: exams.length },
-        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট ও মূল্যায়ন' : 'Assignments & Grading', icon: <ClipboardList className="w-4 h-4" />, badge: assignmentSubmissions.filter((item) => item.status === 'submitted').length },
-        { id: 'attendance', label: lang === 'bn' ? 'শিক্ষার্থী উপস্থিতি' : 'Student Attendance', icon: <CheckCircle2 className="w-4 h-4" />, badge: attendance.length },
-        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট ম্যানেজমেন্ট' : 'Payment Management', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
-        { id: 'finance', label: lang === 'bn' ? 'ফাইন্যান্স রিপোর্ট' : 'Finance Reports', icon: <Wallet className="w-4 h-4" /> },
-        { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Enrollments', icon: <CheckCircle2 className="w-4 h-4" />, badge: enrollments.length },
-        { id: 'student-id-cards', label: lang === 'bn' ? 'শিক্ষার্থী আইডি কার্ড' : 'Student ID Cards', icon: <IdCard className="w-4 h-4" /> },
-        { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <Tag className="w-4 h-4" /> },
+        { id: 'analytics', label: lang === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+        { id: 'visitor-analytics', label: lang === 'bn' ? 'ভিজিটর ও অ্যানালিটিক্স' : 'Visitors & Analytics', icon: <BarChart3 className="w-4 h-4" /> },
       ],
     },
     {
-      groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Branches',
+      groupLabel: lang === 'bn' ? 'একাডেমিক' : 'Academic',
       items: [
-        { id: 'students', label: lang === 'bn' ? 'শিক্ষার্থী তালিকা' : 'Student List', icon: <Users className="w-4 h-4" />, badge: users.filter((item) => item.role === 'student').length },
-        { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক তালিকা' : 'Teacher List', icon: <GraduationCap className="w-4 h-4" />, badge: users.filter((item) => item.role === 'teacher').length },
-        { id: 'users', label: lang === 'bn' ? 'অন্যান্য ব্যবহারকারী ও অনুমতি' : 'Other Users & RBAC', icon: <ShieldCheck className="w-4 h-4" />, badge: users.filter((item) => !['student', 'teacher'].includes(item.role)).length },
-        { id: 'branches', label: lang === 'bn' ? 'শাখা ও অভিভাবক' : 'Branches & Guardians', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট ও লগ' : 'Certificates & Logs', icon: <Award className="w-4 h-4" /> },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: activeCourses.length },
+        { id: 'categories', label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', icon: <FolderKanban className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
+        { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <Layers className="w-4 h-4" /> },
+        { id: 'batches', label: lang === 'bn' ? 'ব্যাচ' : 'Batches', icon: <UsersRound className="w-4 h-4" /> },
+        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
+        { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <ClipboardList className="w-4 h-4" />, badge: exams.length },
+        { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-4 h-4" /> },
+        { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
+        { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" /> },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" /> },
       ],
     },
     {
-      groupLabel: lang === 'bn' ? 'সেটিংস' : 'Settings',
+      groupLabel: lang === 'bn' ? 'ভর্তি ও হিসাব' : 'Admissions & Finance',
       items: [
-        {
-          id: 'settings',
-          label: lang === 'bn' ? 'সেটিংস' : 'Settings',
-          icon: <Settings className="w-4 h-4" />,
-          children: [
-            { id: 'cms', label: lang === 'bn' ? 'সাইট সেটিংস' : 'Site Settings', icon: <Globe className="w-3.5 h-3.5" /> },
-            { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-3.5 h-3.5" /> },
-            { id: 'colors', label: lang === 'bn' ? 'রং ও অ্যানিমেশন' : 'Colors & Effects', icon: <Palette className="w-3.5 h-3.5" /> },
-            { id: 'app-control', label: lang === 'bn' ? 'ওয়েবসাইট, অ্যাপ ও মেইনটেন্যান্স' : 'Website, App & Maintenance', icon: <Smartphone className="w-3.5 h-3.5" /> },
-            { id: 'updates', label: lang === 'bn' ? 'আপডেট ও ব্যাকআপ' : 'Updates & Backups', icon: <UploadCloud className="w-3.5 h-3.5" /> },
-          ],
-        },
+        { id: 'enrollments', label: lang === 'bn' ? 'ভর্তি (এনরোলমেন্ট)' : 'Enrollments', icon: <UserPlus className="w-4 h-4" /> },
+        { id: 'payments', label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'coupons', label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & Discounts', icon: <TicketPercent className="w-4 h-4" /> },
+        { id: 'finance', label: lang === 'bn' ? 'রিপোর্ট ও আয়' : 'Reports & Income', icon: <Wallet className="w-4 h-4" /> },
+        { id: 'student-id-cards', label: lang === 'bn' ? 'আইডি কার্ড' : 'ID Cards', icon: <IdCard className="w-4 h-4" /> },
+      ],
+    },
+    {
+      groupLabel: lang === 'bn' ? 'ব্যবহারকারী ও ক্যাম্পাস' : 'People & Campuses',
+      items: [
+        { id: 'students', label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', icon: <Users className="w-4 h-4" /> },
+        { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-4 h-4" /> },
+        { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
+        { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
+        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: users.filter((item) => item.role === 'admin').length },
+      ],
+    },
+    {
+      groupLabel: lang === 'bn' ? 'ওয়েবসাইট ও সিস্টেম' : 'Website & System',
+      items: [
+        { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট ও স্লাইডার' : 'Website & Slider', icon: <Globe className="w-4 h-4" /> },
+        { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
+        { id: 'app-control', label: lang === 'bn' ? 'সেটিংস' : 'Settings', icon: <Settings className="w-4 h-4" /> },
+        { id: 'updates', label: lang === 'bn' ? 'ব্যাকআপ ও রিস্টোর' : 'Backup & Restore', icon: <DatabaseBackup className="w-4 h-4" /> },
+        { id: 'audit-logs', label: lang === 'bn' ? 'অডিট লগ' : 'Audit Logs', icon: <History className="w-4 h-4" /> },
+        { id: 'trash', label: lang === 'bn' ? 'ট্র্যাশ' : 'Trash', icon: <Trash2 className="w-4 h-4" />, badge: trashedItemsCount, badgeTone: 'danger' },
       ],
     },
   ];
@@ -659,7 +684,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'categories' ? (
+      {activeTab === 'visitor-analytics' ? (
+        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
+      ) : activeTab === 'categories' ? (
         <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={async () => { await handleSaveSettings(cmsDraft); }} lang={lang} />
       ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
@@ -2026,11 +2053,11 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'courses' || tab === 'store') {
+  if (tab === 'courses' || tab === 'store' || tab === 'trash') {
     const visibleCourses = courses.filter((c) => {
-      const belongsToTab = tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
+      const belongsToTab = tab === 'trash' ? true : tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
       const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
-      const matchesStatus = courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
+      const matchesStatus = tab === 'trash' ? Boolean(c.trashed) : courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
       const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
       return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
     }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
@@ -2262,6 +2289,18 @@ function AdminOperationsPanels({
         )}
         {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
       </div>
+    );
+  }
+
+  if (tab === 'audit-logs') {
+    return (
+      <section className={`rounded-2xl border p-5 sm:p-6 ${panelCls}`}>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'অডিট লগ' : 'Audit Logs'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'অ্যাডমিন কার্যক্রমের রেকর্ড' : 'Recorded administrator activity'}</p></div>
+          <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{logs.length} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
+        </div>
+        {logs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400"><th className="px-3 py-3">{lang === 'bn' ? 'কার্যক্রম' : 'Activity'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাক্টর' : 'Actor'}</th><th className="px-3 py-3">{lang === 'bn' ? 'সময়' : 'Time'}</th></tr></thead><tbody>{logs.map((log) => <tr key={log.id} className="border-b border-white/5 last:border-0"><td className="px-3 py-3 font-semibold">{log.summary}</td><td className={`px-3 py-3 ${mutedText}`}>{log.actorEmail || '—'}</td><td className={`px-3 py-3 tabular-nums ${mutedText}`}>{log.createdAt || '—'}</td></tr>)}</tbody></table></div> : <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো অডিট রেকর্ড নেই।' : 'No audit records yet.'}</p>}
+      </section>
     );
   }
 
@@ -2787,12 +2826,14 @@ function AdminOperationsPanels({
     );
   }
 
-  if (tab === 'students' || tab === 'teachers' || tab === 'users') {
+  if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
     const roleScopedUsers = tab === 'students'
       ? users.filter((u) => u.role === 'student')
       : tab === 'teachers'
         ? users.filter((u) => u.role === 'teacher')
-        : users.filter((u) => !['student', 'teacher'].includes(u.role));
+        : tab === 'guardians'
+          ? users.filter((u) => u.role === 'guardian')
+          : users.filter((u) => !['student', 'teacher', 'guardian'].includes(u.role));
     const filtered = roleScopedUsers.filter(
       (u) =>
         !q ||
