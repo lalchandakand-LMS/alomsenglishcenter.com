@@ -2772,10 +2772,13 @@ function AdminOperationsPanels({
     return (
       <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({filtered.length})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only teacher accounts are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
-          {tab === 'students' && <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>}
+          <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({filtered.length})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only accounts assigned the Teacher role are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
+          <div className="flex items-center gap-2">
+            {tab === 'teachers' && <button type="button" onClick={() => { void onReload(); }} className="rounded-xl border border-slate-400/25 px-3 py-2.5 text-xs font-bold">↻ Refresh</button>}
+            {tab === 'students' && <button type="button" onClick={() => setAddStudentOpen((open) => !open)} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : '+ Add Student'}</button>}
+          </div>
         </div>
-        {addStudentOpen && <form className={`grid grid-cols-1 gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2 xl:grid-cols-3 ${subPanelCls}`} onSubmit={async (event) => {
+        {tab === 'students' && addStudentOpen && <form className={`grid grid-cols-1 gap-3 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:grid-cols-2 xl:grid-cols-3 ${subPanelCls}`} onSubmit={async (event) => {
           event.preventDefault();
           setCreatingStudent(true);
           try {
@@ -2797,6 +2800,12 @@ function AdminOperationsPanels({
           <p className={`sm:col-span-2 xl:col-span-3 text-[10px] ${mutedText}`}>The account is created as a verified Student account. Give the initial password to the student privately and ask them to change it after signing in.</p>
         </form>}
         <div className="space-y-2">
+          {tab === 'teachers' && filtered.length === 0 && (
+            <div className={`rounded-xl border border-dashed p-5 text-center ${subPanelCls}`}>
+              <p className="font-extrabold">No teacher accounts found in this list.</p>
+              <p className={`mt-1 ${mutedText}`}>Check “Other User Accounts & Role Assignment” and confirm the account’s role is set to Teacher, then return here and press Refresh.</p>
+            </div>
+          )}
           {filtered.map((u) => (
             <div
               key={u.uid}
