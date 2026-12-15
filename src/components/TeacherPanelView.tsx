@@ -580,11 +580,16 @@ function TeacherTabContent({
       {tab === 'overview' && (
         <>
           <div className={`rounded-2xl p-6 ${heroBannerCls}`}>
-            <p className="text-xs font-bold text-amber-400 uppercase">Teacher Studio</p>
-            <h1 className="mt-1 text-2xl font-extrabold">{user.displayName} — Faculty Workspace</h1>
-            <p className={`mt-1 text-xs ${heroSubCls}`}>
-              Manage curriculum modules, video lessons, live classes, question banks, and assignments.
-            </p>
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+              <div className="min-w-0"><p className="text-xs font-bold text-amber-300 uppercase tracking-widest">Teacher Studio</p>
+                <h1 className="mt-1 text-2xl font-extrabold">{user.displayName} — Faculty Workspace</h1>
+                <p className={`mt-1 text-xs ${heroSubCls}`}>Manage curriculum modules, video lessons, live classes, question banks, and assignments.</p>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 xl:justify-end">
+                <div className="rounded-xl border border-white/20 bg-slate-950/20 px-4 py-2.5 min-w-[190px]"><div className="flex items-center gap-2 text-cyan-200"><Clock3 className="h-4 w-4"/><span className="text-[10px] font-bold uppercase tracking-widest">Live date & time</span></div><p className="mt-1 text-xl font-black font-mono tabular-nums">{new Date(clockNow).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</p><p className="text-[10px] text-blue-100/80">{new Date(clockNow).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div>
+                <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>todayLiveClasses[0]?setActiveLiveRoom(todayLiveClasses[0]):onSelectTab('live')} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-2.5 text-[10px] font-extrabold text-white"><Play className="h-3.5 w-3.5"/>Go Live</button><button type="button" onClick={()=>onSelectTab('lessons')} className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-300 px-3 py-2.5 text-[10px] font-extrabold text-slate-950"><Plus className="h-3.5 w-3.5"/>Upload Lesson</button><button type="button" onClick={()=>onSelectTab('exams')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-2.5 text-[10px] font-extrabold text-white"><Plus className="h-3.5 w-3.5"/>Create Exam</button></div>
+              </div>
+            </div>
           </div>
           <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
@@ -599,11 +604,7 @@ function TeacherTabContent({
                 <p className={`mt-1 text-[10px] ${mutedText}`}>{item.sub}</p>
               </div>)}
             </div>
-            <div className={`min-w-[210px] rounded-2xl border border-cyan-300/20 bg-slate-950/25 px-4 py-3 `}>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">Local time</p>
-              <p className="mt-1 text-2xl font-black font-mono tabular-nums">{new Date(clockNow).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</p>
-              <p className="mt-1 text-[11px] text-slate-300">{new Date(clockNow).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
-            </div>
+
           </div>
           <div className="aec-teacher-quick-actions flex flex-wrap gap-2">
             {[
