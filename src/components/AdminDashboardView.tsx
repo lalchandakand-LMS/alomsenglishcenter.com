@@ -716,6 +716,44 @@ export function AdminDashboardView({
   );
 }
 
+function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminVisitorAnalytics>> | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => {
+    setLoading(true); setError('');
+    try { setData(await apiClient.getAdminVisitorAnalytics()); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Visitor statistics could not be loaded.'); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const cards = [
+    [lang === 'bn' ? 'মোট পেজ ভিউ' : 'Total page views', data?.totalViews ?? 0],
+    [lang === 'bn' ? 'মোট ইউনিক ভিজিটর' : 'Unique visitors', data?.uniqueVisitors ?? 0],
+    [lang === 'bn' ? 'আজকের ভিজিট' : "Today's page views", data?.todayViews ?? 0],
+    [lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : "Today's unique visitors", data?.todayUniqueVisitors ?? 0],
+  ];
+  return <section className={`aec-admin-glass-panel rounded-2xl border border-orange-400/20 p-5 sm:p-6 ${panelCls}`} data-testid="admin-visitor-analytics">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'ওয়েবসাইট ও পোস্ট ভিজিটর' : 'Website & Post Visitors'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'শুধু পাবলিক পেজের ভিজিট; Admin/Student প্যানেল বাদ' : 'Public page traffic only · Admin and student portals excluded'}</p></div>
+      <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-lg border border-orange-400/30 px-3 py-1.5 text-xs font-bold text-orange-500 disabled:opacity-50">{loading ? 'Loading…' : 'Refresh'}</button>
+    </div>
+    {error && <p role="alert" className="mb-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-500">{error}</p>}
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {cards.map(([label, value]) => <div key={String(label)} className="rounded-xl border border-orange-400/15 bg-orange-500/[.04] p-3"><p className={`text-[10px] ${mutedText}`}>{label}</p><p className="mt-1 text-2xl font-black tabular-nums">{Number(value).toLocaleString()}</p></div>)}
+    </div>
+    <div className="mt-5 grid gap-5 xl:grid-cols-2">
+      <div><h4 className="mb-2 text-xs font-extrabold">{lang === 'bn' ? 'জনপ্রিয় পোস্ট / পেজ' : 'Popular posts & pages'}</h4>
+        {data?.popularPages.length ? <div className="space-y-2">{data.popularPages.slice(0,10).map((page) => <div key={page.path} className="flex items-center justify-between gap-3 rounded-lg border border-slate-500/15 px-3 py-2"><div className="min-w-0"><p className="truncate text-xs font-bold" title={page.path}>{page.path}</p><p className={`text-[10px] ${mutedText}`}>{page.uniqueViews.toLocaleString()} unique · {page.lastViewedAt ? new Date(page.lastViewedAt).toLocaleDateString() : '—'}</p></div><span className="shrink-0 text-sm font-black tabular-nums">{page.views.toLocaleString()}</span></div>)}</div> : <p className={`text-xs ${mutedText}`}>{loading ? 'Loading visitor data…' : 'No public page views recorded yet.'}</p>}
+      </div>
+      <div><h4 className="mb-2 text-xs font-extrabold">{lang === 'bn' ? 'সাম্প্রতিক ৩০ দিনের ভিজিট' : 'Last 30 days'}</h4>
+        {data?.daily.length ? <div className="space-y-2">{data.daily.slice(-10).map((day) => <div key={day.date} className="grid grid-cols-[76px_1fr_38px] items-center gap-2 text-[10px]"><span className={mutedText}>{day.date.slice(5)}</span><div className="h-2 overflow-hidden rounded-full bg-slate-500/15"><div className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-300" style={{ width: `${Math.max(2, day.views / Math.max(1, ...data.daily.map((item) => item.views)) * 100)}%` }} /></div><strong className="text-right tabular-nums">{day.views}</strong></div>)}</div> : <p className={`text-xs ${mutedText}`}>{loading ? 'Loading visitor data…' : 'Daily traffic will appear here.'}</p>}
+      </div>
+    </div>
+    <p className={`mt-4 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নোট: এই ফিচার চালু হওয়ার পর থেকে নতুন ভিজিট গণনা হবে; আগের ভিজিটের হিসাব পাওয়া যাবে না।' : 'Note: tracking starts after deployment; historical visits are not available.'}</p>
+  </section>;
+}
+
 function AdminOperationsPanels({
   currentAdminUid,
   adminApi,
@@ -1746,7 +1784,7 @@ function AdminOperationsPanels({
           })}
         </section>
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
+        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />\n\n        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`}>
             <div className="mb-4 flex items-center justify-between gap-2">
               <div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'গত ছয় মাসের শিক্ষার্থী, ভর্তি ও যাচাইকৃত আয়ের প্রবণতা' : 'Students, enrollments and verified revenue · last six months'}</p></div>
