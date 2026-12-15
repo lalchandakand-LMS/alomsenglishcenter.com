@@ -68,6 +68,7 @@ function BranchTabContent({
   attendance: AttendanceRecord[];
   admissions: Array<{
     id: string;
+    branchId: string;
     txId: string;
     studentName: string;
     studentEmail: string;
