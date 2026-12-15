@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -191,6 +192,29 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api/admin', adminRouter);
   app.use('/api/admin/updates', updatesRouter);
   app.use('/api/study-coach', studyCoachRouter);
+
+  // Public SPA page-view beacon. Private portal paths are intentionally rejected.
+  app.post('/api/visitor/track', (req, res) => {
+    const pagePath = String((req.body as { path?: string })?.path || '').split('?')[0].slice(0, 500);
+    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pagePath);
+    if (!pagePath.startsWith('/') || privatePath || pagePath.includes('..')) {
+      res.status(400).json({ error: 'Invalid public page path.' });
+      return;
+    }
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = forwarded || req.ip || req.socket.remoteAddress || 'unknown';
+    const visitorHash = crypto.createHmac('sha256', ENV.sessionSecret)
+      .update(ip + '|' + String(req.headers['user-agent'] || '').slice(0, 300))
+      .digest('hex');
+    void db.run(
+      'INSERT INTO public_page_views (id, page_path, visitor_hash, viewed_at) VALUES (?, ?, ?, ?)',
+      [crypto.randomUUID(), pagePath, visitorHash, new Date().toISOString()]
+    ).then(() => res.status(204).end())
+      .catch((error) => {
+        console.error('[visitor-analytics] unable to record page view:', error);
+        res.status(500).json({ error: 'Unable to record page view.' });
+      });
+  });
 
   // API 404 handler (never leak HTML on unknown /api routes)
   app.use('/api', (_req, res) => {
