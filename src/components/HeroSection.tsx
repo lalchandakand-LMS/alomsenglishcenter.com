@@ -295,9 +295,6 @@ export function HeroSection({
                           <TrackIcon className="h-[14px] w-[14px]" />
                         </span>
                       </span>
-                      <span className="relative z-10 block text-center text-[24px] font-black leading-none tracking-tight text-white drop-shadow-sm">
-                        {track.code}
-                      </span>
                     </span>
                     <span className="mt-2 block min-h-[20px] w-full text-center text-[14px] font-semibold leading-tight text-white">
                       {lang === 'bn' ? track.titleBn : track.titleEn}
