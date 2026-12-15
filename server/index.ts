@@ -86,11 +86,20 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use(express.json({ limit: '8mb' }));
   app.use(express.urlencoded({ extended: false }));
 
-  // Baseline security headers
-  app.use((_req, res, next) => {
+  // Production security headers. HSTS is emitted only on HTTPS requests so
+  // local development and HTTP health checks are not accidentally pinned.
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(self)');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('Origin-Agent-Cluster', '?1');
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0]?.trim();
+    if (ENV.nodeEnv === 'production' && (req.secure || forwardedProto === 'https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
