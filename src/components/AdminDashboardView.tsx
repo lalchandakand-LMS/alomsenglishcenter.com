@@ -847,10 +847,10 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
   </section>;
 }
 
-type AdminAnalyticsRange = '30d' | '90d' | '6m' | '12m';
+type AdminAnalyticsRange = '7d' | '30d' | '3m' | '12m';
 
-function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
-  const [range, setRange] = useState<AdminAnalyticsRange>('6m');
+function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { lang: AppLanguage; panelCls: string; mutedText: string; payments: PaymentTransaction[] }) {
+  const [range, setRange] = useState<AdminAnalyticsRange>('30d');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -869,11 +869,21 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
   useEffect(() => { void refresh(range); }, [range, refresh]);
 
   const trend = data?.trend || [];
-  const maxValue = Math.max(1, ...trend.flatMap((item) => [item.students, item.enrollments, item.courseViews]));
+  const revenueForBucket = (bucket: string) => payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt || '').slice(0, bucket.length) === bucket).reduce((sum, payment) => sum + payment.amountBdt, 0);
+  const maxValue = Math.max(1, ...trend.flatMap((item) => [item.students, item.enrollments, revenueForBucket(item.bucket)]));
   const xFor = (index: number) => trend.length <= 1 ? 320 : 42 + (index / (trend.length - 1)) * 556;
   const yFor = (value: number) => 196 - (value / maxValue) * 150;
-  const pointsFor = (key: 'students' | 'enrollments' | 'courseViews') =>
-    trend.map((item, index) => `${xFor(index)},${yFor(item[key])}`).join(' ');
+  const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => key === 'revenue' ? revenueForBucket(trend[index].bucket) : trend[index][key];
+  const pathFor = (key: 'students' | 'enrollments' | 'revenue') => {
+    const points = trend.map((_, index) => ({ x: xFor(index), y: yFor(valueFor(key, index)) }));
+    if (!points.length) return '';
+    return points.reduce((path, point, index) => {
+      if (index === 0) return `M ${point.x} ${point.y}`;
+      const previous = points[index - 1];
+      const midX = (previous.x + point.x) / 2;
+      return `${path} C ${midX} ${previous.y}, ${midX} ${point.y}, ${point.x} ${point.y}`;
+    }, '');
+  };
   const formatBucket = (bucket: string) => {
     const date = new Date(bucket.length === 7 ? `${bucket}-01T12:00:00Z` : `${bucket}T12:00:00Z`);
     return date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', bucket.length === 7
@@ -883,18 +893,18 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
   const totals = {
     students: trend.reduce((sum, item) => sum + item.students, 0),
     enrollments: trend.reduce((sum, item) => sum + item.enrollments, 0),
-    courseViews: trend.reduce((sum, item) => sum + item.courseViews, 0),
+    revenue: trend.reduce((sum, item) => sum + revenueForBucket(item.bucket), 0),
   };
   const rangeLabels: Record<AdminAnalyticsRange, string> = {
-    '30d': lang === 'bn' ? 'শেষ ৩০ দিন' : 'Last 30 Days',
-    '90d': lang === 'bn' ? 'শেষ ৯০ দিন' : 'Last 90 Days',
-    '6m': lang === 'bn' ? 'শেষ ৬ মাস' : 'Last 6 Months',
-    '12m': lang === 'bn' ? 'শেষ ১২ মাস' : 'Last 12 Months',
+    '7d': '7D',
+    '30d': '30D',
+    '3m': '3M',
+    '12m': '1Y',
   };
   const series = [
     { key: 'students' as const, label: lang === 'bn' ? 'নতুন শিক্ষার্থী' : 'New Students', color: '#22D3EE' },
-    { key: 'enrollments' as const, label: lang === 'bn' ? 'ভর্তি' : 'Enrollments', color: '#F97316' },
-    { key: 'courseViews' as const, label: lang === 'bn' ? 'কোর্স ভিউ' : 'Course Views', color: '#A78BFA' },
+    { key: 'enrollments' as const, label: lang === 'bn' ? 'ভর্তি' : 'Enrollments', color: '#FBBF24' },
+    { key: 'revenue' as const, label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue', color: '#E879F9' },
   ];
   return (
     <section className={`aec-admin-glass-panel rounded-2xl p-5 sm:p-6 ${panelCls}`} data-testid="admin-analytics-overview">
@@ -904,10 +914,9 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
           <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'শিক্ষার্থী, ভর্তি এবং কোর্স ভিউ—সরাসরি ডেটাবেস থেকে' : 'Students, enrollments and course views · live database trends'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="admin-analytics-range" className={`text-[10px] font-bold ${mutedText}`}>{lang === 'bn' ? 'সময়' : 'Period'}</label>
-          <select id="admin-analytics-range" value={range} onChange={(event) => setRange(event.target.value as AdminAnalyticsRange)} className="rounded-lg border border-blue-400/25 bg-slate-900/80 px-3 py-2 text-[10px] font-bold text-white outline-none focus:border-orange-400">
-            {(Object.keys(rangeLabels) as AdminAnalyticsRange[]).map((key) => <option key={key} value={key}>{rangeLabels[key]}</option>)}
-          </select>
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-sky-400/15 bg-slate-950/35 p-1" role="group" aria-label={lang === 'bn' ? 'অ্যানালিটিক্স সময়সীমা' : 'Analytics date range'}>
+            {(Object.keys(rangeLabels) as AdminAnalyticsRange[]).map((key) => <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)} className={`rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition ${range === key ? 'bg-gradient-to-r from-orange-600 to-amber-400 text-white shadow-[0_0_14px_rgba(249,115,22,.28)]' : 'text-slate-400 hover:text-white hover:bg-sky-400/10'}`}>{rangeLabels[key]}</button>)}
+          </div>
           <button type="button" onClick={() => void refresh(range)} disabled={loading} className="rounded-lg border border-orange-400/30 px-3 py-2 text-[10px] font-bold text-orange-500 disabled:opacity-50">
             {loading ? (lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…') : (lang === 'bn' ? 'রিফ্রেশ' : 'Refresh')}
           </button>
@@ -917,7 +926,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
       <div className="mb-4 grid grid-cols-3 gap-2">
         {series.map((item) => <div key={item.key} className="min-w-0 rounded-xl border border-white/10 bg-slate-950/25 p-3">
           <p className={`truncate text-[10px] font-semibold ${mutedText}`}>{item.label}</p>
-          <p className="mt-1 text-xl font-black tabular-nums" style={{ color: item.color }}>{totals[item.key].toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>
+          <p className="mt-1 text-xl font-black tabular-nums" style={{ color: item.color }}>{item.key === 'revenue' ? formatLocalizedBdt(totals[item.key], lang) : totals[item.key].toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>
         </div>)}
       </div>
       <div className="relative">
@@ -929,14 +938,15 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
           <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং কোর্স ভিউয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and course views'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)}>
             {[46, 96, 146, 196].map((y) => <line key={y} x1="36" y1={y} x2="604" y2={y} stroke="currentColor" opacity=".12" strokeDasharray="4 5" />)}
             {hoverIndex !== null && trend[hoverIndex] && <line x1={xFor(hoverIndex)} y1="38" x2={xFor(hoverIndex)} y2="202" stroke="#f8fafc" strokeOpacity=".72" strokeDasharray="4 5" strokeWidth="1.5" pointerEvents="none" />}
-            {series.map((item) => <polyline key={item.key} points={pointsFor(item.key)} fill="none" stroke={item.color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />)}
+            <defs><filter id="aec-neon-line-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter><linearGradient id="aec-analytics-area-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22D3EE" stopOpacity=".18" /><stop offset="100%" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
+            {series.map((item) => <g key={item.key}><path d={pathFor(item.key) + ` L ${xFor(Math.max(0, trend.length - 1))} 202 L ${xFor(0)} 202 Z`} fill={item.key === 'students' ? 'url(#aec-analytics-area-cyan)' : item.color} opacity={item.key === 'students' ? 1 : .045} /><path d={pathFor(item.key)} fill="none" stroke={item.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" filter="url(#aec-neon-line-glow)" /></g>)}
             {trend.map((item, index) => <g key={item.bucket} onMouseEnter={() => setHoverIndex(index)} onFocus={() => setHoverIndex(index)} onBlur={() => setHoverIndex(null)} tabIndex={0} role="button" aria-label={formatBucket(item.bucket)}>
-              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(item[line.key])} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {item[line.key].toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
+              {series.map((line) => <circle key={line.key} cx={xFor(index)} cy={yFor(valueFor(line.key, index))} r={hoverIndex === index ? 5.5 : 3.5} fill="#0B1530" stroke={line.color} strokeWidth="2.5"><title>{line.label}: {line.key === 'revenue' ? formatLocalizedBdt(valueFor(line.key, index), lang) : valueFor(line.key, index).toLocaleString()} · {formatBucket(item.bucket)}</title></circle>)}
               {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill={hoverIndex === index ? "#f8fafc" : "currentColor"} opacity={hoverIndex === index ? 1 : .7} fontSize="10">{formatBucket(item.bucket)}</text>}
             </g>)}
           </svg>
-          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-violet-300">{lang === 'bn' ? 'কোর্স ভিউ' : 'Course Views'}: {trend[hoverIndex].courseViews.toLocaleString()}</p></div>}
-          {totals.students === 0 && totals.enrollments === 0 && totals.courseViews === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
+          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-fuchsia-300">{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}: {formatLocalizedBdt(revenueForBucket(trend[hoverIndex].bucket), lang)}</p></div>}
+          {totals.students === 0 && totals.enrollments === 0 && totals.revenue === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
       </div>
@@ -1914,15 +1924,15 @@ function AdminOperationsPanels({
       { id: 'students' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
       { id: 'teachers' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
       { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
-      { id: 'batches' as AdminTab, label: lang === 'bn' ? 'মোট ব্যাচ' : 'Total Batches', value: batchCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় কোর্স ব্যাচ' : 'Active course batches', trend: trendLabel(countByMonth(batches)), points: sparklinePoints(countByMonth(batches)), icon: <Users className="w-6 h-6" /> },
+      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(payments.filter((payment) => payment.status === 'verified').reduce((sum, payment) => sum + payment.amountBdt, 0), lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
-      <div className="space-y-6" data-testid="admin-analytics-dashboard">
+      <div className="mx-auto w-full max-w-[1440px] space-y-4" data-testid="admin-analytics-dashboard">
         <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
           <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
           <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
-          <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[1.05fr_.78fr_1.18fr] lg:gap-2 lg:px-0 lg:py-0">
-            <div className="relative z-10 px-2 py-3 sm:px-4 lg:pl-7">
+          <div className="aec-admin-hero-layout relative grid min-h-[190px] items-center gap-3 px-4 py-4 sm:px-5 md:grid-cols-12 lg:gap-2 lg:px-0 lg:py-0">
+            <div className="relative z-10 px-2 py-3 sm:px-4 md:col-span-5 lg:pl-7">
               <p className="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,.95)]" />
                 Alom's English Center · LMS
@@ -1935,11 +1945,11 @@ function AdminOperationsPanels({
                 {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
               </p>
             </div>
-            <div className="relative z-10 mx-auto w-full max-w-[250px]">
+            <div className="relative z-10 mx-auto w-full max-w-[270px] md:col-span-3">
               <LuxuryDhakaClock now={clockNow} lang={lang} />
               <p className={`mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-rose-300' : 'text-amber-200'}`}><i className={`h-2 w-2 rounded-full ${systemHealth?.ok ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.95)]' : systemHealthError ? 'bg-rose-400' : 'bg-amber-300 animate-pulse'}`} />{systemHealth?.ok ? (lang === 'bn' ? 'সিস্টেম অনলাইন' : 'Live Online') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্ট্যাটাস পাওয়া যায়নি' : 'Server status unavailable') : (lang === 'bn' ? 'সার্ভার পরীক্ষা হচ্ছে…' : 'Checking server…')}</p>
             </div>
-            <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 lg:h-full lg:rounded-none">
+            <div className="aec-admin-hero-photo relative h-36 self-stretch overflow-hidden rounded-xl sm:h-44 md:col-span-4 lg:h-full lg:rounded-none">
               <img src={adminHeroImage || adminHeroArtwork} alt={lang === 'bn' ? 'Alom’s English Center ভবন' : "Alom's English Center campus"} className="aec-admin-building h-full w-full object-cover object-center" loading="eager" />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06122d]/45 via-transparent to-transparent" />
             </div>
@@ -1979,7 +1989,7 @@ function AdminOperationsPanels({
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
+          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} payments={payments} /></div>
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
             <CourseDistributionDonut courses={courses} lang={lang} />
@@ -2012,10 +2022,10 @@ function AdminOperationsPanels({
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_.8fr_1fr]">
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top Courses'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-[10px] font-bold text-cyan-300">View All →</button></div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
               {[...courses].filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)).sort((left, right) => (right.enrolledCount || 0) - (left.enrolledCount || 0)).slice(0, 6).map((course, index) => (
                 <button key={course.id} type="button" onClick={() => onSelectTab('courses')} className="aec-admin-course-tile min-w-0 overflow-hidden rounded-xl border border-blue-300/20 bg-white/5 text-left transition hover:-translate-y-0.5 hover:border-cyan-300/60 hover:shadow-[0_0_18px_rgba(34,211,238,.22)]">
-                  <div className="relative h-16 overflow-hidden bg-blue-950/60 sm:h-20">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-blue-950/60">
                     {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center"><BookOpen className="h-7 w-7 text-cyan-300" /></div>}
                     <span className="absolute left-1.5 top-1.5 rounded-md bg-gradient-to-r from-orange-400 to-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white">#{index + 1}</span>
                   </div>
@@ -2029,16 +2039,18 @@ function AdminOperationsPanels({
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
             <h3 className="mb-3 text-sm font-extrabold">{lang === 'bn' ? 'সিস্টেমের অবস্থা' : 'System Health'}</h3>
             <div className="mb-4 flex items-center gap-3">
-              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার সচল' : 'Server healthy') : systemHealthError ? (lang === 'bn' ? 'সার্ভার যাচাই ব্যর্থ' : 'Server check failed') : (lang === 'bn' ? 'সার্ভার যাচাই চলছে' : 'Checking server')} className={`aec-admin-health-gauge relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[6px] ${systemHealth?.ok ? 'border-emerald-400/70 shadow-[0_0_22px_rgba(16,185,129,.28)]' : systemHealthError ? 'border-amber-400/70 shadow-[0_0_22px_rgba(245,158,11,.22)]' : 'border-slate-400/50'}`}>
-                <span className={`text-xl font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}</span>
+              <div role="img" aria-label={systemHealth?.ok ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা সফল' : 'Server health check passed') : systemHealthError ? (lang === 'bn' ? 'সার্ভার স্বাস্থ্য পরীক্ষা ব্যর্থ' : 'Server health check failed') : (lang === 'bn' ? 'সার্ভার পরীক্ষা চলছে' : 'Checking server health')} className="aec-admin-health-gauge relative flex h-28 w-28 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 112 112" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true"><defs><linearGradient id="aec-health-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#22D3EE" /><stop offset="100%" stopColor="#34D399" /></linearGradient></defs><circle cx="56" cy="56" r="46" fill="none" stroke="rgba(148,163,184,.18)" strokeWidth="10" /><circle cx="56" cy="56" r="46" fill="none" stroke={systemHealth?.ok ? 'url(#aec-health-ring)' : '#F59E0B'} strokeWidth="10" strokeLinecap="round" strokeDasharray={systemHealth?.ok ? '289 289' : systemHealthError ? '72 289' : '0 289'} /></svg>
+                <span className={`relative text-center text-lg font-black ${systemHealth?.ok ? 'text-emerald-300' : systemHealthError ? 'text-amber-300' : 'text-slate-300'}`}>{systemHealth?.ok ? 'OK' : systemHealthError ? '!' : '…'}<small className="block text-[8px] font-bold uppercase tracking-wider text-slate-400">API CHECK</small></span>
               </div>
-              <div className="min-w-0 space-y-2 text-[10px] font-semibold">
-                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? 'Server Online' : systemHealthError ? 'Server status unavailable' : 'Checking server…'}</p>
-                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>{systemHealth?.ok ? `Database: ${systemHealth.dbClient}` : 'Database status unconfirmed'}</p>
-                <p className="text-amber-200/90">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Verify in Backup & Restore'}</p>
+              <div className="min-w-0 flex-1 space-y-2 text-[10px] font-semibold">
+                <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>Server: {systemHealth?.ok ? 'Online' : systemHealthError ? 'Check failed' : 'Checking'}</p>
+                <p className="text-cyan-200">Database: {systemHealth?.ok ? systemHealth.dbClient : 'Unconfirmed'}</p>
+                <p className="text-amber-200">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Check Backup & Restore'}</p>
+                <p className="text-violet-200">Security: {lang === 'bn' ? 'Audit Logs-এ যাচাই করুন' : 'Check Audit Logs'}</p>
               </div>
             </div>
-            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
+            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>\n            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
           </div>
 
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls}`}>
