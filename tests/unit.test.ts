@@ -19,6 +19,7 @@ import {
   computePaymentSummary,
   filterCourses,
   getAcademicTimelineSteps,
+  getExternalMeetingProvider,
   gradeQuiz,
   isSafeExternalHttpUrl,
   isSafeImageSrc,
@@ -29,6 +30,17 @@ import {
   validateCourseDraft,
 } from '../src/utils/lmsLogic.js';
 import type { AttendanceRecord, Course, Enrollment, HeroSliderItem, LiveClass, PaymentTransaction, QuizQuestion, SunriseScene } from '../src/types/lms.js';
+
+test('external live-class invitation links identify Zoom and Google Meet safely', () => {
+  assert.equal(getExternalMeetingProvider('https://zoom.us/j/123456789'), 'zoom');
+  assert.equal(getExternalMeetingProvider('https://us02web.zoom.us/j/123456789'), 'zoom');
+  assert.equal(getExternalMeetingProvider('https://www.zoom.com/meeting'), 'zoom');
+  assert.equal(getExternalMeetingProvider('https://meet.google.com/abc-defg-hij'), 'google_meet');
+  assert.equal(getExternalMeetingProvider('https://example.com/meeting'), 'other');
+  assert.equal(getExternalMeetingProvider('https://notzoom.us/j/123'), 'other');
+  assert.equal(getExternalMeetingProvider('javascript:alert(1)'), 'other');
+  assert.equal(getExternalMeetingProvider(undefined), 'other');
+});
 
 test('public navbar menu options do not animate or transition', () => {
   const navbarSource = fs.readFileSync(
