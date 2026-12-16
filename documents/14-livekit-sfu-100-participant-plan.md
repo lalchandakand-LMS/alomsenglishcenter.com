@@ -153,3 +153,7 @@ This is a future deployment option, not an active server. Before connecting a PC
 - Measure real CPU, memory, packet loss, RTT, jitter and bitrate under phased tests (20 → 30 → 50 → 100). The room's configured 100-participant limit is not evidence that the PC or internet link can carry 100 people.
 
 Until these checks and the load test pass, keep production LiveKit settings blank and keep the existing safe classroom mode. Never expose the classroom as 100-person-ready based only on PC specifications. Do not use a public STUN-only fallback as a substitute for a properly reachable SFU deployment.
+
+## Connect-later operations guide
+
+For the exact future VPS/DNS/TLS/firewall setup, cPanel environment-variable steps, verification sequence and go-live checklist, see [15-livekit-connect-later-runbook.md](./15-livekit-connect-later-runbook.md). Keep production LiveKit credentials blank until the external media server is ready.
