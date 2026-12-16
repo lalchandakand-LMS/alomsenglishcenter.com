@@ -287,7 +287,7 @@ export function AdminDashboardView({
       'reorderTeacherLessons', 'updateTeacherCourseModule', 'recordAttendance', 'updateAttendance',
       'updateAssignment', 'createAssignment', 'gradeSubmission', 'updateExamQuestion',
       'addExamQuestion', 'createExam', 'toggleExamActive', 'updateExam', 'updateLiveClass',
-      'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'verifyPayment',
+      'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'deleteCourseBatch', 'deleteAdminCourse', 'deleteBranchManager', 'deleteExamQuestion', 'deleteTeacherLesson', 'deleteLiveClass', 'deleteCoupon', 'deleteGuardianReport', 'toggleLiveClass', 'endLiveClassroom', 'verifyPayment',
       'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
