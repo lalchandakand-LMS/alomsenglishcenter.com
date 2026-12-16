@@ -4,6 +4,7 @@ import type { Course, CourseBatch, Enrollment, SiteSettings } from '../types/lms
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { isSafeImageSrc, normalizeHexColor, resolveCdnImageUrl } from '../utils/lmsLogic';
+import { getVisibleHeroSlides } from '../utils/heroSliderSchedule';
 
 interface CategoryLandingViewProps {
   categorySlug: string;
@@ -120,7 +121,7 @@ const monthKeysForBatch = (batch: CourseBatch) => {
     : isIelts
       ? (lang === 'bn' ? 'IELTS Academic ও General Training প্রস্তুতির জন্য সাজানো লেসন, মক টেস্ট, স্পিকিং প্র্যাকটিস ও অভিজ্ঞ মেন্টর—সব এক জায়গায়।' : 'Structured lessons, mock tests, speaking practice and expert guidance for IELTS Academic and General Training.')
       : (lang === 'bn' ? title + ' বিভাগের সকল প্রকাশিত কোর্স, ব্যাচ ও শেখার উপকরণ এক জায়গায়।' : 'Explore published ' + title + ' courses, batches and learning resources in one place.');
-  const promo = (settings.heroSliders || []).filter((slide) => slide.active).sort((a, b) => a.order - b.order)[0];
+  const promo = getVisibleHeroSlides(settings.heroSliders)[0];
   const teachers = (settings.teachers || []).filter((teacher) => teacher.active);
   const relevantTeachers = isIelts ? teachers.filter((teacher) => /ielts|english|speaking|writing/i.test([teacher.specialty, teacher.specialtyBn, teacher.subjects, teacher.subjectsBn, teacher.title, teacher.titleBn].filter(Boolean).join(' '))) : teachers;
   const displayTeachers = relevantTeachers.length ? relevantTeachers : teachers;
