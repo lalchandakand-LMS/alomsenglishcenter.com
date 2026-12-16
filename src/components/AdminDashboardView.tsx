@@ -2370,7 +2370,7 @@ function AdminOperationsPanels({
     const exportCsv = () => {
       const columns = ['Transaction ID', 'Student', 'Email', 'Course', 'Gateway', 'Amount BDT', 'Status', 'Created At', 'Verified At'];
       const rows = payments.map((payment) => [payment.txId, payment.studentName, payment.studentEmail, payment.courseTitle, payment.gateway, String(payment.amountBdt), payment.status, payment.createdAt, payment.verifiedAt]);
-      const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+      const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
       const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
       const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -2378,7 +2378,8 @@ function AdminOperationsPanels({
       link.href = url;
       link.download = `aec-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
-      URL.revokeObjectURL(url);
+      // Keep the object URL alive briefly so mobile browsers can finish the download.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     const cards = [
       { label: 'Verified Collections', value: formatLocalizedBdt(verifiedTotal, lang), count: `${verified.length} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
