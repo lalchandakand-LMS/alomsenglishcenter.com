@@ -1236,8 +1236,13 @@ test('4b1. Admin can record attendance for an inactive registered student accoun
     'SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?',
     [studentUid, 'ielts-band-8-mastery']
   );
+  const course = await db.get<{ title: string }>(
+    'SELECT title FROM courses WHERE id = ?',
+    ['ielts-band-8-mastery']
+  );
   assert.ok(user, 'Expected the registered student fixture');
   assert.ok(enrollment, 'Expected the student course enrollment fixture');
+  assert.ok(course?.title, 'Expected the enrolled IELTS course');
 
   const sessionDate = '2001-01-01';
   await db.run(
@@ -1257,7 +1262,7 @@ test('4b1. Admin can record attendance for an inactive registered student accoun
       token: adminToken,
       body: {
         studentEmail: 'nabila.student@example.com',
-        courseTitle: 'IELTS Band 8 Mastery',
+        courseTitle: course.title,
         sessionDate,
         mode: 'offline',
         status: 'present',
