@@ -849,7 +849,7 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
 
 type AdminAnalyticsRange = '7d' | '30d' | '3m' | '12m';
 
-function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { lang: AppLanguage; panelCls: string; mutedText: string; payments: PaymentTransaction[] }) {
+function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
   const [range, setRange] = useState<AdminAnalyticsRange>('30d');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
@@ -2004,7 +2004,7 @@ function AdminOperationsPanels({
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} payments={payments} /></div>
+          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
             <CourseDistributionDonut courses={courses} lang={lang} />
