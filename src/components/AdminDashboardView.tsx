@@ -91,6 +91,7 @@ import {
   COURSE_LEVELS,
   sanitizeSlug,
   isStoreProductCategory,
+  getExternalMeetingProvider,
   STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
@@ -1108,6 +1109,7 @@ function AdminOperationsPanels({
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
   const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p' | 'livekit'>('p2p');
+  const [externalMeetingProvider, setExternalMeetingProvider] = useState<'zoom' | 'google_meet' | 'other'>('google_meet');
   const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
   const [liveBatchId, setLiveBatchId] = useState('');
   const [liveInstructorId, setLiveInstructorId] = useState('');
@@ -1815,6 +1817,7 @@ function AdminOperationsPanels({
               onNotify('Live class created successfully.');
             }
             form.reset();
+            setExternalMeetingProvider('google_meet');
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to create live class.');
@@ -1865,8 +1868,15 @@ function AdminOperationsPanels({
             </>
           ) : (
             <>
-              <label className="block text-xs font-semibold">Meeting URL</label>
-              <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder="https://meet.google.com/..." className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+              <label className="block text-xs font-semibold">Meeting platform</label>
+              <select value={externalMeetingProvider} onChange={(event) => setExternalMeetingProvider(event.target.value as 'zoom' | 'google_meet' | 'other')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
+                <option value="zoom">Zoom</option>
+                <option value="google_meet">Google Meet</option>
+                <option value="other">Other meeting link</option>
+              </select>
+              <label className="block text-xs font-semibold">Meeting invitation URL</label>
+              <input name="meetingLink" type="url" defaultValue={editingLiveClass?.meetingLink || ''} required placeholder={externalMeetingProvider === 'zoom' ? 'https://zoom.us/j/...' : externalMeetingProvider === 'google_meet' ? 'https://meet.google.com/...' : 'https://...'} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
+              <p className={`text-[11px] leading-5 ${mutedText}`}>Create the meeting in Zoom or Google Meet, then paste its invitation link here. Students and teachers will join from the LMS class card; the meeting host controls (waiting room, mute, recording and participant limits) remain in that provider.</p>
             </>
           )}
           <button type="submit" className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer">{editingLiveClass ? 'Update Live Class' : 'Create Live Class'}</button>
@@ -1888,6 +1898,9 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
+                {item.classMode === 'external' && item.meetingLink && (
+                  <a href={item.meetingLink} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">Open {getExternalMeetingProvider(item.meetingLink) === 'zoom' ? 'Zoom host room' : getExternalMeetingProvider(item.meetingLink) === 'google_meet' ? 'Google Meet' : 'meeting'}</a>
+                )}
                 {(item.classMode === 'p2p' || item.classMode === 'livekit') && (
                   <button type="button" onClick={async () => {
                     try {
@@ -1901,7 +1914,7 @@ function AdminOperationsPanels({
                     {item.active ? (item.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (item.classMode === 'livekit' ? 'Start LiveKit SFU (capacity unverified)' : 'Start AEC Classroom')}
                   </button>
                 )}
-                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setExternalMeetingProvider(getExternalMeetingProvider(item.meetingLink)); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
                 {(
                   <button type="button" onClick={async () => {
                     try {
