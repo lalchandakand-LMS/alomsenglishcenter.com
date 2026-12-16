@@ -49,6 +49,7 @@ on:
       - 'server/migrations/sqlite/005_email_verification.sql'
       - 'server/migrations/sqlite/006_user_email_verified.sql'
       - 'server/routes/admin.ts'
+      - 'server/routes/liveClassroom.ts'
       - 'src/components/AdminWebsiteCmsTab.tsx'
       - 'src/components/CategoryLandingView.tsx'
       - 'src/components/HeroSection.tsx'
