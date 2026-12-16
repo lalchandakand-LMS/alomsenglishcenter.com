@@ -881,13 +881,19 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
     page: number; limit: number; total: number; totalPages: number;
-    totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
+    totals: {
+      verifiedBdt: number; pendingBdt: number; rejectedBdt: number;
+      verifiedCount: number; pendingCount: number; rejectedCount: number;
+    };
   }>('/api/admin/payments?page=1&limit=10&status=pending&search=BKA99TEST77', { token: adminToken });
   assert.equal(paymentPage.status, 200);
   assert.equal(paymentPage.data.total, 1);
   assert.equal(paymentPage.data.payments[0]?.id, createdPaymentId);
   assert.equal(paymentPage.data.payments[0]?.txId, 'BKA99TEST77');
   assert.equal(paymentPage.data.totals.pendingBdt, 1960);
+  assert.equal(paymentPage.data.totals.pendingCount, 1);
+  assert.equal(paymentPage.data.totals.verifiedCount, 0);
+  assert.equal(paymentPage.data.totals.rejectedCount, 0);
   const allPaymentStatuses = await apiJson<{
     totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
   }>('/api/admin/payments?page=1&limit=10&status=all&search=BKA99TEST77', { token: adminToken });
