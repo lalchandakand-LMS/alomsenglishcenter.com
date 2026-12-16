@@ -3005,7 +3005,7 @@ function AdminOperationsPanels({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({userDirectoryTotal})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only accounts assigned the Teacher role are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
           <div className="flex items-center gap-2">
-            {tab === 'teachers' && <button type="button" onClick={() => { void onReload(); }} className="rounded-xl border border-slate-400/25 px-3 py-2.5 text-xs font-bold">↻ Refresh</button>}
+            {tab === 'teachers' && <button type="button" onClick={() => { void onReload(); setUserDirectoryRefresh((value) => value + 1); }} className="rounded-xl border border-slate-400/25 px-3 py-2.5 text-xs font-bold">↻ Refresh</button>}
             {(tab === 'students' || tab === 'teachers') && <button type="button" onClick={() => { setNewStudent((current) => ({ ...current, role: tab === 'teachers' ? 'teacher' : 'student' })); setAddStudentOpen((open) => !open); }} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : tab === 'teachers' ? '+ Add Teacher' : '+ Add Account'}</button>}
           </div>
         </div>
@@ -3140,13 +3140,15 @@ function AdminOperationsPanels({
                       <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={async () => {
                           if (!window.confirm(`Approve teacher verification for ${u.displayName}?`)) return;
-                          try { await adminApi.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload(); }
+                          try { await adminApi.reviewTeacherVerification(u.uid, 'approved'); onNotify('Teacher verification approved.'); await onReload();
+                            setUserDirectoryRefresh((value) => value + 1); }
                           catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to approve teacher verification.'); }
                         }} className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Approve</button>
                         <button type="button" onClick={async () => {
                           const note = window.prompt('Reason for rejecting this teacher verification:')?.trim();
                           if (!note) return;
-                          try { await adminApi.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload(); }
+                          try { await adminApi.reviewTeacherVerification(u.uid, 'rejected', note); onNotify('Teacher verification rejected.'); await onReload();
+                            setUserDirectoryRefresh((value) => value + 1); }
                           catch (err) { onNotify(err instanceof Error ? err.message : 'Unable to reject teacher verification.'); }
                         }} className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Reject</button>
                       </div>
@@ -3179,6 +3181,7 @@ function AdminOperationsPanels({
                             setEditingUserId(null);
                             onNotify(`Updated profile for ${u.email}.`);
                             await onReload();
+                            setUserDirectoryRefresh((value) => value + 1);
                           } catch (err) {
                             onNotify(err instanceof Error ? err.message : 'Unable to update user profile.');
                           }
@@ -3254,6 +3257,7 @@ function AdminOperationsPanels({
                       await adminApi.updateUserRole(u.uid, { branchId: e.target.value });
                       onNotify(`Updated ${u.email} branch to ${e.target.value}.`);
                       await onReload();
+                            setUserDirectoryRefresh((value) => value + 1);
                     } catch (err) {
                       onNotify(err instanceof Error ? err.message : 'Unable to update user branch.');
                     }
@@ -3277,6 +3281,7 @@ function AdminOperationsPanels({
                       await adminApi.updateUserRole(u.uid, { role: nextRole });
                       onNotify(`Updated ${u.email} role to ${e.target.value}.`);
                       await onReload();
+                            setUserDirectoryRefresh((value) => value + 1);
                     } catch (err) {
                       onNotify(err instanceof Error ? err.message : 'Unable to update user role.');
                     }
@@ -3300,6 +3305,7 @@ function AdminOperationsPanels({
                       await adminApi.updateUserRole(u.uid, { active: !u.active });
                       onNotify(`${u.email} ${u.active ? 'suspended' : 'reactivated'}.`);
                       await onReload();
+                            setUserDirectoryRefresh((value) => value + 1);
                     } catch (err) {
                       onNotify(err instanceof Error ? err.message : 'Unable to update user status.');
                     }
