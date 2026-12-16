@@ -27,7 +27,7 @@ import {
   validateAnalyticsStack,
   validateCourseDraft,
 } from '../src/utils/lmsLogic.js';
-import type { Course, Enrollment, HeroSliderItem, PaymentTransaction, QuizQuestion, SunriseScene } from '../src/types/lms.js';
+import type { AttendanceRecord, Course, Enrollment, HeroSliderItem, LiveClass, PaymentTransaction, QuizQuestion, SunriseScene } from '../src/types/lms.js';
 
 test('public navbar menu options do not animate or transition', () => {
   const navbarSource = fs.readFileSync(
