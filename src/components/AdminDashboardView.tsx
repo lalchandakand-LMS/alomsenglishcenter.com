@@ -1143,6 +1143,19 @@ function AdminOperationsPanels({
   const [courseSort, setCourseSort] = useState<'enrolled' | 'price' | 'newest'>('enrolled');
   const [courseView, setCourseView] = useState<'table' | 'grid'>('table');
   const [openCourseMenuId, setOpenCourseMenuId] = useState<string | null>(null);
+  const [courseDirectory, setCourseDirectory] = useState<Course[]>([]);
+  const [courseDirectoryPage, setCourseDirectoryPage] = useState(1);
+  const [courseDirectoryTotal, setCourseDirectoryTotal] = useState(0);
+  const [courseDirectoryPages, setCourseDirectoryPages] = useState(0);
+  const [courseDirectoryCategories, setCourseDirectoryCategories] = useState<string[]>([]);
+  const [courseDirectoryLoading, setCourseDirectoryLoading] = useState(false);
+  const [batchDirectory, setBatchDirectory] = useState<CourseBatch[]>([]);
+  const [batchDirectoryPage, setBatchDirectoryPage] = useState(1);
+  const [batchDirectoryTotal, setBatchDirectoryTotal] = useState(0);
+  const [batchDirectoryPages, setBatchDirectoryPages] = useState(0);
+  const [batchDirectorySearch, setBatchDirectorySearch] = useState('');
+  const [batchDirectoryLoading, setBatchDirectoryLoading] = useState(false);
+
   const [courseForm, setCourseForm] = useState({
     id: '',
     title: '',
@@ -1165,6 +1178,47 @@ function AdminOperationsPanels({
     thumbnailUrl: '/src/assets/images/course_ielts_mastery_1795966048880.jpg',
     published: true,
   });
+  useEffect(() => {
+    setCourseDirectoryPage(1);
+  }, [q, courseStatusFilter, courseCategoryFilter, courseSort]);
+
+  useEffect(() => {
+    if (tab !== 'courses') return;
+    let active = true;
+    setCourseDirectoryLoading(true);
+    void adminApi.getAdminCourses({
+      page: courseDirectoryPage, limit: 25,
+      status: courseStatusFilter === 'trash' ? 'trash' : courseStatusFilter,
+      category: courseCategoryFilter, search: q,
+      sort: courseSort,
+    }).then((result) => {
+      if (!active) return;
+      setCourseDirectory(result.courses);
+      setCourseDirectoryTotal(result.total);
+      setCourseDirectoryPages(result.totalPages);
+      setCourseDirectoryCategories(result.categories);
+    }).catch((error) => {
+      if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course directory.');
+    }).finally(() => { if (active) setCourseDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, courses, adminApi, onNotify]);
+
+  useEffect(() => {
+    if (tab !== 'batches') return;
+    let active = true;
+    setBatchDirectoryLoading(true);
+    void adminApi.getAdminBatches({ page: batchDirectoryPage, limit: 25, search: batchDirectorySearch })
+      .then((result) => {
+        if (!active) return;
+        setBatchDirectory(result.batches);
+        setBatchDirectoryTotal(result.total);
+        setBatchDirectoryPages(result.totalPages);
+      }).catch((error) => {
+        if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
+      }).finally(() => { if (active) setBatchDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [tab, batchDirectoryPage, batchDirectorySearch, batches, adminApi, onNotify]);
+
   useEffect(() => {
     if (!courseForm.id) {
       setCourseForm((current) => ({ ...current, category: tab === 'store' ? 'Book Store' : 'IELTS' }));
@@ -2188,8 +2242,8 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'courses' || tab === 'store' || tab === 'trash') {
-    const visibleCourses = courses.filter((c) => {
-      const belongsToTab = tab === 'trash' ? true : tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category);
+    const visibleCourses = tab === 'courses' ? courseDirectory : courses.filter((c) => {
+      const belongsToTab = tab === 'trash' ? true : isStoreProductCategory(c.category);
       const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
       const matchesStatus = tab === 'trash' ? Boolean(c.trashed) : courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
       const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
@@ -2221,7 +2275,7 @@ function AdminOperationsPanels({
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">({visibleCourses.length})</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search, filter and sort your catalogue.</p></div><div className="flex items-center gap-1 rounded-xl border border-slate-500/20 p-1"><button type="button" onClick={() => setCourseView('table')} aria-pressed={courseView === 'table'} className={`rounded-lg p-2 ${courseView === 'table' ? 'bg-orange-500 text-white' : mutedText}`} title="Table view"><List className="h-4 w-4"/></button><button type="button" onClick={() => setCourseView('grid')} aria-pressed={courseView === 'grid'} className={`rounded-lg p-2 ${courseView === 'grid' ? 'bg-orange-500 text-white' : mutedText}`} title="Grid view"><LayoutGrid className="h-4 w-4"/></button></div></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))]">
             <label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input aria-label="Search courses" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search course, category, instructor..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`}/></label>
-            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{[...new Set(activeCourses.map((course) => course.category))].sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
+            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{(tab === 'courses' ? courseDirectoryCategories : [...new Set(activeCourses.map((course) => course.category))]).sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
             <select aria-label="Filter courses by status" value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as typeof courseStatusFilter)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="trash">Trash</option></select>
             <select aria-label="Sort courses" value={courseSort} onChange={(event) => setCourseSort(event.target.value as typeof courseSort)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="enrolled">Most Enrolled</option><option value="price">Price: Low to High</option><option value="newest">Newest</option></select>
           </div>
@@ -2421,6 +2475,14 @@ function AdminOperationsPanels({
             })}
           </div>
         )}
+        {tab === 'courses' && <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3 ${panelCls}`}>
+          <p className={`text-xs ${mutedText}`}>{courseDirectoryLoading ? 'Loading courses…' : `Showing ${courseDirectory.length ? ((courseDirectoryPage - 1) * 25 + 1) : 0}–${Math.min(courseDirectoryPage * 25, courseDirectoryTotal)} of ${courseDirectoryTotal} courses`}</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage <= 1} onClick={() => setCourseDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+            <span className="text-xs tabular-nums ${mutedText}">Page {courseDirectoryPage} / {Math.max(1, courseDirectoryPages)}</span>
+            <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage >= courseDirectoryPages} onClick={() => setCourseDirectoryPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+          </div>
+        </div>}
         {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
         {tab === 'store' && <AdminStoreInventoryPanel courses={visibleCourses} adminApi={adminApi} onNotify={onNotify} onReload={onReload} />}
       </div>
