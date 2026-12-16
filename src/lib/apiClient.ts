@@ -871,6 +871,48 @@ export const apiClient = {
       settings: SiteSettings;
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
+
+  getAdminPayments: (filters: { page: number; limit?: number; status?: 'all' | 'pending' | 'verified' | 'rejected'; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      limit: String(filters.limit || 25),
+      status: filters.status || 'all',
+      search: filters.search || '',
+    });
+    return request<{
+      payments: PaymentTransaction[];
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+      totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
+    }>(`/api/admin/payments?${params.toString()}`);
+  },
+
+  downloadAdminPaymentsCsv: async (filters: { status?: 'all' | 'pending' | 'verified' | 'rejected'; search?: string }) => {
+    const params = new URLSearchParams({ status: filters.status || 'all', search: filters.search || '' });
+    const headers = new Headers();
+    const token = getStoredToken();
+    const pinToken = getStoredAdminPinToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (pinToken) headers.set('x-admin-pin-token', pinToken);
+    const response = await fetch(`/api/admin/payments/export.csv?${params.toString()}`, {
+      credentials: 'include', headers,
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({})) as { error?: string; pinRequired?: boolean };
+      if (response.status === 403 && payload.pinRequired) setStoredAdminPinToken(null);
+      throw new ApiError(payload.error || `Payment export failed (${response.status})`, response.status, Boolean(payload.pinRequired));
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aec-payment-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   saveAdminSettings: (settings: Partial<SiteSettings>) =>
     request<{ settings: SiteSettings }>('/api/admin/settings', {
       method: 'PUT',
