@@ -182,7 +182,7 @@ export function AuthModal({
     }
   };
 
-  const inputClass = 'w-full min-w-0 h-12 rounded-xl border border-cyan-300/15 bg-[#0a1730] pl-11 pr-12 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-4 focus:ring-cyan-400/10 disabled:bg-slate-900';
+  const inputClass = 'w-full min-w-0 h-12 rounded-xl border border-cyan-300/15 bg-[#0a1730] pl-11 pr-12 text-base sm:text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-4 focus:ring-cyan-400/10 disabled:bg-slate-900';
   const labelClass = 'mb-2 block text-sm font-semibold text-slate-200';
 
   return (
@@ -191,9 +191,9 @@ export function AuthModal({
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:items-start sm:p-4 md:items-center"
+      className="fixed inset-0 z-[100] flex min-h-[100dvh] items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:p-4 md:items-center"
     >
-      <div data-testid="auth-modal-shell" className="relative z-10 my-0 grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:my-0 sm:rounded-3xl md:my-auto md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
+      <div data-testid="auth-modal-shell" className="relative z-10 my-0 grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:rounded-3xl md:my-auto md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
@@ -246,9 +246,9 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-16 text-white [overflow-wrap:anywhere] sm:justify-center sm:p-8 lg:p-10 md:col-start-1 md:min-h-0 md:overflow-y-auto">
+        <main className="order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-14 text-white [overflow-wrap:anywhere] sm:px-6 sm:py-8 md:col-start-1 md:justify-center md:p-10 md:overflow-y-auto">
           <div className="mx-auto w-full min-w-0 max-w-md">
-            <div className={`mb-8 md:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+            <div className={`mb-6 md:hidden rounded-2xl p-3 sm:p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
@@ -277,7 +277,7 @@ export function AuthModal({
             </div>
 
             {!verificationPending && (
-              <div className="mb-7 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[.04] p-1.5">
+              <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[.04] p-1 sm:mb-7 sm:p-1.5">
                 {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 text-white shadow-[0_0_22px_rgba(16,185,129,0.28)]' : 'text-slate-400 hover:text-white'}`}>
                   {bn ? 'লগইন' : 'Sign in'}
                 </button>}
@@ -297,7 +297,7 @@ export function AuthModal({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
               {!verificationPending && registrationEnabled && mode === 'register' && (
                 <div>
                   <label className={labelClass}>{bn ? 'আপনার সম্পূর্ণ নাম' : 'Full name'}</label>
@@ -330,7 +330,7 @@ export function AuthModal({
                   </div>
                   <div>
                     <label className={labelClass}>{bn ? 'ব্রাঞ্চ' : 'Preferred branch'}</label>
-                    <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10">
+                    <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 sm:text-sm">
                       <option value="online">{bn ? 'শুধু অনলাইন' : 'Online only'}</option>
                       {campuses.map((campus) => <option key={campus.id} value={campus.id}>{bn ? campus.nameBn : campus.nameEn}</option>)}
                     </select>
@@ -401,7 +401,7 @@ export function AuthModal({
 
             {!verificationPending && !recoveryStep && mode === 'login' && email.includes('@') && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
             {recoveryStep && <button type="button" onClick={() => { setRecoveryStep(null); setError(null); setNotice(null); }} className="mt-3 w-full text-center text-sm font-bold text-slate-500">{bn ? 'লগইনে ফিরে যান' : 'Back to sign in'}</button>}
-            <div className="mt-7 flex items-center justify-center gap-2 text-xs text-slate-400">
+            <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs leading-5 text-slate-400 sm:mt-7">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
             </div>
