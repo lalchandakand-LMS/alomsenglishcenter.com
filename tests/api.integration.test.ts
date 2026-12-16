@@ -2312,6 +2312,32 @@ test('8. Admin PIN rate-limiting and single-Admin policy are enforced', async ()
   const unchanged = await db.get<{ role: string }>('SELECT role FROM users WHERE uid = ?', [secUid]);
   assert.equal(unchanged?.role, 'student');
 
+  // Two simultaneous promotions must serialize: exactly one candidate can become Admin.
+  const concurrentCandidates = await Promise.all([
+    apiJson<{ user: { uid: string } }>('/api/auth/register', {
+      method: 'POST',
+      body: { displayName: 'Concurrent Candidate A', email: 'concurrent.a@alomsenglishcenter.com', password: 'ConcurrentA!2026' },
+    }),
+    apiJson<{ user: { uid: string } }>('/api/auth/register', {
+      method: 'POST',
+      body: { displayName: 'Concurrent Candidate B', email: 'concurrent.b@alomsenglishcenter.com', password: 'ConcurrentB!2026' },
+    }),
+  ]);
+  assert.ok(concurrentCandidates.every((result) => result.status === 201));
+  const concurrentPromotions = await Promise.all(concurrentCandidates.map((candidate) =>
+    apiJson<{ error?: string }>(`/api/admin/users/${candidate.data.user.uid}/role`, {
+      method: 'PATCH',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { role: 'admin', active: true },
+    })
+  ));
+  assert.deepEqual(concurrentPromotions.map((result) => result.status).sort(), [200, 409]);
+  const adminCount = await db.get<{ total: number }>(
+    "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin')"
+  );
+  assert.equal(Number(adminCount?.total || 0), 1, 'concurrent promotion requests must never create a second Admin');
+
   // Exercise PIN throttling with the single legitimate Admin account.
   for (let i = 0; i < 5; i += 1) {
     const attempt = await apiJson('/api/admin/verify-pin', {
