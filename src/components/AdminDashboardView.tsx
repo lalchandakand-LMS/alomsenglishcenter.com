@@ -1204,6 +1204,8 @@ function AdminOperationsPanels({
     return () => { cancelled = true; };
   }, [activeTab, isAdminUser, pinRequired, paymentHistoryPage, payFilter, searchQuery]);
 
+  useEffect(() => { setPaymentHistoryPage(1); }, [payFilter, searchQuery]);
+
   const [examEditor, setExamEditor] = useState<Exam | null>(null);
   const [examForm, setExamForm] = useState({ title: '', titleBn: '', description: '', durationMinutes: 30, passMarkPercent: 40 });
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
@@ -2482,14 +2484,14 @@ function AdminOperationsPanels({
         </section>
         <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="text-base font-extrabold">Complete Payment History ({paymentHistoryTotal})</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Server-side search and status filters · 25 records per page</p></div>
+            <div><h3 className="text-base font-extrabold">Complete Payment History ({paymentHistoryTotal})</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Verified: {formatLocalizedBdt(paymentHistoryTotals.verifiedBdt, lang)} · Pending: {formatLocalizedBdt(paymentHistoryTotals.pendingBdt, lang)} · Rejected: {formatLocalizedBdt(paymentHistoryTotals.rejectedBdt, lang)}</p></div>
             <button type="button" onClick={() => void apiClient.downloadAdminPaymentsCsv({ status: payFilter, search: searchQuery.trim() }).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to export payment history.'))} disabled={paymentHistoryTotal === 0} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Export all matching CSV</button>
           <div className="flex gap-1.5">
             {(['all', 'pending', 'verified', 'rejected'] as const).map((f) => (
               <button
                 key={f}
                 type="button"
-                onClick={() => setPayFilter(f)}
+                onClick={() => { setPayFilter(f); setPaymentHistoryPage(1); }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
                   payFilter === f ? 'bg-[#1CAB55] text-white' : subPanelCls
                 }`}
