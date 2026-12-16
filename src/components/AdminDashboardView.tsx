@@ -1073,6 +1073,38 @@ function AdminOperationsPanels({
     };
   }, []);
   const q = searchQuery.trim().toLowerCase();
+  const [userDirectory, setUserDirectory] = useState<UserProfile[]>([]);
+  const [userDirectoryPage, setUserDirectoryPage] = useState(1);
+  const [userDirectoryTotal, setUserDirectoryTotal] = useState(0);
+  const [userDirectoryPages, setUserDirectoryPages] = useState(0);
+  const [userDirectoryLoading, setUserDirectoryLoading] = useState(false);
+  const [userDirectoryRefresh, setUserDirectoryRefresh] = useState(0);
+  const userDirectorySearchRef = useRef(q);
+  const userDirectoryRole = tab === 'students' ? 'student' : tab === 'teachers' ? 'teacher' : tab === 'guardians' ? 'guardian' : 'other';
+  useEffect(() => {
+    if (!['students', 'teachers', 'guardians', 'users'].includes(tab)) return;
+    if (userDirectoryPage !== 1 && q !== userDirectorySearchRef.current) {
+      setUserDirectoryPage(1);
+      userDirectorySearchRef.current = q;
+      return;
+    }
+    userDirectorySearchRef.current = q;
+    let active = true;
+    setUserDirectoryLoading(true);
+    void adminApi.getAdminUsers({ page: userDirectoryPage, limit: 25, role: userDirectoryRole, search: q })
+      .then((result) => {
+        if (!active) return;
+        setUserDirectory(result.users);
+        setUserDirectoryTotal(result.total);
+        setUserDirectoryPages(result.totalPages);
+      })
+      .catch((error) => {
+        if (active) onNotify(error instanceof Error ? error.message : 'Unable to load user directory.');
+      })
+      .finally(() => { if (active) setUserDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [tab, userDirectoryPage, userDirectoryRole, q, userDirectoryRefresh, adminApi, onNotify]);
+
   const [editingLiveClass, setEditingLiveClass] = useState<LiveClass | null>(null);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
   const [liveClassMode, setLiveClassMode] = useState<'external' | 'p2p' | 'livekit'>('p2p');
@@ -2967,24 +2999,11 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
-    const roleScopedUsers = tab === 'students'
-      ? users.filter((u) => u.role === 'student')
-      : tab === 'teachers'
-        ? users.filter((u) => u.role === 'teacher')
-        : tab === 'guardians'
-          ? users.filter((u) => u.role === 'guardian')
-          : users.filter((u) => !['student', 'teacher', 'guardian'].includes(u.role));
-    const filtered = roleScopedUsers.filter(
-      (u) =>
-        !q ||
-        u.email.toLowerCase().includes(q) ||
-        u.displayName.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q)
-    );
+    const filtered = userDirectory;
     return (
       <div className={`rounded-2xl p-6 space-y-3 text-xs ${panelCls}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({filtered.length})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only accounts assigned the Teacher role are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
+          <div><h3 className="text-base font-extrabold">{tab === 'students' ? 'Student List' : tab === 'teachers' ? 'Teacher List' : 'Other User Accounts & Role Assignment'} ({userDirectoryTotal})</h3><p className={mutedText}>{tab === 'students' ? 'Only student accounts are shown here.' : tab === 'teachers' ? 'Only accounts assigned the Teacher role are shown here, including verification status.' : 'Admins, guardians and branch managers are shown here. Students and teachers have their own lists.'}</p></div>
           <div className="flex items-center gap-2">
             {tab === 'teachers' && <button type="button" onClick={() => { void onReload(); }} className="rounded-xl border border-slate-400/25 px-3 py-2.5 text-xs font-bold">↻ Refresh</button>}
             {(tab === 'students' || tab === 'teachers') && <button type="button" onClick={() => { setNewStudent((current) => ({ ...current, role: tab === 'teachers' ? 'teacher' : 'student' })); setAddStudentOpen((open) => !open); }} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20">{addStudentOpen ? 'Close' : tab === 'teachers' ? '+ Add Teacher' : '+ Add Account'}</button>}
@@ -2996,6 +3015,7 @@ function AdminOperationsPanels({
           try {
             const created = await adminApi.createAdminStudent(newStudent);
             onUsersChange([created, ...users]);
+            setUserDirectoryRefresh((value) => value + 1);
             setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online', role: tab === 'teachers' ? 'teacher' : 'student' });
             setAddStudentOpen(false);
             onNotify(`${created.role === 'teacher' ? 'Teacher' : 'Student'} account created for ${created.displayName}. Share the temporary password securely.`);
@@ -3013,7 +3033,8 @@ function AdminOperationsPanels({
           <p className={`sm:col-span-2 xl:col-span-3 text-[10px] ${mutedText}`}>Student accounts may self-register. Teacher and Branch Manager accounts can only be created here by Admin; Branch Manager accounts are restricted to the selected campus. Share initial passwords privately.</p>
         </form>}
         <div className="space-y-2">
-          {tab === 'teachers' && filtered.length === 0 && (
+          {userDirectoryLoading && <p className={mutedText}>Loading accounts…</p>}
+          {tab === 'teachers' && !userDirectoryLoading && userDirectoryTotal === 0 && (
             <div className={`rounded-xl border border-dashed p-5 text-center ${subPanelCls}`}>
               <p className="font-extrabold">No teacher accounts found in this list.</p>
               <p className={`mt-1 ${mutedText}`}>Check “Other User Accounts & Role Assignment” and confirm the account’s role is set to Teacher, then return here and press Refresh.</p>
@@ -3324,6 +3345,14 @@ function AdminOperationsPanels({
               )}
             </div>
           ))}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/15 pt-3">
+            <p className={mutedText}>Showing {userDirectoryTotal === 0 ? 0 : (userDirectoryPage - 1) * 25 + 1}–{Math.min(userDirectoryPage * 25, userDirectoryTotal)} of {userDirectoryTotal} accounts</p>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={userDirectoryPage <= 1 || userDirectoryLoading} onClick={() => setUserDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Previous</button>
+              <span className={mutedText}>Page {userDirectoryPages === 0 ? 0 : userDirectoryPage} / {userDirectoryPages}</span>
+              <button type="button" disabled={userDirectoryPage >= userDirectoryPages || userDirectoryLoading} onClick={() => setUserDirectoryPage((page) => Math.min(userDirectoryPages, page + 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Next</button>
+            </div>
+          </div>
         </div>
       </div>
     );
