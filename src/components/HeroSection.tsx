@@ -264,14 +264,6 @@ export function HeroSection({
             );
           })()}
 
-          {/* Show the admission status once for the whole hero, not once on every learning-path card. */}
-          <div className="relative z-20 mx-auto mt-7 flex justify-center">
-            <span data-testid="hero-admission-badge" className="aec-badge-gentle-bounce inline-flex max-w-full items-center justify-center gap-1 rounded-full border border-[rgba(255,107,52,.45)] bg-gradient-to-r from-[#7e1107] to-[#b84608] px-4 py-1.5 text-center text-xs font-extrabold leading-tight text-amber-50 shadow-[0_4px_14px_rgba(0,0,0,.35)]">
-              <Award className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span>{lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}</span>
-            </span>
-          </div>
-
           {/* Six requested learning paths sit directly above the promotional slider. */}
           <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-4 grid w-full max-w-[1160px] grid-cols-2 gap-x-4 gap-y-5 text-center sm:grid-cols-3 lg:grid-cols-6">
             {heroTrackCards.map((track, index) => {
