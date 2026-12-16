@@ -764,7 +764,20 @@ export default function App() {
           }}
           campuses={siteSettings.campuses || []}
           logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl || '/aec-logo.png'}
-          authPageSettings={{ ...(siteSettings.authPageSettings || {}), loginEnabled: true, registrationEnabled: false }}
+          authPageSettings={{
+            registrationEnabled: false,
+            loginEnabled: true,
+            welcomeTitleBn: siteSettings.authPageSettings?.welcomeTitleBn || 'ইংরেজি শেখা হোক আনন্দে!',
+            welcomeTitleEn: siteSettings.authPageSettings?.welcomeTitleEn || 'Learn English. Unlock your world.',
+            welcomeTextBn: siteSettings.authPageSettings?.welcomeTextBn || 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—ভিডিও লেসন, লাইভ ক্লাস ও কুইজসহ এক জায়গায়।',
+            welcomeTextEn: siteSettings.authPageSettings?.welcomeTextEn || 'Build confidence with expert-led courses, live classes, video lessons and practice quizzes—all in one place.',
+            backgroundColor: siteSettings.authPageSettings?.backgroundColor || '#071b31',
+            accentColor: siteSettings.authPageSettings?.accentColor || '#f97316',
+            promoPanelEnabled: siteSettings.authPageSettings?.promoPanelEnabled ?? true,
+            promoImageUrl: siteSettings.authPageSettings?.promoImageUrl || '',
+            promoImagePosition: siteSettings.authPageSettings?.promoImagePosition || 'cover',
+            ...(siteSettings.authPageSettings?.socialLogin ? { socialLogin: siteSettings.authPageSettings.socialLogin } : {}),
+          }}
           lang={lang}
         />
       </div>
