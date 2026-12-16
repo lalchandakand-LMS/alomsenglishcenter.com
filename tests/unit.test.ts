@@ -9,6 +9,7 @@ import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/s
 import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
 import { buildPaymentReceiptHtml } from '../src/utils/paymentReceipt.js';
 import { getAttendanceDateKey, getCurrentStudyStreak, getUpcomingEligibleLiveClasses } from '../src/utils/studentDashboard.js';
+import { getVisibleHeroSlides } from '../src/utils/heroSliderSchedule.js';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
@@ -578,4 +579,17 @@ test('student upcoming live classes require an active matching course and batch 
   ] as LiveClass[];
   const result = getUpcomingEligibleLiveClasses(classes, enrollments, Date.parse('2026-12-16T00:00:00.000Z'));
   assert.deepEqual(result.map((item) => item.id), ['eligible']);
+});
+
+
+test('hero slide schedules are enforced consistently using the local calendar day', () => {
+  const slides = [
+    { id: 'future', active: true, order: 1, startDate: '2026-12-17' },
+    { id: 'current', active: true, order: 2, startDate: '2026-12-16', endDate: '2026-12-16' },
+    { id: 'expired', active: true, order: 3, endDate: '2026-12-15' },
+    { id: 'inactive', active: false, order: 4 },
+    { id: 'always', active: true, order: 5 },
+  ];
+  const visible = getVisibleHeroSlides(slides, new Date(2026, 11, 16, 12));
+  assert.deepEqual(visible.map((slide) => slide.id), ['current', 'always']);
 });
