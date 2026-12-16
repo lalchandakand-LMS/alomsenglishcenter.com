@@ -17,6 +17,7 @@ import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
 import { isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import { parseJsonArray, parseJsonRecord } from '../utils/json.js';
 
 export const adminRouter = Router();
 
@@ -592,8 +593,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         courseId: String(e.course_id),
         batchId: e.batch_id ? String(e.batch_id) : null,
         enrolledAt: String(e.enrolled_at),
-        completedLessonIds: JSON.parse(String(e.completed_lesson_ids_json || '[]')),
-        quizScores: JSON.parse(String(e.quiz_scores_json || '{}')),
+        completedLessonIds: parseJsonArray<string>(e.completed_lesson_ids_json),
+        quizScores: parseJsonRecord<number>(e.quiz_scores_json),
         progressPercent: Number(e.progress_percent ?? 0),
         paymentMethod: String(e.payment_method || ''),
         transactionId: String(e.transaction_id || ''),
