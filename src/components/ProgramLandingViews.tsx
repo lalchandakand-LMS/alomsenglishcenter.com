@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { getVisibleHeroSlides } from '../utils/heroSliderSchedule';
 import {
   ArrowLeft,
   ArrowRight,
@@ -735,9 +736,7 @@ export function ProgramLandingViews({
     return groupTerms[hscGroup].some((term) => searchable.includes(term));
   });
 
-  const activePromoSlides = (settings.heroSliders || [])
-    .filter((slide) => slide.active)
-    .sort((a, b) => a.order - b.order);
+  const activePromoSlides = getVisibleHeroSlides(settings.heroSliders);
 
   const storeConfig = {
     ...SEED_SITE_SETTINGS.storefrontSettings!,
