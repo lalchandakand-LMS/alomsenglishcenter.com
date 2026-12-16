@@ -1,3 +1,4 @@
+import { getPasswordStrength, isValidBangladeshMobile, isValidEmail, isValidLoginIdentifier } from '../src/utils/authValidation.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -494,4 +495,22 @@ test('site-wide button glow animation runs only while a pointer hovers', () => {
   assert.doesNotMatch(glowBlock, /:focus-visible::after/);
   assert.doesNotMatch(glowBlock, /@media \(pointer:\s*coarse\)/);
   assert.match(glowBlock, /button:disabled[\s\S]*opacity:\s*0;/);
+});
+
+test('authentication validation accepts supported email and Bangladesh mobile formats', () => {
+  assert.equal(isValidEmail('student@example.com'), true);
+  assert.equal(isValidEmail('not-an-email'), false);
+  assert.equal(isValidBangladeshMobile('01712345678'), true);
+  assert.equal(isValidBangladeshMobile('+880 1712-345678'), true);
+  assert.equal(isValidBangladeshMobile('01212345678'), false);
+  assert.equal(isValidBangladeshMobile('0171234567'), false);
+  assert.equal(isValidLoginIdentifier('student@example.com'), true);
+  assert.equal(isValidLoginIdentifier('01912345678'), true);
+  assert.equal(isValidLoginIdentifier('hello'), false);
+});
+
+test('password strength distinguishes weak, medium and strong registration passwords', () => {
+  assert.deepEqual(getPasswordStrength('short'), { level: 'weak', score: 1 });
+  assert.deepEqual(getPasswordStrength('password1'), { level: 'medium', score: 2 });
+  assert.deepEqual(getPasswordStrength('StrongPass1!'), { level: 'strong', score: 3 });
 });
