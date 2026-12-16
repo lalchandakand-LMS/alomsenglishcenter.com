@@ -307,6 +307,13 @@ export function HeroSection({
                     <span className="mt-2 block min-h-[20px] w-full text-center text-[14px] font-semibold leading-tight text-white">
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
+                    <span
+                      data-testid={`hero-track-admission-${track.id}`}
+                      className="mt-1 inline-flex items-center justify-center gap-1 rounded-full border border-orange-300/35 bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-extrabold leading-tight text-amber-200 shadow-[0_0_12px_rgba(249,115,22,.16)]"
+                    >
+                      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" aria-hidden="true" />
+                      {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
+                    </span>
                   </motion.button>
                 </div>
               );
