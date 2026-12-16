@@ -869,11 +869,10 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
   useEffect(() => { void refresh(range); }, [range, refresh]);
 
   const trend = data?.trend || [];
-  const revenueForBucket = (bucket: string) => payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt || '').slice(0, bucket.length) === bucket).reduce((sum, payment) => sum + payment.amountBdt, 0);
-  const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => key === 'revenue' ? revenueForBucket(item.bucket) : item[key]));
+  const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => item[key]));
   const xFor = (index: number) => trend.length <= 1 ? 320 : 42 + (index / (trend.length - 1)) * 556;
   const yFor = (value: number, key: 'students' | 'enrollments' | 'revenue') => 196 - (value / maxFor(key)) * 150;
-  const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => key === 'revenue' ? revenueForBucket(trend[index].bucket) : trend[index][key];
+  const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => trend[index][key];
   const pathFor = (key: 'students' | 'enrollments' | 'revenue') => {
     const points = trend.map((_, index) => ({ x: xFor(index), y: yFor(valueFor(key, index), key) }));
     if (!points.length) return '';
@@ -893,7 +892,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
   const totals = {
     students: trend.reduce((sum, item) => sum + item.students, 0),
     enrollments: trend.reduce((sum, item) => sum + item.enrollments, 0),
-    revenue: trend.reduce((sum, item) => sum + revenueForBucket(item.bucket), 0),
+    revenue: trend.reduce((sum, item) => sum + item.revenue, 0),
   };
   const rangeLabels: Record<AdminAnalyticsRange, string> = {
     '7d': '7D',
