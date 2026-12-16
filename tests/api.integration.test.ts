@@ -2690,6 +2690,22 @@ test('Admin analytics trends validate all ranges, empty buckets and verified-onl
     { id: 'analytics-trend-pending', amount: 500, status: 'pending', at: dateAt(0) },
     { id: 'analytics-trend-rejected', amount: 700, status: 'rejected', at: dateAt(0) },
   ];
+  const ranges = ['7d', '30d', '3m', '12m'] as const;
+  const baselineRevenue: Record<string, number> = {};
+  for (const range of ranges) {
+    const start = new Date(now);
+    if (range === '3m' || range === '12m') {
+      start.setUTCDate(1);
+      start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 2 : 11));
+    } else {
+      start.setUTCDate(start.getUTCDate() - (range === '7d' ? 6 : 29));
+    }
+    const baseline = await db.get<{ total: number | string }>(
+      "SELECT COALESCE(SUM(amount_bdt), 0) AS total FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ?",
+      [start.toISOString().slice(0, 10)]
+    );
+    baselineRevenue[range] = Number(baseline?.total || 0);
+  }
   try {
     for (const fixture of fixtures) {
       await db.run(
@@ -2704,10 +2720,10 @@ test('Admin analytics trends validate all ranges, empty buckets and verified-onl
     assert.equal(unsupported.status, 400, 'unsupported date ranges must be rejected');
 
     const expected: Record<string, { buckets: number; revenue: number }> = {
-      '7d': { buckets: 7, revenue: 100 },
-      '30d': { buckets: 30, revenue: 300 },
-      '3m': { buckets: 3, revenue: 600 },
-      '12m': { buckets: 12, revenue: 1000 },
+      '7d': { buckets: 7, revenue: baselineRevenue['7d'] + 100 },
+      '30d': { buckets: 30, revenue: baselineRevenue['30d'] + 300 },
+      '3m': { buckets: 3, revenue: baselineRevenue['3m'] + 600 },
+      '12m': { buckets: 12, revenue: baselineRevenue['12m'] + 1000 },
     };
     for (const [range, values] of Object.entries(expected)) {
       const response = await apiJson<{ range: string; interval: string; trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }>; sampledAt: string }>(
