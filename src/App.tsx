@@ -619,8 +619,9 @@ export default function App() {
     };
     setMeta('description', description);
     setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
-    setProperty('og:title', documentTitle);
-    setMeta('twitter:title', documentTitle);
+    const socialShareTitle = activeView === 'home' ? 'Aloms English Center' : documentTitle;
+    setProperty('og:title', socialShareTitle);
+    setMeta('twitter:title', socialShareTitle);
     setProperty('og:description', description);
     setProperty('og:type', course ? 'article' : 'website');
     let canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
