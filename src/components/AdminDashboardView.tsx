@@ -2076,7 +2076,8 @@ function AdminOperationsPanels({
                 </p>
               </div>
             </div>
-            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>\n            <div className="grid grid-cols-2 gap-2">
+            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>
+            <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => onSelectTab('updates')} className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'ব্যাকআপ খুলুন →' : 'Backup & Restore →'}</button>
               <button type="button" onClick={() => onSelectTab('audit-logs')} className="rounded-lg border border-violet-300/25 bg-violet-400/10 px-2 py-2 text-[10px] font-bold text-violet-200 hover:bg-violet-400/20">{lang === 'bn' ? 'অডিট লগ খুলুন →' : 'Audit Logs →'}</button>
             </div>
