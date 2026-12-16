@@ -2725,6 +2725,7 @@ test('Admin analytics trends validate all ranges, empty buckets and verified-onl
       '3m': { buckets: 3, revenue: baselineRevenue['3m'] + 600 },
       '12m': { buckets: 12, revenue: baselineRevenue['12m'] + 1000 },
     };
+    let sawDailyEmptyBucket = false;
     for (const [range, values] of Object.entries(expected)) {
       const response = await apiJson<{ range: string; interval: string; trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }>; sampledAt: string }>(
         '/api/admin/analytics-overview?range=' + range, { token: adminToken }
@@ -2734,8 +2735,29 @@ test('Admin analytics trends validate all ranges, empty buckets and verified-onl
       assert.equal(response.data.trend.length, values.buckets);
       assert.equal(response.data.interval, range === '3m' || range === '12m' ? 'month' : 'day');
       assert.equal(response.data.trend.reduce((sum, item) => sum + item.revenue, 0), values.revenue, range + ' must sum verified revenue only');
-      assert.ok(response.data.trend.some((item) => item.revenue === 0), range + ' should preserve empty buckets');
+      const monthly = range === '3m' || range === '12m';
+      const bucketLength = monthly ? 7 : 10;
+      const start = new Date(now);
+      if (monthly) {
+        start.setUTCDate(1);
+        start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 2 : 11));
+      } else {
+        start.setUTCDate(start.getUTCDate() - (range === '7d' ? 6 : 29));
+      }
+      const grouped = await db.all<{ bucket: string; total: number | string }>(
+        `SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength}) AS bucket, SUM(amount_bdt) AS total
+         FROM payment_transactions
+         WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ?
+         GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength})`,
+        [start.toISOString().slice(0, 10)]
+      );
+      const byBucket = new Map(grouped.map((item) => [item.bucket, Number(item.total || 0)]));
+      for (const item of response.data.trend) {
+        assert.equal(item.revenue, byBucket.get(item.bucket) || 0, range + ' bucket must match verified database revenue');
+        if (!monthly && !byBucket.has(item.bucket)) sawDailyEmptyBucket = true;
+      }
     }
+    assert.ok(sawDailyEmptyBucket, 'daily ranges should retain at least one empty zero-value bucket');
   } finally {
     for (const fixture of fixtures) await db.run('DELETE FROM payment_transactions WHERE id = ?', [fixture.id]);
   }
