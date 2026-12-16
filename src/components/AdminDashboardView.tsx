@@ -949,7 +949,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
       </div>
-      <p className={`mt-3 text-[10px] leading-5 ${mutedText}`}>{lang === 'bn' ? 'নতুন শিক্ষার্থী = নিবন্ধনের তারিখ; ভর্তি = ভর্তি রেকর্ডের তারিখ; যাচাইকৃত আয় = সফলভাবে যাচাই করা পেমেন্টের পরিমাণ। Pending ও rejected পেমেন্ট আয় হিসেবে গণনা হয় না।' : 'New students use account creation dates; enrollments use enrollment dates; verified revenue sums payments approved by Admin. Pending and rejected payments are excluded.'}</p>
+      <p className={`mt-3 text-[10px] leading-5 ${mutedText}`}>{lang === 'bn' ? 'চার্টের প্রতিটি লাইন নিজস্ব স্কেলে স্বাভাবিকীকৃত; সঠিক সংখ্যা ও BDT পরিমাণ উপরের মোট এবং hover tooltip-এ দেখুন। নতুন শিক্ষার্থী = নিবন্ধনের তারিখ; ভর্তি = ভর্তি রেকর্ডের তারিখ; যাচাইকৃত আয় = Admin-অনুমোদিত পেমেন্ট। Pending ও rejected পেমেন্ট আয় নয়।' : 'Each series is independently normalized for visual comparison; use the totals and hover tooltip for exact counts and BDT values. New students use account creation dates; enrollments use enrollment dates; verified revenue includes only Admin-approved payments. Pending and rejected payments are excluded.'}</p>
       {data?.sampledAt && <p className={`mt-1 text-right text-[9px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ আপডেট: ' : 'Updated: '}{new Date(data.sampledAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>}
     </section>
   );
