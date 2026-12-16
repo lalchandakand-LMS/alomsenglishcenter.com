@@ -2671,6 +2671,98 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
 });
 
 
+test('Admin analytics trends validate all ranges, empty buckets and verified-only BDT revenue', async () => {
+  const course = await db.get<{ id: string }>('SELECT id FROM courses ORDER BY id LIMIT 1');
+  assert.ok(course, 'seed course is required for the analytics fixture');
+  const now = new Date();
+  const dateAt = (daysBack: number, monthsBack = 0) => {
+    const date = new Date(now);
+    date.setUTCHours(12, 0, 0, 0);
+    if (monthsBack) date.setUTCMonth(date.getUTCMonth() - monthsBack);
+    if (daysBack) date.setUTCDate(date.getUTCDate() - daysBack);
+    return date.toISOString();
+  };
+  const fixtures = [
+    { id: 'analytics-trend-7d', amount: 100, status: 'verified', at: dateAt(2) },
+    { id: 'analytics-trend-30d', amount: 200, status: 'verified', at: dateAt(10) },
+    { id: 'analytics-trend-3m', amount: 300, status: 'verified', at: dateAt(0, 2) },
+    { id: 'analytics-trend-12m', amount: 400, status: 'verified', at: dateAt(0, 6) },
+    { id: 'analytics-trend-pending', amount: 500, status: 'pending', at: dateAt(0) },
+    { id: 'analytics-trend-rejected', amount: 700, status: 'rejected', at: dateAt(0) },
+  ];
+  const ranges = ['7d', '30d', '3m', '12m'] as const;
+  const baselineRevenue: Record<string, number> = {};
+  for (const range of ranges) {
+    const start = new Date(now);
+    if (range === '3m' || range === '12m') {
+      start.setUTCDate(1);
+      start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 2 : 11));
+    } else {
+      start.setUTCDate(start.getUTCDate() - (range === '7d' ? 6 : 29));
+    }
+    const baseline = await db.get<{ total: number | string }>(
+      "SELECT COALESCE(SUM(amount_bdt), 0) AS total FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ?",
+      [start.toISOString().slice(0, 10)]
+    );
+    baselineRevenue[range] = Number(baseline?.total || 0);
+  }
+  try {
+    for (const fixture of fixtures) {
+      await db.run(
+        'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [fixture.id, fixture.id, 'analytics-trend-user', 'Analytics Trend Student', 'analytics-trend@example.test', course.id, 'Analytics Trend Course', 'test', fixture.amount, fixture.amount, fixture.status, fixture.at, fixture.at]
+      );
+    }
+
+    const noPin = await apiJson('/api/admin/analytics-overview?range=7d', { token: adminToken, skipPinToken: true });
+    assert.equal(noPin.status, 403, 'analytics trends must require the Admin PIN grant');
+    const unsupported = await apiJson('/api/admin/analytics-overview?range=90d', { token: adminToken });
+    assert.equal(unsupported.status, 400, 'unsupported date ranges must be rejected');
+
+    const expected: Record<string, { buckets: number; revenue: number }> = {
+      '7d': { buckets: 7, revenue: baselineRevenue['7d'] + 100 },
+      '30d': { buckets: 30, revenue: baselineRevenue['30d'] + 300 },
+      '3m': { buckets: 3, revenue: baselineRevenue['3m'] + 600 },
+      '12m': { buckets: 12, revenue: baselineRevenue['12m'] + 1000 },
+    };
+    let sawDailyEmptyBucket = false;
+    for (const [range, values] of Object.entries(expected)) {
+      const response = await apiJson<{ range: string; interval: string; trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }>; sampledAt: string }>(
+        '/api/admin/analytics-overview?range=' + range, { token: adminToken }
+      );
+      assert.equal(response.status, 200, range + ' analytics range should load');
+      assert.equal(response.data.range, range);
+      assert.equal(response.data.trend.length, values.buckets);
+      assert.equal(response.data.interval, range === '3m' || range === '12m' ? 'month' : 'day');
+      assert.equal(response.data.trend.reduce((sum, item) => sum + item.revenue, 0), values.revenue, range + ' must sum verified revenue only');
+      const monthly = range === '3m' || range === '12m';
+      const bucketLength = monthly ? 7 : 10;
+      const start = new Date(now);
+      if (monthly) {
+        start.setUTCDate(1);
+        start.setUTCMonth(start.getUTCMonth() - (range === '3m' ? 2 : 11));
+      } else {
+        start.setUTCDate(start.getUTCDate() - (range === '7d' ? 6 : 29));
+      }
+      const grouped = await db.all<{ bucket: string; total: number | string }>(
+        `SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength}) AS bucket, SUM(amount_bdt) AS total
+         FROM payment_transactions
+         WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ?
+         GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength})`,
+        [start.toISOString().slice(0, 10)]
+      );
+      const byBucket = new Map(grouped.map((item) => [item.bucket, Number(item.total || 0)]));
+      for (const item of response.data.trend) {
+        assert.equal(item.revenue, byBucket.get(item.bucket) || 0, range + ' bucket must match verified database revenue');
+        if (!monthly && !byBucket.has(item.bucket)) sawDailyEmptyBucket = true;
+      }
+    }
+    assert.ok(sawDailyEmptyBucket, 'daily ranges should retain at least one empty zero-value bucket');
+  } finally {
+    for (const fixture of fixtures) await db.run('DELETE FROM payment_transactions WHERE id = ?', [fixture.id]);
+  }
+});
+
 test('Session revocation invalidates copied tokens on logout and password change while refreshing the current device', async () => {
   const registered = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
     method: 'POST',
