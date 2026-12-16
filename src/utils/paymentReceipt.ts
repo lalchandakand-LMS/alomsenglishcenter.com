@@ -5,7 +5,7 @@ const escapeHtml = (value: unknown): string =>
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char] || char);
 
-const receiptHtml = (payment: PaymentTransaction) => {
+export const buildPaymentReceiptHtml = (payment: PaymentTransaction): string => {
   const rows: Array<[string, string]> = [
     ['Receipt number', payment.txId],
     ['Student name', payment.studentName],
@@ -13,7 +13,7 @@ const receiptHtml = (payment: PaymentTransaction) => {
     ['Student phone', payment.studentPhone || '—'],
     ['Course / programme', payment.courseTitle],
     ['Payment method', payment.gateway.toUpperCase()],
-    ['Amount paid', `BDT ${Number(payment.amountBdt || 0).toLocaleString('en-BD')}`],
+    [payment.status === 'verified' ? 'Amount paid' : 'Amount submitted', `BDT ${Number(payment.amountBdt || 0).toLocaleString('en-BD')}`],
     ['Status', payment.status.toUpperCase()],
     ['Payment date', payment.createdAt ? new Date(payment.createdAt).toLocaleString('en-BD') : '—'],
     ['Verified date', payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleString('en-BD') : '—'],
@@ -35,14 +35,14 @@ export function printPaymentReceipt(payment: PaymentTransaction): void {
     return;
   }
   popup.document.open();
-  popup.document.write(receiptHtml(payment));
+  popup.document.write(buildPaymentReceiptHtml(payment));
   popup.document.close();
   popup.focus();
   popup.print();
 }
 
 export function downloadPaymentReceipt(payment: PaymentTransaction): void {
-  const blob = new Blob([receiptHtml(payment)], { type: 'text/html;charset=utf-8' });
+  const blob = new Blob([buildPaymentReceiptHtml(payment)], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -50,5 +50,6 @@ export function downloadPaymentReceipt(payment: PaymentTransaction): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Give mobile browsers time to consume the object URL before releasing it.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
