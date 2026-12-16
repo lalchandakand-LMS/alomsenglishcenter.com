@@ -917,7 +917,7 @@ export type ExternalMeetingProvider = 'zoom' | 'google_meet' | 'other';
 export function getExternalMeetingProvider(url?: string): ExternalMeetingProvider {
   if (!url) return 'other';
   try {
-    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\\./, '');
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
     if (hostname === 'zoom.us' || hostname.endsWith('.zoom.us') || hostname === 'zoom.com' || hostname.endsWith('.zoom.com')) return 'zoom';
     if (hostname === 'meet.google.com') return 'google_meet';
   } catch {
