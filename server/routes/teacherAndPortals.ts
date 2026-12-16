@@ -1142,16 +1142,15 @@ portalsRouter.post(
       }
 
       const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
       const student = await db.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
-        "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
-        [studentEmail]
+        "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND (? = 1 OR active = 1) LIMIT 1",
+        [studentEmail, isAdmin ? 1 : 0]
       );
       if (!student) {
-        res.status(404).json({ error: 'No active registered student was found for that email.' });
+        res.status(404).json({ error: isAdmin ? 'No registered student account was found for that email.' : 'No active registered student was found for that email.' });
         return;
       }
-
-      const isAdmin = req.user!.role === 'admin';
       const assignedBranchId = String(req.user!.branchId || '').trim();
       if (!isAdmin && !assignedBranchId) {
         res.status(403).json({ error: 'Your account is not assigned to a branch.' });
