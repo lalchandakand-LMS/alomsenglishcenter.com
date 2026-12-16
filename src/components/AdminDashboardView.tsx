@@ -1268,21 +1268,30 @@ function AdminOperationsPanels({
   const [paymentHistoryTotalPages, setPaymentHistoryTotalPages] = useState(0);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
-  const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({ verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0 });
+  const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({
+    verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0,
+    verifiedCount: 0, pendingCount: 0, rejectedCount: 0,
+  });
   const [paymentHistoryRefreshKey, setPaymentHistoryRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (tab !== 'payments') return;
+    if (tab !== 'payments' && tab !== 'finance') return;
     let cancelled = false;
     setPaymentHistoryLoading(true);
     setPaymentHistoryError(null);
+    const isFinanceReport = tab === 'finance';
     adminApi.getAdminPayments({
-      page: paymentHistoryPage, limit: 25, status: payFilter, search: searchQuery.trim(),
+      page: isFinanceReport ? 1 : paymentHistoryPage,
+      limit: isFinanceReport ? 1 : 25,
+      status: isFinanceReport ? 'all' : payFilter,
+      search: isFinanceReport ? '' : searchQuery.trim(),
     }).then((result) => {
       if (cancelled) return;
-      setPaymentHistory(result.payments);
-      setPaymentHistoryTotal(result.total);
-      setPaymentHistoryTotalPages(result.totalPages);
+      if (!isFinanceReport) {
+        setPaymentHistory(result.payments);
+        setPaymentHistoryTotal(result.total);
+        setPaymentHistoryTotalPages(result.totalPages);
+      }
       setPaymentHistoryTotals(result.totals);
     }).catch((error) => {
       if (cancelled) return;
@@ -2524,42 +2533,33 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'finance') {
-    const verified = payments.filter((payment) => payment.status === 'verified');
-    const pending = payments.filter((payment) => payment.status === 'pending');
-    const rejected = payments.filter((payment) => payment.status === 'rejected');
-    const verifiedTotal = verified.reduce((sum, payment) => sum + payment.amountBdt, 0);
-    const pendingTotal = pending.reduce((sum, payment) => sum + payment.amountBdt, 0);
-    const exportCsv = () => {
-      const columns = ['Transaction ID', 'Student', 'Email', 'Course', 'Gateway', 'Amount BDT', 'Status', 'Created At', 'Verified At'];
-      const rows = payments.map((payment) => [payment.txId, payment.studentName, payment.studentEmail, payment.courseTitle, payment.gateway, String(payment.amountBdt), payment.status, payment.createdAt, payment.verifiedAt]);
-      const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-      const csv = [columns, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
-      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `aec-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
-      // Keep the object URL alive briefly so mobile browsers can finish the download.
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const financeTotals = paymentHistoryTotals;
+    const exportCsv = async () => {
+      try {
+        await apiClient.downloadAdminPaymentsCsv({ status: 'all', search: '' });
+        setPaymentHistoryError(null);
+      } catch (error) {
+        setPaymentHistoryError(error instanceof Error ? error.message : 'Unable to export full payment history.');
+      }
     };
     const cards = [
-      { label: 'Verified Collections', value: formatLocalizedBdt(verifiedTotal, lang), count: `${verified.length} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
-      { label: 'Pending Collections', value: formatLocalizedBdt(pendingTotal, lang), count: `${pending.length} awaiting review`, tone: 'text-amber-600 bg-amber-50' },
-      { label: 'Rejected Payments', value: String(rejected.length), count: formatLocalizedBdt(rejected.reduce((sum, payment) => sum + payment.amountBdt, 0), lang), tone: 'text-rose-600 bg-rose-50' },
+      { label: 'Verified Collections', value: formatLocalizedBdt(financeTotals.verifiedBdt, lang), count: `${financeTotals.verifiedCount} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
+      { label: 'Pending Collections', value: formatLocalizedBdt(financeTotals.pendingBdt, lang), count: `${financeTotals.pendingCount} awaiting review`, tone: 'text-amber-600 bg-amber-50' },
+      { label: 'Rejected Payments', value: String(financeTotals.rejectedCount), count: formatLocalizedBdt(financeTotals.rejectedBdt, lang), tone: 'text-rose-600 bg-rose-50' },
       { label: 'Active Enrollments', value: String(enrollments.filter((item) => item.status === 'active' || item.status === 'completed').length), count: `${enrollments.length} total records`, tone: 'text-blue-600 bg-blue-50' },
     ];
     return (
       <section className={`space-y-5 ${panelCls}`} data-testid="admin-finance-reports">
+        {paymentHistoryError && <p role="alert" className="rounded-xl border border-rose-300/40 bg-rose-500/10 p-3 text-xs text-rose-600">{paymentHistoryError}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="text-lg font-extrabold">Finance Reports</h3><p className={`mt-1 text-xs ${mutedText}`}>Payment and enrollment totals calculated from recorded LMS transactions.</p></div>
-          <button type="button" onClick={exportCsv} disabled={payments.length === 0} className="rounded-xl bg-[#1CAB55] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">Export latest 200 CSV</button>
+          <button type="button" onClick={() => void exportCsv()} disabled={paymentHistoryLoading} className="rounded-xl bg-[#1CAB55] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">Export full transaction history CSV</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map((card) => <article key={card.label} className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm`}><p className="text-xs font-semibold text-slate-500">{card.label}</p><p className="mt-2 text-xl font-extrabold text-slate-900">{card.value}</p><p className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${card.tone}`}>{card.count}</p></article>)}
         </div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-4 py-3"><h4 className="text-sm font-extrabold text-slate-800">Recent Financial Transactions (latest 200)</h4><p className="mt-1 text-[11px] text-slate-500">This overview currently loads the latest 200 payment records. The CSV export above includes these loaded records only, not the full transaction history.</p></div>
+          <div className="border-b border-slate-100 px-4 py-3"><h4 className="text-sm font-extrabold text-slate-800">Recent Financial Transactions</h4><p className="mt-1 text-[11px] text-slate-500">The summary cards use complete database totals. This table shows recent transactions from the dashboard overview.</p></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr>{['Transaction','Student','Course','Gateway','Amount','Status','Date'].map((heading) => <th key={heading} className="px-4 py-3 font-bold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{[...payments].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12).map((payment) => <tr key={payment.id}><td className="px-4 py-3 font-mono text-slate-600">{payment.txId}</td><td className="px-4 py-3"><p className="font-bold text-slate-800">{payment.studentName}</p><p className="text-[10px] text-slate-500">{payment.studentEmail}</p></td><td className="px-4 py-3 text-slate-600">{payment.courseTitle}</td><td className="px-4 py-3 capitalize text-slate-600">{payment.gateway}</td><td className="px-4 py-3 font-bold text-slate-800">{formatLocalizedBdt(payment.amountBdt, lang)}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${payment.status === 'verified' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{payment.status}</span></td><td className="px-4 py-3 text-slate-500">{new Date(payment.createdAt).toLocaleDateString()}</td></tr>)}{payments.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">No payment transactions recorded yet.</td></tr>}</tbody></table></div>
         </div>
       </section>
