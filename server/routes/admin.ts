@@ -20,6 +20,10 @@ import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lms
 
 export const adminRouter = Router();
 
+// SQLite uses one synchronous connection per process; queue Admin access mutations
+// locally as well as taking the cross-process MySQL row lock inside the transaction.
+let adminAccessMutationQueue: Promise<void> = Promise.resolve();
+
 // PIN verification must remain reachable before any PIN-protected Admin route.
 adminRouter.post('/verify-pin', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
   try {
@@ -843,7 +847,15 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
     }
 
     const db = getDb();
-    const outcome = await db.transaction(async (tx) => {
+    let releaseQueueSlot!: () => void;
+    const queueSlot = new Promise<void>((resolve) => { releaseQueueSlot = resolve; });
+    const previousQueueSlot = adminAccessMutationQueue;
+    adminAccessMutationQueue = queueSlot;
+    await previousQueueSlot;
+
+    let outcome: { status: number; error: string | null };
+    try {
+      outcome = await db.transaction(async (tx) => {
       // Serialize every Admin access mutation through the configured PIN row.
       // MySQL locks this stable InnoDB row until commit; SQLite's BEGIN IMMEDIATE
       // already serializes writers. The PIN row exists for every PIN-authorized request.
@@ -917,7 +929,10 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
         );
       }
       return { status: 200, error: null };
-    });
+      });
+    } finally {
+      releaseQueueSlot();
+    }
 
     if (outcome.status !== 200) {
       res.status(outcome.status).json({ error: outcome.error });
