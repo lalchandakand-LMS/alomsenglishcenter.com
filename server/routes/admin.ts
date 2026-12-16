@@ -343,7 +343,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const db = getDb();
     // Compact identity fields support Admin selectors; full profiles stay in the paginated directory.
     const userOptions = await db.all<Record<string, unknown>>(
-      'SELECT uid, email, display_name, role, active, created_at FROM users ORDER BY created_at DESC'
+      'SELECT id, uid, email, display_name, role, active, created_at FROM users ORDER BY created_at DESC'
     );
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
       mapCourseRow
@@ -429,7 +429,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     res.json({
       analytics,
       userOptions: userOptions.map((row) => ({
-        uid: String(row.uid), email: String(row.email || ''),
+        id: String(row.id), uid: String(row.uid), email: String(row.email || ''),
         displayName: String(row.display_name || ''), role: String(row.role),
         active: Number(row.active) === 1, createdAt: String(row.created_at || ''),
       })),
