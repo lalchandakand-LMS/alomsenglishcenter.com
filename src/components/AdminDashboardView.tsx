@@ -98,6 +98,7 @@ import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentRec
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
+import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
 import { AdminAppControlTab } from './AdminAppControlTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
@@ -288,7 +289,7 @@ export function AdminDashboardView({
       'createAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
-      'addGuardianReport', 'toggleCertificateRevoke',
+      'addGuardianReport', 'toggleCertificateRevoke', 'updateStoreInventory',
     ]);
     return new Proxy(apiClient, {
       get(target, property) {
@@ -2355,6 +2356,7 @@ function AdminOperationsPanels({
           </div>
         )}
         {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
+        {tab === 'store' && <AdminStoreInventoryPanel courses={visibleCourses} adminApi={adminApi} onNotify={onNotify} onReload={onReload} />}
       </div>
     );
   }
