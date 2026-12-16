@@ -443,6 +443,27 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-program-card:hover {
           box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 24px rgba(255,255,255,.13), 0 18px 38px rgba(0,0,0,.4);
         }
+        /* Always-on neon edge for the three cards in the online classroom benefits section. */
+        .aec-home-effects .aec-classroom-feature-card {
+          border-color: rgba(56,189,248,.38);
+          animation: aec-classroom-feature-glow 3.2s ease-in-out infinite;
+        }
+        .aec-home-effects .aec-classroom-feature-card::after {
+          background: linear-gradient(90deg,transparent,rgba(125,211,252,.42),rgba(255,255,255,.78),rgba(125,211,252,.42),transparent);
+          width: 42%;
+          animation-duration: 3.4s;
+        }
+        .aec-home-effects .aec-classroom-feature-card:hover {
+          border-color: rgba(125,211,252,.85);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 28px rgba(56,189,248,.16), 0 0 22px rgba(56,189,248,.24), 0 18px 38px rgba(0,0,0,.4);
+        }
+        @keyframes aec-classroom-feature-glow {
+          0%,100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 18px rgba(56,189,248,.045), 0 12px 30px rgba(0,0,0,.28), 0 0 8px rgba(56,189,248,.10); }
+          50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 26px rgba(56,189,248,.12), 0 14px 34px rgba(0,0,0,.3), 0 0 20px rgba(56,189,248,.26); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-classroom-feature-card { animation: none !important; }
+        }
         @keyframes aec-glass-card-sweep {
           0% { transform: translateX(0) rotate(23.47deg); opacity: 0; }
           12% { opacity: .8; }
@@ -721,7 +742,7 @@ export function HomeShowcaseSections({
                 intensityAlpha={0.2}
                 enabled={spotlightEnabled}
                 colorfulBorder={colorfulBorderEnabled}
-                className="aec-glass-card aec-magic-bento-card rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
+                className="aec-glass-card aec-glass-sweep aec-classroom-feature-card aec-magic-bento-card rounded-2xl bg-[#0D131D] border border-white/10 p-5 flex flex-col justify-between gap-4"
               >
                 <div
                   aria-hidden="true"
