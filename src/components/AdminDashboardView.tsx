@@ -1025,6 +1025,8 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
+  const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
@@ -1340,6 +1342,11 @@ function AdminOperationsPanels({
 
   if (tab === 'attendance') {
     const students = users.filter((item) => item.role === 'student').sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
+    const selectedStudent = students.find((item) => item.email.toLowerCase() === attendanceStudentEmail.toLowerCase());
+    const enrolledCourseIds = new Set(enrollments
+      .filter((item) => item.userId === selectedStudent?.uid && (item.status === 'active' || item.status === 'completed'))
+      .map((item) => item.courseId));
+    const eligibleCourses = courses.filter((course) => !course.trashed && enrolledCourseIds.has(course.id));
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <form onSubmit={async (event) => {
@@ -1348,8 +1355,8 @@ function AdminOperationsPanels({
           const data = new FormData(form);
           const studentEmail = String(data.get('studentEmail') || '');
           const courseId = String(data.get('courseId') || '');
-          const course = courses.find((item) => item.id === courseId);
-          if (!course) { onNotify('Please select a valid course.'); return; }
+          const course = eligibleCourses.find((item) => item.id === courseId);
+          if (!course) { onNotify('Select a course in which this student is actively enrolled.'); return; }
           try {
             await adminApi.recordAttendance({
               studentEmail,
@@ -1359,17 +1366,21 @@ function AdminOperationsPanels({
               status: String(data.get('status') || 'present') as 'present' | 'late' | 'absent',
             });
             onNotify('Attendance saved successfully.');
+            form.reset();
+            setAttendanceStudentEmail('');
+            setAttendanceCourseId('');
             await onReload();
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
           }
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
-          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
-          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
+          <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          {selectedStudent && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
-          <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
+          <button type="submit" disabled={!selectedStudent || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
           {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
         </form>
         <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendance.length})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
