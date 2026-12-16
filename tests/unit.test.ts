@@ -52,7 +52,7 @@ test('category editor keeps unsaved changes visible when the settings save fails
     'utf8'
   );
   assert.match(categoryEditor, /onSave: \(\) => Promise<boolean>/);
-  assert.match(categoryEditor, /const saved\\s*=\\s*await onSave\\(\\);\\s*if\\(saved\\)\\s*setBaseline\\(/);
+  assert.match(categoryEditor, /const saved\s*=\s*await onSave\(\);\s*if\(saved\)\s*setBaseline\(/);
   assert.match(adminDashboard, /onSave=\{\(\) => handleSaveSettings\(cmsDraft\)\}/);
 });
 
