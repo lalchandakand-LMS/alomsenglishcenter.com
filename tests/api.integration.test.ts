@@ -607,6 +607,18 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
   assert.equal(upload.status, 201);
   const filename = path.basename(upload.data.url);
   uploadedFilenames.push(filename);
+
+  const spacedBase64 = pngData.slice(0, 20) + ' \n' + pngData.slice(20);
+  const replacementWithWhitespace = await apiJson<{ url: string }>(
+    '/api/media/' + encodeURIComponent(filename) + '/replace',
+    {
+      method: 'PUT',
+      token: adminToken,
+      body: { dataUrl: `data:image/png;base64,${spacedBase64}` },
+    }
+  );
+  assert.equal(replacementWithWhitespace.status, 200, 'Media replacement should accept whitespace in valid base64 data');
+  assert.equal(replacementWithWhitespace.data.url, upload.data.url, 'Replacing an image must preserve its public URL');
   const editWithoutPin = await apiJson('/api/media/' + encodeURIComponent(filename), {
     method: 'PATCH',
     token: adminToken,
