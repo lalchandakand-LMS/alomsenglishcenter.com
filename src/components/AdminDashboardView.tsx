@@ -910,7 +910,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-extrabold">{lang === 'bn' ? 'অ্যানালিটিক্স ওভারভিউ' : 'Analytics Overview'}</h3>
-          <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'শিক্ষার্থী, ভর্তি এবং কোর্স ভিউ—সরাসরি ডেটাবেস থেকে' : 'Students, enrollments and course views · live database trends'}</p>
+          <p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'শিক্ষার্থী, ভর্তি এবং যাচাইকৃত আয়—সরাসরি ডেটাবেস থেকে' : 'Students, enrollments and verified revenue · live database trends'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-sky-400/15 bg-slate-950/35 p-1" role="group" aria-label={lang === 'bn' ? 'অ্যানালিটিক্স সময়সীমা' : 'Analytics date range'}>
@@ -934,7 +934,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
           <div className="mb-2 flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-semibold">
             {series.map((item) => <span key={item.key} className="inline-flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.label}</span>)}
           </div>
-          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং কোর্স ভিউয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and course views'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)}>
+          <svg viewBox="0 0 640 244" role="img" aria-label={lang === 'bn' ? 'নতুন শিক্ষার্থী, ভর্তি এবং যাচাইকৃত আয়ের সময়ভিত্তিক চার্ট' : 'Time-series chart of new students, enrollments and verified revenue'} className={`h-56 w-full overflow-visible transition-opacity ${loading ? 'opacity-50' : 'opacity-100'}`} onMouseLeave={() => setHoverIndex(null)}>
             {[46, 96, 146, 196].map((y) => <line key={y} x1="36" y1={y} x2="604" y2={y} stroke="currentColor" opacity=".12" strokeDasharray="4 5" />)}
             {hoverIndex !== null && trend[hoverIndex] && <line x1={xFor(hoverIndex)} y1="38" x2={xFor(hoverIndex)} y2="202" stroke="#f8fafc" strokeOpacity=".72" strokeDasharray="4 5" strokeWidth="1.5" pointerEvents="none" />}
             <defs><filter id="aec-neon-line-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter><linearGradient id="aec-analytics-area-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22D3EE" stopOpacity=".18" /><stop offset="100%" stopColor="#22D3EE" stopOpacity="0" /></linearGradient></defs>
@@ -949,7 +949,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
       </div>
-      <p className={`mt-3 text-[10px] leading-5 ${mutedText}`}>{lang === 'bn' ? 'নতুন শিক্ষার্থী = নিবন্ধনের তারিখ; ভর্তি = ভর্তি রেকর্ডের তারিখ; কোর্স ভিউ = পাবলিক কোর্স ডিটেইল পেজের ট্র্যাক করা ভিজিট। কোর্স ভিউ ট্র্যাকিং চালুর আগের ভিজিট অন্তর্ভুক্ত নয়।' : 'New students use account creation dates; enrollments use enrollment dates; course views count tracked visits to public course detail pages. Course views are available only from when tracking was enabled.'}</p>
+      <p className={`mt-3 text-[10px] leading-5 ${mutedText}`}>{lang === 'bn' ? 'নতুন শিক্ষার্থী = নিবন্ধনের তারিখ; ভর্তি = ভর্তি রেকর্ডের তারিখ; যাচাইকৃত আয় = সফলভাবে যাচাই করা পেমেন্টের পরিমাণ। Pending ও rejected পেমেন্ট আয় হিসেবে গণনা হয় না।' : 'New students use account creation dates; enrollments use enrollment dates; verified revenue sums payments approved by Admin. Pending and rejected payments are excluded.'}</p>
       {data?.sampledAt && <p className={`mt-1 text-right text-[9px] ${mutedText}`}>{lang === 'bn' ? 'সর্বশেষ আপডেট: ' : 'Updated: '}{new Date(data.sampledAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p>}
     </section>
   );
