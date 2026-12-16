@@ -840,7 +840,7 @@ export const apiClient = {
     request<{
       range: '7d' | '30d' | '3m' | '12m';
       interval: 'day' | 'month';
-      trend: Array<{ bucket: string; students: number; enrollments: number; courseViews: number }>;
+      trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }>;
       sampledAt: string;
     }>(`/api/admin/analytics-overview?range=${encodeURIComponent(range)}`),
 

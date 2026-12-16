@@ -2168,7 +2168,7 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
     }
     const startKey = start.toISOString().slice(0, 10);
     const db = getDb();
-    const [students, enrollments, courseViews] = await Promise.all([
+    const [students, enrollments, revenue] = await Promise.all([
       db.all<{ bucket: string; total: number | string }>(
         `SELECT SUBSTR(created_at, 1, ${bucketLength}) AS bucket, COUNT(*) AS total
          FROM users WHERE role = 'student' AND created_at >= ?
@@ -2182,10 +2182,12 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
         [startKey]
       ),
       db.all<{ bucket: string; total: number | string }>(
-        `SELECT SUBSTR(viewed_at, 1, ${bucketLength}) AS bucket, COUNT(*) AS total
-         FROM public_page_views
-         WHERE page_path LIKE '/course/%' AND viewed_at >= ?
-         GROUP BY SUBSTR(viewed_at, 1, ${bucketLength}) ORDER BY bucket ASC`,
+        `SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength}) AS bucket,
+                SUM(amount_bdt) AS total
+         FROM payment_transactions
+         WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ?
+         GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, ${bucketLength})
+         ORDER BY bucket ASC`,
         [startKey]
       ),
     ]);
@@ -2193,13 +2195,13 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
       new Map(rows.map((row) => [row.bucket, Number(row.total || 0)]));
     const studentMap = byBucket(students);
     const enrollmentMap = byBucket(enrollments);
-    const courseViewMap = byBucket(courseViews);
-    const trend: Array<{ bucket: string; students: number; enrollments: number; courseViews: number }> = [];
+    const revenueMap = byBucket(revenue);
+    const trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }> = [];
     if (monthly) {
       const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
       for (let index = 0; index < (range === '3m' ? 3 : 12); index += 1) {
         const bucket = cursor.toISOString().slice(0, 7);
-        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
+        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, revenue: revenueMap.get(bucket) || 0 });
         cursor.setUTCMonth(cursor.getUTCMonth() + 1);
       }
     } else {
@@ -2207,7 +2209,7 @@ adminRouter.get('/analytics-overview', requireAdminPin, async (req: Authenticate
       const dayCount = range === '7d' ? 7 : 30;
       for (let index = 0; index < dayCount; index += 1) {
         const bucket = cursor.toISOString().slice(0, 10);
-        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, courseViews: courseViewMap.get(bucket) || 0 });
+        trend.push({ bucket, students: studentMap.get(bucket) || 0, enrollments: enrollmentMap.get(bucket) || 0, revenue: revenueMap.get(bucket) || 0 });
         cursor.setUTCDate(cursor.getUTCDate() + 1);
       }
     }

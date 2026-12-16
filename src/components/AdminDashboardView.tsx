@@ -849,7 +849,7 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
 
 type AdminAnalyticsRange = '7d' | '30d' | '3m' | '12m';
 
-function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { lang: AppLanguage; panelCls: string; mutedText: string; payments: PaymentTransaction[] }) {
+function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
   const [range, setRange] = useState<AdminAnalyticsRange>('30d');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminAnalyticsOverview>> | null>(null);
@@ -869,11 +869,10 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
   useEffect(() => { void refresh(range); }, [range, refresh]);
 
   const trend = data?.trend || [];
-  const revenueForBucket = (bucket: string) => payments.filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt || '').slice(0, bucket.length) === bucket).reduce((sum, payment) => sum + payment.amountBdt, 0);
-  const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => key === 'revenue' ? revenueForBucket(item.bucket) : item[key]));
+  const maxFor = (key: 'students' | 'enrollments' | 'revenue') => Math.max(1, ...trend.map((item) => item[key]));
   const xFor = (index: number) => trend.length <= 1 ? 320 : 42 + (index / (trend.length - 1)) * 556;
   const yFor = (value: number, key: 'students' | 'enrollments' | 'revenue') => 196 - (value / maxFor(key)) * 150;
-  const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => key === 'revenue' ? revenueForBucket(trend[index].bucket) : trend[index][key];
+  const valueFor = (key: 'students' | 'enrollments' | 'revenue', index: number) => trend[index][key];
   const pathFor = (key: 'students' | 'enrollments' | 'revenue') => {
     const points = trend.map((_, index) => ({ x: xFor(index), y: yFor(valueFor(key, index), key) }));
     if (!points.length) return '';
@@ -893,7 +892,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
   const totals = {
     students: trend.reduce((sum, item) => sum + item.students, 0),
     enrollments: trend.reduce((sum, item) => sum + item.enrollments, 0),
-    revenue: trend.reduce((sum, item) => sum + revenueForBucket(item.bucket), 0),
+    revenue: trend.reduce((sum, item) => sum + item.revenue, 0),
   };
   const rangeLabels: Record<AdminAnalyticsRange, string> = {
     '7d': '7D',
@@ -945,7 +944,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText, payments }: { 
               {(index === 0 || index === trend.length - 1 || index % Math.max(1, Math.ceil(trend.length / 6)) === 0) && <text x={xFor(index)} y="229" textAnchor="middle" fill={hoverIndex === index ? "#f8fafc" : "currentColor"} opacity={hoverIndex === index ? 1 : .7} fontSize="10">{formatBucket(item.bucket)}</text>}
             </g>)}
           </svg>
-          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-fuchsia-300">{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}: {formatLocalizedBdt(revenueForBucket(trend[hoverIndex].bucket), lang)}</p></div>}
+          {hoverIndex !== null && trend[hoverIndex] && <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 text-[10px] text-white shadow-xl backdrop-blur-md"><p className="mb-1 font-bold text-slate-300">{formatBucket(trend[hoverIndex].bucket)}</p><p className="font-bold text-cyan-300">{lang === 'bn' ? 'শিক্ষার্থী' : 'Students'}: {trend[hoverIndex].students.toLocaleString()}</p><p className="font-bold text-orange-300">{lang === 'bn' ? 'ভর্তি' : 'Enrollments'}: {trend[hoverIndex].enrollments.toLocaleString()}</p><p className="font-bold text-fuchsia-300">{lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified Revenue'}: {formatLocalizedBdt(trend[hoverIndex].revenue, lang)}</p></div>}
           {totals.students === 0 && totals.enrollments === 0 && totals.revenue === 0 && <p className={`text-center text-[10px] ${mutedText}`}>{lang === 'bn' ? 'নির্বাচিত সময়ে এখনো কোনো কার্যক্রম রেকর্ড হয়নি।' : 'No activity has been recorded in this period yet.'}</p>}
         </>}
         {error && !data && <p className={`py-10 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'ডেটা পাওয়া যায়নি। আবার চেষ্টা করুন।' : 'Analytics data unavailable. Please retry.'}</p>}
@@ -2005,7 +2004,7 @@ function AdminOperationsPanels({
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} payments={payments} /></div>
+          <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
             <CourseDistributionDonut courses={courses} lang={lang} />
