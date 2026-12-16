@@ -2313,18 +2313,17 @@ test('8. Admin PIN rate-limiting and single-Admin policy are enforced', async ()
   assert.equal(unchanged?.role, 'student');
 
   // Two simultaneous promotions must serialize: exactly one candidate can become Admin.
-  const concurrentCandidates = await Promise.all([
-    apiJson<{ user: { uid: string } }>('/api/auth/register', {
-      method: 'POST',
-      body: { displayName: 'Concurrent Candidate A', email: 'concurrent.a@alomsenglishcenter.com', password: 'ConcurrentA!2026' },
-    }),
-    apiJson<{ user: { uid: string } }>('/api/auth/register', {
-      method: 'POST',
-      body: { displayName: 'Concurrent Candidate B', email: 'concurrent.b@alomsenglishcenter.com', password: 'ConcurrentB!2026' },
-    }),
-  ]);
-  assert.ok(concurrentCandidates.every((result) => result.status === 201));
-  const concurrentPromotions = await Promise.all(concurrentCandidates.map((candidate) =>
+  const candidateA = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Concurrent Candidate A', email: 'concurrent.a@alomsenglishcenter.com', password: 'ConcurrentA!2026' },
+  });
+  const candidateB = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: { displayName: 'Concurrent Candidate B', email: 'concurrent.b@alomsenglishcenter.com', password: 'ConcurrentB!2026' },
+  });
+  assert.equal(candidateA.status, 201);
+  assert.equal(candidateB.status, 201);
+  const concurrentPromotions = await Promise.all([candidateA, candidateB].map((candidate) =>
     apiJson<{ error?: string }>(`/api/admin/users/${candidate.data.user.uid}/role`, {
       method: 'PATCH',
       token: adminToken,
