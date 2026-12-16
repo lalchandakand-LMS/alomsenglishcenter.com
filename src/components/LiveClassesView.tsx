@@ -3,7 +3,7 @@ import { Calendar, CheckCircle2, Clock, ExternalLink, TicketCheck, Users, Video 
 import type { LiveClass } from '../types/lms';
 import { toLocalizedDigits, UI_COPY, type AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
-import { isSafeExternalHttpUrl } from '../utils/lmsLogic';
+import { getExternalMeetingProvider, isSafeExternalHttpUrl } from '../utils/lmsLogic';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import type { UserRole } from '../types/lms';
 
@@ -97,6 +97,7 @@ export function LiveClassesView({
             const seatsLeft = Math.max(0, totalSeats - bookedCount);
             const isReserved = bookedSet.has(session.id);
             const hasSafeMeetingUrl = isSafeExternalHttpUrl(session.meetingLink);
+            const meetingProvider = getExternalMeetingProvider(session.meetingLink);
 
             return (
               <article
@@ -199,7 +200,7 @@ export function LiveClassesView({
                       className="w-full py-2.5 px-3.5 rounded-xl bg-[#1CAB55] hover:bg-[#169148] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                     >
                       <Video className="w-3.5 h-3.5" />
-                      <span>{lang === 'bn' ? 'ক্লাসে জয়েন করুন' : 'Join Live Class'}</span>
+                      <span>{lang === 'bn' ? (meetingProvider === 'zoom' ? 'Zoom-এ যোগ দিন' : meetingProvider === 'google_meet' ? 'Google Meet-এ যোগ দিন' : 'ক্লাসে জয়েন করুন') : (meetingProvider === 'zoom' ? 'Join Zoom Class' : meetingProvider === 'google_meet' ? 'Join Google Meet' : 'Join Live Class')}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   ) : (
