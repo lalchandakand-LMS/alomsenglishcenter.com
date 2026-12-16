@@ -2378,7 +2378,8 @@ function AdminOperationsPanels({
       link.href = url;
       link.download = `aec-finance-report-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
-      URL.revokeObjectURL(url);
+      // Keep the object URL alive briefly so mobile browsers can finish the download.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     const cards = [
       { label: 'Verified Collections', value: formatLocalizedBdt(verifiedTotal, lang), count: `${verified.length} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
