@@ -131,6 +131,8 @@ interface AdminDashboardViewProps {
   lang: AppLanguage;
 }
 
+type AdminUserOption = Pick<UserProfile, 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>;
+
 type AdminTab =
   | 'analytics'
   | 'visitor-analytics'
@@ -254,7 +256,7 @@ export function AdminDashboardView({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [users, setUsers] = useState<AdminUserOption[]>([]);
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
@@ -350,7 +352,7 @@ export function AdminDashboardView({
       const ov = await adminApi.getAdminOverview(localToday);
       setPinRequired(false);
       setAnalyticsSummary(ov.analytics);
-      setUsers(ov.users);
+      setUsers(ov.userOptions);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
       // Assignment data is a secondary admin workspace feed. A temporary failure here
@@ -997,8 +999,8 @@ function AdminOperationsPanels({
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  users: UserProfile[];
-  onUsersChange: (users: UserProfile[]) => void;
+  users: AdminUserOption[];
+  onUsersChange: (users: AdminUserOption[]) => void;
   courses: Course[];
   liveClasses: LiveClass[];
   exams: Exam[];
@@ -1993,8 +1995,8 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'analytics') {
-    const studentCount = users.filter((item) => item.role === 'student').length;
-    const teacherCount = users.filter((item) => item.role === 'teacher').length;
+    const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
+    const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
       const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
       date.setDate(1);
