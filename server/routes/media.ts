@@ -320,7 +320,7 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req: Authenticated
     // Optional tables/columns on older installations are handled safely by getMediaUsage.
     const usage = await getMediaUsage(asset, settings);
     if (usage.length > 0) {
-      res.status(409).json({ error: `This image is still used by: ${usage.join(', ')}. Replace its usage before deleting it.` });
+      res.status(409).json({ error: `This image is still used by website content (${usage.join(', ')}). Replace its usage before deleting it.` });
       return;
     }
 
