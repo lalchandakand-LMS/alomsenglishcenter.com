@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -25,6 +25,7 @@ import type {
   Enrollment,
   ExamAttempt,
   PaymentTransaction,
+  LiveClass,
   SiteSettings,
   UserProfile,
 } from '../types/lms';
@@ -38,6 +39,7 @@ import {
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentReceipt';
 import { resolveCdnImageUrl } from '../utils/lmsLogic';
+import { getCurrentStudyStreak, getUpcomingEligibleLiveClasses } from '../utils/studentDashboard';
 
 interface MyLearningViewProps {
   user: UserProfile | null;
@@ -48,6 +50,7 @@ interface MyLearningViewProps {
   attendanceRecords: AttendanceRecord[];
   examAttempts: ExamAttempt[];
   assignmentSubmissions: AssignmentSubmission[];
+  liveClasses: LiveClass[];
   notifications: AppNotification[];
   seenNotificationIds: string[];
   siteSettings?: SiteSettings;
@@ -81,6 +84,7 @@ function StudentTabContent({
   attendanceRecords,
   examAttempts,
   assignmentSubmissions,
+  liveClasses,
   notifications,
   seenNotificationIds,
   siteSettings,
@@ -113,6 +117,19 @@ function StudentTabContent({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const upcomingLiveClasses = useMemo(
+    () => getUpcomingEligibleLiveClasses(liveClasses, enrollments, now),
+    [liveClasses, enrollments, now]
+  );
+  const currentStreak = useMemo(
+    () => getCurrentStudyStreak(attendanceRecords, new Date(now)),
+    [attendanceRecords, now]
+  );
 
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((s, e) => s + e.progressPercent, 0) / enrollments.length)
