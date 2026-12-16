@@ -286,7 +286,7 @@ export function AdminDashboardView({
       'updateAssignment', 'createAssignment', 'gradeSubmission', 'updateExamQuestion',
       'addExamQuestion', 'createExam', 'toggleExamActive', 'updateExam', 'updateLiveClass',
       'createLiveClass', 'createCourseBatch', 'updateCourseBatch', 'verifyPayment',
-      'createAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
+      'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
       'addGuardianReport', 'toggleCertificateRevoke', 'updateStoreInventory',
@@ -1191,6 +1191,7 @@ function AdminOperationsPanels({
     quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '',
   });
   const [admissionPhotoUploading, setAdmissionPhotoUploading] = useState(false);
+  const [editingAdmissionId, setEditingAdmissionId] = useState<string | null>(null);
 
 
   // Coupon Form
@@ -2561,13 +2562,19 @@ function AdminOperationsPanels({
           event.preventDefault();
           try {
             if (admissionPhotoUploading) throw new Error('Wait for the student photo upload to finish.');
-            await adminApi.createAdmissionApplication(admissionDraft);
+            if (editingAdmissionId) {
+              await adminApi.updateAdmissionApplication(editingAdmissionId, admissionDraft);
+              onNotify('Admission application updated.');
+            } else {
+              await adminApi.createAdmissionApplication(admissionDraft);
+              onNotify('Admission application saved as Pending review.');
+            }
+            setEditingAdmissionId(null);
             setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' });
-            onNotify('Admission application saved as Pending review.');
             await onReload();
           } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to save admission application.'); }
         }} className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">New Admission Application</h3>
+          <h3 className="text-sm font-extrabold">{editingAdmissionId ? 'Edit Admission Application' : 'New Admission Application'}</h3>
           <p className={mutedText}>Record an application here. Approval links it to an existing Student account and the selected course enrollment.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {([
@@ -2641,7 +2648,10 @@ function AdminOperationsPanels({
               {campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}
             </select>
           </div>
-          <button type="submit" className="h-9 px-4 rounded-lg bg-orange-500 text-white font-bold">Save Application</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={admissionPhotoUploading} className="h-9 px-4 rounded-lg bg-orange-500 text-white font-bold disabled:opacity-50">{editingAdmissionId ? 'Update Application' : 'Save Application'}</button>
+            {editingAdmissionId && <button type="button" onClick={() => { setEditingAdmissionId(null); setAdmissionDraft({ applicantName: '', phone: '', email: '', schoolName: '', className: '', rollNumber: '', photoUrl: '', guardianName: '', guardianPhone: '', guardianRelation: '', address: '', quota: '', branchId: '', courseId: courses.find((course) => !course.trashed)?.id || '' }); }} className="h-9 px-4 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
+          </div>
         </form>
         <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
           <h3 className="text-sm font-extrabold">Admission Applications ({admissionApplications.length})</h3>
@@ -2656,6 +2666,28 @@ function AdminOperationsPanels({
                 {isSafeAdmissionPhotoUrl(application.photoUrl) && <a href={application.photoUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-sky-400 underline">View student photo</a>}
                 {application.reviewNote && <p className={mutedText}>Review note: {application.reviewNote}</p>}
               </div>
+              {application.status !== 'approved' && <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => {
+                  setEditingAdmissionId(application.id);
+                  setAdmissionDraft({
+                    applicantName: application.applicantName || '', phone: application.phone || '', email: application.email || '',
+                    schoolName: application.schoolName || '', className: application.className || '', rollNumber: application.rollNumber || '',
+                    photoUrl: application.photoUrl || '', guardianName: application.guardianName || '', guardianPhone: application.guardianPhone || '',
+                    guardianRelation: application.guardianRelation || '', address: application.address || '', quota: application.quota || '',
+                    branchId: application.branchId || '', courseId: application.courseId || '',
+                  });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+                <button type="button" onClick={async () => {
+                  if (!window.confirm(`Delete admission application for ${application.applicantName}? This cannot be undone.`)) return;
+                  try {
+                    await adminApi.deleteAdmissionApplication(application.id);
+                    if (editingAdmissionId === application.id) setEditingAdmissionId(null);
+                    onNotify('Admission application deleted.');
+                    await onReload();
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to delete admission application.'); }
+                }} className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold">Delete</button>
+              </div>}
               {application.status === 'pending' && <div className="flex gap-2">
                 <button type="button" onClick={async () => {
                   const userId = window.prompt('Enter existing Student UID or email to link this application. Leave blank to use the applicant email.', application.email || '');
