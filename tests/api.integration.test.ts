@@ -846,6 +846,12 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(paymentPage.data.payments[0]?.id, createdPaymentId);
   assert.equal(paymentPage.data.payments[0]?.txId, 'BKA99TEST77');
   assert.equal(paymentPage.data.totals.pendingBdt, 1960);
+  const allPaymentStatuses = await apiJson<{
+    totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
+  }>('/api/admin/payments?page=1&limit=10&status=all&search=BKA99TEST77', { token: adminToken });
+  assert.equal(allPaymentStatuses.status, 200);
+  assert.deepEqual(paymentPage.data.totals, allPaymentStatuses.data.totals,
+    'Status totals must not change when the selected status tab changes');
 
   const invalidPaymentFilter = await apiJson<{ error: string }>(
     '/api/admin/payments?status=unknown', { token: adminToken }
