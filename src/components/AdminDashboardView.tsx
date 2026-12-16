@@ -131,7 +131,7 @@ interface AdminDashboardViewProps {
   lang: AppLanguage;
 }
 
-type AdminUserOption = Pick<UserProfile, 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>;
+type AdminUserOption = Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>;
 
 type AdminTab =
   | 'analytics'
