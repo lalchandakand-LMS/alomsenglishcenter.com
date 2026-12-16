@@ -182,7 +182,7 @@ export function AuthModal({
     }
   };
 
-  const inputClass = 'w-full h-12 rounded-xl border border-cyan-300/15 bg-[#0a1730] pl-11 pr-12 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-4 focus:ring-cyan-400/10 disabled:bg-slate-900';
+  const inputClass = 'w-full min-w-0 h-12 rounded-xl border border-cyan-300/15 bg-[#0a1730] pl-11 pr-12 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-4 focus:ring-cyan-400/10 disabled:bg-slate-900';
   const labelClass = 'mb-2 block text-sm font-semibold text-slate-200';
 
   return (
@@ -191,9 +191,9 @@ export function AuthModal({
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#020612]/80 p-0 backdrop-blur-md sm:p-4"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:items-center sm:p-4"
     >
-      <div data-testid="auth-modal-shell" className="relative z-10 my-auto grid w-full max-w-[920px] grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100vh-2rem)]">
+      <div data-testid="auth-modal-shell" className="relative z-10 my-auto grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:rounded-3xl md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
@@ -246,8 +246,8 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="order-1 flex min-h-[560px] flex-col justify-center overflow-y-auto bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] p-6 text-white sm:p-8 lg:p-10 md:col-start-1 md:min-h-0">
-          <div className="w-full max-w-md">
+        <main className="order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-16 text-white [overflow-wrap:anywhere] sm:justify-center sm:p-8 lg:p-10 md:col-start-1 md:min-h-0 md:overflow-y-auto">
+          <div className="mx-auto w-full min-w-0 max-w-md">
             <div className={`mb-8 md:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
@@ -260,7 +260,7 @@ export function AuthModal({
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-cyan-300">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড রিকভারি' : 'PASSWORD RECOVERY') : verificationPending ? (bn ? 'ইমেইল ভেরিফিকেশন' : 'EMAIL VERIFICATION') : (bn ? 'স্বাগতম AEC-তে' : 'WELCOME TO AEC')}
               </p>
-              <h2 id="auth-modal-heading" className="mt-2 text-3xl font-black tracking-tight text-white">
+              <h2 id="auth-modal-heading" className="mt-2 text-2xl font-black leading-tight tracking-tight text-white [overflow-wrap:anywhere] sm:text-3xl">
                 {recoveryStep ? (bn ? 'পাসওয়ার্ড পুনরুদ্ধার করুন' : 'Recover your password') : verificationPending
                   ? (bn ? 'ইমেইল যাচাই করুন' : 'Verify your email')
                   : mode === 'login'
@@ -289,7 +289,7 @@ export function AuthModal({
 
             {!verificationPending && !recoveryStep && socialProviders.facebook && (
               <div className="mb-6 space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                   
                   {socialProviders.facebook && <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-[#1877F2] bg-[#1877F2] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]"><span className="text-xl font-black">f</span>{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</a>}
                 </div>
@@ -319,7 +319,7 @@ export function AuthModal({
               )}
 
               {!verificationPending && mode === 'register' && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>{bn ? 'মোবাইল নম্বর' : 'Mobile number'}</label>
                     <div className="relative">
