@@ -40,6 +40,55 @@ async function makeUploadDataUrl(file: File): Promise<string> {
   });
 }
 
+async function makeReplacementDataUrl(file: File, asset: MediaAssetItem): Promise<string> {
+  const extension = filenameOf(asset).split('.').pop()?.toLowerCase();
+  const targetMime = extension === 'jpg' || extension === 'jpeg'
+    ? 'image/jpeg'
+    : extension === 'png'
+      ? 'image/png'
+      : extension === 'webp'
+        ? 'image/webp'
+        : '';
+  if (!targetMime) throw new Error('এই ফাইলের image format সমর্থিত নয়।');
+
+  let blob: Blob = file;
+  if (file.type !== targetMime) {
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      throw new Error('ছবিটি পড়া যায়নি। অন্য একটি PNG, JPG অথবা WEBP ছবি দিন।');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      bitmap.close();
+      throw new Error('ছবিটি রূপান্তর করা যাচ্ছে না।');
+    }
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const converted = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, targetMime, targetMime === 'image/png' ? undefined : 0.82);
+    });
+    if (!converted || converted.type !== targetMime) {
+      throw new Error('এই ব্রাউজারে পুরোনো ছবির format-এ রূপান্তর করা যায়নি। একই format-এর ছবি ব্যবহার করুন।');
+    }
+    blob = converted;
+  }
+
+  if (blob.size > 5 * 1024 * 1024) {
+    throw new Error('রূপান্তরের পর ছবির সাইজ ৫ MB-এর বেশি। ছোট ছবি ব্যবহার করুন।');
+  }
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function AdminMediaLibraryTab() {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const softSurface = isDark ? 'bg-[#091735]' : 'bg-slate-50';
@@ -117,7 +166,7 @@ export function AdminMediaLibraryTab() {
     if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) { setError('Replace-এর জন্য PNG, JPG অথবা WEBP (সর্বোচ্চ ৫ MB) ছবি দিন।'); return; }
     setBusy(true); setError('');
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error('ছবিটি পড়া যায়নি।')); reader.onload = () => resolve(String(reader.result)); reader.readAsDataURL(file); });
+      const dataUrl = await makeReplacementDataUrl(file, asset);
       await apiClient.replaceMedia(filenameOf(asset), dataUrl);
       setMessage('একই URL-এ ছবি পরিবর্তন হয়েছে।'); await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : 'ছবিটি পরিবর্তন করা যায়নি।'); }
