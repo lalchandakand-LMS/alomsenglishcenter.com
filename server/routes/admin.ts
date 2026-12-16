@@ -184,7 +184,7 @@ function mapAdminPayment(row: Record<string, unknown>) {
 
 function csvField(value: unknown): string {
   let text = String(value ?? '');
-  if (/^[=+\\-@]/.test(text.trimStart())) text = `'${text}`;
+  if (/^[=+\-@]/.test(text.trimStart())) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
@@ -246,7 +246,7 @@ adminRouter.get('/payments/export.csv', requireAdminPin, async (req: Authenticat
     ])].map((values) => values.map(csvField).join(','));
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="aec-payment-history-${new Date().toISOString().slice(0, 10)}.csv"`);
-    res.send('\\uFEFF' + lines.join('\\r\\n'));
+    res.send('\uFEFF' + lines.join('\r\n'));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to export payment history.';
     res.status(message.startsWith('Payment status filter') ? 400 : 500).json({ error: message });
