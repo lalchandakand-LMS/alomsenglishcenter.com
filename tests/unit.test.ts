@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/sunrise.js';
 import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
+import { buildPaymentReceiptHtml } from '../src/utils/paymentReceipt.js';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
@@ -513,4 +514,22 @@ test('password strength distinguishes weak, medium and strong registration passw
   assert.deepEqual(getPasswordStrength('short'), { level: 'weak', score: 1 });
   assert.deepEqual(getPasswordStrength('password1'), { level: 'medium', score: 2 });
   assert.deepEqual(getPasswordStrength('StrongPass1!'), { level: 'strong', score: 3 });
+});
+
+test('payment receipts distinguish verified payments from pending/rejected submissions and escape untrusted fields', () => {
+  const payment: PaymentTransaction = {
+    id: 'payment-1', txId: 'AEC-<script>alert(1)</script>', userId: 'student-1',
+    studentName: '<img src=x onerror=alert(1)>', studentEmail: 'student@example.com',
+    courseId: 'course-1', courseTitle: 'IELTS & Spoken English', gateway: 'bkash',
+    amountBdt: 1500, status: 'pending', createdAt: '2026-12-16T10:00:00.000Z',
+  };
+  const pendingHtml = buildPaymentReceiptHtml(payment);
+  assert.match(pendingHtml, /Amount submitted/);
+  assert.doesNotMatch(pendingHtml, /Amount paid/);
+  assert.match(pendingHtml, /AEC-&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(pendingHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+
+  const verifiedHtml = buildPaymentReceiptHtml({ ...payment, status: 'verified' });
+  assert.match(verifiedHtml, /Amount paid/);
+  assert.doesNotMatch(verifiedHtml, /Amount submitted/);
 });
