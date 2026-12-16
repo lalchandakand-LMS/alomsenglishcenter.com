@@ -857,7 +857,7 @@ export const apiClient = {
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;
-      users: UserProfile[];
+      userOptions: Array<Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>>;
       courses: Course[];
       liveClasses: LiveClass[];
       coupons: Coupon[];
