@@ -610,12 +610,12 @@ export function AdminDashboardView({
   };
 
   return (
-    <div className="aec-admin-reference-theme aec-admin-neon-canvas aec-neon-canvas relative h-dvh min-h-0 w-full overflow-hidden">
+    <div className="aec-admin-reference-theme aec-admin-neon-canvas aec-neon-canvas relative min-h-0 w-full min-w-0">
       <div aria-hidden="true" className="light-flare-blue pointer-events-none fixed -top-24 left-12 z-0 h-[340px] w-[380px] opacity-85" />
       <div aria-hidden="true" className="light-flare-orange pointer-events-none fixed -top-16 -right-16 z-0 h-[340px] w-[380px] opacity-85" />
       <div aria-hidden="true" className="light-flare-purple pointer-events-none fixed left-[38%] top-[40%] z-0 h-[360px] w-[420px] opacity-85" />
       <div aria-hidden="true" className="light-flare-orange pointer-events-none fixed -bottom-24 -left-20 z-0 h-[380px] w-[380px] opacity-95" />
-      <div className="relative z-10 flex h-full min-h-0 w-full">
+      <div className="relative z-10 w-full min-w-0">
       <PortalWorkspaceShell
       role={user.role}
       roleTitle={siteSettings.brandName || "Alom's English Center"}
@@ -1943,7 +1943,7 @@ function AdminOperationsPanels({
       { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(payments.filter((payment) => payment.status === 'verified').reduce((sum, payment) => sum + payment.amountBdt, 0), lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
-      <div className="mx-auto w-full max-w-[1440px] space-y-4" data-testid="admin-analytics-dashboard">
+      <div className="w-full min-w-0 space-y-4" data-testid="admin-analytics-dashboard">
         <section className="aec-admin-reference-hero relative isolate overflow-hidden rounded-3xl border border-orange-300/35 bg-gradient-to-r from-[#06122d] via-[#102b59] to-[#030c1f] p-0 shadow-2xl shadow-blue-950/35 backdrop-blur-xl">
           <div className="aec-admin-orb pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" />
           <div className="aec-admin-orb aec-admin-orb-blue pointer-events-none absolute bottom-0 left-1/3 h-40 w-72 rounded-full bg-blue-400/25 blur-3xl" />
