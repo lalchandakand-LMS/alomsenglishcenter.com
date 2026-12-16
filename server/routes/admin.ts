@@ -837,59 +837,64 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       res.status(400).json({ error: 'Invalid user role.' });
       return;
     }
-
-    const db = getDb();
-    const target = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
-    if (!target) {
-      res.status(404).json({ error: 'User not found.' });
-      return;
-    }
-
-    const currentRole = String(target.role) as UserRole;
-    const currentActive = Number(target.active ?? 1);
-    const nextRole = body.role ?? currentRole;
-    const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : currentActive;
-    const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
-
-    // UI restrictions are not a security boundary: enforce Admin safety on the API too.
-    // An Admin may update their own profile fields, but cannot demote or deactivate themselves.
-    if (uid === req.user!.uid && (nextRole !== currentRole || nextActive !== currentActive)) {
-      res.status(403).json({ error: 'For safety, you cannot change your own Admin role or account status.' });
-      return;
-    }
-    // Enforce the single-Admin policy on the server, not only in the Web/Native UI.
-    // Count legacy super_admin rows too: the auth boundary normalizes them to Admin.
-    if (nextRole === 'admin' && currentRole !== 'admin') {
-      const existingAdmins = await db.get<{ total: number | string }>(
-        "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin') AND uid <> ?",
-        [uid]
-      );
-      if (Number(existingAdmins?.total || 0) > 0) {
-        res.status(409).json({ error: 'Only one Admin account is allowed. This user cannot be promoted to Admin.' });
-        return;
-      }
-    }
-
-    // Never allow the final active Admin account to be demoted or deactivated.
-    if (currentRole === 'admin' && currentActive === 1 && (nextRole !== 'admin' || nextActive !== 1)) {
-      const activeAdmins = await db.get<{ total: number | string }>(
-        "SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1"
-      );
-      if (Number(activeAdmins?.total || 0) <= 1) {
-        res.status(409).json({ error: 'The only active Admin account cannot be demoted or deactivated.' });
-        return;
-      }
-    }
-
-    const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : String(target.display_name || '');
-    if (body.displayName !== undefined && !nextDisplayName) {
+    if (body.displayName !== undefined && !body.displayName.trim()) {
       res.status(400).json({ error: 'Display name cannot be empty.' });
       return;
     }
-    const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
 
-    const accessChanged = nextRole !== currentRole || nextActive !== Number(target.active ?? 1);
-    await db.transaction(async (tx) => {
+    const db = getDb();
+    const outcome = await db.transaction(async (tx) => {
+      // Serialize every Admin access mutation through the configured PIN row.
+      // MySQL locks this stable InnoDB row until commit; SQLite's BEGIN IMMEDIATE
+      // already serializes writers. The PIN row exists for every PIN-authorized request.
+      if (tx.client === 'mysql') {
+        const gate = await tx.get<{ secret_key: string }>(
+          "SELECT secret_key FROM system_secrets WHERE secret_key = 'admin_pin' FOR UPDATE"
+        );
+        if (!gate) return { status: 503, error: 'Admin security lock is unavailable. No access changes were made.' };
+      }
+
+      // Read the target only after obtaining the serialization lock so decisions
+      // below use the latest committed role/status, not a stale pre-transaction snapshot.
+      const target = await tx.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
+      if (!target) return { status: 404, error: 'User not found.' };
+
+      const currentRole = String(target.role) as UserRole;
+      const currentActive = Number(target.active ?? 1);
+      const nextRole = body.role ?? currentRole;
+      const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : currentActive;
+      const nextBranch = body.branchId !== undefined ? body.branchId : String(target.branch_id || '');
+
+      // UI restrictions are not a security boundary: enforce Admin safety on the API too.
+      if (uid === req.user!.uid && (nextRole !== currentRole || nextActive !== currentActive)) {
+        return { status: 403, error: 'For safety, you cannot change your own Admin role or account status.' };
+      }
+
+      // The same lock protects both promotion and removal, preventing concurrent
+      // requests from passing the single-Admin checks against the same old state.
+      if (nextRole === 'admin' && currentRole !== 'admin') {
+        const existingAdmins = await tx.get<{ total: number | string }>(
+          "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin') AND uid <> ?",
+          [uid]
+        );
+        if (Number(existingAdmins?.total || 0) > 0) {
+          return { status: 409, error: 'Only one Admin account is allowed. This user cannot be promoted to Admin.' };
+        }
+      }
+
+      if (currentRole === 'admin' && currentActive === 1 && (nextRole !== 'admin' || nextActive !== 1)) {
+        const activeAdmins = await tx.get<{ total: number | string }>(
+          "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin') AND active = 1"
+        );
+        if (Number(activeAdmins?.total || 0) <= 1) {
+          return { status: 409, error: 'The only active Admin account cannot be demoted or deactivated.' };
+        }
+      }
+
+      const nextDisplayName = body.displayName !== undefined ? body.displayName.trim() : String(target.display_name || '');
+      const nextPhone = body.phone !== undefined ? body.phone.trim() : String(target.phone || '');
+      const accessChanged = nextRole !== currentRole || nextActive !== currentActive;
+
       await tx.run(
         accessChanged
           ? 'UPDATE users SET role = ?, active = ?, branch_id = ?, display_name = ?, phone = ?, session_version = session_version + 1 WHERE uid = ?'
@@ -906,13 +911,18 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
             req.user!.email,
             'admin',
             'user_access_changed',
-            `Updated access for user ${uid}: role ${currentRole} → ${nextRole}; active ${Number(target.active ?? 1)} → ${nextActive}. Existing sessions revoked.`,
+            `Updated access for user ${uid}: role ${currentRole} → ${nextRole}; active ${currentActive} → ${nextActive}. Existing sessions revoked.`,
             now,
           ]
         );
       }
+      return { status: 200, error: null };
     });
 
+    if (outcome.status !== 200) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
     const updated = await db.get<Record<string, unknown>>('SELECT * FROM users WHERE uid = ?', [uid]);
     res.json({ user: updated ? mapDbUserToProfile(updated) : null });
   } catch (err) {
