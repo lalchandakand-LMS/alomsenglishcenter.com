@@ -857,7 +857,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     { headers: { Authorization: `Bearer ${adminToken}`, 'x-admin-pin-token': adminPinToken } }
   );
   assert.equal(paymentExport.status, 200);
-  assert.match(paymentExport.headers.get('content-type') || '', /text\\/csv/i);
+  assert.ok((paymentExport.headers.get('content-type') || '').includes('text/csv'));
   const paymentCsv = await paymentExport.text();
   assert.match(paymentCsv, /BKA99TEST77/);
   assert.match(paymentCsv, /Transaction ID,Student,Email/);
