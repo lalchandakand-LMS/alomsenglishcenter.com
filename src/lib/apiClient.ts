@@ -924,7 +924,10 @@ export const apiClient = {
       limit: number;
       total: number;
       totalPages: number;
-      totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
+      totals: {
+        verifiedBdt: number; pendingBdt: number; rejectedBdt: number;
+        verifiedCount: number; pendingCount: number; rejectedCount: number;
+      };
     }>(`/api/admin/payments?${params.toString()}`);
   },
 
