@@ -4214,6 +4214,7 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
       testimonials?: Array<Record<string, unknown>>;
       navigationMenus?: Array<Record<string, unknown>>;
       mediaLibrary?: Array<{ id: string; name: string; url: string; folder: string; addedAtIso: string }>;
+      categories?: Array<Record<string, unknown>>;
     };
   };
   const before = await apiJson<SharedCmsSettings>('/api/bootstrap');
@@ -4271,6 +4272,12 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
     order: 1,
   };
   const nextOrder = ['catalog', 'teachers', 'testimonials', 'footer'];
+  const category = {
+    id: marker + '-category', slug: marker + '-category', nameBn: 'পরীক্ষামূলক ক্যাটাগরি',
+    nameEn: 'Native Admin Category QA', badge: 'QA', icon: 'book', colorFrom: '#38BDF8',
+    colorTo: '#2563EB', active: false, order: 1, featured: true,
+    descriptionBn: 'ক্যাটাগরি সংরক্ষণ পরীক্ষা', descriptionEn: 'Category settings persistence test',
+  };
   try {
     const saved = await apiJson('/api/admin/settings', {
       method: 'PUT',
@@ -4306,6 +4313,7 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
         testimonials: [testimonial],
         navigationMenus: [menu],
         mediaLibrary: [asset, ...(original.mediaLibrary || []).filter((item) => item.id !== asset.id)].slice(0, 80),
+        categories: [category, ...(original.categories || []).filter((item) => item.id !== category.id)],
       },
     });
     assert.equal(saved.status, 200);
@@ -4325,6 +4333,12 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
     assert.equal(shared.data.settings.testimonials?.[0]?.id, testimonial.id);
     assert.equal(shared.data.settings.navigationMenus?.[0]?.view, 'landing-english');
     assert.ok(shared.data.settings.mediaLibrary?.some((item) => item.id === asset.id && item.url === asset.url));
+    const savedCategory = shared.data.settings.categories?.find((item) => item.id === category.id);
+    assert.ok(savedCategory, 'Admin Category Builder changes must persist through the shared settings API');
+    assert.equal(savedCategory?.slug, category.slug);
+    assert.equal(savedCategory?.nameEn, category.nameEn);
+    assert.equal(savedCategory?.active, false, 'hidden category state must persist');
+    assert.equal(savedCategory?.order, 1, 'category ordering must persist');
   } finally {
     const restored = await apiJson('/api/admin/settings', {
       method: 'PUT',
@@ -4343,6 +4357,7 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
         testimonials: original.testimonials || [],
         navigationMenus: original.navigationMenus || [],
         mediaLibrary: (original.mediaLibrary || []).filter((item) => item.id !== asset.id),
+        categories: original.categories || [],
       },
     });
     assert.equal(restored.status, 200);
