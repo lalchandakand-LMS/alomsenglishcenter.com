@@ -1173,6 +1173,39 @@ function AdminOperationsPanels({
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
   const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [paymentHistory, setPaymentHistory] = useState<PaymentTransaction[]>([]);
+  const [paymentHistoryPage, setPaymentHistoryPage] = useState(1);
+  const [paymentHistoryTotal, setPaymentHistoryTotal] = useState(0);
+  const [paymentHistoryTotalPages, setPaymentHistoryTotalPages] = useState(0);
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
+  const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({ verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0 });
+  const [paymentHistoryRefreshKey, setPaymentHistoryRefreshKey] = useState(0);
+
+  useEffect(() => {
+    if (tab !== 'payments') return;
+    let cancelled = false;
+    setPaymentHistoryLoading(true);
+    setPaymentHistoryError(null);
+    adminApi.getAdminPayments({
+      page: paymentHistoryPage, limit: 25, status: payFilter, search: searchQuery.trim(),
+    }).then((result) => {
+      if (cancelled) return;
+      setPaymentHistory(result.payments);
+      setPaymentHistoryTotal(result.total);
+      setPaymentHistoryTotalPages(result.totalPages);
+      setPaymentHistoryTotals(result.totals);
+    }).catch((error) => {
+      if (cancelled) return;
+      setPaymentHistoryError(error instanceof Error ? error.message : 'Unable to load complete payment history.');
+    }).finally(() => {
+      if (!cancelled) setPaymentHistoryLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [tab, adminApi, paymentHistoryPage, payFilter, searchQuery, paymentHistoryRefreshKey]);
+
+  useEffect(() => { setPaymentHistoryPage(1); }, [payFilter, searchQuery]);
+
   const [examEditor, setExamEditor] = useState<Exam | null>(null);
   const [examForm, setExamForm] = useState({ title: '', titleBn: '', description: '', durationMinutes: 30, passMarkPercent: 40 });
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
@@ -2418,15 +2451,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'payments') {
-    const visible = payments.filter((p) => {
-      if (payFilter !== 'all' && p.status !== payFilter) return false;
-      if (!q) return true;
-      return (
-        p.txId.toLowerCase().includes(q) ||
-        p.studentName.toLowerCase().includes(q) ||
-        p.studentEmail.toLowerCase().includes(q)
-      );
-    });
+    const visible = paymentHistory;
     return (
       <div className="space-y-5">
         <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="payment-gateway-settings">
@@ -2459,13 +2484,14 @@ function AdminOperationsPanels({
         </section>
         <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-extrabold">Payment Verification Ledger ({visible.length})</h3>
+            <div><h3 className="text-base font-extrabold">Complete Payment History ({paymentHistoryTotal})</h3><p className={`mt-1 text-[11px] ${mutedText}`}>Verified: {formatLocalizedBdt(paymentHistoryTotals.verifiedBdt, lang)} · Pending: {formatLocalizedBdt(paymentHistoryTotals.pendingBdt, lang)} · Rejected: {formatLocalizedBdt(paymentHistoryTotals.rejectedBdt, lang)}</p></div>
+            <button type="button" onClick={() => void apiClient.downloadAdminPaymentsCsv({ status: payFilter, search: searchQuery.trim() }).catch((error) => onNotify(error instanceof Error ? error.message : 'Unable to export payment history.'))} disabled={paymentHistoryTotal === 0} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Export all matching CSV</button>
           <div className="flex gap-1.5">
             {(['all', 'pending', 'verified', 'rejected'] as const).map((f) => (
               <button
                 key={f}
                 type="button"
-                onClick={() => setPayFilter(f)}
+                onClick={() => { setPayFilter(f); setPaymentHistoryPage(1); }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
                   payFilter === f ? 'bg-[#1CAB55] text-white' : subPanelCls
                 }`}
@@ -2475,6 +2501,8 @@ function AdminOperationsPanels({
             ))}
           </div>
         </div>
+        {paymentHistoryError && <p role="alert" className="rounded-lg bg-rose-500/10 p-3 text-xs text-rose-400">{paymentHistoryError}</p>}
+        {paymentHistoryLoading && <p className={`text-xs ${mutedText}`}>Loading payment history…</p>}
         <div className="space-y-2.5">
           {visible.map((p) => (
             <div
@@ -2515,6 +2543,7 @@ function AdminOperationsPanels({
                     onClick={async () => {
                       try {
                         await adminApi.verifyPayment(p.id, 'verified');
+                        setPaymentHistoryRefreshKey((key) => key + 1);
                         onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
                         await onReload();
                       } catch (err) {
@@ -2534,6 +2563,7 @@ function AdminOperationsPanels({
                       if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
                       try {
                         await adminApi.verifyPayment(p.id, 'rejected');
+                        setPaymentHistoryRefreshKey((key) => key + 1);
                         onNotify(`Payment ${p.txId} marked rejected.`);
                         await onReload();
                       } catch (err) {
@@ -2549,6 +2579,14 @@ function AdminOperationsPanels({
               </div>
             </div>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+          <p className={`text-xs ${mutedText}`}>Showing {paymentHistoryTotal === 0 ? 0 : (paymentHistoryPage - 1) * 25 + 1}–{Math.min(paymentHistoryPage * 25, paymentHistoryTotal)} of {paymentHistoryTotal} payments</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={paymentHistoryPage <= 1 || paymentHistoryLoading} onClick={() => setPaymentHistoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+            <span className="text-xs tabular-nums">{paymentHistoryPage} / {Math.max(1, paymentHistoryTotalPages)}</span>
+            <button type="button" disabled={paymentHistoryPage >= paymentHistoryTotalPages || paymentHistoryLoading} onClick={() => setPaymentHistoryPage((page) => Math.min(paymentHistoryTotalPages, page + 1))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+          </div>
         </div>
         </div>
       </div>

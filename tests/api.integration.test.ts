@@ -836,6 +836,37 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
+  const paymentPage = await apiJson<{
+    payments: Array<{ id: string; txId: string }>;
+    page: number; limit: number; total: number; totalPages: number;
+    totals: { verifiedBdt: number; pendingBdt: number; rejectedBdt: number };
+  }>('/api/admin/payments?page=1&limit=10&status=pending&search=BKA99TEST77', { token: adminToken });
+  assert.equal(paymentPage.status, 200);
+  assert.equal(paymentPage.data.total, 1);
+  assert.equal(paymentPage.data.payments[0]?.id, createdPaymentId);
+  assert.equal(paymentPage.data.payments[0]?.txId, 'BKA99TEST77');
+  assert.equal(paymentPage.data.totals.pendingBdt, 1960);
+
+  const invalidPaymentFilter = await apiJson<{ error: string }>(
+    '/api/admin/payments?status=unknown', { token: adminToken }
+  );
+  assert.equal(invalidPaymentFilter.status, 400);
+
+  const paymentExport = await fetch(
+    `${baseUrl}/api/admin/payments/export.csv?status=pending&search=BKA99TEST77`,
+    { headers: { Authorization: `Bearer ${adminToken}`, 'x-admin-pin-token': adminPinToken } }
+  );
+  assert.equal(paymentExport.status, 200);
+  assert.ok((paymentExport.headers.get('content-type') || '').includes('text/csv'));
+  const paymentCsv = await paymentExport.text();
+  assert.match(paymentCsv, /BKA99TEST77/);
+  assert.match(paymentCsv, /\"Transaction ID\",\"Student\",\"Email\"/);
+
+  const exportWithoutPin = await fetch(`${baseUrl}/api/admin/payments/export.csv`, {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  });
+  assert.equal(exportWithoutPin.status, 403);
+
   // Low-stock threshold changes are Admin-PIN protected, range-validated and audited.
   const inventoryCourseId = 'ielts-band-8-mastery';
   const inventoryCourseBefore = await db.get<{ category: string; low_stock_threshold: number }>(
