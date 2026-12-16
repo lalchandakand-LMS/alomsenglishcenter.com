@@ -152,8 +152,17 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14%); }
 }
+@keyframes aec-hero-track-glow {
+  0%, 100% {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 24px rgba(255,255,255,.10), 0 12px 30px rgba(0,0,0,.28), 0 0 10px rgba(249,115,22,.10);
+  }
+  50% {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.20), inset 0 0 26px rgba(255,255,255,.14), 0 12px 30px rgba(0,0,0,.28), 0 0 20px rgba(249,115,22,.24), 0 0 34px rgba(251,191,36,.10);
+  }
+}
 .aec-hero-track-card {
   --aec-hero-card-angle: 0deg;
+  animation: aec-hero-track-glow 3.8s ease-in-out infinite;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -279,13 +288,13 @@
   filter: blur(3px);
   animation: aec-hero-card-sweep 3.8s ease-in-out infinite;
 }
-.aec-hero-track-card .aec-admission-card-badge {
+.aec-admission-card-badge {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   animation: aec-admission-badge-glow 2.2s ease-in-out infinite;
 }
-.aec-hero-track-card .aec-admission-card-badge::after {
+.aec-admission-card-badge::after {
   content: "";
   position: absolute;
   inset: -30% auto -30% -80%;
@@ -334,7 +343,9 @@
   .aec-hero-track-card::after,
   .aec-badge-gentle-bounce,
   .aec-hero-cta-glow,
-  .aec-hero-cta-glow::after {
+  .aec-hero-cta-glow::after,
+  .aec-admission-card-badge,
+  .aec-admission-card-badge::after {
     animation: none !important;
     transition: none !important;
   }
