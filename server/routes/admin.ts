@@ -1847,7 +1847,7 @@ adminRouter.put('/admission-applications/:applicationId', requireAdminPin, async
       res.status(400).json({ error: 'A valid applicant name and phone number are required.' });
       return;
     }
-    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       res.status(400).json({ error: 'A valid email address is required.' });
       return;
     }
@@ -1882,13 +1882,17 @@ adminRouter.put('/admission-applications/:applicationId', requireAdminPin, async
       res.status(400).json({ error: 'An application field is too long.' }); return;
     }
     const now = new Date().toISOString();
-    await db.run(
+    const updated = await db.run(
       `UPDATE admission_applications SET applicant_name = ?, phone = ?, email = ?, school_name = ?, class_name = ?,
        roll_number = ?, photo_url = ?, guardian_name = ?, guardian_phone = ?, guardian_relation = ?, address = ?,
-       quota = ?, branch_id = ?, course_id = ?, updated_at = ? WHERE id = ? AND status <> 'approved'`,
+       quota = ?, branch_id = ?, course_id = ?, updated_at = ? WHERE id = ? AND status <> 'approved' AND COALESCE(enrollment_id, '') = ''`,
       [applicantName, phone, email, values[0], values[1], values[2], values[3], values[4], values[5],
        values[6], values[7], values[8], branchId, courseId, now, req.params.applicationId]
     );
+    if (updated.changes !== 1) {
+      res.status(409).json({ error: 'The application changed or was linked to an enrollment. Refresh and try again.' });
+      return;
+    }
     await db.run(
       'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
@@ -1912,14 +1916,23 @@ adminRouter.delete('/admission-applications/:applicationId', requireAdminPin, as
       return;
     }
     const now = new Date().toISOString();
-    await db.transaction(async (tx) => {
-      await tx.run('DELETE FROM admission_applications WHERE id = ? AND status <> \'approved\' AND COALESCE(enrollment_id, \'\') = \'\'', [req.params.applicationId]);
+    const deleted = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        "DELETE FROM admission_applications WHERE id = ? AND status <> 'approved' AND COALESCE(enrollment_id, '') = ''",
+        [req.params.applicationId]
+      );
+      if (result.changes !== 1) return false;
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
          'admission_application_deleted', `Deleted admission application for ${String(application.applicant_name || 'unknown applicant')}`, now]
       );
+      return true;
     });
+    if (!deleted) {
+      res.status(409).json({ error: 'The application changed or was linked to an enrollment. Refresh and try again.' });
+      return;
+    }
     res.json({ deleted: req.params.applicationId });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete admission application.' });
