@@ -723,6 +723,54 @@ export default function App() {
     );
   }
 
+  // Keep the public site visibly in maintenance while preserving the Admin sign-in path.
+  // The API middleware already protects data endpoints; this screen prevents the normal
+  // public SPA from appearing as if the site were still open.
+  if (siteSettings.appSettings?.maintenanceMode === true && user?.role !== 'admin') {
+    const maintenanceMessage = lang === 'bn'
+      ? (siteSettings.appSettings.maintenanceMessageBn || 'ওয়েবসাইট ও অ্যাপ সাময়িক রক্ষণাবেক্ষণে রয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।')
+      : (siteSettings.appSettings.maintenanceMessageEn || 'The website and app are temporarily under maintenance. Please try again shortly.');
+    return (
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050814] px-5 py-12 text-white">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,165,233,0.12),transparent_50%)]" />
+        <section className="relative w-full max-w-xl rounded-3xl border border-orange-400/20 bg-slate-950/70 p-7 text-center shadow-2xl shadow-orange-950/20 backdrop-blur-xl sm:p-10">
+          <img src={siteSettings.logoUrl || '/aec-logo.png'} alt="Alom's English Center" className="mx-auto mb-6 h-20 w-20 rounded-2xl bg-white p-2 object-contain shadow-lg" />
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-300/30 bg-orange-500/10 text-2xl text-orange-300">⚙</div>
+          <p className="text-xs font-black uppercase tracking-[0.24em] text-orange-300">Alom's English Center</p>
+          <h1 className="mt-3 text-2xl font-black sm:text-3xl">{lang === 'bn' ? 'সাইটটি সাময়িক রক্ষণাবেক্ষণে রয়েছে' : 'We’ll be back shortly'}</h1>
+          <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-300">{maintenanceMessage}</p>
+          <button
+            type="button"
+            onClick={() => { setAuthModalMode('login'); setAuthModalOpen(true); }}
+            className="mt-7 rounded-xl bg-orange-500 px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400"
+          >
+            {lang === 'bn' ? 'অ্যাডমিন লগইন' : 'Admin Sign In'}
+          </button>
+          <p className="mt-4 text-[11px] text-slate-500">{lang === 'bn' ? 'অ্যাডমিন প্রবেশ চালু আছে।' : 'Administrator access remains available.'}</p>
+        </section>
+        <AuthModal
+          open={authModalOpen}
+          initialMode="login"
+          onClose={() => setAuthModalOpen(false)}
+          onAuthenticated={async (authenticatedUser) => {
+            setUser(authenticatedUser);
+            const destination = getRolePortalDestination(authenticatedUser.role, siteSettings);
+            setActiveView(destination.view);
+            const nextUrl = new URL(window.location.href);
+            nextUrl.search = '';
+            nextUrl.pathname = destination.path;
+            window.history.replaceState({ ...window.history.state, aecView: destination.view }, '', nextUrl);
+            await refreshStudentOverview();
+          }}
+          campuses={siteSettings.campuses || []}
+          logoUrl={siteSettings.seoMeta?.logoUrl || siteSettings.logoUrl || '/aec-logo.png'}
+          authPageSettings={{ ...(siteSettings.authPageSettings || {}), loginEnabled: true, registrationEnabled: false }}
+          lang={lang}
+        />
+      </div>
+    );
+  }
+
   const scrollToCatalog = () => handleNavigateCategory('all');
 
   return (
