@@ -161,8 +161,7 @@ function buildAdminPaymentFilter(query: Record<string, unknown>): { where: strin
   }
   const search = String(query.search || '').trim().slice(0, 120);
   if (search) {
-    const escaped = search.replace(/[\\%_]/g, (character) => `\\\\${character}`);
-    const pattern = `%${escaped}%`;
+    const pattern = `%${search}%`;
     clauses.push("(tx_id LIKE ? OR student_name LIKE ? OR student_email LIKE ? OR course_title LIKE ? OR gateway LIKE ?)");
     params.push(pattern, pattern, pattern, pattern, pattern);
   }
@@ -185,7 +184,7 @@ function mapAdminPayment(row: Record<string, unknown>) {
 
 function csvField(value: unknown): string {
   let text = String(value ?? '');
-  if (/^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+  if (/^[=+\\-@]/.test(text.trimStart())) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
