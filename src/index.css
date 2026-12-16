@@ -3247,3 +3247,29 @@
     scroll-margin-top: 1rem;
   }
 }
+
+/* Authentication modal primary action: emerald-teal shine, independent of Admin theme scope. */
+.aec-auth-primary {
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-auth-primary::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% -55%;
+  width: 38%;
+  pointer-events: none;
+  transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.38), transparent);
+}
+.aec-auth-primary:hover::after {
+  animation: aec-auth-shine-sweep .8s ease;
+}
+@keyframes aec-auth-shine-sweep {
+  from { transform: translateX(0) skewX(-20deg); }
+  to { transform: translateX(430%) skewX(-20deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-auth-primary::after { animation: none !important; }
+  .aec-auth-primary { transition: none !important; }
+}
