@@ -1839,14 +1839,14 @@ function AdminOperationsPanels({
               <input name="seatsTotal" type="number" min="1" max="10000" defaultValue={editingLiveClass?.seatsTotal || 30} aria-label="Total seats" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             ) : (
               <p className={`col-span-full rounded-lg border border-orange-500/20 bg-orange-500/5 px-3 py-2 text-[11px] ${mutedText}`}>
-                {liveClassMode === 'livekit' ? 'Large SFU room: 100 total participants, including the teacher (99 learner seats).' : 'Small P2P room: maximum 6 total participants.'}
+                {liveClassMode === 'livekit' ? 'LiveKit SFU target: 100 total participants, including the teacher (99 learner seats). Production capacity is not verified until the AEC SFU server and load tests are complete.' : 'Small P2P room: maximum 6 total participants.'}
               </p>
             )}
           </div>
           <label className="block text-xs font-semibold">Classroom type</label>
           <select value={liveClassMode} onChange={(event) => setLiveClassMode(event.target.value as 'external' | 'p2p' | 'livekit')} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="p2p">AEC Small Classroom · 6 participants</option>
-            <option value="livekit">AEC Large Classroom · 100 participants (teacher included)</option>
+            <option value="livekit">AEC LiveKit SFU · target 100 (server setup and load test required)</option>
             <option value="external">External meeting link</option>
           </select>
           {liveClassMode === 'p2p' || liveClassMode === 'livekit' ? (
@@ -1898,7 +1898,7 @@ function AdminOperationsPanels({
                       onNotify(error instanceof Error ? error.message : 'Unable to start AEC classroom.');
                     }
                   }} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-extrabold hover:bg-orange-500">
-                    {item.active ? (item.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (item.classMode === 'livekit' ? 'Start 100-person SFU' : 'Start AEC Classroom')}
+                    {item.active ? (item.classMode === 'livekit' ? 'Enter AEC LiveKit' : 'Enter AEC Classroom') : (item.classMode === 'livekit' ? 'Start LiveKit SFU (capacity unverified)' : 'Start AEC Classroom')}
                   </button>
                 )}
                 <button type="button" onClick={() => { setEditingLiveClass(item); setLiveClassMode(item.classMode || 'external'); setLiveCourseId(item.courseId || courses[0]?.id || ''); setLiveBatchId(item.batchId || ''); setLiveInstructorId(item.instructorId || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
