@@ -846,6 +846,32 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.ok(adminExamDirectory.data.exams.some((exam) => exam.id === 'exam-ielts-diagnostic-1'));
   assert.ok(adminExamDirectory.data.exams.every((exam) => Number.isInteger(exam.questionCount) && exam.questionCount >= 0));
 
+  const courseDirectoryNoPin = await apiJson('/api/admin/courses?page=1&limit=5', { token: adminToken, skipPinToken: true });
+  assert.equal(courseDirectoryNoPin.status, 403);
+  const courseDirectory = await apiJson<{ courses: Array<{ id: string }>; page: number; limit: number; total: number; totalPages: number; categories: string[] }>(
+    '/api/admin/courses?page=1&limit=5&status=published&sort=newest', { token: adminToken }
+  );
+  assert.equal(courseDirectory.status, 200);
+  assert.equal(courseDirectory.data.page, 1);
+  assert.equal(courseDirectory.data.limit, 5);
+  assert.ok(courseDirectory.data.courses.length <= 5);
+  assert.ok(courseDirectory.data.total >= courseDirectory.data.courses.length);
+  assert.ok(Array.isArray(courseDirectory.data.categories));
+  const invalidCourseDirectory = await apiJson<{ error: string }>(
+    '/api/admin/courses?page=0&limit=5', { token: adminToken }
+  );
+  assert.equal(invalidCourseDirectory.status, 400);
+  const batchDirectoryNoPin = await apiJson('/api/admin/batches?page=1&limit=5', { token: adminToken, skipPinToken: true });
+  assert.equal(batchDirectoryNoPin.status, 403);
+  const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string }>; page: number; limit: number; total: number }>(
+    '/api/admin/batches?page=1&limit=5', { token: adminToken }
+  );
+  assert.equal(batchDirectory.status, 200);
+  assert.equal(batchDirectory.data.page, 1);
+  assert.equal(batchDirectory.data.limit, 5);
+  assert.ok(batchDirectory.data.batches.length <= 5);
+  assert.ok(batchDirectory.data.total >= batchDirectory.data.batches.length);
+
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
     page: number; limit: number; total: number; totalPages: number;

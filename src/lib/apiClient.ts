@@ -874,6 +874,27 @@ export const apiClient = {
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
 
+  getAdminCourses: (filters: { page: number; limit?: number; status?: 'all' | 'published' | 'draft' | 'trash'; category?: string; search?: string; sort?: 'newest' | 'enrolled' | 'price' }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25),
+      status: filters.status || 'all', category: filters.category || 'all',
+      search: filters.search || '', sort: filters.sort || 'newest',
+    });
+    return request<{ courses: Course[]; page: number; limit: number; total: number; totalPages: number; categories: string[] }>(
+      '/api/admin/courses?' + params.toString()
+    );
+  },
+
+  getAdminBatches: (filters: { page: number; limit?: number; courseId?: string; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25),
+      courseId: filters.courseId || '', search: filters.search || '',
+    });
+    return request<{ batches: CourseBatch[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/batches?' + params.toString()
+    );
+  },
+
   getAdminUsers: (filters: { page: number; limit?: number; role?: 'all' | 'student' | 'teacher' | 'guardian' | 'other'; search?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page),

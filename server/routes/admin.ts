@@ -338,6 +338,98 @@ adminRouter.get('/payments/export.csv', requireAdminPin, async (req: Authenticat
   }
 });
 
+
+function parseAdminDirectoryPage(query: Record<string, unknown>) {
+  const page = Number(query.page || 1);
+  const limit = Number(query.limit || 25);
+  if (!Number.isInteger(page) || page < 1 || page > 100000 ||
+      !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('Directory page must be positive and page size must be between 1 and 100.');
+  }
+  return { page, limit, offset: (page - 1) * limit };
+}
+
+adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const query = req.query as Record<string, unknown>;
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    const status = String(query.status || 'all');
+    if (!['all', 'published', 'draft', 'trash'].includes(status)) {
+      res.status(400).json({ error: 'Course status must be all, published, draft or trash.' });
+      return;
+    }
+    if (status === 'trash') clauses.push('trashed = 1');
+    else {
+      clauses.push('trashed = 0');
+      if (status === 'published') clauses.push('published = 1');
+      if (status === 'draft') clauses.push('published = 0');
+    }
+    const category = String(query.category || '').trim().slice(0, 80);
+    if (category && category !== 'all') { clauses.push('category = ?'); params.push(category); }
+    const search = String(query.search || '').trim().slice(0, 120);
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(title) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?) OR LOWER(instructor_name) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const sort = String(query.sort || 'newest');
+    const orderBy = sort === 'price' ? 'price_bdt ASC, id ASC'
+      : sort === 'enrolled' ? 'enrolled_count DESC, created_at DESC, id DESC'
+      : 'created_at DESC, id DESC';
+    const db = getDb();
+    const [rows, count, categories] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM courses' + where + ' ORDER BY ' + orderBy + ' LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses' + where, params),
+      db.all<{ category: string }>("SELECT DISTINCT category FROM courses WHERE trashed = 0 ORDER BY category ASC"),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ courses: rows.map(mapCourseRow), page: paging.page, limit: paging.limit, total,
+      totalPages: Math.ceil(total / paging.limit), categories: categories.map((row) => String(row.category || '')) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load course directory.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
+adminRouter.get('/batches', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const query = req.query as Record<string, unknown>;
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    const courseId = String(query.courseId || '').trim().slice(0, 100);
+    if (courseId) { clauses.push('course_id = ?'); params.push(courseId); }
+    const search = String(query.search || '').trim().slice(0, 120);
+    if (search) { clauses.push('LOWER(name) LIKE LOWER(?)'); params.push('%' + search + '%'); }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM course_batches' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM course_batches' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ batches: rows.map((row) => ({
+      id: String(row.id), courseId: String(row.course_id), name: String(row.name),
+      startsAt: String(row.starts_at || ''), endsAt: String(row.ends_at || ''),
+      active: Number(row.active ?? 1) === 1, createdAt: String(row.created_at || ''),
+    })), page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load batch directory.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();
