@@ -92,6 +92,7 @@ import {
   sanitizeSlug,
   isStoreProductCategory,
   getExternalMeetingProvider,
+  isSafeExternalHttpUrl,
   STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
@@ -1898,7 +1899,7 @@ function AdminOperationsPanels({
                   <p className={`text-[11px] ${mutedText}`}>{item.instructorName} · {item.track} · {item.scheduledAtLabel}</p>
                   <p className={`text-[11px] ${mutedText}`}>{item.seatsBooked}/{item.seatsTotal} seats booked · {item.durationMinutes} min</p>
                 </div>
-                {item.classMode === 'external' && item.meetingLink && (
+                {item.classMode === 'external' && isSafeExternalHttpUrl(item.meetingLink) && (
                   <a href={item.meetingLink} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">Open {getExternalMeetingProvider(item.meetingLink) === 'zoom' ? 'Zoom host room' : getExternalMeetingProvider(item.meetingLink) === 'google_meet' ? 'Google Meet' : 'meeting'}</a>
                 )}
                 {(item.classMode === 'p2p' || item.classMode === 'livekit') && (
