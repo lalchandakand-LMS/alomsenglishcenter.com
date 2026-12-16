@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, Shi
 import type { CampusItem, SiteSettings, UserProfile } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
+import { getPasswordStrength, isValidBangladeshMobile, isValidEmail, isValidLoginIdentifier } from '../utils/authValidation';
 
 interface AuthModalProps {
   open: boolean;
@@ -92,6 +93,30 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    if (!verificationPending && !recoveryStep) {
+      if (mode === 'login' && !isValidLoginIdentifier(email.trim())) {
+        setError(bn ? 'সঠিক ইমেইল অথবা বাংলাদেশি মোবাইল নম্বর দিন।' : 'Enter a valid email address or Bangladesh mobile number.');
+        return;
+      }
+      if (mode === 'register') {
+        if (displayName.trim().length < 2) {
+          setError(bn ? 'কমপক্ষে ২ অক্ষরের সম্পূর্ণ নাম দিন।' : 'Enter a name with at least 2 characters.');
+          return;
+        }
+        if (!isValidEmail(email.trim())) {
+          setError(bn ? 'রেজিস্ট্রেশনের জন্য সঠিক ইমেইল ঠিকানা দিন।' : 'Enter a valid email address to register.');
+          return;
+        }
+        if (password.length < 8) {
+          setError(bn ? 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।' : 'Password must be at least 8 characters.');
+          return;
+        }
+        if (phone.trim() && !isValidBangladeshMobile(phone.trim())) {
+          setError(bn ? 'সঠিক বাংলাদেশি মোবাইল নম্বর দিন।' : 'Enter a valid Bangladesh mobile number.');
+          return;
+        }
+      }
+    }
     setBusy(true);
     try {
       if (recoveryStep === 'request') {
@@ -165,19 +190,20 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-0 sm:p-4" style={{ backgroundColor: authConfig.backgroundColor || '#071426' }}
+      onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#020612]/80 p-0 backdrop-blur-md sm:p-4"
     >
-      <div className="relative my-auto grid w-full max-w-[920px] grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-cyan-300/15 bg-[#060f26] shadow-[0_24px_90px_rgba(0,0,0,.55)] md:grid-cols-2 md:max-h-[calc(100vh-2rem)]">
+      <div data-testid="auth-modal-shell" className="relative z-10 my-auto grid w-full max-w-[920px] grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100vh-2rem)]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
           onClick={onClose}
-          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-slate-950/55 text-slate-200 shadow-lg backdrop-blur-md transition hover:border-cyan-300/40 hover:bg-slate-800"
+          className="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-slate-200 shadow-lg backdrop-blur-sm transition hover:border-emerald-300/50 hover:bg-slate-800"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <aside className={`relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
+        <aside className={`relative order-2 hidden overflow-hidden p-6 text-white md:col-start-2 md:flex md:flex-col md:justify-between sm:p-8 lg:p-10 ${authConfig.promoPanelEnabled ? '' : 'md:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
@@ -220,9 +246,9 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="flex h-full min-h-[560px] flex-col justify-center overflow-y-auto p-8 text-white">
+        <main className="order-1 flex min-h-[560px] flex-col justify-center overflow-y-auto bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] p-6 text-white sm:p-8 lg:p-10 md:col-start-1 md:min-h-0">
           <div className="w-full max-w-md">
-            <div className={`mb-8 lg:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+            <div className={`mb-8 md:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
@@ -252,10 +278,10 @@ export function AuthModal({
 
             {!verificationPending && (
               <div className="mb-7 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[.04] p-1.5">
-                {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-cyan-400/15 text-cyan-200 shadow-sm' : 'text-slate-400 hover:text-white'}`}>
+                {loginEnabled && <button type="button" onClick={() => { setMode('login'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'login' ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 text-white shadow-[0_0_22px_rgba(16,185,129,0.28)]' : 'text-slate-400 hover:text-white'}`}>
                   {bn ? 'লগইন' : 'Sign in'}
                 </button>}
-                {registrationEnabled && <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                {registrationEnabled && <button type="button" onClick={() => { setMode('register'); setError(null); setNotice(null); }} className={`rounded-xl py-3 text-sm font-bold transition ${mode === 'register' ? 'bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 text-white shadow-[0_0_22px_rgba(16,185,129,0.28)]' : 'text-slate-400 hover:text-white'}`}>
                   {bn ? 'রেজিস্ট্রেশন' : 'Create account'}
                 </button>}
               </div>
@@ -320,8 +346,25 @@ export function AuthModal({
                   </div>
                   <div className="relative">
                     <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} /><button type="button" aria-label={showPassword ? (bn ? "পাসওয়ার্ড লুকান" : "Hide password") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-cyan-300"><Eye className="h-4 w-4" />{showPassword ? <EyeOff className="h-4 w-4" /> : null}</button>
+                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} /><button type="button" aria-label={showPassword ? (bn ? "পাসওয়ার্ড লুকান" : "Hide password") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-emerald-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                   </div>
+                  {mode === 'register' && (() => {
+                    const strength = getPasswordStrength(password);
+                    const strengthLabel = bn
+                      ? strength.level === 'strong' ? 'শক্তিশালী' : strength.level === 'medium' ? 'মাঝারি' : 'দুর্বল'
+                      : strength.level === 'strong' ? 'Strong' : strength.level === 'medium' ? 'Medium' : 'Weak';
+                    return (
+                      <div className="mt-3" aria-live="polite">
+                        <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
+                          <span>{bn ? 'পাসওয়ার্ডের শক্তি' : 'Password strength'}</span>
+                          <span className={strength.level === 'strong' ? 'text-emerald-300' : strength.level === 'medium' ? 'text-amber-300' : 'text-rose-300'}>{strengthLabel}</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5" role="meter" aria-label={bn ? 'পাসওয়ার্ডের শক্তি' : 'Password strength'} aria-valuemin={0} aria-valuemax={3} aria-valuenow={strength.score}>
+                          {[1, 2, 3].map((step) => <span key={step} className={`h-1.5 rounded-full ${step <= strength.score ? strength.level === 'strong' ? 'bg-emerald-400' : strength.level === 'medium' ? 'bg-amber-400' : 'bg-rose-400' : 'bg-white/10'}`} />)}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -342,7 +385,7 @@ export function AuthModal({
               {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{error}</div>}
 
-              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-400 px-5 py-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-orange-500/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={busy || (verificationPending && verificationCode.length !== 6)} className="aec-auth-primary btn-shine group relative flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 px-5 py-4 text-sm font-extrabold text-white shadow-[0_10px_28px_rgba(16,185,129,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_34px_rgba(16,185,129,0.42)] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
                 {recoveryStep || verificationPending ? <ShieldCheck className="h-5 w-5" /> : mode === 'register' ? <UserPlus className="h-5 w-5" /> : <ArrowRight className="h-5 w-5" />}
                 {busy
                   ? (bn ? 'অপেক্ষা করুন...' : 'Please wait...')
@@ -362,7 +405,7 @@ export function AuthModal({
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {bn ? 'আপনার অ্যাকাউন্ট সুরক্ষিত রাখতে ইমেইল যাচাই প্রয়োজন।' : 'Email verification helps keep your account secure.'}
             </div>
-            <p className="mt-8 text-center text-xs text-slate-400">© {new Date().getFullYear()} Alom’s English Center · AEC</p>
+            <p className="mt-8 text-center text-xs text-slate-400">© 2026 Alom’s English Center · AEC</p>
           </div>
         </main>
       </div>
