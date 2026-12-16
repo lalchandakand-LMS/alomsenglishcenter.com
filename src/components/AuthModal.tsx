@@ -191,9 +191,9 @@ export function AuthModal({
       aria-modal="true"
       aria-labelledby="auth-modal-heading"
       onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}
-      className="fixed inset-0 z-[100] flex items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:items-start sm:p-4 md:items-center"
     >
-      <div data-testid="auth-modal-shell" className="relative z-10 my-auto grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:rounded-3xl md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
+      <div data-testid="auth-modal-shell" className="relative z-10 my-0 grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:my-0 sm:rounded-3xl md:my-auto md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
