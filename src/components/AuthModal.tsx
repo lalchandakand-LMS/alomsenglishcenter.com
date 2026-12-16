@@ -248,12 +248,18 @@ export function AuthModal({
 
         <main className="order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-14 text-white [overflow-wrap:anywhere] sm:px-6 sm:py-8 md:col-start-1 md:justify-center md:p-10 md:overflow-y-auto">
           <div className="mx-auto w-full min-w-0 max-w-md">
-            <div className={`mb-6 md:hidden rounded-2xl p-3 sm:p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+            <div className={`mb-6 md:hidden rounded-2xl p-3 sm:p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
                 <img src={logoUrl} alt="Alom's English Center logo" className="h-full w-full object-contain" />
               </div>
               <p className="mt-3 text-center text-lg font-black tracking-tight text-white">ALOM’S ENGLISH CENTER</p>
               <p className="mt-1 text-center text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Learn • Practice • Achieve</p>
+              <h3 className="mx-auto mt-3 max-w-lg text-center text-lg font-black leading-tight text-white [text-wrap:balance] sm:text-xl">
+                {bn ? (authConfig.welcomeTitleBn || 'ইংরেজি শেখা হোক আনন্দে!') : (authConfig.welcomeTitleEn || 'Learn English. Unlock your world.')}
+              </h3>
+              <p className="mx-auto mt-2 max-w-lg text-center text-xs leading-5 text-slate-100/90 sm:text-sm sm:leading-6 [text-wrap:pretty]">
+                {bn ? (authConfig.welcomeTextBn || 'IELTS, Spoken English ও একাডেমিক ইংরেজির প্রস্তুতি—এক জায়গায়।') : (authConfig.welcomeTextEn || 'Build confidence with expert-led courses, live classes and practice.')}
+              </p>
             </div>
 
             <div className="mb-7">
