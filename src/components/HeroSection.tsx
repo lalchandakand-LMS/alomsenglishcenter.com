@@ -271,13 +271,6 @@ export function HeroSection({
               const isFeatured = Boolean(track.highlighted);
               return (
                 <div key={track.id} className="relative flex min-w-0 flex-col items-center text-center">
-                  <span
-                    data-testid={`hero-track-admission-${track.id}`}
-                    className="aec-admission-card-badge mb-2 inline-flex items-center justify-center gap-1 rounded-full border border-orange-300/35 bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-extrabold leading-tight text-amber-200 shadow-[0_0_12px_rgba(249,115,22,.16)]"
-                  >
-                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" aria-hidden="true" />
-                    {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
-                  </span>
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
@@ -307,6 +300,14 @@ export function HeroSection({
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
                   </motion.button>
+                  <span
+                    data-testid={`hero-track-admission-${track.id}`}
+                    className="aec-admission-card-badge mt-2 inline-flex items-center justify-center gap-1 rounded-full border border-orange-300/35 bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-extrabold leading-tight text-amber-200 shadow-[0_0_12px_rgba(249,115,22,.16)]"
+                  >
+                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" aria-hidden="true" />
+                    {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
+                  </span>
+
                 </div>
               );
             })}
