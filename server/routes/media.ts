@@ -233,7 +233,7 @@ mediaRouter.put('/:filename/replace', requireRole('admin'), async (req: Authenti
       res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
       return;
     }
-    const buffer = Buffer.from(match[2].replace(/\\s+/g, ''), 'base64');
+    const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
     if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
       return;
