@@ -223,7 +223,7 @@ mediaRouter.put('/:filename/replace', requireRole('admin'), async (req: Authenti
       return;
     }
     const dataUrl = String((req.body as { dataUrl?: string }).dataUrl || '').trim();
-    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\\s]+)$/.exec(dataUrl);
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
     if (!match) {
       res.status(400).json({ error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.' });
       return;
