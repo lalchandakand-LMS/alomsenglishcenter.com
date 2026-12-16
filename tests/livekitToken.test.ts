@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveRoleClaimCurrent, isEligibleForLiveClassAttendance } from '../server/routes/liveClassroom.js';
+import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveLiveClassroomMember, isActiveRoleClaimCurrent, isEligibleForLiveClassAttendance } from '../server/routes/liveClassroom.js';
 
 function decodePayload(token: string) {
   const payload = token.split('.')[1];
@@ -129,6 +129,16 @@ test('LiveClassroom privileged actions reject stale or inactive role claims', ()
   assert.equal(isActiveRoleClaimCurrent('teacher', { role: 'student', active: 1 }), false);
   assert.equal(isActiveRoleClaimCurrent('admin', { role: 'admin', active: 0 }), false);
   assert.equal(isActiveRoleClaimCurrent('admin', undefined), false);
+});
+
+test('LiveKit media credentials require a current active room membership', () => {
+  const now = Date.parse('2026-12-16T12:00:00.000Z');
+  const recent = { left_at: null, last_seen_at: new Date(now - 5_000).toISOString() };
+  assert.equal(isActiveLiveClassroomMember(recent, now), true);
+  assert.equal(isActiveLiveClassroomMember(undefined, now), false);
+  assert.equal(isActiveLiveClassroomMember({ ...recent, left_at: new Date(now - 1_000).toISOString() }, now), false);
+  assert.equal(isActiveLiveClassroomMember({ ...recent, last_seen_at: new Date(now - 2 * 60 * 1000 - 1).toISOString() }, now), false);
+  assert.equal(isActiveLiveClassroomMember({ ...recent, last_seen_at: new Date(now + 1_000).toISOString() }, now), false);
 });
 
 test('Live Class attendance requires five continuous minutes and a recent heartbeat', () => {
