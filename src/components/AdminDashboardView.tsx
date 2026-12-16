@@ -1028,6 +1028,8 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
+  const [backupStatusError, setBackupStatusError] = useState(false);
   const [clockNow, setClockNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000);
@@ -1046,8 +1048,23 @@ function AdminOperationsPanels({
         if (active) setSystemHealthError(true);
       }
     };
+    const refreshBackupStatus = async () => {
+      try {
+        const status = await adminApi.getUpdateCenterStatus();
+        if (active) {
+          setBackupStatus(status);
+          setBackupStatusError(false);
+        }
+      } catch {
+        if (active) setBackupStatusError(true);
+      }
+    };
     void refreshSystemHealth();
-    const interval = window.setInterval(() => void refreshSystemHealth(), 60000);
+    void refreshBackupStatus();
+    const interval = window.setInterval(() => {
+      void refreshSystemHealth();
+      void refreshBackupStatus();
+    }, 60000);
     return () => {
       active = false;
       window.clearInterval(interval);
@@ -2045,11 +2062,24 @@ function AdminOperationsPanels({
               <div className="min-w-0 flex-1 space-y-2 text-[10px] font-semibold">
                 <p className={systemHealth?.ok ? 'text-emerald-300' : 'text-amber-300'}>Server: {systemHealth?.ok ? 'Online' : systemHealthError ? 'Check failed' : 'Checking'}</p>
                 <p className="text-cyan-200">Database: {systemHealth?.ok ? systemHealth.dbClient : 'Unconfirmed'}</p>
-                <p className="text-amber-200">Backup: {lang === 'bn' ? 'Backup & Restore-এ যাচাই করুন' : 'Check Backup & Restore'}</p>
-                <p className="text-violet-200">Security: {lang === 'bn' ? 'Audit Logs-এ যাচাই করুন' : 'Check Audit Logs'}</p>
+                <p className={backupStatusError ? 'text-amber-300' : backupStatus?.backups?.length ? 'text-emerald-300' : 'text-amber-300'}>
+                  Backup: {backupStatusError
+                    ? (lang === 'bn' ? 'অবস্থা পাওয়া যায়নি' : 'Status unavailable')
+                    : !backupStatus
+                      ? (lang === 'bn' ? 'যাচাই হচ্ছে…' : 'Checking…')
+                      : backupStatus.backups.length
+                        ? (lang === 'bn' ? `সর্বশেষ: ${new Date(backupStatus.backups[0].createdAt).toLocaleDateString('bn-BD')}` : `Latest: ${new Date(backupStatus.backups[0].createdAt).toLocaleDateString()}`)
+                        : (lang === 'bn' ? 'কোনো ব্যাকআপ নেই' : 'No backup found')}
+                </p>
+                <p className="text-violet-200">
+                  Security: {lang === 'bn' ? `অডিট রেকর্ড: ${logs.length}` : `Audit entries: ${logs.length}`}
+                </p>
               </div>
             </div>
-            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>\n            <button type="button" onClick={() => onSelectTab('updates')} className="w-full rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-3 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">Backup & Restore →</button>
+            <div className="aec-admin-equalizer mb-3" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ animationDelay: `${(index % 6) * 0.18}s`, height: `${8 + ((index * 7) % 18)}px` }} />)}</div>\n            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => onSelectTab('updates')} className="rounded-lg border border-cyan-300/25 bg-cyan-400/10 px-2 py-2 text-[10px] font-bold text-cyan-200 hover:bg-cyan-400/20">{lang === 'bn' ? 'ব্যাকআপ খুলুন →' : 'Backup & Restore →'}</button>
+              <button type="button" onClick={() => onSelectTab('audit-logs')} className="rounded-lg border border-violet-300/25 bg-violet-400/10 px-2 py-2 text-[10px] font-bold text-violet-200 hover:bg-violet-400/20">{lang === 'bn' ? 'অডিট লগ খুলুন →' : 'Audit Logs →'}</button>
+            </div>
           </div>
 
           <div className={`aec-admin-glass-panel rounded-2xl p-5 ${panelCls} xl:col-span-3`}>
