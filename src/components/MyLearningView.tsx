@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -25,6 +25,7 @@ import type {
   Enrollment,
   ExamAttempt,
   PaymentTransaction,
+  LiveClass,
   SiteSettings,
   UserProfile,
 } from '../types/lms';
@@ -38,6 +39,7 @@ import {
 import { formatLocalizedBdt, toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentReceipt';
 import { resolveCdnImageUrl } from '../utils/lmsLogic';
+import { getCurrentStudyStreak, getUpcomingEligibleLiveClasses } from '../utils/studentDashboard';
 
 interface MyLearningViewProps {
   user: UserProfile | null;
@@ -48,6 +50,7 @@ interface MyLearningViewProps {
   attendanceRecords: AttendanceRecord[];
   examAttempts: ExamAttempt[];
   assignmentSubmissions: AssignmentSubmission[];
+  liveClasses: LiveClass[];
   notifications: AppNotification[];
   seenNotificationIds: string[];
   siteSettings?: SiteSettings;
@@ -81,6 +84,7 @@ function StudentTabContent({
   attendanceRecords,
   examAttempts,
   assignmentSubmissions,
+  liveClasses,
   notifications,
   seenNotificationIds,
   siteSettings,
@@ -113,6 +117,19 @@ function StudentTabContent({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const upcomingLiveClasses = useMemo(
+    () => getUpcomingEligibleLiveClasses(liveClasses, enrollments, now),
+    [liveClasses, enrollments, now]
+  );
+  const currentStreak = useMemo(
+    () => getCurrentStudyStreak(attendanceRecords, new Date(now)),
+    [attendanceRecords, now]
+  );
 
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((s, e) => s + e.progressPercent, 0) / enrollments.length)
@@ -123,6 +140,17 @@ function StudentTabContent({
     const c = courseMap.get(enr.courseId);
     return Boolean(c?.title.toLowerCase().includes(q) || c?.category.toLowerCase().includes(q));
   });
+
+  const recommendedCourses = useMemo(() => {
+    const enrolledCourseIds = new Set(enrollments.map((enrollment) => enrollment.courseId));
+    return courses
+      .filter((course) => course.published && !course.trashed && !enrolledCourseIds.has(course.id))
+      .sort((a, b) =>
+        Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+        (b.enrolledCount || 0) - (a.enrolledCount || 0)
+      )
+      .slice(0, 3);
+  }, [courses, enrollments]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -289,6 +317,71 @@ function StudentTabContent({
             )}
           </div>
         </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <section className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-extrabold">{lang === 'bn' ? 'আপনার জন্য আগামী লাইভ ক্লাস' : 'Your Upcoming Live Classes'}</h2>
+              <button type="button" onClick={() => onNavigateView('live-classes')} className="text-[11px] font-bold text-cyan-300">
+                {lang === 'bn' ? 'সব ক্লাস' : 'All classes'} →
+              </button>
+            </div>
+            {upcomingLiveClasses.length ? upcomingLiveClasses.map((item) => {
+              const mins = Math.max(0, Math.floor((Date.parse(item.scheduledIso) - now) / 60000));
+              return (
+                <div key={item.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl p-3 ${subPanelCls}`}>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold">{item.title}</p>
+                    <p className={`mt-1 text-[10px] ${mutedText}`}>{item.instructorName} · {item.scheduledAtLabel}</p>
+                    <p className="mt-1 text-[10px] font-bold text-amber-300">
+                      {mins < 60
+                        ? (lang === 'bn' ? `${toLocalizedDigits(mins, lang)} মিনিট বাকি` : `${mins} min remaining`)
+                        : (lang === 'bn' ? `${toLocalizedDigits(Math.floor(mins / 60), lang)} ঘণ্টা বাকি` : `${Math.floor(mins / 60)}h remaining`)}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => onNavigateView('live-classes')} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-[10px] font-bold text-white">
+                    <Radio className="h-3 w-3" />{lang === 'bn' ? 'লাইভ ক্লাসে যান' : 'Join Live'}
+                  </button>
+                </div>
+              );
+            }) : <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'আপনার ভর্তি করা কোর্সে এখন কোনো নির্ধারিত লাইভ ক্লাস নেই।' : 'No upcoming live classes are available for your enrolled courses.'}</p>}
+          </section>
+
+          <section className={`rounded-2xl p-5 space-y-4 ${panelCls}`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-extrabold">{lang === 'bn' ? 'সাপ্তাহিক পড়াশোনার অগ্রগতি' : 'Weekly Study Progress'}</h2>
+              <span className="text-xs font-bold text-orange-300">{toLocalizedDigits(currentStreak, lang)} {lang === 'bn' ? 'দিনের স্ট্রিক' : 'day streak'}</span>
+            </div>
+            <p className={`text-xs ${mutedText}`}>
+              {lang === 'bn' ? 'উপস্থিতির রেকর্ড থেকে আপনার ধারাবাহিক পড়াশোনার দিন গণনা করা হয়েছে।' : 'Your current study streak is calculated from recorded attendance.'}
+            </p>
+          </section>
+        </div>
+
+        {recommendedCourses.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold">{lang === 'bn' ? 'আপনার জন্য জনপ্রিয় কোর্স' : 'Recommended Courses'}</h2>
+              <button type="button" onClick={onExploreCourses} className="text-xs font-bold text-cyan-300">
+                {lang === 'bn' ? 'সব কোর্স দেখুন' : 'Browse all'} →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {recommendedCourses.map((course) => (
+                <article key={course.id} className={`overflow-hidden rounded-xl ${panelCls}`}>
+                  <img src={resolveCdnImageUrl(course.thumbnailUrl, cdnBaseUrl)} alt={course.title} className="aspect-video w-full object-cover" />
+                  <div className="space-y-2 p-3">
+                    <h3 className="text-xs font-bold">{lang === 'bn' ? course.titleBn || course.title : course.title}</h3>
+                    <p className={`text-[10px] ${mutedText}`}>{course.instructorName}</p>
+                    <button type="button" onClick={onExploreCourses} className="w-full rounded-lg bg-gradient-to-r from-orange-500 to-amber-400 px-3 py-2 text-[10px] font-extrabold text-slate-950">
+                      {lang === 'bn' ? 'কোর্সের বিস্তারিত' : 'View Course'}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     );
   }
