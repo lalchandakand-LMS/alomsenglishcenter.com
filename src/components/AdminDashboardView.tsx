@@ -1339,7 +1339,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'attendance') {
-    const students = users.filter((item) => item.role === 'student' && item.active);
+    const students = users.filter((item) => item.role === 'student').sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <form onSubmit={async (event) => {
@@ -1365,8 +1365,8 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
-          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}</option>)}</select>
-          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed && course.instructorId === (liveInstructorId || editingLiveClass?.instructorId)).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+          <select name="studentEmail" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
+          <select name="courseId" required defaultValue={editingAssignment?.courseId || ""} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
           <button type="submit" disabled={students.length === 0 || !courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
