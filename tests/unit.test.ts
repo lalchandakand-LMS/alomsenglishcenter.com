@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { getSunriseMotionConfig, selectActiveSunriseScene } from '../src/utils/sunrise.js';
 import { buildOrganizationSchema } from '../src/utils/organizationSchema.js';
 import { buildPaymentReceiptHtml } from '../src/utils/paymentReceipt.js';
+import { getAttendanceDateKey, getCurrentStudyStreak, getUpcomingEligibleLiveClasses } from '../src/utils/studentDashboard.js';
 import {
   calculateCourseProgress,
   extractEmbedVideoUrl,
@@ -532,4 +533,49 @@ test('payment receipts distinguish verified payments from pending/rejected submi
   const verifiedHtml = buildPaymentReceiptHtml({ ...payment, status: 'verified' });
   assert.match(verifiedHtml, /Amount paid/);
   assert.doesNotMatch(verifiedHtml, /Amount submitted/);
+});
+
+
+test('student study streak has no seven-day cap and preserves SQL calendar dates', () => {
+  const now = new Date(2026, 11, 16, 9, 30);
+  const records = Array.from({ length: 10 }, (_, index) => {
+    const date = new Date(2026, 11, 16 - index);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { id: String(index), studentName: 'Student', courseTitle: 'IELTS', sessionDate: key, mode: 'online', status: 'present', recordedBy: 'admin', createdAt: key } as AttendanceRecord;
+  });
+  assert.equal(getCurrentStudyStreak(records, now), 10);
+  assert.equal(getAttendanceDateKey('2026-12-16'), '2026-12-16');
+  assert.equal(getAttendanceDateKey('not-a-date'), null);
+});
+
+test('student streak continues from yesterday when there is no attendance today', () => {
+  const records = Array.from({ length: 4 }, (_, index) => {
+    const date = new Date(2026, 11, 15 - index);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { id: String(index), studentName: 'Student', courseTitle: 'IELTS', sessionDate: key, mode: 'online', status: 'present', recordedBy: 'admin', createdAt: key } as AttendanceRecord;
+  });
+  assert.equal(getCurrentStudyStreak(records, new Date(2026, 11, 16, 8)), 4);
+});
+
+test('student upcoming live classes require an active matching course and batch enrollment', () => {
+  const enrollments = [
+    { id: 'e1', userId: 'u1', courseId: 'ielts', batchId: 'batch-a', enrolledAt: '2026-01-01', completedLessonIds: [], quizScores: {}, progressPercent: 10, status: 'active' },
+    { id: 'e2', userId: 'u1', courseId: 'spoken', enrolledAt: '2026-01-01', completedLessonIds: [], quizScores: {}, progressPercent: 0, status: 'pending' },
+  ] as Enrollment[];
+  const base = {
+    instructorName: 'Teacher', track: 'IELTS', scheduledAtLabel: 'Tomorrow',
+    scheduledIso: '2026-12-17T12:00:00.000Z', durationMinutes: 60, seatsTotal: 30,
+    seatsBooked: 4, meetingLink: 'https://example.com/class', active: true,
+  };
+  const classes = [
+    { ...base, id: 'eligible', title: 'IELTS batch A', courseId: 'ielts', batchId: 'batch-a' },
+    { ...base, id: 'wrong-batch', title: 'IELTS batch B', courseId: 'ielts', batchId: 'batch-b' },
+    { ...base, id: 'pending-enrollment', title: 'Spoken English', courseId: 'spoken' },
+    { ...base, id: 'unlinked', title: 'Open class without course' },
+    { ...base, id: 'inactive', title: 'Inactive', courseId: 'ielts', active: false },
+    { ...base, id: 'trashed', title: 'Trashed', courseId: 'ielts', trashed: true },
+    { ...base, id: 'past', title: 'Past', courseId: 'ielts', scheduledIso: '2026-12-15T12:00:00.000Z' },
+  ] as LiveClass[];
+  const result = getUpcomingEligibleLiveClasses(classes, enrollments, Date.parse('2026-12-16T00:00:00.000Z'));
+  assert.deepEqual(result.map((item) => item.id), ['eligible']);
 });
