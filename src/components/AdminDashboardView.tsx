@@ -364,10 +364,8 @@ export function AdminDashboardView({
         setAssignmentSubmissions([]);
         setFeedback('Admin records loaded, but assignment data could not be refreshed. Use Refresh to try again.');
       }
-      const examGroups = await Promise.all(ov.courses.map(async (course) => {
-        try { return await adminApi.getCourseExams(course.id); } catch { return []; }
-      }));
-      setExams(examGroups.flat());
+      const adminExams = await adminApi.getAdminExams();
+      setExams(adminExams);
       setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);

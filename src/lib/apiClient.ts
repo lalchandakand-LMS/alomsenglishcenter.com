@@ -357,6 +357,8 @@ export const apiClient = {
       body: JSON.stringify({ courseId, lessonId, answers }),
     }),
 
+  getAdminExams: () => request<{ exams: Exam[] }>('/api/admin/exams').then((result) => result.exams),
+
   getCourseExams: (courseId: string) =>
     request<{ exams: Exam[] }>(`/api/courses/${encodeURIComponent(courseId)}/exams`).then(
       (r) => r.exams

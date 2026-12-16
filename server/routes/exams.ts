@@ -41,6 +41,37 @@ async function hasActiveEnrollment(uid: string, courseId: string): Promise<boole
   return Boolean(row);
 }
 
+// Admin exam directory: one grouped query replaces one request per course.
+examsRouter.get('/admin/exams', requireAuth, requireRole('admin'), requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const rows = await getDb().all<Record<string, unknown>>(
+      `SELECT e.id, e.course_id, e.title, e.title_bn, e.description,
+              e.duration_minutes, e.pass_mark_percent, e.active, e.created_at,
+              COUNT(q.id) AS question_count
+       FROM exams e
+       LEFT JOIN exam_questions q ON q.exam_id = e.id
+       GROUP BY e.id, e.course_id, e.title, e.title_bn, e.description,
+                e.duration_minutes, e.pass_mark_percent, e.active, e.created_at
+       ORDER BY e.created_at DESC`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ exams: rows.map((row) => ({
+      id: String(row.id),
+      courseId: String(row.course_id),
+      title: String(row.title),
+      titleBn: row.title_bn ? String(row.title_bn) : '',
+      description: row.description ? String(row.description) : '',
+      durationMinutes: Number(row.duration_minutes ?? 20),
+      passMarkPercent: Number(row.pass_mark_percent ?? 60),
+      active: Number(row.active ?? 1) === 1,
+      questionCount: Number(row.question_count ?? 0),
+      createdAt: String(row.created_at),
+    })) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load Admin exam directory.' });
+  }
+});
+
 // List exams for a course (requires active enrollment or staff role)
 examsRouter.get('/courses/:courseId/exams', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
