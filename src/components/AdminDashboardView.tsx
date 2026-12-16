@@ -1853,6 +1853,16 @@ function AdminOperationsPanels({
             return <div key={batch.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
               <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
               <button type="button" onClick={async () => { try { await adminApi.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
+              <button type="button" onClick={async () => {
+                if (!window.confirm(`Permanently delete batch "${batch.name}"? This is only possible when no enrollments, lessons or scheduled live classes are linked.`)) return;
+                try {
+                  await adminApi.deleteCourseBatch(batch.id);
+                  onNotify(`Batch ${batch.name} deleted.`);
+                  await onReload();
+                } catch (error) {
+                  onNotify(error instanceof Error ? error.message : 'Unable to delete batch. Reassign linked students, lessons or live classes first.');
+                }
+              }} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-600">Delete</button>
             </div>;
           })}
         </section>

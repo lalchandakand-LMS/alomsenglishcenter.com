@@ -1023,6 +1023,11 @@ export const apiClient = {
       body: JSON.stringify(patch),
     }),
 
+  deleteCourseBatch: (batchId: string) =>
+    request<{ deleted: string }>(`/api/admin/batches/${encodeURIComponent(batchId)}`, {
+      method: 'DELETE',
+    }),
+
   updateEnrollment: (enrollmentId: string, patch: {
     userId?: string;
     courseId?: string;
