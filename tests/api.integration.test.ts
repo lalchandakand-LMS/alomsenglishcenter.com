@@ -849,7 +849,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   const courseDirectoryNoPin = await apiJson('/api/admin/courses?page=1&limit=5', { token: adminToken, skipPinToken: true });
   assert.equal(courseDirectoryNoPin.status, 403);
   const courseDirectory = await apiJson<{ courses: Array<{ id: string }>; page: number; limit: number; total: number; totalPages: number; categories: string[] }>(
-    '/api/admin/courses?page=1&limit=5&status=published&sort=newest', { token: adminToken }
+    '/api/admin/courses?page=1&limit=5&catalog=courses&status=published&sort=newest', { token: adminToken }
   );
   assert.equal(courseDirectory.status, 200);
   assert.equal(courseDirectory.data.page, 1);
@@ -857,6 +857,12 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.ok(courseDirectory.data.courses.length <= 5);
   assert.ok(courseDirectory.data.total >= courseDirectory.data.courses.length);
   assert.ok(Array.isArray(courseDirectory.data.categories));
+  assert.ok(courseDirectory.data.categories.every((category) => !['Book Store', 'Apparel & T-Shirts', 'Stationery', 'Accessories', 'Other Store Products'].includes(category)));
+  const storeProductsExcluded = await apiJson<{ total: number; courses: Array<{ id: string }> }>(
+    '/api/admin/courses?page=1&limit=5&catalog=courses&category=Book%20Store', { token: adminToken }
+  );
+  assert.equal(storeProductsExcluded.status, 200);
+  assert.equal(storeProductsExcluded.data.total, 0, 'Course catalogue must exclude Book Store products');
   const invalidCourseDirectory = await apiJson<{ error: string }>(
     '/api/admin/courses?page=0&limit=5', { token: adminToken }
   );
