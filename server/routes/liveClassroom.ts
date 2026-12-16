@@ -766,6 +766,13 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
     // Claim the student's single active-room slot and create membership atomically.
     // The primary key on user_id makes simultaneous joins to two rooms race-safe on MySQL and SQLite.
     const joinResult = await db.transaction(async (tx) => {
+      // Serialize seat allocation for this room on MySQL. Without a row lock,
+      // two concurrent joins can both read the same active count and each claim
+      // the final seat. SQLite already starts this transaction with BEGIN IMMEDIATE.
+      const roomLockQuery = db.client === 'mysql'
+        ? 'SELECT id FROM live_classes WHERE id = ? FOR UPDATE'
+        : 'SELECT id FROM live_classes WHERE id = ?';
+      await tx.get<{ id: string }>(roomLockQuery, [req.params.classId]);
       await tx.run(
         'UPDATE live_classroom_members SET left_at = ? WHERE user_id = ? AND left_at IS NULL AND last_seen_at < ?',
         [now, uid, staleBefore]
