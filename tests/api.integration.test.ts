@@ -2312,6 +2312,10 @@ test('8. Admin PIN rate-limiting and single-Admin policy are enforced', async ()
   const unchanged = await db.get<{ role: string }>('SELECT role FROM users WHERE uid = ?', [secUid]);
   assert.equal(unchanged?.role, 'student');
 
+  // Temporarily remove the fixture Admin from the database so both requests compete for the empty single-Admin slot.
+  // The signed Admin session remains the authenticated test actor; this direct fixture mutation is isolated to the temporary SQLite DB.
+  await db.run("UPDATE users SET role = 'teacher' WHERE email = ?", ['owner@alomsenglishcenter.com']);
+
   // Two simultaneous promotions must serialize: exactly one candidate can become Admin.
   const candidateA = await apiJson<{ user: { uid: string } }>('/api/auth/register', {
     method: 'POST',
