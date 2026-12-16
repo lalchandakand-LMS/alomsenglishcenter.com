@@ -223,7 +223,7 @@ mediaRouter.put('/:filename/replace', requireRole('admin'), async (req: Authenti
       return;
     }
     const dataUrl = String((req.body as { dataUrl?: string }).dataUrl || '').trim();
-    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\\s]+)$/.exec(dataUrl);
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
     if (!match) {
       res.status(400).json({ error: 'Invalid image payload. Expected PNG, JPEG, or WEBP data URI.' });
       return;
@@ -233,7 +233,7 @@ mediaRouter.put('/:filename/replace', requireRole('admin'), async (req: Authenti
       res.status(400).json({ error: 'Only PNG, JPG, and WEBP uploads are supported.' });
       return;
     }
-    const buffer = Buffer.from(match[2].replace(/\\s+/g, ''), 'base64');
+    const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
     if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
       res.status(400).json({ error: 'Image file size must be between 1 byte and 5 MB.' });
       return;
