@@ -3198,3 +3198,41 @@
 .aec-admin-wave-hand { transform-origin:70% 75%; animation:aec-admin-wave-hand 2.4s ease-in-out infinite; }
 .aec-admin-live-pulse { animation:aec-admin-live-pulse 1.8s ease-out infinite; }
 @media (prefers-reduced-motion:reduce) { .aec-admin-wave-hand,.aec-admin-live-pulse { animation:none !important; } }
+
+
+/* Admin tab workspaces must size to the shell's available content area.
+   The shell owns viewport height and scrolling; tab content must not create a
+   second viewport-sized, clipped layout inside it. */
+.aec-admin-workspace-content {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.aec-admin-workspace-content > :where(div, section, form) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: 0;
+}
+.aec-admin-workspace-content :where(.grid, .flex) {
+  min-width: 0;
+}
+.aec-admin-workspace-content :where(.grid > *, .flex > *) {
+  min-width: 0;
+}
+.aec-admin-workspace-content :where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+.aec-admin-workspace-content :where(input, select, textarea, button) {
+  max-width: 100%;
+}
+.aec-admin-workspace-content :where(table) {
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .aec-admin-workspace-content :where(.rounded-2xl, .rounded-3xl) {
+    scroll-margin-top: 1rem;
+  }
+}
