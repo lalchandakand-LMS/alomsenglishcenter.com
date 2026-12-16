@@ -1227,6 +1227,64 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   await db.run("UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?", [enrollment.status, studentUid, 'ielts-band-8-mastery']);
 });
 
+test('4b1. Admin can record attendance for an inactive registered student account', async () => {
+  const user = await db.get<{ active: number }>(
+    'SELECT active FROM users WHERE uid = ?',
+    [studentUid]
+  );
+  const enrollment = await db.get<{ status: string }>(
+    'SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?',
+    [studentUid, 'ielts-band-8-mastery']
+  );
+  const course = await db.get<{ title: string }>(
+    'SELECT title FROM courses WHERE id = ?',
+    ['ielts-band-8-mastery']
+  );
+  assert.ok(user, 'Expected the registered student fixture');
+  assert.ok(enrollment, 'Expected the student course enrollment fixture');
+  assert.ok(course?.title, 'Expected the enrolled IELTS course');
+
+  const sessionDate = '2001-01-01';
+  await db.run(
+    'DELETE FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+    [studentUid, 'ielts-band-8-mastery', sessionDate, 'offline']
+  );
+  await db.run(
+    'DELETE FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+    [studentUid, 'ielts-band-8-mastery', sessionDate, 'offline']
+  );
+
+  try {
+    await db.run('UPDATE users SET active = 0 WHERE uid = ?', [studentUid]);
+    await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+    const result = await apiJson<{ recorded: boolean; status: string }>('/api/branch/attendance', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        studentEmail: 'nabila.student@example.com',
+        courseTitle: course.title,
+        sessionDate,
+        mode: 'offline',
+        status: 'present',
+      },
+    });
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.recorded, true);
+    assert.equal(result.data.status, 'present');
+  } finally {
+    await db.run(
+      'DELETE FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+      [studentUid, 'ielts-band-8-mastery', sessionDate, 'offline']
+    );
+    await db.run(
+      'DELETE FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ?',
+      [studentUid, 'ielts-band-8-mastery', sessionDate, 'offline']
+    );
+    await db.run('UPDATE users SET active = ? WHERE uid = ?', [user.active, studentUid]);
+    await db.run('UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?', [enrollment.status, studentUid, 'ielts-band-8-mastery']);
+  }
+});
+
 test('4c. Assigned teacher can record attendance and only receives their attendance register', async () => {
   const login = await apiJson<{ token: string; user: { role: string; displayName: string } }>('/api/auth/login', {
     method: 'POST',
