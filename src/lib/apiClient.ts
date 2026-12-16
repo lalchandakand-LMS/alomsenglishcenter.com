@@ -872,6 +872,22 @@ export const apiClient = {
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
 
+  getAdminUsers: (filters: { page: number; limit?: number; role?: 'all' | 'student' | 'teacher' | 'guardian' | 'other'; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      limit: String(filters.limit || 25),
+      role: filters.role || 'all',
+      search: filters.search || '',
+    });
+    return request<{
+      users: UserProfile[];
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    }>(`/api/admin/users?${params.toString()}`);
+  },
+
   getAdminPayments: (filters: { page: number; limit?: number; status?: 'all' | 'pending' | 'verified' | 'rejected'; search?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page),

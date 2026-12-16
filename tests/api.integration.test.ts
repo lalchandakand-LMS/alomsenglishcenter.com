@@ -858,6 +858,27 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   );
   assert.equal(invalidPaymentFilter.status, 400);
 
+  const userPage = await apiJson<{
+    users: Array<{ uid: string; email: string; role: string }>;
+    page: number; limit: number; total: number; totalPages: number;
+  }>('/api/admin/users?page=1&limit=1&role=student&search=nabila.student', { token: adminToken });
+  assert.equal(userPage.status, 200);
+  assert.equal(userPage.data.page, 1);
+  assert.equal(userPage.data.limit, 1);
+  assert.equal(userPage.data.total, 1);
+  assert.equal(userPage.data.users.length, 1);
+  assert.equal(userPage.data.users[0]?.email, 'nabila.student@example.com');
+  assert.equal(userPage.data.users[0]?.role, 'student');
+
+  const userDirectoryNoPin = await apiJson('/api/admin/users?page=1&limit=1', {
+    token: adminToken, skipPinToken: true,
+  });
+  assert.equal(userDirectoryNoPin.status, 403);
+  const invalidUserRole = await apiJson('/api/admin/users?role=super_admin', { token: adminToken });
+  assert.equal(invalidUserRole.status, 400);
+  const invalidUserPageSize = await apiJson('/api/admin/users?page=1&limit=101', { token: adminToken });
+  assert.equal(invalidUserPageSize.status, 400);
+
   const paymentExport = await fetch(
     `${baseUrl}/api/admin/payments/export.csv?status=pending&search=BKA99TEST77`,
     { headers: { Authorization: `Bearer ${adminToken}`, 'x-admin-pin-token': adminPinToken } }
