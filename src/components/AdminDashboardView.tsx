@@ -2487,7 +2487,7 @@ function AdminOperationsPanels({
           <p className={`text-xs ${mutedText}`}>{courseDirectoryLoading ? 'Loading courses…' : `Showing ${courseDirectory.length ? ((courseDirectoryPage - 1) * 25 + 1) : 0}–${Math.min(courseDirectoryPage * 25, courseDirectoryTotal)} of ${courseDirectoryTotal} courses`}</p>
           <div className="flex items-center gap-2">
             <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage <= 1} onClick={() => setCourseDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
-            <span className="text-xs tabular-nums ${mutedText}">Page {courseDirectoryPage} / {Math.max(1, courseDirectoryPages)}</span>
+            <span className={`text-xs tabular-nums ${mutedText}`}>Page {courseDirectoryPage} / {Math.max(1, courseDirectoryPages)}</span>
             <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage >= courseDirectoryPages} onClick={() => setCourseDirectoryPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
           </div>
         </div>}
