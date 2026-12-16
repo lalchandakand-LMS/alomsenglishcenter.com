@@ -990,6 +990,17 @@ export const apiClient = {
       method: 'DELETE',
     }),
 
+  updateAdmissionApplication: (id: string, payload: Omit<AdmissionApplication, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'reviewedBy' | 'reviewedAt' | 'linkedUserId' | 'enrollmentId'>) =>
+    request<{ id: string; updatedAt: string }>(`/api/admin/admission-applications/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAdmissionApplication: (id: string) =>
+    request<{ deleted: string }>(`/api/admin/admission-applications/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
   createAdmissionApplication: (payload: Omit<AdmissionApplication, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'reviewedBy' | 'reviewedAt' | 'linkedUserId' | 'enrollmentId'>) =>
     request<{ id: string; status: string }>('/api/admin/admission-applications', {
       method: 'POST',
