@@ -911,6 +911,21 @@ export function isSafeNavigationUrl(url?: string): boolean {
   return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
 }
 
+export type ExternalMeetingProvider = 'zoom' | 'google_meet' | 'other';
+
+/** Identify common hosted meeting providers from a saved invitation URL. */
+export function getExternalMeetingProvider(url?: string): ExternalMeetingProvider {
+  if (!url) return 'other';
+  try {
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\\./, '');
+    if (hostname === 'zoom.us' || hostname.endsWith('.zoom.us') || hostname === 'zoom.com' || hostname.endsWith('.zoom.com')) return 'zoom';
+    if (hostname === 'meet.google.com') return 'google_meet';
+  } catch {
+    return 'other';
+  }
+  return 'other';
+}
+
 export function isSafeExternalHttpUrl(url?: string): boolean {
   const trimmed = (url || '').trim();
   if (!trimmed) return false;
