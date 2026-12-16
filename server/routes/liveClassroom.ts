@@ -16,6 +16,19 @@ export function isActiveRoleClaimCurrent(
   return Boolean(actor && Number(actor.active) === 1 && actor.role === claimedRole);
 }
 
+/** A media token is valid only while the user holds a fresh, active LMS room membership. */
+export function isActiveLiveClassroomMember(
+  member: { left_at: string | null; last_seen_at: string } | undefined,
+  nowMs = Date.now(),
+  maximumHeartbeatGapMs = 2 * 60 * 1000
+) {
+  if (!member || member.left_at !== null || !member.last_seen_at) return false;
+  const lastSeenAt = Date.parse(member.last_seen_at);
+  return Number.isFinite(lastSeenAt)
+    && nowMs - lastSeenAt <= maximumHeartbeatGapMs
+    && lastSeenAt <= nowMs;
+}
+
 /** Attendance requires five minutes of continuous membership with a recent heartbeat. */
 export function isEligibleForLiveClassAttendance(
   member: { joined_at: string; last_seen_at: string; left_at: string | null } | undefined,
@@ -235,6 +248,17 @@ liveClassroomRouter.post('/:classId/livekit-token', requireAuth, async (req: Aut
     }
     if (Number(access.liveClass.active ?? 0) !== 1 || String(access.liveClass.class_mode || '') !== 'livekit') {
       res.status(409).json({ error: 'This classroom is not configured for LiveKit.' });
+      return;
+    }
+
+    // Do not let an enrolled user bypass the LMS seat limit by requesting a
+    // media token directly. The join endpoint must first claim a room seat.
+    const membership = await getDb().get<{ left_at: string | null; last_seen_at: string }>(
+      'SELECT left_at, last_seen_at FROM live_classroom_members WHERE live_class_id = ? AND user_id = ?',
+      [req.params.classId, req.user!.uid]
+    );
+    if (!isActiveLiveClassroomMember(membership)) {
+      res.status(403).json({ error: 'Join the classroom and claim a seat before requesting media credentials.' });
       return;
     }
 

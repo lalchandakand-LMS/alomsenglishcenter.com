@@ -3475,6 +3475,15 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(Number(liveKitSeatCount?.seats_total), 99, '100 total SFU participants means 99 learner booking seats plus the teacher');
         assert.deepEqual(liveKitRoomCalls.map((call) => call.method), ['ListRooms', 'CreateRoom', 'ListRooms']);
         assert.equal(liveKitRoomCalls[1].body.maxParticipants, 100);
+      const liveKitJoin = await apiJson<{ mode: string; peers: unknown[]; iceServers: unknown[] }>(
+        '/api/live-classroom/' + actualClassId + '/join',
+        { method: 'POST', token: studentToken }
+      );
+      assert.equal(liveKitJoin.status, 200);
+      assert.equal(liveKitJoin.data.mode, 'livekit');
+      assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
+      assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
+
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -3529,14 +3538,6 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(claims.video.canSubscribe, true);
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
-      const liveKitJoin = await apiJson<{ mode: string; peers: unknown[]; iceServers: unknown[] }>(
-        '/api/live-classroom/' + actualClassId + '/join',
-        { method: 'POST', token: studentToken }
-      );
-      assert.equal(liveKitJoin.status, 200);
-      assert.equal(liveKitJoin.data.mode, 'livekit');
-      assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
-      assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
       const originalPermissionFetch = globalThis.fetch;
       let selfPermissionRequest: Record<string, unknown> | undefined;
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
