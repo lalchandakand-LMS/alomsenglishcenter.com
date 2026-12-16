@@ -316,31 +316,11 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req: Authenticated
       return;
     }
 
-    // Exclude the library's own index while checking actual content references.
-    const { mediaLibrary: _mediaLibrary, ...contentSettings } = settings;
-    const settingsReference = JSON.stringify(contentSettings).includes(safeName);
-    const courseReference = await db.get<{ id: string }>(
-      'SELECT id FROM courses WHERE thumbnail_url LIKE ? LIMIT 1',
-      [`%${safeName}%`]
-    );
-    const lessonReference = await db.get<{ id: string }>(
-      'SELECT id FROM lessons WHERE video_url LIKE ? LIMIT 1',
-      [`%${safeName}%`]
-    );
-    const userReference = await db.get<{ id: string }>(
-      'SELECT id FROM users WHERE avatar_url LIKE ? OR teacher_document_url LIKE ? LIMIT 1',
-      [`%${safeName}%`, `%${safeName}%`]
-    );
-    const admissionReference = await db.get<{ id: string }>(
-      'SELECT id FROM admission_applications WHERE photo_url LIKE ? LIMIT 1',
-      [`%${safeName}%`]
-    );
-    const assignmentReference = await db.get<{ id: string }>(
-      'SELECT id FROM assignment_submissions WHERE attachment_url LIKE ? LIMIT 1',
-      [`%${safeName}%`]
-    );
-    if (settingsReference || courseReference || lessonReference || userReference || admissionReference || assignmentReference) {
-      res.status(409).json({ error: 'This image is still used by website content. Replace its usage before deleting it.' });
+    // Use the same complete reference scan as the Media Library usage labels.
+    // Optional tables/columns on older installations are handled safely by getMediaUsage.
+    const usage = await getMediaUsage(asset, settings);
+    if (usage.length > 0) {
+      res.status(409).json({ error: `This image is still used by website content (${usage.join(', ')}). Replace its usage before deleting it.` });
       return;
     }
 
