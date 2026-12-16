@@ -289,7 +289,7 @@ export function AdminDashboardView({
       'createAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
-      'addGuardianReport', 'toggleCertificateRevoke', 'getStoreInventoryHistory', 'updateStoreInventory',
+      'addGuardianReport', 'toggleCertificateRevoke', 'updateStoreInventory',
     ]);
     return new Proxy(apiClient, {
       get(target, property) {
