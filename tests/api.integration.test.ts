@@ -3475,15 +3475,6 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(Number(liveKitSeatCount?.seats_total), 99, '100 total SFU participants means 99 learner booking seats plus the teacher');
         assert.deepEqual(liveKitRoomCalls.map((call) => call.method), ['ListRooms', 'CreateRoom', 'ListRooms']);
         assert.equal(liveKitRoomCalls[1].body.maxParticipants, 100);
-      } finally {
-        globalThis.fetch = originalFetch;
-      }
-    } finally {
-      if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
-      if (previousStartLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousStartLiveKitEnv.key;
-      if (previousStartLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousStartLiveKitEnv.secret;
-    }
-
       const liveKitJoin = await apiJson<{ mode: string; peers: unknown[]; iceServers: unknown[] }>(
         '/api/live-classroom/' + actualClassId + '/join',
         { method: 'POST', token: studentToken }
@@ -3492,6 +3483,15 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(liveKitJoin.data.mode, 'livekit');
       assert.deepEqual(liveKitJoin.data.peers, [], 'SFU clients must not create a P2P peer mesh');
       assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
+
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    } finally {
+      if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
+      if (previousStartLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousStartLiveKitEnv.key;
+      if (previousStartLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousStartLiveKitEnv.secret;
+    }
 
     // The LiveKit token route is fail-closed until the AEC-owned SFU is configured.
     await db.run("UPDATE live_classes SET class_mode = 'livekit' WHERE id = ?", [actualClassId]);
