@@ -167,7 +167,7 @@ export function AuthModal({
       aria-labelledby="auth-modal-heading"
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-0 sm:p-4" style={{ backgroundColor: authConfig.backgroundColor || '#071426' }}
     >
-      <div className="relative my-auto grid w-full max-w-[920px] grid-cols-1 items-stretch overflow-hidden rounded-3xl border border-cyan-300/15 bg-[#060f26] shadow-[0_24px_90px_rgba(0,0,0,.55)] md:grid-cols-2 md:max-h-[calc(100vh-2rem)]">
+      <div className="relative my-auto flex w-full max-w-[920px] flex-col items-stretch overflow-hidden rounded-3xl border border-cyan-300/15 bg-[#071426] shadow-[0_24px_90px_rgba(0,0,0,.55)] lg:max-h-[calc(100vh-2rem)] lg:flex-row">
         <button
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
@@ -177,7 +177,7 @@ export function AuthModal({
           <X className="h-5 w-5" />
         </button>
 
-        <aside className={`relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
+        <aside className={`relative order-2 hidden min-h-[420px] w-full shrink-0 overflow-hidden px-10 py-12 text-white lg:order-2 lg:flex lg:w-1/2 lg:flex-col lg:justify-between ${authConfig.promoPanelEnabled ? '' : 'lg:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
           <div className="absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#ffffff 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
@@ -220,7 +220,7 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="flex h-full min-h-[560px] flex-col justify-center overflow-y-auto p-8 text-white">
+        <main className="order-1 flex min-h-[560px] w-full flex-col justify-center overflow-y-auto bg-[#071426] p-8 text-white lg:order-1 lg:min-h-[680px] lg:w-1/2 lg:p-10">
           <div className="w-full max-w-md">
             <div className={`mb-8 lg:hidden rounded-2xl p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.86)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: 'cover', backgroundPosition: 'center' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
