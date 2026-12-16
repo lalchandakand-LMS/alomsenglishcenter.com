@@ -611,10 +611,10 @@ export function AdminDashboardView({
 
   return (
     <div className="aec-admin-reference-theme aec-admin-neon-canvas aec-neon-canvas relative min-h-0 w-full min-w-0">
-      <div aria-hidden="true" className="light-flare-blue pointer-events-none fixed -top-24 left-12 z-0 h-[340px] w-[380px] opacity-85" />
-      <div aria-hidden="true" className="light-flare-orange pointer-events-none fixed -top-16 -right-16 z-0 h-[340px] w-[380px] opacity-85" />
-      <div aria-hidden="true" className="light-flare-purple pointer-events-none fixed left-[38%] top-[40%] z-0 h-[360px] w-[420px] opacity-85" />
-      <div aria-hidden="true" className="light-flare-orange pointer-events-none fixed -bottom-24 -left-20 z-0 h-[380px] w-[380px] opacity-95" />
+      <div aria-hidden="true" className="light-flare-blue pointer-events-none absolute -top-24 left-12 z-0 h-[340px] w-[380px] opacity-85" />
+      <div aria-hidden="true" className="light-flare-orange pointer-events-none absolute -top-16 -right-16 z-0 h-[340px] w-[380px] opacity-85" />
+      <div aria-hidden="true" className="light-flare-purple pointer-events-none absolute left-[38%] top-[40%] z-0 h-[360px] w-[420px] opacity-85" />
+      <div aria-hidden="true" className="light-flare-orange pointer-events-none absolute -bottom-24 -left-20 z-0 h-[380px] w-[380px] opacity-95" />
       <div className="relative z-10 w-full min-w-0">
       <PortalWorkspaceShell
       role={user.role}
