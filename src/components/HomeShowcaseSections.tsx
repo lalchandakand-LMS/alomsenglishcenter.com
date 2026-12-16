@@ -580,12 +580,21 @@ export function HomeShowcaseSections({
               const branchAddress = lang === 'bn' ? camp.addressBn : camp.addressEn;
               const selected = trialForm.branch === camp.nameEn;
               return (
+                <SpotlightSurface
+                  spotlightColor={spotlightColor}
+                  spotlightRadius={260}
+                  intensityAlpha={0.22}
+                  borderGlowAlpha="E6"
+                  enabled={spotlightEnabled}
+                  colorfulBorder={colorfulBorderEnabled}
+                  className="min-w-0 rounded-2xl"
+                >
                 <button
                   key={camp.id}
                   type="button"
                   onClick={() => setTrialForm((prev) => ({ ...prev, branch: camp.nameEn }))}
                   aria-pressed={selected}
-                  className={`aec-glass-card aec-glass-sweep aec-classroom-feature-card aec-magic-bento-card min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
+                  className={`aec-glass-card aec-glass-sweep aec-classroom-feature-card aec-magic-bento-card min-w-0 h-full w-full rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
                 >
                   {camp.imageUrl && isSafeImageSrc(camp.imageUrl) && (
                     <span className="relative z-10 mb-3 block aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-black/30">
@@ -599,12 +608,22 @@ export function HomeShowcaseSections({
                   <span className="relative z-10 mt-2 block line-clamp-3 text-xs leading-relaxed text-slate-300">{branchAddress}</span>
                   {selected && <span className="relative z-10 mt-2 inline-flex rounded-full border border-[#1CAB55]/50 bg-[#1CAB55]/15 px-2 py-0.5 text-[10px] font-bold text-emerald-200">{lang === 'bn' ? 'নির্বাচিত' : 'SELECTED'}</span>}
                 </button>
+                </SpotlightSurface>
               );
             })}
           </div>
 
           <div className="relative z-10 mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {offlinePrograms.filter((prog) => prog.active !== false).map((prog, idx) => (
+              <SpotlightSurface
+                spotlightColor={spotlightColor}
+                spotlightRadius={240}
+                intensityAlpha={0.2}
+                borderGlowAlpha="E6"
+                enabled={spotlightEnabled}
+                colorfulBorder={colorfulBorderEnabled}
+                className="min-w-0 rounded-[28px] sm:rounded-[34px]"
+              >
               <button
                 key={prog.id}
                 type="button"
@@ -612,7 +631,7 @@ export function HomeShowcaseSections({
                   setTrialForm((prev) => ({ ...prev, track: prog.category }));
                   openTrial();
                 }}
-                className={`aec-program-card aec-glass-sweep relative flex h-[215px] min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
+                className={`aec-program-card aec-glass-sweep relative flex h-[215px] w-full min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
               >
                 <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3 text-center" style={{ background: ['linear-gradient(135deg,#EF4444,#B91C1C)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#DC2626,#991B1B)','linear-gradient(135deg,#EA580C,#9A3412)','linear-gradient(135deg,#991B1B,#450A0A)','linear-gradient(135deg,#1E293B,#0F172A)'][idx % 6] }}>
                   {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity" />}
@@ -623,6 +642,7 @@ export function HomeShowcaseSections({
                 <span className="mt-2 line-clamp-1 text-sm font-bold text-white">{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
                 <span className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
               </button>
+              </SpotlightSurface>
             ))}
           </div>
 
