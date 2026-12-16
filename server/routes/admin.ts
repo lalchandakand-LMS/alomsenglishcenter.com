@@ -1885,7 +1885,12 @@ adminRouter.put('/admission-applications/:applicationId', requireAdminPin, async
     const updated = await db.run(
       `UPDATE admission_applications SET applicant_name = ?, phone = ?, email = ?, school_name = ?, class_name = ?,
        roll_number = ?, photo_url = ?, guardian_name = ?, guardian_phone = ?, guardian_relation = ?, address = ?,
-       quota = ?, branch_id = ?, course_id = ?, updated_at = ? WHERE id = ? AND status <> 'approved' AND COALESCE(enrollment_id, '') = ''`,
+       quota = ?, branch_id = ?, course_id = ?,
+       review_note = CASE WHEN status = 'rejected' THEN '' ELSE review_note END,
+       reviewed_by = CASE WHEN status = 'rejected' THEN '' ELSE reviewed_by END,
+       reviewed_at = CASE WHEN status = 'rejected' THEN NULL ELSE reviewed_at END,
+       status = CASE WHEN status = 'rejected' THEN 'pending' ELSE status END,
+       updated_at = ? WHERE id = ? AND status <> 'approved' AND COALESCE(enrollment_id, '') = ''`,
       [applicantName, phone, email, values[0], values[1], values[2], values[3], values[4], values[5],
        values[6], values[7], values[8], branchId, courseId, now, req.params.applicationId]
     );
