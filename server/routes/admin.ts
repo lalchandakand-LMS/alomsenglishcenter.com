@@ -293,11 +293,17 @@ adminRouter.get('/payments', requireAdminPin, async (req: AuthenticatedRequest, 
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM payment_transactions${filter.where}`, filter.params
       ),
-      db.get<{ verified: number | string; pending: number | string; rejected: number | string }>(
+      db.get<{
+        verified: number | string; pending: number | string; rejected: number | string;
+        verifiedCount: number | string; pendingCount: number | string; rejectedCount: number | string;
+      }>(
         `SELECT
           COALESCE(SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END), 0) AS verified,
           COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END), 0) AS pending,
-          COALESCE(SUM(CASE WHEN status = 'rejected' THEN amount_bdt ELSE 0 END), 0) AS rejected
+          COALESCE(SUM(CASE WHEN status = 'rejected' THEN amount_bdt ELSE 0 END), 0) AS rejected,
+          SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount,
+          SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pendingCount,
+          SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejectedCount
          FROM payment_transactions${totalsFilter.where}`, totalsFilter.params
       ),
     ]);
@@ -309,6 +315,9 @@ adminRouter.get('/payments', requireAdminPin, async (req: AuthenticatedRequest, 
         verifiedBdt: Number(totals?.verified || 0),
         pendingBdt: Number(totals?.pending || 0),
         rejectedBdt: Number(totals?.rejected || 0),
+        verifiedCount: Number(totals?.verifiedCount || 0),
+        pendingCount: Number(totals?.pendingCount || 0),
+        rejectedCount: Number(totals?.rejectedCount || 0),
       },
     });
   } catch (err) {
