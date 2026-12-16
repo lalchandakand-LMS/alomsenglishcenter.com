@@ -44,6 +44,17 @@ The repository CI workflow runs TypeScript checks, the Node test suite, producti
 
 The current `main` branch already contains the database-backed Admin analytics trend panel and verified-payment revenue series. The older PR #342 is still open against an earlier base and has a merge-blocker note about stale overlapping files and chart scale semantics. Do not merge that branch as-is; the current implementation was clarified to state that each line is independently normalized, and the new API regression test covers all four ranges and verified-only totals.
 
+## Known functional gaps identified in source review
+
+These are not represented as completed features in the current Admin UI/API and need separate implementation decisions:
+
+- **Finance refunds/adjustments:** the current payment workflow supports verify/reject, verification notes, reporting and receipts; no refund or adjustment endpoint/action was found.
+- **Granular permissions:** the Users tab supports role assignment and account status/branch updates, but no per-module permission matrix was found. Keep the single Admin role as requested.
+- **Admin MFA:** the Admin PIN gate exists, while email OTP/recovery is present in account flows; a separate Admin MFA enrollment/challenge flow was not found.
+- **Large-table pagination:** Admin search/filter controls exist, but a consistent server-side pagination contract for high-volume Admin tables was not found.
+- **Operational health depth:** the dashboard reports application/database health and latest backup status; storage capacity and queue/cron health metrics were not found.
+- **Notification actions:** read/unread handling is present; actionable notification deep-link coverage was not established in this audit.
+
 ## Remaining validation gates
 
 These checks require a running authenticated browser session or a controlled staging environment and must not be simulated by writing to production:
