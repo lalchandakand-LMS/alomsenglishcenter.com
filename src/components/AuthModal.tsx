@@ -287,11 +287,21 @@ export function AuthModal({
               </div>
             )}
 
-            {!verificationPending && !recoveryStep && socialProviders.facebook && (
+            {!verificationPending && !recoveryStep && (socialProviders.google || socialProviders.facebook) && (
               <div className="mb-6 space-y-3">
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                  
-                  {socialProviders.facebook && <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 items-center justify-center gap-3 rounded-xl border border-[#1877F2] bg-[#1877F2] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]"><span className="text-xl font-black">f</span>{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</a>}
+                  {socialProviders.google && (
+                    <a href={`/api/auth/oauth/google?mode=${mode}`} className="flex h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] px-3 text-sm font-bold text-slate-100 transition hover:bg-white/10">
+                      <span aria-hidden="true" className="shrink-0 text-xl font-black text-[#4285F4]">G</span>
+                      <span className="truncate">{bn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google'}</span>
+                    </a>
+                  )}
+                  {socialProviders.facebook && (
+                    <a href={`/api/auth/oauth/facebook?mode=${mode}`} className="flex h-12 min-w-0 items-center justify-center gap-2 rounded-xl border border-[#1877F2] bg-[#1877F2] px-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#166FE5]">
+                      <span aria-hidden="true" className="shrink-0 text-xl font-black">f</span>
+                      <span className="truncate">{bn ? 'Facebook দিয়ে চালিয়ে যান' : 'Continue with Facebook'}</span>
+                    </a>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-px flex-1 bg-slate-200" />{bn ? 'অথবা ইমেইল / মোবাইল দিয়ে' : 'or continue with email / mobile'}<span className="h-px flex-1 bg-slate-200" /></div>
               </div>
@@ -396,7 +406,6 @@ export function AuthModal({
                       ? (bn ? 'নিরাপদে লগইন করুন' : 'Sign in securely')
                       : (bn ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create my account')}
               </button>
-              {!verificationPending && !recoveryStep && socialProviders.google && <a href={"/api/auth/oauth/google?mode=" + mode} className="mt-3 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[.06] px-4 text-sm font-bold text-slate-100 transition hover:bg-white/10"><span className="text-xl font-black text-[#4285F4]">G</span>{bn ? "Google দিয়ে লগইন করুন" : "Continue with Google"}</a>}
             </form>
 
             {!verificationPending && !recoveryStep && mode === 'login' && email.includes('@') && <button type="button" onClick={() => { setRecoveryStep('request'); setError(null); setNotice(null); }} className="mt-5 w-full text-center text-sm font-bold text-emerald-700">{bn ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?'}</button>}
