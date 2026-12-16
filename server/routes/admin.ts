@@ -198,6 +198,8 @@ adminRouter.get('/payments', requireAdminPin, async (req: AuthenticatedRequest, 
       return;
     }
     const filter = buildAdminPaymentFilter(req.query as Record<string, unknown>);
+    // Keep the status summary independent of the selected status tab, while honoring the search term.
+    const totalsFilter = buildAdminPaymentFilter({ ...req.query, status: 'all' });
     const db = getDb();
     const [rows, count, totals] = await Promise.all([
       db.all<Record<string, unknown>>(
@@ -212,7 +214,7 @@ adminRouter.get('/payments', requireAdminPin, async (req: AuthenticatedRequest, 
           COALESCE(SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END), 0) AS verified,
           COALESCE(SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END), 0) AS pending,
           COALESCE(SUM(CASE WHEN status = 'rejected' THEN amount_bdt ELSE 0 END), 0) AS rejected
-         FROM payment_transactions${filter.where}`, filter.params
+         FROM payment_transactions${totalsFilter.where}`, totalsFilter.params
       ),
     ]);
     const total = Number(count?.total || 0);
