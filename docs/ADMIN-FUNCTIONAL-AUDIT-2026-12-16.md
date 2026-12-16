@@ -11,7 +11,7 @@ Preserve the single Admin role, existing Admin PIN gate, existing portal shell, 
 | Area | Evidence reviewed | Audit status |
 |---|---|---|
 | Admin access | `adminRouter.use(requireRole('admin'))`; PIN verification and `requireAdminPin` protect Admin endpoints | Source verified; integration coverage exists |
-| Admin overview | Database-backed overview, analytics, visitor analytics, audit/activity records | Source verified; needs live-data comparison |
+| Admin overview | Database-backed overview, 7d/30d/3m/12m trends, verified-only revenue, visitor analytics and activity records | Source verified; range/revenue regression coverage added; needs live-data comparison |
 | Courses and categories | Course CRUD/archive, category editing through persisted site settings, course builder | Source verified; course CRUD regression test exists |
 | Lessons, exams, assignments | Admin lesson, exam/question and assignment APIs and dashboard actions | Source verified; exam/question integration coverage exists |
 | Live classes and batches | Live-class controls, batch create/update/delete and classroom monitor | Source verified; batch CRUD integration test exists |
@@ -35,9 +35,14 @@ Preserve the single Admin role, existing Admin PIN gate, existing portal shell, 
 
 ## Existing automated test coverage found
 
-The integration suite contains focused cases for Admin PIN/single-Admin enforcement, payment verification and reversal, course CRUD/archive, batch CRUD, branch CMS synchronization, certificate edit/revoke, media upload and reference-safe deletion, admission review, guardian/branch-manager isolation, session revocation, analytics, and shared CMS settings.
+The integration suite contains focused cases for Admin PIN/single-Admin enforcement, payment verification and reversal, course CRUD/archive, batch CRUD, branch CMS synchronization, certificate edit/revoke, media upload and reference-safe deletion, admission review, guardian/branch-manager isolation, session revocation, analytics summary counts, and shared CMS settings. This audit branch additionally tests every Admin analytics trend range, empty buckets, Admin PIN enforcement, and exclusion of pending/rejected payments from verified revenue.
 
 The repository CI workflow runs TypeScript checks, the Node test suite, production builds, and release ZIP validation. The audit branch must pass that workflow before merge.
+
+
+## Existing open analytics change
+
+The current `main` branch already contains the database-backed Admin analytics trend panel and verified-payment revenue series. The older PR #342 is still open against an earlier base and has a merge-blocker note about stale overlapping files and chart scale semantics. Do not merge that branch as-is; the current implementation was clarified to state that each line is independently normalized, and the new API regression test covers all four ranges and verified-only totals.
 
 ## Remaining validation gates
 
