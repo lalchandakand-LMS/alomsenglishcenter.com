@@ -42,14 +42,15 @@ export function CourseDistributionDonut({ courses, lang }: { courses: Course[]; 
                 cx="64" cy="64" r={radius}
                 fill="none"
                 stroke={segment.color}
-                strokeWidth={selected ? 19.5 : 17}
+                strokeWidth={17}
                 strokeLinecap="butt"
                 strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`}
                 strokeDashoffset={-segmentOffset}
                 transform="rotate(-90 64 64)"
                 opacity={activeCategory && !selected ? 0.35 : 1}
+                pointerEvents="stroke"
                 filter={selected ? 'url(#aec-course-donut-glow)' : undefined}
-                className="cursor-pointer transition-all duration-200"
+                className="cursor-pointer transition-opacity duration-150"
                 onMouseEnter={() => setActiveCategory(segment.name)}
                 onFocus={() => setActiveCategory(segment.name)}
                 onBlur={() => setActiveCategory(null)}
