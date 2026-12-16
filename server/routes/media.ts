@@ -193,7 +193,7 @@ mediaRouter.post('/upload', requireAuth, async (req: AuthenticatedRequest, res) 
       const settings = await getSiteSettings(db);
       const updated: SiteSettings = {
         ...settings,
-        mediaLibrary: [asset, ...(settings.mediaLibrary || [])].slice(0, 80),
+        mediaLibrary: [asset, ...(settings.mediaLibrary || [])],
       };
       await db.run(
         "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
