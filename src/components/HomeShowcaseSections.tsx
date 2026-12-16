@@ -585,7 +585,7 @@ export function HomeShowcaseSections({
                   type="button"
                   onClick={() => setTrialForm((prev) => ({ ...prev, branch: camp.nameEn }))}
                   aria-pressed={selected}
-                  className={`aec-glass-card aec-glass-sweep min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
+                  className={`aec-glass-card aec-glass-sweep aec-classroom-feature-card aec-magic-bento-card min-w-0 rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
                 >
                   {camp.imageUrl && isSafeImageSrc(camp.imageUrl) && (
                     <span className="relative z-10 mb-3 block aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-black/30">
