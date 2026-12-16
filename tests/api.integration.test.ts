@@ -2671,6 +2671,60 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
 });
 
 
+test('Admin analytics trends validate all ranges, empty buckets and verified-only BDT revenue', async () => {
+  const course = await db.get<{ id: string }>('SELECT id FROM courses ORDER BY id LIMIT 1');
+  assert.ok(course, 'seed course is required for the analytics fixture');
+  const now = new Date();
+  const dateAt = (daysBack: number, monthsBack = 0) => {
+    const date = new Date(now);
+    date.setUTCHours(12, 0, 0, 0);
+    if (monthsBack) date.setUTCMonth(date.getUTCMonth() - monthsBack);
+    if (daysBack) date.setUTCDate(date.getUTCDate() - daysBack);
+    return date.toISOString();
+  };
+  const fixtures = [
+    { id: 'analytics-trend-7d', amount: 100, status: 'verified', at: dateAt(2) },
+    { id: 'analytics-trend-30d', amount: 200, status: 'verified', at: dateAt(10) },
+    { id: 'analytics-trend-3m', amount: 300, status: 'verified', at: dateAt(0, 2) },
+    { id: 'analytics-trend-12m', amount: 400, status: 'verified', at: dateAt(0, 6) },
+    { id: 'analytics-trend-pending', amount: 500, status: 'pending', at: dateAt(0) },
+    { id: 'analytics-trend-rejected', amount: 700, status: 'rejected', at: dateAt(0) },
+  ];
+  try {
+    for (const fixture of fixtures) {
+      await db.run(
+        'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [fixture.id, fixture.id, 'analytics-trend-user', 'Analytics Trend Student', 'analytics-trend@example.test', course.id, 'Analytics Trend Course', 'test', fixture.amount, fixture.amount, fixture.status, fixture.at, fixture.at]
+      );
+    }
+
+    const noPin = await apiJson('/api/admin/analytics-overview?range=7d', { token: adminToken, skipPinToken: true });
+    assert.equal(noPin.status, 403, 'analytics trends must require the Admin PIN grant');
+    const unsupported = await apiJson('/api/admin/analytics-overview?range=90d', { token: adminToken });
+    assert.equal(unsupported.status, 400, 'unsupported date ranges must be rejected');
+
+    const expected: Record<string, { buckets: number; revenue: number }> = {
+      '7d': { buckets: 7, revenue: 100 },
+      '30d': { buckets: 30, revenue: 300 },
+      '3m': { buckets: 3, revenue: 600 },
+      '12m': { buckets: 12, revenue: 1000 },
+    };
+    for (const [range, values] of Object.entries(expected)) {
+      const response = await apiJson<{ range: string; interval: string; trend: Array<{ bucket: string; students: number; enrollments: number; revenue: number }>; sampledAt: string }>(
+        '/api/admin/analytics-overview?range=' + range, { token: adminToken }
+      );
+      assert.equal(response.status, 200, range + ' analytics range should load');
+      assert.equal(response.data.range, range);
+      assert.equal(response.data.trend.length, values.buckets);
+      assert.equal(response.data.interval, range === '3m' || range === '12m' ? 'month' : 'day');
+      assert.equal(response.data.trend.reduce((sum, item) => sum + item.revenue, 0), values.revenue, range + ' must sum verified revenue only');
+      assert.ok(response.data.trend.some((item) => item.revenue === 0), range + ' should preserve empty buckets');
+    }
+  } finally {
+    for (const fixture of fixtures) await db.run('DELETE FROM payment_transactions WHERE id = ?', [fixture.id]);
+  }
+});
+
 test('Session revocation invalidates copied tokens on logout and password change while refreshing the current device', async () => {
   const registered = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/register', {
     method: 'POST',
