@@ -263,13 +263,6 @@ export function AdminDashboardView({
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
-  const [paymentHistory, setPaymentHistory] = useState<PaymentTransaction[]>([]);
-  const [paymentHistoryPage, setPaymentHistoryPage] = useState(1);
-  const [paymentHistoryTotal, setPaymentHistoryTotal] = useState(0);
-  const [paymentHistoryTotalPages, setPaymentHistoryTotalPages] = useState(0);
-  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
-  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
-  const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({ verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0 });
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
   const [batches, setBatches] = useState<CourseBatch[]>([]);
@@ -1180,13 +1173,20 @@ function AdminOperationsPanels({
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
   const [attendanceEditForm, setAttendanceEditForm] = useState({ sessionDate: '', mode: 'online' as 'online' | 'offline', status: 'present' as 'present' | 'late' | 'absent' });
   const [payFilter, setPayFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+  const [paymentHistory, setPaymentHistory] = useState<PaymentTransaction[]>([]);
+  const [paymentHistoryPage, setPaymentHistoryPage] = useState(1);
+  const [paymentHistoryTotal, setPaymentHistoryTotal] = useState(0);
+  const [paymentHistoryTotalPages, setPaymentHistoryTotalPages] = useState(0);
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
+  const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({ verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0 });
 
   useEffect(() => {
-    if (activeTab !== 'payments' || !isAdminUser || pinRequired) return;
+    if (tab !== 'payments') return;
     let cancelled = false;
     setPaymentHistoryLoading(true);
     setPaymentHistoryError(null);
-    apiClient.getAdminPayments({
+    adminApi.getAdminPayments({
       page: paymentHistoryPage, limit: 25, status: payFilter, search: searchQuery.trim(),
     }).then((result) => {
       if (cancelled) return;
@@ -1196,13 +1196,12 @@ function AdminOperationsPanels({
       setPaymentHistoryTotals(result.totals);
     }).catch((error) => {
       if (cancelled) return;
-      if (error instanceof ApiError && (error.pinRequired || error.status === 403)) setPinRequired(true);
       setPaymentHistoryError(error instanceof Error ? error.message : 'Unable to load complete payment history.');
     }).finally(() => {
       if (!cancelled) setPaymentHistoryLoading(false);
     });
     return () => { cancelled = true; };
-  }, [activeTab, isAdminUser, pinRequired, paymentHistoryPage, payFilter, searchQuery]);
+  }, [tab, adminApi, paymentHistoryPage, payFilter, searchQuery]);
 
   useEffect(() => { setPaymentHistoryPage(1); }, [payFilter, searchQuery]);
 
