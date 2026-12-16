@@ -877,7 +877,7 @@ export const apiClient = {
   getAdminCourses: (filters: { page: number; limit?: number; status?: 'all' | 'published' | 'draft' | 'trash'; category?: string; search?: string; sort?: 'newest' | 'enrolled' | 'price' }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25),
-      status: filters.status || 'all', category: filters.category || 'all',
+      catalog: 'courses', status: filters.status || 'all', category: filters.category || 'all',
       search: filters.search || '', sort: filters.sort || 'newest',
     });
     return request<{ courses: Course[]; page: number; limit: number; total: number; totalPages: number; categories: string[] }>(
