@@ -198,9 +198,9 @@ export function AuthModal({
           type="button"
           aria-label={bn ? 'বন্ধ করুন' : 'Close'}
           onClick={onClose}
-          className="absolute right-4 top-4 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-slate-200 shadow-lg backdrop-blur-sm transition hover:border-emerald-300/50 hover:bg-slate-800"
+          className="pointer-events-auto absolute right-4 top-4 z-[60] inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-emerald-300/60 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#071127]"
         >
-          <X className="h-5 w-5" />
+          <X className="pointer-events-none h-5 w-5 shrink-0" aria-hidden="true" />
         </button>
 
         <aside className={`relative order-2 hidden overflow-hidden p-6 text-white md:col-start-2 md:flex md:flex-col md:justify-between sm:p-8 lg:p-10 ${authConfig.promoPanelEnabled ? '' : 'md:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
@@ -312,7 +312,7 @@ export function AuthModal({
                 <div>
                   <label className={labelClass}>{bn ? (mode === 'login' && !recoveryStep ? 'ইমেইল বা মোবাইল নম্বর' : 'ইমেইল ঠিকানা') : (mode === 'login' && !recoveryStep ? 'Email or mobile number' : 'Email address')}</label>
                   <div className="relative">
-                    <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Mail className="pointer-events-none absolute inset-y-0 left-0 my-auto ml-4 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                     <input type={mode === 'login' && !recoveryStep ? 'text' : 'email'} required autoComplete={mode === 'login' && !recoveryStep ? 'username' : 'email'} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={mode === 'login' && !recoveryStep ? (bn ? 'ইমেইল / 01XXXXXXXXX' : 'Email / 01XXXXXXXXX') : 'name@example.com'} className={inputClass} />
                   </div>
                 </div>
@@ -323,7 +323,7 @@ export function AuthModal({
                   <div>
                     <label className={labelClass}>{bn ? 'মোবাইল নম্বর' : 'Mobile number'}</label>
                     <div className="relative">
-                      <Phone className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <Phone className="pointer-events-none absolute inset-y-0 left-0 my-auto ml-4 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                       <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" className={inputClass} />
                     </div>
                     <p className="mt-1 text-xs text-slate-500">{bn ? 'ফোন নম্বর যাচাই (SMS OTP) চালু না হওয়া পর্যন্ত ইমেইল দিয়েই সাইন ইন করতে হবে।' : 'Sign in with email until phone-number verification (SMS OTP) is enabled.'}</p>
@@ -345,8 +345,8 @@ export function AuthModal({
                     {mode === 'register' && <span className="text-[11px] font-medium text-slate-400">{bn ? 'কমপক্ষে ৮ অক্ষর' : 'At least 8 characters'}</span>}
                   </div>
                   <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} /><button type="button" aria-label={showPassword ? (bn ? "পাসওয়ার্ড লুকান" : "Hide password") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")} onClick={() => setShowPassword(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:text-emerald-300">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                    <Lock className="pointer-events-none absolute inset-y-0 left-0 my-auto ml-4 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                    <input type={showPassword ? 'text' : 'password'} required minLength={mode === 'register' ? 8 : 6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={inputClass} /><button type="button" aria-label={showPassword ? (bn ? "পাসওয়ার্ড লুকান" : "Hide password") : (bn ? "পাসওয়ার্ড দেখান" : "Show password")} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-2 inline-flex h-9 w-9 my-auto items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/5 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">{showPassword ? <EyeOff className="pointer-events-none h-4 w-4 shrink-0" aria-hidden="true" /> : <Eye className="pointer-events-none h-4 w-4 shrink-0" aria-hidden="true" />}</button>
                   </div>
                   {mode === 'register' && (() => {
                     const strength = getPasswordStrength(password);
