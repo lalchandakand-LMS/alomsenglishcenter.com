@@ -1180,6 +1180,7 @@ function AdminOperationsPanels({
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
   const [paymentHistoryTotals, setPaymentHistoryTotals] = useState({ verifiedBdt: 0, pendingBdt: 0, rejectedBdt: 0 });
+  const [paymentHistoryRefreshKey, setPaymentHistoryRefreshKey] = useState(0);
 
   useEffect(() => {
     if (tab !== 'payments') return;
@@ -1201,7 +1202,7 @@ function AdminOperationsPanels({
       if (!cancelled) setPaymentHistoryLoading(false);
     });
     return () => { cancelled = true; };
-  }, [tab, adminApi, paymentHistoryPage, payFilter, searchQuery]);
+  }, [tab, adminApi, paymentHistoryPage, payFilter, searchQuery, paymentHistoryRefreshKey]);
 
   useEffect(() => { setPaymentHistoryPage(1); }, [payFilter, searchQuery]);
 
@@ -2542,6 +2543,7 @@ function AdminOperationsPanels({
                     onClick={async () => {
                       try {
                         await adminApi.verifyPayment(p.id, 'verified');
+                        setPaymentHistoryRefreshKey((key) => key + 1);
                         onNotify(`Payment ${p.txId} verified & enrollment unlocked.`);
                         await onReload();
                       } catch (err) {
@@ -2561,6 +2563,7 @@ function AdminOperationsPanels({
                       if (!window.confirm(`Reject payment ${p.txId} for ${formatLocalizedBdt(p.amountBdt, lang)}?`)) return;
                       try {
                         await adminApi.verifyPayment(p.id, 'rejected');
+                        setPaymentHistoryRefreshKey((key) => key + 1);
                         onNotify(`Payment ${p.txId} marked rejected.`);
                         await onReload();
                       } catch (err) {
