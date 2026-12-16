@@ -42,6 +42,20 @@ test('external live-class invitation links identify Zoom and Google Meet safely'
   assert.equal(getExternalMeetingProvider(undefined), 'other');
 });
 
+test('category editor keeps unsaved changes visible when the settings save fails', () => {
+  const categoryEditor = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminCourseCategoriesTab.tsx'),
+    'utf8'
+  );
+  const adminDashboard = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
+    'utf8'
+  );
+  assert.match(categoryEditor, /onSave: \(\) => Promise<boolean>/);
+  assert.match(categoryEditor, /const saved\s*=\s*await onSave\(\);\s*if\(saved\)\s*setBaseline\(/);
+  assert.match(adminDashboard, /onSave=\{\(\) => handleSaveSettings\(cmsDraft\)\}/);
+});
+
 test('public navbar menu options do not animate or transition', () => {
   const navbarSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/Navbar.tsx'),
