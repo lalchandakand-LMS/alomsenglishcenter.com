@@ -16,7 +16,7 @@ import {
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
-import { isStoreProductCategory, validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import { isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 
 export const adminRouter = Router();
 
@@ -360,6 +360,15 @@ adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, r
       res.status(400).json({ error: 'Course status must be all, published, draft or trash.' });
       return;
     }
+    const catalog = String(query.catalog || 'all');
+    if (!['all', 'courses'].includes(catalog)) {
+      res.status(400).json({ error: 'Course catalog must be all or courses.' });
+      return;
+    }
+    if (catalog === 'courses') {
+      clauses.push(`category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`);
+      params.push(...STORE_PRODUCT_CATEGORIES);
+    }
     if (status === 'trash') clauses.push('trashed = 1');
     else {
       clauses.push('trashed = 0');
@@ -386,7 +395,10 @@ adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, r
         [...params, paging.limit, paging.offset]
       ),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses' + where, params),
-      db.all<{ category: string }>("SELECT DISTINCT category FROM courses WHERE trashed = 0 ORDER BY category ASC"),
+      db.all<{ category: string }>(
+        `SELECT DISTINCT category FROM courses WHERE trashed = 0 AND category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')}) ORDER BY category ASC`,
+        [...STORE_PRODUCT_CATEGORIES]
+      ),
     ]);
     const total = Number(count?.total || 0);
     res.setHeader('Cache-Control', 'no-store');
