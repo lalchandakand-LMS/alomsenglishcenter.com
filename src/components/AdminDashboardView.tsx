@@ -266,8 +266,6 @@ export function AdminDashboardView({
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
   const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
-  const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
-  const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
@@ -1027,6 +1025,8 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
+  const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
