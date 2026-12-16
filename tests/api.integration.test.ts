@@ -836,6 +836,16 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
+  const adminExamNoPin = await apiJson('/api/admin/exams', { token: adminToken, skipPinToken: true });
+  assert.equal(adminExamNoPin.status, 403);
+  const adminExamDirectory = await apiJson<{ exams: Array<{ id: string; courseId: string; questionCount: number }> }>(
+    '/api/admin/exams', { token: adminToken }
+  );
+  assert.equal(adminExamDirectory.status, 200);
+  assert.ok(Array.isArray(adminExamDirectory.data.exams));
+  assert.ok(adminExamDirectory.data.exams.some((exam) => exam.id === 'exam-ielts-diagnostic-1'));
+  assert.ok(adminExamDirectory.data.exams.every((exam) => Number.isInteger(exam.questionCount) && exam.questionCount >= 0));
+
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
     page: number; limit: number; total: number; totalPages: number;
