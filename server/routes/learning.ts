@@ -28,6 +28,7 @@ export function mapEnrollmentRow(row: Record<string, unknown>): Enrollment {
     userId: String(row.user_id),
     courseId: String(row.course_id),
     batchId: row.batch_id ? String(row.batch_id) : null,
+    batchName: row.batch_name ? String(row.batch_name) : undefined,
     enrolledAt: String(row.enrolled_at),
     completedLessonIds,
     quizScores,
