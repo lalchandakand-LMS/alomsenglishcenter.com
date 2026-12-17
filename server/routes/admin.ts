@@ -364,6 +364,36 @@ function parseAdminDirectoryPage(query: Record<string, unknown>) {
   return { page, limit, offset: (page - 1) * limit };
 }
 
+adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const limit = Number(req.query.limit || 50);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      res.status(400).json({ error: 'Course option limit must be between 1 and 100.' });
+      return;
+    }
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses = ['trashed = 0', `category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`];
+    const params: Array<string | number> = [...STORE_PRODUCT_CATEGORIES];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(title) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?))');
+      params.push(pattern, pattern);
+    }
+    const db = getDb();
+    const rows = await db.all<{ id: string; title: string; category: string; published: number | string }>(
+      'SELECT id, title, category, published FROM courses WHERE ' + clauses.join(' AND ') +
+      ' ORDER BY title COLLATE NOCASE ASC, id ASC LIMIT ?', [...params, limit]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ courses: rows.map((row) => ({
+      id: String(row.id), title: String(row.title || ''), category: String(row.category || ''),
+      published: Number(row.published) === 1,
+    })) });
+  } catch {
+    res.status(500).json({ error: 'Unable to load course options.' });
+  }
+});
+
 adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);

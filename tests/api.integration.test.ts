@@ -2063,6 +2063,35 @@ test('6d. Admin branch CMS supports create, update and safe archive with databas
   }
 });
 
+test('6f. Admin course options are PIN-protected, searchable and bounded', async () => {
+  const courseId = 'native-course-options-' + Date.now();
+  await db.run(
+    'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?)',
+    [courseId, 'AEC Course Options Search Fixture', 'Integration test fixture', 'IELTS', 'Intermediate', 'AEC QA Teacher', new Date().toISOString(), new Date().toISOString()]
+  );
+  try {
+    const locked = await apiJson('/api/admin/course-options?search=Options', { token: adminToken, skipPinToken: true });
+    assert.equal(locked.status, 403, 'course options must require an Admin PIN grant');
+
+    const invalidLimit = await apiJson('/api/admin/course-options?limit=101', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(invalidLimit.status, 400);
+
+    const searched = await apiJson<{ courses: Array<{ id: string; title: string; category: string; published: boolean }> }>(
+      '/api/admin/course-options?search=' + encodeURIComponent('Options'), {
+        token: adminToken, pinToken: adminPinToken,
+      }
+    );
+    assert.equal(searched.status, 200);
+    assert.ok(searched.data.courses.some((course) => course.id === courseId));
+    const option = searched.data.courses.find((course) => course.id === courseId)!;
+    assert.deepEqual(Object.keys(option).sort(), ['category', 'id', 'published', 'title']);
+  } finally {
+    await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+  }
+});
+
 test('6f. Admin course CRUD supports create, update and recoverable archive', async () => {
   const courseId = 'native-admin-crud-course-' + Date.now();
   const draft = {
