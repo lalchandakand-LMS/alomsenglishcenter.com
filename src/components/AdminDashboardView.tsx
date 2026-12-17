@@ -105,6 +105,7 @@ import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { AdminCertificatesPanel } from './AdminCertificatesPanel';
 import { MarketingWorkspace } from './MarketingWorkspace';
+import { AdminModuleDashboard } from './AdminModuleDashboard';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
@@ -138,6 +139,12 @@ type AdminUserOption = Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' 
 
 type AdminTab =
   | 'analytics'
+  | 'course-dashboard'
+  | 'payments-dashboard'
+  | 'marketing-dashboard'
+  | 'admissions-dashboard'
+  | 'attendance-dashboard'
+  | 'employee-dashboard'
   | 'visitor-analytics'
   | 'audit-logs'
   | 'guardians'
@@ -665,6 +672,17 @@ export function AdminDashboardView({
       ],
     },
     {
+      groupLabel: lang === 'bn' ? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Module Dashboards',
+      items: [
+        { id: 'course-dashboard', label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course Dashboard', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'marketing-dashboard', label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard', icon: <Megaphone className="w-4 h-4" /> },
+        { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
+        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
+        { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
+      ],
+    },
+    {
       groupLabel: lang === 'bn' ? 'একাডেমিক' : 'Academic',
       items: [
         { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courseStats?.totalCourses ?? activeCourses.length },
@@ -884,6 +902,7 @@ export function AdminDashboardView({
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
           categories={cmsDraft.categories || []}
+          marketingCampaignCount={cmsDraft.marketingCampaigns?.length || 0}
           guardianReports={guardianReports}
           onReload={async () => {
             await loadOverview();
@@ -1118,6 +1137,7 @@ function AdminOperationsPanels({
   branchManagers,
   campuses,
   categories,
+  marketingCampaignCount,
   guardianReports,
   onReload,
   onNotify,
@@ -1149,6 +1169,7 @@ function AdminOperationsPanels({
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
   categories: CategoryDefinition[];
+  marketingCampaignCount: number;
   guardianReports: GuardianReport[];
   onReload: () => Promise<void>;
   onNotify: (msg: string) => void;
@@ -2546,6 +2567,109 @@ function AdminOperationsPanels({
         </section>
       </div>
     );
+  }
+
+  if (tab === 'course-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'কোর্স মডিউল ড্যাশবোর্ড' : 'Course Module Dashboard'}
+      description={lang === 'bn' ? 'কোর্স, ক্যাটাগরি, লেকচার, ব্যাচ ও একাডেমিক কার্যক্রম এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor courses, categories, lessons, batches and academic activity from one workspace.'}
+      stats={[
+        { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count' },
+        { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? courses.filter((item) => item.published && !item.trashed).length, detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
+        { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClasses.length, detail: lang === 'bn' ? 'তালিকাভুক্ত লাইভ ক্লাস' : 'Listed live classes' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'কোর্স পরিচালনা' : 'Manage courses', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'ক্যাটাগরি পরিচালনা' : 'Manage categories', onClick: () => onSelectTab('categories') },
+        { label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & lectures', onClick: () => onSelectTab('lessons') },
+        { label: lang === 'bn' ? 'ব্যাচ' : 'Batches', onClick: () => onSelectTab('batches') },
+        { label: lang === 'bn' ? 'পরীক্ষা' : 'Exams', onClick: () => onSelectTab('exams') },
+      ]}
+    />;
+  }
+  if (tab === 'payments-dashboard') {
+    const verifiedPayments = payments.filter((item) => item.status === 'verified');
+    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'পেমেন্ট মডিউল ড্যাশবোর্ড' : 'Payments Module Dashboard'}
+      description={lang === 'bn' ? 'লেনদেন যাচাই, বকেয়া পর্যবেক্ষণ, আয় ও রসিদ ব্যবস্থাপনার কেন্দ্রীয় জায়গা।' : 'A central workspace for transaction verification, pending dues, revenue and receipts.'}
+      stats={[
+        { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: payments.length, detail: lang === 'bn' ? 'লোড করা পেমেন্ট রেকর্ড' : 'Loaded payment records' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending', value: payments.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
+        { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + verifiedRevenue.toLocaleString(), detail: lang === 'bn' ? 'যাচাইকৃত পেমেন্টের যোগফল' : 'Sum of verified payments' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
+        { label: lang === 'bn' ? 'আয় ও রিপোর্ট' : 'Income & reports', onClick: () => onSelectTab('finance') },
+        { label: lang === 'bn' ? 'কুপন ও ছাড়' : 'Coupons & discounts', onClick: () => onSelectTab('coupons') },
+      ]}
+    />;
+  }
+  if (tab === 'marketing-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'মার্কেটিং মডিউল ড্যাশবোর্ড' : 'Marketing Module Dashboard'}
+      description={lang === 'bn' ? 'SEO, প্রচারণার পরিকল্পনা, ক্যাম্পেইন ও অনুমোদনের কাজ এক জায়গায় পরিচালনা করুন।' : 'Manage SEO, promotion planning, campaigns and approvals in one workspace.'}
+      stats={[
+        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingCampaignCount, detail: lang === 'bn' ? 'সংরক্ষিত ক্যাম্পেইন রেকর্ড' : 'Saved campaign records' },
+        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
+        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'SEO ও ক্যাম্পেইন' : 'SEO & campaigns', onClick: () => onSelectTab('marketing') },
+        { label: lang === 'bn' ? 'কোর্স ক্যাটালগ' : 'Course catalogue', onClick: () => onSelectTab('courses') },
+        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', onClick: () => onSelectTab('enrollments') },
+      ]}
+    />;
+  }
+  if (tab === 'admissions-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'ভর্তি মডিউল ড্যাশবোর্ড' : 'Admissions Module Dashboard'}
+      description={lang === 'bn' ? 'ভর্তি আবেদন, এনরোলমেন্ট ও শিক্ষার্থী রূপান্তরের অগ্রগতি পর্যবেক্ষণ করুন।' : 'Track admission applications, enrollments and student conversion progress.'}
+      stats={[
+        { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: admissionApplications.length, detail: lang === 'bn' ? 'সংরক্ষিত ভর্তি আবেদন' : 'Recorded admission applications' },
+        { label: lang === 'bn' ? 'এনরোলমেন্ট' : 'Enrollments', value: enrollments.length, detail: lang === 'bn' ? 'কোর্সে ভর্তি রেকর্ড' : 'Course enrollment records' },
+        { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'ভর্তি ও এনরোলমেন্ট' : 'Admissions & enrollments', onClick: () => onSelectTab('enrollments') },
+        { label: lang === 'bn' ? 'শিক্ষার্থী তালিকা' : 'Student records', onClick: () => onSelectTab('students') },
+        { label: lang === 'bn' ? 'পেমেন্ট' : 'Payments', onClick: () => onSelectTab('payments') },
+      ]}
+    />;
+  }
+  if (tab === 'attendance-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'উপস্থিতি মডিউল ড্যাশবোর্ড' : 'Attendance Module Dashboard'}
+      description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
+      stats={[
+        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: attendance.length, detail: lang === 'bn' ? 'লোড করা উপস্থিতি এন্ট্রি' : 'Loaded attendance entries' },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClasses.length, detail: lang === 'bn' ? 'ক্লাস-সম্পর্কিত কার্যক্রম' : 'Related class activity' },
+        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'উপস্থিতি সংযুক্ত কোর্স' : 'Courses with attendance activity' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', onClick: () => onSelectTab('live-classes') },
+        { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('finance') },
+      ]}
+    />;
+  }
+  if (tab === 'employee-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'কর্মী মডিউল ড্যাশবোর্ড' : 'Employee Module Dashboard'}
+      description={lang === 'bn' ? 'একজন Admin-এর অধীনে শিক্ষক, ম্যানেজার, মার্কেটিং অফিসার ও অ্যাকাউন্টেন্টদের অ্যাক্সেস পরিচালনা করুন।' : 'Manage teacher, manager, marketing officer and accountant access under the single Admin account.'}
+      stats={[
+        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? 0, detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
+        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagers.length, detail: lang === 'bn' ? 'শাখাভিত্তিক ম্যানেজার' : 'Branch-linked managers' },
+        { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'কর্মচারী ও অনুমতি' : 'Employees & permissions', onClick: () => onSelectTab('employees') },
+        { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', onClick: () => onSelectTab('teachers') },
+        { label: lang === 'bn' ? 'শাখা' : 'Branches', onClick: () => onSelectTab('branches') },
+      ]}
+    />;
   }
 
   if (tab === 'analytics') {
