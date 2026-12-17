@@ -4,7 +4,7 @@ import type { CategoryDefinition, Course, SiteSettings } from '../types/lms';
 import { usePortalTheme } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
-interface Props { draft: SiteSettings; setDraft: Dispatch<SetStateAction<SiteSettings>>; courses: Course[]; saving: boolean; onSave: () => Promise<boolean>; lang: AppLanguage; }
+interface Props { draft: SiteSettings; setDraft: Dispatch<SetStateAction<SiteSettings>>; courses: Course[]; courseStats?: { totalCourses: number; categoryCounts: Record<string, number> } | null; saving: boolean; onSave: () => Promise<boolean>; lang: AppLanguage; }
 const ICONS = [
   ['graduation', GraduationCap, '#38BDF8'], ['mic', Mic, '#F472B6'], ['pen', PenLine, '#F59E0B'], ['book', BookOpen, '#A78BFA'],
   ['sparkles', Sparkles, '#4ADE80'], ['headphones', Headphones, '#2DD4BF'], ['award', Award, '#FB923C'], ['briefcase', BriefcaseBusiness, '#C084FC'],
@@ -13,9 +13,14 @@ const ICONS = [
 const PRESETS = [['Ocean','#38BDF8','#2563EB'],['Violet','#A78BFA','#7C3AED'],['Sunset','#FB923C','#E11D48'],['Emerald','#4ADE80','#059669'],['Rose','#FB7185','#BE123C'],['Gold','#FBBF24','#D97706']] as const;
 const slugify = (v: string) => v.toLowerCase().trim().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const getIcon = (id?: string) => ICONS.find(x => x[0] === (id || '').toLowerCase()) || ICONS[3];
-const countCourses = (cat: CategoryDefinition, courses: Course[]) => courses.filter(c => !c.trashed && [cat.slug,cat.nameEn,cat.id].some(k => String(c.category || '').toLowerCase() === k.toLowerCase())).length;
+const normalizeCategory = (value: unknown) => String(value || '').trim().toLowerCase();
+const countCourses = (cat: CategoryDefinition, courses: Course[], stats?: { categoryCounts: Record<string, number> } | null) => {
+  if (stats) return [...new Set([cat.slug, cat.nameEn, cat.id].map(normalizeCategory).filter(Boolean))]
+    .reduce((total, key) => total + Number(stats.categoryCounts[key] || 0), 0);
+  return courses.filter(c => !c.trashed && [cat.slug,cat.nameEn,cat.id].some(k => normalizeCategory(c.category) === normalizeCategory(k))).length;
+};
 
-export function AdminCourseCategoriesTab({ draft, setDraft, courses, saving, onSave, lang }: Props) {
+export function AdminCourseCategoriesTab({ draft, setDraft, courses, courseStats, saving, onSave, lang }: Props) {
   const { panelCls, inputCls, mutedText } = usePortalTheme();
   const cats = useMemo(() => [...(draft.categories || [])].sort((a,b)=>(a.order||0)-(b.order||0)), [draft.categories]);
   const [selectedId,setSelectedId] = useState(cats[0]?.id || '');
@@ -30,7 +35,7 @@ export function AdminCourseCategoriesTab({ draft, setDraft, courses, saving, onS
   const bn = lang === 'bn';
   const selected = cats.find(c=>c.id===selectedId) || cats[0];
   const dirty = JSON.stringify(draft.categories || []) !== baseline;
-  const totalCourses = courses.filter(c=>!c.trashed).length;
+  const totalCourses = courseStats?.totalCourses ?? courses.filter(c=>!c.trashed).length;
   const live = cats.filter(c=>c.active!==false).length;
   useEffect(()=>{ if (!selectedId && cats[0]) setSelectedId(cats[0].id); else if(selectedId && !cats.some(c=>c.id===selectedId)) setSelectedId(cats[0]?.id||''); },[cats,selectedId]);
 
@@ -46,7 +51,7 @@ export function AdminCourseCategoriesTab({ draft, setDraft, courses, saving, onS
   };
   const remove = () => {
     if(!selected)return;
-    const count=countCourses(selected,courses);
+    const count=countCourses(selected,courses,courseStats);
     if(count){setDeleteBlocked(true);return;}
     setDraft(prev=>({...prev,categories:(prev.categories||[]).filter(c=>c.id!==selected.id)}));
   };
@@ -66,7 +71,7 @@ export function AdminCourseCategoriesTab({ draft, setDraft, courses, saving, onS
     </div>
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)]">
       <div className={view==='grid'?'grid gap-3 sm:grid-cols-2':'overflow-hidden rounded-2xl border border-white/10'}>
-        {filtered.map(cat=>{const ItemIcon=getIcon(cat.icon)[1], count=countCourses(cat,courses);return <article key={cat.id} draggable={view==='list'} onDragStart={()=>setDragging(cat.id)} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(dragging)reorder(dragging,cat.id);setDragging(null)}} onDragEnd={()=>setDragging(null)} className={'flex min-w-0 items-center gap-3 border-b border-white/[.07] p-3 transition hover:bg-white/[.04] '+(view==='grid'?'rounded-xl border border-white/10':'')+(selected?.id===cat.id?' bg-orange-500/[.08] ring-1 ring-inset ring-orange-400/40':'')}>
+        {filtered.map(cat=>{const ItemIcon=getIcon(cat.icon)[1], count=countCourses(cat,courses,courseStats);return <article key={cat.id} draggable={view==='list'} onDragStart={()=>setDragging(cat.id)} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(dragging)reorder(dragging,cat.id);setDragging(null)}} onDragEnd={()=>setDragging(null)} className={'flex min-w-0 items-center gap-3 border-b border-white/[.07] p-3 transition hover:bg-white/[.04] '+(view==='grid'?'rounded-xl border border-white/10':'')+(selected?.id===cat.id?' bg-orange-500/[.08] ring-1 ring-inset ring-orange-400/40':'')}>
           <span className="cursor-grab opacity-40"><GripVertical className="h-4 w-4"/></span>
           <button onClick={()=>{setSelectedId(cat.id);setTab('info');setSlugTouched(false)}} className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-lg" style={{backgroundImage:'linear-gradient(135deg,'+cat.colorFrom+','+cat.colorTo+')'}}><ItemIcon className="h-5 w-5"/></span>
