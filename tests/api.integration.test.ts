@@ -2269,7 +2269,7 @@ test('6f. Admin enrollment directory includes its batch label without overview b
       'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
       [enrollmentId, studentUid, course.id, batchId, new Date().toISOString(), 'active'],
     );
-    const listed = await apiJson<{ enrollments: Array<{ id: string; batchId: string | null; batchName?: string }> }>(
+    const listed = await apiJson<{ enrollments: Array<{ id: string; batchId: string | null; batchName?: string; studentName?: string; studentEmail?: string }> }>(
       '/api/admin/enrollments?page=1&limit=100',
       { token: adminToken, pinToken: adminPinToken },
     );
@@ -2278,6 +2278,8 @@ test('6f. Admin enrollment directory includes its batch label without overview b
     assert.ok(enrollment, 'The enrollment should be present in the admin directory');
     assert.equal(enrollment?.batchId, batchId);
     assert.equal(enrollment?.batchName, 'Enrollment Batch Label QA');
+    assert.equal(enrollment?.studentName, 'Nabila Rahman');
+    assert.equal(enrollment?.studentEmail, 'nabila.student@example.com');
   } finally {
     await db.run('DELETE FROM enrollments WHERE id = ?', [enrollmentId]);
     await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);

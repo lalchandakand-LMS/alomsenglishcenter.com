@@ -2213,7 +2213,7 @@ adminRouter.get('/enrollments', requireAdminPin, async (req: AuthenticatedReques
     const db = getDb();
     const [rows, count] = await Promise.all([
       db.all<Record<string, unknown>>(
-        'SELECT e.*, cb.name AS batch_name' + from + where + ' ORDER BY e.enrolled_at DESC, e.id DESC LIMIT ? OFFSET ?',
+        'SELECT e.*, cb.name AS batch_name, u.display_name AS student_name, u.email AS student_email' + from + where + ' ORDER BY e.enrolled_at DESC, e.id DESC LIMIT ? OFFSET ?',
         [...params, paging.limit, paging.offset]
       ),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total' + from + where, params),

@@ -727,6 +727,7 @@ export function AdminDashboardView({
       ) : (
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
+          currentAdminName={user?.displayName || 'Admin'}
           adminApi={adminApi}
           analyticsSummary={analyticsSummary}
           adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
@@ -962,6 +963,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
 
 function AdminOperationsPanels({
   currentAdminUid,
+  currentAdminName,
   adminApi,
   analyticsSummary,
   adminHeroImage,
@@ -994,6 +996,7 @@ function AdminOperationsPanels({
   lang,
 }: {
   currentAdminUid: string;
+  currentAdminName: string;
   adminApi: typeof apiClient;
   analyticsSummary: AdminAnalyticsSummary | null;
   adminHeroImage?: string;
@@ -2445,7 +2448,7 @@ function AdminOperationsPanels({
               </p>
               <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl"><span className="aec-admin-wave-hand mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/25 bg-amber-400/10 align-middle text-2xl shadow-[0_0_24px_rgba(251,191,36,.2)]" aria-hidden="true">👋</span>
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
-                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{users.find((item) => item.uid === currentAdminUid)?.displayName || 'Admin'}!</span>
+                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{currentAdminName || 'Admin'}!</span>
               </h2>
               <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
                 {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
@@ -3264,7 +3267,8 @@ function AdminOperationsPanels({
           {enrollmentError && <p role="alert" className="text-xs text-rose-500">{enrollmentError}</p>}
           {enrollmentLoading && <p className={`py-3 text-center text-xs ${mutedText}`}>Loading enrollments…</p>}
           {enrollmentRows.map((enr) => {
-            const stu = users.find((u) => u.uid === enr.userId);
+            const studentName = enr.studentName || enr.userId;
+            const studentEmail = enr.studentEmail || '';
             const crs = courses.find((c) => c.id === enr.courseId);
             return (
               <div
@@ -3273,7 +3277,7 @@ function AdminOperationsPanels({
               >
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">
-                    {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
+                    {studentName} ({studentEmail}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
                     Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || 'Not assigned'}
@@ -4018,7 +4022,7 @@ function AdminOperationsPanels({
                         onClick={() => setGrForm({
                           id: gr.id,
                           guardianEmail: gr.guardianEmail,
-                          studentEmail: users.find((item) => item.uid === gr.studentId)?.email || '',
+                          studentEmail: gr.studentEmail || '',
                           reportPeriod: gr.reportPeriod,
                           summaryNote: gr.summaryNote || '',
                         })}
