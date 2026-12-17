@@ -727,6 +727,7 @@ export function AdminDashboardView({
       ) : (
         <AdminOperationsPanels
           currentAdminUid={user?.uid || ''}
+          currentAdminName={user?.displayName || 'Admin'}
           adminApi={adminApi}
           analyticsSummary={analyticsSummary}
           adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
@@ -962,6 +963,7 @@ function AdminAnalyticsOverviewPanel({ lang, panelCls, mutedText }: { lang: AppL
 
 function AdminOperationsPanels({
   currentAdminUid,
+  currentAdminName,
   adminApi,
   analyticsSummary,
   adminHeroImage,
@@ -994,6 +996,7 @@ function AdminOperationsPanels({
   lang,
 }: {
   currentAdminUid: string;
+  currentAdminName: string;
   adminApi: typeof apiClient;
   analyticsSummary: AdminAnalyticsSummary | null;
   adminHeroImage?: string;
@@ -2445,7 +2448,7 @@ function AdminOperationsPanels({
               </p>
               <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl"><span className="aec-admin-wave-hand mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/25 bg-amber-400/10 align-middle text-2xl shadow-[0_0_24px_rgba(251,191,36,.2)]" aria-hidden="true">👋</span>
                 {lang === 'bn' ? 'স্বাগতম, অ্যাডমিন!' : 'Welcome Back,'}
-                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{user?.displayName || 'Admin'}!</span>
+                <span className="mt-1 block text-3xl font-black text-[#FF9A18] sm:text-4xl">{currentAdminName || 'Admin'}!</span>
               </h2>
               <p className="mt-2 text-xs font-semibold text-blue-100 sm:text-sm">
                 {lang === 'bn' ? 'আপনার ইংরেজি শিক্ষা কেন্দ্র পরিচালনা করুন।' : 'Manage your English Center with excellence.'}
