@@ -1080,6 +1080,15 @@ export const apiClient = {
       { method: 'DELETE' }
     ),
 
+  getAdminGuardianReports: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
+    });
+    return request<{ guardianReports: GuardianReport[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/guardian-reports?' + params.toString()
+    );
+  },
+
   addGuardianReport: (payload: {
     guardianEmail: string;
     studentEmail: string;
