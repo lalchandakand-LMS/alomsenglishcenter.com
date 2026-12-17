@@ -2140,6 +2140,36 @@ test('6e. Admin batch CRUD supports create/update and blocks deletion while refe
   }
 });
 
+test('6f. Admin enrollment directory includes its batch label without overview batch data', async () => {
+  const course = await db.get<{ id: string }>('SELECT id FROM courses WHERE trashed = 0 ORDER BY id LIMIT 1');
+  assert.ok(course, 'The integration seed must include a course');
+  const batch = await apiJson<{ batch: { id: string } }>('/api/admin/batches', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { courseId: course.id, name: 'Enrollment Batch Label QA' },
+  });
+  assert.equal(batch.status, 201);
+  const batchId = batch.data.batch.id;
+  const enrollmentId = 'batch-label-enrollment-' + Date.now();
+  try {
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+      [enrollmentId, studentUid, course.id, batchId, new Date().toISOString(), 'active'],
+    );
+    const listed = await apiJson<{ enrollments: Array<{ id: string; batchId: string | null; batchName?: string }> }>(
+      '/api/admin/enrollments?page=1&limit=100',
+      { token: adminToken, pinToken: adminPinToken },
+    );
+    assert.equal(listed.status, 200);
+    const enrollment = listed.data.enrollments.find((item) => item.id === enrollmentId);
+    assert.ok(enrollment, 'The enrollment should be present in the admin directory');
+    assert.equal(enrollment?.batchId, batchId);
+    assert.equal(enrollment?.batchName, 'Enrollment Batch Label QA');
+  } finally {
+    await db.run('DELETE FROM enrollments WHERE id = ?', [enrollmentId]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+  }
+});
+
 test('6g. Admin certificate edit and revoke/restore actions persist', async () => {
   const certId = 'AEC-NATIVE-ADMIN-' + Date.now();
   const rowId = 'native-admin-cert-row-' + Date.now();
