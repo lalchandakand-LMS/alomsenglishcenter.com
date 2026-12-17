@@ -10,7 +10,7 @@ export const employeePortalRouter = Router();
 export const EMPLOYEE_PERMISSION_KEYS = [
   'students.read', 'students.manage',
   'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage',
-  'courses.read', 'live_classes.read', 'reports.read', 'branches.read',
+  'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
@@ -518,6 +518,19 @@ employeePortalRouter.get('/employee/reports', requireRole('employee'), requireEm
     res.setHeader('Cache-Control', 'no-store');
     res.json({ branchId, students: Number(students?.total || 0), admissions: Number(admissions?.total || 0), pendingPayments: Number(pendingPayments?.total || 0), pendingAmountBdt: Number(pendingPayments?.amount || 0), verifiedPayments: Number(verifiedPayments?.total || 0), verifiedAmountBdt: Number(verifiedPayments?.amount || 0), attendanceRecords: Number(attendance?.total || 0), courses: Number(courses?.total || 0), activeLiveClasses: Number(liveClasses?.total || 0) });
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch report.' }); }
+});
+
+employeePortalRouter.get('/employee/certificates', requireRole('employee'), requireEmployeePermission('certificates.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      "SELECT c.cert_id, c.student_name, c.course_title, c.score_percent, c.issued_at_label, c.revoked FROM certificates c INNER JOIN users u ON u.uid = c.user_id AND u.role = 'student' WHERE u.branch_id = ? ORDER BY c.id DESC LIMIT 100",
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ certificates: rows.map((row) => ({ certId: String(row.cert_id), studentName: String(row.student_name), courseTitle: String(row.course_title), scorePercent: Number(row.score_percent ?? 100), issuedAtLabel: String(row.issued_at_label), revoked: Number(row.revoked ?? 0) === 1 })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch certificates.' }); }
 });
 
 employeePortalRouter.get('/employee/me', requireRole('employee'), async (req: AuthenticatedRequest, res) => {
