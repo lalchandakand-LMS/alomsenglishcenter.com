@@ -2592,20 +2592,25 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'courses' || tab === 'store' || tab === 'trash') {
-    const visibleCourses = tab === 'courses' ? courseDirectory : courses.filter((c) => {
-      const belongsToTab = tab === 'trash' ? true : isStoreProductCategory(c.category);
-      const matchesSearch = !q || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || c.instructorName.toLowerCase().includes(q);
-      const matchesStatus = tab === 'trash' ? Boolean(c.trashed) : courseStatusFilter === 'all' || (courseStatusFilter === 'trash' ? Boolean(c.trashed) : !c.trashed && (courseStatusFilter === 'published' ? c.published : !c.published));
-      const matchesCategory = courseCategoryFilter === 'all' || c.category === courseCategoryFilter;
-      return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
-    }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
-    const activeCourses = courses.filter((c) => !c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)));
+    const visibleCourses = courseDirectory;
+    const activeCourses = tab === 'trash'
+      ? courses.filter((course) => Boolean(course.trashed))
+      : courses.filter((course) => !course.trashed && (tab === 'store' ? isStoreProductCategory(course.category) : !isStoreProductCategory(course.category)));
     const publishedCount = tab === 'courses'
-      ? (courseStats?.publishedCount ?? activeCourses.filter((c) => c.published).length)
-      : activeCourses.filter((c) => c.published).length;
+      ? (courseStats?.publishedCount ?? activeCourses.filter((course) => course.published).length)
+      : tab === 'store'
+        ? (courseStats?.storePublishedCount ?? activeCourses.filter((course) => course.published).length)
+        : (courseStats?.trashedPublishedCount ?? activeCourses.filter((course) => course.published).length);
     const draftCount = tab === 'courses'
-      ? (courseStats?.draftCount ?? activeCourses.filter((c) => !c.published).length)
-      : activeCourses.filter((c) => !c.published).length;
+      ? (courseStats?.draftCount ?? activeCourses.filter((course) => !course.published).length)
+      : tab === 'store'
+        ? (courseStats?.storeDraftCount ?? activeCourses.filter((course) => !course.published).length)
+        : (courseStats?.trashedDraftCount ?? activeCourses.filter((course) => !course.published).length);
+    const catalogueTotal = tab === 'courses'
+      ? (courseStats?.totalCourses ?? activeCourses.length)
+      : tab === 'store'
+        ? (courseStats?.storeProductsCount ?? activeCourses.length)
+        : (courseStats?.trashedCount ?? activeCourses.length);
         return (
       <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
         <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
@@ -2619,18 +2624,18 @@ function AdminOperationsPanels({
         </section>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { label: 'Total Courses', value: tab === 'courses' ? (courseStats?.totalCourses ?? activeCourses.length) : activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
+            { label: tab === 'store' ? 'Total Products' : tab === 'trash' ? 'Trashed Items' : 'Total Courses', value: catalogueTotal, note: tab === 'trash' ? 'Items in trash' : 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
             { label: 'Published', value: publishedCount, note: 'Visible to learners', icon: <Globe className="h-4 w-4" />, tone: 'text-emerald-600 bg-emerald-500/10' },
             { label: 'Drafts', value: draftCount, note: 'Not yet published', icon: <ClipboardList className="h-4 w-4" />, tone: 'text-amber-600 bg-amber-500/10' },
-            { label: 'Total Enrollments', value: enrollments.filter((item) => activeCourses.some((course) => course.id === item.courseId) && ['active','completed'].includes(item.status || 'active')).length, note: 'Active and completed', icon: <Users className="h-4 w-4" />, tone: 'text-violet-600 bg-violet-500/10' },
+            { label: 'Total Enrollments', value: tab === 'courses' ? (analyticsSummary?.activeEnrollments ?? enrollments.filter((item) => activeCourses.some((course) => course.id === item.courseId) && ['active','completed'].includes(item.status || 'active')).length) : 0, note: 'Active and completed', icon: <Users className="h-4 w-4" />, tone: 'text-violet-600 bg-violet-500/10' },
           ].map((metric) => <article key={metric.label} className={`rounded-2xl border p-3 shadow-sm sm:p-4 ${isDark ? 'border-white/10 bg-slate-900/65' : 'border-slate-200 bg-white'}`}><div className="flex items-center justify-between gap-2"><span className={`text-[11px] font-semibold ${mutedText}`}>{metric.label}</span><span className={`rounded-xl p-2 ${metric.tone}`}>{metric.icon}</span></div><p className={`mt-2 text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{metric.value.toLocaleString('en-US')}</p></article>)}
         </div>
         <section className={`space-y-3 rounded-2xl border p-3 ${isDark ? 'border-white/10 bg-slate-900/45' : 'border-slate-200 bg-white'}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">{tab === 'courses' ? courseDirectoryTotal : visibleCourses.length}</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search, filter and sort your catalogue.</p></div><div className="flex items-center gap-1 rounded-xl border border-slate-500/20 p-1"><button type="button" onClick={() => setCourseView('table')} aria-pressed={courseView === 'table'} className={`rounded-lg p-2 ${courseView === 'table' ? 'bg-orange-500 text-white' : mutedText}`} title="Table view"><List className="h-4 w-4"/></button><button type="button" onClick={() => setCourseView('grid')} aria-pressed={courseView === 'grid'} className={`rounded-lg p-2 ${courseView === 'grid' ? 'bg-orange-500 text-white' : mutedText}`} title="Grid view"><LayoutGrid className="h-4 w-4"/></button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : tab === 'trash' ? 'Trash' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">{courseDirectoryTotal}</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search, filter and sort your catalogue.</p></div><div className="flex items-center gap-1 rounded-xl border border-slate-500/20 p-1"><button type="button" onClick={() => setCourseView('table')} aria-pressed={courseView === 'table'} className={`rounded-lg p-2 ${courseView === 'table' ? 'bg-orange-500 text-white' : mutedText}`} title="Table view"><List className="h-4 w-4"/></button><button type="button" onClick={() => setCourseView('grid')} aria-pressed={courseView === 'grid'} className={`rounded-lg p-2 ${courseView === 'grid' ? 'bg-orange-500 text-white' : mutedText}`} title="Grid view"><LayoutGrid className="h-4 w-4"/></button></div></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))]">
             <label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input aria-label="Search courses" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search course, category, instructor..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`}/></label>
-            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{(tab === 'courses' ? courseDirectoryCategories : [...new Set(activeCourses.map((course) => course.category))]).sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
-            <select aria-label="Filter courses by status" value={courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as typeof courseStatusFilter)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="trash">Trash</option></select>
+            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{courseDirectoryCategories.sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
+            {tab === 'trash' ? <span className={`inline-flex h-10 items-center rounded-xl border px-3 text-xs font-bold ${inputCls}`}>Trash items only</span> : <select aria-label="Filter courses by status" value={courseStatusFilter === 'trash' ? 'all' : courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as 'all' | 'published' | 'draft')} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option></select>}
             <select aria-label="Sort courses" value={courseSort} onChange={(event) => setCourseSort(event.target.value as typeof courseSort)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="enrolled">Most Enrolled</option><option value="price">Price: Low to High</option><option value="newest">Newest</option></select>
           </div>
         </section>
@@ -2737,7 +2742,7 @@ function AdminOperationsPanels({
                 <div>
                   <label className="block font-semibold mb-1">Opening Stock Quantity</label>
                   {courseForm.id ? (
-                    <p className={`rounded-lg border px-3 py-2 text-xs ${subPanelCls}`}>Stock is managed with the Stock In / Stock Out controls below. Current quantity: {courses.find((item) => item.id === courseForm.id)?.stockQuantity ?? 'Not initialized'}.</p>
+                    <p className={`rounded-lg border px-3 py-2 text-xs ${subPanelCls}`}>Stock is managed with the Stock In / Stock Out controls below. Current quantity: {visibleCourses.find((item) => item.id === courseForm.id)?.stockQuantity ?? 'Not initialized'}.</p>
                   ) : (
                     <input type="number" min={0} step={1} value={courseForm.stockQuantity} onChange={(e) => setCourseForm({ ...courseForm, stockQuantity: Math.max(0, Math.floor(Number(e.target.value))) })} className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} />
                   )}
@@ -2829,8 +2834,8 @@ function AdminOperationsPanels({
             })}
           </div>
         )}
-        {tab === 'courses' && <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3 ${panelCls}`}>
-          <p className={`text-xs ${mutedText}`}>{courseDirectoryLoading ? 'Loading courses…' : `Showing ${courseDirectory.length ? ((courseDirectoryPage - 1) * 25 + 1) : 0}–${Math.min(courseDirectoryPage * 25, courseDirectoryTotal)} of ${courseDirectoryTotal} courses`}</p>
+        {(tab === 'courses' || tab === 'store' || tab === 'trash') && <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3 ${panelCls}`}>
+          <p className={`text-xs ${mutedText}`}>{courseDirectoryLoading ? 'Loading courses…' : `Showing ${courseDirectory.length ? ((courseDirectoryPage - 1) * 25 + 1) : 0}–${Math.min(courseDirectoryPage * 25, courseDirectoryTotal)} of ${courseDirectoryTotal} ${tab === 'store' ? 'products' : tab === 'trash' ? 'items' : 'courses'}`}</p>
           <div className="flex items-center gap-2">
             <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage <= 1} onClick={() => setCourseDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
             <span className={`text-xs tabular-nums ${mutedText}`}>Page {courseDirectoryPage} / {Math.max(1, courseDirectoryPages)}</span>
