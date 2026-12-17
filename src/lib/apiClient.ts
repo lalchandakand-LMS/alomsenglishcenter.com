@@ -1130,6 +1130,15 @@ export const apiClient = {
       { method: 'PATCH', body: JSON.stringify(payload) }
     ),
 
+  getAdminEnrollments: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
+    });
+    return request<{ enrollments: Enrollment[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/enrollments?' + params.toString()
+    );
+  },
+
   grantEnrollment: (userIdOrEmail: string, courseId: string) =>
     request<{ id: string; userId: string; courseId: string; status: string }>(
       '/api/admin/enrollments/grant',

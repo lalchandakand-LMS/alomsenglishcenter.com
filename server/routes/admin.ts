@@ -2057,6 +2057,39 @@ adminRouter.delete('/batches/:batchId', requireAdminPin, async (req, res) => {
   }
 });
 
+adminRouter.get('/enrollments', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: string[] = [];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(e.user_id) LIKE LOWER(?) OR LOWER(u.email) LIKE LOWER(?) OR LOWER(u.display_name) LIKE LOWER(?) OR LOWER(c.title) LIKE LOWER(?) OR LOWER(e.status) LIKE LOWER(?) OR LOWER(e.transaction_id) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const from = ' FROM enrollments e LEFT JOIN users u ON u.uid = e.user_id LEFT JOIN courses c ON c.id = e.course_id';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT e.*' + from + where + ' ORDER BY e.enrolled_at DESC, e.id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total' + from + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      enrollments: rows.map(mapEnrollmentRow),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load enrollments.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.post('/enrollments/grant', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { userIdOrEmail?: string; courseId?: string };
