@@ -1459,7 +1459,7 @@ function AdminOperationsPanels({
       if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course directory.');
     }).finally(() => { if (active) setCourseDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, courses, adminApi, onNotify]);
+  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, adminApi, onNotify]);
 
   useEffect(() => {
     if (tab !== 'batches') return;
@@ -2598,8 +2598,12 @@ function AdminOperationsPanels({
       return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
     }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
     const activeCourses = courses.filter((c) => !c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)));
-    const publishedCount = activeCourses.filter((c) => c.published).length;
-    const draftCount = activeCourses.filter((c) => !c.published).length;
+    const publishedCount = tab === 'courses'
+      ? (courseStats?.publishedCount ?? activeCourses.filter((c) => c.published).length)
+      : activeCourses.filter((c) => c.published).length;
+    const draftCount = tab === 'courses'
+      ? (courseStats?.draftCount ?? activeCourses.filter((c) => !c.published).length)
+      : activeCourses.filter((c) => !c.published).length;
         return (
       <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
         <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
