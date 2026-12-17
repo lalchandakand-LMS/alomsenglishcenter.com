@@ -56,6 +56,16 @@ test('category editor keeps unsaved changes visible when the settings save fails
   assert.match(adminDashboard, /onSave=\{\(\) => handleSaveSettings\(cmsDraft\)\}/);
 });
 
+test('Admin fraud-risk lookup keeps the newest registration signal for each email', () => {
+  const adminRoutes = fs.readFileSync(
+    path.resolve(process.cwd(), 'server/routes/admin.ts'),
+    'utf8'
+  );
+  assert.match(adminRoutes, /ORDER BY created_at DESC LIMIT 2000/);
+  assert.match(adminRoutes, /if \(!signalsByEmail\.has\(signal\.email\)\) signalsByEmail\.set\(signal\.email, signal\)/);
+  assert.doesNotMatch(adminRoutes, /new Map\(parsedSignals\.map\(\(signal\) => \[signal\.email, signal\]\)\)/);
+});
+
 test('public navbar menu options do not animate or transition', () => {
   const navbarSource = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/Navbar.tsx'),
