@@ -618,7 +618,8 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
   const filename = path.basename(upload.data.url);
   uploadedFilenames.push(filename);
 
-  const spacedBase64 = pngData.slice(0, 20) + ' \n' + pngData.slice(20);
+  const spacedBase64 = pngData.slice(0, 20) + ' 
+' + pngData.slice(20);
   const replacementWithWhitespace = await apiJson<{ url: string }>(
     '/api/media/' + encodeURIComponent(filename) + '/replace',
     {
@@ -2089,15 +2090,20 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
   try {
     await insert(activeId, '  IELTS  ', 0);
     await insert(trashId, 'IELTS', 1);
-    await insert(storeId, 'Book Store', 0);\n    await insert(draftId, 'IELTS', 0, 0);
+    await insert(storeId, 'Book Store', 0);
+    await insert(draftId, 'IELTS', 0, 0);
     const locked = await apiJson('/api/admin/course-stats', { token: adminToken, skipPinToken: true });
     assert.equal(locked.status, 403, 'course stats must require an Admin PIN grant');
     const result = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>(
       '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(result.status, 200);
-    assert.equal(result.data.totalCourses, before.data.totalCourses + 1);
-    assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 2);\n    assert.equal(result.data.publishedCount, before.data.publishedCount + 1);\n    assert.equal(result.data.draftCount, before.data.draftCount + 1);\n    assert.equal(result.data.trashedCount, before.data.trashedCount + 1);\n    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 1);
+    assert.equal(result.data.totalCourses, before.data.totalCourses + 2);
+    assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 2);
+    assert.equal(result.data.publishedCount, before.data.publishedCount + 1);
+    assert.equal(result.data.draftCount, before.data.draftCount + 1);
+    assert.equal(result.data.trashedCount, before.data.trashedCount + 1);
+    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 1);
   } finally {
     await db.run('DELETE FROM courses WHERE id IN (?, ?, ?, ?)', [activeId, trashId, storeId, draftId]);
   }
