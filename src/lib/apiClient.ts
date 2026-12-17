@@ -879,7 +879,6 @@ export const apiClient = {
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;
-      userOptions: Array<Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>>;
       courses: Course[];
       liveClasses: LiveClass[];
       liveClassCount: number;
