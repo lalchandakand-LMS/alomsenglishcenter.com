@@ -2313,12 +2313,23 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
           await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [courseId]);
         }
       }
-      await tx.run(
+      // Compare-and-set the review against the exact application version read above.
+      // Two Admins may review the same pending application at once; only the first
+      // transaction may link an account or change its decision. A losing transaction
+      // throws so any enrollment it tentatively created is rolled back as well.
+      const saved = await tx.run(
         `UPDATE admission_applications SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?,
-         linked_user_id = ?, enrollment_id = ?, updated_at = ? WHERE id = ?`,
+         linked_user_id = ?, enrollment_id = ?, updated_at = ?
+         WHERE id = ? AND status = ? AND COALESCE(updated_at, '') = ?
+         AND COALESCE(linked_user_id, '') = ? AND COALESCE(enrollment_id, '') = ?`,
         [body.status, reviewNote, req.user!.email, now, linkedUserId || String(application.linked_user_id || ''),
-         enrollmentId || String(application.enrollment_id || ''), now, req.params.applicationId]
+         enrollmentId || String(application.enrollment_id || ''), now, req.params.applicationId,
+         String(application.status || 'pending'), String(application.updated_at || ''),
+         String(application.linked_user_id || ''), String(application.enrollment_id || '')]
       );
+      if (saved.changes !== 1) {
+        throw new Error('ADMISSION_APPLICATION_REVIEW_CONFLICT: this application was changed by another review. Refresh before deciding again.');
+      }
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
@@ -2328,9 +2339,14 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
     res.json({ id: req.params.applicationId, status: body.status, linkedUserId, enrollmentId, reviewedAt: now });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to review admission application.';
-    const status = message.includes('APPROVED_APPLICATION_RELINK_FORBIDDEN') ? 409
+    const status = message.includes('APPROVED_APPLICATION_RELINK_FORBIDDEN') ||
+      message.includes('ADMISSION_APPLICATION_REVIEW_CONFLICT') ? 409
       : message.includes('requires') || message.includes('No matching') ? 400 : 500;
-    res.status(status).json({ error: message.replace('APPROVED_APPLICATION_RELINK_FORBIDDEN: ', '') });
+    res.status(status).json({
+      error: message
+        .replace('APPROVED_APPLICATION_RELINK_FORBIDDEN: ', '')
+        .replace('ADMISSION_APPLICATION_REVIEW_CONFLICT: ', ''),
+    });
   }
 });
 
