@@ -100,6 +100,27 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
     }
   };
 
+  const handleDownloadBackup = async (backupId: string) => {
+    setBusy(true);
+    setStatusBanner(null);
+    try {
+      await apiClient.downloadBackup(backupId);
+      setStatusBanner({
+        type: 'success',
+        text: lang === 'bn'
+          ? `ব্যাকআপ ${backupId} integrity check পাস করে JSON হিসেবে ডাউনলোড হয়েছে।`
+          : `Backup ${backupId} passed its integrity check and was downloaded as JSON.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Backup download failed.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRestoreBackup = async (backupId: string) => {
     const confirmed = window.confirm(
       lang === 'bn'
@@ -575,15 +596,27 @@ export function AdminUpdateCenterTab({ lang, onSettingsReloaded }: AdminUpdateCe
                         {new Date(b.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleRestoreBackup(b.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-[11px] font-bold shrink-0 inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Restore</span>
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleDownloadBackup(b.id)}
+                        aria-label={`Download backup ${b.id}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleRestoreBackup(b.id)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 text-amber-300 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Restore</span>
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
