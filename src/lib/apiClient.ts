@@ -1039,6 +1039,12 @@ export const apiClient = {
   updateEmployee: (uid: string, patch: { displayName?: string; phone?: string; jobTitle?: string; branchId?: string; active?: boolean; permissions?: string[] }) =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>(`/api/admin/employees/${encodeURIComponent(uid)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 
+  getEmployeeStudents: () =>
+    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; createdAt: string }> }>('/api/employee/students'),
+
+  createEmployeeStudent: (payload: { displayName: string; email: string; phone?: string; password: string }) =>
+    request<{ student: { uid: string; email: string; displayName: string; phone: string; createdAt: string; branchId: string } }>('/api/employee/students', { method: 'POST', body: JSON.stringify(payload) }),
+
   getEmployeeProfile: () =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
 
