@@ -1057,7 +1057,7 @@ function AdminOperationsPanels({
       try {
         const [studentsResult, teachersResult] = await Promise.all([
           adminApi.getAdminUserOptions({ role: 'student', search: userOptionSearch, limit: 100 }),
-          adminApi.getAdminUserOptions({ role: 'teacher', search: userOptionSearch, limit: 100 }),
+          adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 }),
         ]);
         if (active) {
           setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, createdAt: '' })));
