@@ -1194,6 +1194,16 @@ export const apiClient = {
       }
     ),
 
+
+  getAdminBranchManagers: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
+    });
+    return request<{ branchManagers: BranchManagerProfile[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/branch-managers?' + params.toString()
+    );
+  },
+
   saveBranchManager: (payload: {
     id?: string;
     name: string;

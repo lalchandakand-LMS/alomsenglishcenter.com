@@ -2540,6 +2540,40 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
   }
 });
 
+
+adminRouter.get('/branch-managers', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const params: Array<string | number> = [];
+    let where = '';
+    if (search) {
+      const pattern = `%${search}%`;
+      where = ' WHERE (LOWER(name) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?) OR LOWER(branch_name) LIKE LOWER(?) OR LOWER(city) LIKE LOWER(?) OR LOWER(phone) LIKE LOWER(?))';
+      params.push(pattern, pattern, pattern, pattern, pattern);
+    }
+    const db = getDb();
+    const from = ' FROM branch_managers';
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(`SELECT *${from}${where} ORDER BY name ASC, id ASC LIMIT ? OFFSET ?`, [...params, paging.limit, paging.offset]),
+      db.get<{ total: number | string }>(`SELECT COUNT(*) AS total${from}${where}`, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      branchManagers: rows.map((b) => ({
+        id: String(b.id), name: String(b.name), email: String(b.email),
+        branchName: String(b.branch_name), city: String(b.city || 'Dhaka'),
+        phone: String(b.phone || ''), active: Number(b.active) === 1,
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load branch managers.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.post('/branch-managers', requireAdminPin, async (req, res) => {
   try {
     const body = req.body as {
