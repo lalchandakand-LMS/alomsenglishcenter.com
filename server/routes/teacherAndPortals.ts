@@ -1129,9 +1129,9 @@ portalsRouter.post(
       const mode = body.mode as 'online' | 'offline';
       const status = body.status as 'present' | 'late' | 'absent';
       const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
           courseTitle.length < 1 || courseTitle.length > 191 ||
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
           !['online', 'offline'].includes(String(mode)) || !['present', 'late', 'absent'].includes(String(status))) {
         res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' });
         return;
