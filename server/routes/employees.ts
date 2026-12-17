@@ -244,7 +244,7 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const branchId = String(req.user!.branchId || '');
-    if (displayName.length < 2 || displayName.length > 100 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 191 || password.length < 8 || password.length > 128 || !branchId) {
+    if (displayName.length < 2 || displayName.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 191 || password.length < 8 || password.length > 128 || !branchId) {
       res.status(400).json({ error: 'Provide a valid student name, email, password and assigned employee branch.' }); return;
     }
     const db = getDb();
@@ -252,8 +252,8 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
     if (!branch) { res.status(403).json({ error: 'The assigned branch is no longer active.' }); return; }
     const existing = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', [email]);
     if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
-    const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
-    if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) { res.status(400).json({ error: 'Please enter a valid mobile number.' }); return; }
+    const normalizedPhone = phone.replace(/[\s()+-]/g, '');
+    if (phone && !/^\d{8,15}$/.test(normalizedPhone)) { res.status(400).json({ error: 'Please enter a valid mobile number.' }); return; }
     if (normalizedPhone) {
       const duplicatePhone = await db.get<{ uid: string }>(
         "SELECT uid FROM users WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ? LIMIT 1",
