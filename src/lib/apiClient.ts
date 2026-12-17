@@ -887,7 +887,6 @@ export const apiClient = {
       logs: ActivityLog[];
       branchManagers: BranchManagerProfile[];
       guardianReports: GuardianReport[];
-      certificates: Certificate[];
       settings: SiteSettings;
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
@@ -1222,6 +1221,24 @@ export const apiClient = {
     request<{ deleted: string }>(`/api/admin/branch-managers/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  getAdminCertificates: (filters: { page: number; limit?: number; search?: string; status?: 'all' | 'active' | 'revoked' }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      limit: String(filters.limit || 25),
+      search: filters.search || '',
+      status: filters.status || 'all',
+    });
+    return request<{ certificates: Certificate[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/certificates?' + params.toString()
+    );
+  },
+
+  updateAdminCertificate: (certId: string, payload: { studentName: string; courseTitle: string; issuedAtLabel: string }) =>
+    request<{ certId: string; studentName: string; courseTitle: string; issuedAtLabel: string }>(
+      `/api/admin/certificates/${encodeURIComponent(certId)}`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    ),
 
   toggleCertificateRevoke: (certId: string, revoked: boolean) =>
     request<{ certId: string; revoked: boolean }>(
