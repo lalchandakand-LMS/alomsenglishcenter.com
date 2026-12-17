@@ -419,7 +419,7 @@ export function AdminDashboardView({
       })
       .finally(() => { if (!cancelled) setAuditLogLoading(false); });
     return () => { cancelled = true; };
-  }, [isAdminUser, activeTab, auditLogPage]);
+  }, [adminApi, isAdminUser, activeTab, auditLogPage]);
 
   const handleUnlockPin = async (e: React.FormEvent) => {
     e.preventDefault();
