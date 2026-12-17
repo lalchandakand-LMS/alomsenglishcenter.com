@@ -574,6 +574,31 @@ adminRouter.get('/activity-logs', requireAdminPin, async (req: AuthenticatedRequ
   }
 });
 
+adminRouter.get('/live-classes', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(title) LIKE LOWER(?) OR LOWER(instructor_name) LIKE LOWER(?) OR LOWER(track) LIKE LOWER(?) OR LOWER(branch_name) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>('SELECT * FROM live_classes' + where + ' ORDER BY scheduled_iso ASC, id ASC LIMIT ? OFFSET ?', [...params, paging.limit, paging.offset]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ liveClasses: rows.map(mapLiveClassRow), page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load live classes.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();
@@ -584,9 +609,12 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const courses = (await db.all<Record<string, unknown>>('SELECT * FROM courses ORDER BY created_at DESC')).map(
       mapCourseRow
     );
-    const liveClasses = (await db.all<Record<string, unknown>>('SELECT * FROM live_classes ORDER BY scheduled_iso ASC')).map(
-      mapLiveClassRow
-    );
+    const [upcomingLiveClassRows, liveClassCountRow] = await Promise.all([
+      db.all<Record<string, unknown>>('SELECT * FROM live_classes WHERE scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 3', [new Date().toISOString()]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1'),
+    ]);
+    const liveClasses = upcomingLiveClassRows.map(mapLiveClassRow);
+    const liveClassCount = Number(liveClassCountRow?.total || 0);
     const payments = await db.all<Record<string, unknown>>(
       'SELECT * FROM payment_transactions ORDER BY created_at DESC LIMIT 200'
     );
@@ -657,6 +685,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       })),
       courses,
       liveClasses,
+      liveClassCount,
       payments: payments.map((t) => ({
         id: String(t.id),
         txId: String(t.tx_id),
