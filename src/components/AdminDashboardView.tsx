@@ -1028,7 +1028,7 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
-  const [courseOptionSearch, setBatchCourseSearch] = useState('');
+  const [courseOptionSearch, setCourseOptionSearch] = useState('');
   const [courseOptions, setBatchCourseOptions] = useState<Array<{ id: string; title: string; category: string; published: boolean }> | null>(null);
   const [courseOptionsLoading, setBatchCourseOptionsLoading] = useState(false);
   useEffect(() => {
@@ -2257,7 +2257,7 @@ function AdminOperationsPanels({
           <div><h2 className="text-sm font-extrabold">Create Course Batch</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Create separate Morning, Evening, Weekend or custom batches under a course.</p></div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
             <div className="space-y-1">
-              <input aria-label="Search courses for batch" value={courseOptionSearch} onChange={(event) => setBatchCourseSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
+              <input aria-label="Search courses for batch" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
               <select name="courseId" required defaultValue="" className={`h-10 w-full px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{courseOptionsLoading ? 'Loading courses…' : 'Select course'}</option>{selectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
             </div>
             <input name="name" required minLength={2} maxLength={120} placeholder="e.g. Morning Batch" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
