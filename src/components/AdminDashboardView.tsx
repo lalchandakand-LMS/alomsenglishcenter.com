@@ -158,6 +158,7 @@ type AdminTab =
   | 'students'
   | 'teachers'
   | 'users'
+  | 'employees'
   | 'branches'
   | 'certificates'
   | 'cms'
@@ -165,6 +166,81 @@ type AdminTab =
   | 'colors'
   | 'app-control'
   | 'updates';
+
+
+type EmployeeAccount = Awaited<ReturnType<typeof apiClient.getAdminEmployees>>['employees'][number];
+
+function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: CampusItem[]; lang: AppLanguage; onNotify: (message: string) => void }) {
+  const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
+  const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editingUid, setEditingUid] = useState<string | null>(null);
+  const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '', jobTitle: '', branchId: '', permissions: [] as string[] });
+  const bn = lang === 'bn';
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await apiClient.getAdminEmployees();
+      setEmployees(result.employees);
+      setAvailablePermissions(result.availablePermissions);
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to load employee accounts.');
+    } finally { setLoading(false); }
+  }, [onNotify]);
+  useEffect(() => { void reload(); }, [reload]);
+  const reset = () => {
+    setEditingUid(null);
+    setForm({ displayName: '', email: '', phone: '', password: '', jobTitle: '', branchId: campuses.find((item) => item.active !== false && !item.suspended)?.id || '', permissions: [] });
+  };
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      if (editingUid) {
+        await apiClient.updateEmployee(editingUid, { displayName: form.displayName, phone: form.phone, jobTitle: form.jobTitle, branchId: form.branchId, permissions: form.permissions });
+        onNotify(bn ? 'কর্মচারীর তথ্য ও অনুমতি আপডেট হয়েছে। পুরোনো সেশন বাতিল হয়েছে।' : 'Employee details and permissions updated. Existing sessions were revoked.');
+      } else {
+        await apiClient.createEmployee(form);
+        onNotify(bn ? 'কর্মচারী অ্যাকাউন্ট তৈরি হয়েছে।' : 'Employee account created.');
+      }
+      reset();
+      await reload();
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to save employee account.');
+    } finally { setSaving(false); }
+  };
+  const edit = (employee: EmployeeAccount) => {
+    setEditingUid(employee.user.uid);
+    setForm({ displayName: employee.user.displayName, email: employee.user.email, phone: employee.user.phone || '', password: '', jobTitle: employee.jobTitle, branchId: employee.user.branchId || '', permissions: [...employee.permissions] });
+  };
+  const togglePermission = (permission: string) => setForm((current) => ({
+    ...current,
+    permissions: current.permissions.includes(permission) ? current.permissions.filter((item) => item !== permission) : [...current.permissions, permission],
+  }));
+  return (
+    <section className="space-y-5 rounded-2xl border border-orange-400/20 bg-slate-950/5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-lg font-black">{bn ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management'}</h2><p className="mt-1 text-xs text-slate-500">{bn ? 'একটি Admin অ্যাকাউন্টের অধীনে সীমিত অনুমতিসহ কর্মচারী তৈরি করুন।' : 'Create staff accounts under the single Admin with explicitly assigned permissions.'}</p></div>
+        <span className="rounded-full bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-600">{employees.length} {bn ? 'কর্মচারী' : 'employees'}</span>
+      </div>
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-500/15 bg-white/5 p-4 sm:grid-cols-2 xl:grid-cols-3">
+        <label className="space-y-1"><span className="block text-xs font-bold">{bn ? 'পূর্ণ নাম' : 'Full name'} *</span><input required minLength={2} maxLength={100} value={form.displayName} onChange={(e) => setForm((v) => ({ ...v, displayName: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" /></label>
+        <label className="space-y-1"><span className="block text-xs font-bold">Email *</span><input required type="email" disabled={Boolean(editingUid)} value={form.email} onChange={(e) => setForm((v) => ({ ...v, email: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm disabled:opacity-50" /></label>
+        <label className="space-y-1"><span className="block text-xs font-bold">{bn ? 'মোবাইল' : 'Mobile'}</span><input value={form.phone} onChange={(e) => setForm((v) => ({ ...v, phone: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" /></label>
+        {!editingUid && <label className="space-y-1"><span className="block text-xs font-bold">{bn ? 'প্রাথমিক পাসওয়ার্ড' : 'Initial password'} *</span><input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={form.password} onChange={(e) => setForm((v) => ({ ...v, password: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" /></label>}
+        <label className="space-y-1"><span className="block text-xs font-bold">{bn ? 'পদবি / কাজের পরিচয়' : 'Job title'} *</span><input required minLength={2} maxLength={100} placeholder="e.g. Marketing Officer, Accountant, HR" value={form.jobTitle} onChange={(e) => setForm((v) => ({ ...v, jobTitle: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" /></label>
+        <label className="space-y-1"><span className="block text-xs font-bold">{bn ? 'নির্ধারিত শাখা' : 'Assigned branch'} *</span><select required value={form.branchId} onChange={(e) => setForm((v) => ({ ...v, branchId: e.target.value }))} className="h-10 w-full rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm"><option value="">{bn ? 'শাখা নির্বাচন করুন' : 'Select branch'}</option>{campuses.filter((item) => item.active !== false && !item.suspended).map((item) => <option key={item.id} value={item.id}>{bn ? item.nameBn : item.nameEn}</option>)}</select></label>
+        <div className="sm:col-span-2 xl:col-span-3"><p className="mb-2 text-xs font-bold">{bn ? 'নির্দিষ্ট অনুমতি নির্বাচন করুন' : 'Select explicit permissions'}</p><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{availablePermissions.map((permission) => <label key={permission} className="flex items-center gap-2 rounded-lg border border-slate-500/15 p-2 text-xs"><input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => togglePermission(permission)} />{permission}</label>)}</div><p className="mt-2 text-[10px] text-slate-500">{bn ? 'পদবি নিজে থেকে কোনো অনুমতি দেয় না। কোনো অনুমতি না দিলে কর্মচারী শুধু নিজের প্রোফাইল দেখতে পারবে।' : 'Job titles never grant permissions automatically. With no permissions, an employee can only view their own profile.'}</p></div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-3"><button disabled={saving || !availablePermissions.length} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">{saving ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : editingUid ? (bn ? 'পরিবর্তন সংরক্ষণ' : 'Save changes') : (bn ? 'কর্মচারী তৈরি করুন' : 'Create employee')}</button>{editingUid && <button type="button" onClick={reset} className="rounded-xl border border-slate-500/25 px-4 py-2.5 text-xs font-bold">{bn ? 'বাতিল' : 'Cancel'}</button>}</div>
+      </form>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">{bn ? 'কর্মচারী তালিকা' : 'Employee accounts'}</h3><button type="button" onClick={() => void reload()} className="rounded-lg border border-slate-500/25 px-3 py-1.5 text-xs font-bold">{bn ? 'রিফ্রেশ' : 'Refresh'}</button></div>
+        {loading ? <p className="p-5 text-sm text-slate-500">{bn ? 'লোড হচ্ছে…' : 'Loading…'}</p> : employees.length === 0 ? <p className="rounded-xl border border-dashed border-slate-500/30 p-5 text-sm text-slate-500">{bn ? 'এখনো কোনো কর্মচারী অ্যাকাউন্ট নেই।' : 'No employee accounts have been created yet.'}</p> : employees.map((employee) => <article key={employee.user.uid} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-4"><div className="min-w-0"><p className="truncate text-sm font-extrabold">{employee.user.displayName} <span className="font-normal text-slate-500">· {employee.jobTitle}</span></p><p className="mt-1 truncate text-xs text-slate-500">{employee.user.email} · {employee.user.branchId} · {employee.permissions.length} permissions · {employee.user.active ? (bn ? 'সক্রিয়' : 'Active') : (bn ? 'নিষ্ক্রিয়' : 'Inactive')}</p></div><div className="flex gap-2"><button type="button" onClick={() => edit(employee)} className="rounded-lg border border-slate-500/25 px-3 py-2 text-xs font-bold">{bn ? 'সম্পাদনা' : 'Edit access'}</button><button type="button" onClick={async () => { try { await apiClient.updateEmployee(employee.user.uid, { active: !employee.user.active }); await reload(); onNotify(bn ? 'কর্মচারীর অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন হয়েছে।' : 'Employee account status updated.'); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update account.'); } }} className="rounded-lg border border-slate-500/25 px-3 py-2 text-xs font-bold">{employee.user.active ? (bn ? 'নিষ্ক্রিয়' : 'Deactivate') : (bn ? 'সক্রিয়' : 'Reactivate')}</button></div></article>)}
+      </div>
+    </section>
+  );
+}
 
 function AdminLiveKitMonitor() {
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof apiClient.getLiveKitAdminStatus>> | null>(null);
@@ -565,6 +641,7 @@ export function AdminDashboardView({
         { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
         { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.adminCount ?? 0 },
+        { id: 'employees', label: lang === 'bn' ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management', icon: <UsersRound className="w-4 h-4" /> },
       ],
     },
     {
@@ -3475,6 +3552,8 @@ function AdminOperationsPanels({
       </div>
     );
   }
+
+  if (tab === 'employees') return <AdminEmployeeManagementPanel campuses={campuses} lang={lang} onNotify={onNotify} />;
 
   if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
     const filtered = userDirectory;
