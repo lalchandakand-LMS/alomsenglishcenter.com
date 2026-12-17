@@ -999,7 +999,7 @@ function AdminOperationsPanels({
   searchQuery: string;
   onSearchChange: (value: string) => void;
   courses: Course[];
-  courseStats: { totalCourses: number; categoryCounts: Record<string, number> } | null;
+  courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
