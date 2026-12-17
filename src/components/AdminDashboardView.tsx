@@ -1040,6 +1040,7 @@ function AdminOperationsPanels({
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
+  const [courseBatchOptions, setCourseBatchOptions] = useState<Record<string, CourseBatch[]>>({});
   const loadCourseBatchOptions = useCallback(async (courseId: string) => {
     if (!courseId) return;
     try {
@@ -1057,7 +1058,6 @@ function AdminOperationsPanels({
       onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
     }
   }, [adminApi, onNotify]);
-  const [courseBatchOptions, setCourseBatchOptions] = useState<Record<string, CourseBatch[]>>({});
   useEffect(() => {
     if (tab !== 'audit-logs') return;
     let cancelled = false;
