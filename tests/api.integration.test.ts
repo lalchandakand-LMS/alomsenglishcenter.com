@@ -1808,14 +1808,16 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   const branchAToken = signSessionToken('isolation-branch-a', 'branch_manager');
   const branchBToken = signSessionToken('isolation-branch-b', 'branch_manager');
   const [branchA, branchB] = await Promise.all([
-    apiJson<{ attendance: Array<{ id: string; branchName: string }> }>('/api/branch/overview', { token: branchAToken }),
-    apiJson<{ attendance: Array<{ id: string; branchName: string }> }>('/api/branch/overview', { token: branchBToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }> }>('/api/branch/overview', { token: branchAToken }),
+    apiJson<{ attendance: Array<{ id: string; branchId: string; branchName: string }> }>('/api/branch/overview', { token: branchBToken }),
   ]);
   assert.equal(branchA.status, 200);
   assert.equal(branchB.status, 200);
   assert.ok(branchA.data.attendance.some((record) => record.id === 'attendance-isolation-branch-a'));
+  assert.ok(branchA.data.attendance.every((record) => record.branchId === 'isolation-branch-a'));
   assert.ok(branchA.data.attendance.every((record) => record.branchName !== 'Isolation Branch B'));
   assert.ok(branchB.data.attendance.some((record) => record.id === 'attendance-isolation-branch-b'));
+  assert.ok(branchB.data.attendance.every((record) => record.branchId === 'isolation-branch-b'));
   assert.ok(branchB.data.attendance.every((record) => record.branchName !== 'Isolation Branch A'));
 });
 
