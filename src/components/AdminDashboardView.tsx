@@ -265,7 +265,6 @@ export function AdminDashboardView({
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
-  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
@@ -369,7 +368,6 @@ export function AdminDashboardView({
       }
       const adminExams = await adminApi.getAdminExams();
       setExams(adminExams);
-      setCoupons(ov.coupons);
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
       setAdmissionApplications(ov.admissionApplications || []);
@@ -737,7 +735,6 @@ export function AdminDashboardView({
           assignments={assignments}
           assignmentSubmissions={assignmentSubmissions}
           attendance={attendance}
-          coupons={coupons}
           payments={payments}
           paymentGateways={cmsDraft.paymentGateways || []}
           onPaymentGatewaysChange={(paymentGateways) => setCmsDraft((prev) => ({ ...prev, paymentGateways }))}
@@ -973,7 +970,6 @@ function AdminOperationsPanels({
   assignments,
   assignmentSubmissions,
   attendance,
-  coupons,
   payments,
   paymentGateways,
   onPaymentGatewaysChange,
@@ -1006,7 +1002,6 @@ function AdminOperationsPanels({
   assignments: Assignment[];
   assignmentSubmissions: AssignmentSubmission[];
   attendance: AttendanceRecord[];
-  coupons: Coupon[];
   payments: PaymentTransaction[];
   paymentGateways: PaymentGatewayOption[];
   onPaymentGatewaysChange: (gateways: PaymentGatewayOption[]) => void;
@@ -1503,6 +1498,23 @@ function AdminOperationsPanels({
 
 
   // Coupon Form
+  const [couponRows, setCouponRows] = useState<Coupon[]>([]);
+  const [couponPage, setCouponPage] = useState(1);
+  const [couponSearch, setCouponSearch] = useState('');
+  const [couponStatus, setCouponStatus] = useState<'all' | 'active' | 'inactive'>('all');
+  const [couponTotal, setCouponTotal] = useState(0);
+  const [couponPages, setCouponPages] = useState(1);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const loadCoupons = useCallback(async () => {
+    setCouponLoading(true); setCouponError(null);
+    try {
+      const result = await adminApi.getAdminCoupons({ page: couponPage, limit: 25, search: couponSearch, status: couponStatus });
+      setCouponRows(result.coupons); setCouponTotal(result.total); setCouponPages(Math.max(1, result.totalPages));
+    } catch (err) { setCouponError(err instanceof Error ? err.message : 'Unable to load coupons.'); }
+    finally { setCouponLoading(false); }
+  }, [adminApi, couponPage, couponSearch, couponStatus]);
+  useEffect(() => { if (tab === 'coupons') void loadCoupons(); }, [tab, loadCoupons]);
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(20);
   const [couponExpires, setCouponExpires] = useState('');
@@ -3213,7 +3225,7 @@ function AdminOperationsPanels({
               });
               onNotify(`Coupon ${couponCode.toUpperCase()} (${couponDiscount}% OFF) saved.`);
               setCouponCode('');
-              await onReload();
+              await loadCoupons();
             } catch (err) {
               onNotify(err instanceof Error ? err.message : 'Unable to save coupon.');
             }
@@ -3252,9 +3264,19 @@ function AdminOperationsPanels({
           </div>
         </form>
 
-        <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Active Coupons ({coupons.length})</h3>
-          {coupons.map((cpn) => (
+        <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-extrabold">Coupons ({couponTotal})</h3>
+            <div className="flex flex-wrap gap-2">
+              <input value={couponSearch} onChange={(e) => { setCouponSearch(e.target.value); setCouponPage(1); }} placeholder="Search coupon code" className={`h-9 min-w-40 px-3 rounded-lg border ${inputCls}`} />
+              <select value={couponStatus} onChange={(e) => { setCouponStatus(e.target.value as typeof couponStatus); setCouponPage(1); }} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+                <option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+          {couponLoading && <p className={mutedText}>Loading coupons…</p>}
+          {couponError && <p className="text-rose-400">{couponError}</p>}
+          {!couponLoading && !couponError && couponRows.map((cpn) => (
             <div
               key={cpn.id}
               className={`rounded-xl border p-3 flex items-center justify-between ${subPanelCls}`}
@@ -3264,7 +3286,7 @@ function AdminOperationsPanels({
                   {cpn.code} — {cpn.discountPercent}% OFF
                 </p>
                 <p className={`text-[11px] ${mutedText}`}>
-                  {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'}
+                  {cpn.expiresAt ? `Expires: ${cpn.expiresAt}` : 'No expiry'} · {cpn.active ? 'Active' : 'Inactive'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -3276,7 +3298,7 @@ function AdminOperationsPanels({
                   try {
                     await adminApi.deleteCoupon(cpn.id);
                     onNotify(`Deleted coupon ${cpn.code}.`);
-                    await onReload();
+                    await loadCoupons();
                   } catch (err) {
                     onNotify(err instanceof Error ? err.message : 'Unable to delete coupon.');
                   }
@@ -3288,6 +3310,14 @@ function AdminOperationsPanels({
               </div>
             </div>
           ))}
+          {!couponLoading && !couponError && couponRows.length === 0 && <p className={`py-6 text-center ${mutedText}`}>No matching coupons found.</p>}
+          <div className="flex items-center justify-between gap-3 border-t border-slate-500/10 pt-3">
+            <p className={mutedText}>Page {couponPage} of {couponPages}</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={couponLoading || couponPage <= 1} onClick={() => setCouponPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 font-bold disabled:opacity-40">Previous</button>
+              <button type="button" disabled={couponLoading || couponPage >= couponPages} onClick={() => setCouponPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 font-bold disabled:opacity-40">Next</button>
+            </div>
+          </div>
         </div>
       </div>
     );
