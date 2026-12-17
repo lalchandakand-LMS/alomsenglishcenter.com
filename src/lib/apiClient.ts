@@ -514,6 +514,7 @@ export const apiClient = {
     request<{
       enrollments: Enrollment[];
       bookedLiveClassIds: string[];
+      certificates: Certificate[];
       transactions: PaymentTransaction[];
       attendance: AttendanceRecord[];
       examAttempts: ExamAttempt[];
@@ -886,7 +887,6 @@ export const apiClient = {
       logs: ActivityLog[];
       branchManagers: BranchManagerProfile[];
       guardianReports: GuardianReport[];
-      certificates: Certificate[];
       settings: SiteSettings;
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
