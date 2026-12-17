@@ -2063,6 +2063,36 @@ test('6d. Admin branch CMS supports create, update and safe archive with databas
   }
 });
 
+test('6f. Admin course stats are PIN-protected and exclude trashed/store products', async () => {
+  const activeId = 'native-course-stats-active-' + Date.now();
+  const trashId = activeId + '-trash';
+  const storeId = activeId + '-store';
+  const now = new Date().toISOString();
+  const insert = async (id: string, category: string, trashed: number) => db.run(
+    'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)',
+    [id, id, 'Integration test fixture', category, 'Intermediate', 'AEC QA Teacher', trashed, now, now]
+  );
+  const before = await apiJson<{ totalCourses: number; categoryCounts: Record<string, number> }>(
+    '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(before.status, 200);
+  try {
+    await insert(activeId, '  IELTS  ', 0);
+    await insert(trashId, 'IELTS', 1);
+    await insert(storeId, 'Book Store', 0);
+    const locked = await apiJson('/api/admin/course-stats', { token: adminToken, skipPinToken: true });
+    assert.equal(locked.status, 403, 'course stats must require an Admin PIN grant');
+    const result = await apiJson<{ totalCourses: number; categoryCounts: Record<string, number> }>(
+      '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(result.status, 200);
+    assert.equal(result.data.totalCourses, before.data.totalCourses + 1);
+    assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 1);
+  } finally {
+    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?)', [activeId, trashId, storeId]);
+  }
+});
+
 test('6f. Admin course options are PIN-protected, searchable and bounded', async () => {
   const courseId = 'native-course-options-' + Date.now();
   await db.run(
