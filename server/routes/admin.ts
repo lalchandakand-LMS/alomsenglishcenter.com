@@ -587,7 +587,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const liveClasses = (await db.all<Record<string, unknown>>('SELECT * FROM live_classes ORDER BY scheduled_iso ASC')).map(
       mapLiveClassRow
     );
-    const coupons = await db.all<Record<string, unknown>>('SELECT * FROM coupons ORDER BY created_at DESC');
     const payments = await db.all<Record<string, unknown>>(
       'SELECT * FROM payment_transactions ORDER BY created_at DESC LIMIT 200'
     );
@@ -665,13 +664,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       })),
       courses,
       liveClasses,
-      coupons: coupons.map((c) => ({
-        id: String(c.id),
-        code: String(c.code),
-        discountPercent: Number(c.discount_percent),
-        active: Number(c.active) === 1,
-        expiresAt: String(c.expires_at || ''),
-      })),
       payments: payments.map((t) => ({
         id: String(t.id),
         txId: String(t.tx_id),
@@ -1497,6 +1489,26 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
   }
 });
 
+adminRouter.get('/coupons', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const query = req.query as Record<string, unknown>;
+    const clauses: string[] = []; const params: Array<string | number> = [];
+    const status = String(query.status || 'all');
+    if (!['all', 'active', 'inactive'].includes(status)) { res.status(400).json({ error: 'Coupon status must be all, active or inactive.' }); return; }
+    if (status === 'active') clauses.push('active = 1');
+    if (status === 'inactive') clauses.push('active = 0');
+    const search = String(query.search || '').trim().slice(0, 120);
+    if (search) { clauses.push('LOWER(code) LIKE LOWER(?)'); params.push('%' + search + '%'); }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''; const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>('SELECT * FROM coupons' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?', [...params, paging.limit, paging.offset]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM coupons' + where, params),
+    ]);
+    const total = Number(count?.total || 0); res.setHeader('Cache-Control', 'no-store');
+    res.json({ coupons: rows.map((c) => ({ id: String(c.id), code: String(c.code), discountPercent: Number(c.discount_percent), active: Number(c.active) === 1, expiresAt: String(c.expires_at || '') })), page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) });
+  } catch (err) { const message = err instanceof Error ? err.message : 'Unable to load coupon directory.'; res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message }); }
+});
 adminRouter.post('/coupons', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as { code?: string; discountPercent?: number; expiresAt?: string; active?: boolean };
