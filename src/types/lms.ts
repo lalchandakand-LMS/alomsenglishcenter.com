@@ -140,6 +140,7 @@ export interface Enrollment {
   userId: string;
   courseId: string;
   batchId?: string | null;
+  batchName?: string;
   enrolledAt: string;
   completedLessonIds: string[];
   quizScores: Record<string, number>;
