@@ -1092,6 +1092,14 @@ function AdminOperationsPanels({
     return () => { cancelled = true; };
   }, [adminApi, tab, attendancePage, attendance]);
 
+  const [guardianReportRows, setGuardianReportRows] = useState<GuardianReport[]>(guardianReports);
+  const [guardianReportPage, setGuardianReportPage] = useState(1);
+  const [guardianReportPages, setGuardianReportPages] = useState(1);
+  const [guardianReportTotal, setGuardianReportTotal] = useState(guardianReports.length);
+  const [guardianReportSearch, setGuardianReportSearch] = useState('');
+  const [guardianReportLoading, setGuardianReportLoading] = useState(false);
+  const [guardianReportError, setGuardianReportError] = useState<string | null>(null);
+
   useEffect(() => {
     if (tab !== 'branches') return;
     let cancelled = false;
@@ -1489,13 +1497,6 @@ function AdminOperationsPanels({
     reportPeriod: 'Live Student Progress',
     summaryNote: '',
   });
-  const [guardianReportRows, setGuardianReportRows] = useState<GuardianReport[]>(guardianReports);
-  const [guardianReportPage, setGuardianReportPage] = useState(1);
-  const [guardianReportPages, setGuardianReportPages] = useState(1);
-  const [guardianReportTotal, setGuardianReportTotal] = useState(guardianReports.length);
-  const [guardianReportSearch, setGuardianReportSearch] = useState('');
-  const [guardianReportLoading, setGuardianReportLoading] = useState(false);
-  const [guardianReportError, setGuardianReportError] = useState<string | null>(null);
 
   const analytics = computeAdminAnalytics(courses, enrollments);
   const paySummary = computePaymentSummary(payments);
