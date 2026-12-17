@@ -3748,8 +3748,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
       [otherAdmissionId, 'Other Branch Applicant', '01700000001', otherBranch.id, 'pending', new Date().toISOString(), new Date().toISOString()],
     );
   }
-  const testCourse = await db.get<{ id: string }>('SELECT id FROM courses ORDER BY id LIMIT 1');
-  assert.ok(testCourse?.id, 'A course is required for employee payment verification tests.');
+  const testCourse = await db.get<{ id: string; title: string }>("SELECT id, title FROM courses WHERE trashed = 0 AND (branch_id = ? OR COALESCE(branch_id, '') = '') ORDER BY id LIMIT 1", [branch.id]);
+  assert.ok(testCourse?.id && testCourse.title, 'A branch or shared course is required for employee payment and attendance tests.');
   const testStudentUid = 'usr-employee-pay-' + crypto.randomUUID();
   const testStudentEmail = `employee-payment-student-${Date.now()}@example.com`;
   await db.run(
@@ -3853,6 +3853,20 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(verifiedPayment.data.status, 'verified');
   const paymentAfterVerify = await db.get<{ status: string }>('SELECT status FROM payment_transactions WHERE id = ?', [ownPaymentId]);
   assert.equal(paymentAfterVerify?.status, 'verified');
+  const employeeAttendanceCreate = await apiJson<{ id: string; status: string; updated: boolean }>(
+    '/api/employee/attendance',
+    { method: 'POST', token: newToken, body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-02', mode: 'offline', status: 'present' } },
+  );
+  assert.equal(employeeAttendanceCreate.status, 200);
+  assert.equal(employeeAttendanceCreate.data.status, 'present');
+  assert.equal(employeeAttendanceCreate.data.updated, false);
+  const employeeAttendanceDuplicate = await apiJson<{ id: string; updated: boolean }>(
+    '/api/employee/attendance',
+    { method: 'POST', token: newToken, body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-02', mode: 'offline', status: 'late' } },
+  );
+  assert.equal(employeeAttendanceDuplicate.status, 200);
+  assert.equal(employeeAttendanceDuplicate.data.id, employeeAttendanceCreate.data.id, 'duplicate attendance must update the existing record');
+  assert.equal(employeeAttendanceDuplicate.data.updated, true);
   if (otherPaymentId) {
     const otherVerify = await apiJson(`/api/employee/payments/${encodeURIComponent(otherPaymentId)}/verify`, {
       method: 'PATCH', token: newToken, body: { status: 'verified' },
