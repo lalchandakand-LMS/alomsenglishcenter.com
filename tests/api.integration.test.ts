@@ -2145,7 +2145,7 @@ test('Admin course directory paginates Store and Trash catalogues with scoped ca
     assert.equal(store.data.courses[0]?.id, storeId);
     assert.ok(store.data.categories.includes('Book Store'));
 
-    const trash = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
+    const trash = await apiJson<{ courses: Array<{ id: string }>; page: number; limit: number; total: number; totalPages: number; categories: string[] }>(
       '/api/admin/courses?page=1&limit=1&catalog=all&status=trash&search=AdminTrashDirectoryToken',
       { token: adminToken, pinToken: adminPinToken }
     );
