@@ -288,7 +288,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh w-screen min-h-0 overflow-hidden' : 'min-h-screen'} flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
+      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 overflow-hidden' : 'min-h-screen'} flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
