@@ -71,9 +71,9 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     let active = true;
     const permissions = new Set(profile.permissions);
     const tasks: Promise<void>[] = [];
-    if (permissions.has('admissions.read')) tasks.push(apiClient.getEmployeeAdmissions().then((r) => { if (active) setWorkspace((v) => ({ ...v, admissions: r.applications })); }));
-    if (permissions.has('payments.read')) tasks.push(apiClient.getEmployeePayments().then((r) => { if (active) setWorkspace((v) => ({ ...v, payments: r.payments })); }));
-    if (permissions.has('attendance.read')) tasks.push(apiClient.getEmployeeAttendance().then((r) => { if (active) setWorkspace((v) => ({ ...v, attendance: r.attendance })); }));
+    if (permissions.has('admissions.read') || permissions.has('admissions.review')) tasks.push(apiClient.getEmployeeAdmissions().then((r) => { if (active) setWorkspace((v) => ({ ...v, admissions: r.applications })); }));
+    if (permissions.has('payments.read') || permissions.has('payments.verify')) tasks.push(apiClient.getEmployeePayments().then((r) => { if (active) setWorkspace((v) => ({ ...v, payments: r.payments })); }));
+    if (permissions.has('attendance.read') || permissions.has('attendance.manage')) tasks.push(apiClient.getEmployeeAttendance().then((r) => { if (active) setWorkspace((v) => ({ ...v, attendance: r.attendance })); }));
     if (permissions.has('courses.read')) tasks.push(apiClient.getEmployeeCourses().then((r) => { if (active) setWorkspace((v) => ({ ...v, courses: r.courses })); }));
     if (permissions.has('live_classes.read')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
     if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
