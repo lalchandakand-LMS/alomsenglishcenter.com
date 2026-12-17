@@ -190,6 +190,45 @@ export async function restoreBackupSnapshot(
     throw new Error('Backup integrity check failed (checksum mismatch).');
   }
 
+  // Validate the complete snapshot before creating a safety copy or deleting any
+  // live rows. A checksum alone proves byte integrity, not payload completeness.
+  let parsed: { version: string; tables: Record<string, Record<string, unknown>[]> };
+  try {
+    const candidate = JSON.parse(payloadJson) as unknown;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      throw new Error('Backup payload must be an object.');
+    }
+    const snapshot = candidate as Record<string, unknown>;
+    if (typeof snapshot.version !== 'string' || !snapshot.version.trim()) {
+      throw new Error('Backup payload version is missing.');
+    }
+    if (!snapshot.tables || typeof snapshot.tables !== 'object' || Array.isArray(snapshot.tables)) {
+      throw new Error('Backup payload tables are missing or invalid.');
+    }
+    const tableData = snapshot.tables as Record<string, unknown>;
+    for (const table of BACKUP_TABLES) {
+      const rows = tableData[table];
+      if (!Array.isArray(rows)) {
+        throw new Error(`Backup payload is missing a valid row list for table "${table}".`);
+      }
+      for (const [index, record] of rows.entries()) {
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+          throw new Error(`Backup payload contains an invalid row in table "${table}" at index ${index}.`);
+        }
+        if (Object.keys(record).some((column) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(column))) {
+          throw new Error(`Backup payload contains an invalid column name in table "${table}".`);
+        }
+      }
+    }
+    parsed = {
+      version: snapshot.version,
+      tables: tableData as Record<string, Record<string, unknown>[]>,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Invalid backup payload.';
+    throw new Error(`Backup payload validation failed: ${message}`);
+  }
+
   if (!skipPreRestoreBackup) {
     await createBackupSnapshot({
       label: `Auto-safety before restoring ${backupId}`,
@@ -198,11 +237,6 @@ export async function restoreBackupSnapshot(
       db,
     });
   }
-
-  const parsed = JSON.parse(payloadJson) as {
-    version: string;
-    tables: Record<string, Record<string, unknown>[]>;
-  };
 
   let tablesRestored = 0;
   await db.transaction(async (tx) => {
