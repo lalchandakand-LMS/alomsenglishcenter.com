@@ -48,11 +48,18 @@ export function requireEmployeePermission(permission: EmployeePermission) {
       return;
     }
     try {
+      const impliedReadPermission: Partial<Record<EmployeePermission, EmployeePermission>> = {
+        'students.read': 'students.manage',
+        'admissions.read': 'admissions.review',
+        'payments.read': 'payments.verify',
+        'attendance.read': 'attendance.manage',
+      };
+      const impliedPermission = impliedReadPermission[permission];
       const row = await getDb().get<{ permission_key: string }>(
-        permission === 'students.read'
-          ? "SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key IN (?, 'students.manage') LIMIT 1"
+        impliedPermission
+          ? 'SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key IN (?, ?) LIMIT 1'
           : 'SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key = ?',
-        [req.user.uid, permission]
+        impliedPermission ? [req.user.uid, permission, impliedPermission] : [req.user.uid, permission]
       );
       if (!row) {
         res.status(403).json({ error: 'This employee account does not have the required permission.' });
