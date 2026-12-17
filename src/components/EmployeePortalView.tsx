@@ -48,7 +48,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!profile?.permissions.includes('students.read')) return;
+    if (!profile?.permissions.includes('students.read') && !profile?.permissions.includes('students.manage')) return;
     let active = true;
     apiClient.getEmployeeStudents()
       .then((result) => { if (active) setStudents(result.students); })
@@ -86,7 +86,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             ) : <p className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm">{bn ? 'এখনো কোনো কাজের অনুমতি দেওয়া হয়নি। Admin-এর সঙ্গে যোগাযোগ করুন।' : 'No work permissions have been assigned yet. Please contact the Admin.'}</p>}
           </section>
         )}
-        {profile?.permissions.includes('students.read') && (
+        {(profile?.permissions.includes('students.read') || profile?.permissions.includes('students.manage')) && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার শিক্ষার্থী' : 'Students in your branch'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'সিস্টেম শুধু আপনার নির্ধারিত শাখার শিক্ষার্থী দেখায়।' : 'The server limits this list to your assigned branch.'}</p>
