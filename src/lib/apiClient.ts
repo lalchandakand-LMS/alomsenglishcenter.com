@@ -1294,6 +1294,32 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
+  downloadBackup: async (backupId: string) => {
+    const headers = new Headers();
+    const token = getStoredToken();
+    const pinToken = getStoredAdminPinToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (pinToken) headers.set('x-admin-pin-token', pinToken);
+    const response = await fetch(`/api/admin/updates/backups/${encodeURIComponent(backupId)}/download`, {
+      credentials: 'include',
+      headers,
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({})) as { error?: string; pinRequired?: boolean };
+      if (response.status === 403 && payload.pinRequired) setStoredAdminPinToken(null);
+      throw new ApiError(payload.error || `Backup download failed (${response.status})`, response.status, Boolean(payload.pinRequired));
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aloms-lms-backup-${backupId}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   signUpdatePackage: (payload: {
     version: string;
     changelog: string;
