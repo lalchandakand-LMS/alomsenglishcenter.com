@@ -568,6 +568,11 @@ export default function App() {
     const requiredRoles = allowedRoles[activeView];
     if (requiredRoles && (!user || !requiredRoles.includes(user.role))) {
       if (!user) {
+        // A server-authorized private Admin entry must remain on the Admin
+        // sign-in screen while session restoration is complete or unavailable.
+        // Sending it to the public homepage makes a browser refresh appear to
+        // lose the Admin route, even though the private URL was correctly resolved.
+        if (activeView === 'admin' && initialRoute.isSecretAdmin) return;
         setActiveView('home');
         setAuthModalMode('login');
         setAuthModalOpen(true);
