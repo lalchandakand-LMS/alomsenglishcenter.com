@@ -2070,7 +2070,7 @@ test('6f. Admin course options are PIN-protected, searchable and bounded', async
     [courseId, 'AEC Course Options Search Fixture', 'Integration test fixture', 'IELTS', 'Intermediate', 'AEC QA Teacher', new Date().toISOString(), new Date().toISOString()]
   );
   try {
-    const locked = await apiJson('/api/admin/course-options?search=Options', { token: adminToken });
+    const locked = await apiJson('/api/admin/course-options?search=Options', { token: adminToken, skipPinToken: true });
     assert.equal(locked.status, 403, 'course options must require an Admin PIN grant');
 
     const invalidLimit = await apiJson('/api/admin/course-options?limit=101', {
