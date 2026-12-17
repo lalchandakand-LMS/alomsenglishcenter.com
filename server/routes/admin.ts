@@ -370,7 +370,7 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     const placeholders = STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ');
     const params = [...STORE_PRODUCT_CATEGORIES];
     const storePlaceholders = placeholders;
-    const [total, rows, published, drafts, trashed, storeProducts] = await Promise.all([
+    const [total, rows, published, drafts, trashed, storeProducts, storePublished, storeDrafts, trashedPublished, trashedDrafts] = await Promise.all([
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})`, params
       ),
@@ -389,6 +389,14 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category IN (${storePlaceholders})`, params
       ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND published = 1 AND category IN (${storePlaceholders})`, params
+      ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND published = 0 AND category IN (${storePlaceholders})`, params
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses WHERE trashed = 1 AND published = 1'),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses WHERE trashed = 1 AND published = 0'),
     ]);
     const categoryCounts: Record<string, number> = {};
     for (const row of rows) categoryCounts[String(row.category_key || '')] = Number(row.total || 0);
@@ -396,7 +404,10 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     res.json({
       totalCourses: Number(total?.total || 0), publishedCount: Number(published?.total || 0),
       draftCount: Number(drafts?.total || 0), trashedCount: Number(trashed?.total || 0),
-      storeProductsCount: Number(storeProducts?.total || 0), categoryCounts,
+      storeProductsCount: Number(storeProducts?.total || 0),
+      storePublishedCount: Number(storePublished?.total || 0), storeDraftCount: Number(storeDrafts?.total || 0),
+      trashedPublishedCount: Number(trashedPublished?.total || 0), trashedDraftCount: Number(trashedDrafts?.total || 0),
+      categoryCounts,
     });
   } catch {
     res.status(500).json({ error: 'Unable to load course statistics.' });
@@ -484,12 +495,15 @@ adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, r
       return;
     }
     const catalog = String(query.catalog || 'all');
-    if (!['all', 'courses'].includes(catalog)) {
-      res.status(400).json({ error: 'Course catalog must be all or courses.' });
+    if (!['all', 'courses', 'store'].includes(catalog)) {
+      res.status(400).json({ error: 'Course catalog must be all, courses or store.' });
       return;
     }
     if (catalog === 'courses') {
       clauses.push(`category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`);
+      params.push(...STORE_PRODUCT_CATEGORIES);
+    } else if (catalog === 'store') {
+      clauses.push(`category IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`);
       params.push(...STORE_PRODUCT_CATEGORIES);
     }
     if (status === 'trash') clauses.push('trashed = 1');
@@ -518,10 +532,21 @@ adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, r
         [...params, paging.limit, paging.offset]
       ),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses' + where, params),
-      db.all<{ category: string }>(
-        `SELECT DISTINCT category FROM courses WHERE trashed = 0 AND category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')}) ORDER BY category ASC`,
-        [...STORE_PRODUCT_CATEGORIES]
-      ),
+      (() => {
+        const categoryClauses = [status === 'trash' ? 'trashed = 1' : 'trashed = 0'];
+        const categoryParams: string[] = [];
+        if (catalog === 'courses') {
+          categoryClauses.push(`category NOT IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`);
+          categoryParams.push(...STORE_PRODUCT_CATEGORIES);
+        } else if (catalog === 'store') {
+          categoryClauses.push(`category IN (${STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ')})`);
+          categoryParams.push(...STORE_PRODUCT_CATEGORIES);
+        }
+        return db.all<{ category: string }>(
+          'SELECT DISTINCT category FROM courses WHERE ' + categoryClauses.join(' AND ') + ' ORDER BY category ASC',
+          categoryParams
+        );
+      })(),
     ]);
     const total = Number(count?.total || 0);
     res.setHeader('Cache-Control', 'no-store');
