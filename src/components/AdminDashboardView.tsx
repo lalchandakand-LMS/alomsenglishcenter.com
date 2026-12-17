@@ -260,7 +260,7 @@ export function AdminDashboardView({
 
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [courseStats, setCourseStats] = useState<{ totalCourses: number; categoryCounts: Record<string, number> } | null>(null);
+  const [courseStats, setCourseStats] = useState<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null>(null);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [liveClassCount, setLiveClassCount] = useState(0);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -523,7 +523,7 @@ export function AdminDashboardView({
 
   const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
   const activeCourses = courses.filter((course) => !course.trashed && !isStoreProductCategory(course.category));
-  const trashedItemsCount = courses.filter((course) => Boolean(course.trashed)).length;
+  const trashedItemsCount = courseStats?.trashedCount ?? courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
     {
       groupLabel: lang === 'bn' ? 'মূল মেনু' : 'Main',
