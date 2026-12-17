@@ -745,7 +745,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     trendStart.setUTCDate(1);
     trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
     const trendStartIso = trendStart.toISOString();
-    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, attendanceCounts, revenueByCategory] = await Promise.all([
+    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, verifiedRevenueByMonthRows, attendanceCounts, revenueByCategory] = await Promise.all([
       db.all<{ role: string; total: number | string }>('SELECT role, COUNT(*) AS total FROM users GROUP BY role'),
       db.all<{ role: string; month: string; total: number | string }>(
         "SELECT role, SUBSTR(created_at, 1, 7) AS month, COUNT(*) AS total FROM users WHERE created_at >= ? AND role IN ('student', 'teacher') GROUP BY role, SUBSTR(created_at, 1, 7)",
@@ -759,6 +759,10 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       ),
       db.get<{ verified_revenue: number | string; pending_count: number | string; pending_revenue: number | string }>(
         "SELECT SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue FROM payment_transactions"
+      ),
+      db.all<{ month: string; revenue: number | string }>(
+        "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
+        [trendStartIso]
       ),
       db.get<{ total: number | string; present: number | string }>(
         "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present FROM attendance_records WHERE DATE(session_date) = ?",
@@ -776,11 +780,19 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       const count = (role: string) => Number(userRegistrations.find((row) => row.role === role && row.month === month)?.total || 0);
       return { month, studentCount: count('student'), teacherCount: count('teacher') };
     });
+    const verifiedRevenueByMonth = Array.from({ length: 6 }, (_, index) => {
+      const monthDate = new Date(trendStart);
+      monthDate.setUTCMonth(monthDate.getUTCMonth() + index);
+      const month = monthDate.toISOString().slice(0, 7);
+      const revenue = Number(verifiedRevenueByMonthRows.find((row) => row.month === month)?.revenue || 0);
+      return { month, revenueBdt: revenue };
+    });
     const analytics = {
       adminCount: userCount('admin'),
       studentCount: userCount('student'),
       teacherCount: userCount('teacher'),
       userRegistrationsByMonth,
+      verifiedRevenueByMonth,
       publishedCoursesCount: Number(courseCounts?.published || 0),
       draftCoursesCount: Number(courseCounts?.draft || 0),
       activeEnrollments: Number(enrollmentCounts?.active || 0),
