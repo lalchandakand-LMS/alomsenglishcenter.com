@@ -611,13 +611,23 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
     const search = String(req.query.search || '').trim().slice(0, 120);
+    const mode = String(req.query.mode || 'all');
+    const status = String(req.query.status || 'all');
+    const courseTitle = String(req.query.courseTitle || 'all').trim().slice(0, 120);
+    if (!['all', 'online', 'offline'].includes(mode) || !['all', 'present', 'late', 'absent'].includes(status)) {
+      res.status(400).json({ error: 'Invalid attendance mode or status filter.' });
+      return;
+    }
     const clauses: string[] = [];
-    const params: string[] = [];
+    const params: Array<string | number> = [];
     if (search) {
       const pattern = '%' + search + '%';
       clauses.push('(LOWER(student_name) LIKE LOWER(?) OR LOWER(student_email) LIKE LOWER(?) OR LOWER(course_title) LIKE LOWER(?) OR LOWER(branch_name) LIKE LOWER(?))');
       params.push(pattern, pattern, pattern, pattern);
     }
+    if (mode !== 'all') { clauses.push('mode = ?'); params.push(mode); }
+    if (status !== 'all') { clauses.push('status = ?'); params.push(status); }
+    if (courseTitle && courseTitle !== 'all') { clauses.push('course_title = ?'); params.push(courseTitle); }
     const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
     const db = getDb();
     const [rows, count] = await Promise.all([
