@@ -8,15 +8,8 @@ export const employeeAdminRouter = Router();
 export const employeePortalRouter = Router();
 
 export const EMPLOYEE_PERMISSION_KEYS = [
-  'students.read', 'students.manage',
-  'admissions.read', 'admissions.manage',
-  'courses.read', 'courses.manage',
-  'attendance.read', 'attendance.manage',
-  'payments.read', 'payments.manage',
-  'reports.read',
-  'live_classes.manage',
-  'certificates.manage',
-  'branches.read',
+  'students.read',
+  'students.manage',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
