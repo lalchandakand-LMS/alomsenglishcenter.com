@@ -288,7 +288,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden' : 'min-h-screen w-full max-w-full overflow-x-hidden'} flex min-w-0 flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
+      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 w-auto max-w-full overflow-x-hidden overflow-y-hidden' : 'min-h-screen w-full max-w-full overflow-x-hidden'} flex min-w-0 flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
@@ -457,7 +457,7 @@ export function PortalWorkspaceShell({
         </div>
       </aside>
 
-      <div className={`relative flex min-w-0 max-w-full flex-1 flex-col ${role === 'admin' ? 'h-full min-h-0 overflow-x-hidden overflow-y-hidden' : ''}`}>
+      <div className={`relative flex min-w-0 max-w-full flex-1 flex-col ${role === 'admin' ? 'h-dvh min-h-0 overflow-x-hidden overflow-y-hidden' : ''}`}>
         <header className={`sticky top-0 z-30 px-3 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
           <button
             type="button"
