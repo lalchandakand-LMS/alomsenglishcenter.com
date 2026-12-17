@@ -593,9 +593,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const enrollments = await db.all<Record<string, unknown>>(
       'SELECT * FROM enrollments ORDER BY enrolled_at DESC LIMIT 300'
     );
-    const batches = await db.all<Record<string, unknown>>(
-      'SELECT * FROM course_batches ORDER BY created_at DESC'
-    );
     const attendance = await db.all<Record<string, unknown>>(
       'SELECT * FROM attendance_records ORDER BY created_at DESC LIMIT 200'
     );
@@ -683,15 +680,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         branchId: String(t.branch_id || ''),
         createdAt: String(t.created_at),
         verifiedAt: String(t.verified_at || ''),
-      })),
-      batches: batches.map((batch) => ({
-        id: String(batch.id),
-        courseId: String(batch.course_id),
-        name: String(batch.name),
-        startsAt: String(batch.starts_at || ''),
-        endsAt: String(batch.ends_at || ''),
-        active: Number(batch.active ?? 1) === 1,
-        createdAt: String(batch.created_at || ''),
       })),
       // Admission applications are served by the paginated directory endpoint.
       admissionApplications: [],
