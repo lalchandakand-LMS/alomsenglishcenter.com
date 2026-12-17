@@ -2412,9 +2412,8 @@ function AdminOperationsPanels({
     const teacherTrend = analyticsSummary?.userRegistrationsByMonth?.map((item) => item.teacherCount)
       ?? trendMonths.map(() => 0);
     const courseTrend = countByMonth(courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)));
-    const revenueTrend = trendMonths.map(({ key }) => payments
-      .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
-      .reduce((sum, payment) => sum + payment.amountBdt, 0));
+    const revenueTrend = analyticsSummary?.verifiedRevenueByMonth?.map((item) => item.revenueBdt)
+      ?? trendMonths.map(() => 0);
     const trendLabel = (values: number[]) => {
       const previous = values[values.length - 2] || 0;
       const current = values[values.length - 1] || 0;
@@ -2430,7 +2429,7 @@ function AdminOperationsPanels({
       { id: 'students' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষার্থী' : 'Total Students', value: studentCount.toLocaleString(), hint: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Total registered students', trend: trendLabel(studentTrend), points: sparklinePoints(studentTrend), icon: <Users className="w-6 h-6" /> },
       { id: 'teachers' as AdminTab, label: lang === 'bn' ? 'মোট শিক্ষক' : 'Total Teachers', value: teacherCount.toLocaleString(), hint: lang === 'bn' ? 'সক্রিয় শিক্ষক' : 'Active teachers', trend: trendLabel(teacherTrend), points: sparklinePoints(teacherTrend), icon: <GraduationCap className="w-6 h-6" /> },
       { id: 'courses' as AdminTab, label: lang === 'bn' ? 'মোট কোর্স' : 'Total Courses', value: (analyticsSummary?.publishedCoursesCount ?? analytics.publishedCoursesCount).toLocaleString(), hint: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published learning programmes', trend: trendLabel(courseTrend), points: sparklinePoints(courseTrend), icon: <BookOpen className="w-6 h-6" /> },
-      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(payments.filter((payment) => payment.status === 'verified').reduce((sum, payment) => sum + payment.amountBdt, 0), lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
+      { id: 'finance' as AdminTab, label: lang === 'bn' ? 'মোট আয়' : 'Total Revenue', value: formatLocalizedBdt(analyticsSummary?.verifiedRevenueBdt ?? 0, lang), hint: lang === 'bn' ? 'যাচাইকৃত পেমেন্ট' : 'Verified payments only', trend: trendLabel(revenueTrend), points: sparklinePoints(revenueTrend), icon: <Wallet className="w-6 h-6" /> },
     ];
     return (
       <div className="w-full min-w-0 space-y-4" data-testid="admin-analytics-dashboard">

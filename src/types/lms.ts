@@ -159,6 +159,7 @@ export interface AdminAnalyticsSummary {
   studentCount: number;
   teacherCount: number;
   userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>;
+  verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }>;
   publishedCoursesCount: number;
   draftCoursesCount: number;
   activeEnrollments: number;

@@ -858,12 +858,14 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
-  const overviewAnalytics = await apiJson<{ analytics: { adminCount: number; userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }> } }>(
+  const overviewAnalytics = await apiJson<{ analytics: { adminCount: number; userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>; verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }> } }>(
     '/api/admin/overview', { token: adminToken }
   );
   assert.equal(overviewAnalytics.status, 200);
   assert.ok(overviewAnalytics.data.analytics.adminCount >= 1);
   assert.equal(overviewAnalytics.data.analytics.userRegistrationsByMonth.length, 6);
+  assert.equal(overviewAnalytics.data.analytics.verifiedRevenueByMonth.length, 6);
+  assert.ok(overviewAnalytics.data.analytics.verifiedRevenueByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month) && Number.isFinite(item.revenueBdt)));
   assert.equal('userOptions' in overviewAnalytics.data, false, 'Admin overview must not return an unbounded user list');
   assert.ok(overviewAnalytics.data.analytics.userRegistrationsByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
 
@@ -3128,6 +3130,16 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.activeEnrollments, Number(expectedEnrollments?.active || 0));
   assert.equal(summary.completedEnrollments, Number(expectedEnrollments?.completed || 0));
   assert.equal(summary.verifiedRevenueBdt, Number(expectedPayments?.verified || 0));
+  const trendStart = new Date(today + 'T00:00:00.000Z');
+  trendStart.setUTCDate(1);
+  trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
+  const expectedMonthlyRevenue = await db.all<{ month: string; revenue: number }>(
+    "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
+    [trendStart.toISOString()]
+  );
+  for (const month of summary.verifiedRevenueByMonth) {
+    assert.equal(month.revenueBdt, Number(expectedMonthlyRevenue.find((item) => item.month === month.month)?.revenue || 0));
+  }
   assert.equal(summary.pendingPaymentCount, Number(expectedPayments?.pending || 0));
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
