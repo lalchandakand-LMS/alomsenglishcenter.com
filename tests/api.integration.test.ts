@@ -2137,7 +2137,7 @@ test('Admin course directory paginates Store and Trash catalogues with scoped ca
     assert.equal(locked.status, 403);
 
     const store = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
-      '/api/admin/courses?page=1&limit=10&catalog=store&status=all&search=AdminStoreDirectoryToken',
+      '/api/admin/courses?page=1&limit=1&catalog=store&status=all&search=AdminStoreDirectoryToken',
       { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(store.status, 200);
@@ -2146,17 +2146,29 @@ test('Admin course directory paginates Store and Trash catalogues with scoped ca
     assert.ok(store.data.categories.includes('Book Store'));
 
     const trash = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
-      '/api/admin/courses?page=1&limit=10&catalog=all&status=trash&search=AdminTrashDirectoryToken',
+      '/api/admin/courses?page=1&limit=1&catalog=all&status=trash&search=AdminTrashDirectoryToken',
       { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(trash.status, 200);
     assert.equal(trash.data.total, 2);
-    assert.deepEqual(new Set(trash.data.courses.map((course) => course.id)), new Set([trashStoreId, trashCourseId]));
+    assert.equal(trash.data.page, 1);
+    assert.equal(trash.data.limit, 1);
+    assert.equal(trash.data.totalPages, 2);
+    assert.equal(trash.data.courses.length, 1);
+    const trashPageTwo = await apiJson<{ courses: Array<{ id: string }>; total: number; totalPages: number }>(
+      '/api/admin/courses?page=2&limit=1&catalog=all&status=trash&search=AdminTrashDirectoryToken',
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(trashPageTwo.status, 200);
+    assert.equal(trashPageTwo.data.total, 2);
+    assert.equal(trashPageTwo.data.totalPages, 2);
+    assert.equal(trashPageTwo.data.courses.length, 1);
+    assert.deepEqual(new Set([trash.data.courses[0]?.id, trashPageTwo.data.courses[0]?.id]), new Set([trashStoreId, trashCourseId]));
     assert.ok(trash.data.categories.includes('Book Store'));
     assert.ok(trash.data.categories.includes('IELTS'));
 
     const trashCourses = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
-      '/api/admin/courses?page=1&limit=10&catalog=courses&status=trash&search=AdminTrashDirectoryToken',
+      '/api/admin/courses?page=1&limit=1&catalog=courses&status=trash&search=AdminTrashDirectoryToken',
       { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(trashCourses.status, 200);
@@ -2165,7 +2177,7 @@ test('Admin course directory paginates Store and Trash catalogues with scoped ca
     assert.ok(!trashCourses.data.categories.includes('Book Store'));
 
     const trashStore = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
-      '/api/admin/courses?page=1&limit=10&catalog=store&status=trash&search=AdminTrashDirectoryToken',
+      '/api/admin/courses?page=1&limit=1&catalog=store&status=trash&search=AdminTrashDirectoryToken',
       { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(trashStore.status, 200);
