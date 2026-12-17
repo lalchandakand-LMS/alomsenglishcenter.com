@@ -72,7 +72,7 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
   if (siteTitle.length > 120 || metaDescription.length > 320 || metaKeywords.length > 500 || canonicalUrl === null || ogImageUrl === null) return null;
   const incomingPages = body.landingPageSeo === undefined ? current.landingPageSeo : body.landingPageSeo;
   if (!incomingPages || typeof incomingPages !== 'object' || Array.isArray(incomingPages)) return null;
-  const landingPageSeo: SafeSeo['landingPageSeo'] = { ...current.landingPageSeo };
+  const landingPageSeo: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }> = { ...current.landingPageSeo };
   for (const [key, raw] of Object.entries(incomingPages)) {
     if (!(LANDING_KEYS as readonly string[]).includes(key) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const page = raw as Record<string, unknown>;
@@ -92,7 +92,7 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
       ...(robots ? { robots } : {}),
     };
   }
-  return { siteTitle, metaDescription, metaKeywords, canonicalUrl, ogImageUrl, landingPageSeo };
+  return { siteTitle, metaDescription, metaKeywords, canonicalUrl, ogImageUrl, landingPageSeo: landingPageSeo as SafeSeo['landingPageSeo'] };
 }
 async function saveSettings(mutator: (current: SiteSettings) => SiteSettings, actor: AuthenticatedRequest['user'], action: string) {
   const db = getDb();
