@@ -3660,6 +3660,137 @@ test('admin role or active-state changes revoke previously issued user sessions'
   assert.equal(reenabled.data.user.active, true);
 });
 
+test('employee accounts stay non-admin, require explicit permissions and remain branch-scoped', async () => {
+  assert.ok(adminToken && adminPinToken, 'The single Admin session and PIN grant must be available.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id, 'An active branch is required for employee scope.');
+  const otherBranch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 AND id <> ? ORDER BY sort_order, id LIMIT 1", [branch.id]);
+  const email = `employee-${Date.now()}@example.com`;
+  const created = await apiJson<{ user: { uid: string; role: string; branchId: string }; jobTitle: string; permissions: string[] }>(
+    '/api/admin/employees',
+    { method: 'POST', token: adminToken, body: { displayName: 'Branch Marketing Officer', email, password: 'EmployeeSecure!2026', jobTitle: 'Marketing Officer', branchId: branch.id, permissions: [] } },
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.data.user.role, 'employee');
+  assert.equal(created.data.user.branchId, branch.id);
+  assert.deepEqual(created.data.permissions, []);
+  const genericMutation = await apiJson('/api/admin/users/' + encodeURIComponent(created.data.user.uid) + '/role', {
+    method: 'PATCH', token: adminToken, body: { branchId: 'online' },
+  });
+  assert.equal(genericMutation.status, 400, 'employee access must be changed only through the audited employee workflow');
+  const activeAdminCount = await db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1");
+  assert.equal(Number(activeAdminCount?.total || 0), 1, 'creating an employee must not create or alter the sole Admin');
+  const invalidGrant = await apiJson('/api/admin/employees', {
+    method: 'POST', token: adminToken,
+    body: { displayName: 'Privilege Escalation Attempt', email: `invalid-employee-${Date.now()}@example.com`, password: 'EmployeeSecure!2026', jobTitle: 'Super Admin', branchId: branch.id, permissions: ['admin', 'admin.access'] },
+  });
+  assert.equal(invalidGrant.status, 400, 'custom job titles must not turn into privileged permissions');
+
+
+  const login = await apiJson<{ token: string; user: { role: string; uid: string } }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.role, 'employee');
+  const employeeToken = login.data.token;
+
+  const profile = await apiJson<{ jobTitle: string; permissions: string[] }>('/api/employee/me', { token: employeeToken });
+  assert.equal(profile.status, 200);
+  assert.equal(profile.data.jobTitle, 'Marketing Officer');
+  assert.deepEqual(profile.data.permissions, []);
+
+  const noPermission = await apiJson('/api/employee/students', { token: employeeToken });
+  assert.equal(noPermission.status, 403, 'employee must not read students without an explicit grant');
+  const adminRouteDenied = await apiJsonRaw('/api/admin/employees', { token: employeeToken, pinToken: adminPinToken });
+  assert.equal(adminRouteDenied.status, 403, 'employee must never enter Admin routes even with an Admin-bound PIN token');
+  const pinDenied = await apiJsonRaw('/api/admin/verify-pin', { method: 'POST', token: employeeToken, body: { pin: '492817' } });
+  assert.equal(pinDenied.status, 403, 'employee must never obtain an Admin PIN grant');
+
+  const granted = await apiJson('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
+    method: 'PATCH', token: adminToken, body: { permissions: ['students.read', 'students.manage', 'admissions.read', 'payments.read', 'attendance.read', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read'] },
+  });
+  assert.equal(granted.status, 200);
+  const oldSession = await apiJson('/api/auth/me', { token: employeeToken });
+  assert.equal(oldSession.status, 401, 'changing employee permissions must revoke the previous session');
+
+  const ownAdmissionId = 'adm-employee-own-' + crypto.randomUUID();
+  await db.run(
+    'INSERT INTO admission_applications (id, applicant_name, phone, branch_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [ownAdmissionId, 'Own Branch Applicant', '01700000000', branch.id, 'pending', new Date().toISOString(), new Date().toISOString()],
+  );
+  let otherAdmissionId = '';
+  let ownPaymentId = '';
+  let otherPaymentId = '';
+  if (otherBranch?.id) {
+    otherAdmissionId = 'adm-employee-other-' + crypto.randomUUID();
+    await db.run(
+      'INSERT INTO admission_applications (id, applicant_name, phone, branch_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [otherAdmissionId, 'Other Branch Applicant', '01700000001', otherBranch.id, 'pending', new Date().toISOString(), new Date().toISOString()],
+    );
+  }
+  ownPaymentId = 'pay-employee-own-' + crypto.randomUUID();
+  await db.run(
+    'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [ownPaymentId, 'TX-EMP-OWN-' + Date.now(), 'test-student-own', 'Own Branch Payer', 'own-payer@example.com', 'test-course', 'Test Course', 'manual', 1000, 1000, branch.id, new Date().toISOString()],
+  );
+  if (otherBranch?.id) {
+    otherPaymentId = 'pay-employee-other-' + crypto.randomUUID();
+    await db.run(
+      'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherPaymentId, 'TX-EMP-OTHER-' + Date.now(), 'test-student-other', 'Other Branch Payer', 'other-payer@example.com', 'test-course', 'Test Course', 'manual', 2000, 2000, otherBranch.id, new Date().toISOString()],
+    );
+  }
+  const relogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(relogin.status, 200);
+  const newToken = relogin.data.token;
+  const admissionList = await apiJson<{ applications: Array<{ id: string }> }>('/api/employee/admissions', { token: newToken });
+  assert.equal(admissionList.status, 200);
+  assert.ok(admissionList.data.applications.some((item) => item.id === ownAdmissionId));
+  if (otherAdmissionId) assert.ok(!admissionList.data.applications.some((item) => item.id === otherAdmissionId), 'employee must not read admissions from another branch');
+  const paymentList = await apiJson<{ payments: Array<{ id: string }> }>('/api/employee/payments', { token: newToken });
+  assert.equal(paymentList.status, 200);
+  assert.ok(paymentList.data.payments.some((item) => item.id === ownPaymentId));
+  if (otherPaymentId) assert.ok(!paymentList.data.payments.some((item) => item.id === otherPaymentId), 'employee must not read payments from another branch');
+  const attendanceList = await apiJson('/api/employee/attendance', { token: newToken });
+  assert.equal(attendanceList.status, 200);
+  const courseList = await apiJson('/api/employee/courses', { token: newToken });
+  assert.equal(courseList.status, 200);
+  const liveClassList = await apiJson('/api/employee/live-classes', { token: newToken });
+  assert.equal(liveClassList.status, 200);
+  const report = await apiJson<{ branchId: string }>('/api/employee/reports', { token: newToken });
+  assert.equal(report.status, 200);
+  assert.equal(report.data.branchId, branch.id);
+  const branchInfo = await apiJson<{ branch: { id: string } }>('/api/employee/branch', { token: newToken });
+  assert.equal(branchInfo.status, 200);
+  assert.equal(branchInfo.data.branch.id, branch.id);
+  const studentEmail = `employee-student-${Date.now()}@example.com`;
+  const studentCreated = await apiJson<{ student: { uid: string; branchId: string } }>('/api/employee/students', {
+    method: 'POST', token: newToken,
+    body: { displayName: 'Branch Test Student', email: studentEmail, password: 'StudentSecure!2026' },
+  });
+  assert.equal(studentCreated.status, 201);
+  assert.equal(studentCreated.data.student.branchId, branch.id);
+
+  if (otherBranch?.id) {
+    const otherUid = 'usr-employee-scope-' + crypto.randomUUID();
+    const otherEmail = `other-branch-${Date.now()}@example.com`;
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [otherUid, otherUid, otherEmail, 'test-hash-not-used-for-login', 'Other Branch Student', '', 'student', otherBranch.id, new Date().toISOString()],
+    );
+    const list = await apiJson<{ students: Array<{ uid: string }> }>('/api/employee/students', { token: newToken });
+    assert.equal(list.status, 200);
+    assert.ok(list.data.students.some((student) => student.uid === studentCreated.data.student.uid));
+    assert.ok(!list.data.students.some((student) => student.uid === otherUid), 'employee must not read students from another branch');
+  } else {
+    const list = await apiJson<{ students: Array<{ uid: string }> }>('/api/employee/students', { token: newToken });
+    assert.equal(list.status, 200);
+    assert.ok(list.data.students.some((student) => student.uid === studentCreated.data.student.uid));
+  }
+});
+
 test('website password recovery sends a generic response, consumes the code once and revokes existing sessions', async () => {
   const email = `password-recovery-${Date.now()}@example.com`;
   const initial = await apiJson<{ token: string; user: { email: string } }>('/api/auth/register', {

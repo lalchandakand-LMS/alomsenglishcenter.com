@@ -1030,6 +1030,45 @@ export const apiClient = {
       }
     ),
 
+  getAdminEmployees: () =>
+    request<{ employees: Array<{ user: UserProfile; jobTitle: string; permissions: string[] }>; availablePermissions: string[] }>('/api/admin/employees'),
+
+  createEmployee: (payload: { displayName: string; email: string; phone?: string; password: string; jobTitle: string; branchId: string; permissions: string[] }) =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/admin/employees', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateEmployee: (uid: string, patch: { displayName?: string; phone?: string; jobTitle?: string; branchId?: string; active?: boolean; permissions?: string[] }) =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>(`/api/admin/employees/${encodeURIComponent(uid)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  getEmployeeAdmissions: () =>
+    request<{ applications: Array<{ id: string; applicantName: string; phone: string; email: string; courseId: string; status: string; createdAt: string }> }>('/api/employee/admissions'),
+
+  getEmployeePayments: () =>
+    request<{ payments: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }> }>('/api/employee/payments'),
+
+  getEmployeeAttendance: () =>
+    request<{ attendance: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }> }>('/api/employee/attendance'),
+
+  getEmployeeCourses: () =>
+    request<{ courses: Array<{ id: string; title: string; category: string; level: string; priceBdt: number; published: boolean }> }>('/api/employee/courses'),
+
+  getEmployeeLiveClasses: () =>
+    request<{ liveClasses: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; scheduledIso: string; active: boolean }> }>('/api/employee/live-classes'),
+
+  getEmployeeBranch: () =>
+    request<{ branch: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string } }>('/api/employee/branch'),
+
+  getEmployeeReports: () =>
+    request<{ branchId: string; students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number }>('/api/employee/reports'),
+
+  getEmployeeStudents: () =>
+    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; createdAt: string }> }>('/api/employee/students'),
+
+  createEmployeeStudent: (payload: { displayName: string; email: string; phone?: string; password: string }) =>
+    request<{ student: { uid: string; email: string; displayName: string; phone: string; createdAt: string; branchId: string } }>('/api/employee/students', { method: 'POST', body: JSON.stringify(payload) }),
+
+  getEmployeeProfile: () =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
+
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
 

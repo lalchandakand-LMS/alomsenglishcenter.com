@@ -11,6 +11,7 @@ import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { examsRouter } from './routes/exams.js';
+import { employeeAdminRouter, employeePortalRouter } from './routes/employees.js';
 import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
 import { liveClassroomRouter } from './routes/liveClassroom.js';
@@ -199,13 +200,15 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api', portalsRouter);
   app.use('/api/media', mediaRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/admin/employees', employeeAdminRouter);
+  app.use('/api', employeePortalRouter);
   app.use('/api/admin/updates', updatesRouter);
   app.use('/api/study-coach', studyCoachRouter);
 
   // Public SPA page-view beacon. Private portal paths are intentionally rejected.
   app.post('/api/visitor/track', (req, res) => {
     const pagePath = String((req.body as { path?: string })?.path || '').split('?')[0].slice(0, 500);
-    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pagePath);
+    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|employee|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pagePath);
     if (!pagePath.startsWith('/') || privatePath || pagePath.includes('..')) {
       res.status(400).json({ error: 'Invalid public page path.' });
       return;

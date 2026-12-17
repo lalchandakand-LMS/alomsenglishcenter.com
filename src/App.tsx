@@ -41,6 +41,7 @@ import { MyLearningView } from './components/MyLearningView';
 import { TeacherPanelView } from './components/TeacherPanelView';
 import { BranchManagerPanelView } from './components/BranchManagerPanelView';
 import { GuardianPanelView } from './components/GuardianPanelView';
+import { EmployeePortalView } from './components/EmployeePortalView';
 import { CertificateVerifyView } from './components/CertificateVerifyView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { InstallerView } from './components/InstallerView';
@@ -57,7 +58,7 @@ function getAdminEntryPath(settings: SiteSettings): string {
   const runtimePath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
   if (runtimePath && /^\/[a-z0-9-]+$/i.test(runtimePath)) return runtimePath;
   const slug = (settings.securitySettings?.customAdminPath || '').trim().replace(/^\/+/, '').toLowerCase();
-  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
+  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'employee', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
   if (slug.length >= 6 && slug.length <= 48 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reserved.has(slug)) {
     return '/' + slug;
   }
@@ -69,6 +70,7 @@ function getRolePortalDestination(role: UserProfile['role'], settings: SiteSetti
     case 'teacher': return { view: 'teacher', path: '/teacher' };
     case 'guardian': return { view: 'guardian', path: '/guardian' };
     case 'branch_manager': return { view: 'branch-manager', path: '/branch-manager' };
+    case 'employee': return { view: 'employee', path: '/employee' };
     case 'admin': return { view: 'admin', path: getAdminEntryPath(settings) };
     default: return { view: 'home', path: '/' };
   }
@@ -137,8 +139,8 @@ export default function App() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
   useEffect(() => {
-    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|teacher-studio|verify-cert)(?:\/|$)/i.test(window.location.pathname);
-    const privateView = ['admin', 'classroom', 'live-classes', 'my-learning', 'teacher', 'guardian', 'branch-manager', 'verify-cert'].includes(activeView);
+    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|employee|my-learning|classroom|teacher|teacher-studio|verify-cert)(?:\/|$)/i.test(window.location.pathname);
+    const privateView = ['admin', 'classroom', 'live-classes', 'my-learning', 'teacher', 'guardian', 'branch-manager', 'employee', 'verify-cert'].includes(activeView);
     if (privateView || privatePath) return;
     void apiClient.trackPublicPageView(window.location.pathname).catch(() => {
       // Visitor analytics must never interrupt public navigation.
@@ -369,6 +371,7 @@ export default function App() {
       teacher: ['teacher', 'admin'],
       'branch-manager': ['branch_manager', 'admin'],
       guardian: ['guardian', 'admin'],
+      employee: ['employee'],
       admin: ['admin'],
     };
     const requiredRoles = allowedPortalRoles[view];
@@ -399,7 +402,7 @@ export default function App() {
         nextUrl.search = '';
         nextUrl.pathname = getAdminEntryPath(siteSettings);
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
-      } else if (view === 'my-learning' || view === 'teacher' || view === 'guardian' || view === 'branch-manager') {
+      } else if (view === 'my-learning' || view === 'teacher' || view === 'guardian' || view === 'branch-manager' || view === 'employee') {
         nextUrl.search = '';
         nextUrl.pathname = view === 'my-learning' ? '/student' : view === 'branch-manager' ? '/branch-manager' : '/' + view;
         window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
@@ -461,7 +464,7 @@ export default function App() {
       setExamAttempts([]);
       setAssignmentSubmissions([]);
       setBookedLiveClassIds([]);
-      if (['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning'].includes(activeView)) {
+      if (['admin', 'teacher', 'branch-manager', 'guardian', 'employee', 'my-learning'].includes(activeView)) {
         setActiveView('home');
       }
     } finally {
@@ -546,6 +549,7 @@ export default function App() {
     (activeView === 'branch-manager' &&
       Boolean(user && (user.role === 'branch_manager' || isAdmin))) ||
     (activeView === 'guardian' && Boolean(user && (user.role === 'guardian' || isAdmin))) ||
+    (activeView === 'employee' && Boolean(user && user.role === 'employee')) ||
     (activeView === 'admin' && isAdmin);
 
 
@@ -558,6 +562,7 @@ export default function App() {
       teacher: ['teacher', 'admin'],
       'branch-manager': ['branch_manager', 'admin'],
       guardian: ['guardian', 'admin'],
+      employee: ['employee'],
       admin: ['admin'],
     };
     const requiredRoles = allowedRoles[activeView];
@@ -579,7 +584,7 @@ export default function App() {
 
 
   useEffect(() => {
-    const publicView = !['admin', 'teacher', 'branch-manager', 'guardian', 'my-learning', 'classroom', 'live-classes', 'verify-cert'].includes(activeView);
+    const publicView = !['admin', 'teacher', 'branch-manager', 'guardian', 'employee', 'my-learning', 'classroom', 'live-classes', 'verify-cert'].includes(activeView);
     const brand = siteSettings.brandName || "Alom's English Center";
     const category = (siteSettings.categories || []).find((item) => item.slug === landingCategorySlug || seoSlug(item.slug) === landingCategorySlug);
     const course = activeView === 'course-detail' ? selectedCourse || courses.find((item) => item.id === initialRoute.courseId) : null;
@@ -1054,6 +1059,10 @@ export default function App() {
             onProfileUpdated={(updated) => setUser(updated)}
             lang={lang}
           />
+        )}
+
+        {activeView === 'employee' && (
+          <EmployeePortalView user={user} onSignOut={handleSignOut} lang={lang} />
         )}
 
         {activeView === 'verify-cert' && <CertificateVerifyView lang={lang} />}

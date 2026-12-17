@@ -27,6 +27,7 @@ export type UserRole =
   | 'teacher'
   | 'guardian'
   | 'branch_manager'
+  | 'employee'
   | 'student';
 
 export type CarouselAnimationType = 'coverflow' | 'fade' | 'slide';
@@ -1104,6 +1105,7 @@ export type AppView =
   | 'teacher'
   | 'guardian'
   | 'branch-manager'
+  | 'employee'
   | 'verify-cert'
   | 'admin'
   | 'landing-class'

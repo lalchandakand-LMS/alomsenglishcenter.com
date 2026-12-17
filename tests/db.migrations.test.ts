@@ -19,6 +19,14 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(otpTable?.name, 'email_verification_codes');
     assert.equal(rateLimitTable?.name, 'auth_rate_limits');
     assert.equal(oauthTable?.name, 'oauth_identities');
+    const employeeProfileTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'employee_profiles'"
+    );
+    const employeePermissionsTable = await db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'employee_permissions'"
+    );
+    assert.equal(employeeProfileTable?.name, 'employee_profiles');
+    assert.equal(employeePermissionsTable?.name, 'employee_permissions');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -48,6 +56,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '022_password_reset_codes.sql',
         '023_oauth_identities.sql',
         '024_public_page_views.sql',
+        '025_employee_management.sql',
       ]
     );
 
@@ -174,8 +183,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 23);
-    assert.equal(Number(b?.count), 23);
+    assert.equal(Number(a?.count), 24);
+    assert.equal(Number(b?.count), 24);
   } finally {
     await first.close();
     await second.close();
@@ -241,7 +250,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 23);
+    assert.equal(migrations.length, 24);
   } finally {
     await db.close();
   }
@@ -368,7 +377,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 23, 'the legacy repair should apply every migration, including public page visitor analytics');
+    assert.equal(Number(total?.count), 24, 'the legacy repair should apply every migration, including employee management and public page visitor analytics');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
