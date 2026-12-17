@@ -585,6 +585,18 @@ test('student study streak has no seven-day cap and preserves SQL calendar dates
   assert.equal(getAttendanceDateKey('not-a-date'), null);
 });
 
+test('SQL attendance dates remain calendar dates in timezones west of UTC', () => {
+  const previousTimezone = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    assert.equal(getAttendanceDateKey('2026-12-16'), '2026-12-16');
+    assert.equal(getAttendanceDateKey('2026-12-16T00:30:00.000Z'), '2026-12-15');
+  } finally {
+    if (previousTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = previousTimezone;
+  }
+});
+
 test('student streak continues from yesterday when there is no attendance today', () => {
   const records = Array.from({ length: 4 }, (_, index) => {
     const date = new Date(2026, 11, 15 - index);
