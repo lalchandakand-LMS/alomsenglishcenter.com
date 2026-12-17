@@ -288,7 +288,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 overflow-hidden' : 'min-h-screen'} flex flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
+      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden' : 'min-h-screen w-full max-w-full overflow-x-hidden'} flex min-w-0 flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
@@ -321,7 +321,7 @@ export function PortalWorkspaceShell({
       )}
       <aside
         id="portal-navigation"
-        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[264px] max-w-[86vw] overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-[236px] lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
+        className={`aec-portal-sidebar-scroll fixed inset-y-0 left-0 z-50 w-[264px] max-w-[86vw] min-h-0 overflow-x-hidden overflow-y-auto flex flex-col justify-between px-4 pb-4 pt-0 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:w-[236px] lg:translate-x-0 lg:shrink-0 ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} ${sidebarBg}`}
       >
         <div>
           <div className="flex h-16 items-center gap-3 px-2 py-0 mb-3">
@@ -457,7 +457,7 @@ export function PortalWorkspaceShell({
         </div>
       </aside>
 
-      <div className={`flex-1 min-w-0 flex flex-col ${role === 'admin' ? 'h-full min-h-0 overflow-hidden' : ''}`}>
+      <div className={`relative flex min-w-0 max-w-full flex-1 flex-col ${role === 'admin' ? 'h-full min-h-0 overflow-x-hidden overflow-y-hidden' : ''}`}>
         <header className={`sticky top-0 z-30 px-3 sm:px-6 h-16 flex items-center justify-between gap-3 backdrop-blur ${topbarBg}`}>
           <button
             type="button"
@@ -826,7 +826,7 @@ export function PortalWorkspaceShell({
         </main>
 
         <footer
-          className={`shrink-0 px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+          className={`mt-auto min-w-0 w-full max-w-full shrink-0 px-6 py-3 border-t text-[11px] flex flex-wrap items-center justify-between gap-2 ${
             isDark
               ? 'bg-[#060A17] border-white/10 text-slate-400'
               : 'bg-white border-slate-200 text-slate-500'
