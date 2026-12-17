@@ -730,8 +730,16 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       res.status(400).json({ error: 'A valid local calendar date (YYYY-MM-DD) is required.' });
       return;
     }
-    const [userCounts, courseCounts, enrollmentCounts, paymentCounts, attendanceCounts, revenueByCategory] = await Promise.all([
+    const trendStart = new Date(today + 'T00:00:00.000Z');
+    trendStart.setUTCDate(1);
+    trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
+    const trendStartIso = trendStart.toISOString();
+    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, attendanceCounts, revenueByCategory] = await Promise.all([
       db.all<{ role: string; total: number | string }>('SELECT role, COUNT(*) AS total FROM users GROUP BY role'),
+      db.all<{ role: string; month: string; total: number | string }>(
+        "SELECT role, SUBSTR(created_at, 1, 7) AS month, COUNT(*) AS total FROM users WHERE created_at >= ? AND role IN ('student', 'teacher') GROUP BY role, SUBSTR(created_at, 1, 7)",
+        [trendStartIso]
+      ),
       db.get<{ published: number | string; draft: number | string }>(
         'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses'
       ),
@@ -750,9 +758,18 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       ),
     ]);
     const userCount = (role: string) => Number(userCounts.find((row) => row.role === role)?.total || 0);
+    const userRegistrationsByMonth = Array.from({ length: 6 }, (_, index) => {
+      const monthDate = new Date(trendStart);
+      monthDate.setUTCMonth(monthDate.getUTCMonth() + index);
+      const month = monthDate.toISOString().slice(0, 7);
+      const count = (role: string) => Number(userRegistrations.find((row) => row.role === role && row.month === month)?.total || 0);
+      return { month, studentCount: count('student'), teacherCount: count('teacher') };
+    });
     const analytics = {
+      adminCount: userCount('admin'),
       studentCount: userCount('student'),
       teacherCount: userCount('teacher'),
+      userRegistrationsByMonth,
       publishedCoursesCount: Number(courseCounts?.published || 0),
       draftCoursesCount: Number(courseCounts?.draft || 0),
       activeEnrollments: Number(enrollmentCounts?.active || 0),
