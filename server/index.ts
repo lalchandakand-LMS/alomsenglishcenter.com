@@ -11,6 +11,7 @@ import { adminRouter } from './routes/admin.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter, getSiteSettings } from './routes/catalog.js';
 import { examsRouter } from './routes/exams.js';
+import { employeeAdminRouter, employeePortalRouter } from './routes/employees.js';
 import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
 import { liveClassroomRouter } from './routes/liveClassroom.js';
