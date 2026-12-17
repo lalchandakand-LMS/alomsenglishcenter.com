@@ -99,7 +99,7 @@ function BranchTabContent({
   const todayKey = localDateKey(now);
   const monthKey = todayKey.slice(0,7);
   const scopedAttendance = attendance.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId || (selectedBranchId === user.branchId && a.branchName === assignedBranchName));
-  const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' || a.branchId === selectedBranchId);
+  const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId);
   const todayAttendance = scopedAttendance.filter((a) => localDateKey(a.sessionDate) === todayKey);
   const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
   const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
@@ -110,7 +110,8 @@ function BranchTabContent({
   const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
   const recentAdmissions = [...scopedAdmissions].sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt));
   const todayCollection = scopedAdmissions.filter((a) => localDateKey(a.createdAt) === todayKey && ['paid','verified','success','completed','approved'].includes(a.status.toLowerCase())).reduce((sum,a) => sum + a.amountBdt, 0);
-  const activeNotices = notices.filter((n) => n.active && (!n.branchName || n.branchName === assignedBranchName));
+  const selectedBranchName = branches.find((b) => b.id === selectedBranchId)?.nameEn || assignedBranchName;
+  const scopedNotices = notices.filter((n) => n.active && (!n.branchName || (user.role === 'admin' && selectedBranchId === 'all') || n.branchName === selectedBranchName));
 
   const [attForm, setAttForm] = useState({
     studentEmail: '',
@@ -168,14 +169,14 @@ function BranchTabContent({
       a.courseTitle.toLowerCase().includes(q) ||
       a.branchName.toLowerCase().includes(q)
   );
-  const filteredAdmissions = admissions.filter(
+  const filteredAdmissions = scopedAdmissions.filter(
     (ad) =>
       !q ||
       ad.studentName.toLowerCase().includes(q) ||
       ad.txId.toLowerCase().includes(q) ||
       ad.courseTitle.toLowerCase().includes(q)
   );
-  const filteredNotices = notices.filter(
+  const filteredNotices = scopedNotices.filter(
     (n) =>
       !q ||
       n.titleEn.toLowerCase().includes(q) ||
