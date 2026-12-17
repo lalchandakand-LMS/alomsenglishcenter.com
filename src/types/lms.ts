@@ -216,6 +216,15 @@ export interface Certificate {
   revoked?: boolean;
 }
 
+export interface PublicCertificateVerification {
+  certId: string;
+  studentName: string;
+  courseTitle: string;
+  scorePercent: number;
+  issuedAtLabel: string;
+  revoked: boolean;
+}
+
 export interface ExamQuestion {
   id: string;
   examId: string;
