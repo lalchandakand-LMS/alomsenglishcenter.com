@@ -737,6 +737,7 @@ export function AdminDashboardView({
           users={users}
           onUsersChange={setUsers}
           courses={courses}
+          courseStats={courseStats}
           liveClasses={liveClasses}
           exams={exams}
           assignments={assignments}
@@ -971,6 +972,7 @@ function AdminOperationsPanels({
   users,
   onUsersChange,
   courses,
+  courseStats,
   liveClasses,
   exams,
   assignments,
@@ -1002,6 +1004,7 @@ function AdminOperationsPanels({
   users: AdminUserOption[];
   onUsersChange: (users: AdminUserOption[]) => void;
   courses: Course[];
+  courseStats: { totalCourses: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
