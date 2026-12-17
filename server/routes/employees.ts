@@ -395,7 +395,7 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
     const body = (req.body || {}) as { sessionDate?: unknown; mode?: unknown; status?: unknown };
     const sessionDate = typeof body.sessionDate === 'string' ? body.sessionDate : '';
     const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
         !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
       res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' }); return;
     }
