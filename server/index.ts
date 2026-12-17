@@ -200,6 +200,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api', portalsRouter);
   app.use('/api/media', mediaRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/admin/employees', employeeAdminRouter);
+  app.use('/api', employeePortalRouter);
   app.use('/api/admin/updates', updatesRouter);
   app.use('/api/study-coach', studyCoachRouter);
 
