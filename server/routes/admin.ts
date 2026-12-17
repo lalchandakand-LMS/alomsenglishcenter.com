@@ -369,7 +369,8 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     const db = getDb();
     const placeholders = STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ');
     const params = [...STORE_PRODUCT_CATEGORIES];
-    const [total, rows] = await Promise.all([
+    const storePlaceholders = placeholders;
+    const [total, rows, published, drafts, trashed, storeProducts] = await Promise.all([
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})`, params
       ),
@@ -378,11 +379,25 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
          FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})
          GROUP BY LOWER(TRIM(category))`, params
       ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND published = 1 AND category NOT IN (${placeholders})`, params
+      ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND published = 0 AND category NOT IN (${placeholders})`, params
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM courses WHERE trashed = 1'),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category IN (${storePlaceholders})`, params
+      ),
     ]);
     const categoryCounts: Record<string, number> = {};
     for (const row of rows) categoryCounts[String(row.category_key || '')] = Number(row.total || 0);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ totalCourses: Number(total?.total || 0), categoryCounts });
+    res.json({
+      totalCourses: Number(total?.total || 0), publishedCount: Number(published?.total || 0),
+      draftCount: Number(drafts?.total || 0), trashedCount: Number(trashed?.total || 0),
+      storeProductsCount: Number(storeProducts?.total || 0), categoryCounts,
+    });
   } catch {
     res.status(500).json({ error: 'Unable to load course statistics.' });
   }
