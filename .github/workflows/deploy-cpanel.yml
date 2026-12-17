@@ -25,6 +25,8 @@ on:
       - 'src/components/BranchManagerPanelView.tsx'
       - 'src/components/EmployeePortalView.tsx'
       - 'server/routes/employees.ts'
+      - 'src/components/MarketingWorkspace.tsx'
+      - 'server/routes/marketing.ts'
       - 'server/routes/teacherAndPortals.ts'
       - 'src/components/MyLearningView.tsx'
       - 'src/components/AdminMediaLibraryTab.tsx'
