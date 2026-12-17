@@ -792,6 +792,7 @@ export function parseInitialAppRoute(
     'my-learning': 'my-learning',
     teacher: 'teacher',
     'branch-manager': 'branch-manager',
+    employee: 'employee',
     guardian: 'guardian',
     'verify-cert': 'verify-cert',
   };
