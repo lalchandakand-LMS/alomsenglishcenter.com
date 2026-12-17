@@ -1293,6 +1293,7 @@ function AdminOperationsPanels({
   const [externalMeetingProvider, setExternalMeetingProvider] = useState<'zoom' | 'google_meet' | 'other'>('google_meet');
   const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
   const [liveBatchId, setLiveBatchId] = useState('');
+  useEffect(() => { if (liveCourseId) void loadCourseBatchOptions(liveCourseId); }, [liveCourseId, loadCourseBatchOptions]);
   const [liveInstructorId, setLiveInstructorId] = useState('');
   const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
   const [assignmentLessonId, setAssignmentLessonId] = useState('');
@@ -1421,6 +1422,7 @@ function AdminOperationsPanels({
   // Admin lecture studio (admins can manage every course).
   const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
   const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
+  useEffect(() => { if (lessonCourseId) void loadCourseBatchOptions(lessonCourseId); }, [lessonCourseId, loadCourseBatchOptions]);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [lessonQuizQuestions, setLessonQuizQuestions] = useState<QuizQuestion[]>([]);
   const [lessonQuizDraft, setLessonQuizDraft] = useState({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
@@ -1504,6 +1506,7 @@ function AdminOperationsPanels({
   // Enrollment Grant
   const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
   const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', batchId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
+  useEffect(() => { if (enrollmentEditForm.courseId) void loadCourseBatchOptions(enrollmentEditForm.courseId); }, [enrollmentEditForm.courseId, loadCourseBatchOptions]);
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
   const [admissionDraft, setAdmissionDraft] = useState({
@@ -2083,9 +2086,9 @@ function AdminOperationsPanels({
               <label className="block text-xs font-semibold">Active batch</label>
               <select value={liveBatchId} onChange={(event) => setLiveBatchId(event.target.value)} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
                 <option value="">Select batch</option>
-                {batches.filter((batch) => batch.courseId === liveCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                {(courseBatchOptions[liveCourseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
               </select>
-              {!batches.some((batch) => batch.courseId === liveCourseId && batch.active) && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
+              {courseBatchOptions[liveCourseId]?.length === 0 && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
             </>
           ) : (
             <>
@@ -2246,7 +2249,7 @@ function AdminOperationsPanels({
           <label className="block text-xs font-semibold">Batch access</label>
           <select value={lessonDraft.batchId} onChange={(event) => setLessonDraft({ ...lessonDraft, batchId: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="">All enrolled students in this course</option>
-            {batches.filter((batch) => batch.courseId === lessonCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+            {(courseBatchOptions[lessonCourseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
           </select>
           <input required minLength={2} placeholder="Lecture title" value={lessonDraft.title} onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-3 gap-2">
@@ -3170,7 +3173,7 @@ function AdminOperationsPanels({
                       </select>
                       <select value={enrollmentEditForm.batchId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, batchId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="">No batch assigned</option>
-                        {batches.filter((batch) => batch.courseId === enrollmentEditForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                        {(courseBatchOptions[enrollmentEditForm.courseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
                       </select>
                       <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
