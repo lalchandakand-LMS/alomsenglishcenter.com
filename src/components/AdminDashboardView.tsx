@@ -1028,6 +1028,24 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
+  const [batchCourseSearch, setBatchCourseSearch] = useState('');
+  const [batchCourseOptions, setBatchCourseOptions] = useState<Array<{ id: string; title: string; category: string; published: boolean }> | null>(null);
+  const [batchCourseOptionsLoading, setBatchCourseOptionsLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setBatchCourseOptionsLoading(true);
+      try {
+        const result = await adminApi.getAdminCourseOptions({ search: batchCourseSearch, limit: 50 });
+        if (active) setBatchCourseOptions(result.courses);
+      } catch {
+        if (active) setBatchCourseOptions(null);
+      } finally {
+        if (active) setBatchCourseOptionsLoading(false);
+      }
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [adminApi, batchCourseSearch]);
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
@@ -2211,6 +2229,7 @@ function AdminOperationsPanels({
 
   if (tab === 'batches') {
     const activeCourses = courses.filter((course) => !course.trashed);
+    const selectableCourses = batchCourseOptions ?? activeCourses;
     return (
       <div className="space-y-5">
         <form onSubmit={async (event) => {
@@ -2233,12 +2252,15 @@ function AdminOperationsPanels({
         }} className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Create Course Batch</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Create separate Morning, Evening, Weekend or custom batches under a course.</p></div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
-            <select name="courseId" required defaultValue="" className={`h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select course</option>{activeCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+            <div className="space-y-1">
+              <input aria-label="Search courses for batch" value={batchCourseSearch} onChange={(event) => setBatchCourseSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
+              <select name="courseId" required defaultValue="" className={`h-10 w-full px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{batchCourseOptionsLoading ? 'Loading courses…' : 'Select course'}</option>{selectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+            </div>
             <input name="name" required minLength={2} maxLength={120} placeholder="e.g. Morning Batch" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="startsAt" type="date" aria-label="Batch start date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="endsAt" type="date" aria-label="Batch end date" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
           </div>
-          <button type="submit" disabled={activeCourses.length === 0} className="h-10 px-5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold disabled:opacity-50">Create Batch</button>
+          <button type="submit" disabled={selectableCourses.length === 0 || batchCourseOptionsLoading} className="h-10 px-5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold disabled:opacity-50">Create Batch</button>
         </form>
         <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-extrabold">Course Batches ({batchDirectoryTotal})</h2><p className={`mt-1 text-[11px] ${mutedText}`}>Search and manage batches in pages of 25.</p></div><div className="flex items-center gap-2"><input aria-label="Search batches" value={batchDirectorySearch} onChange={(event) => { setBatchDirectorySearch(event.target.value); setBatchDirectoryPage(1); }} placeholder="Search batches…" className={`h-9 w-40 rounded-lg border px-3 text-xs ${inputCls}`}/><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-sky-500">Refresh</button></div></div>
