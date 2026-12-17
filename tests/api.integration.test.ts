@@ -125,6 +125,16 @@ let createdPaymentId = '';
 let createdBackupId = '';
 let appliedReleaseId = '';
 
+test('0a. OAuth provider discovery exposes only public availability flags', async () => {
+  const response = await fetch(`${baseUrl}/api/auth/providers`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control') || '', /no-store/i);
+  const body = await response.json() as Record<string, unknown>;
+  assert.deepEqual(Object.keys(body).sort(), ['facebook', 'google']);
+  assert.equal(typeof body.google, 'boolean');
+  assert.equal(typeof body.facebook, 'boolean');
+});
+
 test('1. First-run installer detects unconfigured DB, provisions the unified Admin, and locks on repeat call', async () => {
   const statusBefore = await apiJson<{ needsSetup: boolean; dbClient: string }>('/api/installer/status');
   assert.equal(statusBefore.status, 200);
