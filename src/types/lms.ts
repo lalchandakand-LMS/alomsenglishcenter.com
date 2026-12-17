@@ -138,6 +138,8 @@ export interface AdmissionApplication {
 export interface Enrollment {
   id: string;
   userId: string;
+  studentName?: string;
+  studentEmail?: string;
   courseId: string;
   batchId?: string | null;
   batchName?: string;
