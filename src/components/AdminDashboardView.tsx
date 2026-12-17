@@ -2307,13 +2307,17 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'lessons') {
+    const lessonSelectableCourses = [...(courseOptions ?? courses.filter((course) => !course.trashed))];
+    const selectedLessonCourse = courses.find((course) => course.id === lessonCourseId && !course.trashed);
+    if (selectedLessonCourse && !lessonSelectableCourses.some((course) => course.id === selectedLessonCourse.id)) lessonSelectableCourses.unshift(selectedLessonCourse);
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <form onSubmit={saveAdminLesson} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <h2 className="text-sm font-extrabold">{editingLessonId ? 'Edit Lecture' : 'Add Module / Lecture'}</h2>
           <label className="block text-xs font-semibold">Course</label>
+          <input aria-label="Search courses for lessons" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <select value={lessonCourseId} onChange={(event) => { setLessonCourseId(event.target.value); resetLessonDraft(); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
-            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            {lessonSelectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
           <label className="block text-xs font-semibold">Batch access</label>
           <select value={lessonDraft.batchId} onChange={(event) => setLessonDraft({ ...lessonDraft, batchId: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
