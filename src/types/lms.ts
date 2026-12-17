@@ -1105,6 +1105,7 @@ export type AppView =
   | 'teacher'
   | 'guardian'
   | 'branch-manager'
+  | 'employee'
   | 'verify-cert'
   | 'admin'
   | 'landing-class'
