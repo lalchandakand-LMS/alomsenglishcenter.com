@@ -24,18 +24,6 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
   'branches.read': { en: 'View branch details', bn: 'শাখার তথ্য দেখা' },
-  'admissions.read': { en: 'View admissions', bn: 'ভর্তি আবেদন দেখা' },
-  'admissions.manage': { en: 'Manage admissions', bn: 'ভর্তি পরিচালনা' },
-  'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
-  'courses.manage': { en: 'Manage courses', bn: 'কোর্স পরিচালনা' },
-  'attendance.read': { en: 'View attendance', bn: 'উপস্থিতি দেখা' },
-  'attendance.manage': { en: 'Manage attendance', bn: 'উপস্থিতি পরিচালনা' },
-  'payments.read': { en: 'View payments', bn: 'পেমেন্ট দেখা' },
-  'payments.manage': { en: 'Manage payments', bn: 'পেমেন্ট পরিচালনা' },
-  'reports.read': { en: 'View reports', bn: 'রিপোর্ট দেখা' },
-  'live_classes.manage': { en: 'Manage live classes', bn: 'লাইভ ক্লাস পরিচালনা' },
-  'certificates.manage': { en: 'Manage certificates', bn: 'সার্টিফিকেট পরিচালনা' },
-  'branches.read': { en: 'View branch information', bn: 'শাখার তথ্য দেখা' },
 };
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
