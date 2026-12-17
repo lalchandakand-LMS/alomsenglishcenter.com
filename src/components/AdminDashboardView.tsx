@@ -316,23 +316,6 @@ export function AdminDashboardView({
       },
     });
   }, []);
-  const loadCourseBatchOptions = useCallback(async (courseId: string) => {
-    if (!courseId) return;
-    try {
-      const collected: CourseBatch[] = [];
-      let page = 1;
-      let totalPages = 1;
-      do {
-        const result = await adminApi.getAdminBatches({ page, limit: 100, courseId });
-        collected.push(...result.batches);
-        totalPages = Math.max(1, result.totalPages);
-        page += 1;
-      } while (page <= totalPages);
-      setCourseBatchOptions((current) => ({ ...current, [courseId]: collected.filter((batch) => batch.active) }));
-    } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
-    }
-  }, [adminApi, onNotify]);
   const confirmAdminAction = async () => {
     const pending = pendingAdminAction.current;
     if (!pending || saveActionBusy) return;
@@ -1062,6 +1045,23 @@ function AdminOperationsPanels({
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
+  const loadCourseBatchOptions = useCallback(async (courseId: string) => {
+    if (!courseId) return;
+    try {
+      const collected: CourseBatch[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const result = await adminApi.getAdminBatches({ page, limit: 100, courseId });
+        collected.push(...result.batches);
+        totalPages = Math.max(1, result.totalPages);
+        page += 1;
+      } while (page <= totalPages);
+      setCourseBatchOptions((current) => ({ ...current, [courseId]: collected.filter((batch) => batch.active) }));
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
+    }
+  }, [adminApi, onNotify]);
   const [courseBatchOptions, setCourseBatchOptions] = useState<Record<string, CourseBatch[]>>({});
   useEffect(() => {
     if (tab !== 'audit-logs') return;
