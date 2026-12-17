@@ -1442,7 +1442,7 @@ function AdminOperationsPanels({
     void adminApi.getAdminCourses({
       page: courseDirectoryPage, limit: 25,
       catalog: tab === 'courses' ? 'courses' : tab === 'store' ? 'store' : 'all',
-      status: tab === 'trash' || courseStatusFilter === 'trash' ? 'trash' : courseStatusFilter,
+      status: tab === 'trash' ? 'trash' : courseStatusFilter === 'trash' ? 'all' : courseStatusFilter,
       category: courseCategoryFilter, search: q,
       sort: courseSort,
     }).then((result) => {
@@ -2612,14 +2612,14 @@ function AdminOperationsPanels({
         ? (courseStats?.storeProductsCount ?? activeCourses.length)
         : (courseStats?.trashedCount ?? activeCourses.length);
         return (
-      <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
+      <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : tab === 'trash' ? 'admin-trash-workspace' : 'admin-course-workspace'}>
         <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-300/25 bg-orange-400/15 text-orange-300"><BookOpen className="h-6 w-6" /></div>
-              <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-200/80">{tab === 'store' ? 'AEC DIGITAL STORE' : 'AEC LEARNING MANAGEMENT'}</p><h2 className="mt-1 text-xl font-black sm:text-2xl">{tab === 'store' ? 'Book Store Management' : 'Course Management'}</h2><p className="mt-1 text-xs text-slate-300">{tab === 'store' ? 'Manage books, digital resources and inventory.' : 'Create, organize and publish your learning programmes.'}</p></div>
+              <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-200/80">{tab === 'store' ? 'AEC DIGITAL STORE' : tab === 'trash' ? 'RECOVER OR DELETE ITEMS' : 'AEC LEARNING MANAGEMENT'}</p><h2 className="mt-1 text-xl font-black sm:text-2xl">{tab === 'store' ? 'Book Store Management' : tab === 'trash' ? 'Trash Management' : 'Course Management'}</h2><p className="mt-1 text-xs text-slate-300">{tab === 'store' ? 'Manage books, digital resources and inventory.' : tab === 'trash' ? 'Review archived courses and products before restoring or permanently deleting them.' : 'Create, organize and publish your learning programmes.'}</p></div>
             </div>
-            <button type="button" onClick={() => { setCourseForm((current) => ({ ...current, id: '' })); setCourseEditorOpen((open) => !open); }} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400"><Plus className="h-4 w-4" />{courseEditorOpen ? 'Close Editor' : tab === 'store' ? 'Add New Book' : 'Create New Course'}</button>
+            {tab !== 'trash' && <button type="button" onClick={() => { setCourseForm((current) => ({ ...current, id: '' })); setCourseEditorOpen((open) => !open); }} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-orange-950/30 transition hover:bg-orange-400"><Plus className="h-4 w-4" />{courseEditorOpen ? 'Close Editor' : tab === 'store' ? 'Add New Book' : 'Create New Course'}</button>}
           </div>
         </section>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -2634,12 +2634,12 @@ function AdminOperationsPanels({
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className={`text-sm font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>{tab === 'store' ? 'Catalogue' : tab === 'trash' ? 'Trash' : 'All Courses'} <span className="ml-1 text-xs font-semibold text-slate-500">{courseDirectoryTotal}</span></h3><p className={`mt-1 text-[10px] ${mutedText}`}>Search, filter and sort your catalogue.</p></div><div className="flex items-center gap-1 rounded-xl border border-slate-500/20 p-1"><button type="button" onClick={() => setCourseView('table')} aria-pressed={courseView === 'table'} className={`rounded-lg p-2 ${courseView === 'table' ? 'bg-orange-500 text-white' : mutedText}`} title="Table view"><List className="h-4 w-4"/></button><button type="button" onClick={() => setCourseView('grid')} aria-pressed={courseView === 'grid'} className={`rounded-lg p-2 ${courseView === 'grid' ? 'bg-orange-500 text-white' : mutedText}`} title="Grid view"><LayoutGrid className="h-4 w-4"/></button></div></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(130px,1fr))]">
             <label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input aria-label="Search courses" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search course, category, instructor..." className={`h-10 w-full rounded-xl border pl-9 pr-3 text-xs ${inputCls}`}/></label>
-            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{courseDirectoryCategories.sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
+            <select aria-label="Filter courses by category" value={courseCategoryFilter} onChange={(event) => setCourseCategoryFilter(event.target.value)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All categories</option>{[...courseDirectoryCategories].sort().map((category) => <option key={category} value={category}>{category}</option>)}</select>
             {tab === 'trash' ? <span className={`inline-flex h-10 items-center rounded-xl border px-3 text-xs font-bold ${inputCls}`}>Trash items only</span> : <select aria-label="Filter courses by status" value={courseStatusFilter === 'trash' ? 'all' : courseStatusFilter} onChange={(event) => setCourseStatusFilter(event.target.value as 'all' | 'published' | 'draft')} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="all">All statuses</option><option value="published">Published</option><option value="draft">Draft</option></select>}
             <select aria-label="Sort courses" value={courseSort} onChange={(event) => setCourseSort(event.target.value as typeof courseSort)} className={`h-10 rounded-xl border px-3 text-xs ${inputCls}`}><option value="enrolled">Most Enrolled</option><option value="price">Price: Low to High</option><option value="newest">Newest</option></select>
           </div>
         </section>
-        {courseEditorOpen && <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
+        {courseEditorOpen && tab !== 'trash' && <form onSubmit={handleSaveCourse} className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold inline-flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-400" />
             <span>{courseForm.id ? `Edit ${tab === 'store' ? 'Book' : 'Course'} (${courseForm.id})` : tab === 'store' ? 'Add a Book / PDF' : 'Create New Course'}</span>
@@ -2842,7 +2842,7 @@ function AdminOperationsPanels({
             <button type="button" disabled={courseDirectoryLoading || courseDirectoryPage >= courseDirectoryPages} onClick={() => setCourseDirectoryPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
           </div>
         </div>}
-        {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
+        {visibleCourses.length === 0 && <div className={`col-span-full rounded-2xl border border-dashed p-10 text-center ${mutedText}`}><BookOpen className="mx-auto mb-3 h-8 w-8 opacity-50" /><p className="text-sm font-bold">No matching {tab === 'store' ? 'books' : tab === 'trash' ? 'trashed items' : 'courses'} found</p><p className="mt-1 text-xs">Try another search or status filter, or create a new item.</p></div>}
         {tab === 'store' && <AdminStoreInventoryPanel courses={visibleCourses} adminApi={adminApi} onNotify={onNotify} onReload={onReload} />}
       </div>
     );
