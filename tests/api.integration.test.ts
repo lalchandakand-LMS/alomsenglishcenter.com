@@ -3719,6 +3719,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(noPaymentVerify.status, 403, 'employee must not verify payments without the explicit permission');
   const noAttendanceManage = await apiJson('/api/employee/attendance/test-id', { method: 'PATCH', token: employeeToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
   assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
+  const noAttendanceCreate = await apiJson('/api/employee/attendance', { method: 'POST', token: employeeToken, body: { studentEmail: 'student@example.com', courseTitle: 'Test Course', sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
+  assert.equal(noAttendanceCreate.status, 403, 'employee must not create attendance without the explicit permission');
   const adminRouteDenied = await apiJsonRaw('/api/admin/employees', { token: employeeToken, pinToken: adminPinToken });
   assert.equal(adminRouteDenied.status, 403, 'employee must never enter Admin routes even with an Admin-bound PIN token');
   const pinDenied = await apiJsonRaw('/api/admin/verify-pin', { method: 'POST', token: employeeToken, body: { pin: '492817' } });
@@ -3804,6 +3806,11 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   });
   assert.equal(relogin.status, 200);
   const newToken = relogin.data.token;
+  const invalidEmployeeAttendance = await apiJson('/api/employee/attendance', {
+    method: 'POST', token: newToken,
+    body: { studentEmail: 'not-an-email', courseTitle: '', sessionDate: '2026-02-30', mode: 'onsite', status: 'unknown' },
+  });
+  assert.equal(invalidEmployeeAttendance.status, 400, 'employee attendance creation must validate all fields before querying branch data');
   const certificateList = await apiJson<{ certificates: Array<{ certId: string; studentName: string }> }>('/api/employee/certificates', { token: newToken });
   assert.equal(certificateList.status, 200);
   assert.ok(certificateList.data.certificates.some((item) => item.certId === ownCertificateCode), 'employee must see certificates for students in their own branch');
