@@ -57,7 +57,7 @@ export function AdminCourseCategoriesTab({ draft, setDraft, courses, courseStats
   };
   const filtered=cats.filter(c=>(filter==='all'||(filter==='live'?c.active!==false:c.active===false)) && (c.nameBn+' '+c.nameEn+' '+c.slug+' '+c.badge).toLowerCase().includes(query.toLowerCase()));
   const Icon = selected ? getIcon(selected.icon)[1] : BookOpen;
-  const selectedCount=selected?countCourses(selected,courses):0;
+  const selectedCount=selected?countCourses(selected,courses,courseStats):0;
 
   return <section className="space-y-4 pb-24" data-testid="admin-course-categories">
     <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
