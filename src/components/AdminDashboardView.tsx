@@ -1833,7 +1833,7 @@ function AdminOperationsPanels({
             <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
-          <button type="submit" disabled={examSelectableCourses.length === 0 || courseOptionsLoading} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
           {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
@@ -1978,7 +1978,7 @@ function AdminOperationsPanels({
               <label className={`text-[11px] ${mutedText}`}>Marks<input name="marks" type="number" min="1" max="100" defaultValue="1" className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             </div>
           </div>
-          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Exam</button>
+          <button type="submit" disabled={examSelectableCourses.length === 0 || courseOptionsLoading} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Create Exam</button>
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-2">
