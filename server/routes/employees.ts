@@ -455,6 +455,103 @@ employeePortalRouter.get('/employee/payments', requireRole('employee'), requireE
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch payments.' }); }
 });
 
+employeePortalRouter.post('/employee/attendance', requireRole('employee'), requireEmployeePermission('attendance.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { studentEmail?: unknown; courseTitle?: unknown; sessionDate?: unknown; mode?: unknown; status?: unknown };
+    const studentEmail = typeof body.studentEmail === 'string' ? body.studentEmail.trim().toLowerCase() : '';
+    const courseTitle = typeof body.courseTitle === 'string' ? body.courseTitle.trim() : '';
+    const sessionDate = typeof body.sessionDate === 'string' ? body.sessionDate : '';
+    const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
+        courseTitle.length < 1 || courseTitle.length > 191 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
+        !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+      res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' }); return;
+    }
+    const db = getDb();
+    const student = await db.get<{ uid: string; email: string; display_name: string; branch_id: string }>(
+      "SELECT uid, email, display_name, branch_id FROM users WHERE LOWER(email) = ? AND role = 'student' AND active = 1 LIMIT 1",
+      [studentEmail]
+    );
+    if (!student) { res.status(404).json({ error: 'No active registered student was found for that email.' }); return; }
+    if (String(student.branch_id || '') !== branchId) {
+      res.status(403).json({ error: 'You can only record attendance for students in your assigned branch.' }); return;
+    }
+    const course = await db.get<{ id: string; title: string; branch_id: string }>(
+      "SELECT id, title, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 AND (branch_id = ? OR COALESCE(branch_id, '') = '') LIMIT 1",
+      [courseTitle, branchId]
+    );
+    if (!course) { res.status(404).json({ error: 'Select a course assigned to your branch.' }); return; }
+    const enrollment = await db.get<{ id: string }>(
+      "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND status IN ('active', 'completed') LIMIT 1",
+      [student.uid, course.id]
+    );
+    if (!enrollment) { res.status(403).json({ error: 'The student does not have an active enrollment in this course.' }); return; }
+    const mode = body.mode as 'online' | 'offline';
+    const status = body.status as 'present' | 'late' | 'absent';
+    const branch = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId]);
+    const branchName = branch?.name_en || branchId;
+    const now = new Date().toISOString();
+    const proposedId = 'att-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
+    const saved = await db.transaction(async (tx) => {
+      const existingKey = await tx.get<{ record_id: string }>(
+        'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+        [student.uid, course.id, sessionDate, mode]
+      );
+      if (existingKey) {
+        await tx.run(
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id]
+        );
+        return { id: existingKey.record_id, updated: true };
+      }
+      const legacy = await tx.get<{ id: string }>(
+        'SELECT id FROM attendance_records WHERE student_id = ? AND course_title = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+        [student.uid, course.title, sessionDate, mode]
+      );
+      const id = legacy?.id || proposedId;
+      if (legacy) {
+        await tx.run(
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, id]
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, student.uid, student.display_name, student.email, branchId, branchName, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
+        );
+      }
+      try {
+        await tx.run(
+          'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+          [student.uid, course.id, sessionDate, mode, id]
+        );
+      } catch (error) {
+        const raced = await tx.get<{ record_id: string }>(
+          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+          [student.uid, course.id, sessionDate, mode]
+        );
+        if (!raced) throw error;
+        await tx.run(
+          'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [status, req.user!.email, now, raced.record_id]
+        );
+        return { id: raced.record_id, updated: true };
+      }
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} recorded attendance for ${student.email} in ${course.title}`, now]
+      );
+      return { id, updated: Boolean(legacy) };
+    });
+    res.status(200).json({ id: saved.id, studentName: student.display_name, courseTitle: course.title, sessionDate, mode, status, recorded: true, updated: saved.updated });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create attendance record.' });
+  }
+});
+
 employeePortalRouter.get('/employee/attendance', requireRole('employee'), requireEmployeePermission('attendance.read'), async (req: AuthenticatedRequest, res) => {
   try {
     const branchId = await getActiveEmployeeBranch(req);

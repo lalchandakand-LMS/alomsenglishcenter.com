@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { apiClient } from '../lib/apiClient';
 import type { UserProfile } from '../types/lms';
 
@@ -22,7 +22,7 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'payments.read': { en: 'View payments', bn: 'পেমেন্ট দেখা' },
   'payments.verify': { en: 'Verify or reject pending payments', bn: 'অপেক্ষমাণ পেমেন্ট যাচাই / বাতিল' },
   'attendance.read': { en: 'View attendance', bn: 'উপস্থিতি দেখা' },
-  'attendance.manage': { en: 'Correct attendance records', bn: 'উপস্থিতির রেকর্ড সংশোধন' },
+  'attendance.manage': { en: 'Create and correct attendance records', bn: 'উপস্থিতি তৈরি ও সংশোধন' },
   'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
   'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
@@ -50,6 +50,13 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
+  const [attendanceForm, setAttendanceForm] = useState({
+    studentEmail: '',
+    courseTitle: '',
+    sessionDate: new Date().toISOString().slice(0, 10),
+    mode: 'offline' as 'online' | 'offline',
+    status: 'present' as 'present' | 'late' | 'absent',
+  });
   useEffect(() => {
     let active = true;
     apiClient.getEmployeeProfile()
@@ -112,6 +119,24 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Attendance update failed.'); }
     finally { setWorkspaceActionBusy(null); }
   };
+  const createAttendance = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setWorkspaceActionBusy('new-attendance');
+    setWorkspaceError('');
+    try {
+      const created = await apiClient.createEmployeeAttendance(attendanceForm);
+      setWorkspace((current) => ({
+        ...current,
+        attendance: [created, ...(current.attendance || []).filter((item) => item.id !== created.id)],
+      }));
+      setAttendanceForm((current) => ({ ...current, studentEmail: '', courseTitle: '' }));
+    } catch (err) {
+      setWorkspaceError(err instanceof Error ? err.message : 'Attendance could not be recorded.');
+    } finally {
+      setWorkspaceActionBusy(null);
+    }
+  };
+
 
   return (
     <main className="min-h-[70vh] px-4 py-8 sm:px-8">
@@ -187,7 +212,45 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'পেমেন্ট রেকর্ড' : 'Payment records'}</h2><div className="mt-4 space-y-2">{workspace.payments.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="font-bold">৳{item.amountBdt.toLocaleString()} · {item.status}</span>{profile?.permissions.includes('payments.verify') && item.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'verified')} className="rounded-lg border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'যাচাই' : 'Verify'}</button><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'rejected')} className="rounded-lg border border-red-500/30 px-3 py-1 text-xs font-bold text-red-500 disabled:opacity-50">{bn ? 'বাতিল' : 'Reject'}</button></div>}</div>)}{!workspace.payments.length && <p className="text-sm text-slate-500">{bn ? 'কোনো পেমেন্ট নেই।' : 'No payments.'}</p>}</div></section>
         )}
         {workspace.attendance && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2><div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span>{profile?.permissions.includes('attendance.manage') && <div className="flex flex-wrap gap-1">{(['present', 'late', 'absent'] as const).filter((status) => status !== item.status).map((status) => <button key={status} type="button" disabled={workspaceActionBusy === item.id} onClick={() => void correctAttendance(item, status)} className="rounded-lg border border-orange-500/25 px-2 py-1 text-[10px] font-bold disabled:opacity-50">{status}</button>)}</div>}</div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2>
+            {profile?.permissions.includes('attendance.manage') && (
+              <form onSubmit={createAttendance} className="mt-4 grid gap-3 rounded-2xl border border-orange-400/15 bg-slate-500/5 p-4 sm:grid-cols-2">
+                <label className="grid gap-1 text-xs font-semibold">
+                  {bn ? 'শিক্ষার্থীর ইমেইল' : 'Student email'}
+                  <input required type="email" maxLength={191} value={attendanceForm.studentEmail} onChange={(event) => setAttendanceForm((current) => ({ ...current, studentEmail: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                </label>
+                <label className="grid gap-1 text-xs font-semibold">
+                  {bn ? 'কোর্সের নাম' : 'Course title'}
+                  <input required maxLength={191} value={attendanceForm.courseTitle} onChange={(event) => setAttendanceForm((current) => ({ ...current, courseTitle: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                </label>
+                <label className="grid gap-1 text-xs font-semibold">
+                  {bn ? 'ক্লাসের তারিখ' : 'Session date'}
+                  <input required type="date" value={attendanceForm.sessionDate} onChange={(event) => setAttendanceForm((current) => ({ ...current, sessionDate: event.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                </label>
+                <label className="grid gap-1 text-xs font-semibold">
+                  {bn ? 'ক্লাসের ধরন' : 'Class mode'}
+                  <select value={attendanceForm.mode} onChange={(event) => setAttendanceForm((current) => ({ ...current, mode: event.target.value as 'online' | 'offline' }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm">
+                    <option value="offline">{bn ? 'অফলাইন' : 'Offline'}</option>
+                    <option value="online">{bn ? 'অনলাইন' : 'Online'}</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-semibold">
+                  {bn ? 'উপস্থিতির অবস্থা' : 'Attendance status'}
+                  <select value={attendanceForm.status} onChange={(event) => setAttendanceForm((current) => ({ ...current, status: event.target.value as 'present' | 'late' | 'absent' }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm">
+                    <option value="present">Present</option>
+                    <option value="late">Late</option>
+                    <option value="absent">Absent</option>
+                  </select>
+                </label>
+                <div className="flex items-end">
+                  <button type="submit" disabled={workspaceActionBusy === 'new-attendance'} className="h-10 rounded-lg bg-orange-500 px-4 text-sm font-bold text-white disabled:opacity-50">
+                    {workspaceActionBusy === 'new-attendance' ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'উপস্থিতি সংরক্ষণ' : 'Record attendance')}
+                  </button>
+                </div>
+              </form>
+            )}
+            <div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span>{profile?.permissions.includes('attendance.manage') && <div className="flex flex-wrap gap-1">{(['present', 'late', 'absent'] as const).filter((status) => status !== item.status).map((status) => <button key={status} type="button" disabled={workspaceActionBusy === item.id} onClick={() => void correctAttendance(item, status)} className="rounded-lg border border-orange-500/25 px-2 py-1 text-[10px] font-bold disabled:opacity-50">{status}</button>)}</div>}</div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
         )}
         {workspace.courses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p></div>)}</div></section>
