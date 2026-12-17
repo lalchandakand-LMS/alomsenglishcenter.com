@@ -2313,6 +2313,14 @@ test('6g. Admin certificate edit and revoke/restore actions persist', async () =
     assert.equal(listed.data.total, 1);
     assert.equal(listed.data.certificates[0]?.certId, certId);
     assert.equal(listed.data.certificates[0]?.studentName, 'Original QA Student');
+    const publicVerification = await apiJson<{ valid: boolean; certificate: Record<string, unknown> }>(
+      '/api/certificates/verify/' + encodeURIComponent(certId),
+    );
+    assert.equal(publicVerification.status, 200);
+    assert.equal(publicVerification.data.valid, true);
+    assert.equal('id' in publicVerification.data.certificate, false, 'public verification must not expose the internal certificate row id');
+    assert.equal('userId' in publicVerification.data.certificate, false, 'public verification must not expose the student uid');
+    assert.equal('courseId' in publicVerification.data.certificate, false, 'public verification must not expose the internal course id');
     assert.equal(listed.data.page, 1);
     assert.equal(listed.data.limit, 10);
 
@@ -3699,6 +3707,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(profile.data.jobTitle, 'Marketing Officer');
   assert.deepEqual(profile.data.permissions, []);
 
+  const noCertificatePermission = await apiJson('/api/employee/certificates', { token: employeeToken });
+  assert.equal(noCertificatePermission.status, 403, 'employee must not read certificates without the explicit permission');
   const noPermission = await apiJson('/api/employee/students', { token: employeeToken });
   assert.equal(noPermission.status, 403, 'employee must not read students without an explicit grant');
   const noAdmissionReview = await apiJson('/api/employee/admissions/test-id/review', { method: 'PATCH', token: employeeToken, body: { status: 'rejected' } });
@@ -3713,7 +3723,7 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(pinDenied.status, 403, 'employee must never obtain an Admin PIN grant');
 
   const granted = await apiJson('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
-    method: 'PATCH', token: adminToken, body: { permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read'] },
+    method: 'PATCH', token: adminToken, body: { permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read'] },
   });
   assert.equal(granted.status, 200);
   const oldSession = await apiJson('/api/auth/me', { token: employeeToken });
@@ -3742,6 +3752,26 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
     [testStudentUid, testStudentUid, testStudentEmail, 'test-hash-not-used-for-login', 'Employee Payment Student', '', 'student', branch.id, new Date().toISOString()],
   );
+  const ownCertificateId = 'cert-employee-own-' + crypto.randomUUID();
+  const ownCertificateCode = 'AEC-EMP-OWN-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+  await db.run(
+    'INSERT INTO certificates (id, cert_id, user_id, student_name, course_id, course_title, score_percent, issued_at_label, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [ownCertificateId, ownCertificateCode, testStudentUid, 'Employee Payment Student', testCourse.id, 'Own Branch Certificate', 95, '17 Dec 2026', 0],
+  );
+  let otherCertificateCode = '';
+  if (otherBranch?.id) {
+    const otherCertificateUid = 'usr-employee-cert-other-' + crypto.randomUUID();
+    const otherCertificateEmail = `employee-cert-other-${Date.now()}@example.com`;
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [otherCertificateUid, otherCertificateUid, otherCertificateEmail, 'test-hash-not-used-for-login', 'Other Branch Certificate Student', '', 'student', otherBranch.id, new Date().toISOString()],
+    );
+    otherCertificateCode = 'AEC-EMP-OTHER-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+    await db.run(
+      'INSERT INTO certificates (id, cert_id, user_id, student_name, course_id, course_title, score_percent, issued_at_label, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['cert-employee-other-' + crypto.randomUUID(), otherCertificateCode, otherCertificateUid, 'Other Branch Certificate Student', testCourse.id, 'Other Branch Certificate', 90, '17 Dec 2026', 0],
+    );
+  }
   const ownAttendanceId = 'att-employee-own-' + crypto.randomUUID();
   await db.run(
     'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -3772,6 +3802,10 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   });
   assert.equal(relogin.status, 200);
   const newToken = relogin.data.token;
+  const certificateList = await apiJson<{ certificates: Array<{ certId: string; studentName: string }> }>('/api/employee/certificates', { token: newToken });
+  assert.equal(certificateList.status, 200);
+  assert.ok(certificateList.data.certificates.some((item) => item.certId === ownCertificateCode), 'employee must see certificates for students in their own branch');
+  if (otherCertificateCode) assert.ok(!certificateList.data.certificates.some((item) => item.certId === otherCertificateCode), 'employee must not see certificates for students in another branch');
   const admissionList = await apiJson<{ applications: Array<{ id: string }> }>('/api/employee/admissions', { token: newToken });
   assert.equal(admissionList.status, 200);
   assert.ok(admissionList.data.applications.some((item) => item.id === ownAdmissionId));

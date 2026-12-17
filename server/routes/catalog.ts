@@ -431,7 +431,7 @@ catalogRouter.get('/certificates/verify/:certId', async (req, res) => {
     const certId = (req.params.certId || '').trim().toUpperCase();
     const db = getDb();
     const row = await db.get<Record<string, unknown>>(
-      'SELECT * FROM certificates WHERE UPPER(cert_id) = ?',
+      'SELECT cert_id, student_name, course_title, score_percent, issued_at_label, revoked FROM certificates WHERE UPPER(cert_id) = ?',
       [certId]
     );
     if (!row) {
@@ -442,11 +442,8 @@ catalogRouter.get('/certificates/verify/:certId', async (req, res) => {
     res.json({
       valid: !revoked,
       certificate: {
-        id: String(row.id),
         certId: String(row.cert_id),
-        userId: String(row.user_id),
         studentName: String(row.student_name),
-        courseId: String(row.course_id),
         courseTitle: String(row.course_title),
         scorePercent: Number(row.score_percent ?? 100),
         issuedAtLabel: String(row.issued_at_label),

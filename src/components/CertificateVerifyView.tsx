@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Award, CheckCircle2, Search, XCircle } from 'lucide-react';
-import type { Certificate } from '../types/lms';
+import type { PublicCertificateVerification } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import { toLocalizedDigits, UI_COPY, type AppLanguage } from '../i18n/translations';
 
@@ -10,7 +10,7 @@ interface CertificateVerifyViewProps {
 
 export function CertificateVerifyView({ lang }: CertificateVerifyViewProps) {
   const [certIdInput, setCertIdInput] = useState('AEC-2026-1001');
-  const [result, setResult] = useState<Certificate | null | undefined>(undefined);
+  const [result, setResult] = useState<PublicCertificateVerification | null | undefined>(undefined);
   const [searching, setSearching] = useState(false);
   const t = UI_COPY[lang].cert;
 
