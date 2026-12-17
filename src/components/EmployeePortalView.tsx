@@ -27,6 +27,7 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
   'branches.read': { en: 'View branch details', bn: 'শাখার তথ্য দেখা' },
+  'certificates.read': { en: 'View branch certificates', bn: 'শাখার সার্টিফিকেট দেখা' },
 };
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
@@ -45,6 +46,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     liveClasses?: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; active: boolean }>;
     branch?: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string };
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
+    certificates?: Array<{ certId: string; studentName: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean }>;
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     if (permissions.has('live_classes.read')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
     if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
     if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
+    if (permissions.has('certificates.read')) tasks.push(apiClient.getEmployeeCertificates().then((r) => { if (active) setWorkspace((v) => ({ ...v, certificates: r.certificates })); }));
     Promise.all(tasks).catch((err) => { if (active) setWorkspaceError(err instanceof Error ? err.message : 'Some branch information could not be loaded.'); });
     return () => { active = false; };
   }, [profile]);
@@ -141,6 +144,24 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           </section>
         )}
         {workspaceError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{workspaceError}</p>}
+        {workspace.certificates && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'শাখার সার্টিফিকেট' : 'Branch certificates'}</h2>
+            <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু আপনার নির্ধারিত শাখার শিক্ষার্থীদের সার্টিফিকেট দেখানো হচ্ছে। ইস্যু ও বাতিলের ক্ষমতা Admin-এর কাছে থাকে।' : 'Only certificates belonging to students in your assigned branch are shown. Issuing and revoking certificates remain Admin-only.'}</p>
+            <div className="mt-4 space-y-2">
+              {workspace.certificates.map((certificate) => (
+                <article key={certificate.certId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">{certificate.studentName} · {certificate.courseTitle}</p>
+                    <p className="mt-1 text-xs text-slate-500">{certificate.certId} · {certificate.issuedAtLabel} · {certificate.scorePercent}%</p>
+                  </div>
+                  <span className={certificate.revoked ? 'rounded-full bg-red-500/10 px-3 py-1 text-xs font-bold text-red-500' : 'rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600'}>{certificate.revoked ? (bn ? 'বাতিল' : 'Revoked') : (bn ? 'বৈধ' : 'Valid')}</span>
+                </article>
+              ))}
+              {!workspace.certificates.length && <p className="text-sm text-slate-500">{bn ? 'এই শাখায় কোনো সার্টিফিকেট পাওয়া যায়নি।' : 'No certificates found for this branch.'}</p>}
+            </div>
+          </section>
+        )}
         {workspace.reports && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার সারসংক্ষেপ' : 'Branch overview'}</h2>
