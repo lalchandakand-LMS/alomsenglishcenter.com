@@ -3753,6 +3753,12 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(paymentList.status, 200);
   assert.ok(paymentList.data.payments.some((item) => item.id === ownPaymentId));
   if (otherPaymentId) assert.ok(!paymentList.data.payments.some((item) => item.id === otherPaymentId), 'employee must not read payments from another branch');
+  const attendanceList = await apiJson('/api/employee/attendance', { token: newToken });
+  assert.equal(attendanceList.status, 200);
+  const courseList = await apiJson('/api/employee/courses', { token: newToken });
+  assert.equal(courseList.status, 200);
+  const liveClassList = await apiJson('/api/employee/live-classes', { token: newToken });
+  assert.equal(liveClassList.status, 200);
   const report = await apiJson<{ branchId: string }>('/api/employee/reports', { token: newToken });
   assert.equal(report.status, 200);
   assert.equal(report.data.branchId, branch.id);
