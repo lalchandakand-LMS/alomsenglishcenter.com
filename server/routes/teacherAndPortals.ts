@@ -1120,25 +1120,20 @@ portalsRouter.post(
   requireRole('branch_manager', 'teacher', 'admin'),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const body = req.body as {
-        studentEmail?: string;
-        branchName?: string;
-        courseTitle?: string;
-        sessionDate?: string;
-        mode?: 'online' | 'offline';
-        status?: 'present' | 'late' | 'absent';
-      };
-      const studentEmail = (body.studentEmail || '').trim().toLowerCase();
-      const courseTitle = (body.courseTitle || '').trim();
-      const sessionDate = (body.sessionDate || new Date().toISOString().slice(0, 10)).trim();
-      const mode = body.mode === 'online' ? 'online' : 'offline';
-      const status = body.status === 'absent' || body.status === 'late' ? body.status : 'present';
-      if (!studentEmail || !courseTitle) {
-        res.status(400).json({ error: 'A registered student email and course/batch title are required.' });
-        return;
-      }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(Date.parse(sessionDate)) || new Date(`${sessionDate}T00:00:00.000Z`).toISOString().slice(0, 10) !== sessionDate) {
-        res.status(400).json({ error: 'sessionDate must use YYYY-MM-DD format.' });
+      const body = (req.body || {}) as Record<string, unknown>;
+      const studentEmail = typeof body.studentEmail === 'string' ? body.studentEmail.trim().toLowerCase() : '';
+      const courseTitle = typeof body.courseTitle === 'string' ? body.courseTitle.trim() : '';
+      const sessionDate = body.sessionDate === undefined || body.sessionDate === null || body.sessionDate === ''
+        ? new Date().toISOString().slice(0, 10)
+        : typeof body.sessionDate === 'string' ? body.sessionDate.trim() : '';
+      const mode = body.mode as 'online' | 'offline';
+      const status = body.status as 'present' | 'late' | 'absent';
+      const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
+          courseTitle.length < 1 || courseTitle.length > 191 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
+          !['online', 'offline'].includes(String(mode)) || !['present', 'late', 'absent'].includes(String(status))) {
+        res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' });
         return;
       }
 
@@ -1166,7 +1161,7 @@ portalsRouter.post(
       const branch = branchId
         ? await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId])
         : undefined;
-      const branchName = branch?.name_en || (isAdmin ? (body.branchName || 'Unassigned').trim() : branchId);
+      const branchName = branch?.name_en || (isAdmin ? (typeof body.branchName === 'string' ? body.branchName.trim().slice(0, 100) : 'Unassigned') : branchId);
 
       const course = await db.get<{ id: string; title: string; instructor_id: string; branch_id: string }>(
         'SELECT id, title, instructor_id, branch_id FROM courses WHERE LOWER(title) = LOWER(?) AND trashed = 0 LIMIT 1',
