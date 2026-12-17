@@ -38,6 +38,7 @@ on:
       - 'src/App.tsx'
       - 'src/components/CategoryLandingView.tsx'
       - 'src/utils/lmsLogic.ts'
+      - 'src/utils/studentDashboard.ts'
       - 'src/components/ClassroomPlayerView.tsx'
       - 'src/components/CourseDetailView.tsx'
       - 'server/routes/auth.ts'
