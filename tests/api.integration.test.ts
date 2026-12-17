@@ -2077,12 +2077,12 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
   const trashId = activeId + '-trash';
   const storeId = activeId + '-store';
   const now = new Date().toISOString();
-  const draftId = activeId + '-draft';
+  const draftId = activeId + '-draft';\n  const trashDraftId = activeId + '-trash-draft';
   const insert = async (id: string, category: string, trashed: number, published = 1) => db.run(
     'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [id, id, 'Integration test fixture', category, 'Intermediate', 'AEC QA Teacher', published, trashed, now, now]
   );
-  const before = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>(
+  const before = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; storePublishedCount: number; storeDraftCount: number; trashedPublishedCount: number; trashedDraftCount: number; categoryCounts: Record<string, number> }>(
     '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
   );
   assert.equal(before.status, 200);
@@ -2090,7 +2090,7 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     await insert(activeId, '  IELTS  ', 0);
     await insert(trashId, 'IELTS', 1);
     await insert(storeId, 'Book Store', 0);
-    await insert(draftId, 'IELTS', 0, 0);
+    await insert(draftId, 'IELTS', 0, 0);\n    await insert(trashDraftId, 'IELTS', 1, 0);
     const locked = await apiJson('/api/admin/course-stats', { token: adminToken, skipPinToken: true });
     assert.equal(locked.status, 403, 'course stats must require an Admin PIN grant');
     const result = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>(
@@ -2101,10 +2101,10 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 2);
     assert.equal(result.data.publishedCount, before.data.publishedCount + 1);
     assert.equal(result.data.draftCount, before.data.draftCount + 1);
-    assert.equal(result.data.trashedCount, before.data.trashedCount + 1);
-    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 1);
+    assert.equal(result.data.trashedCount, before.data.trashedCount + 2);
+    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 1);\n    assert.equal(result.data.storePublishedCount, before.data.storePublishedCount + 1);\n    assert.equal(result.data.storeDraftCount, before.data.storeDraftCount);\n    assert.equal(result.data.trashedPublishedCount, before.data.trashedPublishedCount + 1);\n    assert.equal(result.data.trashedDraftCount, before.data.trashedDraftCount + 1);
   } finally {
-    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?, ?)', [activeId, trashId, storeId, draftId]);
+    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?, ?, ?)', [activeId, trashId, storeId, draftId, trashDraftId]);
   }
 });
 
