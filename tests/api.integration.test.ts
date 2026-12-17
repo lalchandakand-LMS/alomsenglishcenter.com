@@ -618,8 +618,7 @@ test('2b. Admin can edit media metadata and cannot delete media referenced by an
   const filename = path.basename(upload.data.url);
   uploadedFilenames.push(filename);
 
-  const spacedBase64 = pngData.slice(0, 20) + ' 
-' + pngData.slice(20);
+  const spacedBase64 = pngData.slice(0, 20) + ' \n' + pngData.slice(20);
   const replacementWithWhitespace = await apiJson<{ url: string }>(
     '/api/media/' + encodeURIComponent(filename) + '/replace',
     {
