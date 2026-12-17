@@ -41,7 +41,9 @@ export function requireEmployeePermission(permission: EmployeePermission) {
     }
     try {
       const row = await getDb().get<{ permission_key: string }>(
-        'SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key = ?',
+        permission === 'students.read'
+          ? "SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key IN (?, 'students.manage') LIMIT 1"
+          : 'SELECT permission_key FROM employee_permissions WHERE user_uid = ? AND permission_key = ?',
         [req.user.uid, permission]
       );
       if (!row) {
