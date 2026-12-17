@@ -3674,6 +3674,10 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(created.data.user.role, 'employee');
   assert.equal(created.data.user.branchId, branch.id);
   assert.deepEqual(created.data.permissions, []);
+  const genericMutation = await apiJson('/api/admin/users/' + encodeURIComponent(created.data.user.uid) + '/role', {
+    method: 'PATCH', token: adminToken, body: { branchId: 'online' },
+  });
+  assert.equal(genericMutation.status, 400, 'employee access must be changed only through the audited employee workflow');
   const activeAdminCount = await db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1");
   assert.equal(Number(activeAdminCount?.total || 0), 1, 'creating an employee must not create or alter the sole Admin');
   const invalidGrant = await apiJson('/api/admin/employees', {
