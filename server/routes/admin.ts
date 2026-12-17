@@ -499,6 +499,45 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
   }
 });
 
+adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: string[] = [];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(student_name) LIKE LOWER(?) OR LOWER(student_email) LIKE LOWER(?) OR LOWER(course_title) LIKE LOWER(?) OR LOWER(branch_name) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM attendance_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      attendance: rows.map((row) => ({
+        id: String(row.id), studentId: String(row.student_id || ''),
+        studentName: String(row.student_name || ''), studentEmail: String(row.student_email || ''),
+        branchName: String(row.branch_name || ''), courseTitle: String(row.course_title || ''),
+        sessionDate: String(row.session_date || ''), mode: String(row.mode || 'online'),
+        status: String(row.status || 'absent'), recordedBy: String(row.recorded_by || ''),
+        createdAt: String(row.created_at || ''),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load attendance records.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.get('/activity-logs', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
