@@ -740,7 +740,7 @@ export function parseInitialAppRoute(
   }
   // Preserve the Admin workspace on a direct browser refresh. The server still
   // enforces the authenticated Admin role; this only restores the requested view.
-  const normalizedPath = pathname.replace(/\\/+$/, '') || '/';
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
   if (normalizedPath === '/admin' || normalizedPath === '/admin-secret') {
     return { view: 'admin', courseId: null, isSecretAdmin: normalizedPath === '/admin-secret' };
   }
