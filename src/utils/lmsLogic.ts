@@ -738,12 +738,6 @@ export function parseInitialAppRoute(
   if (isPrivateAdminEntry) {
     return { view: 'admin', courseId: null, isSecretAdmin: true };
   }
-  // Preserve the Admin workspace on a direct browser refresh. The server still
-  // enforces the authenticated Admin role; this only restores the requested view.
-  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
-  if (normalizedPath === '/admin' || normalizedPath === '/admin-secret') {
-    return { view: 'admin', courseId: null, isSecretAdmin: normalizedPath === '/admin-secret' };
-  }
   const courseParam = params.get('course')?.trim();
   if (courseParam) {
     return { view: 'course-detail', courseId: courseParam, isSecretAdmin: false };
