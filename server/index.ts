@@ -16,6 +16,7 @@ import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
 import { liveClassroomRouter } from './routes/liveClassroom.js';
 import { mediaRouter } from './routes/media.js';
+import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketing.js';
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
@@ -200,6 +201,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api', portalsRouter);
   app.use('/api/media', mediaRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/admin/marketing', marketingAdminRouter);
+  app.use('/api', marketingEmployeeRouter);
   app.use('/api/admin/employees', employeeAdminRouter);
   app.use('/api', employeePortalRouter);
   app.use('/api/admin/updates', updatesRouter);
