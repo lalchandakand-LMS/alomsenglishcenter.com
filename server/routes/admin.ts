@@ -153,7 +153,7 @@ function buildAdminUserFilter(query: Record<string, unknown>): { where: string; 
   const clauses: string[] = [];
   const params: Array<string | number> = [];
   const role = String(query.role || 'all');
-  if (role === 'other') clauses.push("role NOT IN ('student', 'teacher', 'guardian')");
+  if (role === 'other') clauses.push("role NOT IN ('student', 'teacher', 'guardian', 'employee')");
   else if (['student', 'teacher', 'guardian'].includes(role)) {
     clauses.push('role = ?');
     params.push(role);
@@ -1358,6 +1358,9 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       if (!target) return { status: 404, error: 'User not found.' };
 
       const currentRole = String(target.role) as UserRole;
+      if (currentRole === 'employee' && body.role !== undefined && body.role !== currentRole) {
+        return { status: 400, error: 'Use Employee Management to change employee access or job details.' };
+      }
       const currentActive = Number(target.active ?? 1);
       const nextRole = body.role ?? currentRole;
       const nextActive = typeof body.active === 'boolean' ? (body.active ? 1 : 0) : currentActive;
