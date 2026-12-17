@@ -250,6 +250,13 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
     if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
     const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
     if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) { res.status(400).json({ error: 'Please enter a valid mobile number.' }); return; }
+    if (normalizedPhone) {
+      const duplicatePhone = await db.get<{ uid: string }>(
+        "SELECT uid FROM users WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '') = ? LIMIT 1",
+        [normalizedPhone]
+      );
+      if (duplicatePhone) { res.status(409).json({ error: 'This mobile number is already linked to another account.' }); return; }
+    }
     const uid = 'usr-' + crypto.randomUUID();
     const now = new Date().toISOString();
     const passwordHash = await hashSecret(password);
