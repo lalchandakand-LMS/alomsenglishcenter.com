@@ -2988,7 +2988,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     activeEnrollments: number; completedEnrollments: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number;
     attendancePresentToday: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
-  } }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  }; branchManagers: unknown[]; guardianReports: unknown[] }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
   assert.deepEqual(response.data.guardianReports, [], 'Guardian reports are loaded only by the paginated workspace endpoint');
