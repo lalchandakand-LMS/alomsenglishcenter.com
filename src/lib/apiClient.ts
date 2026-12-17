@@ -895,6 +895,21 @@ export const apiClient = {
     );
   },
 
+  getAdminAdmissionApplications: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      limit: String(filters.limit || 25),
+      search: filters.search || '',
+    });
+    return request<{
+      applications: AdmissionApplication[];
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    }>(`/api/admin/admission-applications?${params.toString()}`);
+  },
+
   getAdminUsers: (filters: { page: number; limit?: number; role?: 'all' | 'student' | 'teacher' | 'guardian' | 'other'; search?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page),
