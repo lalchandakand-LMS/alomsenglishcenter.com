@@ -260,7 +260,7 @@ export function AdminDashboardView({
 
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [courseStats, setCourseStats] = useState<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null>(null);
+  const [courseStats, setCourseStats] = useState<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; storePublishedCount: number; storeDraftCount: number; trashedPublishedCount: number; trashedDraftCount: number; categoryCounts: Record<string, number> } | null>(null);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [liveClassCount, setLiveClassCount] = useState(0);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -999,7 +999,7 @@ function AdminOperationsPanels({
   searchQuery: string;
   onSearchChange: (value: string) => void;
   courses: Course[];
-  courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null;
+  courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; storePublishedCount: number; storeDraftCount: number; trashedPublishedCount: number; trashedDraftCount: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
