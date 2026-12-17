@@ -2278,8 +2278,8 @@ test('6f. Admin enrollment directory includes its batch label without overview b
     assert.ok(enrollment, 'The enrollment should be present in the admin directory');
     assert.equal(enrollment?.batchId, batchId);
     assert.equal(enrollment?.batchName, 'Enrollment Batch Label QA');
-    assert.equal(enrollment?.studentName, 'Test Student');
-    assert.equal(enrollment?.studentEmail, 'student@test.com');
+    assert.equal(enrollment?.studentName, 'Nabila Rahman');
+    assert.equal(enrollment?.studentEmail, 'nabila.student@example.com');
   } finally {
     await db.run('DELETE FROM enrollments WHERE id = ?', [enrollmentId]);
     await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
