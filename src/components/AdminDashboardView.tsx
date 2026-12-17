@@ -1093,6 +1093,25 @@ function AdminOperationsPanels({
   }, [adminApi, tab, attendancePage, attendance]);
 
   useEffect(() => {
+    if (tab !== 'branches') return;
+    let cancelled = false;
+    setGuardianReportLoading(true);
+    setGuardianReportError(null);
+    void adminApi.getAdminGuardianReports({ page: guardianReportPage, limit: 25, search: guardianReportSearch })
+      .then((result) => {
+        if (cancelled) return;
+        setGuardianReportRows(result.guardianReports);
+        setGuardianReportTotal(result.total);
+        setGuardianReportPages(Math.max(1, result.totalPages));
+      })
+      .catch((error) => {
+        if (!cancelled) setGuardianReportError(error instanceof Error ? error.message : 'Unable to load guardian reports.');
+      })
+      .finally(() => { if (!cancelled) setGuardianReportLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, guardianReportPage, guardianReportSearch, guardianReports]);
+
+  useEffect(() => {
     if (tab !== 'enrollments') return;
     let cancelled = false;
     setEnrollmentLoading(true);
@@ -1470,6 +1489,13 @@ function AdminOperationsPanels({
     reportPeriod: 'Live Student Progress',
     summaryNote: '',
   });
+  const [guardianReportRows, setGuardianReportRows] = useState<GuardianReport[]>(guardianReports);
+  const [guardianReportPage, setGuardianReportPage] = useState(1);
+  const [guardianReportPages, setGuardianReportPages] = useState(1);
+  const [guardianReportTotal, setGuardianReportTotal] = useState(guardianReports.length);
+  const [guardianReportSearch, setGuardianReportSearch] = useState('');
+  const [guardianReportLoading, setGuardianReportLoading] = useState(false);
+  const [guardianReportError, setGuardianReportError] = useState<string | null>(null);
 
   const analytics = computeAdminAnalytics(courses, enrollments);
   const paySummary = computePaymentSummary(payments);
@@ -3753,13 +3779,19 @@ function AdminOperationsPanels({
               type="submit"
               className="w-full h-9 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
             >
-              {grForm.id ? 'Update Guardian Report' : `Publish Guardian Report (${guardianReports.length} total)`}
+              {grForm.id ? 'Update Guardian Report' : `Publish Guardian Report (${guardianReportTotal} total)`}
             </button>
           </form>
 
-          {guardianReports.length > 0 && (
-            <div className="space-y-2 max-h-56 overflow-y-auto pt-2 border-t border-white/10">
-              {guardianReports.map((gr) => (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+            <input value={guardianReportSearch} onChange={(event) => { setGuardianReportSearch(event.target.value); setGuardianReportPage(1); }} placeholder="Search guardian, student or report..." className={`h-9 min-w-0 flex-1 rounded-lg border px-3 ${inputCls}`} />
+            <span className={mutedText}>{guardianReportTotal} reports</span>
+          </div>
+          {guardianReportError && <p className="text-rose-400">{guardianReportError}</p>}
+          {guardianReportLoading && <p className={mutedText}>Loading guardian reports...</p>}
+          {guardianReportRows.length > 0 && (
+            <div className="space-y-2 max-h-96 overflow-y-auto pt-2">
+              {guardianReportRows.map((gr) => (
                 <div key={gr.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -3806,6 +3838,11 @@ function AdminOperationsPanels({
               ))}
             </div>
           )}
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <button type="button" disabled={guardianReportPage <= 1 || guardianReportLoading} onClick={() => setGuardianReportPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Previous</button>
+            <span className={mutedText}>Page {guardianReportTotal === 0 ? 0 : guardianReportPage} / {guardianReportPages}</span>
+            <button type="button" disabled={guardianReportPage >= guardianReportPages || guardianReportLoading} onClick={() => setGuardianReportPage((page) => Math.min(guardianReportPages, page + 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Next</button>
+          </div>
         </div>
       </div>
     );

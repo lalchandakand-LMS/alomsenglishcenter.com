@@ -1854,6 +1854,46 @@ adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
   }
 });
 
+adminRouter.get('/guardian-reports', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const params: Array<string | number> = [];
+    let where = '';
+    if (search) {
+      const pattern = `%${search}%`;
+      where = ' WHERE (LOWER(guardian_reports.guardian_email) LIKE LOWER(?) OR LOWER(guardian_reports.student_name) LIKE LOWER(?) OR LOWER(guardian_reports.report_period) LIKE LOWER(?) OR LOWER(guardian_reports.branch_name) LIKE LOWER(?))';
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const db = getDb();
+    const from = ' FROM guardian_reports';
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        `SELECT *${from}${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>(`SELECT COUNT(*) AS total${from}${where}`, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      guardianReports: rows.map((g) => ({
+        id: String(g.id), guardianId: String(g.guardian_id || ''),
+        guardianEmail: String(g.guardian_email), studentId: String(g.student_id || ''),
+        studentEmail: String(g.student_email || ''), studentName: String(g.student_name),
+        branchName: String(g.branch_name || ''), reportPeriod: String(g.report_period),
+        attendancePercent: Number(g.attendance_percent ?? 0), examAverage: Number(g.exam_average ?? 0),
+        summaryNote: String(g.summary_note || ''), createdBy: String(g.created_by || ''),
+        createdAt: String(g.created_at),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load guardian reports.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.post('/guardian-reports', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const body = req.body as {
