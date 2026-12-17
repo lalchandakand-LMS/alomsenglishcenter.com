@@ -854,6 +854,15 @@ export const apiClient = {
       monthly: Array<{ month: string; views: number; visitors: number }>;
     }>('/api/admin/visitor-analytics'),
 
+  getAdminActivityLogs: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({
+      page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
+    });
+    return request<{ logs: ActivityLog[]; page: number; limit: number; total: number; totalPages: number }>(
+      '/api/admin/activity-logs?' + params.toString()
+    );
+  },
+
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;

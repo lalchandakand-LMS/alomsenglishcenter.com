@@ -499,6 +499,42 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
   }
 });
 
+adminRouter.get('/activity-logs', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(actor_email) LIKE LOWER(?) OR LOWER(actor_role) LIKE LOWER(?) OR LOWER(action_type) LIKE LOWER(?) OR LOWER(summary) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM activity_logs' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM activity_logs' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      logs: rows.map((row) => ({
+        id: String(row.id), actorEmail: String(row.actor_email || ''),
+        actorRole: String(row.actor_role || ''), actionType: String(row.action_type || ''),
+        summary: String(row.summary || ''), createdAt: String(row.created_at || ''),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load activity logs.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();

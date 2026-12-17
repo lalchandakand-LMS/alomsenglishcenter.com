@@ -396,6 +396,7 @@ export function AdminDashboardView({
     void loadOverview();
   }, [loadOverview]);
 
+
   const handleUnlockPin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pinInput.trim()) return;
@@ -1035,6 +1036,30 @@ function AdminOperationsPanels({
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
   const [backupStatusError, setBackupStatusError] = useState(false);
   const [clockNow, setClockNow] = useState(() => new Date());
+  const [auditLogs, setAuditLogs] = useState<ActivityLog[]>([]);
+  const [auditLogPage, setAuditLogPage] = useState(1);
+  const [auditLogTotal, setAuditLogTotal] = useState(0);
+  const [auditLogPages, setAuditLogPages] = useState(1);
+  const [auditLogLoading, setAuditLogLoading] = useState(false);
+  const [auditLogError, setAuditLogError] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab !== 'audit-logs') return;
+    let cancelled = false;
+    setAuditLogLoading(true);
+    setAuditLogError(null);
+    void adminApi.getAdminActivityLogs({ page: auditLogPage, limit: 25 })
+      .then((result) => {
+        if (cancelled) return;
+        setAuditLogs(result.logs);
+        setAuditLogTotal(result.total);
+        setAuditLogPages(Math.max(1, result.totalPages));
+      })
+      .catch((error) => {
+        if (!cancelled) setAuditLogError(error instanceof Error ? error.message : 'Unable to load audit logs.');
+      })
+      .finally(() => { if (!cancelled) setAuditLogLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, auditLogPage]);
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000);
     return () => window.clearInterval(timer);
@@ -2573,12 +2598,20 @@ function AdminOperationsPanels({
 
   if (tab === 'audit-logs') {
     return (
-      <section className={`rounded-2xl border p-5 sm:p-6 ${panelCls}`}>
+      <section className={`rounded-2xl border p-5 sm:p-6 ${panelCls}`} data-testid="admin-audit-logs">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="text-base font-extrabold">{lang === 'bn' ? 'অডিট লগ' : 'Audit Logs'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'অ্যাডমিন কার্যক্রমের রেকর্ড' : 'Recorded administrator activity'}</p></div>
-          <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{logs.length} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
+          <span className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold tabular-nums">{auditLogTotal} {lang === 'bn' ? 'রেকর্ড' : 'records'}</span>
         </div>
-        {logs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400"><th className="px-3 py-3">{lang === 'bn' ? 'কার্যক্রম' : 'Activity'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাক্টর' : 'Actor'}</th><th className="px-3 py-3">{lang === 'bn' ? 'সময়' : 'Time'}</th></tr></thead><tbody>{logs.map((log) => <tr key={log.id} className="border-b border-white/5 last:border-0"><td className="px-3 py-3 font-semibold">{log.summary}</td><td className={`px-3 py-3 ${mutedText}`}>{log.actorEmail || '—'}</td><td className={`px-3 py-3 tabular-nums ${mutedText}`}>{log.createdAt || '—'}</td></tr>)}</tbody></table></div> : <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো অডিট রেকর্ড নেই।' : 'No audit records yet.'}</p>}
+        {auditLogError && <p role="alert" className="mb-3 rounded-lg border border-rose-300/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-500">{auditLogError}</p>}
+        {auditLogLoading ? <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading audit records…'}</p> : auditLogs.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400"><th className="px-3 py-3">{lang === 'bn' ? 'কার্যক্রম' : 'Activity'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাক্টর' : 'Actor'}</th><th className="px-3 py-3">{lang === 'bn' ? 'সময়' : 'Time'}</th></tr></thead><tbody>{auditLogs.map((log) => <tr key={log.id} className="border-b border-white/5 last:border-0"><td className="px-3 py-3 font-semibold">{log.summary}</td><td className={`px-3 py-3 ${mutedText}`}>{log.actorEmail || '—'}</td><td className={`px-3 py-3 tabular-nums ${mutedText}`}>{log.createdAt || '—'}</td></tr>)}</tbody></table></div> : <p className={`rounded-xl border border-dashed border-white/15 p-8 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো অডিট রেকর্ড নেই।' : 'No audit records yet.'}</p>}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className={`text-xs ${mutedText}`}>{lang === 'bn' ? `পৃষ্ঠা ${auditLogPage} / ${auditLogPages}` : `Page ${auditLogPage} of ${auditLogPages}`}</p>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={auditLogLoading || auditLogPage <= 1} onClick={() => setAuditLogPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">{lang === 'bn' ? 'আগের পৃষ্ঠা' : 'Previous'}</button>
+            <button type="button" disabled={auditLogLoading || auditLogPage >= auditLogPages} onClick={() => setAuditLogPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">{lang === 'bn' ? 'পরের পৃষ্ঠা' : 'Next'}</button>
+          </div>
+        </div>
       </section>
     );
   }
