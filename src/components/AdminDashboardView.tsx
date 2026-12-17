@@ -1124,6 +1124,7 @@ function AdminOperationsPanels({
   const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
   const [userOptionsLoading, setUserOptionsLoading] = useState(false);
   const [userOptionsError, setUserOptionsError] = useState<string | null>(null);
+  const [userOptionsRefreshKey, setUserOptionsRefreshKey] = useState(0);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -1156,7 +1157,7 @@ function AdminOperationsPanels({
       }
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [adminApi, userOptionSearch]);
+  }, [adminApi, userOptionSearch, userOptionsRefreshKey]);
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
@@ -1880,6 +1881,7 @@ function AdminOperationsPanels({
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
+          <button type="button" onClick={() => setUserOptionsRefreshKey((key) => key + 1)} disabled={userOptionsLoading} className="text-xs font-bold text-blue-500 disabled:opacity-50">{userOptionsLoading ? 'Loading options…' : 'Refresh student/teacher options'}</button>
           <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           {selectedStudent && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
