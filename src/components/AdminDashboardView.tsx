@@ -1046,6 +1046,31 @@ function AdminOperationsPanels({
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
   }, [adminApi, courseOptionSearch]);
+  const [userOptionSearch, setUserOptionSearch] = useState('');
+  const [studentOptions, setStudentOptions] = useState<AdminUserOption[] | null>(null);
+  const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
+  const [userOptionsLoading, setUserOptionsLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setUserOptionsLoading(true);
+      try {
+        const [studentsResult, teachersResult] = await Promise.all([
+          adminApi.getAdminUserOptions({ role: 'student', search: userOptionSearch, limit: 100 }),
+          adminApi.getAdminUserOptions({ role: 'teacher', search: userOptionSearch, limit: 100 }),
+        ]);
+        if (active) {
+          setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, createdAt: '' })));
+          setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, createdAt: '' })));
+        }
+      } catch {
+        if (active) { setStudentOptions(null); setTeacherOptions(null); }
+      } finally {
+        if (active) setUserOptionsLoading(false);
+      }
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [adminApi, userOptionSearch]);
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
@@ -1732,7 +1757,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'attendance') {
-    const students = users.filter((item) => item.role === 'student').sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
+    const students = (studentOptions ?? users.filter((item) => item.role === 'student')).sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
     const selectedStudent = students.find((item) => item.email.toLowerCase() === attendanceStudentEmail.toLowerCase());
     const enrolledCourseIds = new Set(enrollments
       .filter((item) => item.userId === selectedStudent?.uid && (item.status === 'active' || item.status === 'completed'))
@@ -1766,7 +1791,8 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
-          <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>Select student</option>{students.map((student) => <option key={student.id} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
+          <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
+          <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           {selectedStudent && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
@@ -2110,10 +2136,13 @@ function AdminOperationsPanels({
           <label className="block text-xs font-semibold">Class title</label>
           <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => { setLiveInstructorId(event.target.value); setLiveCourseId(''); setLiveBatchId(''); }} className={`h-10 px-3 rounded-lg border ${inputCls}`}>
-              <option value="">Assign active teacher</option>
-              {users.filter((person) => person.role === 'teacher' && person.active).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
-            </select>
+            <div className="space-y-1">
+              <input aria-label="Search live class teachers" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search teachers…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
+              <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => { setLiveInstructorId(event.target.value); setLiveCourseId(''); setLiveBatchId(''); }} className={`h-10 w-full px-3 rounded-lg border ${inputCls}`}>
+                <option value="">{userOptionsLoading ? 'Loading teachers…' : 'Assign active teacher'}</option>
+                {(teacherOptions ?? users.filter((person) => person.role === 'teacher' && person.active)).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
+              </select>
+            </div>
             <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="branchName" defaultValue={editingLiveClass?.branchName || ''} placeholder="Branch (or Online)" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
             <input name="scheduledIso" type="datetime-local" required defaultValue={editingLiveClass?.scheduledIso ? new Date(new Date(editingLiveClass.scheduledIso).getTime() - new Date(editingLiveClass.scheduledIso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} aria-label="Schedule date and time" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
@@ -3250,7 +3279,7 @@ function AdminOperationsPanels({
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
-                        {users.filter((item) => item.role === 'student').map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                        {(studentOptions ?? users.filter((item) => item.role === 'student')).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
                       </select>
                       <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
