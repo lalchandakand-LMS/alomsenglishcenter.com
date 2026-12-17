@@ -2066,7 +2066,7 @@ test('6d. Admin branch CMS supports create, update and safe archive with databas
 test('6f. Admin course options are PIN-protected, searchable and bounded', async () => {
   const courseId = 'native-course-options-' + Date.now();
   await db.run(
-    'INSERT INTO courses (id, title, subtitle, category, published, trashed, created_at) VALUES (?, ?, ?, ?, 1, 0, ?)',
+    'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at) VALUES (?, ?, ?, ?, 'Intermediate', 'AEC QA Teacher', 1, 0, ?)',
     [courseId, 'AEC Course Options Search Fixture', 'Integration test fixture', 'IELTS', new Date().toISOString()]
   );
   try {
