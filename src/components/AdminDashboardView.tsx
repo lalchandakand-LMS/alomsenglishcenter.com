@@ -67,7 +67,6 @@ import type {
   BranchManagerProfile,
   CampusItem,
   CategoryDefinition,
-  Certificate,
   Coupon,
   Course,
   CourseBatch,
@@ -104,6 +103,7 @@ import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
 import { AdminAppControlTab } from './AdminAppControlTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
+import { AdminCertificatesPanel } from './AdminCertificatesPanel';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
@@ -274,7 +274,6 @@ export function AdminDashboardView({
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
-  const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
   const isAdminUser = Boolean(user && user.role === 'admin');
@@ -293,7 +292,7 @@ export function AdminDashboardView({
       'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
-      'addGuardianReport', 'toggleCertificateRevoke', 'updateStoreInventory',
+      'addGuardianReport', 'toggleCertificateRevoke', 'updateAdminCertificate', 'updateStoreInventory',
     ]);
     return new Proxy(apiClient, {
       get(target, property) {
@@ -379,7 +378,6 @@ export function AdminDashboardView({
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
       setGuardianReports(ov.guardianReports);
-      setCertificates(ov.certificates);
       setCmsDraft(ov.settings);
     } catch (err) {
       if (err instanceof ApiError && (err.pinRequired || err.status === 403)) {
@@ -752,7 +750,6 @@ export function AdminDashboardView({
           campuses={cmsDraft.campuses || []}
           categories={cmsDraft.categories || []}
           guardianReports={guardianReports}
-          certificates={certificates}
           onReload={async () => {
             await loadOverview();
             await onSettingsSaved();
@@ -989,7 +986,6 @@ function AdminOperationsPanels({
   campuses,
   categories,
   guardianReports,
-  certificates,
   onReload,
   onNotify,
   lang,
@@ -1023,7 +1019,6 @@ function AdminOperationsPanels({
   campuses: CampusItem[];
   categories: CategoryDefinition[];
   guardianReports: GuardianReport[];
-  certificates: Certificate[];
   onReload: () => Promise<void>;
   onNotify: (msg: string) => void;
   lang: AppLanguage;
@@ -3892,40 +3887,9 @@ function AdminOperationsPanels({
     );
   }
 
-  return (
-    <div className={`rounded-2xl p-6 space-y-4 text-xs ${panelCls}`}>
-      <h3 className="text-base font-extrabold">Issued Digital Certificates ({certificates.length})</h3>
-      <div className="space-y-2">
-        {certificates.map((cert) => (
-          <div key={cert.id} className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${subPanelCls}`}>
-            <div>
-              <p className="font-bold font-mono text-emerald-400">
-                {cert.certId} — {cert.studentName}
-              </p>
-              <p className={mutedText}>
-                {cert.courseTitle} · {cert.scorePercent}% · {cert.issuedAtLabel}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await adminApi.toggleCertificateRevoke(cert.certId, !cert.revoked);
-                  onNotify(`Certificate ${cert.certId} ${cert.revoked ? 'restored' : 'revoked'}.`);
-                  await onReload();
-                } catch (err) {
-                  onNotify(err instanceof Error ? err.message : 'Unable to update certificate.');
-                }
-              }}
-              className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-                cert.revoked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-              }`}
-            >
-              {cert.revoked ? 'Restore Certificate' : 'Revoke'}
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  if (tab === 'certificates') {
+    return <AdminCertificatesPanel adminApi={adminApi} onNotify={onNotify} />;
+  }
+
+  return <div className={`rounded-2xl p-6 ${panelCls}`}>Select an Admin workspace.</div>;
 }
