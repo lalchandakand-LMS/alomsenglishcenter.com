@@ -3674,6 +3674,14 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(created.data.user.role, 'employee');
   assert.equal(created.data.user.branchId, branch.id);
   assert.deepEqual(created.data.permissions, []);
+  const activeAdminCount = await db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM users WHERE role = 'admin' AND active = 1");
+  assert.equal(Number(activeAdminCount?.total || 0), 1, 'creating an employee must not create or alter the sole Admin');
+  const invalidGrant = await apiJson('/api/admin/employees', {
+    method: 'POST', token: adminToken,
+    body: { displayName: 'Privilege Escalation Attempt', email: `invalid-employee-${Date.now()}@example.com`, password: 'EmployeeSecure!2026', jobTitle: 'Super Admin', branchId: branch.id, permissions: ['admin', 'admin.access'] },
+  });
+  assert.equal(invalidGrant.status, 400, 'custom job titles must not turn into privileged permissions');
+
 
   const login = await apiJson<{ token: string; user: { role: string; uid: string } }>('/api/auth/login', {
     method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
