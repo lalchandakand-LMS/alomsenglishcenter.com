@@ -260,7 +260,7 @@ export function AdminDashboardView({
 
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [courseStats, setCourseStats] = useState<{ totalCourses: number; categoryCounts: Record<string, number> } | null>(null);
+  const [courseStats, setCourseStats] = useState<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null>(null);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [liveClassCount, setLiveClassCount] = useState(0);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -523,7 +523,7 @@ export function AdminDashboardView({
 
   const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
   const activeCourses = courses.filter((course) => !course.trashed && !isStoreProductCategory(course.category));
-  const trashedItemsCount = courses.filter((course) => Boolean(course.trashed)).length;
+  const trashedItemsCount = courseStats?.trashedCount ?? courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
     {
       groupLabel: lang === 'bn' ? 'মূল মেনু' : 'Main',
@@ -544,7 +544,7 @@ export function AdminDashboardView({
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-4 h-4" /> },
         { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
         { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" /> },
-        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" /> },
+        { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courseStats?.storeProductsCount ?? 0 },
       ],
     },
     {
@@ -999,7 +999,7 @@ function AdminOperationsPanels({
   searchQuery: string;
   onSearchChange: (value: string) => void;
   courses: Course[];
-  courseStats: { totalCourses: number; categoryCounts: Record<string, number> } | null;
+  courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
@@ -1459,7 +1459,7 @@ function AdminOperationsPanels({
       if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course directory.');
     }).finally(() => { if (active) setCourseDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, courses, adminApi, onNotify]);
+  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, adminApi, onNotify]);
 
   useEffect(() => {
     if (tab !== 'batches') return;
@@ -2598,8 +2598,12 @@ function AdminOperationsPanels({
       return belongsToTab && matchesSearch && matchesStatus && matchesCategory;
     }).sort((a, b) => courseSort === 'price' ? a.priceBdt - b.priceBdt : courseSort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : (b.enrolledCount || 0) - (a.enrolledCount || 0));
     const activeCourses = courses.filter((c) => !c.trashed && (tab === 'store' ? isStoreProductCategory(c.category) : !isStoreProductCategory(c.category)));
-    const publishedCount = activeCourses.filter((c) => c.published).length;
-    const draftCount = activeCourses.filter((c) => !c.published).length;
+    const publishedCount = tab === 'courses'
+      ? (courseStats?.publishedCount ?? activeCourses.filter((c) => c.published).length)
+      : activeCourses.filter((c) => c.published).length;
+    const draftCount = tab === 'courses'
+      ? (courseStats?.draftCount ?? activeCourses.filter((c) => !c.published).length)
+      : activeCourses.filter((c) => !c.published).length;
         return (
       <div className="space-y-5" data-testid={tab === 'store' ? 'admin-store-workspace' : 'admin-course-workspace'}>
         <section className="overflow-hidden rounded-2xl border border-slate-700/30 bg-gradient-to-br from-[#101a32] via-[#142342] to-[#1c2d4d] p-5 text-white shadow-xl sm:p-6">
