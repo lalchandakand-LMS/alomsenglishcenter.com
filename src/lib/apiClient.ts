@@ -885,7 +885,6 @@ export const apiClient = {
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
       admissionApplications: AdmissionApplication[];
-      batches: CourseBatch[];
       attendance: AttendanceRecord[];
       logs: ActivityLog[];
       branchManagers: BranchManagerProfile[];
