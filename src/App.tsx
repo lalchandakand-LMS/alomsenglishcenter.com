@@ -402,7 +402,7 @@ export default function App() {
         nextUrl.search = '';
         nextUrl.pathname = getAdminEntryPath(siteSettings);
         window.history.replaceState({ ...window.history.state, aecView: 'admin' }, '', nextUrl);
-      } else if (view === 'my-learning' || view === 'teacher' || view === 'guardian' || view === 'branch-manager' || view === 'employee' || view === 'employee') {
+      } else if (view === 'my-learning' || view === 'teacher' || view === 'guardian' || view === 'branch-manager' || view === 'employee') {
         nextUrl.search = '';
         nextUrl.pathname = view === 'my-learning' ? '/student' : view === 'branch-manager' ? '/branch-manager' : '/' + view;
         window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
