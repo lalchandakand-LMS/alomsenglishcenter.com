@@ -3699,6 +3699,17 @@ test('admin role or active-state changes revoke previously issued user sessions'
   );
   assert.equal(reenabled.status, 200);
   assert.equal(reenabled.data.user.active, true);
+
+  const secondAdminPromotion = await apiJson('/api/admin/users/' + encodeURIComponent(studentUid) + '/role', {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { role: 'admin' },
+  });
+  assert.equal(secondAdminPromotion.status, 409, 'a second Admin account must never be promoted');
+  const selfDeactivation = await apiJson('/api/admin/users/' + encodeURIComponent(adminUid) + '/role', {
+    method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { active: false },
+  });
+  assert.equal(selfDeactivation.status, 403, 'the sole Admin cannot deactivate their own account');
+  const activeAdminCount = await db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin') AND active = 1");
+  assert.equal(Number(activeAdminCount?.total || 0), 1, 'there must remain exactly one active Admin account');
 });
 
 test('employee accounts stay non-admin, require explicit permissions and remain branch-scoped', async () => {
@@ -3976,6 +3987,27 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-04', mode: 'offline', status: 'present' },
   });
   assert.equal(readOnlyCreate.status, 403, 'attendance.read alone must not allow creating records');
+
+  const deactivated = await apiJson<{ user: { active: boolean } }>('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
+    method: 'PATCH', token: adminToken, body: { active: false },
+  });
+  assert.equal(deactivated.status, 200);
+  assert.equal(deactivated.data.user.active, false);
+  const revokedEmployeeSession = await apiJson('/api/auth/me', { token: readOnlyLogin.data.token });
+  assert.equal(revokedEmployeeSession.status, 401, 'deactivating an employee must immediately revoke existing sessions');
+  const inactiveEmployeeLogin = await apiJson('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(inactiveEmployeeLogin.status, 401, 'inactive employees must not sign in');
+  const reactivated = await apiJson<{ user: { active: boolean } }>('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
+    method: 'PATCH', token: adminToken, body: { active: true },
+  });
+  assert.equal(reactivated.status, 200);
+  assert.equal(reactivated.data.user.active, true);
+  const reactivatedLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(reactivatedLogin.status, 200, 'reactivated employees must be able to sign in again');
 });
 
 test('website password recovery sends a generic response, consumes the code once and revokes existing sessions', async () => {
