@@ -2107,11 +2107,11 @@ adminRouter.get('/enrollments', requireAdminPin, async (req: AuthenticatedReques
       params.push(pattern, pattern, pattern, pattern, pattern, pattern);
     }
     const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
-    const from = ' FROM enrollments e LEFT JOIN users u ON u.uid = e.user_id LEFT JOIN courses c ON c.id = e.course_id';
+    const from = ' FROM enrollments e LEFT JOIN users u ON u.uid = e.user_id LEFT JOIN courses c ON c.id = e.course_id LEFT JOIN course_batches cb ON cb.id = e.batch_id';
     const db = getDb();
     const [rows, count] = await Promise.all([
       db.all<Record<string, unknown>>(
-        'SELECT e.*' + from + where + ' ORDER BY e.enrolled_at DESC, e.id DESC LIMIT ? OFFSET ?',
+        'SELECT e.*, cb.name AS batch_name' + from + where + ' ORDER BY e.enrolled_at DESC, e.id DESC LIMIT ? OFFSET ?',
         [...params, paging.limit, paging.offset]
       ),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total' + from + where, params),
