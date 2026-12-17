@@ -3701,13 +3701,19 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
 
   const noPermission = await apiJson('/api/employee/students', { token: employeeToken });
   assert.equal(noPermission.status, 403, 'employee must not read students without an explicit grant');
+  const noAdmissionReview = await apiJson('/api/employee/admissions/test-id/review', { method: 'PATCH', token: employeeToken, body: { status: 'rejected' } });
+  assert.equal(noAdmissionReview.status, 403, 'employee must not review admissions without the explicit permission');
+  const noPaymentVerify = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: employeeToken, body: { status: 'verified' } });
+  assert.equal(noPaymentVerify.status, 403, 'employee must not verify payments without the explicit permission');
+  const noAttendanceManage = await apiJson('/api/employee/attendance/test-id', { method: 'PATCH', token: employeeToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
+  assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
   const adminRouteDenied = await apiJsonRaw('/api/admin/employees', { token: employeeToken, pinToken: adminPinToken });
   assert.equal(adminRouteDenied.status, 403, 'employee must never enter Admin routes even with an Admin-bound PIN token');
   const pinDenied = await apiJsonRaw('/api/admin/verify-pin', { method: 'POST', token: employeeToken, body: { pin: '492817' } });
   assert.equal(pinDenied.status, 403, 'employee must never obtain an Admin PIN grant');
 
   const granted = await apiJson('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
-    method: 'PATCH', token: adminToken, body: { permissions: ['students.read', 'students.manage', 'admissions.read', 'payments.read', 'attendance.read', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read'] },
+    method: 'PATCH', token: adminToken, body: { permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read'] },
   });
   assert.equal(granted.status, 200);
   const oldSession = await apiJson('/api/auth/me', { token: employeeToken });
@@ -3728,16 +3734,37 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
       [otherAdmissionId, 'Other Branch Applicant', '01700000001', otherBranch.id, 'pending', new Date().toISOString(), new Date().toISOString()],
     );
   }
+  const testCourse = await db.get<{ id: string }>('SELECT id FROM courses ORDER BY id LIMIT 1');
+  assert.ok(testCourse?.id, 'A course is required for employee payment verification tests.');
+  const testStudentUid = 'usr-employee-pay-' + crypto.randomUUID();
+  const testStudentEmail = `employee-payment-student-${Date.now()}@example.com`;
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    [testStudentUid, testStudentUid, testStudentEmail, 'test-hash-not-used-for-login', 'Employee Payment Student', '', 'student', branch.id, new Date().toISOString()],
+  );
+  const ownAttendanceId = 'att-employee-own-' + crypto.randomUUID();
+  await db.run(
+    'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [ownAttendanceId, testStudentUid, 'Employee Payment Student', testStudentEmail, branch.id, 'Own Branch', testCourse.id, 'Test Course', '2026-12-01', 'offline', 'absent', 'test', new Date().toISOString()],
+  );
+  let otherAttendanceId = '';
+  if (otherBranch?.id) {
+    otherAttendanceId = 'att-employee-other-' + crypto.randomUUID();
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherAttendanceId, testStudentUid, 'Other Branch Student', testStudentEmail, otherBranch.id, 'Other Branch', testCourse.id, 'Test Course', '2026-12-01', 'offline', 'absent', 'test', new Date().toISOString()],
+    );
+  }
   ownPaymentId = 'pay-employee-own-' + crypto.randomUUID();
   await db.run(
     'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [ownPaymentId, 'TX-EMP-OWN-' + Date.now(), 'test-student-own', 'Own Branch Payer', 'own-payer@example.com', 'test-course', 'Test Course', 'manual', 1000, 1000, branch.id, new Date().toISOString()],
+    [ownPaymentId, 'TX-EMP-OWN-' + Date.now(), testStudentUid, 'Own Branch Payer', testStudentEmail, testCourse.id, 'Test Course', 'manual', 1000, 1000, branch.id, new Date().toISOString()],
   );
   if (otherBranch?.id) {
     otherPaymentId = 'pay-employee-other-' + crypto.randomUUID();
     await db.run(
       'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [otherPaymentId, 'TX-EMP-OTHER-' + Date.now(), 'test-student-other', 'Other Branch Payer', 'other-payer@example.com', 'test-course', 'Test Course', 'manual', 2000, 2000, otherBranch.id, new Date().toISOString()],
+      [otherPaymentId, 'TX-EMP-OTHER-' + Date.now(), testStudentUid, 'Other Branch Payer', testStudentEmail, testCourse.id, 'Test Course', 'manual', 2000, 2000, otherBranch.id, new Date().toISOString()],
     );
   }
   const relogin = await apiJson<{ token: string }>('/api/auth/login', {
@@ -3765,6 +3792,41 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   const branchInfo = await apiJson<{ branch: { id: string } }>('/api/employee/branch', { token: newToken });
   assert.equal(branchInfo.status, 200);
   assert.equal(branchInfo.data.branch.id, branch.id);
+  const reviewedAdmission = await apiJson<{ status: string }>(`/api/employee/admissions/${encodeURIComponent(ownAdmissionId)}/review`, {
+    method: 'PATCH', token: newToken, body: { status: 'rejected', reviewNote: 'Employee review test' },
+  });
+  assert.equal(reviewedAdmission.status, 200);
+  assert.equal(reviewedAdmission.data.status, 'rejected');
+  if (otherAdmissionId) {
+    const otherReview = await apiJson(`/api/employee/admissions/${encodeURIComponent(otherAdmissionId)}/review`, {
+      method: 'PATCH', token: newToken, body: { status: 'rejected' },
+    });
+    assert.equal(otherReview.status, 404, 'employee must not review admissions from another branch');
+  }
+  const verifiedPayment = await apiJson<{ status: string }>(`/api/employee/payments/${encodeURIComponent(ownPaymentId)}/verify`, {
+    method: 'PATCH', token: newToken, body: { status: 'verified', note: 'Employee verification test' },
+  });
+  assert.equal(verifiedPayment.status, 200);
+  assert.equal(verifiedPayment.data.status, 'verified');
+  const paymentAfterVerify = await db.get<{ status: string }>('SELECT status FROM payment_transactions WHERE id = ?', [ownPaymentId]);
+  assert.equal(paymentAfterVerify?.status, 'verified');
+  if (otherPaymentId) {
+    const otherVerify = await apiJson(`/api/employee/payments/${encodeURIComponent(otherPaymentId)}/verify`, {
+      method: 'PATCH', token: newToken, body: { status: 'verified' },
+    });
+    assert.equal(otherVerify.status, 404, 'employee must not verify payments from another branch');
+  }
+  const attendanceUpdate = await apiJson<{ status: string }>(`/api/employee/attendance/${encodeURIComponent(ownAttendanceId)}`, {
+    method: 'PATCH', token: newToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' },
+  });
+  assert.equal(attendanceUpdate.status, 200);
+  assert.equal(attendanceUpdate.data.status, 'present');
+  if (otherAttendanceId) {
+    const otherAttendanceUpdate = await apiJson(`/api/employee/attendance/${encodeURIComponent(otherAttendanceId)}`, {
+      method: 'PATCH', token: newToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' },
+    });
+    assert.equal(otherAttendanceUpdate.status, 404, 'employee must not correct attendance from another branch');
+  }
   const studentEmail = `employee-student-${Date.now()}@example.com`;
   const studentCreated = await apiJson<{ student: { uid: string; branchId: string } }>('/api/employee/students', {
     method: 'POST', token: newToken,

@@ -1039,6 +1039,15 @@ export const apiClient = {
   updateEmployee: (uid: string, patch: { displayName?: string; phone?: string; jobTitle?: string; branchId?: string; active?: boolean; permissions?: string[] }) =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>(`/api/admin/employees/${encodeURIComponent(uid)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
 
+  reviewEmployeeAdmission: (id: string, payload: { status: 'pending' | 'rejected'; reviewNote?: string }) =>
+    request<{ id: string; status: string; reviewedAt: string }>(`/api/employee/admissions/${encodeURIComponent(id)}/review`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
+  verifyEmployeePayment: (id: string, payload: { status: 'verified' | 'rejected'; note?: string }) =>
+    request<{ id: string; status: string; verifiedAt: string }>(`/api/employee/payments/${encodeURIComponent(id)}/verify`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
+  updateEmployeeAttendance: (id: string, payload: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+    request<{ id: string; sessionDate: string; mode: string; status: string }>(`/api/employee/attendance/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
   getEmployeeAdmissions: () =>
     request<{ applications: Array<{ id: string; applicantName: string; phone: string; email: string; courseId: string; status: string; createdAt: string }> }>('/api/employee/admissions'),
 
