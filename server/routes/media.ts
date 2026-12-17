@@ -324,21 +324,29 @@ mediaRouter.delete('/:filename', requireRole('admin'), async (req: Authenticated
       return;
     }
 
-    if (fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath);
-    }
-
     const updated: SiteSettings = {
       ...settings,
       mediaLibrary: (settings.mediaLibrary || []).filter(
         (a) => !a.url.endsWith(`/${safeName}`)
       ),
     };
+
+    // Persist the library change before unlinking the file. If the database write
+    // fails, the original file and its library record remain intact. A failed
+    // filesystem cleanup can leave only an unlisted orphan, never a broken
+    // library entry; report that cleanup state so it can be retried safely.
     await db.run(
       "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
       [JSON.stringify(updated), new Date().toISOString()]
     );
-    res.json({ deleted: safeName });
+
+    let storageCleanupPending = false;
+    try {
+      if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+    } catch {
+      storageCleanupPending = true;
+    }
+    res.json({ deleted: safeName, storageCleanupPending });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete media file.' });
   }
