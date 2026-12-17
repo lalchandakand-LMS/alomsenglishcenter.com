@@ -3281,6 +3281,22 @@ test('Session revocation invalidates copied tokens on logout and password change
   const uid = registered.data.user.uid;
   const firstToken = registered.data.token;
 
+  const restoredSession = await apiJson<{ authenticated: boolean; user: { uid: string } | null }>(
+    '/api/auth/session',
+    { token: firstToken },
+  );
+  assert.equal(restoredSession.status, 200);
+  assert.equal(restoredSession.data.authenticated, true);
+  assert.equal(restoredSession.data.user?.uid, uid);
+
+  const invalidSession = await apiJson<{ authenticated: boolean; user: null }>(
+    '/api/auth/session',
+    { token: 'invalid.session.token' },
+  );
+  assert.equal(invalidSession.status, 200);
+  assert.equal(invalidSession.data.authenticated, false);
+  assert.equal(invalidSession.data.user, null);
+
   const passwordUpdate = await apiJson<{ token: string; user: { uid: string } }>('/api/auth/profile', {
     method: 'PATCH',
     token: firstToken,
