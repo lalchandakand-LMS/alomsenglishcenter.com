@@ -858,6 +858,14 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(verifyPinRes.data.verified, true);
   adminPinToken = verifyPinRes.data.pinToken;
 
+  const overviewAnalytics = await apiJson<{ analytics: { adminCount: number; userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }> } }>(
+    '/api/admin/overview', { token: adminToken }
+  );
+  assert.equal(overviewAnalytics.status, 200);
+  assert.ok(overviewAnalytics.data.analytics.adminCount >= 1);
+  assert.equal(overviewAnalytics.data.analytics.userRegistrationsByMonth.length, 6);
+  assert.ok(overviewAnalytics.data.analytics.userRegistrationsByMonth.every((item) => /^\\d{4}-\\d{2}$/.test(item.month)));
+
   const adminExamNoPin = await apiJson('/api/admin/exams', { token: adminToken, skipPinToken: true });
   assert.equal(adminExamNoPin.status, 403);
   const adminExamDirectory = await apiJson<{ exams: Array<{ id: string; courseId: string; questionCount: number }> }>(
