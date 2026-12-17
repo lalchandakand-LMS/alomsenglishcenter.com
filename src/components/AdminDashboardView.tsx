@@ -225,7 +225,7 @@ function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: 
   const [saving, setSaving] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [selectedPreset, setSelectedPreset] = useState('');
-  const [form, setForm = useState({ displayName: '', email: '', phone: '', password: '', jobTitle: '', branchId: '', permissions: [] as string[] });
+  const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '', jobTitle: '', branchId: '', permissions: [] as string[] });
   const bn = lang === 'bn';
   const reload = useCallback(async () => {
     setLoading(true);
