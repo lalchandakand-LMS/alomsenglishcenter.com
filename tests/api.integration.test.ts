@@ -2736,6 +2736,68 @@ test('10. Admin admission review links approved applications to existing unique 
 });
 
 
+test('10a. Concurrent Admin admission reviews cannot link one application to two students', async () => {
+  const secondStudent = await apiJson<{ user: { uid: string; role: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: {
+      displayName: 'Concurrent Review Student',
+      email: 'admission.concurrent.second@example.com',
+      password: 'StudentPass!2026',
+      phone: '+8801711998877',
+      branchId: 'camp-uttara',
+    },
+  });
+  assert.equal(secondStudent.status, 201);
+  assert.equal(secondStudent.data.user.role, 'student');
+
+  const course = await db.get<{ id: string }>(
+    'SELECT id FROM courses WHERE id = ?',
+    ['spoken-english-fluency-pro']
+  );
+  assert.ok(course);
+  const created = await apiJson<{ id: string }>('/api/admin/admission-applications', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: {
+      applicantName: 'Concurrent Admission Applicant',
+      phone: '+8801711887766',
+      email: 'admission.concurrent.applicant@example.com',
+      courseId: course.id,
+      branchId: 'camp-uttara',
+    },
+  });
+  assert.equal(created.status, 201);
+
+  const reviews = await Promise.all([
+    apiJson<{ status?: string; linkedUserId?: string; error?: string }>(
+      `/api/admin/admission-applications/${created.data.id}`,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: studentUid } }
+    ),
+    apiJson<{ status?: string; linkedUserId?: string; error?: string }>(
+      `/api/admin/admission-applications/${created.data.id}`,
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'approved', userId: secondStudent.data.user.uid } }
+    ),
+  ]);
+  assert.equal(reviews.filter((result) => result.status === 200).length, 1,
+    'only one concurrent review may approve and link the application');
+  assert.equal(reviews.filter((result) => result.status === 409).length, 1,
+    'the competing review must receive a conflict and refresh');
+  const winner = reviews.find((result) => result.status === 200)!;
+  const savedApplication = await db.get<{ status: string; linked_user_id: string; enrollment_id: string }>(
+    'SELECT status, linked_user_id, enrollment_id FROM admission_applications WHERE id = ?',
+    [created.data.id]
+  );
+  assert.equal(savedApplication?.status, 'approved');
+  assert.equal(savedApplication?.linked_user_id, winner.data.linkedUserId);
+  assert.ok(savedApplication?.enrollment_id);
+  const links = await db.get<{ total: number | string }>(
+    'SELECT COUNT(*) AS total FROM enrollments WHERE course_id = ? AND user_id IN (?, ?)',
+    [course.id, studentUid, secondStudent.data.user.uid]
+  );
+  assert.equal(Number(links?.total), 1,
+    'the losing transaction must not leave a second enrollment behind');
+});
+
+
 test('11. Admission application rejects unsafe student photo URLs', async () => {
   const invalidPhotoUrls = [
     'javascript:alert(1)',
