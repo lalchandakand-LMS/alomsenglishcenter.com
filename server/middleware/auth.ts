@@ -199,7 +199,7 @@ export function extractRequestToken(req: Request): string {
 
 export async function attachUser(
   req: AuthenticatedRequest,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
@@ -238,7 +238,9 @@ export async function attachUser(
     }
     next();
   } catch {
-    next();
+    // Do not turn a database/session-registry outage into an anonymous session.
+    // Returning 503 lets the client retry without redirecting a signed-in user.
+    res.status(503).json({ error: 'Authentication is temporarily unavailable. Please retry.' });
   }
 }
 
