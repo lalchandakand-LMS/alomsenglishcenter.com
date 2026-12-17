@@ -58,7 +58,7 @@ function getAdminEntryPath(settings: SiteSettings): string {
   const runtimePath = (window as Window & { __AEC_ADMIN_ENTRY_PATH__?: string }).__AEC_ADMIN_ENTRY_PATH__;
   if (runtimePath && /^\/[a-z0-9-]+$/i.test(runtimePath)) return runtimePath;
   const slug = (settings.securitySettings?.customAdminPath || '').trim().replace(/^\/+/, '').toLowerCase();
-  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
+  const reserved = new Set(['admin', 'admin-secret', 'api', 'uploads', 'courses', 'course', 'teachers', 'teacher', 'store', 'register', 'login', 'robots-txt', 'sitemap-xml', 'guardian', 'classroom', 'branch-manager', 'employee', 'programs', 'free-lessons', 'verify-cert', 'live-classes', 'my-learning', 'home', 'about', 'contact', 'admission', 'portal-control-x', 'setup', 'install', 'health', 'favicon', 'manifest', 'sw', 'registersw']);
   if (slug.length >= 6 && slug.length <= 48 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && !reserved.has(slug)) {
     return '/' + slug;
   }
