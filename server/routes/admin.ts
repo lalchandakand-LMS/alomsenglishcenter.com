@@ -2273,7 +2273,16 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
     const now = new Date().toISOString();
     let linkedUserId = '';
     let enrollmentId = '';
-    await db.transaction(async (tx) => {
+    // SQLite is a single synchronous connection per process. Queue this workflow
+    // locally to avoid overlapping BEGIN IMMEDIATE transactions; the conditional
+    // update below remains the cross-process guard for MySQL deployments.
+    let releaseQueueSlot!: () => void;
+    const queueSlot = new Promise<void>((resolve) => { releaseQueueSlot = resolve; });
+    const previousQueueSlot = adminAccessMutationQueue;
+    adminAccessMutationQueue = queueSlot;
+    await previousQueueSlot;
+    try {
+      await db.transaction(async (tx) => {
       if (body.status === 'approved') {
         const lookup = String(body.userId || application.linked_user_id || application.email || '').trim();
         if (!lookup || !String(application.course_id || '').trim()) {
@@ -2335,7 +2344,10 @@ adminRouter.patch('/admission-applications/:applicationId', requireAdminPin, asy
         [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, req.user!.role,
          `admission_application_${body.status}`, `Admission application ${String(application.id)} marked ${body.status}`, now]
       );
-    });
+      });
+    } finally {
+      releaseQueueSlot();
+    }
     res.json({ id: req.params.applicationId, status: body.status, linkedUserId, enrollmentId, reviewedAt: now });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to review admission application.';
