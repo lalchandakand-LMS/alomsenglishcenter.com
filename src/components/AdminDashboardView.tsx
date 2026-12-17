@@ -1833,7 +1833,7 @@ function AdminOperationsPanels({
             <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
-          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          <button type="submit" disabled={examSelectableCourses.length === 0 || courseOptionsLoading} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
           {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
@@ -1856,6 +1856,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'exams') {
+    const examSelectableCourses = courseOptions ?? courses.filter((course) => !course.trashed);
     const reloadExamEditor = async (examId: string) => {
       const result = await adminApi.getExamRunner(examId);
       setExamEditor(result.exam);
@@ -1956,9 +1957,10 @@ function AdminOperationsPanels({
             <h2 className="text-sm font-extrabold">Create Exam</h2>
             <p className={`text-[11px] mt-1 ${mutedText}`}>Create a course-linked exam with an initial multiple-choice question.</p>
           </div>
+          <input aria-label="Search courses for exam" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <select name="courseId" required defaultValue="" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
-            <option value="" disabled>Select course</option>
-            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            <option value="" disabled>{courseOptionsLoading ? 'Loading courses…' : 'Select course'}</option>
+            {examSelectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
           <input name="title" required minLength={3} maxLength={160} placeholder="Exam title" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <input name="titleBn" placeholder="পরীক্ষার বাংলা নাম (optional)" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
