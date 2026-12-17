@@ -537,7 +537,7 @@ export function AdminDashboardView({
     {
       groupLabel: lang === 'bn' ? 'একাডেমিক' : 'Academic',
       items: [
-        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: activeCourses.length },
+        { id: 'courses', label: lang === 'bn' ? 'কোর্স' : 'Courses', icon: <BookOpen className="w-4 h-4" />, badge: courseStats?.totalCourses ?? activeCourses.length },
         { id: 'categories', label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', icon: <FolderKanban className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <Layers className="w-4 h-4" /> },
         { id: 'batches', label: lang === 'bn' ? 'ব্যাচ' : 'Batches', icon: <UsersRound className="w-4 h-4" /> },
@@ -737,6 +737,7 @@ export function AdminDashboardView({
           users={users}
           onUsersChange={setUsers}
           courses={courses}
+          courseStats={courseStats}
           liveClasses={liveClasses}
           exams={exams}
           assignments={assignments}
@@ -971,6 +972,7 @@ function AdminOperationsPanels({
   users,
   onUsersChange,
   courses,
+  courseStats,
   liveClasses,
   exams,
   assignments,
@@ -1002,6 +1004,7 @@ function AdminOperationsPanels({
   users: AdminUserOption[];
   onUsersChange: (users: AdminUserOption[]) => void;
   courses: Course[];
+  courseStats: { totalCourses: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
   exams: Exam[];
   assignments: Assignment[];
@@ -2544,7 +2547,7 @@ function AdminOperationsPanels({
         </section>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[
-            { label: 'Total Courses', value: activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
+            { label: 'Total Courses', value: tab === 'courses' ? (courseStats?.totalCourses ?? activeCourses.length) : activeCourses.length, note: 'Active catalogue', icon: <BookOpen className="h-4 w-4" />, tone: 'text-sky-600 bg-sky-500/10' },
             { label: 'Published', value: publishedCount, note: 'Visible to learners', icon: <Globe className="h-4 w-4" />, tone: 'text-emerald-600 bg-emerald-500/10' },
             { label: 'Drafts', value: draftCount, note: 'Not yet published', icon: <ClipboardList className="h-4 w-4" />, tone: 'text-amber-600 bg-amber-500/10' },
             { label: 'Total Enrollments', value: enrollments.filter((item) => activeCourses.some((course) => course.id === item.courseId) && ['active','completed'].includes(item.status || 'active')).length, note: 'Active and completed', icon: <Users className="h-4 w-4" />, tone: 'text-violet-600 bg-violet-500/10' },
