@@ -1433,15 +1433,16 @@ function AdminOperationsPanels({
   });
   useEffect(() => {
     setCourseDirectoryPage(1);
-  }, [q, courseStatusFilter, courseCategoryFilter, courseSort]);
+  }, [tab, q, courseStatusFilter, courseCategoryFilter, courseSort]);
 
   useEffect(() => {
-    if (tab !== 'courses') return;
+    if (tab !== 'courses' && tab !== 'store' && tab !== 'trash') return;
     let active = true;
     setCourseDirectoryLoading(true);
     void adminApi.getAdminCourses({
       page: courseDirectoryPage, limit: 25,
-      status: courseStatusFilter === 'trash' ? 'trash' : courseStatusFilter,
+      catalog: tab === 'courses' ? 'courses' : tab === 'store' ? 'store' : 'all',
+      status: tab === 'trash' || courseStatusFilter === 'trash' ? 'trash' : courseStatusFilter,
       category: courseCategoryFilter, search: q,
       sort: courseSort,
     }).then((result) => {
