@@ -1048,6 +1048,13 @@ function AdminOperationsPanels({
   const [attendancePages, setAttendancePages] = useState(1);
   const [attendanceLoading, setAttendanceLoading] = useState(false);
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
+  const [enrollmentRows, setEnrollmentRows] = useState<Enrollment[]>(enrollments);
+  const [enrollmentPage, setEnrollmentPage] = useState(1);
+  const [enrollmentTotal, setEnrollmentTotal] = useState(0);
+  const [enrollmentPages, setEnrollmentPages] = useState(1);
+  const [enrollmentLoading, setEnrollmentLoading] = useState(false);
+  const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
+  const [enrollmentSearch, setEnrollmentSearch] = useState('');
   useEffect(() => {
     if (tab !== 'audit-logs') return;
     let cancelled = false;
@@ -1084,6 +1091,25 @@ function AdminOperationsPanels({
       .finally(() => { if (!cancelled) setAttendanceLoading(false); });
     return () => { cancelled = true; };
   }, [adminApi, tab, attendancePage, attendance]);
+
+  useEffect(() => {
+    if (tab !== 'enrollments') return;
+    let cancelled = false;
+    setEnrollmentLoading(true);
+    setEnrollmentError(null);
+    void adminApi.getAdminEnrollments({ page: enrollmentPage, limit: 25, search: enrollmentSearch })
+      .then((result) => {
+        if (cancelled) return;
+        setEnrollmentRows(result.enrollments);
+        setEnrollmentTotal(result.total);
+        setEnrollmentPages(Math.max(1, result.totalPages));
+      })
+      .catch((error) => {
+        if (!cancelled) setEnrollmentError(error instanceof Error ? error.message : 'Unable to load enrollments.');
+      })
+      .finally(() => { if (!cancelled) setEnrollmentLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, enrollmentPage, enrollmentSearch, enrollments]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000);
@@ -3032,8 +3058,13 @@ function AdminOperationsPanels({
         </form>
 
         <div className={`rounded-2xl p-6 space-y-2.5 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Student Enrollments ({enrollments.length})</h3>
-          {enrollments.map((enr) => {
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-extrabold">Student Enrollments ({enrollmentTotal})</h3>
+            <input value={enrollmentSearch} onChange={(event) => { setEnrollmentSearch(event.target.value); setEnrollmentPage(1); }} placeholder="Search student, email, course, status or transaction" aria-label="Search student enrollments" className={`h-9 min-w-0 flex-1 rounded-lg border px-3 sm:max-w-sm ${inputCls}`} />
+          </div>
+          {enrollmentError && <p role="alert" className="text-xs text-rose-500">{enrollmentError}</p>}
+          {enrollmentLoading && <p className={`py-3 text-center text-xs ${mutedText}`}>Loading enrollments…</p>}
+          {enrollmentRows.map((enr) => {
             const stu = users.find((u) => u.uid === enr.userId);
             const crs = courses.find((c) => c.id === enr.courseId);
             return (
@@ -3104,6 +3135,14 @@ function AdminOperationsPanels({
               </div>
             );
           })}
+          {!enrollmentLoading && enrollmentRows.length === 0 && <p className={`py-6 text-center text-xs ${mutedText}`}>No matching enrollments found.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/10 pt-3">
+            <p className={`text-xs ${mutedText}`}>Page {enrollmentPage} of {enrollmentPages}</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={enrollmentLoading || enrollmentPage <= 1} onClick={() => setEnrollmentPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button>
+              <button type="button" disabled={enrollmentLoading || enrollmentPage >= enrollmentPages} onClick={() => setEnrollmentPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button>
+            </div>
+          </div>
         </div>
       </div>
     );
