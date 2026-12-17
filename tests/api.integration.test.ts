@@ -2216,6 +2216,29 @@ test('6g. Admin certificate edit and revoke/restore actions persist', async () =
   }
 });
 
+test('6h. Admin coupon directory supports bounded pagination, search and activation filters', async () => {
+  const id = 'native-admin-coupon-' + Date.now();
+  const code = 'AECQA' + Date.now().toString().slice(-8);
+  const now = new Date().toISOString();
+  await db.run('INSERT INTO coupons (id, code, discount_percent, active, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, code, 15, 1, '', now]);
+  try {
+    const listed = await apiJson<{ coupons: Array<{ id: string; code: string; active: boolean }>; page: number; limit: number; total: number; totalPages: number }>(`/api/admin/coupons?page=1&limit=10&search=${encodeURIComponent(code)}&status=active`, { token: adminToken, pinToken: adminPinToken });
+    assert.equal(listed.status, 200); assert.equal(listed.data.total, 1); assert.equal(listed.data.coupons[0]?.id, id); assert.equal(listed.data.coupons[0]?.active, true);
+    assert.equal(listed.data.page, 1); assert.equal(listed.data.limit, 10);
+    const invalidStatus = await apiJson('/api/admin/coupons?status=unknown', { token: adminToken, pinToken: adminPinToken });
+    assert.equal(invalidStatus.status, 400);
+    const updated = await apiJson<{ id: string; discountPercent: number }>('/api/admin/coupons', { method: 'POST', token: adminToken, pinToken: adminPinToken, body: { code, discountPercent: 25, expiresAt: '', active: false } });
+    assert.equal(updated.status, 200); assert.equal(updated.data.id, id); assert.equal(updated.data.discountPercent, 25);
+    const inactive = await apiJson<{ coupons: Array<{ code: string; active: boolean }>; total: number }>(`/api/admin/coupons?page=1&limit=25&search=${encodeURIComponent(code)}&status=inactive`, { token: adminToken, pinToken: adminPinToken });
+    assert.equal(inactive.status, 200); assert.equal(inactive.data.total, 1); assert.equal(inactive.data.coupons[0]?.active, false);
+    const deleted = await apiJson<{ deleted: string }>('/api/admin/coupons/' + encodeURIComponent(id), { method: 'DELETE', token: adminToken, pinToken: adminPinToken });
+    assert.equal(deleted.status, 200); assert.equal(deleted.data.deleted, id);
+  } finally {
+    await db.run('DELETE FROM coupons WHERE id = ?', [id]);
+    await db.run('DELETE FROM activity_logs WHERE summary LIKE ?', [`%${code}%`]);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
