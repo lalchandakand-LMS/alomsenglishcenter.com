@@ -364,6 +364,30 @@ function parseAdminDirectoryPage(query: Record<string, unknown>) {
   return { page, limit, offset: (page - 1) * limit };
 }
 
+adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const placeholders = STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ');
+    const params = [...STORE_PRODUCT_CATEGORIES];
+    const [total, rows] = await Promise.all([
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})`, params
+      ),
+      db.all<{ category_key: string; total: number | string }>(
+        `SELECT LOWER(TRIM(category)) AS category_key, COUNT(*) AS total
+         FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})
+         GROUP BY LOWER(TRIM(category))`, params
+      ),
+    ]);
+    const categoryCounts: Record<string, number> = {};
+    for (const row of rows) categoryCounts[String(row.category_key || '')] = Number(row.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ totalCourses: Number(total?.total || 0), categoryCounts });
+  } catch {
+    res.status(500).json({ error: 'Unable to load course statistics.' });
+  }
+});
+
 adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const limit = Number(req.query.limit || 50);
