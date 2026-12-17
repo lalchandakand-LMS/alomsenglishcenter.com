@@ -153,6 +153,8 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [authRestoreError, setAuthRestoreError] = useState('');
+  const [authRestoreBusy, setAuthRestoreBusy] = useState(false);
   const [apiLoadingCount, setApiLoadingCount] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
@@ -215,6 +217,29 @@ export default function App() {
     }
   }, [initialRoute.courseId]);
 
+  const restoreSession = useCallback(async () => {
+    setAuthRestoreBusy(true);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const me = await apiClient.getSessionUser();
+        if (me) {
+          setUser(me);
+          await refreshStudentOverview();
+        }
+        setAuthRestoreError('');
+        return true;
+      } catch {
+        if (attempt < 2) {
+          await new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
+        } else {
+          setAuthRestoreError('Your saved session could not be checked because the server is temporarily unavailable. Your sign-in has not been cleared. Please retry.');
+          return false;
+        }
+      }
+    }
+    return false;
+  }, [refreshStudentOverview]);
+
   const refreshStudentOverview = useCallback(async () => {
     try {
       const ov = await apiClient.getStudentOverview();
@@ -244,43 +269,37 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const boot = async () => {
+      let needsSetup = false;
       try {
         const inst = await apiClient.getInstallerStatus();
         if (!active) return;
+        needsSetup = inst.needsSetup;
         setInstallerState({
           checked: true,
           needsSetup: inst.needsSetup,
           dbClient: inst.dbClient,
           brandName: inst.brandName,
         });
-        if (!inst.needsSetup) {
-          await refreshBootstrap();
-          try {
-            const me = await apiClient.getSessionUser();
-            if (active && me) {
-              setUser(me);
-              await refreshStudentOverview();
-            }
-          } catch {
-            // visitor not logged in
-          }
-        }
       } catch {
-        if (active) {
-          setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
-          await refreshBootstrap();
-        }
-      } finally {
-        // Do not run protected-route guards until the saved login token has been
-        // checked and the current user has been restored (or confirmed absent).
-        if (active) setAuthChecked(true);
+        if (!active) return;
+        // A temporary installer/bootstrap outage must not skip session restoration.
+        setInstallerState((prev) => ({ ...prev, checked: true, needsSetup: false }));
       }
+
+      if (!needsSetup && active) {
+        await refreshBootstrap();
+        if (active) await restoreSession();
+      }
+
+      // A failed session lookup is represented separately from a confirmed
+      // unauthenticated response so protected deep links are not discarded.
+      if (active) setAuthChecked(true);
     };
     void boot();
     return () => {
       active = false;
     };
-  }, [refreshBootstrap, refreshStudentOverview]);
+  }, [refreshBootstrap, restoreSession]);
 
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
@@ -557,6 +576,7 @@ export default function App() {
     // Installer readiness and authentication readiness are separate: session
     // restoration is asynchronous and must finish before protected views redirect.
     if (!installerState.checked || !authChecked) return;
+    if (!user && authRestoreError) return;
     const allowedRoles: Partial<Record<AppView, UserProfile['role'][]>> = {
       'my-learning': ['student', 'admin'],
       teacher: ['teacher', 'admin'],
@@ -585,7 +605,7 @@ export default function App() {
         window.history.replaceState({ ...window.history.state, aecView: destination.view }, '', nextUrl);
       }
     }
-  }, [activeView, installerState.checked, authChecked, user, siteSettings]);
+  }, [activeView, installerState.checked, authChecked, authRestoreError, user, siteSettings]);
 
 
   useEffect(() => {
@@ -802,6 +822,15 @@ export default function App() {
       <SeoPixelManager settings={siteSettings} />
       {siteSettings.loadingScreen?.enabled !== false && (!installerState.checked || !authChecked || apiLoadingCount > 0) && (
         <AecLoadingOverlay settings={siteSettings.loadingScreen} lang={lang} />
+      )}
+
+      {authRestoreError && (
+        <div role="alert" className="fixed inset-x-4 top-4 z-[120] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-slate-950 p-4 text-sm text-white shadow-2xl">
+          <span>{lang === 'bn' ? 'সার্ভার সাময়িকভাবে সেশন যাচাই করতে পারছে না। আপনার লগইন তথ্য মুছে ফেলা হয়নি।' : authRestoreError}</span>
+          <button type="button" disabled={authRestoreBusy} onClick={() => void restoreSession()} className="rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+            {authRestoreBusy ? (lang === 'bn' ? 'যাচাই হচ্ছে…' : 'Checking…') : (lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry session')}
+          </button>
+        </div>
       )}
 
       {isOffline && (
