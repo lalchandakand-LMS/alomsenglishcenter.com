@@ -1060,8 +1060,8 @@ function AdminOperationsPanels({
           adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 }),
         ]);
         if (active) {
-          setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, createdAt: '' })));
-          setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, createdAt: '' })));
+          setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
         }
       } catch {
         if (active) { setStudentOptions(null); setTeacherOptions(null); }
