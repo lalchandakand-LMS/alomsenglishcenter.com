@@ -183,6 +183,7 @@ const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'live_classes.read': { bn: 'লাইভ ক্লাস দেখা', en: 'View live classes' },
   'reports.read': { bn: 'রিপোর্ট ও পরিসংখ্যান দেখা', en: 'View reports and analytics' },
   'branches.read': { bn: 'শাখার তথ্য দেখা', en: 'View branch information' },
+  'certificates.read': { bn: 'শাখার সার্টিফিকেট দেখা', en: 'View branch certificates' },
 };
 
 function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
