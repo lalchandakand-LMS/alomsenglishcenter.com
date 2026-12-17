@@ -8,8 +8,9 @@ export const employeeAdminRouter = Router();
 export const employeePortalRouter = Router();
 
 export const EMPLOYEE_PERMISSION_KEYS = [
-  'students.read',
-  'students.manage',
+  'students.read', 'students.manage',
+  'admissions.read', 'payments.read', 'attendance.read',
+  'courses.read', 'live_classes.read', 'reports.read', 'branches.read',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
@@ -17,6 +18,13 @@ function validPermissionList(value: unknown): value is EmployeePermission[] {
   return Array.isArray(value) && value.every((item) =>
     typeof item === 'string' && (EMPLOYEE_PERMISSION_KEYS as readonly string[]).includes(item)
   ) && new Set(value).size === value.length;
+}
+
+async function getActiveEmployeeBranch(req: AuthenticatedRequest): Promise<string | null> {
+  const branchId = String(req.user?.branchId || '');
+  if (!branchId) return null;
+  const branch = await getDb().get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [branchId]);
+  return branch ? branchId : null;
 }
 
 async function loadEmployee(uid: string) {
@@ -223,8 +231,8 @@ employeeAdminRouter.patch('/:uid', async (req: AuthenticatedRequest, res) => {
 
 employeePortalRouter.get('/employee/students', requireRole('employee'), requireEmployeePermission('students.read'), async (req: AuthenticatedRequest, res) => {
   try {
-    const branchId = String(req.user!.branchId || '');
-    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is not configured.' }); return; }
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
     const rows = await getDb().all<Record<string, unknown>>(
       "SELECT uid, email, display_name, phone, created_at FROM users WHERE role = 'student' AND branch_id = ? AND active = 1 ORDER BY created_at DESC LIMIT 200",
       [branchId]
@@ -278,6 +286,104 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create branch student.' });
   }
+});
+
+employeePortalRouter.get('/employee/admissions', requireRole('employee'), requireEmployeePermission('admissions.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, applicant_name, phone, email, course_id, status, created_at FROM admission_applications WHERE branch_id = ? ORDER BY created_at DESC LIMIT 100',
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ applications: rows.map((row) => ({ id: String(row.id), applicantName: String(row.applicant_name), phone: String(row.phone), email: String(row.email || ''), courseId: String(row.course_id || ''), status: String(row.status), createdAt: String(row.created_at) })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch admissions.' }); }
+});
+
+employeePortalRouter.get('/employee/payments', requireRole('employee'), requireEmployeePermission('payments.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, tx_id, student_name, course_title, amount_bdt, status, created_at FROM payment_transactions WHERE branch_id = ? ORDER BY created_at DESC LIMIT 100',
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ payments: rows.map((row) => ({ id: String(row.id), transactionId: String(row.tx_id), studentName: String(row.student_name), courseTitle: String(row.course_title), amountBdt: Number(row.amount_bdt || 0), status: String(row.status), createdAt: String(row.created_at) })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch payments.' }); }
+});
+
+employeePortalRouter.get('/employee/attendance', requireRole('employee'), requireEmployeePermission('attendance.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, student_name, course_title, session_date, mode, status FROM attendance_records WHERE branch_id = ? ORDER BY session_date DESC, created_at DESC LIMIT 100',
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ attendance: rows.map((row) => ({ id: String(row.id), studentName: String(row.student_name), courseTitle: String(row.course_title), sessionDate: String(row.session_date), mode: String(row.mode), status: String(row.status) })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch attendance.' }); }
+});
+
+employeePortalRouter.get('/employee/courses', requireRole('employee'), requireEmployeePermission('courses.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      "SELECT id, title, category, level, price_bdt, published FROM courses WHERE (branch_id = ? OR COALESCE(branch_id, '') = '') AND trashed = 0 ORDER BY updated_at DESC LIMIT 100",
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ courses: rows.map((row) => ({ id: String(row.id), title: String(row.title), category: String(row.category), level: String(row.level), priceBdt: Number(row.price_bdt || 0), published: Number(row.published ?? 0) === 1 })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load courses.' }); }
+});
+
+employeePortalRouter.get('/employee/live-classes', requireRole('employee'), requireEmployeePermission('live_classes.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      'SELECT id, title, instructor_name, scheduled_at_label, scheduled_iso, active FROM live_classes WHERE branch_id = ? ORDER BY scheduled_iso DESC LIMIT 100',
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ liveClasses: rows.map((row) => ({ id: String(row.id), title: String(row.title), instructorName: String(row.instructor_name), scheduledAt: String(row.scheduled_at_label), scheduledIso: String(row.scheduled_iso), active: Number(row.active ?? 0) === 1 })) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch live classes.' }); }
+});
+
+employeePortalRouter.get('/employee/branch', requireRole('employee'), requireEmployeePermission('branches.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const branch = await getDb().get<Record<string, unknown>>(
+      'SELECT id, name_bn, name_en, address_bn, address_en, city, phone FROM branches WHERE id = ? AND active = 1',
+      [branchId]
+    );
+    if (!branch) { res.status(404).json({ error: 'Assigned branch not found.' }); return; }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ branch: { id: String(branch.id), nameBn: String(branch.name_bn), nameEn: String(branch.name_en), addressBn: String(branch.address_bn), addressEn: String(branch.address_en), city: String(branch.city || ''), phone: String(branch.phone || '') } });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch details.' }); }
+});
+
+employeePortalRouter.get('/employee/reports', requireRole('employee'), requireEmployeePermission('reports.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const db = getDb();
+    const [students, admissions, pendingPayments, verifiedPayments, attendance, courses, liveClasses] = await Promise.all([
+      db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM users WHERE role = 'student' AND branch_id = ? AND active = 1", [branchId]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM admission_applications WHERE branch_id = ?', [branchId]),
+      db.get<{ total: number | string; amount: number | string }>("SELECT COUNT(*) AS total, COALESCE(SUM(amount_bdt), 0) AS amount FROM payment_transactions WHERE branch_id = ? AND status = 'pending'", [branchId]),
+      db.get<{ total: number | string; amount: number | string }>("SELECT COUNT(*) AS total, COALESCE(SUM(amount_bdt), 0) AS amount FROM payment_transactions WHERE branch_id = ? AND status = 'verified'", [branchId]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records WHERE branch_id = ?', [branchId]),
+      db.get<{ total: number | string }>("SELECT COUNT(*) AS total FROM courses WHERE (branch_id = ? OR COALESCE(branch_id, '') = '') AND trashed = 0", [branchId]),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE branch_id = ? AND active = 1', [branchId]),
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ branchId, students: Number(students?.total || 0), admissions: Number(admissions?.total || 0), pendingPayments: Number(pendingPayments?.total || 0), pendingAmountBdt: Number(pendingPayments?.amount || 0), verifiedPayments: Number(verifiedPayments?.total || 0), verifiedAmountBdt: Number(verifiedPayments?.amount || 0), attendanceRecords: Number(attendance?.total || 0), courses: Number(courses?.total || 0), activeLiveClasses: Number(liveClasses?.total || 0) });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch report.' }); }
 });
 
 employeePortalRouter.get('/employee/me', requireRole('employee'), async (req: AuthenticatedRequest, res) => {
