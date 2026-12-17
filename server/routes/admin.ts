@@ -457,6 +457,48 @@ adminRouter.get('/batches', requireAdminPin, async (req: AuthenticatedRequest, r
   }
 });
 
+adminRouter.get('/admission-applications', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(applicant_name) LIKE LOWER(?) OR LOWER(phone) LIKE LOWER(?) OR LOWER(email) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM admission_applications' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM admission_applications' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      applications: rows.map((a) => ({
+        id: String(a.id), applicantName: String(a.applicant_name), phone: String(a.phone),
+        email: String(a.email || ''), schoolName: String(a.school_name || ''), className: String(a.class_name || ''),
+        rollNumber: String(a.roll_number || ''), photoUrl: String(a.photo_url || ''),
+        guardianName: String(a.guardian_name || ''), guardianPhone: String(a.guardian_phone || ''),
+        guardianRelation: String(a.guardian_relation || ''), address: String(a.address || ''),
+        quota: String(a.quota || ''), branchId: String(a.branch_id || ''), courseId: String(a.course_id || ''),
+        status: String(a.status), reviewNote: String(a.review_note || ''), reviewedBy: String(a.reviewed_by || ''),
+        reviewedAt: String(a.reviewed_at || ''), linkedUserId: String(a.linked_user_id || ''),
+        enrollmentId: String(a.enrollment_id || ''), createdAt: String(a.created_at), updatedAt: String(a.updated_at),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load admission applications.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
 adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
   try {
     const db = getDb();
@@ -476,9 +518,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     );
     const enrollments = await db.all<Record<string, unknown>>(
       'SELECT * FROM enrollments ORDER BY enrolled_at DESC LIMIT 300'
-    );
-    const admissionApplications = await db.all<Record<string, unknown>>(
-      'SELECT * FROM admission_applications ORDER BY created_at DESC LIMIT 500'
     );
     const batches = await db.all<Record<string, unknown>>(
       'SELECT * FROM course_batches ORDER BY created_at DESC'
@@ -590,17 +629,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         active: Number(batch.active ?? 1) === 1,
         createdAt: String(batch.created_at || ''),
       })),
-      admissionApplications: admissionApplications.map((a) => ({
-        id: String(a.id), applicantName: String(a.applicant_name), phone: String(a.phone),
-        email: String(a.email || ''), schoolName: String(a.school_name || ''), className: String(a.class_name || ''),
-        rollNumber: String(a.roll_number || ''), photoUrl: String(a.photo_url || ''),
-        guardianName: String(a.guardian_name || ''), guardianPhone: String(a.guardian_phone || ''),
-        guardianRelation: String(a.guardian_relation || ''), address: String(a.address || ''),
-        quota: String(a.quota || ''), branchId: String(a.branch_id || ''), courseId: String(a.course_id || ''),
-        status: String(a.status), reviewNote: String(a.review_note || ''), reviewedBy: String(a.reviewed_by || ''),
-        reviewedAt: String(a.reviewed_at || ''), linkedUserId: String(a.linked_user_id || ''),
-        enrollmentId: String(a.enrollment_id || ''), createdAt: String(a.created_at), updatedAt: String(a.updated_at),
-      })),
+      // Admission applications are served by the paginated directory endpoint.
+      admissionApplications: [],
       enrollments: enrollments.map((e) => ({
         id: String(e.id),
         userId: String(e.user_id),

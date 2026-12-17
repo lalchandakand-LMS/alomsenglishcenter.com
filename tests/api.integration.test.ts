@@ -2798,6 +2798,53 @@ test('10a. Concurrent Admin admission reviews cannot link one application to two
 });
 
 
+
+test('10b. Admin admission directory paginates every application beyond the old 500-row feed cap', async () => {
+  const prefix = 'admission-page-fixture-';
+  const createdAt = '2099-01-01T00:00:00.000Z';
+  const ids = Array.from({ length: 501 }, (_, index) => prefix + String(index).padStart(4, '0'));
+  try {
+    for (const id of ids) {
+      await db.run(
+        'INSERT INTO admission_applications (id, applicant_name, phone, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, 'Admission Pagination Fixture', '+8801700000000', id + '@example.test', createdAt, createdAt]
+      );
+    }
+    const noPin = await apiJson('/api/admin/admission-applications?page=1&limit=100&search=Admission%20Pagination%20Fixture', {
+      token: adminToken, skipPinToken: true,
+    });
+    assert.equal(noPin.status, 403, 'the directory must remain protected by the Admin PIN');
+
+    const firstPage = await apiJson<{
+      applications: Array<{ id: string }>; page: number; limit: number; total: number; totalPages: number;
+    }>('/api/admin/admission-applications?page=1&limit=100&search=Admission%20Pagination%20Fixture', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(firstPage.status, 200);
+    assert.equal(firstPage.data.total, 501);
+    assert.equal(firstPage.data.applications.length, 100);
+    assert.equal(firstPage.data.totalPages, 6);
+
+    const sixthPage = await apiJson<{
+      applications: Array<{ id: string }>; page: number; limit: number; total: number; totalPages: number;
+    }>('/api/admin/admission-applications?page=6&limit=100&search=Admission%20Pagination%20Fixture', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(sixthPage.status, 200);
+    assert.equal(sixthPage.data.applications.length, 1);
+    assert.equal(sixthPage.data.applications[0]?.id, prefix + '0000',
+      'records beyond the previous 500-row cap must remain reachable on later pages');
+
+    const invalidPage = await apiJson<{ error: string }>(
+      '/api/admin/admission-applications?page=0&limit=100', { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(invalidPage.status, 400);
+  } finally {
+    await db.run('DELETE FROM admission_applications WHERE id LIKE ?', [prefix + '%']);
+  }
+});
+
+
 test('11. Admission application rejects unsafe student photo URLs', async () => {
   const invalidPhotoUrls = [
     'javascript:alert(1)',

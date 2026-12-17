@@ -1081,6 +1081,42 @@ function AdminOperationsPanels({
   const [userDirectoryPages, setUserDirectoryPages] = useState(0);
   const [userDirectoryLoading, setUserDirectoryLoading] = useState(false);
   const [userDirectoryRefresh, setUserDirectoryRefresh] = useState(0);
+  const [admissionDirectory, setAdmissionDirectory] = useState<AdmissionApplication[]>([]);
+  const [admissionDirectoryPage, setAdmissionDirectoryPage] = useState(1);
+  const [admissionDirectoryTotal, setAdmissionDirectoryTotal] = useState(0);
+  const [admissionDirectoryPages, setAdmissionDirectoryPages] = useState(0);
+  const [admissionDirectoryLoading, setAdmissionDirectoryLoading] = useState(false);
+
+  const admissionDirectorySearchRef = useRef(q);
+  useEffect(() => {
+    if (tab !== 'enrollments') return;
+    if (admissionDirectoryPage !== 1 && q !== admissionDirectorySearchRef.current) {
+      setAdmissionDirectoryPage(1);
+      admissionDirectorySearchRef.current = q;
+      return;
+    }
+    admissionDirectorySearchRef.current = q;
+    let active = true;
+    setAdmissionDirectoryLoading(true);
+    void adminApi.getAdminAdmissionApplications({ page: admissionDirectoryPage, limit: 25, search: q })
+      .then((result) => {
+        if (!active) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (admissionDirectoryPage > lastPage) {
+          setAdmissionDirectoryPage(lastPage);
+          return;
+        }
+        setAdmissionDirectory(result.applications);
+        setAdmissionDirectoryTotal(result.total);
+        setAdmissionDirectoryPages(result.totalPages);
+      })
+      .catch((error) => {
+        if (active) onNotify(error instanceof Error ? error.message : 'Unable to load admission applications.');
+      })
+      .finally(() => { if (active) setAdmissionDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [tab, admissionDirectoryPage, admissionApplications, q, adminApi, onNotify]);
+
   const userDirectorySearchRef = useRef(q);
   const userDirectoryRole = tab === 'students' ? 'student' : tab === 'teachers' ? 'teacher' : tab === 'guardians' ? 'guardian' : 'other';
   useEffect(() => {
@@ -2808,9 +2844,19 @@ function AdminOperationsPanels({
           </div>
         </form>
         <div className={`rounded-2xl p-6 space-y-3 ${panelCls}`}>
-          <h3 className="text-sm font-extrabold">Admission Applications ({admissionApplications.length})</h3>
-          {admissionApplications.length === 0 && <p className={mutedText}>No admission applications recorded yet.</p>}
-          {admissionApplications.map((application) => (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold">Admission Applications ({admissionDirectoryTotal})</h3>
+              <p className={mutedText}>{admissionDirectoryLoading ? 'Loading applications…' : `Showing ${admissionDirectory.length} of ${admissionDirectoryTotal} applications`}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={admissionDirectoryPage <= 1 || admissionDirectoryLoading} onClick={() => setAdmissionDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Previous</button>
+              <span className={mutedText}>Page {admissionDirectoryPages === 0 ? 0 : admissionDirectoryPage} / {admissionDirectoryPages}</span>
+              <button type="button" disabled={admissionDirectoryPage >= admissionDirectoryPages || admissionDirectoryLoading} onClick={() => setAdmissionDirectoryPage((page) => Math.min(admissionDirectoryPages, page + 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Next</button>
+            </div>
+          </div>
+          {!admissionDirectoryLoading && admissionDirectory.length === 0 && <p className={mutedText}>No admission applications found.</p>}
+          {admissionDirectory.map((application) => (
             <div key={application.id} className={`rounded-xl border p-3 flex flex-wrap items-start justify-between gap-3 ${subPanelCls}`}>
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="font-bold">{application.applicantName} · {application.phone}</p>
