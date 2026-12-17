@@ -1786,6 +1786,9 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'assignments') {
+    const assignmentSelectableCourses = [...(courseOptions ?? courses.filter((course) => !course.trashed))];
+    const selectedAssignmentCourse = courses.find((course) => course.id === editingAssignment?.courseId && !course.trashed);
+    if (selectedAssignmentCourse && !assignmentSelectableCourses.some((course) => course.id === selectedAssignmentCourse.id)) assignmentSelectableCourses.unshift(selectedAssignmentCourse);
     const pendingSubmissions = assignmentSubmissions.filter((item) => item.status === 'submitted');
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -1819,9 +1822,10 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-5 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">{editingAssignment ? "Edit Assignment" : "Create Assignment"}</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Publish a course-linked task with a deadline and maximum marks.</p></div>
+          <input aria-label="Search courses for assignment" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <select name="courseId" required defaultValue={editingAssignment?.courseId || ''} onChange={(event) => { setAssignmentCourseId(event.target.value); setAssignmentLessonId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
-            <option value="" disabled>Select course</option>
-            {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            <option value="" disabled>{courseOptionsLoading ? 'Loading courses…' : 'Select course'}</option>
+            {assignmentSelectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
           <select name="lessonId" value={assignmentLessonId} onChange={(event) => setAssignmentLessonId(event.target.value)} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="">Attach to whole course (optional)</option>
@@ -1833,7 +1837,7 @@ function AdminOperationsPanels({
             <label className={`text-[11px] ${mutedText}`}>Due date<input name="dueDate" type="date" defaultValue={editingAssignment?.dueDate || ""} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
             <label className={`text-[11px] ${mutedText}`}>Maximum marks<input name="maxMarks" type="number" min="1" max="1000" defaultValue={editingAssignment?.maxMarks || 100} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label>
           </div>
-          <button type="submit" disabled={!courses.some((course) => !course.trashed)} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
+          <button type="submit" disabled={assignmentSelectableCourses.length === 0 || courseOptionsLoading} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">{editingAssignment ? "Update Assignment" : "Create Assignment"}</button>
           {editingAssignment && <button type="button" onClick={() => setEditingAssignment(null)} className="w-full h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
         </form>
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
