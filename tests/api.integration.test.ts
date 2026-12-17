@@ -3701,6 +3701,12 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
 
   const noPermission = await apiJson('/api/employee/students', { token: employeeToken });
   assert.equal(noPermission.status, 403, 'employee must not read students without an explicit grant');
+  const noAdmissionReview = await apiJson('/api/employee/admissions/test-id/review', { method: 'PATCH', token: employeeToken, body: { status: 'rejected' } });
+  assert.equal(noAdmissionReview.status, 403, 'employee must not review admissions without the explicit permission');
+  const noPaymentVerify = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: employeeToken, body: { status: 'verified' } });
+  assert.equal(noPaymentVerify.status, 403, 'employee must not verify payments without the explicit permission');
+  const noAttendanceManage = await apiJson('/api/employee/attendance/test-id', { method: 'PATCH', token: employeeToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
+  assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
   const adminRouteDenied = await apiJsonRaw('/api/admin/employees', { token: employeeToken, pinToken: adminPinToken });
   assert.equal(adminRouteDenied.status, 403, 'employee must never enter Admin routes even with an Admin-bound PIN token');
   const pinDenied = await apiJsonRaw('/api/admin/verify-pin', { method: 'POST', token: employeeToken, body: { pin: '492817' } });
