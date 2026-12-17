@@ -2122,6 +2122,36 @@ test('6f. Admin course options are PIN-protected, searchable and bounded', async
   }
 });
 
+test('6f. Admin user options are PIN-protected, role-filtered, searchable and bounded', async () => {
+  const suffix = Date.now();
+  const activeUid = 'native-user-options-active-' + suffix;
+  const inactiveUid = activeUid + '-inactive';
+  const now = new Date().toISOString();
+  const insert = (uid: string, role: string, active: number, name: string) => db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
+    [uid, uid, uid + '@options.test', 'test-hash', name, '', role, '', active, now]
+  );
+  try {
+    await insert(activeUid, 'student', 1, 'AEC User Options Fixture');
+    await insert(inactiveUid, 'student', 0, 'AEC Inactive Options Fixture');
+    const locked = await apiJson('/api/admin/user-options?role=student', { token: adminToken, skipPinToken: true });
+    assert.equal(locked.status, 403, 'user options must require an Admin PIN grant');
+    const invalidLimit = await apiJson('/api/admin/user-options?limit=101', { token: adminToken, pinToken: adminPinToken });
+    assert.equal(invalidLimit.status, 400);
+    const invalidRole = await apiJson('/api/admin/user-options?role=superadmin', { token: adminToken, pinToken: adminPinToken });
+    assert.equal(invalidRole.status, 400);
+    const result = await apiJson<{ users: Array<{ uid: string; email: string; displayName: string; role: string; active: boolean }> }>(
+      '/api/admin/user-options?role=student&activeOnly=true&search=' + encodeURIComponent('AEC User Options Fixture'),
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.users.map((user) => user.uid), [activeUid]);
+    assert.equal(result.data.users[0].displayName, 'AEC User Options Fixture');
+  } finally {
+    await db.run('DELETE FROM users WHERE uid IN (?, ?)', [activeUid, inactiveUid]);
+  }
+});
+
 test('6f. Admin course CRUD supports create, update and recoverable archive', async () => {
   const courseId = 'native-admin-crud-course-' + Date.now();
   const draft = {
