@@ -1337,6 +1337,21 @@ test('4b. Students cannot self-mark attendance; staff attendance is registered a
   assert.ok(course?.title, 'Expected the seeded IELTS course');
 
   const sessionDate = new Date().toISOString().slice(0, 10);
+  const malformedMode = await apiJson('/api/branch/attendance', {
+    method: 'POST', token: adminToken,
+    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'hybrid', status: 'present' },
+  });
+  assert.equal(malformedMode.status, 400, 'unsupported attendance modes must be rejected instead of silently converted');
+  const malformedStatus = await apiJson('/api/branch/attendance', {
+    method: 'POST', token: adminToken,
+    body: { studentEmail: 'nabila.student@example.com', courseTitle: course.title, sessionDate, mode: 'online', status: 'excused' },
+  });
+  assert.equal(malformedStatus.status, 400, 'unsupported attendance statuses must be rejected instead of silently converted');
+  const malformedTypes = await apiJson('/api/branch/attendance', {
+    method: 'POST', token: adminToken,
+    body: { studentEmail: { value: 'nabila.student@example.com' }, courseTitle: course.title, sessionDate, mode: 'online', status: 'present' },
+  });
+  assert.equal(malformedTypes.status, 400, 'non-string attendance fields must return validation errors, not server errors');
   const enrollment = await db.get<{ status: string }>(
     "SELECT status FROM enrollments WHERE user_id = ? AND course_id = ?",
     [studentUid, 'ielts-band-8-mastery']
