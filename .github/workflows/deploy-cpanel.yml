@@ -22,6 +22,7 @@ on:
       - 'src/components/AdminDashboardView.tsx'
       - 'src/components/PortalWorkspaceShell.tsx'
       - 'src/components/TeacherPanelView.tsx'
+      - 'src/components/BranchManagerPanelView.tsx'
       - 'src/components/AdminMediaLibraryTab.tsx'
       - 'src/components/AdminUpdateCenterTab.tsx'
       - 'src/lib/apiClient.ts'
