@@ -2108,6 +2108,72 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
   }
 });
 
+test('Admin course directory paginates Store and Trash catalogues with scoped category filters', async () => {
+  const stamp = Date.now();
+  const storeId = 'admin-store-directory-' + stamp;
+  const trashStoreId = 'admin-trash-store-directory-' + stamp;
+  const trashCourseId = 'admin-trash-course-directory-' + stamp;
+  const now = new Date().toISOString();
+  const insert = (id: string, title: string, category: string, published: number, trashed: number) => db.run(
+    'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, title, 'Directory integration fixture', category, 'Intermediate', 'AEC QA Teacher', published, trashed, now, now]
+  );
+  try {
+    await insert(storeId, 'AdminStoreDirectoryToken active product', 'Book Store', 1, 0);
+    await insert(trashStoreId, 'AdminTrashDirectoryToken store item', 'Book Store', 0, 1);
+    await insert(trashCourseId, 'AdminTrashDirectoryToken learning course', 'IELTS', 1, 1);
+
+    const locked = await apiJson('/api/admin/courses?page=1&limit=10&catalog=store', {
+      token: adminToken, skipPinToken: true,
+    });
+    assert.equal(locked.status, 403);
+
+    const store = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
+      '/api/admin/courses?page=1&limit=10&catalog=store&status=all&search=AdminStoreDirectoryToken',
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(store.status, 200);
+    assert.equal(store.data.total, 1);
+    assert.equal(store.data.courses[0]?.id, storeId);
+    assert.ok(store.data.categories.includes('Book Store'));
+
+    const trash = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
+      '/api/admin/courses?page=1&limit=10&catalog=all&status=trash&search=AdminTrashDirectoryToken',
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(trash.status, 200);
+    assert.equal(trash.data.total, 2);
+    assert.deepEqual(new Set(trash.data.courses.map((course) => course.id)), new Set([trashStoreId, trashCourseId]));
+    assert.ok(trash.data.categories.includes('Book Store'));
+    assert.ok(trash.data.categories.includes('IELTS'));
+
+    const trashCourses = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
+      '/api/admin/courses?page=1&limit=10&catalog=courses&status=trash&search=AdminTrashDirectoryToken',
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(trashCourses.status, 200);
+    assert.equal(trashCourses.data.total, 1);
+    assert.equal(trashCourses.data.courses[0]?.id, trashCourseId);
+    assert.ok(!trashCourses.data.categories.includes('Book Store'));
+
+    const trashStore = await apiJson<{ courses: Array<{ id: string }>; total: number; categories: string[] }>(
+      '/api/admin/courses?page=1&limit=10&catalog=store&status=trash&search=AdminTrashDirectoryToken',
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(trashStore.status, 200);
+    assert.equal(trashStore.data.total, 1);
+    assert.equal(trashStore.data.courses[0]?.id, trashStoreId);
+    assert.ok(trashStore.data.categories.includes('Book Store'));
+
+    const invalidCatalog = await apiJson('/api/admin/courses?page=1&limit=10&catalog=invalid', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(invalidCatalog.status, 400);
+  } finally {
+    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?)', [storeId, trashStoreId, trashCourseId]);
+  }
+});
+
 test('6f. Admin course options are PIN-protected, searchable and bounded', async () => {
   const courseId = 'native-course-options-' + Date.now();
   await db.run(
