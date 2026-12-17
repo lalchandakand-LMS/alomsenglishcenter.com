@@ -2138,6 +2138,24 @@ test('6g. Admin certificate edit and revoke/restore actions persist', async () =
     [rowId, certId, studentUid, 'Original QA Student', 'spoken-english-fluency-pro', 'Original QA Course', 92, '01 Dec 2026', 0],
   );
   try {
+    const listed = await apiJson<{
+      certificates: Array<{ certId: string; studentName: string; revoked: boolean }>;
+      page: number; limit: number; total: number; totalPages: number;
+    }>(`/api/admin/certificates?page=1&limit=10&search=${encodeURIComponent(certId)}&status=active`, {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.data.total, 1);
+    assert.equal(listed.data.certificates[0]?.certId, certId);
+    assert.equal(listed.data.certificates[0]?.studentName, 'Original QA Student');
+    assert.equal(listed.data.page, 1);
+    assert.equal(listed.data.limit, 10);
+
+    const invalidStatus = await apiJson('/api/admin/certificates?status=unknown', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(invalidStatus.status, 400);
+
     const updated = await apiJson<{ certId: string }>('/api/admin/certificates/' + encodeURIComponent(certId), {
       method: 'PUT', token: adminToken, pinToken: adminPinToken,
       body: { studentName: 'Updated QA Student', courseTitle: 'Updated QA Course', issuedAtLabel: '11 Dec 2026' },
@@ -2157,6 +2175,14 @@ test('6g. Admin certificate edit and revoke/restore actions persist', async () =
     assert.equal(revoked.data.revoked, true);
     let status = await db.get<{ revoked: number }>('SELECT revoked FROM certificates WHERE cert_id = ?', [certId]);
     assert.equal(Number(status?.revoked), 1);
+
+    const revokedList = await apiJson<{ certificates: Array<{ certId: string; revoked: boolean }>; total: number }>(
+      `/api/admin/certificates?page=1&limit=25&search=${encodeURIComponent(certId)}&status=revoked`,
+      { token: adminToken, pinToken: adminPinToken },
+    );
+    assert.equal(revokedList.status, 200);
+    assert.equal(revokedList.data.total, 1);
+    assert.equal(revokedList.data.certificates[0]?.revoked, true);
 
     const restored = await apiJson<{ revoked: boolean }>('/api/admin/certificates/' + encodeURIComponent(certId) + '/revoke', {
       method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { revoked: false },
