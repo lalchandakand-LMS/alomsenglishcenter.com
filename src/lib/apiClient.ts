@@ -1083,6 +1083,14 @@ export const apiClient = {
   createEmployeeStudent: (payload: { displayName: string; email: string; phone?: string; password: string }) =>
     request<{ student: { uid: string; email: string; displayName: string; phone: string; createdAt: string; branchId: string } }>('/api/employee/students', { method: 'POST', body: JSON.stringify(payload) }),
 
+  getEmployeeMarketing: () => request<{ seo: any; campaigns: any[] }>('/api/employee/marketing'),
+  getEmployeeMarketingCampaigns: () => request<{ campaigns: any[] }>('/api/employee/marketing/campaigns'),
+  saveEmployeeMarketingSeo: (seo: unknown) => request<{ seo: any; campaigns: any[] }>('/api/employee/marketing/seo', { method: 'PUT', body: JSON.stringify(seo) }),
+  createEmployeeMarketingCampaign: (payload: unknown) => request<{ campaign: any }>('/api/employee/marketing/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
+  getAdminMarketing: () => request<{ seo: any; campaigns: any[] }>('/api/admin/marketing'),
+  saveAdminMarketingSeo: (seo: unknown) => request<{ seo: any; campaigns: any[] }>('/api/admin/marketing/seo', { method: 'PUT', body: JSON.stringify(seo) }),
+  createAdminMarketingCampaign: (payload: unknown) => request<{ campaign: any }>('/api/admin/marketing/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
+  updateAdminMarketingCampaign: (id: string, payload: unknown) => request<{ campaign: any }>('/api/admin/marketing/campaigns/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(payload) }),
   getEmployeeProfile: () =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
 

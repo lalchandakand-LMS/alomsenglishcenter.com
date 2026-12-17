@@ -1010,6 +1010,8 @@ export interface SiteSettings {
   };
   themeColors?: ThemeColorsSettings;
   seoMeta?: SeoMetaSettings;
+  /** Admin and authorized Marketing Officers can plan and approve promotional campaigns. */
+  marketingCampaigns?: Array<{ id: string; title: string; platform: 'facebook' | 'instagram' | 'google' | 'website' | 'youtube' | 'other'; objective: string; content: string; startDate: string; endDate: string; requestedBudgetBdt: number; approvedBudgetBdt: number; status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'completed'; adminNote: string; createdBy: string; createdByEmail: string; updatedAt: string }>;
   securitySettings?: {
     hideAdminNavLink: boolean;
     requirePinAndOtp: boolean;

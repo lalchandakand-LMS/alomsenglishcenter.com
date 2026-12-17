@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { apiClient } from '../lib/apiClient';
 import type { UserProfile } from '../types/lms';
+import { MarketingWorkspace } from './MarketingWorkspace';
 
 interface EmployeeProfile {
   user: UserProfile;
@@ -28,6 +29,8 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
   'branches.read': { en: 'View branch details', bn: 'শাখার তথ্য দেখা' },
   'certificates.read': { en: 'View branch certificates', bn: 'শাখার সার্টিফিকেট দেখা' },
+  'seo.manage': { en: 'Manage website SEO', bn: 'ওয়েবসাইট SEO পরিচালনা' },
+  'marketing.promote': { en: 'Manage promotions and campaigns', bn: 'প্রমোশন ও ক্যাম্পেইন পরিচালনা' },
 };
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
@@ -254,6 +257,9 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
         )}
         {workspace.courses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p></div>)}</div></section>
+        )}
+        {profile && (profile.permissions.includes('seo.manage') || profile.permissions.includes('marketing.promote')) && (
+          <MarketingWorkspace mode="employee" lang={lang} permissions={profile.permissions} />
         )}
         {workspace.liveClasses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'লাইভ ক্লাস' : 'Live classes'}</h2><div className="mt-4 space-y-2">{workspace.liveClasses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.instructorName} · {item.scheduledAt}</p></div>)}</div></section>

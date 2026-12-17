@@ -104,6 +104,7 @@ import { AdminAppControlTab } from './AdminAppControlTab';
 import { AdminMediaLibraryTab } from './AdminMediaLibraryTab';
 import { AdminStudentIdCardsTab } from './AdminStudentIdCardsTab';
 import { AdminCertificatesPanel } from './AdminCertificatesPanel';
+import { MarketingWorkspace } from './MarketingWorkspace';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import { AdminCourseCategoriesTab } from './AdminCourseCategoriesTab';
@@ -159,6 +160,7 @@ type AdminTab =
   | 'teachers'
   | 'users'
   | 'employees'
+  | 'marketing'
   | 'branches'
   | 'certificates'
   | 'cms'
@@ -184,6 +186,8 @@ const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'reports.read': { bn: 'রিপোর্ট ও পরিসংখ্যান দেখা', en: 'View reports and analytics' },
   'branches.read': { bn: 'শাখার তথ্য দেখা', en: 'View branch information' },
   'certificates.read': { bn: 'শাখার সার্টিফিকেট দেখা', en: 'View branch certificates' },
+  'seo.manage': { bn: 'ওয়েবসাইট SEO পরিচালনা', en: 'Manage website SEO' },
+  'marketing.promote': { bn: 'প্রমোশন ও ক্যাম্পেইন পরিচালনা', en: 'Manage promotions and campaigns' },
 };
 
 function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
@@ -214,7 +218,7 @@ const EMPLOYEE_PERMISSION_PRESETS: Array<{ key: string; title: string; permissio
   { key: 'branch-manager', title: 'Branch Manager', permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read'] },
   { key: 'admission-officer', title: 'Admission Officer', permissions: ['students.read', 'admissions.read', 'admissions.review'] },
   { key: 'accountant', title: 'Accountant', permissions: ['payments.read', 'payments.verify', 'reports.read'] },
-  { key: 'marketing-officer', title: 'Marketing Officer', permissions: ['courses.read', 'live_classes.read'] },
+  { key: 'marketing-officer', title: 'Marketing Officer', permissions: ['courses.read', 'live_classes.read', 'seo.manage', 'marketing.promote'] },
   { key: 'hr-officer', title: 'HR Officer (profile only)', permissions: [] },
 ];
 
@@ -694,6 +698,7 @@ export function AdminDashboardView({
         { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
         { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.adminCount ?? 0 },
         { id: 'employees', label: lang === 'bn' ? 'কর্মচারী ব্যবস্থাপনা' : 'Employee Management', icon: <UsersRound className="w-4 h-4" /> },
+        { id: 'marketing', label: lang === 'bn' ? 'SEO ও প্রমোশন' : 'SEO & Promotion', icon: <Megaphone className="w-4 h-4" /> },
       ],
     },
     {
@@ -3624,6 +3629,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'employees') return <AdminEmployeeManagementPanel campuses={campuses} lang={lang} onNotify={onNotify} />;
+  if (tab === 'marketing') return <MarketingWorkspace mode="admin" lang={lang} />;
 
   if (tab === 'students' || tab === 'teachers' || tab === 'guardians' || tab === 'users') {
     const filtered = userDirectory;
