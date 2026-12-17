@@ -1459,7 +1459,8 @@ function AdminOperationsPanels({
       if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course directory.');
     }).finally(() => { if (active) setCourseDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, adminApi, onNotify]);
+  // The overview course snapshot is also the refresh signal after course CRUD actions.
+  }, [tab, courseDirectoryPage, courseStatusFilter, courseCategoryFilter, courseSort, q, courses, adminApi, onNotify]);
 
   useEffect(() => {
     if (tab !== 'batches') return;
