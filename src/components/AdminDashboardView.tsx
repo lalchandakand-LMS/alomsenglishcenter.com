@@ -258,7 +258,6 @@ export function AdminDashboardView({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  const [users, setUsers] = useState<AdminUserOption[]>([]);
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseStats, setCourseStats] = useState<{ totalCourses: number; categoryCounts: Record<string, number> } | null>(null);
@@ -353,7 +352,6 @@ export function AdminDashboardView({
       const ov = await adminApi.getAdminOverview(localToday);
       setPinRequired(false);
       setAnalyticsSummary(ov.analytics);
-      setUsers(ov.userOptions);
       setCourses(ov.courses);
       try {
         setCourseStats(await adminApi.getAdminCourseStats());
@@ -566,7 +564,7 @@ export function AdminDashboardView({
         { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-4 h-4" /> },
         { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.adminCount ?? users.filter((item) => item.role === 'admin').length },
+        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.adminCount ?? 0 },
       ],
     },
     {
@@ -735,8 +733,6 @@ export function AdminDashboardView({
           onSelectTab={(nextTab) => setActiveTab(nextTab as AdminTab)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          users={users}
-          onUsersChange={setUsers}
           courses={courses}
           courseStats={courseStats}
           liveClasses={liveClasses}
@@ -971,8 +967,6 @@ function AdminOperationsPanels({
   onSelectTab,
   searchQuery,
   onSearchChange,
-  users,
-  onUsersChange,
   courses,
   courseStats,
   liveClasses,
@@ -1004,8 +998,6 @@ function AdminOperationsPanels({
   onSelectTab: (tab: AdminTab) => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  users: AdminUserOption[];
-  onUsersChange: (users: AdminUserOption[]) => void;
   courses: Course[];
   courseStats: { totalCourses: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
@@ -1053,6 +1045,7 @@ function AdminOperationsPanels({
   const [studentOptions, setStudentOptions] = useState<AdminUserOption[] | null>(null);
   const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
   const [userOptionsLoading, setUserOptionsLoading] = useState(false);
+  const [userOptionsError, setUserOptionsError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -1065,9 +1058,10 @@ function AdminOperationsPanels({
         if (active) {
           setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
           setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          setUserOptionsError(null);
         }
       } catch {
-        if (active) { setStudentOptions(null); setTeacherOptions(null); }
+        if (active) { setStudentOptions([]); setTeacherOptions([]); setUserOptionsError('Unable to load student/teacher options. Refresh this Admin section and try again.'); }
       } finally {
         if (active) setUserOptionsLoading(false);
       }
@@ -1760,7 +1754,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'attendance') {
-    const students = (studentOptions ?? users.filter((item) => item.role === 'student')).sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
+    const students = (studentOptions ?? []).sort((a, b) => Number(b.active) - Number(a.active) || a.displayName.localeCompare(b.displayName));
     const selectedStudent = students.find((item) => item.email.toLowerCase() === attendanceStudentEmail.toLowerCase());
     const enrolledCourseIds = new Set(enrollments
       .filter((item) => item.userId === selectedStudent?.uid && (item.status === 'active' || item.status === 'completed'))
@@ -1794,6 +1788,7 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
+          {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
@@ -2140,10 +2135,11 @@ function AdminOperationsPanels({
           <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="space-y-1">
+              {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
               <input aria-label="Search live class teachers" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search teachers…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
               <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => { setLiveInstructorId(event.target.value); setLiveCourseId(''); setLiveBatchId(''); }} className={`h-10 w-full px-3 rounded-lg border ${inputCls}`}>
                 <option value="">{userOptionsLoading ? 'Loading teachers…' : 'Assign active teacher'}</option>
-                {(teacherOptions ?? users.filter((person) => person.role === 'teacher' && person.active)).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
+                {(teacherOptions ?? []).map((person) => <option key={person.uid} value={person.uid}>{person.displayName} · {person.email}</option>)}
               </select>
             </div>
             <input name="track" defaultValue={editingLiveClass?.track || ''} placeholder="Course / track" className={`h-10 px-3 rounded-lg border ${inputCls}`} />
@@ -2399,8 +2395,8 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'analytics') {
-    const studentCount = analyticsSummary?.studentCount ?? users.filter((item) => item.role === 'student').length;
-    const teacherCount = analyticsSummary?.teacherCount ?? users.filter((item) => item.role === 'teacher').length;
+    const studentCount = analyticsSummary?.studentCount ?? 0;
+    const teacherCount = analyticsSummary?.teacherCount ?? 0;
       const trendMonths = Array.from({ length: 6 }, (_, index) => {
       const date = new Date();
       date.setDate(1);
@@ -2411,9 +2407,9 @@ function AdminOperationsPanels({
       items.filter((item) => item.createdAt?.slice(0, 7) === key).length
     );
     const studentTrend = analyticsSummary?.userRegistrationsByMonth?.map((item) => item.studentCount)
-      ?? countByMonth(users.filter((item) => item.role === 'student'));
+      ?? trendMonths.map(() => 0);
     const teacherTrend = analyticsSummary?.userRegistrationsByMonth?.map((item) => item.teacherCount)
-      ?? countByMonth(users.filter((item) => item.role === 'teacher'));
+      ?? trendMonths.map(() => 0);
     const courseTrend = countByMonth(courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)));
     const revenueTrend = trendMonths.map(({ key }) => payments
       .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
@@ -3283,10 +3279,14 @@ function AdminOperationsPanels({
                     Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
-                        {(studentOptions ?? users.filter((item) => item.role === 'student')).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
-                      </select>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+                      <div className="space-y-1">
+                        {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
+                        <input aria-label="Search students for enrollment" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`h-9 w-full rounded-lg border px-2 text-xs ${inputCls}`} />
+                        <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 w-full px-2 rounded-lg border ${inputCls}`}>
+                          {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                        </select>
+                      </div>
                       <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                       </select>
@@ -3484,7 +3484,6 @@ function AdminOperationsPanels({
           setCreatingStudent(true);
           try {
             const created = await adminApi.createAdminStudent(newStudent);
-            onUsersChange([created, ...users]);
             setUserDirectoryRefresh((value) => value + 1);
             setNewStudent({ displayName: '', email: '', phone: '', password: '', branchId: 'online', role: tab === 'teachers' ? 'teacher' : 'student' });
             setAddStudentOpen(false);

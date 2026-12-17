@@ -864,6 +864,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(overviewAnalytics.status, 200);
   assert.ok(overviewAnalytics.data.analytics.adminCount >= 1);
   assert.equal(overviewAnalytics.data.analytics.userRegistrationsByMonth.length, 6);
+  assert.equal('userOptions' in overviewAnalytics.data, false, 'Admin overview must not return an unbounded user list');
   assert.ok(overviewAnalytics.data.analytics.userRegistrationsByMonth.every((item) => /^\d{4}-\d{2}$/.test(item.month)));
 
   const adminExamNoPin = await apiJson('/api/admin/exams', { token: adminToken, skipPinToken: true });
