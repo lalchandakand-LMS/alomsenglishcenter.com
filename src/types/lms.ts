@@ -27,6 +27,7 @@ export type UserRole =
   | 'teacher'
   | 'guardian'
   | 'branch_manager'
+  | 'employee'
   | 'student';
 
 export type CarouselAnimationType = 'coverflow' | 'fade' | 'slide';
