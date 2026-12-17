@@ -2751,8 +2751,8 @@ test('10a. Concurrent Admin admission reviews cannot link one application to two
   assert.equal(secondStudent.data.user.role, 'student');
 
   const course = await db.get<{ id: string }>(
-    'SELECT id FROM courses WHERE id = ?',
-    ['spoken-english-fluency-pro']
+    'SELECT c.id FROM courses c WHERE c.published = 1 AND c.trashed = 0 AND NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.user_id = ? AND e.course_id = c.id) ORDER BY c.id LIMIT 1',
+    [studentUid]
   );
   assert.ok(course);
   const created = await apiJson<{ id: string }>('/api/admin/admission-applications', {
