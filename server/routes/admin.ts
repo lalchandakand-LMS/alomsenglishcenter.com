@@ -1358,8 +1358,8 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
       if (!target) return { status: 404, error: 'User not found.' };
 
       const currentRole = String(target.role) as UserRole;
-      if (currentRole === 'employee' && body.role !== undefined && body.role !== currentRole) {
-        return { status: 400, error: 'Use Employee Management to change employee access or job details.' };
+      if (currentRole === 'employee') {
+        return { status: 400, error: 'Use Employee Management for all employee account changes.' };
       }
       const currentActive = Number(target.active ?? 1);
       const nextRole = body.role ?? currentRole;
