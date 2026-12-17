@@ -2370,6 +2370,39 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0), backupsBeforeChecksumReject,
     'invalid checksums must not create an automatic pre-restore snapshot');
 
+  // A valid checksum does not make an incomplete snapshot safe to restore.
+  const incompleteBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { label: 'Incomplete restore payload rejection regression' },
+  });
+  assert.equal(incompleteBackup.status, 201);
+  const incompleteRow = await db.get<{ payload_json: string }>(
+    'SELECT payload_json FROM system_backups WHERE id = ?', [incompleteBackup.data.backup.id]
+  );
+  assert.ok(incompleteRow?.payload_json);
+  const incompletePayload = JSON.parse(incompleteRow.payload_json) as { tables: Record<string, unknown> };
+  delete incompletePayload.tables.categories;
+  const incompletePayloadJson = JSON.stringify(incompletePayload);
+  const incompleteChecksum = crypto.createHash('sha256').update(incompletePayloadJson).digest('hex');
+  await db.run('UPDATE system_backups SET payload_json = ?, checksum_sha256 = ? WHERE id = ?', [
+    incompletePayloadJson, incompleteChecksum, incompleteBackup.data.backup.id,
+  ]);
+  const usersBeforeIncompleteReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const backupsBeforeIncompleteReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0);
+  const incompleteRestore = await apiJson<{ error: string }>(
+    `/api/admin/updates/backups/${incompleteBackup.data.backup.id}/restore`,
+    { method: 'POST', token: adminToken, pinToken: adminPinToken }
+  );
+  assert.equal(incompleteRestore.status, 400);
+  assert.match(incompleteRestore.data.error, /payload validation failed.*categories/i);
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0), usersBeforeIncompleteReject,
+    'incomplete snapshots must not delete or replace live user records');
+  assert.equal(Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0), backupsBeforeIncompleteReject,
+    'incomplete snapshots must be rejected before creating an automatic pre-restore snapshot');
+  assert.equal(await db.get('SELECT id FROM system_backups WHERE label = ?', [
+    `Auto-safety before restoring ${incompleteBackup.data.backup.id}`,
+  ]), undefined);
+
   // Force a SQL error after restore has started. The transaction must roll back all table changes.
   const atomicBackup = await apiJson<{ backup: { id: string } }>('/api/admin/updates/backups', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
