@@ -418,6 +418,45 @@ adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedReq
   }
 });
 
+adminRouter.get('/user-options', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const limit = Number(req.query.limit || 50);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      res.status(400).json({ error: 'User option limit must be between 1 and 100.' });
+      return;
+    }
+    const role = String(req.query.role || 'all');
+    if (!['all', 'student', 'teacher', 'guardian', 'admin'].includes(role)) {
+      res.status(400).json({ error: 'User option role must be all, student, teacher, guardian or admin.' });
+      return;
+    }
+    const activeOnly = String(req.query.activeOnly || 'false') === 'true';
+    const search = String(req.query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (role !== 'all') { clauses.push('role = ?'); params.push(role); }
+    if (activeOnly) clauses.push('active = 1');
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(email) LIKE LOWER(?) OR LOWER(display_name) LIKE LOWER(?) OR phone LIKE ?)');
+      params.push(pattern, pattern, pattern);
+    }
+    const db = getDb();
+    const rows = await db.all<{ uid: string; email: string; display_name: string; role: string; active: number | string }>(
+      'SELECT uid, email, display_name, role, active FROM users' +
+      (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '') +
+      ' ORDER BY display_name COLLATE NOCASE ASC, uid ASC LIMIT ?', [...params, limit]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ users: rows.map((row) => ({
+      uid: String(row.uid), email: String(row.email || ''), displayName: String(row.display_name || ''),
+      role: String(row.role || ''), active: Number(row.active) === 1,
+    })) });
+  } catch {
+    res.status(500).json({ error: 'Unable to load user options.' });
+  }
+});
+
 adminRouter.get('/courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
