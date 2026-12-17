@@ -9,7 +9,7 @@ export const employeePortalRouter = Router();
 
 export const EMPLOYEE_PERMISSION_KEYS = [
   'students.read', 'students.manage',
-  'admissions.read', 'payments.read', 'attendance.read',
+  'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage',
   'courses.read', 'live_classes.read', 'reports.read', 'branches.read',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
@@ -286,6 +286,136 @@ employeePortalRouter.post('/employee/students', requireRole('employee'), require
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create branch student.' });
   }
+});
+
+employeePortalRouter.patch('/employee/admissions/:applicationId/review', requireRole('employee'), requireEmployeePermission('admissions.review'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { status?: unknown; reviewNote?: unknown };
+    if (body.status !== 'pending' && body.status !== 'rejected') {
+      res.status(400).json({ error: 'Employees may return an application to pending or mark it rejected. Approval remains Admin-only.' }); return;
+    }
+    const reviewNote = typeof body.reviewNote === 'string' ? body.reviewNote.trim() : '';
+    if (reviewNote.length > 2000) { res.status(400).json({ error: 'Review note is too long.' }); return; }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const result = await db.transaction(async (tx) => {
+      const application = await tx.get<{ id: string; applicant_name: string; status: string; enrollment_id: string | null }>(
+        'SELECT id, applicant_name, status, enrollment_id FROM admission_applications WHERE id = ? AND branch_id = ?',
+        [req.params.applicationId, branchId]
+      );
+      if (!application) return { status: 404, error: 'Admission application not found in your branch.' };
+      if (application.status === 'approved' || String(application.enrollment_id || '').trim()) {
+        return { status: 409, error: 'Approved or enrolled applications can only be changed by Admin.' };
+      }
+      await tx.run(
+        "UPDATE admission_applications SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND branch_id = ? AND status <> 'approved' AND COALESCE(enrollment_id, '') = ''",
+        [body.status, reviewNote, req.user!.email, now, now, req.params.applicationId, branchId]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_admission_reviewed', `Employee ${req.user!.email} marked admission ${req.params.applicationId} as ${body.status}`, now]
+      );
+      return { status: 200, error: null };
+    });
+    if (result.status !== 200) { res.status(result.status).json({ error: result.error }); return; }
+    res.json({ id: req.params.applicationId, status: body.status, reviewedAt: now });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to review admission application.' }); }
+});
+
+employeePortalRouter.patch('/employee/payments/:paymentId/verify', requireRole('employee'), requireEmployeePermission('payments.verify'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { status?: unknown; note?: unknown };
+    if (body.status !== 'verified' && body.status !== 'rejected') { res.status(400).json({ error: 'Status must be verified or rejected.' }); return; }
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    if (note.length > 1000) { res.status(400).json({ error: 'Payment note must be 1000 characters or fewer.' }); return; }
+    const db = getDb();
+    const txRow = await db.get<Record<string, unknown>>('SELECT * FROM payment_transactions WHERE id = ? AND branch_id = ?', [req.params.paymentId, branchId]);
+    if (!txRow) { res.status(404).json({ error: 'Payment transaction not found in your branch.' }); return; }
+    if (String(txRow.status) !== 'pending') { res.status(409).json({ error: 'Only pending payments can be verified or rejected by employees.' }); return; }
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      const changed = await tx.run(
+        "UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ? AND branch_id = ? AND status = 'pending'",
+        [body.status, note || (body.status === 'verified' ? 'Verified by employee' : 'Rejected by employee'), now, req.params.paymentId, branchId]
+      );
+      if (changed.changes !== 1) throw new Error('Payment status changed. Refresh and try again.');
+      if (body.status === 'verified') {
+        const enrollment = await tx.get<{ id: string; status: string }>(
+          'SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?',
+          [String(txRow.user_id), String(txRow.course_id)]
+        );
+        if (enrollment) {
+          if (enrollment.status !== 'active' && enrollment.status !== 'completed') {
+            await tx.run("UPDATE enrollments SET status = 'active' WHERE id = ?", [enrollment.id]);
+            await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [String(txRow.course_id)]);
+          }
+        } else {
+          await tx.run(
+            `INSERT INTO enrollments (id, user_id, course_id, enrolled_at, completed_lesson_ids_json, quiz_scores_json, progress_percent, payment_method, transaction_id, amount_paid_bdt, coupon_code, status)
+             VALUES (?, ?, ?, ?, '[]', '{}', 0, ?, ?, ?, ?, 'active')`,
+            [`enr-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, String(txRow.user_id), String(txRow.course_id), now, String(txRow.gateway), String(txRow.tx_id), Number(txRow.amount_bdt), String(txRow.coupon_code || '')]
+          );
+          await tx.run('UPDATE courses SET enrolled_count = enrolled_count + 1 WHERE id = ?', [String(txRow.course_id)]);
+        }
+      } else {
+        const suspended = await tx.run(
+          "UPDATE enrollments SET status = 'suspended' WHERE user_id = ? AND course_id = ? AND transaction_id = ? AND status IN ('active', 'completed')",
+          [String(txRow.user_id), String(txRow.course_id), String(txRow.tx_id)]
+        );
+        if (suspended.changes > 0) await tx.run(
+          'UPDATE courses SET enrolled_count = CASE WHEN enrolled_count > 0 THEN enrolled_count - 1 ELSE 0 END WHERE id = ?',
+          [String(txRow.course_id)]
+        );
+        const reservation = await tx.get<{ id: string }>(
+          "SELECT id FROM inventory_movements WHERE reference_id = ? AND movement_type = 'sale_out'",
+          [req.params.paymentId]
+        );
+        if (reservation) {
+          await tx.run('UPDATE courses SET stock_quantity = COALESCE(stock_quantity, 0) + 1 WHERE id = ?', [String(txRow.course_id)]);
+          await tx.run("UPDATE inventory_movements SET movement_type = 'sale_return', note = 'Returned after employee payment rejection' WHERE id = ?", [reservation.id]);
+        }
+      }
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', `employee_payment_${body.status}`, `Employee ${req.user!.email} marked payment ${String(txRow.tx_id)} as ${body.status}`, now]
+      );
+    });
+    res.json({ id: req.params.paymentId, status: body.status, verifiedAt: now });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to verify payment.' }); }
+});
+
+employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('employee'), requireEmployeePermission('attendance.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { sessionDate?: unknown; mode?: unknown; status?: unknown };
+    const sessionDate = typeof body.sessionDate === 'string' ? body.sessionDate : '';
+    const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
+        !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+      res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' }); return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const updated = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ? AND branch_id = ?',
+        [sessionDate, body.mode, body.status, req.params.attendanceId, branchId]
+      );
+      if (result.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_corrected', `Employee ${req.user!.email} corrected attendance ${req.params.attendanceId}`, now]
+      );
+      return true;
+    });
+    if (!updated) { res.status(404).json({ error: 'Attendance record not found in your branch.' }); return; }
+    res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update attendance.' }); }
 });
 
 employeePortalRouter.get('/employee/admissions', requireRole('employee'), requireEmployeePermission('admissions.read'), async (req: AuthenticatedRequest, res) => {
