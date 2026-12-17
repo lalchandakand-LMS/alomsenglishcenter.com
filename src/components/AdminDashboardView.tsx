@@ -3005,6 +3005,11 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'enrollments') {
+    const enrollmentSelectableCourses = [...(courseOptions ?? courses.filter((course) => !course.trashed))];
+    for (const selectedId of [admissionDraft.courseId, grantCourseId]) {
+      const selectedCourse = courses.find((course) => course.id === selectedId && !course.trashed);
+      if (selectedCourse && !enrollmentSelectableCourses.some((course) => course.id === selectedCourse.id)) enrollmentSelectableCourses.unshift(selectedCourse);
+    }
     return (
       <div className="space-y-6 text-xs">
         <form onSubmit={async (event) => {
@@ -3088,10 +3093,13 @@ function AdminOperationsPanels({
                 className={`h-9 w-full px-3 rounded-lg border ${inputCls}`}
               />
             </div>
-            <select value={admissionDraft.courseId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, courseId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
-              <option value="">Select course for admission</option>
-              {courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
-            </select>
+            <div className="space-y-1">
+              <input aria-label="Search courses for admission" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
+              <select value={admissionDraft.courseId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, courseId: event.target.value }))} className={`h-9 w-full px-3 rounded-lg border ${inputCls}`}>
+                <option value="">Select course for admission</option>
+                {enrollmentSelectableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+              </select>
+            </div>
             <select value={admissionDraft.branchId} onChange={(event) => setAdmissionDraft((prev) => ({ ...prev, branchId: event.target.value }))} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
               <option value="">Online / No branch</option>
               {campuses.map((campus) => <option key={campus.id} value={campus.id}>{campus.nameEn}</option>)}
@@ -3194,17 +3202,20 @@ function AdminOperationsPanels({
               placeholder="Student email or UID"
               className={`h-9 px-3 rounded-lg border ${inputCls}`}
             />
-            <select
-              value={grantCourseId}
-              onChange={(e) => setGrantCourseId(e.target.value)}
-              className={`h-9 px-3 rounded-lg border ${inputCls}`}
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1">
+              <input aria-label="Search courses for direct enrollment" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
+              <select
+                value={grantCourseId}
+                onChange={(e) => setGrantCourseId(e.target.value)}
+                className={`h-9 w-full px-3 rounded-lg border ${inputCls}`}
+              >
+                {enrollmentSelectableCourses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.title}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="submit"
               className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
