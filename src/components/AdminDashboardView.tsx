@@ -268,7 +268,6 @@ export function AdminDashboardView({
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
-  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
@@ -371,7 +370,6 @@ export function AdminDashboardView({
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
       setAdmissionApplications(ov.admissionApplications || []);
-      setBatches(ov.batches || []);
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
@@ -741,7 +739,6 @@ export function AdminDashboardView({
           onSavePaymentSettings={async () => { await handleSaveSettings(cmsDraft); }}
           enrollments={enrollments}
           admissionApplications={admissionApplications}
-          batches={batches}
           logs={logs}
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
@@ -976,7 +973,6 @@ function AdminOperationsPanels({
   onSavePaymentSettings,
   enrollments,
   admissionApplications,
-  batches,
   logs,
   branchManagers,
   campuses,
@@ -1008,7 +1004,6 @@ function AdminOperationsPanels({
   onSavePaymentSettings: () => Promise<void>;
   enrollments: Enrollment[];
   admissionApplications: AdmissionApplication[];
-  batches: CourseBatch[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
@@ -1411,7 +1406,7 @@ function AdminOperationsPanels({
         if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
       }).finally(() => { if (active) setBatchDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, batchDirectoryPage, batchDirectorySearch, batches, adminApi, onNotify]);
+  }, [tab, batchDirectoryPage, batchDirectorySearch, adminApi, onNotify]);
 
   useEffect(() => {
     if (!courseForm.id) {
@@ -3161,7 +3156,7 @@ function AdminOperationsPanels({
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
+                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
