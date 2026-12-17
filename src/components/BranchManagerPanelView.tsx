@@ -161,7 +161,7 @@ function BranchTabContent({
     }
   };
 
-  const filteredAttendance = attendance.filter(
+  const filteredAttendance = scopedAttendance.filter(
     (a) =>
       !q ||
       a.studentName.toLowerCase().includes(q) ||

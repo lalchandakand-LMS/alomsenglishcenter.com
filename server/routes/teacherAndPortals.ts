@@ -1087,6 +1087,7 @@ portalsRouter.get(
           studentId: String(a.student_id || ''),
           studentName: String(a.student_name),
           studentEmail: String(a.student_email || ''),
+          branchId: String(a.branch_id || ''),
           branchName: String(a.branch_name || ''),
           courseTitle: String(a.course_title),
           sessionDate: String(a.session_date),
