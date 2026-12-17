@@ -203,7 +203,12 @@ adminRouter.get('/users', requireAdminPin, async (req: AuthenticatedRequest, res
       if (signal.ipFingerprint) ipCounts.set(signal.ipFingerprint, (ipCounts.get(signal.ipFingerprint) || 0) + 1);
       if (signal.clientSignature) clientSignatureCounts.set(signal.clientSignature, (clientSignatureCounts.get(signal.clientSignature) || 0) + 1);
     }
-    const signalsByEmail = new Map(parsedSignals.map((signal) => [signal.email, signal]));
+    // Registration signals are ordered newest-first. Keep the newest event per email;
+    // Map construction from the full array would otherwise overwrite it with an older event.
+    const signalsByEmail = new Map<string, (typeof parsedSignals)[number]>();
+    for (const signal of parsedSignals) {
+      if (!signalsByEmail.has(signal.email)) signalsByEmail.set(signal.email, signal);
+    }
     const users = rows.map((row) => {
       const profile = mapDbUserToProfile(row);
       const signal = signalsByEmail.get(profile.email.toLowerCase());
