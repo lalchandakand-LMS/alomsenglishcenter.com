@@ -872,13 +872,16 @@ export const apiClient = {
     );
   },
 
+  getAdminCoupons: (filters: { page: number; limit?: number; search?: string; status?: 'all' | 'active' | 'inactive' }) => {
+    const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '', status: filters.status || 'all' });
+    return request<{ coupons: Coupon[]; page: number; limit: number; total: number; totalPages: number }>('/api/admin/coupons?' + params.toString());
+  },
   getAdminOverview: (today: string) =>
     request<{
       analytics: AdminAnalyticsSummary;
       userOptions: Array<Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>>;
       courses: Course[];
       liveClasses: LiveClass[];
-      coupons: Coupon[];
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
       admissionApplications: AdmissionApplication[];
