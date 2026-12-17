@@ -1129,19 +1129,25 @@ function AdminOperationsPanels({
     const timer = window.setTimeout(async () => {
       setUserOptionsLoading(true);
       try {
-        const [studentsResult, teachersResult] = await Promise.all([
+        const [studentsResult, teachersResult] = await Promise.allSettled([
           adminApi.getAdminUserOptions({ role: 'student', search: userOptionSearch, limit: 100 }),
           adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 }),
         ]);
         if (active) {
-          setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
-          setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
-          setUserOptionsError(null);
+          const errors: string[] = [];
+          if (studentsResult.status === 'fulfilled') {
+            setStudentOptions(studentsResult.value.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          } else {
+            errors.push(studentsResult.reason instanceof Error ? `Students: ${studentsResult.reason.message}` : 'Students: unable to load.');
+          }
+          if (teachersResult.status === 'fulfilled') {
+            setTeacherOptions(teachersResult.value.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          } else {
+            errors.push(teachersResult.reason instanceof Error ? `Teachers: ${teachersResult.reason.message}` : 'Teachers: unable to load.');
+          }
+          setUserOptionsError(errors.length ? errors.join(' · ') : null);
         }
       } catch (error) {
-        // Keep the distinction between an empty directory and a failed request.
-        // The previous implementation converted every API failure into two empty
-        // lists, which falsely told the Admin that no student accounts existed.
         if (active) {
           setUserOptionsError(error instanceof Error ? error.message : 'Unable to load student/teacher options. Please retry.');
         }
