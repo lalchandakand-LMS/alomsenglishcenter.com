@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 export interface AdminModuleDashboardStat {
   label: string;
   value: string | number;
