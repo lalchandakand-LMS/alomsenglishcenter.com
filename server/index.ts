@@ -208,7 +208,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   // Public SPA page-view beacon. Private portal paths are intentionally rejected.
   app.post('/api/visitor/track', (req, res) => {
     const pagePath = String((req.body as { path?: string })?.path || '').split('?')[0].slice(0, 500);
-    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pagePath);
+    const privatePath = /^\/(?:api|uploads|admin|admin-secret|guardian|branch-manager|employee|my-learning|classroom|teacher|verify-cert)(?:\/|$)/i.test(pagePath);
     if (!pagePath.startsWith('/') || privatePath || pagePath.includes('..')) {
       res.status(400).json({ error: 'Invalid public page path.' });
       return;
