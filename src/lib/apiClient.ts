@@ -897,7 +897,7 @@ export const apiClient = {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '' });
     return request<{ liveClasses: LiveClass[]; page: number; limit: number; total: number; totalPages: number }>('/api/admin/live-classes?' + params.toString());
   },
-  getAdminCourseStats: () => request<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>('/api/admin/course-stats'),
+  getAdminCourseStats: () => request<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; storePublishedCount: number; storeDraftCount: number; trashedPublishedCount: number; trashedDraftCount: number; categoryCounts: Record<string, number> }>('/api/admin/course-stats'),
   getAdminUserOptions: (filters: { role?: 'all' | 'student' | 'teacher' | 'guardian' | 'admin'; search?: string; limit?: number; activeOnly?: boolean } = {}) => {
     const params = new URLSearchParams({
       role: filters.role || 'all', search: filters.search || '',
