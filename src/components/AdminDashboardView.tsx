@@ -1124,28 +1124,40 @@ function AdminOperationsPanels({
   const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
   const [userOptionsLoading, setUserOptionsLoading] = useState(false);
   const [userOptionsError, setUserOptionsError] = useState<string | null>(null);
+  const [userOptionsRefreshKey, setUserOptionsRefreshKey] = useState(0);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       setUserOptionsLoading(true);
       try {
-        const [studentsResult, teachersResult] = await Promise.all([
+        const [studentsResult, teachersResult] = await Promise.allSettled([
           adminApi.getAdminUserOptions({ role: 'student', search: userOptionSearch, limit: 100 }),
           adminApi.getAdminUserOptions({ role: 'teacher', activeOnly: true, search: userOptionSearch, limit: 100 }),
         ]);
         if (active) {
-          setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
-          setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
-          setUserOptionsError(null);
+          const errors: string[] = [];
+          if (studentsResult.status === 'fulfilled') {
+            setStudentOptions(studentsResult.value.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          } else {
+            errors.push(studentsResult.reason instanceof Error ? `Students: ${studentsResult.reason.message}` : 'Students: unable to load.');
+          }
+          if (teachersResult.status === 'fulfilled') {
+            setTeacherOptions(teachersResult.value.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          } else {
+            errors.push(teachersResult.reason instanceof Error ? `Teachers: ${teachersResult.reason.message}` : 'Teachers: unable to load.');
+          }
+          setUserOptionsError(errors.length ? errors.join(' · ') : null);
         }
-      } catch {
-        if (active) { setStudentOptions([]); setTeacherOptions([]); setUserOptionsError('Unable to load student/teacher options. Refresh this Admin section and try again.'); }
+      } catch (error) {
+        if (active) {
+          setUserOptionsError(error instanceof Error ? error.message : 'Unable to load student/teacher options. Please retry.');
+        }
       } finally {
         if (active) setUserOptionsLoading(false);
       }
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [adminApi, userOptionSearch]);
+  }, [adminApi, userOptionSearch, userOptionsRefreshKey]);
   const [systemHealth, setSystemHealth] = useState<Awaited<ReturnType<typeof apiClient.getHealth>> | null>(null);
   const [systemHealthError, setSystemHealthError] = useState(false);
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
@@ -1869,13 +1881,14 @@ function AdminOperationsPanels({
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
+          <button type="button" onClick={() => setUserOptionsRefreshKey((key) => key + 1)} disabled={userOptionsLoading} className="text-xs font-bold text-blue-500 disabled:opacity-50">{userOptionsLoading ? 'Loading options…' : 'Refresh student/teacher options'}</button>
           <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           {selectedStudent && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
           <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
           <button type="submit" disabled={!selectedStudent || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
-          {students.length === 0 && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
+          {studentOptions !== null && students.length === 0 && !userOptionsLoading && !userOptionsError && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
         </form>
         <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendanceTotal})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Recent attendance saved in the LMS.</p></div><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div>
           <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendanceRows.map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await adminApi.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
