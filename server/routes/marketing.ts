@@ -56,7 +56,9 @@ function validPublicUrl(value: unknown, allowRelative: boolean): string | null {
   if (allowRelative && trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
   try {
     const url = new URL(trimmed);
-    return url.protocol === 'https:' ? url.href : null;
+    if (url.protocol !== 'https:') return null;
+    if (!allowRelative && !['alomsenglishcenter.com', 'www.alomsenglishcenter.com'].includes(url.hostname.toLowerCase())) return null;
+    return url.href;
   } catch { return null; }
 }
 function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
@@ -136,7 +138,7 @@ async function saveSeo(req: AuthenticatedRequest, res: Response) {
       seoMeta: { ...current.seoMeta!, siteTitle: next.siteTitle, metaDescription: next.metaDescription, metaKeywords: next.metaKeywords, canonicalUrl: next.canonicalUrl, ogImageUrl: next.ogImageUrl },
       landingPageSeo: next.landingPageSeo,
     }), req.user, 'marketing_seo_updated');
-    await responseData(res);
+    await responseData(req, res);
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'SEO settings could not be saved.' }); }
 }
 function validCampaignInput(body: Record<string, unknown>) {
@@ -190,6 +192,7 @@ async function updateCampaign(req: AuthenticatedRequest, res: Response, isAdmin:
         if (!allowedStatus.includes(status) || !Number.isFinite(approvedBudget) || approvedBudget < 0 || approvedBudget > existing.requestedBudgetBdt) { failure = 'Invalid approval status or budget.'; return current; }
         updated = { ...existing, status, approvedBudgetBdt: Math.round(approvedBudget), adminNote: String(body.adminNote ?? existing.adminNote).slice(0, 1000), updatedAt: new Date().toISOString() };
       } else {
+        if (existing.status !== 'draft' && existing.status !== 'rejected') { failure = 'Campaign cannot be edited after it has been submitted for Admin review.'; return current; }
         if (body.status !== undefined && body.status !== 'draft' && body.status !== 'pending_approval') { failure = 'Marketing staff cannot approve campaigns or set approved budgets.'; return current; }
         if (body.approvedBudgetBdt !== undefined || body.adminNote !== undefined) { failure = 'Admin-only campaign approval fields cannot be changed.'; return current; }
         const clean = validCampaignInput({ ...existing, ...body });
