@@ -3279,7 +3279,7 @@ function AdminOperationsPanels({
                     Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
-                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
                       <div className="space-y-1">
                         {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
                         <input aria-label="Search students for enrollment" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`h-9 w-full rounded-lg border px-2 text-xs ${inputCls}`} />
@@ -3287,8 +3287,6 @@ function AdminOperationsPanels({
                           {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
                         </select>
                       </div>
- className={`h-9 px-2 rounded-lg border ${inputCls}`}>
-                        {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
                       <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                       </select>
