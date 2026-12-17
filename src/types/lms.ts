@@ -153,8 +153,10 @@ export interface Enrollment {
 }
 
 export interface AdminAnalyticsSummary {
+  adminCount: number;
   studentCount: number;
   teacherCount: number;
+  userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>;
   publishedCoursesCount: number;
   draftCoursesCount: number;
   activeEnrollments: number;

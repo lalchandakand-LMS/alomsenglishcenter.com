@@ -566,7 +566,7 @@ export function AdminDashboardView({
         { id: 'teachers', label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', icon: <GraduationCap className="w-4 h-4" /> },
         { id: 'guardians', label: lang === 'bn' ? 'অভিভাবক' : 'Guardians', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'branches', label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / Branches', icon: <Building2 className="w-4 h-4" /> },
-        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: users.filter((item) => item.role === 'admin').length },
+        { id: 'users', label: lang === 'bn' ? 'রোল ও পারমিশন' : 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, badge: analyticsSummary?.adminCount ?? users.filter((item) => item.role === 'admin').length },
       ],
     },
     {
@@ -2407,8 +2407,10 @@ function AdminOperationsPanels({
     const countByMonth = (items: Array<{ createdAt?: string }>) => trendMonths.map(({ key }) =>
       items.filter((item) => item.createdAt?.slice(0, 7) === key).length
     );
-    const studentTrend = countByMonth(users.filter((item) => item.role === 'student'));
-    const teacherTrend = countByMonth(users.filter((item) => item.role === 'teacher'));
+    const studentTrend = analyticsSummary?.userRegistrationsByMonth?.map((item) => item.studentCount)
+      ?? countByMonth(users.filter((item) => item.role === 'student'));
+    const teacherTrend = analyticsSummary?.userRegistrationsByMonth?.map((item) => item.teacherCount)
+      ?? countByMonth(users.filter((item) => item.role === 'teacher'));
     const courseTrend = countByMonth(courses.filter((course) => course.published && !course.trashed && !isStoreProductCategory(course.category)));
     const revenueTrend = trendMonths.map(({ key }) => payments
       .filter((payment) => payment.status === 'verified' && (payment.verifiedAt || payment.createdAt)?.slice(0, 7) === key)
