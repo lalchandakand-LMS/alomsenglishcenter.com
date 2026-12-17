@@ -18,8 +18,11 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'students.read': { en: 'View students', bn: 'শিক্ষার্থী দেখা' },
   'students.manage': { en: 'Manage students', bn: 'শিক্ষার্থী পরিচালনা' },
   'admissions.read': { en: 'View admissions', bn: 'ভর্তি আবেদন দেখা' },
+  'admissions.review': { en: 'Review admissions (reject / reopen)', bn: 'ভর্তি আবেদন যাচাই (বাতিল / পুনরায় চালু)' },
   'payments.read': { en: 'View payments', bn: 'পেমেন্ট দেখা' },
+  'payments.verify': { en: 'Verify or reject pending payments', bn: 'অপেক্ষমাণ পেমেন্ট যাচাই / বাতিল' },
   'attendance.read': { en: 'View attendance', bn: 'উপস্থিতি দেখা' },
+  'attendance.manage': { en: 'Correct attendance records', bn: 'উপস্থিতির রেকর্ড সংশোধন' },
   'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
   'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
@@ -44,6 +47,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
+  const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     apiClient.getEmployeeProfile()
@@ -76,6 +80,36 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     return () => { active = false; };
   }, [profile]);
   const bn = lang === 'bn';
+  const reviewAdmission = async (id: string, status: 'pending' | 'rejected') => {
+    const note = window.prompt(bn ? 'যাচাই নোট (ঐচ্ছিক)' : 'Review note (optional)', '');
+    if (note === null) return;
+    setWorkspaceActionBusy(id);
+    try {
+      await apiClient.reviewEmployeeAdmission(id, { status, reviewNote: note });
+      setWorkspace((current) => ({ ...current, admissions: current.admissions?.map((item) => item.id === id ? { ...item, status } : item) }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Admission review failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+  const verifyPayment = async (id: string, status: 'verified' | 'rejected') => {
+    const confirmed = window.confirm(bn ? (status === 'verified' ? 'এই পেমেন্টটি যাচাই করবেন?' : 'এই পেমেন্টটি বাতিল করবেন?') : (status === 'verified' ? 'Verify this payment?' : 'Reject this payment?'));
+    if (!confirmed) return;
+    setWorkspaceActionBusy(id);
+    try {
+      await apiClient.verifyEmployeePayment(id, { status });
+      setWorkspace((current) => ({ ...current, payments: current.payments?.map((item) => item.id === id ? { ...item, status } : item) }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Payment verification failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+  const correctAttendance = async (item: NonNullable<typeof workspace.attendance>[number], status: 'present' | 'late' | 'absent') => {
+    if (!window.confirm(bn ? 'উপস্থিতির অবস্থা পরিবর্তন করবেন?' : 'Change this attendance status?')) return;
+    setWorkspaceActionBusy(item.id);
+    try {
+      await apiClient.updateEmployeeAttendance(item.id, { sessionDate: item.sessionDate, mode: item.mode as 'online' | 'offline', status });
+      setWorkspace((current) => ({ ...current, attendance: current.attendance?.map((entry) => entry.id === item.id ? { ...entry, status } : entry) }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Attendance update failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+
   return (
     <main className="min-h-[70vh] px-4 py-8 sm:px-8">
       <section className="mx-auto max-w-5xl space-y-6">
@@ -126,13 +160,13 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? workspace.branch.nameBn : workspace.branch.nameEn}</h2><p className="mt-2 text-sm text-slate-500">{bn ? workspace.branch.addressBn : workspace.branch.addressEn}</p><p className="mt-1 text-xs text-slate-500">{workspace.branch.city} · {workspace.branch.phone}</p></section>
         )}
         {workspace.admissions && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'ভর্তি আবেদন' : 'Admission applications'}</h2><div className="mt-4 space-y-2">{workspace.admissions.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{item.applicantName} · {item.phone}</span><span className="text-slate-500">{item.status}</span></div>)}{!workspace.admissions.length && <p className="text-sm text-slate-500">{bn ? 'কোনো আবেদন নেই।' : 'No applications.'}</p>}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'ভর্তি আবেদন' : 'Admission applications'}</h2><div className="mt-4 space-y-2">{workspace.admissions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{item.applicantName} · {item.phone}</span><span className="text-slate-500">{item.status}</span>{profile?.permissions.includes('admissions.review') && item.status !== 'approved' && <div className="flex gap-2">{item.status !== 'rejected' && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void reviewAdmission(item.id, 'rejected')} className="rounded-lg border border-red-500/30 px-3 py-1 text-xs font-bold text-red-500 disabled:opacity-50">{bn ? 'বাতিল' : 'Reject'}</button>}{item.status === 'rejected' && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void reviewAdmission(item.id, 'pending')} className="rounded-lg border border-orange-500/30 px-3 py-1 text-xs font-bold text-orange-600 disabled:opacity-50">{bn ? 'পুনরায় চালু' : 'Reopen'}</button>}</div>}</div>)}{!workspace.admissions.length && <p className="text-sm text-slate-500">{bn ? 'কোনো আবেদন নেই।' : 'No applications.'}</p>}</div></section>
         )}
         {workspace.payments && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'পেমেন্ট রেকর্ড' : 'Payment records'}</h2><div className="mt-4 space-y-2">{workspace.payments.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="font-bold">৳{item.amountBdt.toLocaleString()} · {item.status}</span></div>)}{!workspace.payments.length && <p className="text-sm text-slate-500">{bn ? 'কোনো পেমেন্ট নেই।' : 'No payments.'}</p>}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'পেমেন্ট রেকর্ড' : 'Payment records'}</h2><div className="mt-4 space-y-2">{workspace.payments.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="font-bold">৳{item.amountBdt.toLocaleString()} · {item.status}</span>{profile?.permissions.includes('payments.verify') && item.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'verified')} className="rounded-lg border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'যাচাই' : 'Verify'}</button><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'rejected')} className="rounded-lg border border-red-500/30 px-3 py-1 text-xs font-bold text-red-500 disabled:opacity-50">{bn ? 'বাতিল' : 'Reject'}</button></div>}</div>)}{!workspace.payments.length && <p className="text-sm text-slate-500">{bn ? 'কোনো পেমেন্ট নেই।' : 'No payments.'}</p>}</div></section>
         )}
         {workspace.attendance && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2><div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span></div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2><div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span>{profile?.permissions.includes('attendance.manage') && <div className="flex flex-wrap gap-1">{(['present', 'late', 'absent'] as const).filter((status) => status !== item.status).map((status) => <button key={status} type="button" disabled={workspaceActionBusy === item.id} onClick={() => void correctAttendance(item, status)} className="rounded-lg border border-orange-500/25 px-2 py-1 text-[10px] font-bold disabled:opacity-50">{status}</button>)}</div>}</div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
         )}
         {workspace.courses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p></div>)}</div></section>
