@@ -3939,6 +3939,43 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
     assert.equal(list.status, 200);
     assert.ok(list.data.students.some((student) => student.uid === studentCreated.data.student.uid));
   }
+
+  const manageOnly = await apiJson('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
+    method: 'PATCH', token: adminToken, body: { permissions: ['attendance.manage'] },
+  });
+  assert.equal(manageOnly.status, 200);
+  const manageOnlyLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(manageOnlyLogin.status, 200);
+  const manageOnlyRead = await apiJson('/api/employee/attendance', { token: manageOnlyLogin.data.token });
+  assert.equal(manageOnlyRead.status, 200, 'attendance.manage must imply attendance.read');
+  const manageOnlyEdit = await apiJson('/api/employee/attendance/' + encodeURIComponent(ownAttendanceId), {
+    method: 'PATCH', token: manageOnlyLogin.data.token,
+    body: { sessionDate: '2026-12-01', mode: 'offline', status: 'late' },
+  });
+  assert.equal(manageOnlyEdit.status, 200, 'attendance.manage must allow attendance corrections');
+
+  const readOnly = await apiJson('/api/admin/employees/' + encodeURIComponent(created.data.user.uid), {
+    method: 'PATCH', token: adminToken, body: { permissions: ['attendance.read'] },
+  });
+  assert.equal(readOnly.status, 200);
+  const readOnlyLogin = await apiJson<{ token: string }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'EmployeeSecure!2026' },
+  });
+  assert.equal(readOnlyLogin.status, 200);
+  const readOnlyList = await apiJson('/api/employee/attendance', { token: readOnlyLogin.data.token });
+  assert.equal(readOnlyList.status, 200, 'attendance.read must allow viewing records');
+  const readOnlyEdit = await apiJson('/api/employee/attendance/' + encodeURIComponent(ownAttendanceId), {
+    method: 'PATCH', token: readOnlyLogin.data.token,
+    body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' },
+  });
+  assert.equal(readOnlyEdit.status, 403, 'attendance.read alone must not allow corrections');
+  const readOnlyCreate = await apiJson('/api/employee/attendance', {
+    method: 'POST', token: readOnlyLogin.data.token,
+    body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-04', mode: 'offline', status: 'present' },
+  });
+  assert.equal(readOnlyCreate.status, 403, 'attendance.read alone must not allow creating records');
 });
 
 test('website password recovery sends a generic response, consumes the code once and revokes existing sessions', async () => {
