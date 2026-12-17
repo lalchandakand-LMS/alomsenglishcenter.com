@@ -3704,7 +3704,9 @@ test('admin role or active-state changes revoke previously issued user sessions'
     method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { role: 'admin' },
   });
   assert.equal(secondAdminPromotion.status, 409, 'a second Admin account must never be promoted');
-  const selfDeactivation = await apiJson('/api/admin/users/' + encodeURIComponent(adminUid) + '/role', {
+  const currentAdmin = await db.get<{ uid: string }>("SELECT uid FROM users WHERE role = 'admin' AND active = 1 ORDER BY created_at LIMIT 1");
+  assert.ok(currentAdmin?.uid, 'the sole active Admin must exist');
+  const selfDeactivation = await apiJson('/api/admin/users/' + encodeURIComponent(currentAdmin.uid) + '/role', {
     method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { active: false },
   });
   assert.equal(selfDeactivation.status, 403, 'the sole Admin cannot deactivate their own account');
