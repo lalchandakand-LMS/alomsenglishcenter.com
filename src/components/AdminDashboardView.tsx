@@ -1027,6 +1027,7 @@ function AdminOperationsPanels({
   const [courseOptions, setBatchCourseOptions] = useState<Array<{ id: string; title: string; category: string; published: boolean }> | null>(null);
   const [courseOptionsLoading, setBatchCourseOptionsLoading] = useState(false);
   useEffect(() => {
+    if (!['assignments', 'batches', 'lessons', 'live-classes', 'enrollments'].includes(tab)) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       setBatchCourseOptionsLoading(true);
@@ -1040,7 +1041,7 @@ function AdminOperationsPanels({
       }
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [adminApi, courseOptionSearch]);
+  }, [adminApi, courseOptionSearch, tab]);
   const [userOptionSearch, setUserOptionSearch] = useState('');
   const [studentOptions, setStudentOptions] = useState<AdminUserOption[] | null>(null);
   const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
@@ -3040,7 +3041,7 @@ function AdminOperationsPanels({
 
   if (tab === 'enrollments') {
     const enrollmentSelectableCourses = [...(courseOptions ?? courses.filter((course) => !course.trashed))];
-    for (const selectedId of [admissionDraft.courseId, grantCourseId]) {
+    for (const selectedId of [admissionDraft.courseId, grantCourseId, enrollmentEditForm.courseId]) {
       const selectedCourse = courses.find((course) => course.id === selectedId && !course.trashed);
       if (selectedCourse && !enrollmentSelectableCourses.some((course) => course.id === selectedCourse.id)) enrollmentSelectableCourses.unshift(selectedCourse);
     }
@@ -3291,9 +3292,12 @@ function AdminOperationsPanels({
                           {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
                         </select>
                       </div>
-                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
-                        {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                      </select>
+                      <div className="space-y-1">
+                        <input aria-label="Search courses for enrollment" value={courseOptionSearch} onChange={(event) => setCourseOptionSearch(event.target.value)} placeholder="Search courses…" className={`h-9 w-full rounded-lg border px-2 text-xs ${inputCls}`} />
+                        <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 w-full px-2 rounded-lg border ${inputCls}`}>
+                          {enrollmentSelectableCourses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                        </select>
+                      </div>
                       <select value={enrollmentEditForm.batchId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, batchId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="">No batch assigned</option>
                         {(courseBatchOptions[enrollmentEditForm.courseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
