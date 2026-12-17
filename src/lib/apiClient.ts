@@ -6,6 +6,7 @@ import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEv
   BranchManagerProfile,
   CarouselSettings,
   Certificate,
+  PublicCertificateVerification,
   Coupon,
   Course,
   CourseBatch,
@@ -322,7 +323,7 @@ export const apiClient = {
     }),
 
   verifyCertificate: (certId: string) =>
-    request<{ valid: boolean; certificate?: Certificate; error?: string }>(
+    request<{ valid: boolean; certificate?: PublicCertificateVerification; error?: string }>(
       `/api/certificates/verify/${encodeURIComponent(certId)}`
     ),
 
@@ -1050,6 +1051,9 @@ export const apiClient = {
 
   getEmployeeAdmissions: () =>
     request<{ applications: Array<{ id: string; applicantName: string; phone: string; email: string; courseId: string; status: string; createdAt: string }> }>('/api/employee/admissions'),
+
+  getEmployeeCertificates: () =>
+    request<{ certificates: PublicCertificateVerification[] }>('/api/employee/certificates'),
 
   getEmployeePayments: () =>
     request<{ payments: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }> }>('/api/employee/payments'),
