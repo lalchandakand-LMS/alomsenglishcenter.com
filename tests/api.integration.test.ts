@@ -5124,7 +5124,6 @@ test('marketing workspace enforces SEO-only fields and Admin campaign budget app
 
   const originalRow = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
   assert.ok(originalRow?.setting_json);
-  const original = JSON.parse(originalRow.setting_json) as Record<string, unknown>;
   try {
     const safeSeo = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token: employeeToken,
