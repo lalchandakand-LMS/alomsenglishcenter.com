@@ -1132,6 +1132,11 @@ function AdminOperationsPanels({
     void adminApi.getAdminUsers({ page: userDirectoryPage, limit: 25, role: userDirectoryRole, search: q })
       .then((result) => {
         if (!active) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (userDirectoryPage > lastPage) {
+          setUserDirectoryPage(lastPage);
+          return;
+        }
         setUserDirectory(result.users);
         setUserDirectoryTotal(result.total);
         setUserDirectoryPages(result.totalPages);
@@ -1232,6 +1237,11 @@ function AdminOperationsPanels({
       sort: courseSort,
     }).then((result) => {
       if (!active) return;
+      const lastPage = Math.max(1, result.totalPages);
+      if (courseDirectoryPage > lastPage) {
+        setCourseDirectoryPage(lastPage);
+        return;
+      }
       setCourseDirectory(result.courses);
       setCourseDirectoryTotal(result.total);
       setCourseDirectoryPages(result.totalPages);
@@ -1249,6 +1259,11 @@ function AdminOperationsPanels({
     void adminApi.getAdminBatches({ page: batchDirectoryPage, limit: 25, search: batchDirectorySearch })
       .then((result) => {
         if (!active) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (batchDirectoryPage > lastPage) {
+          setBatchDirectoryPage(lastPage);
+          return;
+        }
         setBatchDirectory(result.batches);
         setBatchDirectoryTotal(result.total);
         setBatchDirectoryPages(result.totalPages);
