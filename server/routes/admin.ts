@@ -609,9 +609,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const guardianReports = await db.all<Record<string, unknown>>(
       'SELECT guardian_reports.*, users.email AS student_email FROM guardian_reports LEFT JOIN users ON users.uid = guardian_reports.student_id ORDER BY guardian_reports.created_at DESC'
     );
-    const certificates = await db.all<Record<string, unknown>>(
-      'SELECT * FROM certificates ORDER BY id DESC'
-    );
     const settings = await getSiteSettings(db);
     const requestedToday = String(_req.query.today || '');
     const today = requestedToday || new Date().toISOString().slice(0, 10);
@@ -765,17 +762,6 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         summaryNote: String(g.summary_note || ''),
         createdBy: String(g.created_by || ''),
         createdAt: String(g.created_at),
-      })),
-      certificates: certificates.map((c) => ({
-        id: String(c.id),
-        certId: String(c.cert_id),
-        userId: String(c.user_id),
-        studentName: String(c.student_name),
-        courseId: String(c.course_id),
-        courseTitle: String(c.course_title),
-        scorePercent: Number(c.score_percent ?? 100),
-        issuedAtLabel: String(c.issued_at_label),
-        revoked: Number(c.revoked ?? 0) === 1,
       })),
       settings,
     });
@@ -2631,6 +2617,59 @@ adminRouter.delete('/branch-managers/:id', requireAdminPin, async (req, res) => 
     res.json({ deleted: req.params.id });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete branch manager.' });
+  }
+});
+
+adminRouter.get('/certificates', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const query = req.query as Record<string, unknown>;
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    const status = String(query.status || 'all');
+    if (!['all', 'active', 'revoked'].includes(status)) {
+      res.status(400).json({ error: 'Certificate status must be all, active or revoked.' });
+      return;
+    }
+    if (status === 'active') clauses.push('COALESCE(revoked, 0) = 0');
+    if (status === 'revoked') clauses.push('COALESCE(revoked, 0) = 1');
+    const search = String(query.search || '').trim().slice(0, 120);
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(cert_id) LIKE LOWER(?) OR LOWER(student_name) LIKE LOWER(?) OR LOWER(course_title) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM certificates' + where + ' ORDER BY id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM certificates' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      certificates: rows.map((c) => ({
+        id: String(c.id),
+        certId: String(c.cert_id),
+        userId: String(c.user_id),
+        studentName: String(c.student_name),
+        courseId: String(c.course_id),
+        courseTitle: String(c.course_title),
+        scorePercent: Number(c.score_percent ?? 100),
+        issuedAtLabel: String(c.issued_at_label),
+        revoked: Number(c.revoked ?? 0) === 1,
+      })),
+      page: paging.page,
+      limit: paging.limit,
+      total,
+      totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load certificates.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
   }
 });
 
