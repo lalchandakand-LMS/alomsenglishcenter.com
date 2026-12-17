@@ -486,30 +486,44 @@ function StudentTabContent({
         <h2 className="text-base font-extrabold">
           {lang === 'bn' ? 'উপস্থিতির ইতিহাস' : 'Online & Campus Attendance Logs'}
         </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-slate-400">
-              <tr>
-                <th className="py-2 pr-4">Course / Session</th>
-                <th className="py-2 pr-4">Branch</th>
-                <th className="py-2 pr-4">Mode</th>
-                <th className="py-2 pr-4">Date</th>
-                <th className="py-2">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/10">
-              {attendanceRecords.map((a) => (
-                <tr key={a.id}>
-                  <td className="py-2.5 pr-4 font-semibold">{a.courseTitle}</td>
-                  <td className="py-2.5 pr-4">{a.branchName}</td>
-                  <td className="py-2.5 pr-4 uppercase font-mono">{a.mode}</td>
-                  <td className="py-2.5 pr-4 font-mono">{a.sessionDate}</td>
-                  <td className="py-2.5 font-bold text-emerald-400 uppercase">{a.status}</td>
+        {attendanceRecords.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-slate-400">
+                <tr>
+                  <th className="py-2 pr-4">Course / Session</th>
+                  <th className="py-2 pr-4">Branch</th>
+                  <th className="py-2 pr-4">Mode</th>
+                  <th className="py-2 pr-4">Date</th>
+                  <th className="py-2">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-white/10">
+                {attendanceRecords.map((a) => (
+                  <tr key={a.id}>
+                    <td className="py-2.5 pr-4 font-semibold">{a.courseTitle}</td>
+                    <td className="py-2.5 pr-4">{a.branchName || '—'}</td>
+                    <td className="py-2.5 pr-4 uppercase font-mono">{a.mode}</td>
+                    <td className="py-2.5 pr-4 font-mono">{a.sessionDate}</td>
+                    <td className="py-2.5 font-bold text-emerald-400 uppercase">{a.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className={`rounded-xl border border-dashed border-white/15 px-5 py-10 text-center ${mutedText}`} role="status">
+            <CalendarCheck className="mx-auto mb-3 h-8 w-8 opacity-60" aria-hidden="true" />
+            <p className="font-semibold">
+              {lang === 'bn' ? 'এখনো কোনো উপস্থিতির রেকর্ড পাওয়া যায়নি' : 'No attendance records yet'}
+            </p>
+            <p className="mt-1 text-xs">
+              {lang === 'bn'
+                ? 'শিক্ষক বা শাখা ব্যবস্থাপক উপস্থিতি নথিভুক্ত করলে এখানে দেখা যাবে।'
+                : 'Your attendance will appear here after your teacher or branch manager records it.'}
+            </p>
+          </div>
+        )}
       </div>
     );
   }
