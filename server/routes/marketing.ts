@@ -83,7 +83,7 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
     const description = String(page.description ?? '').trim();
     const pageCanonical = validPublicUrl(page.canonicalUrl ?? '', false);
     const pageImage = validPublicUrl(page.ogImageUrl ?? '', true);
-    const robots = page.robots === undefined ? undefined : page.robots;
+    const robots = page.robots === undefined ? undefined : page.robots as 'index, follow' | 'noindex, nofollow';
     if (title.length > 120 || description.length > 320 || pageCanonical === null || pageImage === null ||
         (robots !== undefined && robots !== 'index, follow' && robots !== 'noindex, nofollow')) return null;
     landingPageSeo[key] = {
