@@ -2573,8 +2573,21 @@ test('7. Platform Update Center verifies HMAC signatures, blocks tampered manife
   });
   assert.equal(checksumBackup.status, 201);
   const usersBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM users'))?.total || 0);
+  const validDownload = await apiJson<{ tables: Record<string, unknown> }>(
+    `/api/admin/updates/backups/${checksumBackup.data.backup.id}/download`,
+    { token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(validDownload.status, 200);
+  assert.ok(validDownload.data.tables, 'valid snapshots should remain downloadable as JSON');
+
   const backupsBeforeChecksumReject = Number((await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM system_backups'))?.total || 0);
   await db.run('UPDATE system_backups SET checksum_sha256 = ? WHERE id = ?', ['invalid-checksum', checksumBackup.data.backup.id]);
+  const corruptedDownload = await apiJson<{ error: string }>(
+    `/api/admin/updates/backups/${checksumBackup.data.backup.id}/download`,
+    { token: adminToken, pinToken: adminPinToken },
+  );
+  assert.equal(corruptedDownload.status, 400);
+  assert.match(corruptedDownload.data.error, /integrity check failed/i);
   const checksumRestore = await apiJson<{ error: string }>(`/api/admin/updates/backups/${checksumBackup.data.backup.id}/restore`, {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
   });

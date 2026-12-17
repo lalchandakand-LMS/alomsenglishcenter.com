@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,11 +79,17 @@ updatesRouter.post('/backups', async (req: AuthenticatedRequest, res) => {
 updatesRouter.get('/backups/:backupId/download', async (req, res) => {
   try {
     const row = await getDb().get<Record<string, unknown>>(
-      'SELECT id, version, payload_json FROM system_backups WHERE id = ?',
+      'SELECT id, version, payload_json, checksum_sha256 FROM system_backups WHERE id = ?',
       [req.params.backupId]
     );
     if (!row) {
       res.status(404).json({ error: 'Backup not found.' });
+      return;
+    }
+    const payloadJson = String(row.payload_json);
+    const actualChecksum = crypto.createHash('sha256').update(payloadJson).digest('hex');
+    if (actualChecksum !== String(row.checksum_sha256)) {
+      res.status(400).json({ error: 'Backup integrity check failed (checksum mismatch).' });
       return;
     }
     res.setHeader('Content-Type', 'application/json');
@@ -90,7 +97,7 @@ updatesRouter.get('/backups/:backupId/download', async (req, res) => {
       'Content-Disposition',
       `attachment; filename="aloms-lms-backup-${String(row.id)}.json"`
     );
-    res.send(String(row.payload_json));
+    res.send(payloadJson);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to download backup.' });
   }
