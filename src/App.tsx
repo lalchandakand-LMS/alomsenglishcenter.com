@@ -217,29 +217,6 @@ export default function App() {
     }
   }, [initialRoute.courseId]);
 
-  const restoreSession = useCallback(async () => {
-    setAuthRestoreBusy(true);
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        const me = await apiClient.getSessionUser();
-        if (me) {
-          setUser(me);
-          await refreshStudentOverview();
-        }
-        setAuthRestoreError('');
-        return true;
-      } catch {
-        if (attempt < 2) {
-          await new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
-        } else {
-          setAuthRestoreError('Your saved session could not be checked because the server is temporarily unavailable. Your sign-in has not been cleared. Please retry.');
-          return false;
-        }
-      }
-    }
-    return false;
-  }, [refreshStudentOverview]);
-
   const refreshStudentOverview = useCallback(async () => {
     try {
       const ov = await apiClient.getStudentOverview();
@@ -254,6 +231,33 @@ export default function App() {
       // unauthenticated or network error
     }
   }, []);
+ 
+  const restoreSession = useCallback(async () => {
+    setAuthRestoreBusy(true);
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const me = await apiClient.getSessionUser();
+          if (me) {
+            setUser(me);
+            await refreshStudentOverview();
+          }
+          setAuthRestoreError('');
+          return true;
+        } catch {
+          if (attempt < 2) {
+            await new Promise((resolve) => window.setTimeout(resolve, 400 * (attempt + 1)));
+          } else {
+            setAuthRestoreError('Your saved session could not be checked because the server is temporarily unavailable. Your sign-in has not been cleared. Please retry.');
+            return false;
+          }
+        }
+      }
+      return false;
+    } finally {
+      setAuthRestoreBusy(false);
+    }
+  }, [refreshStudentOverview]);
 
   useEffect(() => {
     const onStart = () => setApiLoadingCount((count) => count + 1);
