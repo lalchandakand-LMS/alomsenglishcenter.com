@@ -273,3 +273,5 @@ jobs:
           ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "find /tmp -maxdepth 1 -type f -name 'aec-lms-release-*.zip' -delete && find /tmp -mindepth 1 -maxdepth 1 -type d -name '.aec-stage.*' -exec rm -rf -- {} +"
           scp -i "$HOME/.ssh/cpanel_deploy" -P "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes release/aloms-english-center-lms.zip "$SSH_USER@$NORMALIZED_SSH_HOST:$REMOTE_ZIP"
           ssh -i "$HOME/.ssh/cpanel_deploy" -p "$SSH_PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" -o StrictHostKeyChecking=yes "$SSH_USER@$NORMALIZED_SSH_HOST" "bash -lc 'APP_PATH=\"$APP_PATH\" ZIP_PATH=\"$REMOTE_ZIP\" HEALTH_URL=\"$HEALTH_URL\" DB_BACKUP_PATH=\"$DB_BACKUP_PATH\" DB_BACKUP_SHA256=\"$DB_BACKUP_SHA256\" bash -s'" < scripts/deploy-cpanel-remote.sh
+
+# Re-run the guarded production deployment after the Admin workspace layout merge.
