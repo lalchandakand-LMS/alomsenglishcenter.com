@@ -37,6 +37,7 @@ on:
       - 'server/config/env.ts'
       - 'server/middleware/auth.ts'
       - 'server/services/emailVerification.ts'
+      - 'server/services/updateManager.ts'
       - 'server/migrations/mysql/016_email_verification_codes.sql'
       - 'server/migrations/mysql/017_auth_rate_limits.sql'
       - 'server/migrations/sqlite/016_email_verification_codes.sql'
