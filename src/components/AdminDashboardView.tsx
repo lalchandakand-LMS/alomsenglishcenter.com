@@ -268,7 +268,6 @@ export function AdminDashboardView({
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [admissionApplications, setAdmissionApplications] = useState<AdmissionApplication[]>([]);
-  const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
@@ -371,7 +370,6 @@ export function AdminDashboardView({
       setPayments(ov.payments);
       setEnrollments(ov.enrollments);
       setAdmissionApplications(ov.admissionApplications || []);
-      setBatches(ov.batches || []);
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
@@ -741,7 +739,6 @@ export function AdminDashboardView({
           onSavePaymentSettings={async () => { await handleSaveSettings(cmsDraft); }}
           enrollments={enrollments}
           admissionApplications={admissionApplications}
-          batches={batches}
           logs={logs}
           branchManagers={branchManagers}
           campuses={cmsDraft.campuses || []}
@@ -976,7 +973,6 @@ function AdminOperationsPanels({
   onSavePaymentSettings,
   enrollments,
   admissionApplications,
-  batches,
   logs,
   branchManagers,
   campuses,
@@ -1008,7 +1004,6 @@ function AdminOperationsPanels({
   onSavePaymentSettings: () => Promise<void>;
   enrollments: Enrollment[];
   admissionApplications: AdmissionApplication[];
-  batches: CourseBatch[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
   campuses: CampusItem[];
@@ -1045,6 +1040,24 @@ function AdminOperationsPanels({
   const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
   const [enrollmentSearch, setEnrollmentSearch] = useState('');
+  const [courseBatchOptions, setCourseBatchOptions] = useState<Record<string, CourseBatch[]>>({});
+  const loadCourseBatchOptions = useCallback(async (courseId: string) => {
+    if (!courseId) return;
+    try {
+      const collected: CourseBatch[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const result = await adminApi.getAdminBatches({ page, limit: 100, courseId });
+        collected.push(...result.batches);
+        totalPages = Math.max(1, result.totalPages);
+        page += 1;
+      } while (page <= totalPages);
+      setCourseBatchOptions((current) => ({ ...current, [courseId]: collected.filter((batch) => batch.active) }));
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
+    }
+  }, [adminApi, onNotify]);
   useEffect(() => {
     if (tab !== 'audit-logs') return;
     let cancelled = false;
@@ -1275,6 +1288,7 @@ function AdminOperationsPanels({
   const [externalMeetingProvider, setExternalMeetingProvider] = useState<'zoom' | 'google_meet' | 'other'>('google_meet');
   const [liveCourseId, setLiveCourseId] = useState(courses[0]?.id || '');
   const [liveBatchId, setLiveBatchId] = useState('');
+  useEffect(() => { if (liveCourseId) void loadCourseBatchOptions(liveCourseId); }, [liveCourseId, loadCourseBatchOptions]);
   const [liveInstructorId, setLiveInstructorId] = useState('');
   const [assignmentCourseId, setAssignmentCourseId] = useState(courses[0]?.id || '');
   const [assignmentLessonId, setAssignmentLessonId] = useState('');
@@ -1392,7 +1406,7 @@ function AdminOperationsPanels({
         if (active) onNotify(error instanceof Error ? error.message : 'Unable to load course batches.');
       }).finally(() => { if (active) setBatchDirectoryLoading(false); });
     return () => { active = false; };
-  }, [tab, batchDirectoryPage, batchDirectorySearch, batches, adminApi, onNotify]);
+  }, [tab, batchDirectoryPage, batchDirectorySearch, adminApi, onNotify]);
 
   useEffect(() => {
     if (!courseForm.id) {
@@ -1403,6 +1417,7 @@ function AdminOperationsPanels({
   // Admin lecture studio (admins can manage every course).
   const [lessonCourseId, setLessonCourseId] = useState(courses.find((course) => !course.trashed)?.id || '');
   const [courseLessons, setCourseLessons] = useState<Lesson[]>([]);
+  useEffect(() => { if (lessonCourseId) void loadCourseBatchOptions(lessonCourseId); }, [lessonCourseId, loadCourseBatchOptions]);
   const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [lessonQuizQuestions, setLessonQuizQuestions] = useState<QuizQuestion[]>([]);
   const [lessonQuizDraft, setLessonQuizDraft] = useState({ question: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
@@ -1486,6 +1501,7 @@ function AdminOperationsPanels({
   // Enrollment Grant
   const [editingEnrollmentId, setEditingEnrollmentId] = useState<string | null>(null);
   const [enrollmentEditForm, setEnrollmentEditForm] = useState({ userId: '', courseId: '', batchId: '', status: 'active' as 'active' | 'suspended' | 'completed' });
+  useEffect(() => { if (enrollmentEditForm.courseId) void loadCourseBatchOptions(enrollmentEditForm.courseId); }, [enrollmentEditForm.courseId, loadCourseBatchOptions]);
   const [grantUser, setGrantUser] = useState('');
   const [grantCourseId, setGrantCourseId] = useState(courses[0]?.id || '');
   const [admissionDraft, setAdmissionDraft] = useState({
@@ -2065,9 +2081,9 @@ function AdminOperationsPanels({
               <label className="block text-xs font-semibold">Active batch</label>
               <select value={liveBatchId} onChange={(event) => setLiveBatchId(event.target.value)} required className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
                 <option value="">Select batch</option>
-                {batches.filter((batch) => batch.courseId === liveCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                {(courseBatchOptions[liveCourseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
               </select>
-              {!batches.some((batch) => batch.courseId === liveCourseId && batch.active) && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
+              {courseBatchOptions[liveCourseId]?.length === 0 && <p className="text-[11px] text-amber-500">Create an active course batch before scheduling an AEC classroom.</p>}
             </>
           ) : (
             <>
@@ -2228,7 +2244,7 @@ function AdminOperationsPanels({
           <label className="block text-xs font-semibold">Batch access</label>
           <select value={lessonDraft.batchId} onChange={(event) => setLessonDraft({ ...lessonDraft, batchId: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}>
             <option value="">All enrolled students in this course</option>
-            {batches.filter((batch) => batch.courseId === lessonCourseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+            {(courseBatchOptions[lessonCourseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
           </select>
           <input required minLength={2} placeholder="Lecture title" value={lessonDraft.title} onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-3 gap-2">
@@ -2262,7 +2278,7 @@ function AdminOperationsPanels({
             return <div key={lesson.id}>
               {showModule && <div className="mt-3 mb-2 flex items-center justify-between rounded-lg bg-sky-500/10 px-3 py-2"><div><p className="text-xs font-extrabold">{moduleTitle}</p><p className={`text-[10px] ${mutedText}`}>{courseLessons.filter((item) => (item.moduleTitle || 'Module 1') === moduleTitle).length} lecture(s)</p></div><div className="flex items-center gap-3"><button type="button" onClick={() => void renameAdminModule(moduleTitle)} className="text-[10px] font-bold text-sky-400">Rename</button><button type="button" onClick={() => void moveAdminModuleLessons(moduleTitle)} className="text-[10px] font-bold text-amber-400">Move / remove group</button></div></div>}
               <div draggable onDragStart={() => setDraggedLessonId(lesson.id)} onDragOver={(event) => event.preventDefault()} onDrop={() => void dropAdminLesson(lesson.id)} onDragEnd={() => setDraggedLessonId(null)} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls} ${draggedLessonId === lesson.id ? 'opacity-40' : ''}`}>
-                <div className="min-w-0"><p className="text-xs font-bold">☷ {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.quizQuestions?.length || 0} quiz question(s) · {lesson.batchId ? (batches.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
+                <div className="min-w-0"><p className="text-xs font-bold">☷ {lesson.title}</p><p className={`text-[11px] ${mutedText}`}>{lesson.durationMinutes} min · {lesson.published === false ? 'Draft' : 'Published'} · {lesson.quizQuestions?.length || 0} quiz question(s) · {lesson.batchId ? (courseBatchOptions[lessonCourseId]?.find((batch) => batch.id === lesson.batchId)?.name || 'Batch restricted') : 'All enrolled batches'}</p></div>
                 <div className="flex items-center gap-1"><button type="button" disabled={index===0} onClick={() => void moveAdminLesson(index,-1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↑</button><button type="button" disabled={index===courseLessons.length-1} onClick={() => void moveAdminLesson(index,1)} className="px-2 py-1 rounded bg-white/10 disabled:opacity-30">↓</button><button type="button" onClick={() => { setEditingLessonId(lesson.id); setLessonDraft({ title: lesson.title, batchId: lesson.batchId || '', moduleTitle: lesson.moduleTitle || 'Module 1', durationMinutes: lesson.durationMinutes, videoUrl: lesson.videoUrl || '', notesMarkdown: lesson.notesMarkdown || '', attachmentUrl: lesson.attachmentUrl || '', thumbnailUrl: lesson.thumbnailUrl || '', isFreePreview: Boolean(lesson.isFreePreview), published: lesson.published !== false }); setLessonQuizQuestions(lesson.quizQuestions || []); }} className="px-2 py-1 rounded bg-sky-500/15 text-sky-300">Edit</button><button type="button" onClick={() => void deleteAdminLesson(lesson.id)} className="px-2 py-1 rounded bg-rose-500/15 text-rose-300">Delete</button></div>
               </div>
             </div>;
@@ -3140,19 +3156,19 @@ function AdminOperationsPanels({
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
+                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {users.filter((item) => item.role === 'student').map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
                       </select>
-                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                      <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                       </select>
                       <select value={enrollmentEditForm.batchId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, batchId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="">No batch assigned</option>
-                        {batches.filter((batch) => batch.courseId === enrollmentEditForm.courseId && batch.active).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                        {(courseBatchOptions[enrollmentEditForm.courseId] || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
                       </select>
                       <select value={enrollmentEditForm.status} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, status: event.target.value as 'active' | 'suspended' | 'completed' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         <option value="active">Active</option><option value="suspended">Suspended</option><option value="completed">Completed</option>
