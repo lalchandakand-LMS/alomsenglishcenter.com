@@ -889,6 +889,23 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     '/api/admin/courses?page=0&limit=5', { token: adminToken }
   );
   assert.equal(invalidCourseDirectory.status, 400);
+  const liveClassDirectoryId = `admin-directory-${Date.now()}`;
+  await db.run(
+    'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)',
+    [liveClassDirectoryId, 'Admin directory IELTS speaking clinic', 'Directory Teacher', 'directory-teacher', 'IELTS', 'camp-test', 'Test Branch', 'Jan 1, 2035 · 8:00 PM', '2035-01-01T14:00:00.000Z', 60, 30, 0, 'https://meet.example/admin-directory', new Date().toISOString()]
+  );
+  const liveClassDirectoryNoPin = await apiJson('/api/admin/live-classes?page=1&limit=5', { token: adminToken, skipPinToken: true });
+  assert.equal(liveClassDirectoryNoPin.status, 403);
+  const liveClassDirectory = await apiJson<{ liveClasses: Array<{ id: string; title: string }>; page: number; limit: number; total: number; totalPages: number }>(
+    '/api/admin/live-classes?page=1&limit=1&search=directory%20IELTS', { token: adminToken }
+  );
+  assert.equal(liveClassDirectory.status, 200);
+  assert.equal(liveClassDirectory.data.page, 1);
+  assert.equal(liveClassDirectory.data.limit, 1);
+  assert.equal(liveClassDirectory.data.total, 1);
+  assert.equal(liveClassDirectory.data.liveClasses[0]?.id, liveClassDirectoryId);
+  const invalidLiveClassPage = await apiJson<{ error: string }>('/api/admin/live-classes?page=0&limit=5', { token: adminToken });
+  assert.equal(invalidLiveClassPage.status, 400);
   const batchDirectoryNoPin = await apiJson('/api/admin/batches?page=1&limit=5', { token: adminToken, skipPinToken: true });
   assert.equal(batchDirectoryNoPin.status, 403);
   const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string }>; page: number; limit: number; total: number }>(

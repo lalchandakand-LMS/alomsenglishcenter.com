@@ -262,6 +262,7 @@ export function AdminDashboardView({
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
+  const [liveClassCount, setLiveClassCount] = useState(0);
   const [exams, setExams] = useState<Exam[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>([]);
@@ -354,6 +355,7 @@ export function AdminDashboardView({
       setUsers(ov.userOptions);
       setCourses(ov.courses);
       setLiveClasses(ov.liveClasses);
+      setLiveClassCount(ov.liveClassCount);
       // Assignment data is a secondary admin workspace feed. A temporary failure here
       // must not prevent core dashboard, finance, attendance, and CMS data from loading.
       try {
@@ -532,7 +534,7 @@ export function AdminDashboardView({
         { id: 'categories', label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', icon: <FolderKanban className="w-4 h-4" />, badge: (cmsDraft.categories || []).length },
         { id: 'lessons', label: lang === 'bn' ? 'মডিউল ও লেকচার' : 'Modules & Lectures', icon: <Layers className="w-4 h-4" /> },
         { id: 'batches', label: lang === 'bn' ? 'ব্যাচ' : 'Batches', icon: <UsersRound className="w-4 h-4" /> },
-        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-4 h-4" />, badge: liveClasses.filter((item) => item.active && !item.trashed).length },
+        { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-4 h-4" />, badge: liveClassCount },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <ClipboardList className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-4 h-4" /> },
         { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
@@ -1209,6 +1211,28 @@ function AdminOperationsPanels({
     };
   }, []);
   const q = searchQuery.trim().toLowerCase();
+  const [liveClassDirectory, setLiveClassDirectory] = useState<LiveClass[]>([]);
+  const [liveClassPage, setLiveClassPage] = useState(1);
+  const [liveClassTotal, setLiveClassTotal] = useState(0);
+  const [liveClassPages, setLiveClassPages] = useState(1);
+  const [liveClassLoading, setLiveClassLoading] = useState(false);
+  useEffect(() => {
+    if (tab !== 'live-classes') return;
+    let cancelled = false;
+    setLiveClassLoading(true);
+    void adminApi.getAdminLiveClasses({ page: liveClassPage, limit: 25, search: q })
+      .then((result) => {
+        if (cancelled) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (liveClassPage > lastPage) { setLiveClassPage(lastPage); return; }
+        setLiveClassDirectory(result.liveClasses);
+        setLiveClassTotal(result.total);
+        setLiveClassPages(lastPage);
+      })
+      .catch((error) => { if (!cancelled) onNotify(error instanceof Error ? error.message : 'Unable to load live classes.'); })
+      .finally(() => { if (!cancelled) setLiveClassLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, liveClassPage, q, liveClasses, onNotify]);
   const [userDirectory, setUserDirectory] = useState<UserProfile[]>([]);
   const [userDirectoryPage, setUserDirectoryPage] = useState(1);
   const [userDirectoryTotal, setUserDirectoryTotal] = useState(0);
@@ -2104,13 +2128,14 @@ function AdminOperationsPanels({
         <section className={`xl:col-span-7 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-extrabold">Scheduled Live Classes ({liveClasses.filter((item) => !item.trashed).length})</h2>
+              <h2 className="text-sm font-extrabold">Scheduled Live Classes ({liveClassTotal})</h2>
               <p className={`text-[11px] mt-1 ${mutedText}`}>Enable or disable published sessions. Refresh after changes to sync dashboard counts.</p>
             </div>
             <button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button>
           </div>
-          <div className="space-y-2">
-            {liveClasses.filter((item) => !item.trashed).map((item) => (
+          <input value={searchQuery} onChange={(event) => { onSearchChange(event.target.value); setLiveClassPage(1); }} placeholder="Search title, teacher, track or branch…" aria-label="Search live classes" className={`h-10 w-full rounded-lg border px-3 text-xs ${inputCls}`} />
+          {liveClassLoading ? <p className={`py-6 text-center text-xs ${mutedText}`}>Loading live classes…</p> : <div className="space-y-2">
+            {liveClassDirectory.filter((item) => !item.trashed).map((item) => (
               <div key={item.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
                 <div className="min-w-0">
                   <p className="text-xs font-bold">{item.title}</p>
@@ -2160,7 +2185,14 @@ function AdminOperationsPanels({
                 }} className="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">Delete</button>
               </div>
             ))}
-            {liveClasses.every((item) => item.trashed) && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No live classes have been scheduled yet.</p>}
+            {liveClassDirectory.length === 0 && <p className={`rounded-xl border border-dashed p-6 text-center text-xs ${mutedText}`}>No matching live classes found.</p>}
+          </div>}
+          <div className="flex items-center justify-between gap-2 border-t border-slate-500/15 pt-3">
+            <p className={`text-[11px] ${mutedText}`}>Page {liveClassPage} of {liveClassPages} · {liveClassTotal} classes</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={liveClassPage <= 1 || liveClassLoading} onClick={() => setLiveClassPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-3 py-1.5 text-xs font-bold disabled:opacity-40">Previous</button>
+              <button type="button" disabled={liveClassPage >= liveClassPages || liveClassLoading} onClick={() => setLiveClassPage((page) => Math.min(liveClassPages, page + 1))} className="rounded-lg border px-3 py-1.5 text-xs font-bold disabled:opacity-40">Next</button>
+            </div>
           </div>
         </section>
       </div>

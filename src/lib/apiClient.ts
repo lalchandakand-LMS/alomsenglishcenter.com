@@ -882,6 +882,7 @@ export const apiClient = {
       userOptions: Array<Pick<UserProfile, 'id' | 'uid' | 'email' | 'displayName' | 'role' | 'active' | 'createdAt'>>;
       courses: Course[];
       liveClasses: LiveClass[];
+      liveClassCount: number;
       payments: PaymentTransaction[];
       enrollments: Enrollment[];
       admissionApplications: AdmissionApplication[];
@@ -893,6 +894,10 @@ export const apiClient = {
     }>(`/api/admin/overview?today=${encodeURIComponent(today)}`),
 
 
+  getAdminLiveClasses: (filters: { page: number; limit?: number; search?: string }) => {
+    const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '' });
+    return request<{ liveClasses: LiveClass[]; page: number; limit: number; total: number; totalPages: number }>('/api/admin/live-classes?' + params.toString());
+  },
   getAdminCourses: (filters: { page: number; limit?: number; status?: 'all' | 'published' | 'draft' | 'trash'; category?: string; search?: string; sort?: 'newest' | 'enrolled' | 'price' }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25),
