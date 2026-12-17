@@ -224,6 +224,58 @@ employeeAdminRouter.patch('/:uid', async (req: AuthenticatedRequest, res) => {
   }
 });
 
+employeePortalRouter.get('/employee/students', requireRole('employee'), requireEmployeePermission('students.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = String(req.user!.branchId || '');
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is not configured.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      "SELECT uid, email, display_name, phone, created_at FROM users WHERE role = 'student' AND branch_id = ? AND active = 1 ORDER BY created_at DESC LIMIT 200",
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ students: rows.map((row) => ({ uid: String(row.uid), email: String(row.email), displayName: String(row.display_name), phone: String(row.phone || ''), createdAt: String(row.created_at) })) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch students.' });
+  }
+});
+
+employeePortalRouter.post('/employee/students', requireRole('employee'), requireEmployeePermission('students.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = (req.body || {}) as { displayName?: unknown; email?: unknown; phone?: unknown; password?: unknown };
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const branchId = String(req.user!.branchId || '');
+    if (displayName.length < 2 || displayName.length > 100 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 191 || password.length < 8 || password.length > 128 || !branchId) {
+      res.status(400).json({ error: 'Provide a valid student name, email, password and assigned employee branch.' }); return;
+    }
+    const db = getDb();
+    const branch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [branchId]);
+    if (!branch) { res.status(403).json({ error: 'The assigned branch is no longer active.' }); return; }
+    const existing = await db.get<{ uid: string }>('SELECT uid FROM users WHERE email = ?', [email]);
+    if (existing) { res.status(409).json({ error: 'An account with this email already exists.' }); return; }
+    const normalizedPhone = phone.replace(/[\\s()+-]/g, '');
+    if (phone && !/^\\d{8,15}$/.test(normalizedPhone)) { res.status(400).json({ error: 'Please enter a valid mobile number.' }); return; }
+    const uid = 'usr-' + crypto.randomUUID();
+    const now = new Date().toISOString();
+    const passwordHash = await hashSecret(password);
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, email, passwordHash, displayName, phone, 'student', branchId, now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), req.user!.email, 'employee', 'employee_student_created', 'Employee ' + req.user!.uid + ' created student ' + uid + ' in assigned branch ' + branchId + '.', now]
+      );
+    });
+    res.status(201).json({ student: { uid, email, displayName, phone, createdAt: now, branchId } });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to create branch student.' });
+  }
+});
+
 employeePortalRouter.get('/employee/me', requireRole('employee'), async (req: AuthenticatedRequest, res) => {
   try {
     const employee = await loadEmployee(req.user!.uid);
