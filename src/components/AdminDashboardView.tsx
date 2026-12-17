@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Award,
@@ -193,7 +193,7 @@ function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: 
     setEditingUid(null);
     setForm({ displayName: '', email: '', phone: '', password: '', jobTitle: '', branchId: campuses.find((item) => item.active !== false && !item.suspended)?.id || '', permissions: [] });
   };
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
     try {
