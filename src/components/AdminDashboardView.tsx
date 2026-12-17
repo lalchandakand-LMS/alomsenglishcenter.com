@@ -1087,7 +1087,37 @@ function AdminOperationsPanels({
   const [admissionDirectoryPages, setAdmissionDirectoryPages] = useState(0);
   const [admissionDirectoryLoading, setAdmissionDirectoryLoading] = useState(false);
 
-  const userDirectorySearchRef = useRef(q);  const userDirectorySearchRef = useRef(q);
+  const admissionDirectorySearchRef = useRef(q);
+  useEffect(() => {
+    if (tab !== 'enrollments') return;
+    if (admissionDirectoryPage !== 1 && q !== admissionDirectorySearchRef.current) {
+      setAdmissionDirectoryPage(1);
+      admissionDirectorySearchRef.current = q;
+      return;
+    }
+    admissionDirectorySearchRef.current = q;
+    let active = true;
+    setAdmissionDirectoryLoading(true);
+    void adminApi.getAdminAdmissionApplications({ page: admissionDirectoryPage, limit: 25, search: q })
+      .then((result) => {
+        if (!active) return;
+        const lastPage = Math.max(1, result.totalPages);
+        if (admissionDirectoryPage > lastPage) {
+          setAdmissionDirectoryPage(lastPage);
+          return;
+        }
+        setAdmissionDirectory(result.applications);
+        setAdmissionDirectoryTotal(result.total);
+        setAdmissionDirectoryPages(result.totalPages);
+      })
+      .catch((error) => {
+        if (active) onNotify(error instanceof Error ? error.message : 'Unable to load admission applications.');
+      })
+      .finally(() => { if (active) setAdmissionDirectoryLoading(false); });
+    return () => { active = false; };
+  }, [tab, admissionDirectoryPage, admissionApplications, q, adminApi, onNotify]);
+
+  const userDirectorySearchRef = useRef(q);
   const userDirectoryRole = tab === 'students' ? 'student' : tab === 'teachers' ? 'teacher' : tab === 'guardians' ? 'guardian' : 'other';
   useEffect(() => {
     if (!['students', 'teachers', 'guardians', 'users'].includes(tab)) return;
