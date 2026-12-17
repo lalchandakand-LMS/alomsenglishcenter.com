@@ -99,7 +99,7 @@ function BranchTabContent({
   const todayKey = localDateKey(now);
   const monthKey = todayKey.slice(0,7);
   const scopedAttendance = attendance.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId || (selectedBranchId === user.branchId && a.branchName === assignedBranchName));
-  const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' || a.branchId === selectedBranchId);
+  const scopedAdmissions = admissions.filter((a) => selectedBranchId === 'all' ? user.role === 'admin' : a.branchId === selectedBranchId);
   const todayAttendance = scopedAttendance.filter((a) => localDateKey(a.sessionDate) === todayKey);
   const todayPresent = todayAttendance.filter((a) => a.status === 'present').length;
   const todayLate = todayAttendance.filter((a) => a.status === 'late').length;
@@ -110,7 +110,8 @@ function BranchTabContent({
   const pendingAdmissions = scopedAdmissions.filter((a) => ['pending','submitted','unverified','due'].includes(a.status.toLowerCase()));
   const recentAdmissions = [...scopedAdmissions].sort((a,b) => Date.parse(b.createdAt)-Date.parse(a.createdAt));
   const todayCollection = scopedAdmissions.filter((a) => localDateKey(a.createdAt) === todayKey && ['paid','verified','success','completed','approved'].includes(a.status.toLowerCase())).reduce((sum,a) => sum + a.amountBdt, 0);
-  const activeNotices = notices.filter((n) => n.active && (!n.branchName || n.branchName === assignedBranchName));
+  const selectedBranchName = branches.find((b) => b.id === selectedBranchId)?.nameEn || assignedBranchName;
+  const scopedNotices = notices.filter((n) => n.active && (!n.branchName || (user.role === 'admin' && selectedBranchId === 'all') || n.branchName === selectedBranchName));
 
   const [attForm, setAttForm] = useState({
     studentEmail: '',
@@ -168,14 +169,14 @@ function BranchTabContent({
       a.courseTitle.toLowerCase().includes(q) ||
       a.branchName.toLowerCase().includes(q)
   );
-  const filteredAdmissions = admissions.filter(
+  const filteredAdmissions = scopedAdmissions.filter(
     (ad) =>
       !q ||
       ad.studentName.toLowerCase().includes(q) ||
       ad.txId.toLowerCase().includes(q) ||
       ad.courseTitle.toLowerCase().includes(q)
   );
-  const filteredNotices = notices.filter(
+  const filteredNotices = scopedNotices.filter(
     (n) =>
       !q ||
       n.titleEn.toLowerCase().includes(q) ||
@@ -228,7 +229,7 @@ function BranchTabContent({
               <div className="rounded-xl border border-dashed border-cyan-300/20 p-3"><p className="text-xs font-bold">{t('আজকের ব্যাচ শিডিউল','Today’s Batch Schedule')}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{t('ব্যাচ, রুম ও শিক্ষক বরাদ্দের শিডিউল ডেটা এখনো Branch API-তে নেই। তাই এখানে কোনো অনুমানভিত্তিক ক্লাস দেখানো হচ্ছে না।','Batch, room and teacher schedule data is not yet available in the Branch API. No sample classes are shown.')}</p><button type="button" onClick={()=>onSelectTab('attendance')} className="mt-3 rounded-lg bg-cyan-500 px-3 py-2 text-[10px] font-extrabold text-slate-950">{t('উপস্থিতি নিন','Mark Attendance')}</button></div>
             </section>
           </div>
-          <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('ক্যাম্পাস নোটিশ','Campus Notices')}</h2><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300"><Plus className="h-3.5 w-3.5"/>{t('নতুন নোটিশ','New Notice')}</button></div>{activeNotices.slice(0,5).map((n)=><div key={n.id} className={`rounded-xl p-3 ${subPanelCls}`}><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{isBn?n.titleBn:n.titleEn}</p>{n.pinned&&<span className="inline-flex items-center gap-1 text-[10px] text-amber-300"><Pin className="h-3 w-3"/>{t('পিন করা','Pinned')}</span>}</div><p className={`mt-1 text-[10px] ${mutedText}`}>{isBn?n.bodyBn:n.bodyEn}</p><p className="mt-2 text-[10px] text-slate-500">{n.dateLabel} · {t('মেয়াদ নির্ধারিত নয়','No expiry configured')}</p></div>)}{activeNotices.length===0&&<p className={`text-xs ${mutedText}`}>{t('এই ক্যাম্পাসে কোনো সক্রিয় নোটিশ নেই।','No active notices for this campus.')}</p>}</section>
+          <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('ক্যাম্পাস নোটিশ','Campus Notices')}</h2><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300"><Plus className="h-3.5 w-3.5"/>{t('নতুন নোটিশ','New Notice')}</button></div>{scopedNotices.slice(0,5).map((n)=><div key={n.id} className={`rounded-xl p-3 ${subPanelCls}`}><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{isBn?n.titleBn:n.titleEn}</p>{n.pinned&&<span className="inline-flex items-center gap-1 text-[10px] text-amber-300"><Pin className="h-3 w-3"/>{t('পিন করা','Pinned')}</span>}</div><p className={`mt-1 text-[10px] ${mutedText}`}>{isBn?n.bodyBn:n.bodyEn}</p><p className="mt-2 text-[10px] text-slate-500">{n.dateLabel} · {t('মেয়াদ নির্ধারিত নয়','No expiry configured')}</p></div>)}{scopedNotices.length===0&&<p className={`text-xs ${mutedText}`}>{t('এই ক্যাম্পাসে কোনো সক্রিয় নোটিশ নেই।','No active notices for this campus.')}</p>}</section>
         </div>
       )}
 
