@@ -1132,7 +1132,7 @@ function AdminOperationsPanels({
   const [guardianReportError, setGuardianReportError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (tab !== 'branches') return;
+    if (tab !== 'guardians') return;
     let cancelled = false;
     setGuardianReportLoading(true);
     setGuardianReportError(null);
