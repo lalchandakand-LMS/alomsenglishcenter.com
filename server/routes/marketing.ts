@@ -187,7 +187,7 @@ async function updateCampaign(req: AuthenticatedRequest, res: Response, isAdmin:
         const allowedStatus: CampaignStatus[] = ['draft', 'approved', 'rejected', 'completed', 'pending_approval'];
         const status = body.status === undefined ? existing.status : body.status as CampaignStatus;
         const approvedBudget = body.approvedBudgetBdt === undefined ? existing.approvedBudgetBdt : Number(body.approvedBudgetBdt);
-        if (!allowedStatus.includes(status) || !Number.isFinite(approvedBudget) || approvedBudget < 0 || approvedBudget > 100000000) { failure = 'Invalid approval status or budget.'; return current; }
+        if (!allowedStatus.includes(status) || !Number.isFinite(approvedBudget) || approvedBudget < 0 || approvedBudget > existing.requestedBudgetBdt) { failure = 'Invalid approval status or budget.'; return current; }
         updated = { ...existing, status, approvedBudgetBdt: Math.round(approvedBudget), adminNote: String(body.adminNote ?? existing.adminNote).slice(0, 1000), updatedAt: new Date().toISOString() };
       } else {
         if (body.status !== undefined && body.status !== 'draft' && body.status !== 'pending_approval') { failure = 'Marketing staff cannot approve campaigns or set approved budgets.'; return current; }
@@ -214,6 +214,5 @@ marketingEmployeeRouter.use(requireRole('employee'));
 marketingEmployeeRouter.get('/employee/marketing', requireEmployeePermission('seo.manage'), responseData);
 marketingEmployeeRouter.get('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), employeeCampaignData);
 marketingEmployeeRouter.put('/employee/marketing/seo', requireEmployeePermission('seo.manage'), saveSeo);
-marketingEmployeeRouter.get('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), responseData);
 marketingEmployeeRouter.post('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), (req, res) => createCampaign(req, res, false));
 marketingEmployeeRouter.patch('/employee/marketing/campaigns/:id', requireEmployeePermission('marketing.promote'), (req, res) => updateCampaign(req, res, false));
