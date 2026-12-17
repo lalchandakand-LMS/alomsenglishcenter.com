@@ -1092,6 +1092,34 @@ function AdminOperationsPanels({
     return () => { cancelled = true; };
   }, [adminApi, tab, attendancePage, attendance]);
 
+
+  const [branchManagerRows, setBranchManagerRows] = useState<BranchManagerProfile[]>(branchManagers);
+  const [branchManagerPage, setBranchManagerPage] = useState(1);
+  const [branchManagerPages, setBranchManagerPages] = useState(1);
+  const [branchManagerTotal, setBranchManagerTotal] = useState(branchManagers.length);
+  const [branchManagerSearch, setBranchManagerSearch] = useState('');
+  const [branchManagerLoading, setBranchManagerLoading] = useState(false);
+  const [branchManagerError, setBranchManagerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'branches') return;
+    let cancelled = false;
+    setBranchManagerLoading(true);
+    setBranchManagerError(null);
+    void adminApi.getAdminBranchManagers({ page: branchManagerPage, limit: 25, search: branchManagerSearch })
+      .then((result) => {
+        if (cancelled) return;
+        setBranchManagerRows(result.branchManagers);
+        setBranchManagerTotal(result.total);
+        setBranchManagerPages(Math.max(1, result.totalPages));
+      })
+      .catch((error) => {
+        if (!cancelled) setBranchManagerError(error instanceof Error ? error.message : 'Unable to load branch managers.');
+      })
+      .finally(() => { if (!cancelled) setBranchManagerLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, branchManagerPage, branchManagerSearch, branchManagers]);
+
   const [guardianReportRows, setGuardianReportRows] = useState<GuardianReport[]>(guardianReports);
   const [guardianReportPage, setGuardianReportPage] = useState(1);
   const [guardianReportPages, setGuardianReportPages] = useState(1);
@@ -3692,8 +3720,15 @@ function AdminOperationsPanels({
             {bmForm.id && <button type="button" onClick={() => setBmForm({ name: '', email: '', branchName: 'Uttara Campus', city: 'Dhaka', phone: '' })} className="col-span-2 h-9 rounded-lg border border-slate-500/30 font-bold">Cancel Edit</button>}
           </form>
 
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input value={branchManagerSearch} onChange={(event) => { setBranchManagerSearch(event.target.value); setBranchManagerPage(1); }} placeholder="Search manager, email, branch, city or phone..." className={`h-9 min-w-0 flex-1 rounded-lg border px-3 ${inputCls}`} />
+            <span className={mutedText}>{branchManagerTotal} managers</span>
+          </div>
+          {branchManagerError && <p className="text-rose-400">{branchManagerError}</p>}
+          {branchManagerLoading && <p className={mutedText}>Loading branch managers...</p>}
           <div className="space-y-2">
-            {branchManagers.map((bm) => (
+            {branchManagerRows.map((bm) => (
               <div key={bm.id} className={`rounded-xl border p-3 flex justify-between items-center ${subPanelCls}`}>
                 <div>
                   <p className="font-bold">{bm.name} · {bm.branchName}</p>
@@ -3720,6 +3755,14 @@ function AdminOperationsPanels({
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-slate-500/10 pt-3">
+            <span className={mutedText}>Page {branchManagerTotal === 0 ? 0 : branchManagerPage} / {branchManagerPages}</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={branchManagerPage <= 1 || branchManagerLoading} onClick={() => setBranchManagerPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Previous</button>
+              <button type="button" disabled={branchManagerPage >= branchManagerPages || branchManagerLoading} onClick={() => setBranchManagerPage((page) => Math.min(branchManagerPages, page + 1))} className="rounded-lg border border-slate-500/25 px-3 py-2 font-bold disabled:opacity-40">Next</button>
+            </div>
           </div>
         </div>
 
