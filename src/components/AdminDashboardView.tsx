@@ -3140,7 +3140,7 @@ function AdminOperationsPanels({
                     {stu?.displayName || enr.userId} ({stu?.email || ''}) → {crs?.title || enr.courseId}
                   </p>
                   <p className={`text-[11px] font-mono ${mutedText}`}>
-                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
+                    Progress: {enr.progressPercent}% · Status: {enr.status} · Batch: {enr.batchName || batches.find((batch) => batch.id === enr.batchId)?.name || 'Not assigned'}
                   </p>
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
