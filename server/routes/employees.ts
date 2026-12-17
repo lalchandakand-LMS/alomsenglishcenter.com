@@ -167,9 +167,11 @@ employeeAdminRouter.patch('/:uid', async (req: AuthenticatedRequest, res) => {
       const jobTitle = body.jobTitle === undefined ? String(target.job_title) : String(body.jobTitle).trim();
       const branchId = body.branchId === undefined ? String(target.branch_id || '') : String(body.branchId).trim();
       const active = body.active === undefined ? Number(target.active ?? 1) : body.active === true ? 1 : body.active === false ? 0 : -1;
-      const permissions = body.permissions === undefined ? null : body.permissions;
+      const permissions: EmployeePermission[] | null = body.permissions === undefined
+        ? null
+        : validPermissionList(body.permissions) ? body.permissions : [];
       if (jobTitle.length < 2 || jobTitle.length > 100 || !branchId || active < 0 ||
-          (permissions !== null && !validPermissionList(permissions))) {
+          (body.permissions !== undefined && !validPermissionList(body.permissions))) {
         return { status: 400, error: 'Invalid job title, branch, active status or permissions.' };
       }
       const branch = await tx.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [branchId]);
