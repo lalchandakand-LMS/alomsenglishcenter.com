@@ -35,6 +35,10 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   const [profile, setProfile] = useState<EmployeeProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [students, setStudents] = useState<Array<{ uid: string; email: string; displayName: string; phone: string; createdAt: string }>>([]);
+  const [studentsError, setStudentsError] = useState('');
+  const [studentForm, setStudentForm] = useState({ displayName: '', email: '', phone: '', password: '' });
+  const [creatingStudent, setCreatingStudent] = useState(false);
   useEffect(() => {
     let active = true;
     apiClient.getEmployeeProfile()
@@ -43,6 +47,14 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!profile?.permissions.includes('students.read')) return;
+    let active = true;
+    apiClient.getEmployeeStudents()
+      .then((result) => { if (active) setStudents(result.students); })
+      .catch((err) => { if (active) setStudentsError(err instanceof Error ? err.message : 'Students could not be loaded.'); });
+    return () => { active = false; };
+  }, [profile?.permissions]);
   const bn = lang === 'bn';
   return (
     <main className="min-h-[70vh] px-4 py-8 sm:px-8">
@@ -72,6 +84,32 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
                 ))}
               </div>
             ) : <p className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm">{bn ? 'এখনো কোনো কাজের অনুমতি দেওয়া হয়নি। Admin-এর সঙ্গে যোগাযোগ করুন।' : 'No work permissions have been assigned yet. Please contact the Admin.'}</p>}
+          </section>
+        )}
+        {profile?.permissions.includes('students.read') && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'শাখার শিক্ষার্থী' : 'Students in your branch'}</h2>
+            <p className="mt-1 text-xs text-slate-500">{bn ? 'সিস্টেম শুধু আপনার নির্ধারিত শাখার শিক্ষার্থী দেখায়।' : 'The server limits this list to your assigned branch.'}</p>
+            {studentsError && <p role="alert" className="mt-3 text-sm text-red-500">{studentsError}</p>}
+            <div className="mt-4 space-y-2">{students.map((student) => <div key={student.uid} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{student.displayName}</span><span className="text-slate-500">{student.email}</span></div>)}{!students.length && !studentsError && <p className="text-sm text-slate-500">{bn ? 'এই শাখায় কোনো সক্রিয় শিক্ষার্থী পাওয়া যায়নি।' : 'No active students found in this branch.'}</p>}</div>
+            {profile.permissions.includes('students.manage') && (
+              <form className="mt-5 grid gap-3 border-t border-slate-500/15 pt-5 sm:grid-cols-2" onSubmit={async (event) => {
+                event.preventDefault(); setCreatingStudent(true); setStudentsError('');
+                try {
+                  await apiClient.createEmployeeStudent(studentForm);
+                  setStudentForm({ displayName: '', email: '', phone: '', password: '' });
+                  const refreshed = await apiClient.getEmployeeStudents(); setStudents(refreshed.students);
+                } catch (err) { setStudentsError(err instanceof Error ? err.message : 'Student could not be created.'); }
+                finally { setCreatingStudent(false); }
+              }}>
+                <h3 className="sm:col-span-2 text-sm font-extrabold">{bn ? 'নতুন শিক্ষার্থী যোগ করুন' : 'Add a student to your branch'}</h3>
+                <input required minLength={2} maxLength={100} placeholder={bn ? 'শিক্ষার্থীর নাম' : 'Student name'} value={studentForm.displayName} onChange={(e) => setStudentForm((v) => ({ ...v, displayName: e.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                <input required type="email" placeholder="Email" value={studentForm.email} onChange={(e) => setStudentForm((v) => ({ ...v, email: e.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                <input type="tel" placeholder={bn ? 'মোবাইল' : 'Mobile'} value={studentForm.phone} onChange={(e) => setStudentForm((v) => ({ ...v, phone: e.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                <input required type="password" minLength={8} maxLength={128} autoComplete="new-password" placeholder={bn ? 'প্রাথমিক পাসওয়ার্ড' : 'Initial password'} value={studentForm.password} onChange={(e) => setStudentForm((v) => ({ ...v, password: e.target.value }))} className="h-10 rounded-lg border border-slate-500/25 bg-transparent px-3 text-sm" />
+                <button disabled={creatingStudent} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 sm:col-span-2">{creatingStudent ? (bn ? 'তৈরি হচ্ছে…' : 'Creating…') : (bn ? 'শিক্ষার্থী তৈরি করুন' : 'Create student')}</button>
+              </form>
+            )}
           </section>
         )}
       </section>
