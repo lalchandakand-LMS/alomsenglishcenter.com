@@ -49,7 +49,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
       const result = isAdmin
-        ? await apiClient.createAdminMarketingCampaign({ ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt) })
+        ? await apiClient.createAdminMarketingCampaign({ ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt), submitForApproval: true })
         : await apiClient.createEmployeeMarketingCampaign({ ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt), submitForApproval: true });
       setCampaigns((current) => [result.campaign, ...current]);
       setForm((current) => ({ ...current, title: '', objective: '', content: '' }));
