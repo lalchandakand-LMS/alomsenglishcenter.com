@@ -272,12 +272,6 @@ export function AdminDashboardView({
   const [batches, setBatches] = useState<CourseBatch[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
-  const [auditLogs, setAuditLogs] = useState<ActivityLog[]>([]);
-  const [auditLogPage, setAuditLogPage] = useState(1);
-  const [auditLogTotal, setAuditLogTotal] = useState(0);
-  const [auditLogPages, setAuditLogPages] = useState(1);
-  const [auditLogLoading, setAuditLogLoading] = useState(false);
-  const [auditLogError, setAuditLogError] = useState<string | null>(null);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
@@ -402,24 +396,6 @@ export function AdminDashboardView({
     void loadOverview();
   }, [loadOverview]);
 
-  useEffect(() => {
-    if (!isAdminUser || activeTab !== 'audit-logs') return;
-    let cancelled = false;
-    setAuditLogLoading(true);
-    setAuditLogError(null);
-    void adminApi.getAdminActivityLogs({ page: auditLogPage, limit: 25 })
-      .then((result) => {
-        if (cancelled) return;
-        setAuditLogs(result.logs);
-        setAuditLogTotal(result.total);
-        setAuditLogPages(Math.max(1, result.totalPages));
-      })
-      .catch((error) => {
-        if (!cancelled) setAuditLogError(error instanceof Error ? error.message : 'Unable to load audit logs.');
-      })
-      .finally(() => { if (!cancelled) setAuditLogLoading(false); });
-    return () => { cancelled = true; };
-  }, [adminApi, isAdminUser, activeTab, auditLogPage]);
 
   const handleUnlockPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1060,6 +1036,30 @@ function AdminOperationsPanels({
   const [backupStatus, setBackupStatus] = useState<Awaited<ReturnType<typeof apiClient.getUpdateCenterStatus>> | null>(null);
   const [backupStatusError, setBackupStatusError] = useState(false);
   const [clockNow, setClockNow] = useState(() => new Date());
+  const [auditLogs, setAuditLogs] = useState<ActivityLog[]>([]);
+  const [auditLogPage, setAuditLogPage] = useState(1);
+  const [auditLogTotal, setAuditLogTotal] = useState(0);
+  const [auditLogPages, setAuditLogPages] = useState(1);
+  const [auditLogLoading, setAuditLogLoading] = useState(false);
+  const [auditLogError, setAuditLogError] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab !== 'audit-logs') return;
+    let cancelled = false;
+    setAuditLogLoading(true);
+    setAuditLogError(null);
+    void adminApi.getAdminActivityLogs({ page: auditLogPage, limit: 25 })
+      .then((result) => {
+        if (cancelled) return;
+        setAuditLogs(result.logs);
+        setAuditLogTotal(result.total);
+        setAuditLogPages(Math.max(1, result.totalPages));
+      })
+      .catch((error) => {
+        if (!cancelled) setAuditLogError(error instanceof Error ? error.message : 'Unable to load audit logs.');
+      })
+      .finally(() => { if (!cancelled) setAuditLogLoading(false); });
+    return () => { cancelled = true; };
+  }, [adminApi, tab, auditLogPage]);
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(new Date()), 1000);
     return () => window.clearInterval(timer);
