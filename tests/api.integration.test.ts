@@ -2988,8 +2988,10 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     activeEnrollments: number; completedEnrollments: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number;
     attendancePresentToday: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
-  } }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  }; branchManagers: unknown[]; guardianReports: unknown[] }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
+  assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
+  assert.deepEqual(response.data.guardianReports, [], 'Guardian reports are loaded only by the paginated workspace endpoint');
   const summary = response.data.analytics;
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"

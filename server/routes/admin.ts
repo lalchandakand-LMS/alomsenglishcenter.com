@@ -599,12 +599,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     const logs = await db.all<Record<string, unknown>>(
       'SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 150'
     );
-    const branchManagers = await db.all<Record<string, unknown>>(
-      'SELECT * FROM branch_managers ORDER BY name ASC'
-    );
-    const guardianReports = await db.all<Record<string, unknown>>(
-      'SELECT guardian_reports.*, users.email AS student_email FROM guardian_reports LEFT JOIN users ON users.uid = guardian_reports.student_id ORDER BY guardian_reports.created_at DESC'
-    );
+    // Branch managers and guardian reports are fetched by their dedicated paginated
+    // endpoints when those workspaces are opened; do not duplicate full-table reads here.
     const settings = await getSiteSettings(db);
     const requestedToday = String(_req.query.today || '');
     const today = requestedToday || new Date().toISOString().slice(0, 10);
@@ -719,30 +715,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         summary: String(l.summary),
         createdAt: String(l.created_at),
       })),
-      branchManagers: branchManagers.map((b) => ({
-        id: String(b.id),
-        name: String(b.name),
-        email: String(b.email),
-        branchName: String(b.branch_name),
-        city: String(b.city || 'Dhaka'),
-        phone: String(b.phone || ''),
-        active: Number(b.active) === 1,
-      })),
-      guardianReports: guardianReports.map((g) => ({
-        id: String(g.id),
-        guardianId: String(g.guardian_id || ''),
-        guardianEmail: String(g.guardian_email),
-        studentId: String(g.student_id || ''),
-        studentEmail: String(g.student_email || ''),
-        studentName: String(g.student_name),
-        branchName: String(g.branch_name || ''),
-        reportPeriod: String(g.report_period),
-        attendancePercent: Number(g.attendance_percent ?? 0),
-        examAverage: Number(g.exam_average ?? 0),
-        summaryNote: String(g.summary_note || ''),
-        createdBy: String(g.created_by || ''),
-        createdAt: String(g.created_at),
-      })),
+      // Compatibility fields remain empty; workspaces load these records on demand.
+      branchManagers: [],
+      guardianReports: [],
       settings,
     });
   } catch (err) {
