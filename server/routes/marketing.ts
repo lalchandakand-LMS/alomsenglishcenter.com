@@ -210,9 +210,8 @@ marketingAdminRouter.put('/seo', saveSeo);
 marketingAdminRouter.post('/campaigns', (req, res) => createCampaign(req, res, true));
 marketingAdminRouter.patch('/campaigns/:id', (req, res) => updateCampaign(req, res, true));
 
-marketingEmployeeRouter.use(requireRole('employee'));
-marketingEmployeeRouter.get('/employee/marketing', requireEmployeePermission('seo.manage'), responseData);
-marketingEmployeeRouter.get('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), employeeCampaignData);
-marketingEmployeeRouter.put('/employee/marketing/seo', requireEmployeePermission('seo.manage'), saveSeo);
-marketingEmployeeRouter.post('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), (req, res) => createCampaign(req, res, false));
-marketingEmployeeRouter.patch('/employee/marketing/campaigns/:id', requireEmployeePermission('marketing.promote'), (req, res) => updateCampaign(req, res, false));
+marketingEmployeeRouter.get('/employee/marketing', requireRole('employee'), requireEmployeePermission('seo.manage'), responseData);
+marketingEmployeeRouter.get('/employee/marketing/campaigns', requireRole('employee'), requireEmployeePermission('marketing.promote'), employeeCampaignData);
+marketingEmployeeRouter.put('/employee/marketing/seo', requireRole('employee'), requireEmployeePermission('seo.manage'), saveSeo);
+marketingEmployeeRouter.post('/employee/marketing/campaigns', requireRole('employee'), requireEmployeePermission('marketing.promote'), (req, res) => createCampaign(req, res, false));
+marketingEmployeeRouter.patch('/employee/marketing/campaigns/:id', requireRole('employee'), requireEmployeePermission('marketing.promote'), (req, res) => updateCampaign(req, res, false));
