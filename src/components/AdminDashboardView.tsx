@@ -261,6 +261,7 @@ export function AdminDashboardView({
   const [users, setUsers] = useState<AdminUserOption[]>([]);
   const [analyticsSummary, setAnalyticsSummary] = useState<AdminAnalyticsSummary | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [courseStats, setCourseStats] = useState<{ totalCourses: number; categoryCounts: Record<string, number> } | null>(null);
   const [liveClasses, setLiveClasses] = useState<LiveClass[]>([]);
   const [liveClassCount, setLiveClassCount] = useState(0);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -354,6 +355,12 @@ export function AdminDashboardView({
       setAnalyticsSummary(ov.analytics);
       setUsers(ov.userOptions);
       setCourses(ov.courses);
+      try {
+        setCourseStats(await adminApi.getAdminCourseStats());
+      } catch {
+        // Keep the existing overview-backed category counts as a safe fallback.
+        setCourseStats(null);
+      }
       setLiveClasses(ov.liveClasses);
       setLiveClassCount(ov.liveClassCount);
       // Assignment data is a secondary admin workspace feed. A temporary failure here
@@ -692,7 +699,7 @@ export function AdminDashboardView({
       {activeTab === 'visitor-analytics' ? (
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
       ) : activeTab === 'categories' ? (
-        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
+        <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} courseStats={courseStats} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
       ) : activeTab === 'media' ? (
         <AdminMediaLibraryTab />
       ) : activeTab === 'cms' || activeTab === 'colors' ? (
