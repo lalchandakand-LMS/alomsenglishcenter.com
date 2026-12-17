@@ -113,11 +113,18 @@ function mapCampaign(value: unknown): MarketingCampaign[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is MarketingCampaign => Boolean(item && typeof item === 'object' && typeof (item as MarketingCampaign).id === 'string'));
 }
-async function responseData(res: Response) {
+async function responseData(req: AuthenticatedRequest, res: Response) {
   const settings = await getSiteSettings();
-  const campaigns = mapCampaign((settings as SiteSettings & { marketingCampaigns?: unknown }).marketingCampaigns);
+  let campaigns = mapCampaign((settings as SiteSettings & { marketingCampaigns?: unknown }).marketingCampaigns);
+  if (req.user?.role === 'employee') campaigns = campaigns.filter((item) => item.createdBy === req.user!.uid);
   res.setHeader('Cache-Control', 'no-store');
   res.json({ seo: safeSeo(settings), campaigns });
+}
+async function employeeCampaignData(req: AuthenticatedRequest, res: Response) {
+  const settings = await getSiteSettings();
+  const campaigns = mapCampaign(settings.marketingCampaigns).filter((item) => item.createdBy === req.user!.uid);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ campaigns });
 }
 async function saveSeo(req: AuthenticatedRequest, res: Response) {
   const settings = await getSiteSettings();
@@ -205,6 +212,7 @@ marketingAdminRouter.patch('/campaigns/:id', (req, res) => updateCampaign(req, r
 
 marketingEmployeeRouter.use(requireRole('employee'));
 marketingEmployeeRouter.get('/employee/marketing', requireEmployeePermission('seo.manage'), responseData);
+marketingEmployeeRouter.get('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), employeeCampaignData);
 marketingEmployeeRouter.put('/employee/marketing/seo', requireEmployeePermission('seo.manage'), saveSeo);
 marketingEmployeeRouter.get('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), responseData);
 marketingEmployeeRouter.post('/employee/marketing/campaigns', requireEmployeePermission('marketing.promote'), (req, res) => createCampaign(req, res, false));
