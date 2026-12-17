@@ -18,6 +18,13 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'students.read': { en: 'View students', bn: 'শিক্ষার্থী দেখা' },
   'students.manage': { en: 'Manage students', bn: 'শিক্ষার্থী পরিচালনা' },
   'admissions.read': { en: 'View admissions', bn: 'ভর্তি আবেদন দেখা' },
+  'payments.read': { en: 'View payments', bn: 'পেমেন্ট দেখা' },
+  'attendance.read': { en: 'View attendance', bn: 'উপস্থিতি দেখা' },
+  'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
+  'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
+  'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
+  'branches.read': { en: 'View branch details', bn: 'শাখার তথ্য দেখা' },
+  'admissions.read': { en: 'View admissions', bn: 'ভর্তি আবেদন দেখা' },
   'admissions.manage': { en: 'Manage admissions', bn: 'ভর্তি পরিচালনা' },
   'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
   'courses.manage': { en: 'Manage courses', bn: 'কোর্স পরিচালনা' },
@@ -39,6 +46,16 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   const [studentsError, setStudentsError] = useState('');
   const [studentForm, setStudentForm] = useState({ displayName: '', email: '', phone: '', password: '' });
   const [creatingStudent, setCreatingStudent] = useState(false);
+  const [workspace, setWorkspace] = useState<{
+    admissions?: Array<{ id: string; applicantName: string; phone: string; email: string; status: string; createdAt: string }>;
+    payments?: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }>;
+    attendance?: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }>;
+    courses?: Array<{ id: string; title: string; category: string; level: string; priceBdt: number; published: boolean }>;
+    liveClasses?: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; active: boolean }>;
+    branch?: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string };
+    reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
+  }>({});
+  const [workspaceError, setWorkspaceError] = useState('');
   useEffect(() => {
     let active = true;
     apiClient.getEmployeeProfile()
@@ -55,6 +72,21 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
       .catch((err) => { if (active) setStudentsError(err instanceof Error ? err.message : 'Students could not be loaded.'); });
     return () => { active = false; };
   }, [profile?.permissions]);
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    const permissions = new Set(profile.permissions);
+    const tasks: Promise<void>[] = [];
+    if (permissions.has('admissions.read')) tasks.push(apiClient.getEmployeeAdmissions().then((r) => { if (active) setWorkspace((v) => ({ ...v, admissions: r.applications })); }));
+    if (permissions.has('payments.read')) tasks.push(apiClient.getEmployeePayments().then((r) => { if (active) setWorkspace((v) => ({ ...v, payments: r.payments })); }));
+    if (permissions.has('attendance.read')) tasks.push(apiClient.getEmployeeAttendance().then((r) => { if (active) setWorkspace((v) => ({ ...v, attendance: r.attendance })); }));
+    if (permissions.has('courses.read')) tasks.push(apiClient.getEmployeeCourses().then((r) => { if (active) setWorkspace((v) => ({ ...v, courses: r.courses })); }));
+    if (permissions.has('live_classes.read')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
+    if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
+    if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
+    Promise.all(tasks).catch((err) => { if (active) setWorkspaceError(err instanceof Error ? err.message : 'Some branch information could not be loaded.'); });
+    return () => { active = false; };
+  }, [profile]);
   const bn = lang === 'bn';
   return (
     <main className="min-h-[70vh] px-4 py-8 sm:px-8">
@@ -85,6 +117,40 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
               </div>
             ) : <p className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm">{bn ? 'এখনো কোনো কাজের অনুমতি দেওয়া হয়নি। Admin-এর সঙ্গে যোগাযোগ করুন।' : 'No work permissions have been assigned yet. Please contact the Admin.'}</p>}
           </section>
+        )}
+        {workspaceError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{workspaceError}</p>}
+        {workspace.reports && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'শাখার সারসংক্ষেপ' : 'Branch overview'}</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {[
+                [bn ? 'শিক্ষার্থী' : 'Students', workspace.reports.students],
+                [bn ? 'ভর্তি আবেদন' : 'Admissions', workspace.reports.admissions],
+                [bn ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', workspace.reports.pendingPayments],
+                [bn ? 'উপস্থিতি রেকর্ড' : 'Attendance records', workspace.reports.attendanceRecords],
+                [bn ? 'সক্রিয় লাইভ ক্লাস' : 'Live classes', workspace.reports.activeLiveClasses],
+              ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-slate-500/15 p-3"><p className="text-[10px] text-slate-500">{label}</p><p className="mt-1 text-xl font-black">{Number(value).toLocaleString()}</p></div>)}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2"><p className="rounded-lg bg-slate-500/5 p-3 text-xs">{bn ? 'অপেক্ষমাণ অর্থ' : 'Pending amount'}: ৳{workspace.reports.pendingAmountBdt.toLocaleString()}</p><p className="rounded-lg bg-slate-500/5 p-3 text-xs">{bn ? 'যাচাইকৃত অর্থ' : 'Verified amount'}: ৳{workspace.reports.verifiedAmountBdt.toLocaleString()}</p></div>
+          </section>
+        )}
+        {workspace.branch && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? workspace.branch.nameBn : workspace.branch.nameEn}</h2><p className="mt-2 text-sm text-slate-500">{bn ? workspace.branch.addressBn : workspace.branch.addressEn}</p><p className="mt-1 text-xs text-slate-500">{workspace.branch.city} · {workspace.branch.phone}</p></section>
+        )}
+        {workspace.admissions && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'ভর্তি আবেদন' : 'Admission applications'}</h2><div className="mt-4 space-y-2">{workspace.admissions.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{item.applicantName} · {item.phone}</span><span className="text-slate-500">{item.status}</span></div>)}{!workspace.admissions.length && <p className="text-sm text-slate-500">{bn ? 'কোনো আবেদন নেই।' : 'No applications.'}</p>}</div></section>
+        )}
+        {workspace.payments && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'পেমেন্ট রেকর্ড' : 'Payment records'}</h2><div className="mt-4 space-y-2">{workspace.payments.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="font-bold">৳{item.amountBdt.toLocaleString()} · {item.status}</span></div>)}{!workspace.payments.length && <p className="text-sm text-slate-500">{bn ? 'কোনো পেমেন্ট নেই।' : 'No payments.'}</p>}</div></section>
+        )}
+        {workspace.attendance && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2><div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span></div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
+        )}
+        {workspace.courses && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p></div>)}</div></section>
+        )}
+        {workspace.liveClasses && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'লাইভ ক্লাস' : 'Live classes'}</h2><div className="mt-4 space-y-2">{workspace.liveClasses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.instructorName} · {item.scheduledAt}</p></div>)}</div></section>
         )}
         {(profile?.permissions.includes('students.read') || profile?.permissions.includes('students.manage')) && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
