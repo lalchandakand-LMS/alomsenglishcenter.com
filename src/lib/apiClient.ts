@@ -1030,6 +1030,18 @@ export const apiClient = {
       }
     ),
 
+  getAdminEmployees: () =>
+    request<{ employees: Array<{ user: UserProfile; jobTitle: string; permissions: string[] }>; availablePermissions: string[] }>('/api/admin/employees'),
+
+  createEmployee: (payload: { displayName: string; email: string; phone?: string; password: string; jobTitle: string; branchId: string; permissions: string[] }) =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/admin/employees', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateEmployee: (uid: string, patch: { displayName?: string; phone?: string; jobTitle?: string; branchId?: string; active?: boolean; permissions?: string[] }) =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>(`/api/admin/employees/${encodeURIComponent(uid)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  getEmployeeProfile: () =>
+    request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
+
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
 
