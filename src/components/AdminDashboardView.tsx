@@ -1518,6 +1518,7 @@ function AdminOperationsPanels({
   const [couponCode, setCouponCode] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(20);
   const [couponExpires, setCouponExpires] = useState('');
+  const [couponActive, setCouponActive] = useState(true);
 
   // Branch Manager Form
   const [bmForm, setBmForm] = useState<{ id?: string; name: string; email: string; branchName: string; city: string; phone: string }>({
@@ -3221,10 +3222,11 @@ function AdminOperationsPanels({
                 code: couponCode.trim().toUpperCase(),
                 discountPercent: couponDiscount,
                 expiresAt: couponExpires || undefined,
-                active: true,
+                active: couponActive,
               });
               onNotify(`Coupon ${couponCode.toUpperCase()} (${couponDiscount}% OFF) saved.`);
               setCouponCode('');
+              setCouponActive(true);
               await loadCoupons();
             } catch (err) {
               onNotify(err instanceof Error ? err.message : 'Unable to save coupon.');
@@ -3233,7 +3235,7 @@ function AdminOperationsPanels({
           className={`rounded-2xl p-6 space-y-3 ${panelCls}`}
         >
           <h3 className="text-sm font-extrabold">Create or Update Promo Coupon</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             <input
               required
               value={couponCode}
@@ -3255,6 +3257,9 @@ function AdminOperationsPanels({
               onChange={(e) => setCouponExpires(e.target.value)}
               className={`h-9 px-3 rounded-lg border ${inputCls}`}
             />
+            <select value={couponActive ? "active" : "inactive"} onChange={(e) => setCouponActive(e.target.value === "active")} className={`h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="active">Active</option><option value="inactive">Inactive</option>
+            </select>
             <button
               type="submit"
               className="h-9 px-4 rounded-lg bg-[#1CAB55] text-white font-bold cursor-pointer"
@@ -3290,7 +3295,7 @@ function AdminOperationsPanels({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-              <button type="button" onClick={() => { setCouponCode(cpn.code); setCouponDiscount(cpn.discountPercent); setCouponExpires(cpn.expiresAt || ''); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
+              <button type="button" onClick={() => { setCouponCode(cpn.code); setCouponDiscount(cpn.discountPercent); setCouponExpires(cpn.expiresAt || ''); setCouponActive(cpn.active); }} className="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Edit</button>
               <button
                 type="button"
                 onClick={async () => {
