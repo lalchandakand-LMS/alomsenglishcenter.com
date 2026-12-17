@@ -5097,3 +5097,81 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
   }
 });
 
+
+
+test('marketing workspace enforces SEO-only fields and Admin campaign budget approval', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for marketing tests.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id);
+  const email = 'marketing-' + crypto.randomUUID() + '@example.com';
+  const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
+    method: 'POST', token: adminToken,
+    body: { displayName: 'Marketing Test Officer', email, password: 'MarketingSecure!2026', jobTitle: 'Marketing Officer', branchId: branch.id, permissions: ['seo.manage', 'marketing.promote'] },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.user.role, 'employee');
+
+  const login = await apiJson<{ token: string; user: { role: string } }>('/api/auth/login', {
+    method: 'POST', body: { email, password: 'MarketingSecure!2026' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.role, 'employee');
+  const employeeToken = login.data.token;
+
+  const seoRead = await apiJson<{ seo: { siteTitle: string; metaDescription: string; mixpanelToken?: string }; campaigns: unknown[] }>('/api/employee/marketing', { token: employeeToken });
+  assert.equal(seoRead.status, 200);
+  assert.equal(seoRead.data.seo.mixpanelToken, undefined, 'private analytics credentials must never be exposed to Marketing Officers');
+
+  const originalRow = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+  assert.ok(originalRow?.setting_json);
+  const original = JSON.parse(originalRow.setting_json) as Record<string, unknown>;
+  try {
+    const safeSeo = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token: employeeToken,
+      body: { siteTitle: 'AEC Marketing SEO Test', metaDescription: 'SEO test description', metaKeywords: 'English, IELTS', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '/pwa-512x512.png', landingPageSeo: {} },
+    });
+    assert.equal(safeSeo.status, 200);
+    const unsafeSeo = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token: employeeToken,
+      body: { siteTitle: 'Unsafe', mixpanelToken: 'attacker-controlled-secret' },
+    });
+    assert.equal(unsafeSeo.status, 400, 'the employee SEO endpoint must reject fields outside the public SEO allowlist');
+
+    const campaign = await apiJson<{ campaign: { id: string; status: string; requestedBudgetBdt: number; approvedBudgetBdt: number } }>('/api/employee/marketing/campaigns', {
+      method: 'POST', token: employeeToken,
+      body: { title: 'IELTS Admission Campaign', platform: 'facebook', objective: 'Generate IELTS course enquiries', content: 'Admissions are open', startDate: '2026-12-20', endDate: '2026-12-31', requestedBudgetBdt: 5000, submitForApproval: true },
+    });
+    assert.equal(campaign.status, 201);
+    assert.equal(campaign.data.campaign.status, 'pending_approval');
+    assert.equal(campaign.data.campaign.approvedBudgetBdt, 0);
+
+    const unauthorizedApproval = await apiJson('/api/employee/marketing/campaigns/' + encodeURIComponent(campaign.data.campaign.id), {
+      method: 'PATCH', token: employeeToken, body: { status: 'approved', approvedBudgetBdt: 5000 },
+    });
+    assert.equal(unauthorizedApproval.status, 403, 'Marketing Officer must not approve a campaign or set approved spend');
+
+    const adminList = await apiJson<{ campaigns: Array<{ id: string; status: string }> }>('/api/admin/marketing', { token: adminToken });
+    assert.equal(adminList.status, 200);
+    assert.ok(adminList.data.campaigns.some((item) => item.id === campaign.data.campaign.id));
+
+    const adminApproval = await apiJson<{ campaign: { status: string; approvedBudgetBdt: number } }>('/api/admin/marketing/campaigns/' + encodeURIComponent(campaign.data.campaign.id), {
+      method: 'PATCH', token: adminToken, body: { status: 'approved', approvedBudgetBdt: 4000, adminNote: 'Approved within budget.' },
+    });
+    assert.equal(adminApproval.status, 200);
+    assert.equal(adminApproval.data.campaign.status, 'approved');
+    assert.equal(adminApproval.data.campaign.approvedBudgetBdt, 4000);
+  } finally {
+    await db.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [originalRow!.setting_json, new Date().toISOString()]);
+  }
+
+  const noSeoPermissionEmail = 'marketing-no-seo-' + crypto.randomUUID() + '@example.com';
+  const noSeo = await apiJson<{ user: { uid: string } }>('/api/admin/employees', {
+    method: 'POST', token: adminToken,
+    body: { displayName: 'Promotion Only Officer', email: noSeoPermissionEmail, password: 'MarketingSecure!2026', jobTitle: 'Promotion Officer', branchId: branch.id, permissions: ['marketing.promote'] },
+  });
+  assert.equal(noSeo.status, 201);
+  const noSeoLogin = await apiJson<{ token: string }>('/api/auth/login', { method: 'POST', body: { email: noSeoPermissionEmail, password: 'MarketingSecure!2026' } });
+  assert.equal(noSeoLogin.status, 200);
+  const deniedSeo = await apiJson('/api/employee/marketing', { token: noSeoLogin.data.token });
+  assert.equal(deniedSeo.status, 403, 'SEO access must require seo.manage independently from promotion access');
+});
