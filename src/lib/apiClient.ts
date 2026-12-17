@@ -898,6 +898,15 @@ export const apiClient = {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '' });
     return request<{ liveClasses: LiveClass[]; page: number; limit: number; total: number; totalPages: number }>('/api/admin/live-classes?' + params.toString());
   },
+  getAdminCourseOptions: (filters: { search?: string; limit?: number } = {}) => {
+    const params = new URLSearchParams({
+      search: filters.search || '',
+      limit: String(filters.limit || 50),
+    });
+    return request<{ courses: Array<{ id: string; title: string; category: string; published: boolean }> }>(
+      '/api/admin/course-options?' + params.toString()
+    );
+  },
   getAdminCourses: (filters: { page: number; limit?: number; status?: 'all' | 'published' | 'draft' | 'trash'; category?: string; search?: string; sort?: 'newest' | 'enrolled' | 'price' }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25),
