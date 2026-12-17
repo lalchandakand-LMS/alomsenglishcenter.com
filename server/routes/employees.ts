@@ -491,6 +491,8 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
     if (!enrollment) { res.status(403).json({ error: 'The student does not have an active enrollment in this course.' }); return; }
     const mode = body.mode as 'online' | 'offline';
     const status = body.status as 'present' | 'late' | 'absent';
+    const branch = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId]);
+    const branchName = branch?.name_en || branchId;
     const now = new Date().toISOString();
     const proposedId = 'att-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
     const saved = await db.transaction(async (tx) => {
@@ -501,14 +503,14 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
       if (existing) {
         await tx.run(
           'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-          [student.display_name, student.email, branchId, branchId, course.title, status, req.user!.email, now, existing.id]
+          [student.display_name, student.email, branchId, branchName, course.title, status, req.user!.email, now, existing.id]
         );
         return { id: existing.id, updated: true };
       }
       const id = proposedId;
       await tx.run(
         'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [id, student.uid, student.display_name, student.email, branchId, branchId, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
+        [id, student.uid, student.display_name, student.email, branchId, branchName, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
       );
       return { id, updated: false };
     });
