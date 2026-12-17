@@ -100,6 +100,10 @@ function TeacherTabContent({
   const [verificationUrl, setVerificationUrl] = useState(user.teacherDocumentUrl || '');
   const [verificationStatus, setVerificationStatus] = useState(user.teacherVerificationStatus || 'not_submitted');
   const [verificationBusy, setVerificationBusy] = useState(false);
+  useEffect(() => {
+    setVerificationUrl(user.teacherDocumentUrl || '');
+    setVerificationStatus(user.teacherVerificationStatus || 'not_submitted');
+  }, [user.teacherDocumentUrl, user.teacherVerificationStatus]);
   const [activeLiveRoom, setActiveLiveRoom] = useState<LiveClass | null>(null);
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
