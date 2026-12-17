@@ -496,23 +496,55 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
     const now = new Date().toISOString();
     const proposedId = 'att-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex');
     const saved = await db.transaction(async (tx) => {
-      const existing = await tx.get<{ id: string }>(
-        'SELECT id FROM attendance_records WHERE student_id = ? AND course_id = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+      const existingKey = await tx.get<{ record_id: string }>(
+        'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
         [student.uid, course.id, sessionDate, mode]
       );
-      if (existing) {
+      if (existingKey) {
         await tx.run(
-          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-          [student.display_name, student.email, branchId, branchName, course.title, status, req.user!.email, now, existing.id]
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, existingKey.record_id]
         );
-        return { id: existing.id, updated: true };
+        return { id: existingKey.record_id, updated: true };
       }
-      const id = proposedId;
-      await tx.run(
-        'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [id, student.uid, student.display_name, student.email, branchId, branchName, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
+      const legacy = await tx.get<{ id: string }>(
+        'SELECT id FROM attendance_records WHERE student_id = ? AND course_title = ? AND session_date = ? AND mode = ? ORDER BY created_at DESC LIMIT 1',
+        [student.uid, course.title, sessionDate, mode]
       );
-      return { id, updated: false };
+      const id = legacy?.id || proposedId;
+      if (legacy) {
+        await tx.run(
+          'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [student.display_name, student.email, branchId, branchName, course.id, course.title, status, req.user!.email, now, id]
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, student.uid, student.display_name, student.email, branchId, branchName, course.id, course.title, sessionDate, mode, status, req.user!.email, now]
+        );
+      }
+      try {
+        await tx.run(
+          'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+          [student.uid, course.id, sessionDate, mode, id]
+        );
+      } catch (error) {
+        const raced = await tx.get<{ record_id: string }>(
+          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ?',
+          [student.uid, course.id, sessionDate, mode]
+        );
+        if (!raced) throw error;
+        await tx.run(
+          'UPDATE attendance_records SET status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
+          [status, req.user!.email, now, raced.record_id]
+        );
+        return { id: raced.record_id, updated: true };
+      }
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'employee', 'employee_attendance_recorded', `Employee ${req.user!.email} recorded attendance for ${student.email} in ${course.title}`, now]
+      );
+      return { id, updated: Boolean(legacy) };
     });
     res.status(200).json({ id: saved.id, studentName: student.display_name, courseTitle: course.title, sessionDate, mode, status, recorded: true, updated: saved.updated });
   } catch (error) {
