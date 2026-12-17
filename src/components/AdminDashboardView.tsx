@@ -1045,6 +1045,7 @@ function AdminOperationsPanels({
   const [studentOptions, setStudentOptions] = useState<AdminUserOption[] | null>(null);
   const [teacherOptions, setTeacherOptions] = useState<AdminUserOption[] | null>(null);
   const [userOptionsLoading, setUserOptionsLoading] = useState(false);
+  const [userOptionsError, setUserOptionsError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -1057,9 +1058,10 @@ function AdminOperationsPanels({
         if (active) {
           setStudentOptions(studentsResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
           setTeacherOptions(teachersResult.users.map((item) => ({ ...item, id: item.uid, role: item.role as AdminUserOption['role'], createdAt: '' })));
+          setUserOptionsError(null);
         }
       } catch {
-        if (active) { setStudentOptions(null); setTeacherOptions(null); }
+        if (active) { setStudentOptions([]); setTeacherOptions([]); setUserOptionsError('Unable to load student/teacher options. Refresh this Admin section and try again.'); }
       } finally {
         if (active) setUserOptionsLoading(false);
       }
@@ -1786,6 +1788,7 @@ function AdminOperationsPanels({
           }
         }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
+          {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
           <select name="studentEmail" required value={attendanceStudentEmail} onChange={(event) => { setAttendanceStudentEmail(event.target.value); setAttendanceCourseId(''); }} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{userOptionsLoading ? 'Loading students…' : 'Select student'}</option>{students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}{student.active ? '' : ' · Inactive account'}</option>)}</select>
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
@@ -2132,6 +2135,7 @@ function AdminOperationsPanels({
           <input name="title" required maxLength={160} defaultValue={editingLiveClass?.title || ''} placeholder="e.g. IELTS Speaking Practice" className={`w-full h-10 px-3 rounded-lg border ${inputCls}`} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="space-y-1">
+              {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
               <input aria-label="Search live class teachers" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search teachers…" className={`h-9 w-full px-3 rounded-lg border text-xs ${inputCls}`} />
               <select name="instructorId" required defaultValue={editingLiveClass?.instructorId || liveInstructorId} onChange={(event) => { setLiveInstructorId(event.target.value); setLiveCourseId(''); setLiveBatchId(''); }} className={`h-10 w-full px-3 rounded-lg border ${inputCls}`}>
                 <option value="">{userOptionsLoading ? 'Loading teachers…' : 'Assign active teacher'}</option>
@@ -3276,9 +3280,15 @@ function AdminOperationsPanels({
                   </p>
                   {editingEnrollmentId === enr.id && (
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
+                      <div className="space-y-1">
+                        {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
+                        <input aria-label="Search students for enrollment" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`h-9 w-full rounded-lg border px-2 text-xs ${inputCls}`} />
+                        <select value={enrollmentEditForm.userId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, userId: event.target.value })} className={`h-9 w-full px-2 rounded-lg border ${inputCls}`}>
+                          {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
+                        </select>
+                      </div>
+ className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {(studentOptions ?? []).map((item) => <option key={item.uid} value={item.uid}>{item.displayName} · {item.email}</option>)}
-                      </select>
                       <select value={enrollmentEditForm.courseId} onChange={(event) => setEnrollmentEditForm({ ...enrollmentEditForm, courseId: event.target.value, batchId: '' })} className={`h-9 px-2 rounded-lg border ${inputCls}`}>
                         {courses.filter((item) => !item.trashed).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
                       </select>
