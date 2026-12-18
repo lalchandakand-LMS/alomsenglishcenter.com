@@ -202,6 +202,35 @@ async function saveSeo(req: AuthenticatedRequest, res: Response) {
     await responseData(req, res);
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'SEO settings could not be saved.' }); }
 }
+async function saveEmployeeCategorySeo(req: AuthenticatedRequest, res: Response) {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body as Record<string, unknown>).some((key) => key !== 'categories')) {
+    res.status(400).json({ error: 'Marketing employees may update course category SEO fields only.' });
+    return;
+  }
+  const settings = await getSiteSettings();
+  const next = cleanSeo({ categories: (body as Record<string, unknown>).categories }, safeSeo(settings));
+  if (!next) { res.status(400).json({ error: 'Invalid course category SEO fields.' }); return; }
+  try {
+    await saveSettings((current) => ({
+      ...current,
+      categories: (current.categories || []).map((category) => {
+        const seo = next.categories.find((item) => item.id === category.id);
+        if (!seo) return category;
+        return {
+          ...category,
+          seoTitle: seo.seoTitle || undefined,
+          seoDescription: seo.seoDescription || undefined,
+          seoImageUrl: seo.seoImageUrl || undefined,
+          seoRobots: seo.seoRobots,
+        };
+      }),
+    }), req.user, 'marketing_category_seo_updated');
+    await responseData(req, res);
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Category SEO settings could not be saved.' }); }
+}
+
 function isValidCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -282,6 +311,6 @@ marketingAdminRouter.patch('/campaigns/:id', (req, res) => updateCampaign(req, r
 
 marketingEmployeeRouter.get('/employee/marketing', requireRole('employee'), requireEmployeePermission('seo.manage'), responseData);
 marketingEmployeeRouter.get('/employee/marketing/campaigns', requireRole('employee'), requireEmployeePermission('marketing.promote'), employeeCampaignData);
-marketingEmployeeRouter.put('/employee/marketing/seo', requireRole('employee'), requireEmployeePermission('seo.manage'), saveSeo);
+marketingEmployeeRouter.put('/employee/marketing/seo', requireRole('employee'), requireEmployeePermission('seo.manage'), saveEmployeeCategorySeo);
 marketingEmployeeRouter.post('/employee/marketing/campaigns', requireRole('employee'), requireEmployeePermission('marketing.promote'), (req, res) => createCampaign(req, res, false));
 marketingEmployeeRouter.patch('/employee/marketing/campaigns/:id', requireRole('employee'), requireEmployeePermission('marketing.promote'), (req, res) => updateCampaign(req, res, false));
