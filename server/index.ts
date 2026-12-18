@@ -38,6 +38,22 @@ export interface SeoMetadataInput {
   googleSiteVerification?: string;
 }
 
+/** Inject one analytics provider for public pages. GTM takes precedence to avoid double-counting GA4. */
+export function injectAnalyticsTracking(html: string, settings: { gaMeasurementId?: string; gtmContainerId?: string }): string {
+  const gtmId = String(settings.gtmContainerId || '').trim().toUpperCase();
+  const gaId = String(settings.gaMeasurementId || '').trim().toUpperCase();
+  let script = '';
+  if (/^GTM-[A-Z0-9]+$/.test(gtmId)) {
+    script = '<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({"gtm.start":new Date().getTime(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!=="dataLayer"?"&l="+l:"";j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+i+dl;f.parentNode.insertBefore(j,f);})(window,document,"script","dataLayer","' + gtmId + '");</script>';
+  } else if (/^G-[A-Z0-9]+$/.test(gaId)) {
+    script = '<script async src="https://www.googletagmanager.com/gtag/js?id=' + gaId + '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","' + gaId + '");</script>';
+  }
+  if (!script) return html;
+  // Remove any existing Google tracking snippets so a publish never duplicates tags.
+  html = html.replace(/<script[^>]+src=["']https:\/\/www\.googletagmanager\.com\/(?:gtag\/js|gtm\.js)[^"']*["'][^>]*><\/script>/gi, '');
+  return html.replace(/<\/head>/i, script + '</head>');
+}
+
 /** Replace the Vite shell's metadata with one canonical, page-specific SEO set. */
 export function injectSeoMetadata(html: string, input: SeoMetadataInput): string {
   const escapeHtml = (value: string) => value
@@ -417,6 +433,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             return;
           }
           let html = await fs.promises.readFile(path.join(distDir, 'index.html'), 'utf8');
+          // Track public website visits only; exclude the Admin control center and authenticated Admin sessions.
+          if (!isPrivateAdminEntry && !isAuthenticatedAdmin) {
+            html = injectAnalyticsTracking(html, runtimeSettings.seoMeta || {});
+          }
           if (isPrivateAdminEntry || isAuthenticatedAdmin) {
             const runtimeFlags = [
               isPrivateAdminEntry ? 'window.__AEC_SECRET_ADMIN_ENTRY__=true;' : '',
