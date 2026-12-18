@@ -159,17 +159,23 @@ export interface AdminAnalyticsSummary {
   adminCount: number;
   studentCount: number;
   teacherCount: number;
+  employeeCount: number;
   userRegistrationsByMonth: Array<{ month: string; studentCount: number; teacherCount: number }>;
   verifiedRevenueByMonth: Array<{ month: string; revenueBdt: number }>;
   publishedCoursesCount: number;
   draftCoursesCount: number;
   activeEnrollments: number;
   completedEnrollments: number;
+  totalPaymentTransactions: number;
+  verifiedPaymentCount: number;
   verifiedRevenueBdt: number;
   pendingPaymentCount: number;
   pendingRevenueBdt: number;
   attendanceTotalToday: number;
   attendancePresentToday: number;
+  totalAttendanceRecords: number;
+  totalAdmissionApplications: number;
+  pendingAdmissionApplications: number;
   revenueByCategory: Array<{ category: string; revenueBdt: number; count: number }>;
 }
 
