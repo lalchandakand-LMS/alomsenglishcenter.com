@@ -3646,6 +3646,13 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   assert.equal(createdManager.status, 201);
   assert.equal(createdManager.data.id, branchManagerId);
 
+  const managerDirectory = await apiJson<{ branchManagers: unknown[]; total: number }>('/api/admin/branch-managers?page=1&limit=1', {
+    token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(managerDirectory.status, 200);
+  assert.ok(managerDirectory.data.branchManagers.length <= 1, 'branch manager directory returns the requested bounded page');
+  assert.ok(managerDirectory.data.total >= 1, 'branch manager directory reports the full total independently of page size');
+
   const updatedManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
     body: { id: branchManagerId, name: 'QA Manager Updated', email: branchManagerEmail, branchName: 'QA Campus 2', city: 'Dhaka', phone: '01800000000' },
