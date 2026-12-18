@@ -1490,7 +1490,7 @@ export function HomeShowcaseSections({
               <a href={`/${page.slug}`} className="transition hover:text-orange-300">{lang === 'bn' ? page.titleBn : page.titleEn}</a>
             </span>
           ))}
-        </div>>
+        </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-4 pt-6 border-t border-white/10 text-center text-[11px] text-slate-500">
           {lang === 'bn' ? copy.footerCopyrightBn : copy.footerCopyrightEn}
         </div>
