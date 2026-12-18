@@ -234,6 +234,17 @@ test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and 
   assert.equal(privateEndpoint.status, 400);
 
   const apiSecret = 'L'.repeat(48);
+  setLiveKitApiRequestOverrideForTests(async () => ({
+    status: 401, ok: false, json: async () => ({}), text: async () => 'unauthorized',
+  }));
+  const rejectedConnection = await apiJson<{ ok: boolean; error: string }>('/api/admin/addons/aec.live-class/test-connection', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(rejectedConnection.status, 502);
+  assert.equal(rejectedConnection.data.ok, false);
+  assert.match(rejectedConnection.data.error, /rejected the API credentials/);
+  setLiveKitApiRequestOverrideForTests();
+
   const saved = await apiJson<{ ok: boolean; providerId: string; secretPresent: boolean }>(
     '/api/admin/addons/aec.live-class/provider-config',
     {
