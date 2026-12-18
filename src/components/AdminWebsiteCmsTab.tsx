@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown,
@@ -422,7 +422,7 @@ export function AdminWebsiteCmsTab({
       '--aec-card-sweep-color': sweepColor,
       '--aec-card-sweep-width': sweepStyle === 'line' ? '18%' : sweepStyle === 'soft' ? '46%' : '34%',
       '--aec-card-sweep-blur': sweepStyle === 'line' ? '1px' : sweepStyle === 'soft' ? '9px' : '5px',
-    } as React.CSSProperties;
+    } as CSSProperties;
     const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
       { key: 'primaryAccent', label: 'Primary Brand Accent' },
       { key: 'adminDashboardPrimaryColor', label: 'Admin Dashboard Primary (Orange)' },
