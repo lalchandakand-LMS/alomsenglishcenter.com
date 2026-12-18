@@ -536,11 +536,19 @@ export function HomeShowcaseSections({
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-classroom-feature-card { animation: none !important; }
         }
-        /* Keep the requested classroom-card light pass independent from the global
-           decorative-motion toggle; accessibility reduced-motion preferences still win. */
+        /* Match the bright, diagonal light sweep used by the six hero cards above
+           the promotional slider on the cards immediately below that slider. */
         @media (prefers-reduced-motion: no-preference) {
           .aec-home-effects .aec-classroom-feature-card.aec-glass-sweep::after {
-            animation: aec-glass-card-sweep 3.2s linear infinite !important;
+            z-index: 20;
+            top: -35%;
+            bottom: -35%;
+            left: -55%;
+            width: 34%;
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.82) 50%, rgba(255,255,255,.08) 80%, transparent 100%);
+            filter: blur(5px);
+            transform: translate3d(-180%, 0, 0) skewX(-18deg);
+            animation: aec-hero-card-sweep 3.4s ease-in-out infinite !important;
             opacity: 1;
           }
         }
