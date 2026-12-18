@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parseInitialAppRoute, resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
 import { injectAnalyticsTracking, injectSeoMetadata } from '../server/index.js';
@@ -178,4 +181,16 @@ test('server-rendered legal-page metadata uses the configured full meta title ex
   assert.ok(html.includes('<meta property="og:description" content="Privacy policy description.">'));
   assert.ok(html.includes('<meta name="twitter:description" content="Privacy policy description.">'));
   assert.ok(html.includes('<link rel="canonical" href="https://alomsenglishcenter.com/privacy-policy">'));
+});
+
+
+test('legal policy pages are not shadowed by static public HTML files', () => {
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  for (const slug of ['privacy-policy', 'terms', 'refund-policy']) {
+    assert.equal(
+      fs.existsSync(path.join(projectRoot, 'public', slug, 'index.html')),
+      false,
+      `/${slug} must be served by the Admin-managed legal-page route, not a stale static HTML override`,
+    );
+  }
 });
