@@ -18,7 +18,7 @@ const DEFAULT_PAGES: LegalPage[] = [
 ];
 
 export function LegalPagesManager({ draft, setDraft, lang, slug, settings }: Props) {
-  const pages = draft?.legalPages?.length ? draft.legalPages : (settings?.legalPages?.length ? settings.legalPages : DEFAULT_PAGES);
+  const pages = draft?.legalPages !== undefined ? draft.legalPages : (settings?.legalPages !== undefined ? settings.legalPages : DEFAULT_PAGES);
   const [selectedId, setSelectedId] = useState(pages[0]?.id || '');
   const selected = pages.find((page) => page.id === selectedId) || pages[0];
   const update = (patch: Partial<LegalPage>) => {
