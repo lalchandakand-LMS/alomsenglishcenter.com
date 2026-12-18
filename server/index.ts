@@ -35,6 +35,7 @@ export interface SeoMetadataInput {
   robots?: 'index, follow' | 'noindex, nofollow';
   schema: Record<string, unknown>;
   openGraphType?: 'website' | 'product';
+  googleSiteVerification?: string;
 }
 
 /** Replace the Vite shell's metadata with one canonical, page-specific SEO set. */
@@ -45,9 +46,11 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
   const title = input.title.trim();
   const description = input.description.trim();
   const robots = input.robots || 'index, follow';
+  const googleSiteVerification = input.googleSiteVerification?.trim();
   const metadata = [
     '<meta name="description" content="' + escapeHtml(description) + '">',
     '<meta name="robots" content="' + escapeHtml(robots) + ', max-image-preview:large">',
+    ...(googleSiteVerification ? ['<meta name="google-site-verification" content="' + escapeHtml(googleSiteVerification) + '">'] : []),
     '<link rel="canonical" href="' + escapeHtml(input.canonicalUrl) + '">',
     '<meta property="og:type" content="' + (input.openGraphType || 'website') + '">',
     '<meta property="og:title" content="' + escapeHtml(title) + '">',
@@ -63,6 +66,7 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
   const patterns = [
     /<meta\s+name=["']description["'][^>]*>/gi,
     /<meta\s+name=["']robots["'][^>]*>/gi,
+    /<meta\s+name=["']google-site-verification["'][^>]*>/gi,
     /<link\s+rel=["']canonical["'][^>]*>/gi,
     /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
     /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
@@ -455,7 +459,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               ...(mapsUrl ? { hasMap: mapsUrl } : {}),
               ...(sameAs.length ? { sameAs } : {}),
             };
-            html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema });
+            html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema, googleSiteVerification: seo?.googleSearchConsoleVerification });
           }
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
             '/programs/class-5-8': { key: 'landing-class', title: 'Class 5–8 English Programs', description: 'Explore structured English learning programs for classes 5–8 at Alom’s English Center in Bangladesh.' },
