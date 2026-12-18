@@ -186,10 +186,9 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         // actual running package version for deployment health checks.
         version,
         buildVersion: PLATFORM_VERSION,
-        dbClient: db.client,
       });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Health error' });
+      res.status(500).json({ ok: false, error: 'Health check unavailable' });
     }
   });
 
@@ -632,12 +631,12 @@ if (isEntrypoint) {
     .then((app) => {
       app.listen(ENV.port, '0.0.0.0', () => {
         console.log(
-          `[Alom's English Center LMS] Server listening on http://localhost:${ENV.port} (DB: ${ENV.dbClient})`
+          `Alom's English Center service started`
         );
       });
     })
     .catch((err) => {
-      console.error('Failed to start LMS server:', err);
+      console.error('Application startup failed.');
       process.exit(1);
     });
 }
