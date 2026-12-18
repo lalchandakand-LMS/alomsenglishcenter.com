@@ -21,6 +21,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const [notice, setNotice] = useState('');
   const [form, setForm] = useState({ title: '', platform: 'facebook', objective: '', content: '', startDate: new Date().toISOString().slice(0, 10), endDate: new Date().toISOString().slice(0, 10), requestedBudgetBdt: '0' });
   const [approvalBudgets, setApprovalBudgets] = useState<Record<string, string>>({});
+  const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
   const reload = async () => {
     setLoading(true); setError('');
     try {
@@ -48,14 +49,40 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const createCampaign = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      const result = isAdmin
-        ? await apiClient.createAdminMarketingCampaign({ ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt), submitForApproval: true })
-        : await apiClient.createEmployeeMarketingCampaign({ ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt), submitForApproval: true });
-      setCampaigns((current) => [result.campaign, ...current]);
-      setForm((current) => ({ ...current, title: '', objective: '', content: '' }));
-      setNotice(bn ? (isAdmin ? 'ক্যাম্পেইন তৈরি হয়েছে।' : 'ক্যাম্পেইন Admin-এর অনুমোদনের জন্য পাঠানো হয়েছে।') : (isAdmin ? 'Campaign created.' : 'Campaign submitted for Admin approval.'));
+      const payload = { ...form, requestedBudgetBdt: Number(form.requestedBudgetBdt), submitForApproval: true };
+      if (!isAdmin && editingCampaignId) {
+        const result = await apiClient.updateEmployeeMarketingCampaign(editingCampaignId, { ...payload, status: 'pending_approval' });
+        setCampaigns((current) => current.map((item) => item.id === editingCampaignId ? result.campaign : item));
+        setEditingCampaignId(null);
+        setNotice(bn ? 'ক্যাম্পেইন আপডেট করে Admin-এর অনুমোদনের জন্য পাঠানো হয়েছে।' : 'Campaign updated and resubmitted for Admin approval.');
+      } else {
+        const result = isAdmin
+          ? await apiClient.createAdminMarketingCampaign(payload)
+          : await apiClient.createEmployeeMarketingCampaign(payload);
+        setCampaigns((current) => [result.campaign, ...current]);
+        setNotice(bn ? (isAdmin ? 'ক্যাম্পেইন তৈরি হয়েছে।' : 'ক্যাম্পেইন Admin-এর অনুমোদনের জন্য পাঠানো হয়েছে।') : (isAdmin ? 'Campaign created.' : 'Campaign submitted for Admin approval.'));
+      }
+      setForm({ title: '', platform: 'facebook', objective: '', content: '', startDate: new Date().toISOString().slice(0, 10), endDate: new Date().toISOString().slice(0, 10), requestedBudgetBdt: '0' });
     } catch (err) { setError(err instanceof Error ? err.message : 'Campaign could not be saved.'); }
     finally { setBusy(false); }
+  };
+  const editCampaign = (campaign: Campaign) => {
+    setEditingCampaignId(campaign.id);
+    setForm({
+      title: campaign.title,
+      platform: campaign.platform,
+      objective: campaign.objective,
+      content: campaign.content,
+      startDate: campaign.startDate,
+      endDate: campaign.endDate,
+      requestedBudgetBdt: String(campaign.requestedBudgetBdt),
+    });
+    setTab('promotion');
+    setNotice(bn ? 'খসড়া ক্যাম্পেইন সম্পাদনা করুন। পুনরায় পাঠালে Admin অনুমোদন প্রয়োজন হবে।' : 'Edit this campaign draft. Resubmitting will require Admin approval.');
+  };
+  const cancelCampaignEdit = () => {
+    setEditingCampaignId(null);
+    setForm({ title: '', platform: 'facebook', objective: '', content: '', startDate: new Date().toISOString().slice(0, 10), endDate: new Date().toISOString().slice(0, 10), requestedBudgetBdt: '0' });
   };
   const reviewCampaign = async (campaign: Campaign, status: 'approved' | 'rejected' | 'completed') => {
     setBusy(true); setError(''); setNotice('');
@@ -89,7 +116,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
     </form>}
     {!loading && tab === 'promotion' && canPromote && <div className="space-y-5">
       <form onSubmit={createCampaign} className="grid gap-3 rounded-2xl border border-orange-400/20 bg-orange-500/5 p-4 sm:grid-cols-2">
-        <h3 className="text-sm font-black sm:col-span-2">{bn ? 'নতুন Promotional Campaign' : 'New promotional campaign'}</h3>
+        <h3 className="text-sm font-black sm:col-span-2">{editingCampaignId ? (bn ? 'ক্যাম্পেইন সম্পাদনা' : 'Edit campaign') : (bn ? 'নতুন Promotional Campaign' : 'New promotional campaign')}</h3>
         <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'ক্যাম্পেইনের নাম' : 'Campaign title'}<input required minLength={3} maxLength={120} value={form.title} onChange={(e) => setForm((v) => ({ ...v, title: e.target.value }))} className="h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-sm" /></label>
         <label className="grid gap-1 text-xs font-bold">Platform<select value={form.platform} onChange={(e) => setForm((v) => ({ ...v, platform: e.target.value }))} className="h-10 rounded-lg border border-white/15 bg-slate-900 px-3 text-sm"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="google">Google</option><option value="website">Website</option><option value="youtube">YouTube</option><option value="other">Other</option></select></label>
         <label className="grid gap-1 text-xs font-bold">{bn ? 'প্রস্তাবিত বাজেট (৳)' : 'Proposed budget (BDT)'}<input type="number" min="0" max="100000000" value={form.requestedBudgetBdt} onChange={(e) => setForm((v) => ({ ...v, requestedBudgetBdt: e.target.value }))} className="h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-sm" /></label>
@@ -97,7 +124,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
         <label className="grid gap-1 text-xs font-bold">{bn ? 'শেষের তারিখ' : 'End date'}<input required type="date" value={form.endDate} onChange={(e) => setForm((v) => ({ ...v, endDate: e.target.value }))} className="h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-sm" /></label>
         <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'লক্ষ্য ও উদ্দেশ্য' : 'Objective'}<input maxLength={500} value={form.objective} onChange={(e) => setForm((v) => ({ ...v, objective: e.target.value }))} className="h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-sm" /></label>
         <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'পোস্ট/বিজ্ঞাপনের কনটেন্ট খসড়া' : 'Promotional content draft'}<textarea rows={4} maxLength={10000} value={form.content} onChange={(e) => setForm((v) => ({ ...v, content: e.target.value }))} className="rounded-lg border border-white/15 bg-white/5 p-3 text-sm" /></label>
-        <button disabled={busy} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-3 text-sm font-black sm:col-span-2 disabled:opacity-50">{bn ? (isAdmin ? 'ক্যাম্পেইন তৈরি করুন' : 'Admin অনুমোদনের জন্য পাঠান') : (isAdmin ? 'Create campaign' : 'Submit for Admin approval')}</button>
+        <div className="flex flex-wrap gap-2 sm:col-span-2"><button disabled={busy} className="flex-1 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-3 text-sm font-black disabled:opacity-50">{bn ? (editingCampaignId ? 'আপডেট করে অনুমোদনে পাঠান' : (isAdmin ? 'ক্যাম্পেইন তৈরি করুন' : 'Admin অনুমোদনের জন্য পাঠান')) : (editingCampaignId ? 'Update & submit for approval' : (isAdmin ? 'Create campaign' : 'Submit for Admin approval'))}</button>{editingCampaignId && <button type="button" disabled={busy} onClick={cancelCampaignEdit} className="rounded-xl border border-white/20 px-4 py-3 text-sm font-bold">{bn ? 'বাতিল' : 'Cancel'}</button>}</div>
       </form>
       <div className="space-y-3"><h3 className="text-sm font-black">{bn ? 'ক্যাম্পেইন তালিকা' : 'Campaign register'}</h3>
         {campaigns.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-5 text-sm text-slate-400">{bn ? 'এখনো কোনো ক্যাম্পেইন নেই।' : 'No campaigns yet.'}</p>}
@@ -106,6 +133,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
           <p className="whitespace-pre-wrap text-sm text-slate-300">{campaign.objective}</p>
           {campaign.content && <p className="whitespace-pre-wrap rounded-xl bg-black/20 p-3 text-xs text-slate-300">{campaign.content}</p>}
           <p className="text-xs text-slate-400">{bn ? 'প্রস্তাবিত বাজেট' : 'Requested'}: ৳{campaign.requestedBudgetBdt.toLocaleString()} · {bn ? 'অনুমোদিত বাজেট' : 'Approved'}: ৳{campaign.approvedBudgetBdt.toLocaleString()}</p>
+          {!isAdmin && (campaign.status === 'draft' || campaign.status === 'rejected') && <button type="button" disabled={busy} onClick={() => editCampaign(campaign)} className="rounded-lg border border-orange-300/30 px-3 py-2 text-xs font-bold text-orange-200 disabled:opacity-50">{bn ? 'সম্পাদনা করুন' : 'Edit draft'}</button>}
           {isAdmin && campaign.status === 'pending_approval' && <div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs font-bold">{bn ? 'অনুমোদিত বাজেট (৳)' : 'Approved budget (BDT)'}<input type="number" min="0" max={campaign.requestedBudgetBdt} value={approvalBudgets[campaign.id] ?? String(campaign.requestedBudgetBdt)} onChange={(e) => setApprovalBudgets((v) => ({ ...v, [campaign.id]: e.target.value }))} className="h-9 w-40 rounded-lg border border-white/15 bg-white/5 px-2" /></label><button type="button" disabled={busy} onClick={() => void reviewCampaign(campaign, 'approved')} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black disabled:opacity-50">{bn ? 'অনুমোদন' : 'Approve'}</button><button type="button" disabled={busy} onClick={() => void reviewCampaign(campaign, 'rejected')} className="rounded-lg bg-red-600 px-3 py-2 text-xs font-black disabled:opacity-50">{bn ? 'প্রত্যাখ্যান' : 'Reject'}</button></div>}
           {isAdmin && campaign.status === 'approved' && <button type="button" disabled={busy} onClick={() => void reviewCampaign(campaign, 'completed')} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-bold disabled:opacity-50">{bn ? 'সম্পন্ন হিসেবে চিহ্নিত' : 'Mark completed'}</button>}
           {campaign.adminNote && <p className="text-xs text-amber-200">{bn ? 'Admin নোট' : 'Admin note'}: {campaign.adminNote}</p>}
