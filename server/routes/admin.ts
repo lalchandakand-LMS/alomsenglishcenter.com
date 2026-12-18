@@ -1957,11 +1957,10 @@ adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
     const courseId = req.params.courseId;
     const db = getDb();
     if (permanent) {
-      const [payments, certificates, attendance, liveClasses, batches, inventoryMovements] = await Promise.all([
+      const [payments, certificates, attendance, batches, inventoryMovements] = await Promise.all([
         db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM payment_transactions WHERE course_id = ?', [courseId]),
         db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM certificates WHERE course_id = ?', [courseId]),
         db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records WHERE course_id = ?', [courseId]),
-        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE course_id = ?', [courseId]),
         db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM course_batches WHERE course_id = ?', [courseId]),
         db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM inventory_movements WHERE course_id = ?', [courseId]),
       ]);
@@ -1969,7 +1968,6 @@ adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
         payments: Number(payments?.total || 0),
         certificates: Number(certificates?.total || 0),
         attendance: Number(attendance?.total || 0),
-        liveClasses: Number(liveClasses?.total || 0),
         batches: Number(batches?.total || 0),
         inventoryMovements: Number(inventoryMovements?.total || 0),
       };
