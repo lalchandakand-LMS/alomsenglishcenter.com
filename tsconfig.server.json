@@ -10,7 +10,8 @@
     "strict": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "sourceMap": false
   },
   "include": [
     "server/**/*.ts",
