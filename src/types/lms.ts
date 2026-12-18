@@ -417,6 +417,11 @@ export interface CategoryDefinition {
   featured?: boolean;
   descriptionBn?: string;
   descriptionEn?: string;
+  /** Admin-managed search and social metadata for this category landing page. */
+  seoTitle?: string;
+  seoDescription?: string;
+  seoImageUrl?: string;
+  seoRobots?: 'index, follow' | 'noindex, nofollow';
 }
 
 export interface CourseLevelDefinition {

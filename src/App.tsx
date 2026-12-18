@@ -619,6 +619,7 @@ export default function App() {
     const publicView = !['admin', 'teacher', 'branch-manager', 'guardian', 'employee', 'my-learning', 'classroom', 'live-classes', 'verify-cert'].includes(activeView);
     const brand = siteSettings.brandName || "Alom's English Center";
     const category = (siteSettings.categories || []).find((item) => item.slug === landingCategorySlug || seoSlug(item.slug) === landingCategorySlug);
+    const categorySeo = activeView === 'landing-category' ? category : undefined;
     const course = activeView === 'course-detail' ? selectedCourse || courses.find((item) => item.id === initialRoute.courseId) : null;
     const titles: Partial<Record<AppView, string>> = {
       'landing-class': 'Class 5–8 English Programs', 'landing-ssc': 'SSC English Preparation',
@@ -631,7 +632,7 @@ export default function App() {
     const defaultTitle = legalPage ? (lang === 'bn' ? legalPage.titleBn : legalPage.titleEn) : course ? course.title + ' Course' : activeView === 'landing-category'
       ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
       : titles[activeView] || brand;
-    const title = pageSeo?.title?.trim() || defaultTitle;
+    const title = categorySeo?.seoTitle?.trim() || pageSeo?.title?.trim() || defaultTitle;
     const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
     const documentTitle = activeView === 'home' ? homepageShareTitle : activeView === 'legal-page'
       ? resolveLegalPageDocumentTitle(legalPage?.metaTitle, title, brand)
@@ -643,7 +644,7 @@ export default function App() {
         : activeView === 'landing-category'
         ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
         : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
-    const description = pageSeo?.description?.trim() || defaultDescription;
+    const description = categorySeo?.seoDescription?.trim() || categorySeo?.descriptionEn?.trim() || pageSeo?.description?.trim() || defaultDescription;
     const canonicalPath = activeView === 'legal-page'
       ? '/' + (legalPage?.slug || legalPageSlug)
       : activeView === 'landing-category'
@@ -662,7 +663,7 @@ export default function App() {
       el.content = content;
     };
     setMeta('description', description);
-    setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
+    setMeta('robots', publicView ? (categorySeo?.seoRobots || pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
     const socialShareTitle = activeView === 'home' ? 'Aloms English Center' : documentTitle;
     setProperty('og:title', socialShareTitle);
     setMeta('twitter:title', socialShareTitle);
@@ -680,7 +681,16 @@ export default function App() {
       }
     }
     canonical.href = canonicalHref;
-    const socialImage = pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    const socialImageValue = categorySeo?.seoImageUrl || pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    let socialImage = '';
+    if (socialImageValue) {
+      try {
+        const candidate = new URL(socialImageValue, SEO_SITE_URL);
+        if (candidate.protocol === 'https:') socialImage = candidate.href;
+      } catch {
+        // Ignore malformed social image URLs.
+      }
+    }
     if (socialImage) {
       setProperty('og:image', socialImage);
       setMeta('twitter:card', 'summary_large_image');
