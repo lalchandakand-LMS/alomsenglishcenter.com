@@ -108,6 +108,7 @@ export interface CourseBatch {
   endsAt?: string;
   active: boolean;
   createdAt?: string;
+  enrolledCount?: number;
 }
 
 export interface AdmissionApplication {
