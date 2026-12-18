@@ -21,10 +21,10 @@ interface AddonRecord {
 
 const TRANSITIONS: Record<AddonLifecycleState, AddonLifecycleState[]> = {
   installed: ['configured', 'disabled'],
-  configured: ['tested', 'disabled'],
+  configured: ['disabled'],
   tested: ['enabled', 'configured', 'disabled'],
   enabled: ['degraded', 'disabled'],
-  degraded: ['tested', 'disabled'],
+  degraded: ['disabled'],
   disabled: ['configured', 'tested'],
 };
 
