@@ -276,8 +276,13 @@ export async function runMigrations(db: DatabaseAdapter = getDb()): Promise<void
         );
       }
       const now = new Date().toISOString();
+      // Baseline only migrations that existed when the legacy schema was
+      // recognized. Future migrations must still execute on upgraded legacy DBs.
+      // Keep this boundary explicit: otherwise every newly added migration would
+      // be stamped as applied before its SQL had ever run.
+      const legacyBaselineThrough = '025_employee_management.sql';
       for (const file of files) {
-        if (deferredMigrations.has(file)) continue;
+        if (file > legacyBaselineThrough || deferredMigrations.has(file)) continue;
         await db.run(
           db.client === 'mysql'
             ? 'INSERT IGNORE INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)'
