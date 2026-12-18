@@ -119,17 +119,23 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
       ...(targetQueries ? { targetQueries } : {}),
     };
   }
-  const incomingCategories = body.categories === undefined ? current.categories : body.categories;
+  const incomingCategories = body.categories === undefined
+    ? current.categories.map((item) => ({ id: item.id, seoTitle: item.seoTitle, seoDescription: item.seoDescription, seoImageUrl: item.seoImageUrl, seoRobots: item.seoRobots }))
+    : body.categories;
   if (!Array.isArray(incomingCategories) || incomingCategories.length > 100) return null;
   const existingCategories = new Map(current.categories.map((category) => [category.id, category]));
   const categories: SafeCategorySeo[] = [];
   for (const raw of incomingCategories) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const item = raw as Record<string, unknown>;
-    if (Object.keys(item).some((field) => !['id', 'seoTitle', 'seoDescription', 'seoImageUrl', 'seoRobots'].includes(field))) return null;
+    if (Object.keys(item).some((field) => !['id', 'slug', 'nameBn', 'nameEn', 'active', 'seoTitle', 'seoDescription', 'seoImageUrl', 'seoRobots'].includes(field))) return null;
     const id = typeof item.id === 'string' ? item.id : '';
     const existing = existingCategories.get(id);
     if (!existing) return null;
+    if ((item.slug !== undefined && item.slug !== existing.slug) ||
+        (item.nameBn !== undefined && item.nameBn !== existing.nameBn) ||
+        (item.nameEn !== undefined && item.nameEn !== existing.nameEn) ||
+        (item.active !== undefined && item.active !== existing.active)) return null;
     const seoTitle = String(item.seoTitle ?? '').trim();
     const seoDescription = String(item.seoDescription ?? '').trim();
     const seoImageUrl = validPublicUrl(item.seoImageUrl ?? '', true);
