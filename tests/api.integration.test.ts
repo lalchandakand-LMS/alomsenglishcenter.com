@@ -5719,9 +5719,10 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
   let uid = '';
   let campaignId = '';
   let originalCategories: unknown[] | null = null;
+  const testCategoryId = 'marketing-seo-category-' + Date.now();
   const testCategory = {
-    id: 'marketing-seo-category-' + Date.now(),
-    slug: 'marketing-seo-category-' + Date.now(),
+    id: testCategoryId,
+    slug: testCategoryId,
     nameBn: 'পরীক্ষামূলক SEO ক্যাটাগরি',
     nameEn: 'Marketing SEO Test Category',
     badge: 'QA', icon: 'book', colorFrom: '#38BDF8', colorTo: '#2563EB',
