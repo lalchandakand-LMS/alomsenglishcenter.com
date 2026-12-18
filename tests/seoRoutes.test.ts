@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { parseInitialAppRoute, resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
-import { injectAnalyticsTracking, injectSeoMetadata } from '../server/index.js';
+import { injectAnalyticsTracking, injectSeoMetadata, resolveCategorySeo } from '../server/index.js';
 import { resolveCustomAdminEntryPath } from '../server/config/env.js';
 
 test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
@@ -69,6 +69,31 @@ test('existing course URLs and legacy query routes remain supported', () => {
   assert.equal(parseInitialAppRoute('', '/course/ielts-band-8').courseId, 'ielts-band-8');
   assert.equal(parseInitialAppRoute('?view=landing-category&category=IELTS', '/').view, 'landing-category');
   assert.equal(parseInitialAppRoute('?view=landing-teachers', '/').view, 'landing-teachers');
+});
+
+test('category SEO settings override automatic metadata and preserve safe defaults', () => {
+  const automatic = resolveCategorySeo({
+    nameBn: 'আইইএলটিএস',
+    nameEn: 'IELTS',
+  }, 3, "Alom's English Center", '/pwa-512x512.png');
+  assert.equal(automatic.title, "আইইএলটিএস (IELTS) Courses | Alom's English Center");
+  assert.match(automatic.description, /Compare 3 published courses/);
+  assert.equal(automatic.imageCandidate, '/pwa-512x512.png');
+  assert.equal(automatic.robots, undefined);
+
+  const configured = resolveCategorySeo({
+    nameBn: 'আইইএলটিএস',
+    nameEn: 'IELTS',
+    descriptionEn: 'Category overview for learners.',
+    seoTitle: 'IELTS Preparation in Bangladesh',
+    seoDescription: 'Join structured IELTS preparation with expert teachers.',
+    seoImageUrl: '/uploads/ielts-category.jpg',
+    seoRobots: 'noindex, nofollow',
+  }, 3, "Alom's English Center", '/pwa-512x512.png');
+  assert.equal(configured.title, "IELTS Preparation in Bangladesh | Alom's English Center");
+  assert.equal(configured.description, 'Join structured IELTS preparation with expert teachers.');
+  assert.equal(configured.imageCandidate, '/uploads/ielts-category.jpg');
+  assert.equal(configured.robots, 'noindex, nofollow');
 });
 
 test('SEO metadata injection replaces shell tags instead of creating duplicate canonical and social tags', () => {
