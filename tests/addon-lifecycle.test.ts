@@ -47,6 +47,32 @@ test('addon lifecycle rejects skipped transitions and does not write audit recor
   }
 });
 
+
+test('addon lifecycle cannot mark a provider tested or enabled without a passed test and saved config', async () => {
+  const db = await setup();
+  try {
+    await db.run("UPDATE addon_registry SET lifecycle_state = 'tested' WHERE addon_id = ?", ['aec.test-provider']);
+    await assert.rejects(transitionAddonLifecycle(db, {
+      addonId: 'aec.test-provider', nextState: 'enabled', actorUid: 'admin-1', action: 'enable',
+    }), /successful provider connection test is required/);
+
+    await db.run("UPDATE addon_registry SET last_test_status = 'passed' WHERE addon_id = ?", ['aec.test-provider']);
+    await assert.rejects(transitionAddonLifecycle(db, {
+      addonId: 'aec.test-provider', nextState: 'enabled', actorUid: 'admin-1', action: 'enable',
+    }), /saved provider configuration is required/);
+
+    await db.run(
+      'INSERT INTO addon_provider_configs (addon_id, provider_id, endpoint_origin, encrypted_credentials_json, credential_version, configured_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['aec.test-provider', 'test-provider', 'https://provider.example.com', '{"version":"v1","iv":"a","tag":"b","ciphertext":"c"}', 'v1', 'now', 'now'],
+    );
+    assert.equal(await transitionAddonLifecycle(db, {
+      addonId: 'aec.test-provider', nextState: 'enabled', actorUid: 'admin-1', action: 'enable',
+    }), 'enabled');
+  } finally {
+    await db.close();
+  }
+});
+
 test('addon audit metadata rejects secret-like and unapproved fields', async () => {
   const db = await setup();
   try {
