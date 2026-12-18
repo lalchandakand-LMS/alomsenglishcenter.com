@@ -417,6 +417,7 @@ export function AdminDashboardView({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
+  const [branchManagerCount, setBranchManagerCount] = useState<number | null>(null);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
@@ -525,6 +526,12 @@ export function AdminDashboardView({
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
+      try {
+        const branchManagerSummary = await adminApi.getAdminBranchManagers({ page: 1, limit: 1 });
+        setBranchManagerCount(branchManagerSummary.total);
+      } catch {
+        setBranchManagerCount(null);
+      }
       setGuardianReports(ov.guardianReports);
       setCmsDraft(ov.settings);
     } catch (err) {
@@ -912,6 +919,7 @@ export function AdminDashboardView({
           admissionApplications={admissionApplications}
           logs={logs}
           branchManagers={branchManagers}
+          branchManagerCount={branchManagerCount}
           campuses={cmsDraft.campuses || []}
           categories={cmsDraft.categories || []}
           marketingCampaignCount={cmsDraft.marketingCampaigns?.length || 0}
@@ -1183,6 +1191,7 @@ function AdminOperationsPanels({
   admissionApplications: AdmissionApplication[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
+  branchManagerCount: number | null;
   campuses: CampusItem[];
   categories: CategoryDefinition[];
   marketingCampaignCount: number;
@@ -2698,7 +2707,7 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? 0, detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
         { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts' },
-        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagers.length, detail: lang === 'bn' ? 'শাখাভিত্তিক ম্যানেজার' : 'Branch-linked managers' },
+        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagerCount ?? '—', detail: lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total' },
         { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
       ]}
       actions={[
