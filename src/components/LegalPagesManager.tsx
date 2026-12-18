@@ -26,7 +26,7 @@ export function LegalPagesManager({ draft, setDraft, lang, slug, settings }: Pro
     setDraft((current) => ({ ...current, legalPages: pages.map((page) => page.id === selected.id ? { ...page, ...patch } : page) }));
   };
   if (!draft || !setDraft) {
-    const page = pages.find((item) => item.slug === slug && item.published);
+    const page = pages.find((item) => (item.slug === slug || item.id === slug) && item.published);
     if (!page) return <main className="min-h-[55vh] bg-[#050814] px-5 py-20 text-center text-white"><h1 className="text-2xl font-bold">{lang === 'bn' ? 'পেজটি পাওয়া যায়নি' : 'Page not found'}</h1><a className="mt-5 inline-block text-orange-300" href="/">← {lang === 'bn' ? 'হোমে ফিরুন' : 'Back to home'}</a></main>;
     const title = lang === 'bn' ? page.titleBn : page.titleEn;
     const content = lang === 'bn' ? page.contentBn : page.contentEn;
