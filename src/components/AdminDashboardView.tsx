@@ -1157,6 +1157,7 @@ function AdminOperationsPanels({
   admissionApplications,
   logs,
   branchManagers,
+  branchManagerCount,
   campuses,
   categories,
   marketingCampaignCount,
