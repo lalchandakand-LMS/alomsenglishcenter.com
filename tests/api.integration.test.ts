@@ -3148,9 +3148,9 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   }
 
   const response = await apiJson<{ analytics: {
-    activeEnrollments: number; completedEnrollments: number; verifiedRevenueBdt: number;
-    pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number;
-    attendancePresentToday: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+    activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
+    pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
+    attendancePresentToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[] }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
