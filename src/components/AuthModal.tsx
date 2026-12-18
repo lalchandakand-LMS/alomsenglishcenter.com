@@ -194,15 +194,6 @@ export function AuthModal({
       className="fixed inset-0 z-[100] flex min-h-[100dvh] items-start justify-center overflow-x-hidden overflow-y-auto overscroll-contain bg-[#020612]/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:p-4 md:items-center"
     >
       <div data-testid="auth-modal-shell" className="relative z-10 my-0 grid w-full min-w-0 max-w-[920px] grid-cols-1 items-stretch overflow-x-hidden overflow-y-visible rounded-2xl border border-sky-400/35 bg-[#071127] shadow-[0_30px_90px_rgba(0,0,0,0.75),0_0_40px_rgba(16,185,129,0.16)] sm:rounded-3xl md:my-auto md:overflow-hidden md:min-h-[560px] md:grid-cols-2 md:max-h-[calc(100dvh-2rem)]">
-        <button
-          type="button"
-          aria-label={bn ? 'বন্ধ করুন' : 'Close'}
-          onClick={onClose}
-          className="pointer-events-auto absolute right-4 top-4 z-[60] inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-emerald-300/60 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#071127]"
-        >
-          <X className="pointer-events-none h-5 w-5 shrink-0" aria-hidden="true" />
-        </button>
-
         <aside className={`relative order-2 hidden overflow-hidden p-6 text-white md:col-start-2 md:flex md:flex-col md:justify-between sm:p-8 lg:p-10 ${authConfig.promoPanelEnabled ? '' : 'md:hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.38), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
           <div className="absolute -left-28 top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" />
           <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-cyan-400/20 blur-3xl" />
@@ -246,7 +237,15 @@ export function AuthModal({
           </div>
         </aside>
 
-        <main className="order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-14 text-white [overflow-wrap:anywhere] sm:px-6 sm:py-8 md:col-start-1 md:justify-center md:p-10 md:overflow-y-auto">
+        <main className="relative order-1 flex min-h-0 min-w-0 flex-col justify-start overflow-visible bg-gradient-to-br from-[#0b1633] via-[#071026] to-[#050c1d] px-4 pb-6 pt-14 text-white [overflow-wrap:anywhere] sm:px-6 sm:py-8 md:col-start-1 md:justify-center md:p-10 md:overflow-y-auto">
+          <button
+            type="button"
+            aria-label={bn ? 'বন্ধ করুন' : 'Close'}
+            onClick={onClose}
+            className="pointer-events-auto absolute right-4 top-3 z-[60] inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/25 bg-slate-950/80 text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-emerald-300/60 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#071127] md:right-5 md:top-4"
+          >
+            <X className="pointer-events-none h-5 w-5 shrink-0" aria-hidden="true" />
+          </button>
           <div className="mx-auto w-full min-w-0 max-w-md">
             <div className={`mb-6 md:hidden rounded-2xl p-3 sm:p-4 ${authConfig.promoPanelEnabled ? '' : 'hidden'}`} style={{ backgroundColor: authConfig.backgroundColor || '#071b31', backgroundImage: authConfig.promoImageUrl ? `linear-gradient(180deg, rgba(3,10,24,.4), rgba(3,10,24,.88)), url(${authConfig.promoImageUrl})` : undefined, backgroundSize: authConfig.promoImagePosition === 'contain' ? 'contain' : 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
               <div className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-lg">
