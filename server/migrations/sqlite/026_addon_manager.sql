@@ -31,3 +31,7 @@ CREATE TABLE IF NOT EXISTS addon_audit_events (
 );
 CREATE INDEX IF NOT EXISTS idx_addon_audit_events_addon_created
   ON addon_audit_events(addon_id, created_at);
+
+-- Live Class is the first optional addon; provider connection remains off until Admin configures it.
+INSERT OR IGNORE INTO addon_registry (addon_id, lifecycle_state, last_test_status, last_test_at, last_error_summary, installed_at, updated_at, updated_by)
+VALUES ('aec.live-class', 'installed', 'never', NULL, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system');
