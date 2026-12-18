@@ -5643,8 +5643,8 @@ test('employee payment export is separately permissioned, branch-scoped, and for
   } finally {
     await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [ownPaymentId, otherPaymentId]);
     await db.run('DELETE FROM users WHERE uid IN (?, ?) AND role = ?', [ownStudentUid, otherStudentUid, 'student']);
-    await db.run("DELETE FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?", ['%' + employeeUid + '%']);
     if (employeeUid) {
+      await db.run("DELETE FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?", ['%' + employeeUid + '%']);
       await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
       await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
