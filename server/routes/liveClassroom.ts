@@ -341,7 +341,6 @@ export async function ensureLiveKitRoom(input: {
   apiSecret: string;
   roomName: string;
 }) {
-  const serviceUrl = input.liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
   const token = createLiveKitRoomCreateToken({ apiKey: input.apiKey, apiSecret: input.apiSecret });
   const call = async (method: 'ListRooms' | 'CreateRoom', body: Record<string, unknown>) => {
     const response = await liveKitApiRequest(input, method, body, token);
@@ -419,7 +418,6 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
       return;
     }
     const token = createLiveKitRoomCreateToken({ apiKey, apiSecret });
-    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
     const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'ListRooms', {}, token);
     if (!response.ok) {
       res.status(502).json({
@@ -492,7 +490,6 @@ liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (re
     }
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
-    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
     const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'ListParticipants', { room: roomName }, adminToken);
     if (!response.ok) {
       res.status(response.status === 404 ? 409 : 502).json({
@@ -549,7 +546,6 @@ liveClassroomRouter.get('/:classId/livekit-self-permission', requireAuth, async 
     }
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
-    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
     const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'GetParticipant', { room: roomName, identity: req.user!.uid }, adminToken);
     if (response.status === 404) {
       res.setHeader('Cache-Control', 'no-store');
@@ -634,7 +630,6 @@ liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', r
     }
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
-    const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
     const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'UpdateParticipant', {
       room: roomName,
       identity: target.uid,
@@ -1028,7 +1023,6 @@ export async function deleteLiveKitRoom(input: {
   apiSecret: string;
   roomName: string;
 }) {
-  const serviceUrl = input.liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
   const adminToken = createLiveKitRoomAdminToken({
     apiKey: input.apiKey,
     apiSecret: input.apiSecret,
