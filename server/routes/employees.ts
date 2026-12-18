@@ -455,7 +455,7 @@ employeePortalRouter.get('/employee/payments/export.csv', requireRole('employee'
     );
     const csvCell = (value: unknown) => {
       let cell = String(value ?? '');
-      if (/^[\t\r ]*[=+\-@]/.test(cell)) cell = "'" + cell;
+      if (/^\s*[=+\-@]/.test(cell)) cell = "'" + cell;
       return '"' + cell.replace(/"/g, '""') + '"';
     };
     const csv = [
