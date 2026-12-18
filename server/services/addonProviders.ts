@@ -209,7 +209,7 @@ export interface LiveKitServiceConfig {
  * installations remain supported only until an Admin saves a DB provider config.
  * Once a DB config exists, the addon must be enabled before it can serve classes.
  */
-export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<LiveKitServiceConfig | undefined> {
+export async function getLiveKitServiceConfig(db: DatabaseAdapter, allowDegradedCleanup = false): Promise<LiveKitServiceConfig | undefined> {
   const row = await db.get<{
     lifecycle_state: string;
     last_test_status: string;
@@ -227,7 +227,9 @@ export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<Live
   if (row && !row.encrypted_credentials_json && row.lifecycle_state !== 'installed') return undefined;
 
   if (row?.encrypted_credentials_json) {
-    if (row.lifecycle_state !== 'enabled' || row.last_test_status !== 'passed' || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
+    if ((row.lifecycle_state !== 'enabled' && !(allowDegradedCleanup && row.lifecycle_state === 'degraded'))
+      || (row.last_test_status !== 'passed' && !allowDegradedCleanup)
+      || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
       return undefined;
     }
     try {
