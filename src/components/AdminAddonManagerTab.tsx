@@ -49,6 +49,9 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
   const [providerApiSecret, setProviderApiSecret] = useState('');
   const [providerSaving, setProviderSaving] = useState(false);
   const [providerTesting, setProviderTesting] = useState(false);
+  const [auditAddon, setAuditAddon] = useState<string | null>(null);
+  const [auditEvents, setAuditEvents] = useState<Array<{ id: string; actorUid: string; action: string; outcome: string; details: Record<string, string | number | boolean>; createdAt: string }>>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
 
   const loadAddons = useCallback(async () => {
     setLoading(true);
@@ -93,6 +96,21 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
     }
   };
 
+
+  const loadAuditHistory = async (addonId: string) => {
+    setAuditAddon(addonId);
+    setAuditLoading(true);
+    setError('');
+    try {
+      const result = await apiClient.getAdminAddonAudit(addonId);
+      setAuditEvents(result.events);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : (isBn ? 'Audit History লোড করা যায়নি।' : 'Could not load audit history.'));
+      setAuditEvents([]);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
 
   const saveProviderConfig = async () => {
     if (!providerEndpoint.trim() || !providerApiKey.trim() || !providerApiSecret.trim()) {
@@ -193,9 +211,16 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
             </div>
             {addon.safeErrorSummary && <p className="mt-2 text-xs text-rose-300">{addon.safeErrorSummary}</p>}
             <div className="mt-4 flex flex-wrap gap-2">{TRANSITIONS[addon.lifecycleState].map((state) => <button key={state} type="button" disabled={busyAddon === addon.addonId} onClick={() => void changeState(addon, state)} className="rounded-lg border border-orange-300/25 bg-orange-400/10 px-3 py-2 text-xs font-bold text-orange-100 hover:bg-orange-400/20 disabled:opacity-50">{busyAddon === addon.addonId ? '…' : (isBn ? STATE_LABELS[state].bn : STATE_LABELS[state].en)}</button>)}</div>
+            <button type="button" onClick={() => void loadAuditHistory(addon.addonId)} className="mt-3 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-200 hover:border-orange-300/50 hover:text-orange-200">{isBn ? 'Audit History দেখুন' : 'View Audit History'}</button>
           </article>)}</div>}
       </div>
 
+
+
+      {auditAddon && <div className={`${panel} space-y-3 p-4 sm:p-5`}>
+        <div className="flex items-center justify-between gap-3"><div><h3 className="font-black text-white">{isBn ? 'Audit History' : 'Audit History'}</h3><p className={`mt-1 text-xs ${muted}`}>{auditAddon} · {isBn ? 'সর্বশেষ ৫০টি ঘটনা' : 'Latest 50 events'}</p></div><button type="button" onClick={() => void loadAuditHistory(auditAddon)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200">{isBn ? 'রিফ্রেশ' : 'Refresh'}</button></div>
+        {auditLoading ? <p className={`text-sm ${muted}`}>{isBn ? 'লোড হচ্ছে…' : 'Loading…'}</p> : auditEvents.length === 0 ? <p className={`text-sm ${muted}`}>{isBn ? 'কোনো Audit Event নেই।' : 'No audit events yet.'}</p> : <div className="space-y-2">{auditEvents.map((event) => <div key={event.id} className="rounded-xl border border-slate-700/70 bg-slate-900/55 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-bold text-white">{event.action}</span><span className="text-[11px] text-slate-400">{new Date(event.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-GB')}</span></div><p className="mt-1 text-[11px] text-slate-400">{event.actorUid} · {event.outcome}</p>{Object.keys(event.details).length > 0 && <p className="mt-1 break-words text-[11px] text-slate-300">{Object.entries(event.details).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}</div>)}</div>}
+      </div>}
 
       {addons.some((addon) => addon.addonId === 'aec.live-class') && <div className={`${panel} space-y-4 p-4 sm:p-5`}>
         <div>
