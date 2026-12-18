@@ -3,10 +3,11 @@ import { apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 
 type LandingPageSeo = { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow'; targetQueries?: string };
-type SeoState = { siteTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; ogImageUrl: string; landingPageSeo: Record<string, LandingPageSeo> };
+type CategorySeo = { id: string; slug: string; nameBn: string; nameEn: string; active: boolean; seoTitle: string; seoDescription: string; seoImageUrl: string; seoRobots: 'index, follow' | 'noindex, nofollow' };
+type SeoState = { siteTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; ogImageUrl: string; landingPageSeo: Record<string, LandingPageSeo>; categories: CategorySeo[] };
 type Campaign = { id: string; title: string; platform: string; objective: string; content: string; startDate: string; endDate: string; requestedBudgetBdt: number; approvedBudgetBdt: number; status: string; adminNote: string; createdBy: string; createdByEmail: string; updatedAt: string };
 type Props = { mode: 'admin' | 'employee'; lang: AppLanguage; permissions?: string[] };
-const emptySeo: SeoState = { siteTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', ogImageUrl: '', landingPageSeo: {} };
+const emptySeo: SeoState = { siteTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', ogImageUrl: '', landingPageSeo: {}, categories: [] };
 const landingPages = [
   { key: 'landing-class', en: 'Class Landing Page', bn: 'ক্লাস ল্যান্ডিং পেজ' },
   { key: 'landing-ssc', en: 'SSC Landing Page', bn: 'এসএসসি ল্যান্ডিং পেজ' },
@@ -25,6 +26,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const canPromote = isAdmin || permissions.includes('marketing.promote');
   const [seo, setSeo] = useState<SeoState>(emptySeo);
   const [activeLandingPage, setActiveLandingPage] = useState<string>(landingPages[0].key);
+  const [activeCategory, setActiveCategory] = useState<string>('');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [tab, setTab] = useState<'seo' | 'promotion'>(canSeo ? 'seo' : 'promotion');
   const [loading, setLoading] = useState(true);
@@ -39,10 +41,10 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
     try {
       if (isAdmin) {
         const data = await apiClient.getAdminMarketing();
-        setSeo(data.seo); setCampaigns(data.campaigns);
+        setSeo(data.seo); setActiveCategory(data.seo.categories?.[0]?.id || ''); setCampaigns(data.campaigns);
       } else {
         const tasks: Promise<void>[] = [];
-        if (canSeo) tasks.push(apiClient.getEmployeeMarketing().then((data) => { setSeo(data.seo); setCampaigns(data.campaigns); }));
+        if (canSeo) tasks.push(apiClient.getEmployeeMarketing().then((data) => { setSeo(data.seo); setActiveCategory(data.seo.categories?.[0]?.id || ''); setCampaigns(data.campaigns); }));
         else if (canPromote) tasks.push(apiClient.getEmployeeMarketingCampaigns().then((data) => setCampaigns(data.campaigns)));
         await Promise.all(tasks);
       }
@@ -167,6 +169,42 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
           </div>;
         })()}
       </div>
+      {!isAdmin && <div className="space-y-4 rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-4 sm:col-span-2">
+        <div>
+          <h3 className="text-sm font-black">{bn ? 'কোর্স ক্যাটাগরি SEO' : 'Course category SEO'}</h3>
+          <p className="mt-1 text-xs text-slate-400">{bn ? 'আপনার SEO permission অনুযায়ী ক্যাটাগরির title, description, social image ও Google indexing নিয়ন্ত্রণ করুন। ক্যাটাগরির নাম, কোর্স বা ওয়েবসাইটের অন্য সেটিংস এখানে পরিবর্তন করা যাবে না।' : 'Use your SEO permission to manage category titles, descriptions, social images and Google indexing. Category names, courses and other website settings are not editable here.'}</p>
+        </div>
+        {seo.categories.length === 0 ? <p className="rounded-xl border border-dashed border-white/15 p-4 text-xs text-slate-400">{bn ? 'কোনো ক্যাটাগরি পাওয়া যায়নি।' : 'No course categories are available.'}</p> : (() => {
+          const category = seo.categories.find((item) => item.id === activeCategory) || seo.categories[0];
+          const updateCategory = (patch: Partial<CategorySeo>) => setSeo((current) => ({
+            ...current,
+            categories: current.categories.map((item) => item.id === category.id ? { ...item, ...patch } : item),
+          }));
+          return <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'ক্যাটাগরি নির্বাচন করুন' : 'Select category'}
+              <select value={category.id} onChange={(e) => setActiveCategory(e.target.value)} className="h-11 rounded-xl border border-white/15 bg-slate-900 px-3 text-sm">
+                {seo.categories.map((item) => <option key={item.id} value={item.id}>{item.nameBn || item.nameEn}{item.active ? '' : (bn ? ' (লুকানো)' : ' (Hidden)')}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'ক্যাটাগরি SEO Title' : 'Category SEO title'}
+              <input maxLength={120} value={category.seoTitle} onChange={(e) => updateCategory({ seoTitle: e.target.value })} placeholder={category.nameEn + ' Courses'} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'SEO Description' : 'SEO description'}
+              <textarea maxLength={320} rows={3} value={category.seoDescription} onChange={(e) => updateCategory({ seoDescription: e.target.value })} placeholder={bn ? 'ক্যাটাগরির কোর্স সম্পর্কে সংক্ষিপ্ত বিবরণ' : 'Short description of the category courses'} className="rounded-xl border border-white/15 bg-white/5 p-3 text-sm" />
+              <span className="text-right text-[10px] text-slate-400">{category.seoDescription.length}/320</span>
+            </label>
+            <label className="grid gap-1 text-xs font-bold">{bn ? 'Social Share Image URL' : 'Social sharing image URL'}
+              <input maxLength={2048} value={category.seoImageUrl} onChange={(e) => updateCategory({ seoImageUrl: e.target.value })} placeholder="/uploads/category-share.jpg" className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold">{bn ? 'Google indexing' : 'Google indexing'}
+              <select value={category.seoRobots} onChange={(e) => updateCategory({ seoRobots: e.target.value as CategorySeo['seoRobots'] })} className="h-11 rounded-xl border border-white/15 bg-slate-900 px-3 text-sm">
+                <option value="index, follow">Index, follow</option>
+                <option value="noindex, nofollow">Noindex, nofollow</option>
+              </select>
+            </label>
+          </div>;
+        })()}
+      </div>}
       <button disabled={busy} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-3 text-sm font-black sm:col-span-2 disabled:opacity-50">{busy ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'SEO সংরক্ষণ করুন' : 'Save SEO')}</button>
       <p className="text-[11px] text-slate-400 sm:col-span-2">{bn ? 'শুধু public SEO metadata পরিবর্তন করা যাবে। Analytics token, system settings ও Admin security settings এই workspace থেকে উন্মুক্ত নয়।' : 'Only public SEO metadata is editable here. Analytics tokens, system settings and Admin security settings are not exposed.'}</p>
     </form>}
