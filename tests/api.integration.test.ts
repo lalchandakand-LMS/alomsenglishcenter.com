@@ -5421,9 +5421,14 @@ test('marketing workspace enforces SEO-only fields and Admin campaign budget app
   try {
     const safeSeo = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token: employeeToken,
-      body: { siteTitle: 'AEC Marketing SEO Test', metaDescription: 'SEO test description', metaKeywords: 'English, IELTS', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '/pwa-512x512.png', landingPageSeo: {} },
+      body: { siteTitle: 'AEC Marketing SEO Test', metaDescription: 'SEO test description', metaKeywords: 'English, IELTS', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '/pwa-512x512.png', landingPageSeo: {}, categories: seoRead.data.seo.categories },
     });
     assert.equal(safeSeo.status, 200);
+    const attemptedCategoryRename = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token: employeeToken,
+      body: { categories: seoRead.data.seo.categories.map((category, index) => index === 0 ? { ...category, nameEn: 'Unauthorized rename' } : category) },
+    });
+    assert.equal(attemptedCategoryRename.status, 400, 'SEO staff may edit category metadata but cannot rename categories');
     const unsafeSeo = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token: employeeToken,
       body: { siteTitle: 'Unsafe', mixpanelToken: 'attacker-controlled-secret' },
