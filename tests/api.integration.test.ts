@@ -212,6 +212,50 @@ test('1aa. Admin Addon Manager APIs require PIN and never expose encrypted provi
   assert.equal(configured.data.lifecycleState, 'configured');
 });
 
+
+test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and write-only', async () => {
+  const noPin = await apiJsonRaw<{ error: string }>('/api/admin/addons/aec.live-class/provider-config', {
+    method: 'PUT', token: adminToken,
+    body: { providerId: 'livekit', endpoint: 'wss://media.example.com', apiKey: 'aec-test-key', apiSecret: 'S'.repeat(48) },
+  });
+  assert.equal(noPin.status, 403);
+
+  const privateEndpoint = await apiJson<{ error: string }>('/api/admin/addons/aec.live-class/provider-config', {
+    method: 'PUT', token: adminToken,
+    body: { providerId: 'livekit', endpoint: 'wss://127.0.0.1', apiKey: 'aec-test-key', apiSecret: 'S'.repeat(48) },
+  });
+  assert.equal(privateEndpoint.status, 400);
+
+  const apiSecret = 'L'.repeat(48);
+  const saved = await apiJson<{ ok: boolean; providerId: string; secretPresent: boolean }>(
+    '/api/admin/addons/aec.live-class/provider-config',
+    {
+      method: 'PUT', token: adminToken,
+      body: { providerId: 'livekit', endpoint: 'wss://media.example.com', apiKey: 'aec-test-key', apiSecret },
+    },
+  );
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.ok, true);
+  assert.equal(saved.data.providerId, 'livekit');
+  assert.equal(saved.data.secretPresent, true);
+
+  const stored = await db.get<{ encrypted_credentials_json: string; endpoint_origin: string }>(
+    'SELECT encrypted_credentials_json, endpoint_origin FROM addon_provider_configs WHERE addon_id = ?',
+    ['aec.live-class'],
+  );
+  assert.ok(stored);
+  assert.equal(stored.endpoint_origin, 'wss://media.example.com');
+  assert.equal(stored.encrypted_credentials_json.includes(apiSecret), false);
+  assert.equal(stored.encrypted_credentials_json.includes('aec-test-key'), false);
+
+  const listed = await apiJson<{ addons: Array<Record<string, unknown>> }>('/api/admin/addons', { token: adminToken });
+  const addon = listed.data.addons.find((item) => item.addonId === 'aec.live-class');
+  assert.ok(addon);
+  assert.equal(addon.secretPresent, true);
+  assert.equal(JSON.stringify(addon).includes(apiSecret), false);
+  assert.equal(JSON.stringify(addon).includes('aec-test-key'), false);
+});
+
 test('1b. API rejects cross-origin cookie mutations and allows same-origin requests', async () => {
   const cookie = 'aec_lms_session=' + encodeURIComponent(adminToken);
   const blocked = await apiJson<{ error: string }>('/api/auth/logout', {
