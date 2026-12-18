@@ -803,7 +803,8 @@ export function parseInitialAppRoute(
   if (candidate && routeMap[candidate]) {
     return { view: routeMap[candidate], courseId: null, isSecretAdmin: false };
   }
-  if (/^\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/i.test(pathname) && cleanPath !== '/') {
+  const reservedNonPagePaths = new Set(['admin', 'admin-secret', 'portal-control-x', 'api', 'uploads', 'teacher-studio', 'classroom', 'setup', 'install', 'health']);
+  if (/^\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/i.test(pathname) && cleanPath !== '/' && !reservedNonPagePaths.has(cleanPath.slice(1).toLowerCase())) {
     return { view: 'legal-page', courseId: null, isSecretAdmin: false };
   }
   return { view: 'home', courseId: null, isSecretAdmin: false };
