@@ -313,6 +313,20 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
           paths.add('/course/' + encodeURIComponent(course.id));
         }
       }
+      // Public, published legal pages are crawlable content and belong in the sitemap.
+      // Preserve the same starter pages served by the public route when Admin has not
+      // customized the legal-page collection yet; an explicitly empty collection stays empty.
+      const sitemapLegalPages: LegalPage[] = settings.legalPages === undefined ? [
+        { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 1, published: true },
+        { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 2, published: true },
+        { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 3, published: true },
+      ] : settings.legalPages;
+      for (const page of sitemapLegalPages || []) {
+        const slug = String(page.slug || '').trim().toLowerCase();
+        if (page.published && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 100) {
+          paths.add('/' + slug);
+        }
+      }
       const xmlEscape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
       const urls = Array.from(paths).map((route) =>
         '<url><loc>' + xmlEscape(publicSiteUrl + route) + '</loc></url>'
