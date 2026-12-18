@@ -28,6 +28,17 @@ interface MarketingCampaign {
   createdByEmail: string;
   updatedAt: string;
 }
+type SafeCategorySeo = {
+  id: string;
+  slug: string;
+  nameBn: string;
+  nameEn: string;
+  active: boolean;
+  seoTitle: string;
+  seoDescription: string;
+  seoImageUrl: string;
+  seoRobots: 'index, follow' | 'noindex, nofollow';
+};
 type SafeSeo = {
   siteTitle: string;
   metaDescription: string;
@@ -35,6 +46,7 @@ type SafeSeo = {
   canonicalUrl: string;
   ogImageUrl: string;
   landingPageSeo: NonNullable<SiteSettings['landingPageSeo']>;
+  categories: SafeCategorySeo[];
 };
 const LANDING_KEYS = ['landing-class', 'landing-ssc', 'landing-hsc', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers'] as const;
 const PLATFORM_VALUES: CampaignPlatform[] = ['facebook', 'instagram', 'google', 'website', 'youtube', 'other'];
@@ -47,6 +59,17 @@ function safeSeo(settings: SiteSettings): SafeSeo {
     canonicalUrl: settings.seoMeta?.canonicalUrl || '',
     ogImageUrl: settings.seoMeta?.ogImageUrl || '',
     landingPageSeo: settings.landingPageSeo || {},
+    categories: (settings.categories || []).map((category) => ({
+      id: category.id,
+      slug: category.slug,
+      nameBn: category.nameBn,
+      nameEn: category.nameEn,
+      active: category.active !== false,
+      seoTitle: category.seoTitle || '',
+      seoDescription: category.seoDescription || '',
+      seoImageUrl: category.seoImageUrl || '',
+      seoRobots: category.seoRobots || 'index, follow',
+    })),
   };
 }
 function validPublicUrl(value: unknown, allowRelative: boolean): string | null {
@@ -64,7 +87,7 @@ function validPublicUrl(value: unknown, allowRelative: boolean): string | null {
 function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const body = input as Record<string, unknown>;
-  const allowed = ['siteTitle', 'metaDescription', 'metaKeywords', 'canonicalUrl', 'ogImageUrl', 'landingPageSeo'];
+  const allowed = ['siteTitle', 'metaDescription', 'metaKeywords', 'canonicalUrl', 'ogImageUrl', 'landingPageSeo', 'categories'];
   if (Object.keys(body).some((key) => !allowed.includes(key))) return null;
   const siteTitle = String(body.siteTitle ?? current.siteTitle).trim();
   const metaDescription = String(body.metaDescription ?? current.metaDescription).trim();
@@ -96,7 +119,26 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
       ...(targetQueries ? { targetQueries } : {}),
     };
   }
-  return { siteTitle, metaDescription, metaKeywords, canonicalUrl, ogImageUrl, landingPageSeo: landingPageSeo as SafeSeo['landingPageSeo'] };
+  const incomingCategories = body.categories === undefined ? current.categories : body.categories;
+  if (!Array.isArray(incomingCategories) || incomingCategories.length > 100) return null;
+  const existingCategories = new Map(current.categories.map((category) => [category.id, category]));
+  const categories: SafeCategorySeo[] = [];
+  for (const raw of incomingCategories) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const item = raw as Record<string, unknown>;
+    if (Object.keys(item).some((field) => !['id', 'seoTitle', 'seoDescription', 'seoImageUrl', 'seoRobots'].includes(field))) return null;
+    const id = typeof item.id === 'string' ? item.id : '';
+    const existing = existingCategories.get(id);
+    if (!existing) return null;
+    const seoTitle = String(item.seoTitle ?? '').trim();
+    const seoDescription = String(item.seoDescription ?? '').trim();
+    const seoImageUrl = validPublicUrl(item.seoImageUrl ?? '', true);
+    const seoRobots = item.seoRobots === undefined ? 'index, follow' : item.seoRobots;
+    if (seoTitle.length > 120 || seoDescription.length > 320 || seoImageUrl === null ||
+        (seoRobots !== 'index, follow' && seoRobots !== 'noindex, nofollow')) return null;
+    categories.push({ ...existing, seoTitle, seoDescription, seoImageUrl, seoRobots });
+  }
+  return { siteTitle, metaDescription, metaKeywords, canonicalUrl, ogImageUrl, landingPageSeo: landingPageSeo as SafeSeo['landingPageSeo'], categories };
 }
 async function saveSettings(mutator: (current: SiteSettings) => SiteSettings, actor: AuthenticatedRequest['user'], action: string) {
   const db = getDb();
@@ -139,6 +181,17 @@ async function saveSeo(req: AuthenticatedRequest, res: Response) {
       ...current,
       seoMeta: { ...current.seoMeta!, siteTitle: next.siteTitle, metaDescription: next.metaDescription, metaKeywords: next.metaKeywords, canonicalUrl: next.canonicalUrl, ogImageUrl: next.ogImageUrl },
       landingPageSeo: next.landingPageSeo,
+      categories: (current.categories || []).map((category) => {
+        const seo = next.categories.find((item) => item.id === category.id);
+        if (!seo) return category;
+        return {
+          ...category,
+          seoTitle: seo.seoTitle || undefined,
+          seoDescription: seo.seoDescription || undefined,
+          seoImageUrl: seo.seoImageUrl || undefined,
+          seoRobots: seo.seoRobots,
+        };
+      }),
     }), req.user, 'marketing_seo_updated');
     await responseData(req, res);
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'SEO settings could not be saved.' }); }
