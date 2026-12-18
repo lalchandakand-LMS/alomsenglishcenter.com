@@ -212,11 +212,12 @@ export interface LiveKitServiceConfig {
 export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<LiveKitServiceConfig | undefined> {
   const row = await db.get<{
     lifecycle_state: string;
+    last_test_status: string;
     provider_id: string | null;
     endpoint_origin: string | null;
     encrypted_credentials_json: string | null;
   }>(
-    `SELECT r.lifecycle_state, c.provider_id, c.endpoint_origin, c.encrypted_credentials_json
+    `SELECT r.lifecycle_state, r.last_test_status, c.provider_id, c.endpoint_origin, c.encrypted_credentials_json
      FROM addon_registry r
      LEFT JOIN addon_provider_configs c ON c.addon_id = r.addon_id
      WHERE r.addon_id = ?`,
@@ -224,7 +225,7 @@ export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<Live
   );
 
   if (row?.encrypted_credentials_json) {
-    if (row.lifecycle_state !== 'enabled' || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
+    if (row.lifecycle_state !== 'enabled' || row.last_test_status !== 'passed' || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
       return undefined;
     }
     try {
