@@ -96,7 +96,7 @@ import {
   STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
-import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentReceipt';
+import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
 import { AdminAddonManagerTab } from './AdminAddonManagerTab';
@@ -887,6 +887,7 @@ export function AdminDashboardView({
           currentAdminUid={user?.uid || ''}
           currentAdminName={user?.displayName || 'Admin'}
           adminApi={adminApi}
+          siteSettings={cmsDraft}
           analyticsSummary={analyticsSummary}
           adminHeroImage={cmsDraft.themeColors?.adminDashboardCampusImage || cmsDraft.themeColors?.adminDashboardHeroImage}
           tab={activeTab}
@@ -1122,6 +1123,7 @@ function AdminOperationsPanels({
   currentAdminUid,
   currentAdminName,
   adminApi,
+  siteSettings,
   analyticsSummary,
   adminHeroImage,
   tab,
@@ -1154,6 +1156,7 @@ function AdminOperationsPanels({
   currentAdminUid: string;
   currentAdminName: string;
   adminApi: typeof apiClient;
+  siteSettings: SiteSettings;
   analyticsSummary: AdminAnalyticsSummary | null;
   adminHeroImage?: string;
   tab: Exclude<AdminTab, 'cms' | 'media' | 'colors' | 'app-control' | 'updates' | 'categories' | 'student-id-cards'>;
@@ -3251,11 +3254,11 @@ function AdminOperationsPanels({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => printPaymentReceipt(p)} className="px-2.5 py-1.5 rounded-lg border border-sky-400/30 text-sky-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Print receipt ${p.txId}`}>
+                <button type="button" onClick={() => printPaymentReceipt(p, getPaymentReceiptBranding(p, siteSettings))} className="px-2.5 py-1.5 rounded-lg border border-sky-400/30 text-sky-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Print receipt ${p.txId}`}>
                   <Printer className="w-3.5 h-3.5" /><span>Print</span>
                 </button>
-                <button type="button" onClick={() => downloadPaymentReceipt(p)} className="px-2.5 py-1.5 rounded-lg border border-orange-400/30 text-orange-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Download receipt ${p.txId}`}>
-                  <Download className="w-3.5 h-3.5" /><span>Download</span>
+                <button type="button" onClick={() => downloadPaymentReceipt(p, getPaymentReceiptBranding(p, siteSettings))} className="px-2.5 py-1.5 rounded-lg border border-orange-400/30 text-orange-300 font-bold cursor-pointer inline-flex items-center gap-1" aria-label={`Download receipt ${p.txId}`}>
+                  <Download className="w-3.5 h-3.5" /><span>Download HTML</span>
                 </button>
                 <span
                   className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
