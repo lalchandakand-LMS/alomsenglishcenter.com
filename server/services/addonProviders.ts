@@ -260,13 +260,35 @@ export async function getLiveKitServiceConfig(db: DatabaseAdapter, allowDegraded
   }
 }
 
+export interface LiveKitApiResponse {
+  status: number;
+  ok: boolean;
+  json: () => Promise<unknown>;
+  text: () => Promise<string>;
+}
+
+type LiveKitApiRequester = (
+  config: LiveKitServiceConfig,
+  method: string,
+  payload: Record<string, unknown>,
+  bearerToken: string,
+) => Promise<LiveKitApiResponse>;
+
+let liveKitApiRequestOverrideForTests: LiveKitApiRequester | undefined;
+
+/** Inject a deterministic RoomService response in automated tests; production uses pinned HTTPS. */
+export function setLiveKitApiRequestOverrideForTests(override?: LiveKitApiRequester) {
+  liveKitApiRequestOverrideForTests = override;
+}
+
 /** A pinned-DNS, redirect-disabled, bounded HTTPS call to LiveKit RoomService. */
 export async function liveKitApiRequest(
   config: LiveKitServiceConfig,
   method: string,
   payload: Record<string, unknown>,
   bearerToken: string,
-): Promise<{ status: number; ok: boolean; json: () => Promise<unknown>; text: () => Promise<string> }> {
+): Promise<LiveKitApiResponse> {
+  if (liveKitApiRequestOverrideForTests) return liveKitApiRequestOverrideForTests(config, method, payload, bearerToken);
   const secureEndpoint = `https://${new URL(config.liveKitUrl).host}`;
   const resolved = await resolveSafeProviderEndpoint(secureEndpoint);
   const target = new URL(`/twirp/livekit.RoomService/${method}`, resolved.url);
