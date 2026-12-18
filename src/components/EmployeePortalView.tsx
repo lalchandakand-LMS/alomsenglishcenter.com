@@ -25,7 +25,9 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'attendance.read': { en: 'View attendance', bn: 'উপস্থিতি দেখা' },
   'attendance.manage': { en: 'Create and correct attendance records', bn: 'উপস্থিতি তৈরি ও সংশোধন' },
   'courses.read': { en: 'View courses', bn: 'কোর্স দেখা' },
+  'courses.manage': { en: 'Edit course details in assigned branch', bn: 'নিজ শাখার কোর্সের তথ্য সম্পাদনা' },
   'live_classes.read': { en: 'View live classes', bn: 'লাইভ ক্লাস দেখা' },
+  'live_classes.manage': { en: 'Edit live class title and schedule in assigned branch', bn: 'নিজ শাখার লাইভ ক্লাসের শিরোনাম ও সময় সম্পাদনা' },
   'reports.read': { en: 'View branch reports', bn: 'শাখার রিপোর্ট দেখা' },
   'branches.read': { en: 'View branch details', bn: 'শাখার তথ্য দেখা' },
   'certificates.read': { en: 'View branch certificates', bn: 'শাখার সার্টিফিকেট দেখা' },
@@ -84,8 +86,8 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     if (permissions.has('admissions.read') || permissions.has('admissions.review')) tasks.push(apiClient.getEmployeeAdmissions().then((r) => { if (active) setWorkspace((v) => ({ ...v, admissions: r.applications })); }));
     if (permissions.has('payments.read') || permissions.has('payments.verify')) tasks.push(apiClient.getEmployeePayments().then((r) => { if (active) setWorkspace((v) => ({ ...v, payments: r.payments })); }));
     if (permissions.has('attendance.read') || permissions.has('attendance.manage')) tasks.push(apiClient.getEmployeeAttendance().then((r) => { if (active) setWorkspace((v) => ({ ...v, attendance: r.attendance })); }));
-    if (permissions.has('courses.read')) tasks.push(apiClient.getEmployeeCourses().then((r) => { if (active) setWorkspace((v) => ({ ...v, courses: r.courses })); }));
-    if (permissions.has('live_classes.read')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
+    if (permissions.has('courses.read') || permissions.has('courses.manage')) tasks.push(apiClient.getEmployeeCourses().then((r) => { if (active) setWorkspace((v) => ({ ...v, courses: r.courses })); }));
+    if (permissions.has('live_classes.read') || permissions.has('live_classes.manage')) tasks.push(apiClient.getEmployeeLiveClasses().then((r) => { if (active) setWorkspace((v) => ({ ...v, liveClasses: r.liveClasses })); }));
     if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
     if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
     if (permissions.has('certificates.read')) tasks.push(apiClient.getEmployeeCertificates().then((r) => { if (active) setWorkspace((v) => ({ ...v, certificates: r.certificates })); }));
@@ -140,6 +142,38 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     }
   };
 
+
+  const editEmployeeCourse = async (item: NonNullable<typeof workspace.courses>[number]) => {
+    const title = window.prompt(bn ? 'কোর্সের নাম' : 'Course title', item.title);
+    if (title === null) return;
+    const category = window.prompt(bn ? 'ক্যাটাগরি' : 'Category', item.category);
+    if (category === null) return;
+    const level = window.prompt(bn ? 'লেভেল' : 'Level', item.level);
+    if (level === null) return;
+    const price = window.prompt(bn ? 'মূল্য (টাকা)' : 'Price (BDT)', String(item.priceBdt));
+    if (price === null) return;
+    setWorkspaceActionBusy(item.id); setWorkspaceError('');
+    try {
+      const saved = await apiClient.updateEmployeeCourse(item.id, { title, category, level, priceBdt: Number(price) });
+      setWorkspace((current) => ({ ...current, courses: current.courses?.map((course) => course.id === item.id ? { ...course, ...saved } : course) }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Course update failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+  const editEmployeeLiveClass = async (item: NonNullable<typeof workspace.liveClasses>[number]) => {
+    const title = window.prompt(bn ? 'লাইভ ক্লাসের নাম' : 'Live class title', item.title);
+    if (title === null) return;
+    const scheduledIso = window.prompt(bn ? 'তারিখ ও সময় (ISO format, যেমন 2026-12-20T10:00:00.000Z)' : 'Schedule (ISO format, e.g. 2026-12-20T10:00:00.000Z)', item.scheduledIso);
+    if (scheduledIso === null) return;
+    const parsed = new Date(scheduledIso);
+    if (Number.isNaN(parsed.getTime())) { setWorkspaceError(bn ? 'সঠিক তারিখ ও সময় দিন।' : 'Enter a valid date and time.'); return; }
+    const scheduledAtLabel = parsed.toLocaleString();
+    setWorkspaceActionBusy(item.id); setWorkspaceError('');
+    try {
+      const saved = await apiClient.updateEmployeeLiveClass(item.id, { title, scheduledAtLabel, scheduledIso: parsed.toISOString() });
+      setWorkspace((current) => ({ ...current, liveClasses: current.liveClasses?.map((entry) => entry.id === item.id ? { ...entry, ...saved } : entry) }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Live class update failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
 
   return (
     <main className="min-h-[70vh] px-4 py-8 sm:px-8">
@@ -256,13 +290,13 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             <div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span>{profile?.permissions.includes('attendance.manage') && <div className="flex flex-wrap gap-1">{(['present', 'late', 'absent'] as const).filter((status) => status !== item.status).map((status) => <button key={status} type="button" disabled={workspaceActionBusy === item.id} onClick={() => void correctAttendance(item, status)} className="rounded-lg border border-orange-500/25 px-2 py-1 text-[10px] font-bold disabled:opacity-50">{status}</button>)}</div>}</div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
         )}
         {workspace.courses && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p></div>)}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p>{profile?.permissions.includes('courses.manage') && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void editEmployeeCourse(item)} className="mt-2 rounded-lg border border-orange-500/30 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{bn ? 'সম্পাদনা' : 'Edit course'}</button>}</div>)}</div></section>
         )}
         {profile && (profile.permissions.includes('seo.manage') || profile.permissions.includes('marketing.promote')) && (
           <MarketingWorkspace mode="employee" lang={lang} permissions={profile.permissions} />
         )}
         {workspace.liveClasses && (
-          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'লাইভ ক্লাস' : 'Live classes'}</h2><div className="mt-4 space-y-2">{workspace.liveClasses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.instructorName} · {item.scheduledAt}</p></div>)}</div></section>
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'লাইভ ক্লাস' : 'Live classes'}</h2><div className="mt-4 space-y-2">{workspace.liveClasses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.instructorName} · {item.scheduledAt}</p>{profile?.permissions.includes('live_classes.manage') && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void editEmployeeLiveClass(item)} className="mt-2 rounded-lg border border-orange-500/30 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{bn ? 'সম্পাদনা' : 'Edit schedule'}</button>}</div>)}</div></section>
         )}
         {(profile?.permissions.includes('students.read') || profile?.permissions.includes('students.manage')) && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
