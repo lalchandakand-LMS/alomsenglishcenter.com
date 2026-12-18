@@ -5100,10 +5100,15 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
 
 test('employee student and payment workspaces are isolated to the assigned active branch', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for employee branch-scope tests.');
-  const branches = await db.all<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 2");
-  assert.equal(branches.length, 2, 'Two active branches are required to verify cross-branch isolation.');
-  const [assignedBranch, otherBranch] = branches;
+  const branches = await db.all<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.equal(branches.length, 1, 'An active branch is required for employee branch-scope tests.');
+  const assignedBranch = branches[0];
   const marker = crypto.randomUUID();
+  const otherBranch = { id: 'qa-branch-' + marker };
+  await db.run(
+    'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 9999)',
+    [otherBranch.id, 'পরীক্ষামূলক শাখা', 'QA Isolation Branch', 'QA address', 'QA address', 'Rangpur', '',]
+  );
   const employeeEmail = 'branch-scope-' + marker + '@example.com';
   const studentOneEmail = 'branch-student-one-' + marker + '@example.com';
   const studentTwoEmail = 'branch-student-two-' + marker + '@example.com';
@@ -5174,6 +5179,7 @@ test('employee student and payment workspaces are isolated to the assigned activ
   } finally {
     await db.run('UPDATE branches SET active = 1 WHERE id = ?', [assignedBranch.id]);
     await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [employeePaymentId, otherPaymentId]);
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranch.id]);
     if (studentOneUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentOneUid]);
     if (studentTwoUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentTwoUid]);
     if (employeeUid) {
