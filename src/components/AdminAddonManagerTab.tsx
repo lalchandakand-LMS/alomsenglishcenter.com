@@ -234,7 +234,7 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
           </label>
           <label className="space-y-1 text-xs font-bold text-slate-300">
             <span>API Key</span>
-            <input value={providerApiKey} onChange={(event) => setProviderApiKey(event.target.value)} placeholder={isBn ? 'API Key লিখুন' : 'Enter API Key'} autoComplete="off" className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-sm text-white outline-none focus:border-orange-400" />
+            <input type="password" value={providerApiKey} onChange={(event) => setProviderApiKey(event.target.value)} placeholder={isBn ? 'API Key লিখুন' : 'Enter API Key'} autoComplete="new-password" className="w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2.5 text-sm text-white outline-none focus:border-orange-400" />
           </label>
           <label className="space-y-1 text-xs font-bold text-slate-300">
             <span>API Secret</span>
