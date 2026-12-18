@@ -1068,8 +1068,14 @@ export const apiClient = {
   getEmployeeCourses: () =>
     request<{ courses: Array<{ id: string; title: string; category: string; level: string; priceBdt: number; published: boolean }> }>('/api/employee/courses'),
 
+  updateEmployeeCourse: (id: string, payload: { title: string; category: string; level: string; priceBdt: number }) =>
+    request<{ id: string; title: string; category: string; level: string; priceBdt: number; updatedAt: string }>(`/api/employee/courses/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
   getEmployeeLiveClasses: () =>
     request<{ liveClasses: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; scheduledIso: string; active: boolean }> }>('/api/employee/live-classes'),
+
+  updateEmployeeLiveClass: (id: string, payload: { title: string; scheduledAtLabel: string; scheduledIso: string }) =>
+    request<{ id: string; title: string; scheduledAt: string; scheduledIso: string }>(`/api/employee/live-classes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   getEmployeeBranch: () =>
     request<{ branch: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string } }>('/api/employee/branch'),
