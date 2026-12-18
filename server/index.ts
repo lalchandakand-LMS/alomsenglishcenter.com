@@ -464,8 +464,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const requestedPath = req.path.replace(/\/+$/, '') || '/';
             const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
             const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
-            const legalPageMatch = requestedPath.match(/^\/(privacy-policy|terms|refund-policy|cookie-policy|about|contact)$/i);
-            if (categoryMatch || courseMatch || legalPageMatch) {
+            const legalPageMatch = requestedPath.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/i);
+            const nonLegalRouteSlugs = new Set(['admin', 'admin-secret', 'portal-control-x', 'api', 'uploads', 'teacher', 'teacher-studio', 'student', 'my-learning', 'classroom', 'guardian', 'branch-manager', 'employee', 'verify-cert', 'live-classes', 'courses', 'course', 'programs', 'store', 'teachers', 'login', 'register', 'setup', 'install', 'health', 'sitemap-xml', 'robots-txt', 'hsc', 'ssc', 'class', 'class-5-8', 'english', 'skills', 'free', 'category', 'landing-hsc', 'landing-ssc', 'landing-class', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category']);
+            const isLegalPagePath = Boolean(legalPageMatch && !nonLegalRouteSlugs.has(legalPageMatch[1].toLowerCase()) && !isPrivateAdminEntry);
+            if (categoryMatch || courseMatch || isLegalPagePath) {
               const settings = await getSiteSettings(db);
               const brand = settings.brandName || "Alom's English Center";
               const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
@@ -573,7 +575,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
                 });
               }
-            } else if (legalPageMatch) {
+            } else if (isLegalPagePath && legalPageMatch) {
               const defaultLegalPages = settings.legalPages === undefined ? [
                 { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', metaTitle: 'Privacy Policy | ' + brand, metaDescription: 'Learn how ' + brand + ' handles account, learning, attendance and payment information.', published: true },
                 { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using ' + brand + ' website, LMS and learning services.', published: true },
