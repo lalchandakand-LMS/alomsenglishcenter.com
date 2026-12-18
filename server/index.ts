@@ -464,7 +464,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const requestedPath = req.path.replace(/\/+$/, '') || '/';
             const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
             const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
-            const legalPageMatch = requestedPath.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/i);
+            const legalPageMatch = requestedPath.match(/^\/(privacy-policy|terms|refund-policy|cookie-policy|about|contact)$/i);
             if (categoryMatch || courseMatch || legalPageMatch) {
               const settings = await getSiteSettings(db);
               const brand = settings.brandName || "Alom's English Center";
