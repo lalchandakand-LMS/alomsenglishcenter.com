@@ -189,6 +189,7 @@ const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'admissions.read': { bn: 'ভর্তি আবেদন দেখা', en: 'View admission applications' },
   'admissions.review': { bn: 'ভর্তি আবেদন যাচাই ও সিদ্ধান্ত', en: 'Review admission applications' },
   'payments.read': { bn: 'পেমেন্ট ও লেনদেন দেখা', en: 'View payments and transactions' },
+  'payments.export': { bn: 'নিজ শাখার পেমেন্ট রিপোর্ট CSV এক্সপোর্ট', en: 'Export assigned-branch payment CSV' },
   'payments.verify': { bn: 'পেমেন্ট যাচাই ও অনুমোদন', en: 'Verify payments' },
   'attendance.read': { bn: 'উপস্থিতির রেকর্ড দেখা', en: 'View attendance records' },
   'attendance.manage': { bn: 'উপস্থিতি তৈরি ও সম্পাদনা', en: 'Manage attendance' },
@@ -230,7 +231,7 @@ const EMPLOYEE_PERMISSION_PRESETS: Array<{ key: string; title: string; permissio
   { key: 'teacher', title: 'Teacher', permissions: ['courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'attendance.read', 'attendance.manage'] },
   { key: 'branch-manager', title: 'Branch Manager', permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read'] },
   { key: 'admission-officer', title: 'Admission Officer', permissions: ['students.read', 'admissions.read', 'admissions.review'] },
-  { key: 'accountant', title: 'Accountant', permissions: ['payments.read', 'payments.verify', 'reports.read'] },
+  { key: 'accountant', title: 'Accountant', permissions: ['payments.read', 'payments.export', 'reports.read'] },
   { key: 'marketing-officer', title: 'Marketing Officer', permissions: ['courses.read', 'live_classes.read', 'seo.manage', 'marketing.promote'] },
   { key: 'hr-officer', title: 'HR Officer (profile only)', permissions: [] },
 ];
