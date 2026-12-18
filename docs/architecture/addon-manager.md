@@ -15,6 +15,60 @@ Provide one Admin-controlled, optional addon framework for capabilities that req
 - Addon UI must distinguish installed, configured, connection-tested, enabled, degraded, and disabled states. A saved configuration is not proof of a working provider.
 
 
+
+## Enterprise-level platform capabilities
+
+The intended target is an enterprise-grade addon platform, delivered in controlled phases. The contracts below define the target architecture; a contract or design document is not evidence that its runtime service has already been implemented.
+
+### Registry, package trust, and release channels
+
+- Support official, private/institution-only, and approved third-party registry channels. Every registry entry has a stable addon ID, publisher identity, release channel, compatibility range, and immutable version.
+- Packages require a SHA-256 digest and publisher signature verified against a trusted key registry before installation. Key rotation and revocation must be supported. A failed or unknown signature blocks installation.
+- Only explicitly trusted, compiled server adapters may execute in the initial architecture. A signed package is not automatically trusted to run arbitrary code. Remote JavaScript evaluation and uploaded executable scripts remain prohibited.
+- Separate stable, beta, and private release channels. Admin can pin a known-good version and defer updates.
+
+### Dependency and compatibility engine
+
+- Resolve semantic version constraints, mandatory/optional dependencies, platform support, and LMS version compatibility before installation or update.
+- Detect dependency cycles, conflicting capability providers, duplicate IDs, and missing dependencies. Produce a human-readable plan before mutating state.
+- Install/update in a staged transaction: validate manifest and signature, calculate plan, take required backup, apply addon-owned migrations, health-check, then activate. If a step fails, restore the prior addon version/state where safe.
+- Never cascade an addon uninstall into LMS-owned business records. Block removal when required dependencies, active sessions, or retained records would be orphaned.
+
+### Event, webhook, and background-job engine
+
+- Use versioned event envelopes with event ID, schema version, timestamp, correlation ID, and typed payload.
+- Deliver events through a durable queue/outbox pattern; use idempotency keys, bounded retries with exponential backoff, dead-letter handling, per-addon concurrency limits, and delivery audit.
+- Webhook signing, timestamp/replay protection, endpoint allowlists, payload size limits, and secret rotation are mandatory. Never include credentials or unnecessary student/payment personal data in event payloads.
+- Addons subscribe only to explicitly approved event names and data scopes. Events are not a bypass around LMS authorization or branch/student privacy.
+
+### Runtime isolation and outbound network controls
+
+- The first release uses a trusted adapter allowlist with strict timeouts, response-size limits, concurrency limits, and explicit outbound origin scopes.
+- Before any outbound connection, resolve DNS and reject loopback, private, link-local, multicast, reserved, and metadata-service addresses for every resolved IPv4/IPv6 address; pin/validate the destination for the request and re-check redirects. Reject DNS rebinding and unsafe redirects.
+- Enforce outbound network policy at connection time, not only by parsing the URL. Validate TLS certificates and hostname. Never allow arbitrary user-supplied callback URLs without the same policy.
+- If untrusted third-party code execution is ever introduced, it requires a separate isolated worker/container architecture with OS-level sandboxing, resource quotas, restricted filesystem, denied-by-default egress, and independent security review. It must not run inside the LMS web process.
+
+### Operations, observability, and recovery
+
+- Maintain per-addon health state, last successful check, latency, consecutive failures, sanitized metrics, and actionable alerts.
+- Provide correlation IDs across Admin actions, API requests, jobs, events, and provider calls. Redact credentials, tokens, personal data, and payment secrets from logs.
+- Add circuit breakers and bounded retries for transient provider failures. A degraded addon must not block unrelated LMS modules.
+- Record immutable lifecycle audit events for install, configure, test, enable, disable, update, rollback, and uninstall.
+- Support backup/restore drills, encryption-key recovery, signing-key revocation, and addon version rollback. Rollback must not reverse or erase completed LMS payments, attendance, certificates, or enrollment history.
+
+### Admin operations center
+
+The future Admin Addon Dashboard should include catalog/search, installed addons, update plans, dependency graph, permissions requested, configuration wizard, connection tests, health/latency, event delivery/dead-letter status, audit history, version pinning, maintenance-window controls, rollback, and safe uninstall. Employee roles may consume approved capabilities only; the single Admin remains the only addon lifecycle authority.
+
+### Delivery gates
+
+1. Universal contracts, registry, manifest validator, dependency resolver, and MySQL/SQLite migrations.
+2. Secure Admin lifecycle APIs, credential vault/key-rotation plan, SSRF-safe outbound client, audit and integration tests.
+3. Event/outbox and webhook engine with idempotency, retry, dead-letter, and replay tests.
+4. Admin operations center and health/observability.
+5. Live Class as the first production adapter; then payment and communication integrations.
+6. Signed private/official registry distribution and developer SDK only after the trusted-adapter model and update/rollback process are proven.
+
 ## Universal addon contract
 
 The framework is provider-neutral. Live Class is the first addon, not the framework's permanent shape. Future addons (for example payment gateways, SMS/email delivery, analytics, storage, marketing integrations, identity providers, or other classroom services) use the same versioned manifest and lifecycle contract.
