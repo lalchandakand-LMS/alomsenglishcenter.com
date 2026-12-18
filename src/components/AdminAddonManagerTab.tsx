@@ -196,7 +196,7 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
           addons.length === 0 ? <div className="rounded-xl border border-dashed border-slate-600/70 px-5 py-10 text-center">
             <PlugZap className="mx-auto h-9 w-9 text-orange-300/80" />
             <p className="mt-3 font-bold text-white">{isBn ? 'এখনো কোনো Addon নিবন্ধিত হয়নি' : 'No addons registered yet'}</p>
-            <p className={`mx-auto mt-2 max-w-xl text-xs leading-6 ${muted}`}>{isBn ? 'Live Class Provider হবে প্রথম Addon। Provider সংযোগ, Credential Save ও Connection Test API সম্পন্ন হলে এখানে LiveKit, Zoom বা Google Meet-এর অবস্থা দেখা যাবে।' : 'Live Class Provider is planned as the first addon. LiveKit, Zoom or Google Meet will appear here after provider connection, credential storage and connection-test APIs are implemented.'}</p>
+            <p className={`mx-auto mt-2 max-w-xl text-xs leading-6 ${muted}`}>{isBn ? 'Live Class Provider হবে প্রথম Addon। Provider সংযোগ, Credential Save ও Connection Test API সম্পন্ন হলে এখানে LiveKit, Zoom বা Google Meet-এর অবস্থা দেখা যাবে।' : 'The Addon Manager APIs are ready. Configure the institution-controlled LiveKit SFU below, save its credentials securely, and pass the connection test before enabling the Live Class addon. Zoom and Google Meet are not yet available providers.'}</p>
           </div> :
           <div className="space-y-3">{addons.map((addon) => <article key={addon.addonId} className="rounded-xl border border-slate-700/70 bg-slate-900/55 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
