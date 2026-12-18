@@ -752,6 +752,9 @@ export function parseInitialAppRoute(
   if (/^\/courses\/[a-z0-9-]+\/?$/i.test(pathname)) {
     return { view: 'landing-category', courseId: null, isSecretAdmin: false };
   }
+  if (/^\/(privacy-policy|terms|refund-policy|cookie-policy|about|contact)\/?$/i.test(pathname)) {
+    return { view: 'legal-page', courseId: null, isSecretAdmin: false };
+  }
   if (/^\/teachers\/?$/i.test(pathname)) {
     return { view: 'landing-teachers', courseId: null, isSecretAdmin: false };
   }
