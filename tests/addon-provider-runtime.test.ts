@@ -22,7 +22,7 @@ test('LiveKit classroom runtime reads encrypted credentials only after Admin ena
     await db.run("UPDATE addon_registry SET lifecycle_state = 'tested' WHERE addon_id = ?", ['aec.live-class']);
     assert.equal(await getLiveKitServiceConfig(db), undefined);
 
-    await db.run("UPDATE addon_registry SET lifecycle_state = 'enabled' WHERE addon_id = ?", ['aec.live-class']);
+    await db.run("UPDATE addon_registry SET lifecycle_state = 'enabled', last_test_status = 'passed' WHERE addon_id = ?", ['aec.live-class']);
     assert.deepEqual(await getLiveKitServiceConfig(db), {
       liveKitUrl: 'wss://media.example.com',
       apiKey: 'runtime-test-key',
