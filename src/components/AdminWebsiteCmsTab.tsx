@@ -2652,6 +2652,20 @@ export function AdminWebsiteCmsTab({
                   className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
               </div>
+              <div className="sm:col-span-2 rounded-xl border border-orange-400/20 bg-orange-500/5 p-4 space-y-3">
+                <div>
+                  <h4 className="font-extrabold text-sm">Google Business Profile &amp; Local SEO</h4>
+                  <p className={`mt-1 text-[11px] ${mutedText}`}>Use the exact public details shown on your verified Google Business Profile. These fields add organization and location information to the website's structured data; they do not create or verify a Google listing.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block"><span className="block font-semibold mb-1">Google Business Profile URL</span><input value={seo.googleBusinessProfileUrl || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleBusinessProfileUrl: e.target.value } })} placeholder="https://g.page/r/..." className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
+                  <label className="block"><span className="block font-semibold mb-1">Google Maps Place URL</span><input value={seo.googleMapsUrl || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleMapsUrl: e.target.value } })} placeholder="https://maps.google.com/..." className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
+                  <label className="block"><span className="block font-semibold mb-1">City / Locality</span><input value={seo.schemaOrgAddressLocality || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressLocality: e.target.value } })} placeholder="Enter verified city or locality" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                  <label className="block"><span className="block font-semibold mb-1">Division / Region</span><input value={seo.schemaOrgAddressRegion || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressRegion: e.target.value } })} placeholder="Enter verified division or region" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                  <label className="block"><span className="block font-semibold mb-1">Postal Code</span><input value={seo.schemaOrgPostalCode || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgPostalCode: e.target.value } })} placeholder="Postal code" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} /></label>
+                  <label className="block"><span className="block font-semibold mb-1">Country Code</span><input value={seo.schemaOrgAddressCountry || 'BD'} maxLength={2} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, schemaOrgAddressCountry: e.target.value.toUpperCase() } })} placeholder="BD" className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
+                </div>
+              </div>
             </div>
           </div>
 
