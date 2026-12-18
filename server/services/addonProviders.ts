@@ -119,6 +119,7 @@ export async function testLiveKitProviderConnection(
   input: { addonId: string; actorUid: string },
 ): Promise<{ ok: true; message: string; checkedAt: string } | { ok: false; message: string; checkedAt: string }> {
   if (input.addonId !== LIVE_CLASS_ADDON_ID) throw new Error('This addon is not available in the trusted provider catalog.');
+  if (!input.actorUid.trim() || input.actorUid.length > 64) throw new Error('A valid Admin actor is required.');
   const row = await db.get<{ provider_id: string; endpoint_origin: string; encrypted_credentials_json: string }>(
     'SELECT provider_id, endpoint_origin, encrypted_credentials_json FROM addon_provider_configs WHERE addon_id = ?',
     [input.addonId],
@@ -140,7 +141,22 @@ export async function testLiveKitProviderConnection(
   }
 
   const checkedAt = new Date().toISOString();
+  let configurationChanged = false;
   await db.transaction(async (tx) => {
+    const currentConfig = await tx.get<{ provider_id: string; endpoint_origin: string; encrypted_credentials_json: string }>(
+      'SELECT provider_id, endpoint_origin, encrypted_credentials_json FROM addon_provider_configs WHERE addon_id = ?',
+      [input.addonId],
+    );
+    if (!currentConfig || currentConfig.provider_id !== row.provider_id
+      || currentConfig.endpoint_origin !== row.endpoint_origin
+      || currentConfig.encrypted_credentials_json !== row.encrypted_credentials_json) {
+      configurationChanged = true;
+      await tx.run(
+        'INSERT INTO addon_audit_events (id, addon_id, actor_uid, action, outcome, safe_details_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), input.addonId, input.actorUid, 'provider_connection_test', 'stale', JSON.stringify({ provider: LIVEKIT_PROVIDER_ID, testStatus: 'configuration_changed' }), checkedAt],
+      );
+      return;
+    }
     const addon = await tx.get<{ lifecycle_state: string }>(
       'SELECT lifecycle_state FROM addon_registry WHERE addon_id = ?', [input.addonId],
     );
@@ -157,6 +173,9 @@ export async function testLiveKitProviderConnection(
       [crypto.randomUUID(), input.addonId, input.actorUid, 'provider_connection_test', ok ? 'success' : 'failure', JSON.stringify({ provider: LIVEKIT_PROVIDER_ID, testStatus: ok ? 'passed' : 'failed' }), checkedAt],
     );
   });
+  if (configurationChanged) {
+    return { ok: false, message: 'LiveKit configuration changed during the test. Run the connection test again.', checkedAt };
+  }
   return { ok, message: safeMessage, checkedAt };
 }
 
