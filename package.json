@@ -2,7 +2,7 @@
   "name": "aloms-english-center-lms",
   "version": "3.0.0",
   "private": true,
-  "description": "Alom's English Center — Self-Hosted LMS Platform (React + TypeScript + Express + MySQL/SQLite)",
+  "description": "Alom's English Center — Digital learning and administration platform",
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
