@@ -184,3 +184,16 @@ All mutations require active Admin role plus the existing Admin PIN grant. Apply
 - Corrected legacy migration baselining so a pre-ledger installation only stamps migrations through the known 025 baseline; later migrations execute normally instead of being silently marked as already applied.
 - Added a SQLite migration integration test and retained credential encryption/tamper tests.
 - The credential helper is still not connected to an Admin API or UI. No provider credentials should be saved yet. DNS resolution/rebinding checks, bounded provider connection tests, API lifecycle authorization/audit integration, and the Admin UI remain required before runtime use.
+
+## Runtime implementation status
+
+The Admin API currently exposes a PIN-protected, redacted registry view at
+`GET /api/admin/addons` and an audited lifecycle transition endpoint at
+`PATCH /api/admin/addons/:addonId/lifecycle`. Lifecycle state and its audit
+event are written in one database transaction. The registry response reports
+only whether credentials are present; encrypted credential blobs are never
+returned. These endpoints manage already-installed registry entries and do
+not yet install packages, configure provider secrets, run adapters, or enable
+provider capabilities. A trusted adapter must still be registered and pass
+configuration, dependency, compatibility, and connection checks before any
+provider can be activated.
