@@ -55,7 +55,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const saveSeo = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      const result = isAdmin ? await apiClient.saveAdminMarketingSeo(seo) : await apiClient.saveEmployeeMarketingSeo(seo);
+      const result = isAdmin ? await apiClient.saveAdminMarketingSeo(seo) : await apiClient.saveEmployeeMarketingSeo({ categories: seo.categories });
       setSeo(result.seo); setNotice(bn ? 'SEO পরিবর্তন সংরক্ষণ হয়েছে।' : 'SEO settings saved.');
     } catch (err) { setError(err instanceof Error ? err.message : 'SEO settings could not be saved.'); }
     finally { setBusy(false); }
@@ -120,6 +120,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
     {error && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}
     {!loading && tab === 'seo' && canSeo && <form onSubmit={saveSeo} className="grid gap-3 sm:grid-cols-2">
+      {isAdmin && <>
       <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'Website SEO Title' : 'Website SEO Title'}<input maxLength={120} value={seo.siteTitle} onChange={(e) => setSeo((v) => ({ ...v, siteTitle: e.target.value }))} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" /></label>
       <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'Meta Description' : 'Meta Description'}<textarea maxLength={320} rows={3} value={seo.metaDescription} onChange={(e) => setSeo((v) => ({ ...v, metaDescription: e.target.value }))} className="rounded-xl border border-white/15 bg-white/5 p-3 text-sm" /></label>
       <label className="grid gap-1 text-xs font-bold sm:col-span-2">Meta Keywords<input maxLength={500} value={seo.metaKeywords} onChange={(e) => setSeo((v) => ({ ...v, metaKeywords: e.target.value }))} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" /></label>
@@ -169,6 +170,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
           </div>;
         })()}
       </div>
+      </>}
       {!isAdmin && <div className="space-y-4 rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-4 sm:col-span-2">
         <div>
           <h3 className="text-sm font-black">{bn ? 'কোর্স ক্যাটাগরি SEO' : 'Course category SEO'}</h3>
@@ -206,7 +208,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
         })()}
       </div>}
       <button disabled={busy} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-3 text-sm font-black sm:col-span-2 disabled:opacity-50">{busy ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'SEO সংরক্ষণ করুন' : 'Save SEO')}</button>
-      <p className="text-[11px] text-slate-400 sm:col-span-2">{bn ? 'শুধু public SEO metadata পরিবর্তন করা যাবে। Analytics token, system settings ও Admin security settings এই workspace থেকে উন্মুক্ত নয়।' : 'Only public SEO metadata is editable here. Analytics tokens, system settings and Admin security settings are not exposed.'}</p>
+      <p className="text-[11px] text-slate-400 sm:col-span-2">{!isAdmin ? (bn ? 'শুধু কোর্স ক্যাটাগরির SEO metadata পরিবর্তন করা যাবে। Website SEO, Landing Page ও Admin settings এখানে পরিবর্তন করা যাবে না।' : 'Only course category SEO metadata is editable here. Website SEO, landing-page SEO and Admin settings cannot be changed here.') : (bn ? 'শুধু public SEO metadata পরিবর্তন করা যাবে। Analytics token, system settings ও Admin security settings এই workspace থেকে উন্মুক্ত নয়।' : 'Only public SEO metadata is editable here. Analytics tokens, system settings and Admin security settings are not exposed.')}</p>
     </form>}
     {!loading && tab === 'promotion' && canPromote && <div className="space-y-5">
       <form onSubmit={createCampaign} className="grid gap-3 rounded-2xl border border-orange-400/20 bg-orange-500/5 p-4 sm:grid-cols-2">
