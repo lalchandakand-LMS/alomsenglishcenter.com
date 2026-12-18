@@ -196,3 +196,121 @@ export async function testLiveKitProviderConnection(
   });
   return { ok, message: safeMessage, checkedAt };
 }
+
+
+export interface LiveKitServiceConfig {
+  liveKitUrl: string;
+  apiKey: string;
+  apiSecret: string;
+}
+
+/**
+ * Resolve the active LiveKit addon configuration. Existing environment-based
+ * installations remain supported only until an Admin saves a DB provider config.
+ * Once a DB config exists, the addon must be enabled before it can serve classes.
+ */
+export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<LiveKitServiceConfig | undefined> {
+  const row = await db.get<{
+    lifecycle_state: string;
+    provider_id: string | null;
+    endpoint_origin: string | null;
+    encrypted_credentials_json: string | null;
+  }>(
+    `SELECT r.lifecycle_state, c.provider_id, c.endpoint_origin, c.encrypted_credentials_json
+     FROM addon_registry r
+     LEFT JOIN addon_provider_configs c ON c.addon_id = r.addon_id
+     WHERE r.addon_id = ?`,
+    [LIVE_CLASS_ADDON_ID],
+  );
+
+  if (row?.encrypted_credentials_json) {
+    if (row.lifecycle_state !== 'enabled' || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
+      return undefined;
+    }
+    try {
+      const credentials = JSON.parse(decryptProviderSecret(JSON.parse(row.encrypted_credentials_json) as EncryptedSecret)) as Record<string, unknown>;
+      const config = validateLiveKitConfig({
+        endpoint: row.endpoint_origin,
+        apiKey: credentials.apiKey,
+        apiSecret: credentials.apiSecret,
+      });
+      return { liveKitUrl: config.endpoint, apiKey: config.apiKey, apiSecret: config.apiSecret };
+    } catch {
+      return undefined;
+    }
+  }
+
+  // Backward compatibility for sites that already configured LiveKit through
+  // server environment variables before the optional Addon Manager existed.
+  const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
+  const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+  const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+  if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) return undefined;
+  try {
+    const config = validateLiveKitConfig({ endpoint: liveKitUrl, apiKey, apiSecret });
+    return { liveKitUrl: config.endpoint, apiKey: config.apiKey, apiSecret: config.apiSecret };
+  } catch {
+    return undefined;
+  }
+}
+
+/** A pinned-DNS, redirect-disabled, bounded HTTPS call to LiveKit RoomService. */
+export async function liveKitApiRequest(
+  config: LiveKitServiceConfig,
+  method: string,
+  payload: Record<string, unknown>,
+  bearerToken: string,
+): Promise<{ status: number; ok: boolean; json: () => Promise<unknown>; text: () => Promise<string> }> {
+  const secureEndpoint = `https://${new URL(config.liveKitUrl).host}`;
+  const resolved = await resolveSafeProviderEndpoint(secureEndpoint);
+  const target = new URL(`/twirp/livekit.RoomService/${method}`, resolved.url);
+  const selected = resolved.addresses[0];
+  const body = Buffer.from(JSON.stringify(payload), 'utf8');
+
+  return new Promise((resolve, reject) => {
+    const pinnedLookup = ((hostname: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {
+      if (hostname.toLowerCase() !== target.hostname.toLowerCase()) {
+        callback(new Error('Unexpected provider hostname.'), options?.all ? [] : undefined);
+        return;
+      }
+      if (options?.all) callback(null, [{ address: selected.address, family: selected.family }]);
+      else callback(null, selected.address, selected.family);
+    }) as never;
+
+    const request = httpsRequest(target, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${bearerToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'Content-Length': String(body.length),
+      },
+      lookup: pinnedLookup,
+    }, (response: IncomingMessage) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      response.on('data', (chunk: Buffer | string) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > 1_048_576) {
+          request.destroy(new Error('LiveKit response exceeded the safe size limit.'));
+          return;
+        }
+        chunks.push(buffer);
+      });
+      response.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        const status = response.statusCode || 0;
+        resolve({
+          status,
+          ok: status >= 200 && status < 300,
+          text: async () => raw,
+          json: async () => JSON.parse(raw || '{}') as unknown,
+        });
+      });
+    });
+    request.setTimeout(8_000, () => request.destroy(new Error('LiveKit request timed out.')));
+    request.on('error', () => reject(new Error('Could not securely connect to the configured LiveKit endpoint.')));
+    request.end(body);
+  });
+}
