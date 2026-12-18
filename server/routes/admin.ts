@@ -264,8 +264,14 @@ adminRouter.put('/addons/:addonId/provider-config', requireAdminPin, async (req:
 
 adminRouter.post('/addons/:addonId/test-connection', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
+    const addonId = String(req.params.addonId || '');
+    const rateLimit = await checkPersistentRateLimit(`addon-provider-test:${req.user!.uid}:${addonId}`, 6, 60 * 1000);
+    if (!rateLimit.allowed) {
+      res.status(429).json({ error: `Too many provider connection tests. Try again in ${rateLimit.retryAfterSeconds}s.` });
+      return;
+    }
     const result = await testLiveKitProviderConnection(getDb(), {
-      addonId: String(req.params.addonId || ''),
+      addonId,
       actorUid: req.user!.uid,
     });
     res.setHeader('Cache-Control', 'no-store');
