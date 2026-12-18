@@ -66,6 +66,7 @@ export function injectSeoMetadata(html: string, input: SeoMetadataInput): string
   const patterns = [
     /<meta\s+name=["']description["'][^>]*>/gi,
     /<meta\s+name=["']robots["'][^>]*>/gi,
+    /<meta\s+name=["']google-site-verification["'][^>]*>/gi,
     /<link\s+rel=["']canonical["'][^>]*>/gi,
     /<meta\s+property=["']og:(?:type|title|description|url|image)["'][^>]*>/gi,
     /<meta\s+name=["']twitter:(?:card|title|description|image)["'][^>]*>/gi,
