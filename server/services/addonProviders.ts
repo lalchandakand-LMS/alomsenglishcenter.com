@@ -224,6 +224,8 @@ export async function getLiveKitServiceConfig(db: DatabaseAdapter): Promise<Live
     [LIVE_CLASS_ADDON_ID],
   );
 
+  if (row && !row.encrypted_credentials_json && row.lifecycle_state !== 'installed') return undefined;
+
   if (row?.encrypted_credentials_json) {
     if (row.lifecycle_state !== 'enabled' || row.last_test_status !== 'passed' || row.provider_id !== LIVEKIT_PROVIDER_ID || !row.endpoint_origin) {
       return undefined;
