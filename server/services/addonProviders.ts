@@ -42,64 +42,26 @@ function createRoomListToken(apiKey: string, apiSecret: string): string {
 }
 
 async function callLiveKitRoomList(config: LiveKitProviderConfig): Promise<void> {
-  const secureEndpoint = `https://${new URL(config.endpoint).host}`;
-  const resolved = await resolveSafeProviderEndpoint(secureEndpoint);
-  const target = new URL('/twirp/livekit.RoomService/ListRooms', resolved.url);
-  const selected = resolved.addresses[0];
-  const body = Buffer.from('{}', 'utf8');
-
-  await new Promise<void>((resolve, reject) => {
-    const pinnedLookup = ((hostname: string, options: { all?: boolean }, callback: (...args: unknown[]) => void) => {
-      if (hostname.toLowerCase() !== target.hostname.toLowerCase()) {
-        callback(new Error('Unexpected provider hostname.'), options?.all ? [] : undefined);
-        return;
-      }
-      if (options?.all) callback(null, [{ address: selected.address, family: selected.family }]);
-      else callback(null, selected.address, selected.family);
-    }) as never;
-
-    const request = httpsRequest(target, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${createRoomListToken(config.apiKey, config.apiSecret)}`,
-        'Content-Type': 'application/json',
-        'Content-Length': String(body.length),
-      },
-      lookup: pinnedLookup,
-    }, (response: IncomingMessage) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on('data', (chunk: Buffer | string) => {
-        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        size += buffer.length;
-        if (size > 65_536) {
-          request.destroy(new Error('Provider response exceeded the safe size limit.'));
-          return;
-        }
-        chunks.push(buffer);
-      });
-      response.on('end', () => {
-        const status = response.statusCode || 0;
-        if (status === 200) {
-          try {
-            JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-            resolve();
-          } catch {
-            reject(new Error('LiveKit returned an invalid connection-test response.'));
-          }
-        } else if (status === 401 || status === 403) {
-          reject(new Error('LiveKit rejected the API credentials. Check the API Key and Secret.'));
-        } else if (status >= 300 && status < 400) {
-          reject(new Error('LiveKit redirected the connection test; redirects are not followed for security.'));
-        } else {
-          reject(new Error(`LiveKit connection test failed with HTTP ${status || 'unknown'}.`));
-        }
-      });
-    });
-    request.setTimeout(8_000, () => request.destroy(new Error('LiveKit connection test timed out.')));
-    request.on('error', () => reject(new Error('Could not securely connect to the configured LiveKit endpoint.')));
-    request.end(body);
-  });
+  const response = await liveKitApiRequest({
+    liveKitUrl: config.endpoint,
+    apiKey: config.apiKey,
+    apiSecret: config.apiSecret,
+  }, 'ListRooms', {}, createRoomListToken(config.apiKey, config.apiSecret));
+  if (response.status === 200) {
+    try {
+      await response.json();
+      return;
+    } catch {
+      throw new Error('LiveKit returned an invalid connection-test response.');
+    }
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('LiveKit rejected the API credentials. Check the API Key and Secret.');
+  }
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error('LiveKit redirected the connection test; redirects are not followed for security.');
+  }
+  throw new Error(`LiveKit connection test failed with HTTP ${response.status || 'unknown'}.`);
 }
 
 export async function saveLiveKitProviderConfig(
