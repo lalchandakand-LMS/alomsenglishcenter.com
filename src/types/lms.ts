@@ -892,7 +892,23 @@ export interface MobileAppControlSettings {
   splashBackgroundColor?: string;
 }
 
+export interface LegalPage {
+  id: string;
+  slug: string;
+  titleBn: string;
+  titleEn: string;
+  contentBn: string;
+  contentEn: string;
+  metaTitle: string;
+  metaDescription: string;
+  published: boolean;
+  showInFooter: boolean;
+  order: number;
+}
+
 export interface SiteSettings {
+  /** Admin-managed bilingual legal and informational public pages. */
+  legalPages?: LegalPage[];
   /** Optional public developer attribution managed entirely from the Admin CMS. */
   developerInfo?: {
     enabled: boolean;
@@ -1133,7 +1149,8 @@ export type AppView =
   | 'landing-free'
   | 'landing-store'
   | 'landing-teachers'
-  | 'landing-category';
+  | 'landing-category'
+  | 'legal-page';
 
 export interface AppNotification {
   id: string;
