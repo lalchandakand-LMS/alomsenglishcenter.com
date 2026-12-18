@@ -26,6 +26,7 @@ export function SeoPixelManager({ settings }: { settings: SiteSettings }) {
       upsertMeta('property', 'og:description', seo.metaDescription);
     }
     upsertMeta('property', 'og:title', siteTitle);
+    upsertMeta('name', 'twitter:title', siteTitle);
     if (seo?.metaKeywords) upsertMeta('name', 'keywords', seo.metaKeywords);
     if (seo?.ogImageUrl) upsertMeta('property', 'og:image', seo.ogImageUrl);
 
