@@ -190,14 +190,6 @@ test('1aa. Admin Addon Manager APIs require PIN and never expose encrypted provi
   const denied = await apiJsonRaw<{ error: string }>('/api/admin/addons', { token: adminToken });
   assert.equal(denied.status, 403);
 
-  const audit = await apiJson<{ events: Array<{ action: string; details: Record<string, unknown> }> }>(
-    '/api/admin/addons/aec.live-class/audit', { token: adminToken },
-  );
-  assert.equal(audit.status, 200);
-  assert.ok(audit.data.events.some((event) => event.action === 'provider_config_saved'));
-  assert.equal(JSON.stringify(audit.data.events).includes(apiSecret), false);
-  assert.equal(JSON.stringify(audit.data.events).includes('aec-test-key'), false);
-
   const listed = await apiJson<{ addons: Array<Record<string, unknown>> }>('/api/admin/addons', { token: adminToken });
   assert.equal(listed.status, 200);
   const addon = listed.data.addons.find((item) => item.addonId === 'aec.integration-addon');
@@ -252,6 +244,14 @@ test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and 
   assert.equal(saved.data.ok, true);
   assert.equal(saved.data.providerId, 'livekit');
   assert.equal(saved.data.secretPresent, true);
+
+  const audit = await apiJson<{ events: Array<{ action: string; details: Record<string, unknown> }> }>(
+    '/api/admin/addons/aec.live-class/audit', { token: adminToken },
+  );
+  assert.equal(audit.status, 200);
+  assert.ok(audit.data.events.some((event) => event.action === 'provider_config_saved'));
+  assert.equal(JSON.stringify(audit.data.events).includes(apiSecret), false);
+  assert.equal(JSON.stringify(audit.data.events).includes('aec-test-key'), false);
 
   const stored = await db.get<{ encrypted_credentials_json: string; endpoint_origin: string }>(
     'SELECT encrypted_credentials_json, endpoint_origin FROM addon_provider_configs WHERE addon_id = ?',
