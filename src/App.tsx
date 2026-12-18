@@ -680,7 +680,16 @@ export default function App() {
       }
     }
     canonical.href = canonicalHref;
-    const socialImage = category?.seoImageUrl || pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    const socialImageValue = category?.seoImageUrl || pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    let socialImage = '';
+    if (socialImageValue) {
+      try {
+        const candidate = new URL(socialImageValue, SEO_SITE_URL);
+        if (candidate.protocol === 'https:') socialImage = candidate.href;
+      } catch {
+        // Ignore malformed social image URLs.
+      }
+    }
     if (socialImage) {
       setProperty('og:image', socialImage);
       setMeta('twitter:card', 'summary_large_image');
