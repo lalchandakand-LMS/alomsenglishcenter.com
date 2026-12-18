@@ -673,7 +673,7 @@ export function AdminDashboardView({
     );
   }
 
-  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const pendingPaymentsCount = analyticsSummary?.pendingPaymentCount ?? payments.filter((p) => p.status === 'pending').length;
   const activeCourses = courses.filter((course) => !course.trashed && !isStoreProductCategory(course.category));
   const trashedItemsCount = courseStats?.trashedCount ?? courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
