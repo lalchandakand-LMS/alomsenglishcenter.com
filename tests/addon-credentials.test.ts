@@ -26,3 +26,20 @@ test('provider endpoint validation rejects insecure and private targets', () => 
     assert.throws(() => validateProviderEndpoint(value), value);
   }
 });
+
+import { createDatabaseAdapter, runMigrations } from '../server/db/adapter.js';
+
+test('SQLite migrations create isolated addon state, encrypted config, and audit tables', async () => {
+  const db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    for (const table of ['addon_registry', 'addon_provider_configs', 'addon_audit_events']) {
+      const row = await db.get<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]
+      );
+      assert.equal(row?.name, table);
+    }
+  } finally {
+    await db.close();
+  }
+});
