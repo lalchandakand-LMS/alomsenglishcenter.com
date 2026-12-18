@@ -92,3 +92,10 @@ All mutations require active Admin role plus the existing Admin PIN grant. Apply
 - No automatic external social-media publishing.
 - No claim that Zoom/Meet are embedded SDK integrations.
 - No change to the single-Admin model or employee permission model.
+
+## Implementation status (2026-12-18)
+
+- Added separate SQLite and MySQL tables for addon lifecycle state, encrypted provider configuration payloads, and addon audit events. These tables do not own or cascade-delete LMS course, payment, attendance, or enrollment records.
+- Corrected legacy migration baselining so a pre-ledger installation only stamps migrations through the known 025 baseline; later migrations execute normally instead of being silently marked as already applied.
+- Added a SQLite migration integration test and retained credential encryption/tamper tests.
+- The credential helper is still not connected to an Admin API or UI. No provider credentials should be saved yet. DNS resolution/rebinding checks, bounded provider connection tests, API lifecycle authorization/audit integration, and the Admin UI remain required before runtime use.
