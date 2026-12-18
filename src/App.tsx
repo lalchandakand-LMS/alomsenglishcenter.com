@@ -158,8 +158,8 @@ export default function App() {
   const [authRestoreError, setAuthRestoreError] = useState('');
   const [authRestoreBusy, setAuthRestoreBusy] = useState(false);
   const [apiLoadingCount, setApiLoadingCount] = useState(0);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [authModalOpen, setAuthModalOpen] = useState(() => /^\/(?:login|register)\/?$/i.test(window.location.pathname));
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>(() => /^\/register\/?$/i.test(window.location.pathname) ? 'register' : 'login');
 
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);

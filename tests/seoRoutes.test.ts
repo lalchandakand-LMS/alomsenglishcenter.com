@@ -34,6 +34,13 @@ test('SEO category paths resolve to the category landing view', () => {
   assert.equal(parseInitialAppRoute('', '/courses/spoken-english/').view, 'landing-category');
 });
 
+test('direct login and registration routes resolve to the public app instead of legal pages', () => {
+  assert.equal(parseInitialAppRoute('', '/login').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/login/').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/register').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/register/').view, 'home');
+});
+
 test('published legal and custom page slugs resolve without shadowing protected routes', () => {
   assert.equal(parseInitialAppRoute('', '/privacy-policy').view, 'legal-page');
   assert.equal(parseInitialAppRoute('', '/terms').view, 'legal-page');
