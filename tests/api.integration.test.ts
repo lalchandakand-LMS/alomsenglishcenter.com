@@ -5131,19 +5131,19 @@ test('employee student and payment workspaces are isolated to the assigned activ
     assert.equal(login.status, 200);
     const employeeToken = login.data.token;
 
-    const firstStudent = await apiJson<{ user: { uid: string } }>('/api/employee/students', {
+    const firstStudent = await apiJson<{ student: { uid: string } }>('/api/employee/students', {
       method: 'POST', token: employeeToken,
-      body: { displayName: 'Branch One Student', email: studentOneEmail, password: 'StudentSecure!2026', phone: '01700000001' },
+      body: { displayName: 'Branch One Student', email: studentOneEmail, password: 'StudentSecure!2026', phone: '' },
     });
     assert.equal(firstStudent.status, 201);
-    studentOneUid = firstStudent.data.user.uid;
+    studentOneUid = firstStudent.data.student.uid;
 
-    const secondStudent = await apiJson<{ user: { uid: string } }>('/api/employee/students', {
+    const secondStudent = await apiJson<{ student: { uid: string } }>('/api/employee/students', {
       method: 'POST', token: employeeToken,
-      body: { displayName: 'Branch Two Student', email: studentTwoEmail, password: 'StudentSecure!2026', phone: '01700000002' },
+      body: { displayName: 'Branch Two Student', email: studentTwoEmail, password: 'StudentSecure!2026', phone: '' },
     });
     assert.equal(secondStudent.status, 201);
-    studentTwoUid = secondStudent.data.user.uid;
+    studentTwoUid = secondStudent.data.student.uid;
     await db.run('UPDATE users SET branch_id = ? WHERE uid = ? AND role = ?', [otherBranch.id, studentTwoUid, 'student']);
 
     const students = await apiJson<{ students: Array<{ uid: string }> }>('/api/employee/students', { token: employeeToken });
@@ -5153,8 +5153,8 @@ test('employee student and payment workspaces are isolated to the assigned activ
 
     const now = new Date().toISOString();
     const paymentInsert = "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)";
-    await db.run(paymentInsert, [employeePaymentId, 'TX-' + marker + '-A', studentOneUid, 'Branch One Student', studentOneEmail, '01700000001', 'branch-course-a', 'Branch A QA Course', 'bKash', 1000, 1000, assignedBranch.id, now]);
-    await db.run(paymentInsert, [otherPaymentId, 'TX-' + marker + '-B', studentTwoUid, 'Branch Two Student', studentTwoEmail, '01700000002', 'branch-course-b', 'Branch B QA Course', 'bKash', 2000, 2000, otherBranch.id, now]);
+    await db.run(paymentInsert, [employeePaymentId, 'TX-' + marker + '-A', studentOneUid, 'Branch One Student', studentOneEmail, '', 'branch-course-a', 'Branch A QA Course', 'bKash', 1000, 1000, assignedBranch.id, now]);
+    await db.run(paymentInsert, [otherPaymentId, 'TX-' + marker + '-B', studentTwoUid, 'Branch Two Student', studentTwoEmail, '', 'branch-course-b', 'Branch B QA Course', 'bKash', 2000, 2000, otherBranch.id, now]);
 
     const payments = await apiJson<{ payments: Array<{ id: string }> }>('/api/employee/payments', { token: employeeToken });
     assert.equal(payments.status, 200);
