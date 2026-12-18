@@ -175,4 +175,7 @@ test('server-rendered legal-page metadata uses the configured full meta title ex
   assert.doesNotMatch(html, /Alom’s English Center \| Alom’s English Center/);
   assert.match(html, /<meta name="description" content="Privacy policy description\."/);
   assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large">/);
+  assert.ok(html.includes('<meta property="og:description" content="Privacy policy description.">'));
+  assert.ok(html.includes('<meta name="twitter:description" content="Privacy policy description.">'));
+  assert.ok(html.includes('<link rel="canonical" href="https://alomsenglishcenter.com/privacy-policy">'));
 });
