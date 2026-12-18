@@ -3238,9 +3238,10 @@ test('11. Admission application rejects unsafe student photo URLs', async () => 
 
 
 test('Admin analytics summary counts every record beyond dashboard feed limits', async () => {
-  const course = await db.get<{ id: string; category: string }>('SELECT id, category FROM courses ORDER BY id LIMIT 1');
+  const course = await db.get<{ id: string; category: string; published: number; trashed: number }>('SELECT id, category, published, trashed FROM courses ORDER BY id LIMIT 1');
   assert.ok(course, 'seed course is required for the analytics fixture');
   const today = new Date().toISOString().slice(0, 10);
+  await db.run('UPDATE courses SET published = 1, trashed = 1 WHERE id = ?', [course.id]);
   const insertedEnrollmentIds: string[] = [];
   const insertedPaymentIds: string[] = [];
   const insertedAttendanceIds: string[] = [];
@@ -3282,6 +3283,11 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const expectedLiveClasses = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1');
   assert.equal(response.data.liveClassCount, Number(expectedLiveClasses?.total || 0), 'liveClassCount reports every active live class, not only the upcoming preview');
   const summary = response.data.analytics;
+  const expectedCourseCounts = await db.get<{ published: number; draft: number }>(
+    'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses WHERE trashed = 0'
+  );
+  assert.equal(summary.publishedCoursesCount, Number(expectedCourseCounts?.published || 0), 'published course analytics must exclude trashed courses');
+  assert.equal(summary.draftCoursesCount, Number(expectedCourseCounts?.draft || 0), 'draft course analytics must exclude trashed courses');
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
   );
@@ -3331,6 +3337,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   for (const id of insertedEnrollmentIds) await db.run('DELETE FROM enrollments WHERE id = ?', [id]);
   for (const id of insertedPaymentIds) await db.run('DELETE FROM payment_transactions WHERE id = ?', [id]);
   for (const id of insertedAttendanceIds) await db.run('DELETE FROM attendance_records WHERE id = ?', [id]);
+  await db.run('UPDATE courses SET published = ?, trashed = ? WHERE id = ?', [course.published, course.trashed, course.id]);
 });
 
 
