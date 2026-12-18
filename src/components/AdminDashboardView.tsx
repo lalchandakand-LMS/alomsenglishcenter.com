@@ -192,7 +192,9 @@ const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'attendance.read': { bn: 'উপস্থিতির রেকর্ড দেখা', en: 'View attendance records' },
   'attendance.manage': { bn: 'উপস্থিতি তৈরি ও সম্পাদনা', en: 'Manage attendance' },
   'courses.read': { bn: 'কোর্সের তথ্য দেখা', en: 'View courses' },
+  'courses.manage': { bn: 'নিজ শাখার কোর্সের তথ্য সম্পাদনা', en: 'Edit courses in assigned branch' },
   'live_classes.read': { bn: 'লাইভ ক্লাস দেখা', en: 'View live classes' },
+  'live_classes.manage': { bn: 'নিজ শাখার লাইভ ক্লাসের সময় ও শিরোনাম সম্পাদনা', en: 'Edit live class title and schedule in assigned branch' },
   'reports.read': { bn: 'রিপোর্ট ও পরিসংখ্যান দেখা', en: 'View reports and analytics' },
   'branches.read': { bn: 'শাখার তথ্য দেখা', en: 'View branch information' },
   'certificates.read': { bn: 'শাখার সার্টিফিকেট দেখা', en: 'View branch certificates' },
@@ -224,7 +226,7 @@ function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
 }
 
 const EMPLOYEE_PERMISSION_PRESETS: Array<{ key: string; title: string; permissions: string[] }> = [
-  { key: 'teacher', title: 'Teacher', permissions: ['courses.read', 'live_classes.read', 'attendance.read', 'attendance.manage'] },
+  { key: 'teacher', title: 'Teacher', permissions: ['courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'attendance.read', 'attendance.manage'] },
   { key: 'branch-manager', title: 'Branch Manager', permissions: ['students.read', 'students.manage', 'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage', 'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read'] },
   { key: 'admission-officer', title: 'Admission Officer', permissions: ['students.read', 'admissions.read', 'admissions.review'] },
   { key: 'accountant', title: 'Accountant', permissions: ['payments.read', 'payments.verify', 'reports.read'] },

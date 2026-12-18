@@ -10,7 +10,7 @@ export const employeePortalRouter = Router();
 export const EMPLOYEE_PERMISSION_KEYS = [
   'students.read', 'students.manage',
   'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage',
-  'courses.read', 'live_classes.read', 'reports.read', 'branches.read', 'certificates.read', 'seo.manage', 'marketing.promote',
+  'courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'reports.read', 'branches.read', 'certificates.read', 'seo.manage', 'marketing.promote',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
@@ -53,6 +53,8 @@ export function requireEmployeePermission(permission: EmployeePermission) {
         'admissions.read': 'admissions.review',
         'payments.read': 'payments.verify',
         'attendance.read': 'attendance.manage',
+        'courses.read': 'courses.manage',
+        'live_classes.read': 'live_classes.manage',
       };
       const impliedPermission = impliedReadPermission[permission];
       const row = await getDb().get<{ permission_key: string }>(
@@ -578,6 +580,38 @@ employeePortalRouter.get('/employee/courses', requireRole('employee'), requireEm
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load courses.' }); }
 });
 
+employeePortalRouter.patch('/employee/courses/:courseId', requireRole('employee'), requireEmployeePermission('courses.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { title?: unknown; category?: unknown; level?: unknown; priceBdt?: unknown };
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const category = typeof body.category === 'string' ? body.category.trim() : '';
+    const level = typeof body.level === 'string' ? body.level.trim() : '';
+    const priceBdt = Number(body.priceBdt);
+    if (title.length < 2 || title.length > 191 || category.length < 1 || category.length > 100 ||
+        level.length < 1 || level.length > 80 || !Number.isInteger(priceBdt) || priceBdt < 0 || priceBdt > 10000000) {
+      res.status(400).json({ error: 'Provide a valid course title, category, level and price.' }); return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const updated = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        'UPDATE courses SET title = ?, category = ?, level = ?, price_bdt = ?, updated_at = ? WHERE id = ? AND branch_id = ? AND trashed = 0',
+        [title, category, level, priceBdt, now, req.params.courseId, branchId]
+      );
+      if (result.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), req.user!.email, 'employee', 'employee_course_updated', 'Employee ' + req.user!.uid + ' updated course ' + req.params.courseId + ' in branch ' + branchId + '.', now]
+      );
+      return true;
+    });
+    if (!updated) { res.status(404).json({ error: 'Course not found in your assigned branch. Shared and other-branch courses cannot be edited.' }); return; }
+    res.json({ id: req.params.courseId, title, category, level, priceBdt, updatedAt: now });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch course.' }); }
+});
+
 employeePortalRouter.get('/employee/live-classes', requireRole('employee'), requireEmployeePermission('live_classes.read'), async (req: AuthenticatedRequest, res) => {
   try {
     const branchId = await getActiveEmployeeBranch(req);
@@ -589,6 +623,38 @@ employeePortalRouter.get('/employee/live-classes', requireRole('employee'), requ
     res.setHeader('Cache-Control', 'no-store');
     res.json({ liveClasses: rows.map((row) => ({ id: String(row.id), title: String(row.title), instructorName: String(row.instructor_name), scheduledAt: String(row.scheduled_at_label), scheduledIso: String(row.scheduled_iso), active: Number(row.active ?? 0) === 1 })) });
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch live classes.' }); }
+});
+
+employeePortalRouter.patch('/employee/live-classes/:classId', requireRole('employee'), requireEmployeePermission('live_classes.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const body = (req.body || {}) as { title?: unknown; scheduledAtLabel?: unknown; scheduledIso?: unknown };
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const scheduledAtLabel = typeof body.scheduledAtLabel === 'string' ? body.scheduledAtLabel.trim() : '';
+    const scheduledIso = typeof body.scheduledIso === 'string' ? body.scheduledIso.trim() : '';
+    const parsedSchedule = new Date(scheduledIso);
+    if (title.length < 2 || title.length > 191 || scheduledAtLabel.length < 2 || scheduledAtLabel.length > 120 ||
+        !scheduledIso || Number.isNaN(parsedSchedule.getTime()) || parsedSchedule.toISOString() !== scheduledIso) {
+      res.status(400).json({ error: 'Provide a valid class title and ISO schedule date/time.' }); return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const updated = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        'UPDATE live_classes SET title = ?, scheduled_at_label = ?, scheduled_iso = ? WHERE id = ? AND branch_id = ? AND active = 0',
+        [title, scheduledAtLabel, scheduledIso, req.params.classId, branchId]
+      );
+      if (result.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [crypto.randomUUID(), req.user!.email, 'employee', 'employee_live_class_updated', 'Employee ' + req.user!.uid + ' updated live class ' + req.params.classId + ' in branch ' + branchId + '.', now]
+      );
+      return true;
+    });
+    if (!updated) { res.status(404).json({ error: 'Live class is not editable: it may be active or outside your assigned branch.' }); return; }
+    res.json({ id: req.params.classId, title, scheduledAt: scheduledAtLabel, scheduledIso });
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch live class.' }); }
 });
 
 employeePortalRouter.get('/employee/branch', requireRole('employee'), requireEmployeePermission('branches.read'), async (req: AuthenticatedRequest, res) => {
