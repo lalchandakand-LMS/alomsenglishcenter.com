@@ -5499,3 +5499,78 @@ test('permanent course deletion is blocked while financial or historical records
     await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
   }
 });
+
+
+test('Admin legal pages validate safe unique slugs, persist publication state, and control sitemap visibility', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin fixtures are required.');
+  const originalRow = await db.get<{ setting_json: string; updated_at: string }>(
+    "SELECT setting_json, updated_at FROM site_settings WHERE setting_key = 'main'",
+  );
+  assert.ok(originalRow, 'The main site settings fixture must exist.');
+  const originalSettings = JSON.parse(originalRow.setting_json) as { legalPages?: Array<Record<string, unknown>> };
+  const originalPages = originalSettings.legalPages || [];
+  const slug = 'qa-legal-' + crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  const page = {
+    id: 'qa-legal-page-' + crypto.randomUUID(),
+    slug,
+    titleBn: 'পরীক্ষামূলক নীতি',
+    titleEn: 'QA Legal Policy',
+    contentBn: 'পরীক্ষামূলক বাংলা নীতিমালা।',
+    contentEn: 'QA legal page content.',
+    metaTitle: 'QA Legal Policy | AEC',
+    metaDescription: 'A temporary legal page used by automated integration tests.',
+    published: true,
+    showInFooter: true,
+    order: originalPages.length + 1,
+  };
+
+  try {
+    const published = await apiJson<{ settings: { legalPages?: Array<{ id: string; slug: string; published: boolean }> } }>(
+      '/api/admin/settings',
+      { method: 'PUT', token: adminToken, body: { legalPages: [...originalPages, page] } },
+    );
+    assert.equal(published.status, 200);
+    assert.ok(published.data.settings.legalPages?.some((item) => item.id === page.id && item.slug === slug && item.published));
+
+    const publishedSitemap = await fetch(`${baseUrl}/sitemap.xml`);
+    assert.equal(publishedSitemap.status, 200);
+    assert.match(await publishedSitemap.text(), new RegExp('/' + slug + '(?:<|$)'));
+
+    const unpublished = await apiJson<{ settings: { legalPages?: Array<{ id: string; published: boolean }> } }>(
+      '/api/admin/settings',
+      { method: 'PUT', token: adminToken, body: { legalPages: [...originalPages, { ...page, published: false }] } },
+    );
+    assert.equal(unpublished.status, 200);
+    assert.ok(unpublished.data.settings.legalPages?.some((item) => item.id === page.id && !item.published));
+
+    const unpublishedSitemap = await fetch(`${baseUrl}/sitemap.xml`);
+    assert.equal(unpublishedSitemap.status, 200);
+    assert.doesNotMatch(await unpublishedSitemap.text(), new RegExp('/' + slug + '(?:<|$)'));
+
+    const duplicateSlug = await apiJson<{ error: string }>('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      body: { legalPages: [...originalPages, { ...page, published: false }, { ...page, id: page.id + '-duplicate' }] },
+    });
+    assert.equal(duplicateSlug.status, 400);
+    assert.match(duplicateSlug.data.error, /invalid or duplicate URL slug/i);
+
+    const reservedSlug = await apiJson<{ error: string }>('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      body: { legalPages: [...originalPages, { ...page, slug: 'login' }] },
+    });
+    assert.equal(reservedSlug.status, 400);
+    assert.match(reservedSlug.data.error, /invalid or duplicate URL slug/i);
+
+    const unchanged = await apiJson<{ settings: { legalPages?: Array<{ id: string; published: boolean }> } }>('/api/bootstrap');
+    assert.equal(unchanged.status, 200);
+    assert.ok(unchanged.data.settings.legalPages?.some((item) => item.id === page.id && !item.published),
+      'invalid slug submissions must not overwrite the last valid legal-page settings');
+  } finally {
+    await db.run(
+      "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
+      [originalRow.setting_json, originalRow.updated_at],
+    );
+  }
+});
