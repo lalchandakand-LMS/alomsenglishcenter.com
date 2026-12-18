@@ -1461,19 +1461,6 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
-  // Admin Addon Manager provider configuration (credentials are write-only).
-  saveAdminAddonProviderConfig: (addonId: string, config: { providerId: 'livekit'; endpoint: string; apiKey: string; apiSecret: string }) =>
-    request<{ ok: boolean; addonId: string; providerId: string; secretPresent: boolean }>(
-      `/api/admin/addons/${encodeURIComponent(addonId)}/provider-config`,
-      { method: 'PUT', body: JSON.stringify(config) }
-    ),
-
-  testAdminAddonProviderConnection: (addonId: string) =>
-    request<{ ok: boolean; message: string; checkedAt: string }>(
-      `/api/admin/addons/${encodeURIComponent(addonId)}/test-connection`,
-      { method: 'POST' }
-    ),
-
   // Admin Addon Manager registry and provider configuration (credentials are write-only).
   getAdminAddons: () =>
     request<{ addons: Array<{
