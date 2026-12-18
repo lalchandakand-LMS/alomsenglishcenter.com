@@ -1132,6 +1132,16 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     }
     const db = getDb();
     const current = await getSiteSettings(db);
+    const incomingSweep = (incoming.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
+    const currentSweep = (current.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
+    const clampSweepNumber = (value: unknown, fallback: number, min: number, max: number) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+    };
+    const requestedSweepColor = String(incomingSweep.cardLightSweepColor ?? currentSweep.cardLightSweepColor ?? '#FFFFFF');
+    const safeSweepColor = /^#[0-9a-fA-F]{6}$/.test(requestedSweepColor) ? requestedSweepColor.toUpperCase() : '#FFFFFF';
+    const requestedSweepStyle = incomingSweep.cardLightSweepStyle ?? currentSweep.cardLightSweepStyle ?? 'bright';
+    const safeSweepStyle = requestedSweepStyle === 'soft' || requestedSweepStyle === 'line' ? requestedSweepStyle : 'bright';
     const merged: SiteSettings = {
       ...current,
       ...incoming,
@@ -1170,6 +1180,12 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
       themeColors: {
         ...current.themeColors!,
         ...(incoming.themeColors || {}),
+        heroLightSweepEnabled: incomingSweep.heroLightSweepEnabled === undefined ? currentSweep.heroLightSweepEnabled !== false : incomingSweep.heroLightSweepEnabled === true,
+        classroomLightSweepEnabled: incomingSweep.classroomLightSweepEnabled === undefined ? currentSweep.classroomLightSweepEnabled !== false : incomingSweep.classroomLightSweepEnabled === true,
+        cardLightSweepSpeedSeconds: clampSweepNumber(incomingSweep.cardLightSweepSpeedSeconds ?? currentSweep.cardLightSweepSpeedSeconds, 3.4, 1.2, 12),
+        cardLightSweepBrightness: clampSweepNumber(incomingSweep.cardLightSweepBrightness ?? currentSweep.cardLightSweepBrightness, 82, 10, 100),
+        cardLightSweepColor: safeSweepColor,
+        cardLightSweepStyle: safeSweepStyle,
       },
       seoMeta: {
         ...current.seoMeta!,

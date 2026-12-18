@@ -146,6 +146,11 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     animationsEnabled: true,
     colorfulBorderEnabled: true,
     heroLightSweepEnabled: true,
+    classroomLightSweepEnabled: true,
+    cardLightSweepSpeedSeconds: 3.4,
+    cardLightSweepBrightness: 82,
+    cardLightSweepColor: '#FFFFFF',
+    cardLightSweepStyle: 'bright',
   },
   sectionCopy: {
     centerHeadingBn: 'ক্লাসরুমে ইংরেজি শেখার নতুন আনন্দ',

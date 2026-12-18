@@ -748,6 +748,13 @@ export interface ThemeColorsSettings {
   animationsEnabled?: boolean;
   colorfulBorderEnabled?: boolean;
   heroLightSweepEnabled?: boolean;
+  /** Separate Admin control for the cards directly below the homepage slider. */
+  classroomLightSweepEnabled?: boolean;
+  /** Shared hero/classroom card sweep presentation controls. */
+  cardLightSweepSpeedSeconds?: number;
+  cardLightSweepBrightness?: number;
+  cardLightSweepColor?: string;
+  cardLightSweepStyle?: 'soft' | 'bright' | 'line';
   /** Enables motion effects on the public special-offer announcement strip. */
   specialOfferAnimationEnabled?: boolean;
   /** Global card hover lift, scoped to homepage content cards. */

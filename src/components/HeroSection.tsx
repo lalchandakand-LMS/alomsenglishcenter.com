@@ -11,7 +11,7 @@ import {
   PenLine,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { CourseCategory, HeroSliderItem, SiteSettings } from '../types/lms';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import { CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
@@ -65,7 +65,13 @@ export function HeroSection({
   const spotlightColor = normalizeHexColor(theme.spotlightColor, heroGlowColor);
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
-  const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false;
+  const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false && theme.animationsEnabled !== false && !prefersReducedMotion;
+  const cardLightSweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 3.4)));
+  const cardLightSweepBrightness = Math.min(100, Math.max(10, Number(theme.cardLightSweepBrightness ?? 82))) / 100;
+  const cardLightSweepColor = normalizeHexColor(theme.cardLightSweepColor, '#FFFFFF');
+  const cardLightSweepStyle = theme.cardLightSweepStyle || 'bright';
+  const cardLightSweepWidth = cardLightSweepStyle === 'line' ? '18%' : cardLightSweepStyle === 'soft' ? '46%' : '34%';
+  const cardLightSweepBlur = cardLightSweepStyle === 'line' ? '1px' : cardLightSweepStyle === 'soft' ? '9px' : '5px';
   // Admin-controlled live homepage background palette.
   const backgroundPresets = {
     midnight: { start: '#020617', end: '#000000', glow: '#1D4ED8' },
@@ -279,13 +285,18 @@ export function HeroSection({
                     initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
-                    className={`aec-hero-track-card w-full ${isFeatured ? 'aec-hero-track-card--featured' : ''}`}
+                    className={`aec-hero-track-card w-full ${isFeatured ? 'aec-hero-track-card--featured' : ''} ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                     style={{
+                      '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
+                      '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
+                      '--aec-card-sweep-color': cardLightSweepColor,
+                      '--aec-card-sweep-width': cardLightSweepWidth,
+                      '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${(index + 1) * 70}ms`,
                       background: isFeatured
                         ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
                         : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
-                    }}
+                    } as CSSProperties}
                   >
                     <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
                       <span className="aec-hero-track-tile-shine" />

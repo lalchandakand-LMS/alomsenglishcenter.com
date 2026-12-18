@@ -191,13 +191,17 @@
   z-index: 20;
   top: -220px;
   left: 0;
-  width: 34%;
+  width: var(--aec-card-sweep-width, 34%);
   height: 620px;
   pointer-events: none;
-  filter: blur(5px);
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.82) 50%, rgba(255,255,255,.08) 80%, transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.2));
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
   transform: translate3d(-180%, 0, 0) skewX(-18deg);
-  animation: aec-hero-card-sweep 3.4s ease-in-out 0s infinite;
+  animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out 0s infinite;
+}
+.aec-hero-track-card--no-sweep::after {
+  animation: none !important;
+  opacity: 0 !important;
 }
 .aec-hero-track-card::before {
   content: "";
@@ -238,6 +242,29 @@
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent);
   filter: blur(3px);
   animation: aec-hero-cta-sweep 3.6s ease-in-out infinite;
+}
+.aec-admin-light-sweep-preview::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -35%;
+  bottom: -35%;
+  left: -55%;
+  width: var(--aec-card-sweep-width, 34%);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.2));
+  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+  animation: aec-admin-sweep-preview var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
+}
+@keyframes aec-admin-sweep-preview {
+  0% { transform: translate3d(-180%, 0, 0) skewX(-18deg); opacity: 0; }
+  12%, 72% { opacity: 1; }
+  100% { transform: translate3d(520%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::after,
+  .aec-admin-light-sweep-preview::after { animation: none !important; opacity: 0 !important; }
 }
 .aec-hero-track-card--featured {
   box-shadow: inset 0 0 24px rgba(255,255,255,.12), 0 3px 0 #fe2601, 0 12px 30px rgba(0,0,0,.3);

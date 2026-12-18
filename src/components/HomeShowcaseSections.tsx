@@ -213,6 +213,13 @@ export function HomeShowcaseSections({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const animationsEnabled = theme.animationsEnabled !== false;
+  const cardLightSweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 3.4)));
+  const cardLightSweepBrightness = Math.min(100, Math.max(10, Number(theme.cardLightSweepBrightness ?? 82))) / 100;
+  const cardLightSweepColor = normalizeHexColor(theme.cardLightSweepColor, '#FFFFFF');
+  const cardLightSweepStyle = theme.cardLightSweepStyle || 'bright';
+  const cardLightSweepWidth = cardLightSweepStyle === 'line' ? '18%' : cardLightSweepStyle === 'soft' ? '46%' : '34%';
+  const cardLightSweepBlur = cardLightSweepStyle === 'line' ? '1px' : cardLightSweepStyle === 'soft' ? '9px' : '5px';
+  const classroomLightSweepEnabled = animationsEnabled && theme.classroomLightSweepEnabled !== false;
   const revealMotion = animationsEnabled && !prefersReducedMotion
     ? {
         initial: { opacity: 0, y: 26 },
@@ -325,9 +332,18 @@ export function HomeShowcaseSections({
 
   return (
     <div
-      style={{ backgroundColor: pageBg, ...({ '--aec-hover-glow': spotlightColor } as CSSProperties) }}
+      style={{
+        backgroundColor: pageBg,
+        '--aec-hover-glow': spotlightColor,
+        '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
+        '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
+        '--aec-card-sweep-color': cardLightSweepColor,
+        '--aec-card-sweep-width': cardLightSweepWidth,
+        '--aec-card-sweep-blur': cardLightSweepBlur,
+      } as CSSProperties}
       className="aec-home-effects relative isolate flex flex-col text-white"
       data-aec-motion={animationsEnabled ? 'true' : 'false'}
+      data-aec-classroom-sweep={classroomLightSweepEnabled ? 'true' : 'false'}
       data-aec-card-lift={animationsEnabled && theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
       data-aec-card-scale={animationsEnabled && theme.hoverScaleEnabled !== false ? 'true' : 'false'}
       data-aec-border-glow={theme.sectionBorderGlowEnabled !== false && colorfulBorderEnabled ? 'true' : 'false'}
@@ -539,21 +555,21 @@ export function HomeShowcaseSections({
         /* Match the bright, diagonal light sweep used by the six hero cards above
            the promotional slider on the cards immediately below that slider. */
         @media (prefers-reduced-motion: no-preference) {
-          .aec-home-effects .aec-classroom-feature-card.aec-glass-sweep::after {
+          .aec-home-effects[data-aec-classroom-sweep="true"] .aec-classroom-feature-card.aec-glass-sweep::after {
             z-index: 20;
             top: -35%;
             bottom: -35%;
             left: -55%;
-            width: 34%;
-            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.05) 20%, rgba(255,255,255,.82) 50%, rgba(255,255,255,.08) 80%, transparent 100%);
-            filter: blur(5px);
+            width: var(--aec-card-sweep-width, 34%);
+            background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
+            filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.2));
             transform: translate3d(-180%, 0, 0) skewX(-18deg);
-            animation: aec-hero-card-sweep 3.4s ease-in-out infinite !important;
+            animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite !important;
             opacity: 1;
           }
-          .aec-home-effects[data-aec-motion="false"] .aec-classroom-feature-card.aec-glass-sweep::after {
-            animation: aec-hero-card-sweep 3.4s ease-in-out infinite !important;
-            opacity: 1;
+          .aec-home-effects[data-aec-classroom-sweep="false"] .aec-classroom-feature-card.aec-glass-sweep::after {
+            animation: none !important;
+            opacity: 0 !important;
           }
         }
         @keyframes aec-glass-card-sweep {

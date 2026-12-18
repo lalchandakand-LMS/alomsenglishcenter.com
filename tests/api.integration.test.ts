@@ -5574,3 +5574,46 @@ test('Admin legal pages validate safe unique slugs, persist publication state, a
     );
   }
 });
+
+
+test('Admin light sweep controls persist with safe bounded values', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
+  const before = await apiJson<{ settings: { themeColors?: Record<string, unknown> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalTheme = before.data.settings.themeColors || {};
+  try {
+    const saved = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: {
+        themeColors: {
+          heroLightSweepEnabled: false,
+          classroomLightSweepEnabled: true,
+          cardLightSweepSpeedSeconds: 99,
+          cardLightSweepBrightness: -10,
+          cardLightSweepColor: 'url(javascript:alert(1))',
+          cardLightSweepStyle: 'unexpected-style',
+        },
+      },
+    });
+    assert.equal(saved.status, 200);
+    const after = await apiJson<{ settings: { themeColors?: Record<string, unknown> } }>('/api/bootstrap');
+    assert.equal(after.status, 200);
+    const theme = after.data.settings.themeColors || {};
+    assert.equal(theme.heroLightSweepEnabled, false);
+    assert.equal(theme.classroomLightSweepEnabled, true);
+    assert.equal(theme.cardLightSweepSpeedSeconds, 12);
+    assert.equal(theme.cardLightSweepBrightness, 10);
+    assert.equal(theme.cardLightSweepColor, '#FFFFFF');
+    assert.equal(theme.cardLightSweepStyle, 'bright');
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT',
+      token: adminToken,
+      pinToken: adminPinToken,
+      body: { themeColors: originalTheme },
+    });
+    assert.equal(restored.status, 200);
+  }
+});
