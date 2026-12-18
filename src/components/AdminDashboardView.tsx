@@ -147,6 +147,7 @@ type AdminTab =
   | 'admissions-dashboard'
   | 'attendance-dashboard'
   | 'employee-dashboard'
+  | 'live-classes-dashboard'
   | 'visitor-analytics'
   | 'audit-logs'
   | 'guardians'
@@ -685,6 +686,7 @@ export function AdminDashboardView({
         { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
         { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
         { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
+        { id: 'live-classes-dashboard', label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard', icon: <Video className="w-4 h-4" /> },
       ],
     },
     {
@@ -2664,6 +2666,25 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', onClick: () => onSelectTab('live-classes') },
         { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('analytics') },
+      ]}
+    />;
+  }
+  if (tab === 'live-classes-dashboard') {
+    return <AdminModuleDashboard
+      title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
+      description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
+      stats={[
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সার্ভার থেকে পাওয়া ক্লাসের সংখ্যা' : 'Server-reported class count' },
+        { label: lang === 'bn' ? 'পরীক্ষা' : 'Exams', value: exams.length, detail: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exam and question-bank records' },
+        { label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
+        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: attendance.length, detail: lang === 'bn' ? 'সংরক্ষিত উপস্থিতি' : 'Recorded attendance entries' },
+      ]}
+      actions={[
+        { label: lang === 'bn' ? 'লাইভ ক্লাস পরিচালনা' : 'Manage live classes', onClick: () => onSelectTab('live-classes') },
+        { label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & question bank', onClick: () => onSelectTab('exams') },
+        { label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', onClick: () => onSelectTab('assignments') },
+        { label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', onClick: () => onSelectTab('attendance') },
+        { label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course dashboard', onClick: () => onSelectTab('course-dashboard') },
       ]}
     />;
   }
