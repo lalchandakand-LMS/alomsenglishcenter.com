@@ -5253,6 +5253,15 @@ test('employee student and payment workspaces are isolated to the assigned activ
   let studentOneUid = '';
   let studentTwoUid = '';
   try {
+    // The installer fixture may contain only one active branch. Create a second
+    // isolated branch so cross-branch export behavior is deterministic.
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherBranchId, 'পরীক্ষা শাখা', 'QA Export Branch', '', '', 'Dhaka', '', 1, 9999],
+    );
+    const otherBranch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [otherBranchId]);
+    assert.ok(otherBranch?.id, 'The temporary active branch must exist for export isolation.');
+
     const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
       method: 'POST', token: adminToken,
       body: {
@@ -5322,6 +5331,7 @@ test('employee student and payment workspaces are isolated to the assigned activ
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
       await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
     }
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
   }
 });
 
@@ -5582,10 +5592,9 @@ test('employee payment export is separately permissioned, branch-scoped, and for
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
   const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
   assert.ok(branch?.id);
-  const otherBranch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 AND id <> ? ORDER BY sort_order, id LIMIT 1", [branch.id]);
-  assert.ok(otherBranch?.id, 'A second active branch is required to verify export isolation.');
 
   const marker = crypto.randomUUID();
+  const otherBranchId = 'qa-export-branch-' + marker;
   const employeeEmail = 'accountant-export-' + marker + '@example.com';
   const employeePassword = 'AccountantExportSecure!2026';
   let employeeUid = '';
