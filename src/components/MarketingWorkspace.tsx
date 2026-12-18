@@ -2,10 +2,21 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiClient } from '../lib/apiClient';
 import type { AppLanguage } from '../i18n/translations';
 
-type SeoState = { siteTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; ogImageUrl: string; landingPageSeo: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }> };
+type LandingPageSeo = { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow'; targetQueries?: string };
+type SeoState = { siteTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; ogImageUrl: string; landingPageSeo: Record<string, LandingPageSeo> };
 type Campaign = { id: string; title: string; platform: string; objective: string; content: string; startDate: string; endDate: string; requestedBudgetBdt: number; approvedBudgetBdt: number; status: string; adminNote: string; createdBy: string; createdByEmail: string; updatedAt: string };
 type Props = { mode: 'admin' | 'employee'; lang: AppLanguage; permissions?: string[] };
 const emptySeo: SeoState = { siteTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', ogImageUrl: '', landingPageSeo: {} };
+const landingPages = [
+  { key: 'landing-class', en: 'Class Landing Page', bn: 'ক্লাস ল্যান্ডিং পেজ' },
+  { key: 'landing-ssc', en: 'SSC Landing Page', bn: 'এসএসসি ল্যান্ডিং পেজ' },
+  { key: 'landing-hsc', en: 'HSC Landing Page', bn: 'এইচএসসি ল্যান্ডিং পেজ' },
+  { key: 'landing-english', en: 'English Learning Page', bn: 'ইংরেজি শেখার পেজ' },
+  { key: 'landing-skills', en: 'Skills Landing Page', bn: 'স্কিলস ল্যান্ডিং পেজ' },
+  { key: 'landing-free', en: 'Free Learning Page', bn: 'ফ্রি লার্নিং পেজ' },
+  { key: 'landing-store', en: 'Book Store Page', bn: 'বুক স্টোর পেজ' },
+  { key: 'landing-teachers', en: 'Teachers Page', bn: 'শিক্ষক মণ্ডলী পেজ' },
+] as const;
 
 export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const bn = lang === 'bn';
@@ -13,6 +24,7 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
   const canSeo = isAdmin || permissions.includes('seo.manage');
   const canPromote = isAdmin || permissions.includes('marketing.promote');
   const [seo, setSeo] = useState<SeoState>(emptySeo);
+  const [activeLandingPage, setActiveLandingPage] = useState<string>(landingPages[0].key);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [tab, setTab] = useState<'seo' | 'promotion'>(canSeo ? 'seo' : 'promotion');
   const [loading, setLoading] = useState(true);
@@ -111,6 +123,50 @@ export function MarketingWorkspace({ mode, lang, permissions = [] }: Props) {
       <label className="grid gap-1 text-xs font-bold sm:col-span-2">Meta Keywords<input maxLength={500} value={seo.metaKeywords} onChange={(e) => setSeo((v) => ({ ...v, metaKeywords: e.target.value }))} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" /></label>
       <label className="grid gap-1 text-xs font-bold">Canonical URL<input maxLength={2048} type="url" value={seo.canonicalUrl} onChange={(e) => setSeo((v) => ({ ...v, canonicalUrl: e.target.value }))} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" /></label>
       <label className="grid gap-1 text-xs font-bold">Social sharing image URL<input maxLength={2048} value={seo.ogImageUrl} onChange={(e) => setSeo((v) => ({ ...v, ogImageUrl: e.target.value }))} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" /></label>
+      <div className="space-y-4 rounded-2xl border border-orange-400/25 bg-orange-500/5 p-4 sm:col-span-2">
+        <div>
+          <h3 className="text-sm font-black">{bn ? 'প্রতিটি Landing Page-এর SEO' : 'Landing-page specific SEO'}</h3>
+          <p className="mt-1 text-xs text-slate-400">{bn ? 'প্রতিটি পেজের title, description, canonical, social image, robots ও target keywords আলাদাভাবে নিয়ন্ত্রণ করুন।' : 'Manage title, description, canonical URL, social image, robots and target keywords separately for each page.'}</p>
+        </div>
+        <label className="grid gap-1 text-xs font-bold">{bn ? 'পেজ নির্বাচন করুন' : 'Select landing page'}
+          <select value={activeLandingPage} onChange={(e) => setActiveLandingPage(e.target.value)} className="h-11 rounded-xl border border-white/15 bg-slate-900 px-3 text-sm">
+            {landingPages.map((page) => <option key={page.key} value={page.key}>{bn ? page.bn : page.en}</option>)}
+          </select>
+        </label>
+        {(() => {
+          const pageSeo = seo.landingPageSeo[activeLandingPage] || {};
+          const updatePageSeo = (patch: Partial<LandingPageSeo>) => setSeo((current) => ({
+            ...current,
+            landingPageSeo: {
+              ...current.landingPageSeo,
+              [activeLandingPage]: { ...(current.landingPageSeo[activeLandingPage] || {}), ...patch },
+            },
+          }));
+          return <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'পেজ SEO Title' : 'Page SEO title'}
+              <input maxLength={120} value={pageSeo.title || ''} onChange={(e) => updatePageSeo({ title: e.target.value })} className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'Meta Description' : 'Meta description'}
+              <textarea maxLength={320} rows={3} value={pageSeo.description || ''} onChange={(e) => updatePageSeo({ description: e.target.value })} className="rounded-xl border border-white/15 bg-white/5 p-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold">{bn ? 'Canonical URL (নিজস্ব ডোমেইন)' : 'Canonical URL (site domain only)'}
+              <input maxLength={2048} type="url" value={pageSeo.canonicalUrl || ''} onChange={(e) => updatePageSeo({ canonicalUrl: e.target.value })} placeholder="https://alomsenglishcenter.com/..." className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold">{bn ? 'Social Sharing Image URL' : 'Social sharing image URL'}
+              <input maxLength={2048} value={pageSeo.ogImageUrl || ''} onChange={(e) => updatePageSeo({ ogImageUrl: e.target.value })} placeholder="/uploads/landing-page.jpg" className="h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm" />
+            </label>
+            <label className="grid gap-1 text-xs font-bold">{bn ? 'Search engine visibility' : 'Search engine visibility'}
+              <select value={pageSeo.robots || 'index, follow'} onChange={(e) => updatePageSeo({ robots: e.target.value as LandingPageSeo['robots'] })} className="h-11 rounded-xl border border-white/15 bg-slate-900 px-3 text-sm">
+                <option value="index, follow">Index, follow</option>
+                <option value="noindex, nofollow">Noindex, nofollow</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-bold sm:col-span-2">{bn ? 'Target Keywords / Search Queries' : 'Target keywords / search queries'}
+              <textarea maxLength={500} rows={2} value={pageSeo.targetQueries || ''} onChange={(e) => updatePageSeo({ targetQueries: e.target.value })} placeholder={bn ? 'কমা দিয়ে আলাদা করুন' : 'Separate keywords with commas'} className="rounded-xl border border-white/15 bg-white/5 p-3 text-sm" />
+            </label>
+          </div>;
+        })()}
+      </div>
       <button disabled={busy} className="rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 px-5 py-3 text-sm font-black sm:col-span-2 disabled:opacity-50">{busy ? (bn ? 'সংরক্ষণ হচ্ছে…' : 'Saving…') : (bn ? 'SEO সংরক্ষণ করুন' : 'Save SEO')}</button>
       <p className="text-[11px] text-slate-400 sm:col-span-2">{bn ? 'শুধু public SEO metadata পরিবর্তন করা যাবে। Analytics token, system settings ও Admin security settings এই workspace থেকে উন্মুক্ত নয়।' : 'Only public SEO metadata is editable here. Analytics tokens, system settings and Admin security settings are not exposed.'}</p>
     </form>}
