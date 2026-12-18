@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDatabaseAdapter, runMigrations } from '../server/db/adapter.js';
 import { encryptProviderSecret } from '../server/services/addonCredentials.js';
-import { getLiveKitServiceConfig, liveKitApiRequest } from '../server/services/addonProviders.js';
+import { getLiveKitServiceConfig, liveKitApiRequest, saveLiveKitProviderConfig, setLiveKitApiRequestOverrideForTests, testLiveKitProviderConnection } from '../server/services/addonProviders.js';
 
 test('LiveKit classroom runtime reads encrypted credentials only after Admin enables the addon', async () => {
   const db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
@@ -40,6 +40,60 @@ test('LiveKit classroom runtime reads encrypted credentials only after Admin ena
     await db.run("UPDATE addon_registry SET lifecycle_state = 'disabled' WHERE addon_id = ?", ['aec.live-class']);
     assert.equal(await getLiveKitServiceConfig(db, true), undefined);
   } finally {
+    await db.close();
+  }
+});
+
+
+test('LiveKit connection test updates addon lifecycle and audit state without creating a room', async () => {
+  const db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const config = {
+      endpoint: 'wss://media.example.com',
+      apiKey: 'provider-test-key',
+      apiSecret: 'provider-test-secret-'.padEnd(48, 'x'),
+    };
+    await saveLiveKitProviderConfig(db, {
+      addonId: 'aec.live-class', providerId: 'livekit', config, actorUid: 'admin-1',
+    });
+
+    let requestedMethod = '';
+    setLiveKitApiRequestOverrideForTests(async (_config, method) => {
+      requestedMethod = method;
+      const data = { rooms: [] };
+      return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+    });
+    const passed = await testLiveKitProviderConnection(db, { addonId: 'aec.live-class', actorUid: 'admin-1' });
+    assert.equal(passed.ok, true);
+    assert.equal(requestedMethod, 'ListRooms');
+    const tested = await db.get<{ lifecycle_state: string; last_test_status: string }>(
+      'SELECT lifecycle_state, last_test_status FROM addon_registry WHERE addon_id = ?', ['aec.live-class'],
+    );
+    assert.equal(tested?.lifecycle_state, 'tested');
+    assert.equal(tested?.last_test_status, 'passed');
+
+    await saveLiveKitProviderConfig(db, {
+      addonId: 'aec.live-class', providerId: 'livekit', config, actorUid: 'admin-1',
+    });
+    setLiveKitApiRequestOverrideForTests(async () => ({
+      status: 401, ok: false, json: async () => ({}), text: async () => 'unauthorized',
+    }));
+    const failed = await testLiveKitProviderConnection(db, { addonId: 'aec.live-class', actorUid: 'admin-1' });
+    assert.equal(failed.ok, false);
+    assert.match(failed.message, /rejected the API credentials/);
+    const afterFailure = await db.get<{ lifecycle_state: string; last_test_status: string }>(
+      'SELECT lifecycle_state, last_test_status FROM addon_registry WHERE addon_id = ?', ['aec.live-class'],
+    );
+    assert.equal(afterFailure?.lifecycle_state, 'configured');
+    assert.equal(afterFailure?.last_test_status, 'failed');
+    const audit = await db.get<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM addon_audit_events WHERE addon_id = ? AND action = 'provider_connection_test'",
+      ['aec.live-class'],
+    );
+    assert.equal(Number(audit?.count), 2);
+  } finally {
+    setLiveKitApiRequestOverrideForTests();
     await db.close();
   }
 });
