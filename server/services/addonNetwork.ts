@@ -74,13 +74,27 @@ export function isPublicProviderAddress(address: string): boolean {
 export async function resolveSafeProviderEndpoint(
   value: string,
   lookupAll: LookupAll = async (hostname) => dnsLookup(hostname, { all: true, verbatim: true }),
+  timeoutMs = 5_000,
 ): Promise<{ url: URL; addresses: ResolvedProviderAddress[] }> {
   const url = validateProviderEndpoint(value);
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const literalFamily = isIP(hostname);
-  const records = literalFamily
-    ? [{ address: hostname, family: literalFamily }]
-    : await lookupAll(hostname);
+  let records: Array<{ address: string; family: number }>;
+  if (literalFamily) {
+    records = [{ address: hostname, family: literalFamily }];
+  } else {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      records = await Promise.race([
+        lookupAll(hostname),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Provider DNS lookup timed out.')), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+  }
   if (!records.length) throw new Error('Provider hostname did not resolve to a public address.');
   const addresses: ResolvedProviderAddress[] = [];
   for (const record of records) {
