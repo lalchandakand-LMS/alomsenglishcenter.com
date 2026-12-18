@@ -25,7 +25,7 @@ export default defineConfig(() => {
           name: "Alom's English Center",
           short_name: 'AEC',
           description:
-            "Interactive Bangla & English LMS for IELTS Band 8.0, Spoken English, Academic Grammar, and Kids Phonics.",
+            "Interactive Bangla & English learning for IELTS Band 8.0, Spoken English, Academic Grammar, and Kids Phonics.",
           theme_color: '#06070b',
           background_color: '#06070b',
           display: 'standalone',
