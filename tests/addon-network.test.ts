@@ -44,3 +44,10 @@ test('DNS validation rejects empty answers and private literal IPs', async () =>
   await assert.rejects(resolveSafeProviderEndpoint('https://provider.example', async () => []), /did not resolve/);
   await assert.rejects(resolveSafeProviderEndpoint('https://127.0.0.1'), /Private, loopback/);
 });
+
+test('DNS resolution is bounded by a timeout', async () => {
+  await assert.rejects(
+    resolveSafeProviderEndpoint('https://slow-provider.example', () => new Promise(() => undefined), 5),
+    /DNS lookup timed out/,
+  );
+});
