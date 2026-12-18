@@ -428,6 +428,78 @@ export function HomeShowcaseSections({
           background-color: rgba(17,6,6,.72);
           border-color: rgba(255,255,255,.20);
         }
+
+        /* Visible always-on warm neon for the offline programme/category cards. */
+        @keyframes aec-program-card-neon-breathe {
+          0%, 100% {
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.18),
+              inset 0 0 22px rgba(255,145,48,.10),
+              0 12px 30px rgba(0,0,0,.34),
+              0 0 10px rgba(255,112,24,.24),
+              0 0 22px rgba(255,184,45,.12);
+          }
+          50% {
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.26),
+              inset 0 0 30px rgba(255,145,48,.18),
+              0 14px 34px rgba(0,0,0,.38),
+              0 0 20px rgba(255,92,24,.46),
+              0 0 38px rgba(255,184,45,.24);
+          }
+        }
+        @keyframes aec-program-card-light-pass {
+          0% { transform: translate3d(-180%,0,0) skewX(-20deg); opacity: 0; }
+          16% { opacity: .95; }
+          68% { opacity: .82; }
+          100% { transform: translate3d(460%,0,0) skewX(-20deg); opacity: 0; }
+        }
+        .aec-home-effects[data-aec-motion="true"] .aec-program-card {
+          animation: aec-program-card-neon-breathe 3.6s ease-in-out infinite;
+          will-change: box-shadow;
+        }
+        .aec-home-effects .aec-program-card.aec-glass-sweep::after {
+          z-index: 2;
+          top: -42%;
+          bottom: -42%;
+          left: -42%;
+          width: 28%;
+          background: linear-gradient(90deg,
+            transparent 0%,
+            rgba(255,170,72,.12) 24%,
+            rgba(255,255,255,.88) 50%,
+            rgba(255,128,48,.30) 76%,
+            transparent 100%);
+          filter: blur(2px);
+          animation: aec-program-card-light-pass 4.8s ease-in-out infinite;
+        }
+        .aec-home-effects .aec-program-card--featured {
+          border-color: rgba(255,181,35,.92);
+          box-shadow: inset 0 0 18px rgba(255,142,28,.12),
+            0 0 12px rgba(255,130,24,.42), 0 0 28px rgba(255,190,45,.20);
+        }
+        .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
+          border-color: rgba(255,145,72,.46);
+        }
+        .aec-home-effects .aec-program-card:hover {
+          border-color: rgba(255,194,82,.98);
+          box-shadow: inset 0 0 26px rgba(255,145,48,.20),
+            0 0 18px rgba(255,112,24,.58), 0 0 42px rgba(255,184,45,.30),
+            0 18px 38px rgba(0,0,0,.42);
+          filter: brightness(1.08) saturate(1.12);
+        }
+        .aec-home-effects[data-aec-motion="false"] .aec-program-card {
+          animation: none !important;
+        }
+        .aec-home-effects[data-aec-motion="false"] .aec-program-card.aec-glass-sweep::after {
+          animation: none !important;
+          opacity: 0;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-program-card { animation: none !important; }
+          .aec-home-effects .aec-program-card.aec-glass-sweep::after {
+            animation: none !important;
+            opacity: 0;
+          }
+        }
         .aec-home-effects[data-aec-motion="true"] .aec-magic-bento-card {
           transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
         }
