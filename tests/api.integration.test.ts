@@ -220,6 +220,12 @@ test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and 
   });
   assert.equal(noPin.status, 403);
 
+  const unconfiguredTest = await apiJson<{ error: string }>('/api/admin/addons/aec.live-class/test-connection', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(unconfiguredTest.status, 400);
+  assert.match(unconfiguredTest.data.error, /Save a LiveKit provider configuration/);
+
   const privateEndpoint = await apiJson<{ error: string }>('/api/admin/addons/aec.live-class/provider-config', {
     method: 'PUT', token: adminToken,
     body: { providerId: 'livekit', endpoint: 'wss://127.0.0.1', apiKey: 'aec-test-key', apiSecret: 'S'.repeat(48) },
