@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute, resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
-import { injectAnalyticsTracking, injectSeoMetadata } from '../server/index.js';
+import { injectAnalyticsTracking, injectSeoMetadata, resolveLegalPageSeoTitle } from '../server/index.js';
 import { resolveCustomAdminEntryPath } from '../server/config/env.js';
 
 test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
@@ -155,4 +155,35 @@ test('legal-page SEO title uses the configured meta title without appending the 
     resolveLegalPageDocumentTitle(undefined, 'Terms & Conditions', 'Alom’s English Center'),
     'Terms & Conditions | Alom’s English Center',
   );
+});
+
+
+test('server legal-page SEO titles honor the configured meta title without duplicate branding', () => {
+  assert.equal(
+    resolveLegalPageSeoTitle('Privacy Policy | Alom\'s English Center', 'Privacy Policy', 'Alom\'s English Center'),
+    'Privacy Policy | Alom\'s English Center',
+  );
+  assert.equal(
+    resolveLegalPageSeoTitle('  ', 'গোপনীয়তা নীতি', 'Alom\'s English Center'),
+    'গোপনীয়তা নীতি | Alom\'s English Center',
+  );
+  assert.equal(
+    resolveLegalPageSeoTitle(undefined, 'Terms & Conditions', 'Alom\'s English Center'),
+    'Terms & Conditions | Alom\'s English Center',
+  );
+});
+
+test('server legal SEO shell includes crawler-readable description, robots and social metadata', () => {
+  const html = injectSeoMetadata('<html><head><title>App</title></head><body></body></html>', {
+    title: 'Privacy Policy | Alom\'s English Center',
+    description: 'Learn how Alom\'s English Center handles account and payment information.',
+    canonicalUrl: 'https://alomsenglishcenter.com/privacy-policy',
+    imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy' },
+  });
+  assert.match(html, /<meta name="description" content="Learn how Alom&#39;s English Center handles account and payment information\."\s*\/>?/);
+  assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large"/);
+  assert.match(html, /<meta property="og:description" content="Learn how Alom&#39;s English Center handles account and payment information\."/);
+  assert.match(html, /<meta name="twitter:description" content="Learn how Alom&#39;s English Center handles account and payment information\."/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/alomsenglishcenter\.com\/privacy-policy"/);
 });
