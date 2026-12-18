@@ -945,7 +945,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         [trendStartIso]
       ),
       db.get<{ published: number | string; draft: number | string }>(
-        'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses'
+        'SELECT SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END) AS published, SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END) AS draft FROM courses WHERE trashed = 0'
       ),
       db.get<{ active: number | string; completed: number | string }>(
         "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
