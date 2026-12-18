@@ -5098,6 +5098,99 @@ test('6h. Website and Native Admin share homepage Page Builder, teacher, testimo
 });
 
 
+test('employee student and payment workspaces are isolated to the assigned active branch', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for employee branch-scope tests.');
+  const branches = await db.all<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.equal(branches.length, 1, 'An active branch is required for employee branch-scope tests.');
+  const assignedBranch = branches[0];
+  const marker = crypto.randomUUID();
+  const otherBranch = { id: 'qa-branch-' + marker };
+  await db.run(
+    'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 9999)',
+    [otherBranch.id, 'পরীক্ষামূলক শাখা', 'QA Isolation Branch', 'QA address', 'QA address', 'Rangpur', '',]
+  );
+  const employeeEmail = 'branch-scope-' + marker + '@example.com';
+  const studentOneEmail = 'branch-student-one-' + marker + '@example.com';
+  const studentTwoEmail = 'branch-student-two-' + marker + '@example.com';
+  const employeePaymentId = 'branch-payment-one-' + marker;
+  const otherPaymentId = 'branch-payment-two-' + marker;
+  let employeeUid = '';
+  let studentOneUid = '';
+  let studentTwoUid = '';
+  try {
+    const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
+      method: 'POST', token: adminToken,
+      body: {
+        displayName: 'Branch Scope QA Officer', email: employeeEmail, password: 'BranchScopeSecure!2026',
+        jobTitle: 'Accounts and Student Officer', branchId: assignedBranch.id,
+        permissions: ['students.read', 'students.manage', 'payments.read', 'payments.verify'],
+      },
+    });
+    assert.equal(created.status, 201);
+    employeeUid = created.data.user.uid;
+    assert.equal(created.data.user.role, 'employee');
+
+    const login = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email: employeeEmail, password: 'BranchScopeSecure!2026' },
+    });
+    assert.equal(login.status, 200);
+    const employeeToken = login.data.token;
+
+    const firstStudent = await apiJson<{ student: { uid: string } }>('/api/employee/students', {
+      method: 'POST', token: employeeToken,
+      body: { displayName: 'Branch One Student', email: studentOneEmail, password: 'StudentSecure!2026', phone: '' },
+    });
+    assert.equal(firstStudent.status, 201);
+    studentOneUid = firstStudent.data.student.uid;
+
+    const secondStudent = await apiJson<{ student: { uid: string } }>('/api/employee/students', {
+      method: 'POST', token: employeeToken,
+      body: { displayName: 'Branch Two Student', email: studentTwoEmail, password: 'StudentSecure!2026', phone: '' },
+    });
+    assert.equal(secondStudent.status, 201);
+    studentTwoUid = secondStudent.data.student.uid;
+    await db.run('UPDATE users SET branch_id = ? WHERE uid = ? AND role = ?', [otherBranch.id, studentTwoUid, 'student']);
+
+    const students = await apiJson<{ students: Array<{ uid: string }> }>('/api/employee/students', { token: employeeToken });
+    assert.equal(students.status, 200);
+    assert.ok(students.data.students.some((student) => student.uid === studentOneUid));
+    assert.ok(!students.data.students.some((student) => student.uid === studentTwoUid), 'Employee student list must exclude students assigned to another branch.');
+
+    const now = new Date().toISOString();
+    const paymentInsert = "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)";
+    await db.run(paymentInsert, [employeePaymentId, 'TX-' + marker + '-A', studentOneUid, 'Branch One Student', studentOneEmail, '', 'branch-course-a', 'Branch A QA Course', 'bKash', 1000, 1000, assignedBranch.id, now]);
+    await db.run(paymentInsert, [otherPaymentId, 'TX-' + marker + '-B', studentTwoUid, 'Branch Two Student', studentTwoEmail, '', 'branch-course-b', 'Branch B QA Course', 'bKash', 2000, 2000, otherBranch.id, now]);
+
+    const payments = await apiJson<{ payments: Array<{ id: string }> }>('/api/employee/payments', { token: employeeToken });
+    assert.equal(payments.status, 200);
+    assert.ok(payments.data.payments.some((payment) => payment.id === employeePaymentId));
+    assert.ok(!payments.data.payments.some((payment) => payment.id === otherPaymentId), 'Employee payment list must exclude transactions from another branch.');
+
+    const crossBranchVerify = await apiJson('/api/employee/payments/' + encodeURIComponent(otherPaymentId) + '/verify', {
+      method: 'PATCH', token: employeeToken, body: { status: 'verified', note: 'Cross-branch access test' },
+    });
+    assert.equal(crossBranchVerify.status, 404, 'Employee must not verify a payment from another branch.');
+    const unchanged = await db.get<{ status: string }>('SELECT status FROM payment_transactions WHERE id = ?', [otherPaymentId]);
+    assert.equal(unchanged?.status, 'pending', 'Cross-branch payment must remain unchanged.');
+
+    await db.run('UPDATE branches SET active = 0 WHERE id = ?', [assignedBranch.id]);
+    const inactiveBranchAccess = await apiJson('/api/employee/students', { token: employeeToken });
+    assert.equal(inactiveBranchAccess.status, 403, 'An employee whose assigned branch is inactive must lose branch-scoped access.');
+  } finally {
+    await db.run('UPDATE branches SET active = 1 WHERE id = ?', [assignedBranch.id]);
+    await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [employeePaymentId, otherPaymentId]);
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranch.id]);
+    if (studentOneUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentOneUid]);
+    if (studentTwoUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentTwoUid]);
+    if (employeeUid) {
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
+    }
+  }
+});
+
+
 
 test('marketing workspace enforces SEO-only fields and Admin campaign budget approval', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for marketing tests.');
