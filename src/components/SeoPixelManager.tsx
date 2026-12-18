@@ -18,7 +18,7 @@ export function SeoPixelManager({ settings }: { settings: SiteSettings }) {
   useEffect(() => {
     const seo = settings.seoMeta;
     const brandName = settings.brandName || "Alom's English Center";
-    const siteTitle = seo?.siteTitle || `${brandName} — LMS`;
+    const siteTitle = seo?.siteTitle || 'Aloms English Center';
     document.title = siteTitle;
 
     if (seo?.metaDescription) {
