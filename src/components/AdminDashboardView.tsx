@@ -899,6 +899,7 @@ export function AdminDashboardView({
           courses={courses}
           courseStats={courseStats}
           liveClasses={liveClasses}
+          liveClassCount={liveClassCount}
           exams={exams}
           assignments={assignments}
           assignmentSubmissions={assignmentSubmissions}
@@ -1135,6 +1136,7 @@ function AdminOperationsPanels({
   courses,
   courseStats,
   liveClasses,
+  liveClassCount,
   exams,
   assignments,
   assignmentSubmissions,
@@ -1168,6 +1170,7 @@ function AdminOperationsPanels({
   courses: Course[];
   courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
+  liveClassCount: number;
   exams: Exam[];
   assignments: Assignment[];
   assignmentSubmissions: AssignmentSubmission[];
