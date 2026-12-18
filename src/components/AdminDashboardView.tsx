@@ -417,6 +417,7 @@ export function AdminDashboardView({
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [branchManagers, setBranchManagers] = useState<BranchManagerProfile[]>([]);
+  const [branchManagerCount, setBranchManagerCount] = useState<number | null>(null);
   const [guardianReports, setGuardianReports] = useState<GuardianReport[]>([]);
   const [cmsDraft, setCmsDraft] = useState<SiteSettings>(siteSettings || SEED_SITE_SETTINGS);
 
@@ -525,6 +526,12 @@ export function AdminDashboardView({
       setAttendance(ov.attendance);
       setLogs(ov.logs);
       setBranchManagers(ov.branchManagers);
+      try {
+        const branchManagerSummary = await adminApi.getAdminBranchManagers({ page: 1, limit: 1 });
+        setBranchManagerCount(branchManagerSummary.total);
+      } catch {
+        setBranchManagerCount(null);
+      }
       setGuardianReports(ov.guardianReports);
       setCmsDraft(ov.settings);
     } catch (err) {
@@ -666,7 +673,7 @@ export function AdminDashboardView({
     );
   }
 
-  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const pendingPaymentsCount = analyticsSummary?.pendingPaymentCount ?? payments.filter((p) => p.status === 'pending').length;
   const activeCourses = courses.filter((course) => !course.trashed && !isStoreProductCategory(course.category));
   const trashedItemsCount = courseStats?.trashedCount ?? courses.filter((course) => Boolean(course.trashed)).length;
   const navGroups: PortalNavGroup[] = [
@@ -684,7 +691,7 @@ export function AdminDashboardView({
         { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
         { id: 'marketing-dashboard', label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard', icon: <Megaphone className="w-4 h-4" /> },
         { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
-        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
+        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
         { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
         { id: 'live-classes-dashboard', label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard', icon: <Video className="w-4 h-4" /> },
       ],
@@ -699,7 +706,7 @@ export function AdminDashboardView({
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <Video className="w-4 h-4" />, badge: liveClassCount },
         { id: 'exams', label: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exams & Question Bank', icon: <ClipboardList className="w-4 h-4" />, badge: exams.length },
         { id: 'assignments', label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', icon: <FileCheck2 className="w-4 h-4" /> },
-        { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
+        { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
         { id: 'certificates', label: lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" /> },
         { id: 'store', label: lang === 'bn' ? 'বুক স্টোর' : 'Book Store', icon: <ShoppingBag className="w-4 h-4" />, badge: courseStats?.storeProductsCount ?? 0 },
       ],
@@ -899,6 +906,7 @@ export function AdminDashboardView({
           courses={courses}
           courseStats={courseStats}
           liveClasses={liveClasses}
+          liveClassCount={liveClassCount}
           exams={exams}
           assignments={assignments}
           assignmentSubmissions={assignmentSubmissions}
@@ -911,6 +919,7 @@ export function AdminDashboardView({
           admissionApplications={admissionApplications}
           logs={logs}
           branchManagers={branchManagers}
+          branchManagerCount={branchManagerCount}
           campuses={cmsDraft.campuses || []}
           categories={cmsDraft.categories || []}
           marketingCampaignCount={cmsDraft.marketingCampaigns?.length || 0}
@@ -1135,6 +1144,7 @@ function AdminOperationsPanels({
   courses,
   courseStats,
   liveClasses,
+  liveClassCount,
   exams,
   assignments,
   assignmentSubmissions,
@@ -1147,6 +1157,7 @@ function AdminOperationsPanels({
   admissionApplications,
   logs,
   branchManagers,
+  branchManagerCount,
   campuses,
   categories,
   marketingCampaignCount,
@@ -1168,6 +1179,7 @@ function AdminOperationsPanels({
   courses: Course[];
   courseStats: { totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> } | null;
   liveClasses: LiveClass[];
+  liveClassCount: number;
   exams: Exam[];
   assignments: Assignment[];
   assignmentSubmissions: AssignmentSubmission[];
@@ -1180,6 +1192,7 @@ function AdminOperationsPanels({
   admissionApplications: AdmissionApplication[];
   logs: ActivityLog[];
   branchManagers: BranchManagerProfile[];
+  branchManagerCount: number | null;
   campuses: CampusItem[];
   categories: CategoryDefinition[];
   marketingCampaignCount: number;
@@ -2492,7 +2505,7 @@ function AdminOperationsPanels({
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-extrabold">Course Batches ({batchDirectoryTotal})</h2><p className={`mt-1 text-[11px] ${mutedText}`}>Search and manage batches in pages of 25.</p></div><div className="flex items-center gap-2"><input aria-label="Search batches" value={batchDirectorySearch} onChange={(event) => { setBatchDirectorySearch(event.target.value); setBatchDirectoryPage(1); }} placeholder="Search batches…" className={`h-9 w-40 rounded-lg border px-3 text-xs ${inputCls}`}/><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-sky-500">Refresh</button></div></div>
           {batchDirectoryLoading ? <p className={`text-xs ${mutedText}`}>Loading batches…</p> : batchDirectory.length === 0 ? <p className={`text-xs ${mutedText}`}>No batches found. Create the first batch above or adjust your search.</p> : batchDirectory.map((batch) => {
             const course = courses.find((item) => item.id === batch.courseId);
-            const enrolledCount = enrollments.filter((item) => item.batchId === batch.id && ['active','completed'].includes(item.status || 'active')).length;
+            const enrolledCount = batch.enrolledCount ?? 0;
             return <div key={batch.id} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${subPanelCls}`}>
               <div><p className="text-xs font-bold">{batch.name} · {course?.title || batch.courseId}</p><p className={`text-[11px] ${mutedText}`}>{batch.startsAt || 'Start date not set'} – {batch.endsAt || 'End date not set'} · {enrolledCount} assigned student(s)</p></div>
               <button type="button" onClick={async () => { try { await adminApi.updateCourseBatch(batch.id, { active: !batch.active }); onNotify(`Batch ${batch.name} ${batch.active ? 'paused' : 'activated'}.`); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update batch.'); } }} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${batch.active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-slate-500/15 text-slate-500'}`}>{batch.active ? 'Active · Pause' : 'Paused · Activate'}</button>
@@ -2590,7 +2603,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'মোট কোর্স' : 'Total courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'ট্র্যাশে থাকা কোর্স বাদে সার্ভার গণনা' : 'Server-reported course count' },
         { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? courses.filter((item) => item.published && !item.trashed).length, detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
         { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClasses.length, detail: lang === 'bn' ? 'তালিকাভুক্ত লাইভ ক্লাস' : 'Listed live classes' },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'কোর্স পরিচালনা' : 'Manage courses', onClick: () => onSelectTab('courses') },
@@ -2659,7 +2672,7 @@ function AdminOperationsPanels({
       description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
       stats={[
         { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সব উপস্থিতি রেকর্ডের সার্ভার গণনা' : 'Server count across all attendance records' },
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClasses.length, detail: lang === 'bn' ? 'ক্লাস-সম্পর্কিত কার্যক্রম' : 'Related class activity' },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
         { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'উপস্থিতি সংযুক্ত কোর্স' : 'Courses with attendance activity' },
       ]}
       actions={[
@@ -2674,10 +2687,10 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
       description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClasses.length, detail: lang === 'bn' ? 'তালিকাভুক্ত লাইভ ক্লাস' : 'Listed live classes' },
+        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
         { label: lang === 'bn' ? 'পরীক্ষা' : 'Exams', value: exams.length, detail: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exam and question-bank records' },
         { label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
-        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: attendance.length, detail: lang === 'bn' ? 'সংরক্ষিত উপস্থিতি' : 'Recorded attendance entries' },
+        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সব উপস্থিতি রেকর্ডের সার্ভার গণনা' : 'Server count across all attendance records' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'লাইভ ক্লাস পরিচালনা' : 'Manage live classes', onClick: () => onSelectTab('live-classes') },
@@ -2695,7 +2708,7 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? 0, detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
         { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts' },
-        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagers.length, detail: lang === 'bn' ? 'শাখাভিত্তিক ম্যানেজার' : 'Branch-linked managers' },
+        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagerCount ?? '—', detail: lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total' },
         { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
       ]}
       actions={[

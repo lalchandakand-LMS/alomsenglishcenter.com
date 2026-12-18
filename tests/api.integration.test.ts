@@ -1033,7 +1033,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(invalidLiveClassPage.status, 400);
   const batchDirectoryNoPin = await apiJson('/api/admin/batches?page=1&limit=5', { token: adminToken, skipPinToken: true });
   assert.equal(batchDirectoryNoPin.status, 403);
-  const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string }>; page: number; limit: number; total: number }>(
+  const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string; enrolledCount: number }>; page: number; limit: number; total: number }>(
     '/api/admin/batches?page=1&limit=5', { token: adminToken }
   );
   assert.equal(batchDirectory.status, 200);
@@ -1041,6 +1041,14 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(batchDirectory.data.limit, 5);
   assert.ok(batchDirectory.data.batches.length <= 5);
   assert.ok(batchDirectory.data.total >= batchDirectory.data.batches.length);
+  for (const batch of batchDirectory.data.batches) {
+    const expectedBatchEnrollments = await db.get<{ total: number | string }>(
+      "SELECT COUNT(*) AS total FROM enrollments WHERE batch_id = ? AND status IN ('active', 'completed')",
+      [batch.id]
+    );
+    assert.equal(batch.enrolledCount, Number(expectedBatchEnrollments?.total || 0),
+      'batch enrollment count must match all active/completed database records');
+  }
 
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
@@ -3265,10 +3273,14 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
     attendancePresentToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
-  }; branchManagers: unknown[]; guardianReports: unknown[] }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
   assert.deepEqual(response.data.guardianReports, [], 'Guardian reports are loaded only by the paginated workspace endpoint');
+  assert.ok(response.data.attendance.length <= 200, 'overview attendance is a bounded preview, not a complete total');
+  assert.ok(response.data.payments.length <= 200, 'overview payments are a bounded preview, not a complete total');
+  const expectedLiveClasses = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1');
+  assert.equal(response.data.liveClassCount, Number(expectedLiveClasses?.total || 0), 'liveClassCount reports every active live class, not only the upcoming preview');
   const summary = response.data.analytics;
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
@@ -3300,10 +3312,13 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     assert.equal(month.revenueBdt, Number(expectedMonthlyRevenue.find((item) => item.month === month.month)?.revenue || 0));
   }
   assert.equal(summary.pendingPaymentCount, Number(expectedPayments?.pending || 0));
+  assert.ok(summary.pendingPaymentCount > response.data.payments.filter((payment) => payment.status === 'pending').length,
+    'pendingPaymentCount must include pending transactions outside the bounded payments preview');
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
   assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
+  assert.ok(summary.totalAttendanceRecords >= response.data.attendance.length, 'all-time attendance total must cover the bounded overview preview');
   assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
   assert.equal(summary.pendingAdmissionApplications, Number(expectedAdmissions?.pending || 0));
   const category = summary.revenueByCategory.find((item) => item.category === course.category);
@@ -3641,6 +3656,13 @@ test('Admin coupon and branch-manager CRUD requires PIN and persists create/upda
   });
   assert.equal(createdManager.status, 201);
   assert.equal(createdManager.data.id, branchManagerId);
+
+  const managerDirectory = await apiJson<{ branchManagers: unknown[]; total: number }>('/api/admin/branch-managers?page=1&limit=1', {
+    token: adminToken, pinToken: adminPinToken,
+  });
+  assert.equal(managerDirectory.status, 200);
+  assert.ok(managerDirectory.data.branchManagers.length <= 1, 'branch manager directory returns the requested bounded page');
+  assert.ok(managerDirectory.data.total >= 1, 'branch manager directory reports the full total independently of page size');
 
   const updatedManager = await apiJson<{ id: string }>('/api/admin/branch-managers', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
