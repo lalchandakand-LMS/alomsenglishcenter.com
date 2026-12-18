@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLiveKitAccessToken, createLiveKitRoomAdminToken, ensureLiveKitRoom, isActiveLiveClassroomMember, isActiveRoleClaimCurrent, isEligibleForLiveClassAttendance } from '../server/routes/liveClassroom.js';
+import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
 
 function decodePayload(token: string) {
   const payload = token.split('.')[1];
@@ -57,23 +58,17 @@ test('LiveKit RoomService token is room-scoped and has room-admin permission', (
 
 
 test('LiveKit room creation requests and verifies an exact 100-participant cap', async () => {
-  const originalFetch = globalThis.fetch;
   const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
   let listCount = 0;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
-    calls.push({ url, body });
-    if (url.endsWith('/ListRooms')) {
+  setLiveKitApiRequestOverrideForTests(async (config, method, body) => {
+    calls.push({ url: `https://${new URL(config.liveKitUrl).host}/twirp/livekit.RoomService/${method}`, body });
+    if (method === 'ListRooms') {
       listCount += 1;
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ rooms: listCount === 1 ? [] : [{ name: tokenInput.roomName, maxParticipants: 100 }] }),
-      } as Response;
+      const data = { rooms: listCount === 1 ? [] : [{ name: tokenInput.roomName, maxParticipants: 100 }] };
+      return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
     }
-    return { ok: true, status: 200, json: async () => ({}) } as Response;
-  }) as typeof fetch;
+    return { status: 200, ok: true, json: async () => ({}), text: async () => '{}' };
+  });
 
   try {
     const result = await ensureLiveKitRoom({
@@ -91,21 +86,17 @@ test('LiveKit room creation requests and verifies an exact 100-participant cap',
     assert.equal(calls[1].body.maxParticipants, 100);
     assert.equal(calls[1].body.name, tokenInput.roomName);
   } finally {
-    globalThis.fetch = originalFetch;
+    setLiveKitApiRequestOverrideForTests();
   }
 });
 
 test('LiveKit room creation rejects an existing room without the exact 100-seat cap', async () => {
-  const originalFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = (async () => {
+  setLiveKitApiRequestOverrideForTests(async () => {
     calls += 1;
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ rooms: [{ name: tokenInput.roomName, maxParticipants: 99 }] }),
-    } as Response;
-  }) as typeof fetch;
+    const data = { rooms: [{ name: tokenInput.roomName, maxParticipants: 99 }] };
+    return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+  });
 
   try {
     await assert.rejects(
@@ -119,7 +110,7 @@ test('LiveKit room creation rejects an existing room without the exact 100-seat 
     );
     assert.equal(calls, 1, 'must not silently recreate an existing room with the wrong cap');
   } finally {
-    globalThis.fetch = originalFetch;
+    setLiveKitApiRequestOverrideForTests();
   }
 });
 
