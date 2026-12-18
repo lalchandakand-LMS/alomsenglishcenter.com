@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
-import { injectSeoMetadata } from '../server/index.js';
+import { injectAnalyticsTracking, injectSeoMetadata } from '../server/index.js';
 import { resolveCustomAdminEntryPath } from '../server/config/env.js';
 
 test('custom Admin URL accepts safe slugs and rejects reserved or malformed paths', () => {
@@ -105,4 +105,31 @@ test('SEO metadata injection escapes schema script terminators and HTML attribut
   assert.ok(html.includes('Course &lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(html.includes('\\u003c/script>'));
   assert.ok(!html.includes('<script>alert(1)</script>'));
+});
+
+test('Google Analytics 4 measurement ID is injected for public pages when Tag Manager is not configured', () => {
+  const html = injectAnalyticsTracking('<html><head></head><body></body></html>', {
+    gaMeasurementId: 'G-ABC123XYZ',
+  });
+  assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-ABC123XYZ/);
+  assert.match(html, /gtag\("config","G-ABC123XYZ"\)/);
+});
+
+test('Google Tag Manager takes precedence over direct GA4 to prevent duplicate tracking', () => {
+  const html = injectAnalyticsTracking('<html><head></head><body></body></html>', {
+    gaMeasurementId: 'G-ABC123XYZ',
+    gtmContainerId: 'GTM-ABC1234',
+  });
+  assert.match(html, /googletagmanager\.com\/gtm\.js/);
+  assert.match(html, /GTM-ABC1234/);
+  assert.doesNotMatch(html, /gtag\/js\?id=/);
+});
+
+test('invalid analytics IDs are ignored and no tracking script is injected', () => {
+  const shell = '<html><head></head><body></body></html>';
+  const html = injectAnalyticsTracking(shell, {
+    gaMeasurementId: 'G-ABC123XYZ"><script>alert(1)</script>',
+    gtmContainerId: 'not-a-container',
+  });
+  assert.equal(html, shell);
 });
