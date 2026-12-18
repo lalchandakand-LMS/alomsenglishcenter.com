@@ -87,11 +87,30 @@ test('LiveKit connection test updates addon lifecycle and audit state without cr
     );
     assert.equal(afterFailure?.lifecycle_state, 'configured');
     assert.equal(afterFailure?.last_test_status, 'failed');
+    setLiveKitApiRequestOverrideForTests(async () => {
+      await saveLiveKitProviderConfig(db, {
+        addonId: 'aec.live-class',
+        providerId: 'livekit',
+        config: { ...config, endpoint: 'wss://new-media.example.com', apiKey: 'new-provider-test-key' },
+        actorUid: 'admin-1',
+      });
+      const data = { rooms: [] };
+      return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+    });
+    const stale = await testLiveKitProviderConnection(db, { addonId: 'aec.live-class', actorUid: 'admin-1' });
+    assert.equal(stale.ok, false);
+    assert.match(stale.message, /configuration changed during the test/);
+    const afterStale = await db.get<{ lifecycle_state: string; last_test_status: string }>(
+      'SELECT lifecycle_state, last_test_status FROM addon_registry WHERE addon_id = ?', ['aec.live-class'],
+    );
+    assert.equal(afterStale?.lifecycle_state, 'configured');
+    assert.equal(afterStale?.last_test_status, 'never');
+
     const audit = await db.get<{ count: number }>(
       "SELECT COUNT(*) AS count FROM addon_audit_events WHERE addon_id = ? AND action = 'provider_connection_test'",
       ['aec.live-class'],
     );
-    assert.equal(Number(audit?.count), 2);
+    assert.equal(Number(audit?.count), 3);
   } finally {
     setLiveKitApiRequestOverrideForTests();
     await db.close();
