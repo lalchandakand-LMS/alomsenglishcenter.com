@@ -182,18 +182,26 @@ All mutations require active Admin role plus the existing Admin PIN grant. Apply
 
 - Added separate SQLite and MySQL tables for addon lifecycle state, encrypted provider configuration payloads, and addon audit events. These tables do not own or cascade-delete LMS course, payment, attendance, or enrollment records.
 - Corrected legacy migration baselining so a pre-ledger installation only stamps migrations through the known 025 baseline; later migrations execute normally instead of being silently marked as already applied.
-- Added a SQLite migration integration test and retained credential encryption/tamper tests.
-- The credential helper is still not connected to an Admin API or UI. No provider credentials should be saved yet. DNS resolution/rebinding checks, bounded provider connection tests, API lifecycle authorization/audit integration, and the Admin UI remain required before runtime use.
+- Added AES-256-GCM credential encryption with random IVs, authenticated metadata, ciphertext integrity checks, and a purpose-separated key derived from the stable production session secret. Session-secret rotation requires a decrypt/re-encrypt migration before rollout.
+- Added DNS resolution checks for all A/AAAA answers, blocking private, reserved, link-local, loopback, and metadata-service address ranges. LiveKit RoomService requests pin the socket to a validated address, use bounded timeouts and response sizes, and do not follow redirects.
+- Registered `aec.live-class` as the first optional addon. Admin-PIN-protected APIs can save LiveKit endpoint/API credentials, run a read-only RoomService connection test, view redacted addon metadata and audit history, and change lifecycle state.
+- Lifecycle transitions to `tested` or `enabled` are rejected unless a successful provider test and saved provider configuration exist. Connection-test attempts are rate-limited.
+- LiveKit classroom token issuance, room creation/deletion, participant roster, and microphone-permission operations now resolve encrypted database credentials only when the addon is enabled. Existing environment-based LiveKit deployments remain backward-compatible only when no database provider configuration has been saved.
+- The bilingual Admin Addon Manager UI, including provider configuration and audit-history controls, is being delivered separately in PR #517. It is not yet part of the default branch.
+- Zoom/Google Meet connectors, package installation/update/uninstall, signed registry distribution, durable event queues, and production-scale load validation are not implemented by this phase.
 
 ## Runtime implementation status
 
-The Admin API currently exposes a PIN-protected, redacted registry view at
-`GET /api/admin/addons` and an audited lifecycle transition endpoint at
-`PATCH /api/admin/addons/:addonId/lifecycle`. Lifecycle state and its audit
-event are written in one database transaction. The registry response reports
-only whether credentials are present; encrypted credential blobs are never
-returned. These endpoints manage already-installed registry entries and do
-not yet install packages, configure provider secrets, run adapters, or enable
-provider capabilities. A trusted adapter must still be registered and pass
-configuration, dependency, compatibility, and connection checks before any
-provider can be activated.
+The Admin API exposes a PIN-protected, redacted registry view at
+`GET /api/admin/addons`, safe audit history at
+`GET /api/admin/addons/:addonId/audit`, an encrypted write-only provider
+configuration endpoint at `PUT /api/admin/addons/:addonId/provider-config`,
+a bounded connection test at `POST /api/admin/addons/:addonId/test-connection`,
+and audited lifecycle transitions at
+`PATCH /api/admin/addons/:addonId/lifecycle`. Lifecycle state changes and
+their audit events are transactional. The registry and audit responses expose
+only safe metadata and never return encrypted credentials or provider secrets.
+The first trusted provider implementation is LiveKit for the `aec.live-class`
+addon. Its runtime uses the stored credentials only after the addon has passed
+a connection test and has been enabled by Admin. Package install/update/uninstall,
+a signed remote addon registry, and Zoom/Google Meet adapters remain future work.
