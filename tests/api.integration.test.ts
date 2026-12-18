@@ -5586,7 +5586,7 @@ test('employee payment export is separately permissioned, branch-scoped, and for
   const marker = crypto.randomUUID();
   const employeeEmail = 'accountant-export-' + marker + '@example.com';
   const employeePassword = 'AccountantExportSecure!2026';
-  const employeeUid = 'emp-accountant-export-' + marker;
+  let employeeUid = '';
   const ownStudentUid = 'usr-accountant-own-' + marker;
   const otherStudentUid = 'usr-accountant-other-' + marker;
   const ownPaymentId = 'payment-accountant-own-' + marker;
@@ -5599,6 +5599,7 @@ test('employee payment export is separately permissioned, branch-scoped, and for
     });
     assert.equal(created.status, 201);
     assert.equal(created.data.user.role, 'employee');
+    employeeUid = created.data.user.uid;
 
     const login = await apiJson<{ token: string }>('/api/auth/login', {
       method: 'POST', body: { email: employeeEmail, password: employeePassword },
@@ -5626,13 +5627,13 @@ test('employee payment export is separately permissioned, branch-scoped, and for
       headers: { Authorization: `Bearer ${login.data.token}` },
     });
     assert.equal(response.status, 200);
-    assert.match(response.headers.get('content-type') || '', /text\\/csv/i);
+    assert.match(response.headers.get('content-type') || '', /text\/csv/i);
     assert.match(response.headers.get('cache-control') || '', /no-store/i);
     const csv = await response.text();
     assert.ok(csv.includes('TX-ACCOUNTANT-OWN-' + marker));
     assert.ok(!csv.includes('TX-ACCOUNTANT-OTHER-' + marker), 'Employee export must exclude other-branch payments.');
     assert.ok(csv.includes("'=HYPERLINK"), 'Spreadsheet formula-like values must be neutralized.');
-    assert.ok(csv.startsWith('\\uFEFF'), 'CSV should include a UTF-8 BOM for spreadsheet compatibility.');
+    assert.ok(csv.startsWith('\uFEFF'), 'CSV should include a UTF-8 BOM for spreadsheet compatibility.');
 
     const audit = await db.get<{ total: number | string }>(
       "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?",
@@ -5643,8 +5644,10 @@ test('employee payment export is separately permissioned, branch-scoped, and for
     await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [ownPaymentId, otherPaymentId]);
     await db.run('DELETE FROM users WHERE uid IN (?, ?) AND role = ?', [ownStudentUid, otherStudentUid, 'student']);
     await db.run("DELETE FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?", ['%' + employeeUid + '%']);
-    await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
-    await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
-    await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
+    if (employeeUid) {
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
+    }
   }
 });
