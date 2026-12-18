@@ -27,6 +27,16 @@ export interface CreateAppOptions {
   serveFrontend?: boolean;
 }
 
+/** Use an Admin-configured legal-page meta title verbatim; otherwise provide a localized branded fallback. */
+export function resolveLegalPageSeoTitle(
+  metaTitle: string | null | undefined,
+  fallbackTitle: string,
+  brandName: string,
+): string {
+  const configuredTitle = metaTitle?.trim();
+  return configuredTitle || `${fallbackTitle} | ${brandName}`;
+}
+
 export interface SeoMetadataInput {
   title: string;
   description: string;
@@ -651,7 +661,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 item.published && (item.slug.toLowerCase() === legalPageMatch[1].toLowerCase() || item.id.toLowerCase() === legalPageMatch[1].toLowerCase())
               );
               if (page) {
-                const title = (page.metaTitle || page.titleEn || page.titleBn || 'Information') + ' | ' + brand;
+                const title = resolveLegalPageSeoTitle(page.metaTitle, page.titleEn || page.titleBn || 'Information', brand);
                 const description = (page.metaDescription || page.contentEn || page.contentBn || 'Information and policies from ' + brand + '.').replace(/\s+/g, ' ').slice(0, 200);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const schema = {
