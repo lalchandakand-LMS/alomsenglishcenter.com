@@ -20,6 +20,7 @@ import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketin
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
+import type { LegalPage } from '../src/types/lms.js';
 
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
@@ -576,7 +577,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 });
               }
             } else if (isLegalPagePath && legalPageMatch) {
-              const defaultLegalPages = settings.legalPages === undefined ? [
+              const defaultLegalPages: LegalPage[] = settings.legalPages === undefined ? [
                 { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', metaTitle: 'Privacy Policy | ' + brand, metaDescription: 'Learn how ' + brand + ' handles account, learning, attendance and payment information.', published: true },
                 { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using ' + brand + ' website, LMS and learning services.', published: true },
                 { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', metaTitle: 'Refund Policy | ' + brand, metaDescription: 'Read the refund and payment adjustment policy for ' + brand + ' courses.', published: true },
