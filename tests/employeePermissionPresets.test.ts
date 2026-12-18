@@ -7,6 +7,9 @@ test('employee presets include the institution job titles without granting acces
   for (const key of ['manager', 'teacher', 'branch-manager', 'admission-officer', 'accountant', 'marketing-officer', 'hr-officer', 'support-staff']) {
     assert.ok(byKey.has(key), `missing employee preset: ${key}`);
   }
+  assert.equal(byKey.get('manager')?.jobTitle, 'Manager');
+  assert.equal(byKey.get('support-staff')?.jobTitle, 'Support Staff');
+  assert.equal(byKey.get('hr-officer')?.jobTitle, 'HR Officer');
   assert.deepEqual(byKey.get('hr-officer')?.permissions, []);
   assert.deepEqual(byKey.get('support-staff')?.permissions, []);
   assert.ok(byKey.get('manager')?.permissions.every((permission) => permission.endsWith('.read')));
