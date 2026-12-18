@@ -48,7 +48,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     payments?: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }>;
     attendance?: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }>;
     courses?: Array<{ id: string; title: string; category: string; level: string; priceBdt: number; published: boolean }>;
-    liveClasses?: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; active: boolean }>;
+    liveClasses?: Array<{ id: string; title: string; instructorName: string; scheduledAt: string; scheduledIso: string; active: boolean }>;
     branch?: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string };
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
     certificates?: Array<{ certId: string; studentName: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean }>;
