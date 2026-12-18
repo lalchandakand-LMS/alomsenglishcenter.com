@@ -53,6 +53,8 @@ export function requireEmployeePermission(permission: EmployeePermission) {
         'admissions.read': 'admissions.review',
         'payments.read': 'payments.verify',
         'attendance.read': 'attendance.manage',
+        'courses.read': 'courses.manage',
+        'live_classes.read': 'live_classes.manage',
       };
       const impliedPermission = impliedReadPermission[permission];
       const row = await getDb().get<{ permission_key: string }>(
