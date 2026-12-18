@@ -380,6 +380,7 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     mixpanelToken: '',
     schemaOrgPhone: '',
     schemaOrgAddress: '',
+    googleSearchConsoleVerification: '',
     googleBusinessProfileUrl: '',
     googleMapsUrl: '',
     schemaOrgAddressLocality: '',
