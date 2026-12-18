@@ -5191,6 +5191,72 @@ test('employee student and payment workspaces are isolated to the assigned activ
 });
 
 
+test('student overview returns only the authenticated student payment transactions', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for student payment privacy tests.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id);
+  const marker = crypto.randomUUID();
+  const employeeEmail = 'student-payment-scope-' + marker + '@example.com';
+  const studentOneEmail = 'student-payment-one-' + marker + '@example.com';
+  const studentTwoEmail = 'student-payment-two-' + marker + '@example.com';
+  const paymentOneId = 'student-private-payment-one-' + marker;
+  const paymentTwoId = 'student-private-payment-two-' + marker;
+  let employeeUid = '';
+  let studentOneUid = '';
+  let studentTwoUid = '';
+  try {
+    const employee = await apiJson<{ user: { uid: string } }>('/api/admin/employees', {
+      method: 'POST', token: adminToken,
+      body: {
+        displayName: 'Student Payment Privacy QA', email: employeeEmail, password: 'StudentPaymentSecure!2026',
+        jobTitle: 'Student Records Officer', branchId: branch.id, permissions: ['students.manage'],
+      },
+    });
+    assert.equal(employee.status, 201);
+    employeeUid = employee.data.user.uid;
+    const employeeLogin = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email: employeeEmail, password: 'StudentPaymentSecure!2026' },
+    });
+    assert.equal(employeeLogin.status, 200);
+
+    const createStudent = async (displayName: string, email: string) => apiJson<{ student: { uid: string } }>('/api/employee/students', {
+      method: 'POST', token: employeeLogin.data.token,
+      body: { displayName, email, password: 'StudentPaymentSecure!2026', phone: '' },
+    });
+    const first = await createStudent('Private Payment Student One', studentOneEmail);
+    assert.equal(first.status, 201);
+    studentOneUid = first.data.student.uid;
+    const second = await createStudent('Private Payment Student Two', studentTwoEmail);
+    assert.equal(second.status, 201);
+    studentTwoUid = second.data.student.uid;
+
+    const now = new Date().toISOString();
+    const insertPayment = "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)";
+    await db.run(insertPayment, [paymentOneId, 'TX-PRIVATE-' + marker + '-1', studentOneUid, 'Private Payment Student One', studentOneEmail, '', 'private-course-1', 'Private Course One', 'bKash', 900, 900, branch.id, now]);
+    await db.run(insertPayment, [paymentTwoId, 'TX-PRIVATE-' + marker + '-2', studentTwoUid, 'Private Payment Student Two', studentTwoEmail, '', 'private-course-2', 'Private Course Two', 'Nagad', 1200, 1200, branch.id, now]);
+
+    const studentLogin = await apiJson<{ token: string; user: { role: string } }>('/api/auth/login', {
+      method: 'POST', body: { email: studentOneEmail, password: 'StudentPaymentSecure!2026' },
+    });
+    assert.equal(studentLogin.status, 200);
+    assert.equal(studentLogin.data.user.role, 'student');
+    const overview = await apiJson<{ transactions: Array<{ id: string; userId: string }> }>('/api/student/overview', { token: studentLogin.data.token });
+    assert.equal(overview.status, 200);
+    assert.ok(overview.data.transactions.some((transaction) => transaction.id === paymentOneId && transaction.userId === studentOneUid));
+    assert.ok(!overview.data.transactions.some((transaction) => transaction.id === paymentTwoId || transaction.userId === studentTwoUid), 'Student overview must never expose another student payment or receipt data.');
+  } finally {
+    await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [paymentOneId, paymentTwoId]);
+    if (studentOneUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentOneUid]);
+    if (studentTwoUid) await db.run("DELETE FROM users WHERE uid = ? AND role = 'student'", [studentTwoUid]);
+    if (employeeUid) {
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
+    }
+  }
+});
+
+
 
 test('marketing workspace enforces SEO-only fields and Admin campaign budget approval', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for marketing tests.');
