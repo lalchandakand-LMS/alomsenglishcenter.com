@@ -752,6 +752,9 @@ export function parseInitialAppRoute(
   if (/^\/courses\/[a-z0-9-]+\/?$/i.test(pathname)) {
     return { view: 'landing-category', courseId: null, isSecretAdmin: false };
   }
+  if (/^\/(privacy-policy|terms|refund-policy|cookie-policy|about|contact)\/?$/i.test(pathname)) {
+    return { view: 'legal-page', courseId: null, isSecretAdmin: false };
+  }
   if (/^\/teachers\/?$/i.test(pathname)) {
     return { view: 'landing-teachers', courseId: null, isSecretAdmin: false };
   }
@@ -799,6 +802,10 @@ export function parseInitialAppRoute(
 
   if (candidate && routeMap[candidate]) {
     return { view: routeMap[candidate], courseId: null, isSecretAdmin: false };
+  }
+  const reservedNonPagePaths = new Set(['admin', 'admin-secret', 'portal-control-x', 'api', 'uploads', 'teacher-studio', 'classroom', 'setup', 'install', 'health']);
+  if (/^\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/i.test(pathname) && cleanPath !== '/' && !reservedNonPagePaths.has(cleanPath.slice(1).toLowerCase())) {
+    return { view: 'legal-page', courseId: null, isSecretAdmin: false };
   }
   return { view: 'home', courseId: null, isSecretAdmin: false };
 }

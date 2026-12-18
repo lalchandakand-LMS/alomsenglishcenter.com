@@ -49,6 +49,7 @@ import { AuthModal } from './components/AuthModal';
 import { StudyCoachWidget } from './components/StudyCoachWidget';
 import { SeoPixelManager } from './components/SeoPixelManager';
 import { AecLoadingOverlay } from './components/AecLoadingOverlay';
+import { LegalPagesManager } from './components/LegalPagesManager';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
 const SEO_SITE_URL = 'https://alomsenglishcenter.com';
@@ -120,6 +121,7 @@ export default function App() {
   });
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [legalPageSlug] = useState(() => window.location.pathname.replace(/^\/+|\/+$/g, ''));
   const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -623,23 +625,28 @@ export default function App() {
       'landing-skills': 'Admission & Job Preparation', 'landing-free': 'Free English Lessons',
       'landing-store': 'English Books & Study Store', 'landing-teachers': 'Our English Teachers',
     };
+    const legalPage = activeView === 'legal-page' ? (siteSettings.legalPages || []).find((page) => (page.slug === legalPageSlug || page.id === legalPageSlug) && page.published) : undefined;
     const pageSeo = siteSettings.landingPageSeo?.[activeView as LandingPageKey];
-    const defaultTitle = course ? course.title + ' Course' : activeView === 'landing-category'
+    const defaultTitle = legalPage ? (lang === 'bn' ? legalPage.titleBn : legalPage.titleEn) : course ? course.title + ' Course' : activeView === 'landing-category'
       ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
       : titles[activeView] || brand;
     const title = pageSeo?.title?.trim() || defaultTitle;
     const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
     const documentTitle = activeView === 'home' ? homepageShareTitle : title + ' | ' + brand;
-    const defaultDescription = course
-      ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
-      : activeView === 'landing-category'
+    const defaultDescription = legalPage
+      ? (legalPage.metaDescription || (lang === 'bn' ? legalPage.contentBn : legalPage.contentEn)).replace(/\s+/g, ' ').slice(0, 200)
+      : course
+        ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
+        : activeView === 'landing-category'
         ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
         : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
     const description = pageSeo?.description?.trim() || defaultDescription;
-    const canonicalPath = activeView === 'landing-category'
-      ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
-      : activeView === 'landing-teachers' ? '/teachers'
-        : SEO_PROGRAM_PATHS[activeView] || (course ? '/course/' + course.id : '/');
+    const canonicalPath = activeView === 'legal-page'
+      ? '/' + (legalPage?.slug || legalPageSlug)
+      : activeView === 'landing-category'
+        ? (landingCategorySlug === 'all' ? '/courses' : '/courses/' + seoSlug(category?.slug || landingCategorySlug))
+        : activeView === 'landing-teachers' ? '/teachers'
+          : SEO_PROGRAM_PATHS[activeView] || (course ? '/course/' + course.id : '/');
     document.title = documentTitle;
     const setMeta = (name: string, content: string) => {
       let el = document.head.querySelector('meta[name="' + name + '"]') as HTMLMetaElement | null;
@@ -714,7 +721,7 @@ export default function App() {
     if (publicView && (window.location.search.includes('view=') || window.location.search.includes('category='))) {
       window.history.replaceState({ ...window.history.state, aecView: activeView }, '', canonicalPath);
     }
-  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl, siteSettings.seoMeta?.siteTitle]);
+  }, [activeView, courses, initialRoute.courseId, landingCategorySlug, legalPageSlug, lang, selectedCourse, siteSettings.brandName, siteSettings.categories, siteSettings.legalPages, siteSettings.landingPageSeo, siteSettings.seoMeta?.ogImageUrl, siteSettings.seoMeta?.siteTitle]);
 
   const activeSelectedCourse = selectedCourse || courses[0];
   const selectedEnrollment = activeSelectedCourse
@@ -912,6 +919,8 @@ export default function App() {
             />
           </>
         )}
+
+        {activeView === 'legal-page' && <LegalPagesManager lang={lang} slug={legalPageSlug} settings={siteSettings} />}
 
         {activeView === 'landing-category' && (
           <CategoryLandingView

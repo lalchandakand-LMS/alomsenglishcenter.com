@@ -20,6 +20,7 @@ import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketin
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
+import type { LegalPage } from '../src/types/lms.js';
 
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
@@ -464,7 +465,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const requestedPath = req.path.replace(/\/+$/, '') || '/';
             const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
             const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
-            if (categoryMatch || courseMatch) {
+            const legalPageMatch = requestedPath.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/i);
+            const nonLegalRouteSlugs = new Set(['admin', 'admin-secret', 'portal-control-x', 'api', 'uploads', 'teacher', 'teacher-studio', 'student', 'my-learning', 'classroom', 'guardian', 'branch-manager', 'employee', 'verify-cert', 'live-classes', 'courses', 'course', 'programs', 'store', 'teachers', 'login', 'register', 'setup', 'install', 'health', 'sitemap-xml', 'robots-txt', 'hsc', 'ssc', 'class', 'class-5-8', 'english', 'skills', 'free', 'category', 'landing-hsc', 'landing-ssc', 'landing-class', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category']);
+            const isLegalPagePath = Boolean(legalPageMatch && !nonLegalRouteSlugs.has(legalPageMatch[1].toLowerCase()) && !isPrivateAdminEntry);
+            if (categoryMatch || courseMatch || isLegalPagePath) {
               const settings = await getSiteSettings(db);
               const brand = settings.brandName || "Alom's English Center";
               const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
@@ -570,6 +574,39 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   imageUrl,
                   robots: 'noindex, nofollow',
                   schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
+                });
+              }
+            } else if (isLegalPagePath && legalPageMatch) {
+              const defaultLegalPages: LegalPage[] = settings.legalPages === undefined ? [
+                { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', contentBn: '', contentEn: '', showInFooter: true, order: 1, metaTitle: 'Privacy Policy | ' + brand, metaDescription: 'Learn how ' + brand + ' handles account, learning, attendance and payment information.', published: true },
+                { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', contentBn: '', contentEn: '', showInFooter: true, order: 2, metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using ' + brand + ' website, LMS and learning services.', published: true },
+                { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', contentBn: '', contentEn: '', showInFooter: true, order: 3, metaTitle: 'Refund Policy | ' + brand, metaDescription: 'Read the refund and payment adjustment policy for ' + brand + ' courses.', published: true },
+              ] : settings.legalPages;
+              const page = (defaultLegalPages || []).find((item) =>
+                item.published && (item.slug.toLowerCase() === legalPageMatch[1].toLowerCase() || item.id.toLowerCase() === legalPageMatch[1].toLowerCase())
+              );
+              if (page) {
+                const title = (page.metaTitle || page.titleEn || page.titleBn || 'Information') + ' | ' + brand;
+                const description = (page.metaDescription || page.contentEn || page.contentBn || 'Information and policies from ' + brand + '.').replace(/\s+/g, ' ').slice(0, 200);
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'WebPage',
+                  name: page.titleEn || page.titleBn,
+                  description,
+                  url: canonicalUrl,
+                  isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
+              } else {
+                res.status(404);
+                html = injectSeoMetadata(html, {
+                  title: 'Page Not Found | ' + brand,
+                  description: 'The requested page is unavailable.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page Not Found' },
                 });
               }
             }
