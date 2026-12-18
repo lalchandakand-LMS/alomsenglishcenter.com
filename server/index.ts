@@ -413,7 +413,35 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const description = settings.seoMeta?.metaDescription?.trim() || "Aloms English Center — English learning, IELTS and Spoken English courses in Bangladesh.";
             const imageValue = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
             const imageUrl = imageValue.startsWith('https://') || imageValue.startsWith('http://') ? imageValue : new URL(imageValue, publicSiteUrl).href;
-            const schema = { '@context': 'https://schema.org', '@type': 'WebSite', name: title, description, url: publicSiteUrl };
+            const seo = settings.seoMeta;
+            const businessAddress = seo?.schemaOrgAddress || seo?.schemaOrgAddressLocality || '';
+            const businessProfileUrl = typeof seo?.googleBusinessProfileUrl === 'string' && /^https:\/\//i.test(seo.googleBusinessProfileUrl) ? seo.googleBusinessProfileUrl : '';
+            const mapsUrl = typeof seo?.googleMapsUrl === 'string' && /^https:\/\//i.test(seo.googleMapsUrl) ? seo.googleMapsUrl : '';
+            const sameAs = [
+              ...(settings.socialLinks || []).filter((item) => item.active && /^https:\/\//i.test(item.url)).map((item) => item.url),
+              businessProfileUrl,
+            ].filter(Boolean);
+            const postalAddress = businessAddress ? {
+              '@type': 'PostalAddress',
+              ...(seo?.schemaOrgAddress ? { streetAddress: seo.schemaOrgAddress } : {}),
+              ...(seo?.schemaOrgAddressLocality ? { addressLocality: seo.schemaOrgAddressLocality } : {}),
+              ...(seo?.schemaOrgAddressRegion ? { addressRegion: seo.schemaOrgAddressRegion } : {}),
+              ...(seo?.schemaOrgPostalCode ? { postalCode: seo.schemaOrgPostalCode } : {}),
+              addressCountry: (seo?.schemaOrgAddressCountry || 'BD').slice(0, 2).toUpperCase(),
+            } : undefined;
+            const schema = {
+              '@context': 'https://schema.org',
+              '@type': 'EducationalOrganization',
+              name: settings.brandName || title,
+              alternateName: title,
+              description,
+              url: publicSiteUrl,
+              ...(imageUrl ? { logo: imageUrl, image: imageUrl } : {}),
+              ...(seo?.schemaOrgPhone ? { telephone: seo.schemaOrgPhone } : {}),
+              ...(postalAddress ? { address: postalAddress } : {}),
+              ...(mapsUrl ? { hasMap: mapsUrl } : {}),
+              ...(sameAs.length ? { sameAs } : {}),
+            };
             html = injectSeoMetadata(html, { title, description, canonicalUrl: publicSiteUrl + '/', imageUrl, schema });
           }
           const landingPages: Record<string, { key: string; title: string; description: string }> = {
