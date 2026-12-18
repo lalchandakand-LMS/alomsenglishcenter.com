@@ -3159,15 +3159,22 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
   );
-  const expectedPayments = await db.get<{ verified: number; pending: number; pendingAmount: number }>(
-    "SELECT SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount FROM payment_transactions"
+  const expectedPayments = await db.get<{ total: number; verifiedCount: number; verified: number; pending: number; pendingAmount: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount FROM payment_transactions"
   );
-  const expectedAttendance = await db.get<{ total: number; present: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present FROM attendance_records WHERE DATE(session_date) = ?", [today]
+  const expectedAttendance = await db.get<{ total: number; present: number; allTimeTotal: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
   );
+  const expectedAdmissions = await db.get<{ total: number; pending: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending FROM admission_applications"
+  );
+  const expectedEmployees = await db.get<{ total: number }>("SELECT COUNT(*) AS total FROM users WHERE role = 'employee'");
   assert.equal(summary.activeEnrollments, Number(expectedEnrollments?.active || 0));
   assert.equal(summary.completedEnrollments, Number(expectedEnrollments?.completed || 0));
   assert.equal(summary.verifiedRevenueBdt, Number(expectedPayments?.verified || 0));
+  assert.equal(summary.totalPaymentTransactions, Number(expectedPayments?.total || 0));
+  assert.equal(summary.verifiedPaymentCount, Number(expectedPayments?.verifiedCount || 0));
+  assert.equal(summary.employeeCount, Number(expectedEmployees?.total || 0));
   const trendStart = new Date(today + 'T00:00:00.000Z');
   trendStart.setUTCDate(1);
   trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
@@ -3182,6 +3189,9 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
+  assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
+  assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
+  assert.equal(summary.pendingAdmissionApplications, Number(expectedAdmissions?.pending || 0));
   const category = summary.revenueByCategory.find((item) => item.category === course.category);
   const expectedCategory = await db.get<{ total: number; revenue: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status <> 'suspended' THEN amount_paid_bdt ELSE 0 END) AS revenue FROM enrollments WHERE course_id = ?", [course.id]
