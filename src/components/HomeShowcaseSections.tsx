@@ -572,36 +572,14 @@ export function HomeShowcaseSections({
             opacity: 0 !important;
           }
         }
-        /* Homepage-wide premium light sweep: Hero already has its own sweep; this
-           extends the same restrained highlight to glass panels, course cards and CTAs. */
+        /* Keep the moving highlight restrained: Hero has its own sweep.
+           Only primary homepage calls-to-action receive a subtle highlight.
+           Glass panels and course cards use their static borders/hover styling. */
         @keyframes aec-home-surface-light-sweep {
           0%, 16% { transform: translate3d(-180%,0,0) skewX(-20deg); opacity: 0; }
-          28% { opacity: .58; }
-          58% { opacity: .58; }
+          28% { opacity: .38; }
+          58% { opacity: .38; }
           76%, 100% { transform: translate3d(480%,0,0) skewX(-20deg); opacity: 0; }
-        }
-        .aec-home-effects[data-aec-motion="true"] .aec-glass-panel:not(.aec-glass-sweep),
-        .aec-home-effects[data-aec-motion="true"] .aec-course-card,
-        .aec-home-effects[data-aec-motion="true"] .aec-glass-card:not(.aec-glass-sweep) {
-          position: relative;
-          isolation: isolate;
-          overflow: hidden;
-        }
-        .aec-home-effects[data-aec-motion="true"] .aec-glass-panel:not(.aec-glass-sweep)::after,
-        .aec-home-effects[data-aec-motion="true"] .aec-course-card::after,
-        .aec-home-effects[data-aec-motion="true"] .aec-glass-card:not(.aec-glass-sweep)::after {
-          content: "";
-          position: absolute;
-          z-index: 4;
-          top: -38%;
-          bottom: -38%;
-          left: -45%;
-          width: 26%;
-          border-radius: inherit;
-          pointer-events: none;
-          background: linear-gradient(90deg, transparent, rgba(255,255,255,.035) 22%, rgba(255,255,255,.52) 50%, rgba(255,183,112,.13) 76%, transparent);
-          filter: blur(4px);
-          animation: aec-home-surface-light-sweep 7.2s ease-in-out infinite;
         }
         .aec-home-effects[data-aec-motion="true"] [data-aec-home-section] button[class*="bg-orange"],
         .aec-home-effects[data-aec-motion="true"] [data-aec-home-section] button[class*="bg-emerald"],
@@ -624,22 +602,16 @@ export function HomeShowcaseSections({
           width: 34%;
           pointer-events: none;
           transform: skewX(-20deg);
-          background: linear-gradient(90deg, transparent, rgba(255,255,255,.58), transparent);
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,.42), transparent);
           filter: blur(2px);
-          animation: aec-home-surface-light-sweep 5.6s ease-in-out infinite;
+          animation: aec-home-surface-light-sweep 8.5s ease-in-out infinite;
         }
-        .aec-home-effects[data-aec-motion="false"] .aec-glass-panel::after,
-        .aec-home-effects[data-aec-motion="false"] .aec-course-card::after,
-        .aec-home-effects[data-aec-motion="false"] .aec-glass-card::after,
         .aec-home-effects[data-aec-motion="false"] [data-aec-home-section] button::after,
         .aec-home-effects[data-aec-motion="false"] [data-aec-home-section] a::after {
           animation: none !important;
           opacity: 0 !important;
         }
         @media (prefers-reduced-motion: reduce) {
-          .aec-home-effects .aec-glass-panel::after,
-          .aec-home-effects .aec-course-card::after,
-          .aec-home-effects .aec-glass-card::after,
           .aec-home-effects [data-aec-home-section] button::after,
           .aec-home-effects [data-aec-home-section] a::after {
             animation: none !important;
