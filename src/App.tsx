@@ -27,6 +27,7 @@ import {
   markAllNotificationsSeen,
   markNotificationSeen,
   parseInitialAppRoute,
+  resolveLegalPageDocumentTitle,
 } from './utils/lmsLogic';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
@@ -632,7 +633,9 @@ export default function App() {
       : titles[activeView] || brand;
     const title = pageSeo?.title?.trim() || defaultTitle;
     const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
-    const documentTitle = activeView === 'home' ? homepageShareTitle : title + ' | ' + brand;
+    const documentTitle = activeView === 'home' ? homepageShareTitle : activeView === 'legal-page'
+      ? resolveLegalPageDocumentTitle(legalPage?.metaTitle, title, brand)
+      : title + ' | ' + brand;
     const defaultDescription = legalPage
       ? (legalPage.metaDescription || (lang === 'bn' ? legalPage.contentBn : legalPage.contentEn)).replace(/\s+/g, ' ').slice(0, 200)
       : course
