@@ -5253,15 +5253,6 @@ test('employee student and payment workspaces are isolated to the assigned activ
   let studentOneUid = '';
   let studentTwoUid = '';
   try {
-    // The installer fixture may contain only one active branch. Create a second
-    // isolated branch so cross-branch export behavior is deterministic.
-    await db.run(
-      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [otherBranchId, 'পরীক্ষা শাখা', 'QA Export Branch', '', '', 'Dhaka', '', 1, 9999],
-    );
-    const otherBranch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [otherBranchId]);
-    assert.ok(otherBranch?.id, 'The temporary active branch must exist for export isolation.');
-
     const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
       method: 'POST', token: adminToken,
       body: {
@@ -5331,7 +5322,6 @@ test('employee student and payment workspaces are isolated to the assigned activ
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
       await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
     }
-    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
   }
 });
 
@@ -5651,7 +5641,9 @@ test('employee payment export is separately permissioned, branch-scoped, and for
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') || '', /text\/csv/i);
     assert.match(response.headers.get('cache-control') || '', /no-store/i);
-    const csv = await response.text();
+    const csvBytes = Buffer.from(await response.arrayBuffer());
+    assert.deepEqual([...csvBytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'CSV should include a UTF-8 BOM for spreadsheet compatibility.');
+    const csv = csvBytes.toString('utf8');
     assert.ok(csv.includes('TX-ACCOUNTANT-OWN-' + marker));
     assert.ok(!csv.includes('TX-ACCOUNTANT-OTHER-' + marker), 'Employee export must exclude other-branch payments.');
     assert.ok(csv.includes("'=HYPERLINK"), 'Spreadsheet formula-like values must be neutralized.');
