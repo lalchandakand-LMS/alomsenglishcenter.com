@@ -1033,7 +1033,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(invalidLiveClassPage.status, 400);
   const batchDirectoryNoPin = await apiJson('/api/admin/batches?page=1&limit=5', { token: adminToken, skipPinToken: true });
   assert.equal(batchDirectoryNoPin.status, 403);
-  const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string }>; page: number; limit: number; total: number }>(
+  const batchDirectory = await apiJson<{ batches: Array<{ id: string; courseId: string; enrolledCount: number }>; page: number; limit: number; total: number }>(
     '/api/admin/batches?page=1&limit=5', { token: adminToken }
   );
   assert.equal(batchDirectory.status, 200);
@@ -1041,8 +1041,14 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(batchDirectory.data.limit, 5);
   assert.ok(batchDirectory.data.batches.length <= 5);
   assert.ok(batchDirectory.data.total >= batchDirectory.data.batches.length);
-  assert.ok(batchDirectory.data.batches.every((batch) => Number.isInteger(batch.enrolledCount) && batch.enrolledCount >= 0),
-    'each batch must include its server-reported active/completed enrollment count');
+  for (const batch of batchDirectory.data.batches) {
+    const expectedBatchEnrollments = await db.get<{ total: number | string }>(
+      "SELECT COUNT(*) AS total FROM enrollments WHERE batch_id = ? AND status IN ('active', 'completed')",
+      [batch.id]
+    );
+    assert.equal(batch.enrolledCount, Number(expectedBatchEnrollments?.total || 0),
+      'batch enrollment count must match all active/completed database records');
+  }
 
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
