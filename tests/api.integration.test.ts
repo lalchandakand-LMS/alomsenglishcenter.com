@@ -3867,10 +3867,16 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(paymentList.status, 200);
   assert.ok(paymentList.data.payments.some((item) => item.id === ownPaymentId));
   if (otherPaymentId) assert.ok(!paymentList.data.payments.some((item) => item.id === otherPaymentId), 'employee must not read payments from another branch');
-  const attendanceList = await apiJson('/api/employee/attendance', { token: newToken });
+  const attendanceList = await apiJson<{ attendance: Array<{ id: string }> }>('/api/employee/attendance', { token: newToken });
   assert.equal(attendanceList.status, 200);
-  const courseList = await apiJson('/api/employee/courses', { token: newToken });
+  assert.ok(attendanceList.data.attendance.some((item) => item.id === ownAttendanceId), 'employee must see attendance from their assigned branch');
+  if (otherAttendanceId) assert.ok(!attendanceList.data.attendance.some((item) => item.id === otherAttendanceId), 'employee must not read attendance from another branch');
+  const courseList = await apiJson<{ courses: Array<{ id: string }> }>('/api/employee/courses', { token: newToken });
   assert.equal(courseList.status, 200);
+  if (otherBranch?.id) {
+    const otherBranchCourse = await db.get<{ id: string }>("SELECT id FROM courses WHERE branch_id = ? AND trashed = 0 LIMIT 1", [otherBranch.id]);
+    if (otherBranchCourse?.id) assert.ok(!courseList.data.courses.some((item) => item.id === otherBranchCourse.id), 'employee must not read courses assigned only to another branch');
+  }
   const liveClassList = await apiJson('/api/employee/live-classes', { token: newToken });
   assert.equal(liveClassList.status, 200);
   const report = await apiJson<{ branchId: string }>('/api/employee/reports', { token: newToken });
