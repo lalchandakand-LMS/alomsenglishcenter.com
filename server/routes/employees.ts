@@ -464,7 +464,7 @@ employeePortalRouter.get('/employee/payments/export.csv', requireRole('employee'
     ].map((line) => line.map(csvCell).join(',')).join('\r\n');
     await db.run(
       'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [crypto.randomUUID(), req.user!.email, 'employee', 'employee_payments_exported', 'Exported ' + rows.length + ' payment records for assigned branch ' + branchId + '.', new Date().toISOString()]
+      [crypto.randomUUID(), req.user!.email, 'employee', 'employee_payments_exported', 'Employee ' + req.user!.uid + ' exported ' + rows.length + ' payment records for assigned branch ' + branchId + '.', new Date().toISOString()]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
