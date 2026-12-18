@@ -20,12 +20,41 @@ import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketin
 import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
-import type { LegalPage } from '../src/types/lms.js';
+import type { CategoryDefinition, LegalPage } from '../src/types/lms.js';
 import { resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
 
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
   serveFrontend?: boolean;
+}
+
+export interface ResolvedCategorySeo {
+  title: string;
+  description: string;
+  imageCandidate: string;
+  robots?: 'index, follow' | 'noindex, nofollow';
+}
+
+/** Resolve Admin-managed category metadata while preserving useful automatic defaults. */
+export function resolveCategorySeo(
+  category: Pick<CategoryDefinition, 'nameBn' | 'nameEn' | 'descriptionEn' | 'seoTitle' | 'seoDescription' | 'seoImageUrl' | 'seoRobots'>,
+  courseCount: number,
+  brand: string,
+  fallbackImageUrl: string,
+): ResolvedCategorySeo {
+  const categoryLabel = category.nameBn && category.nameBn !== category.nameEn
+    ? category.nameBn + ' (' + category.nameEn + ')'
+    : category.nameEn;
+  const fallbackTitle = categoryLabel + ' Courses';
+  const fallbackDescription = courseCount
+    ? ('Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + courseCount + ' published course' + (courseCount === 1 ? '' : 's') + ' and start learning online in Bangladesh.').slice(0, 160)
+    : ('Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.').slice(0, 160);
+  return {
+    title: (category.seoTitle?.trim() || fallbackTitle) + ' | ' + brand,
+    description: (category.seoDescription?.trim() || category.descriptionEn?.trim() || fallbackDescription).slice(0, 320),
+    imageCandidate: category.seoImageUrl?.trim() || fallbackImageUrl,
+    robots: category.seoRobots,
+  };
 }
 
 export interface SeoMetadataInput {
@@ -327,7 +356,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         }
       }
       for (const category of settings.categories || []) {
-        if (category.active) paths.add('/courses/' + toSeoSlug(category.slug));
+        if (category.active && category.seoRobots !== 'noindex, nofollow') paths.add('/courses/' + toSeoSlug(category.slug));
       }
       for (const course of courses) {
         if (course.id && /^[a-zA-Z0-9_-]{2,128}$/.test(course.id)) {
@@ -556,11 +585,10 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   'SELECT id, title, title_bn FROM courses WHERE published = 1 AND trashed = 0 AND category = ? ORDER BY created_at DESC',
                   [category.slug]
                 );
-                const categoryLabel = category.nameBn && category.nameBn !== category.nameEn ? category.nameBn + ' (' + category.nameEn + ')' : category.nameEn;
-                const title = categoryLabel + ' Courses | ' + brand;
-                const description = categoryCourses.length
-                  ? ('Explore ' + categoryLabel + ' courses at ' + brand + '. Compare ' + categoryCourses.length + ' published course' + (categoryCourses.length === 1 ? '' : 's') + ' and start learning online in Bangladesh.').slice(0, 160)
-                  : ('Explore ' + categoryLabel + ' learning programs and course updates from ' + brand + ' in Bangladesh.').slice(0, 160);
+                const categorySeo = resolveCategorySeo(category, categoryCourses.length, brand, imageCandidate);
+                const title = categorySeo.title;
+                const description = categorySeo.description;
+                const categoryImageUrl = toPublicImageUrl(categorySeo.imageCandidate);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const schema = {
                   '@context': 'https://schema.org',
@@ -581,7 +609,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   },
                   isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
                 };
-                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl: categoryImageUrl, robots: categorySeo.robots, schema });
               } else {
                 res.status(404);
                 html = injectSeoMetadata(html, {
