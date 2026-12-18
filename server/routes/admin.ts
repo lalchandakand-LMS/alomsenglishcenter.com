@@ -246,6 +246,7 @@ adminRouter.put('/addons/:addonId/provider-config', requireAdminPin, async (req:
     if (message.includes('not available in the trusted addon catalog')
       || message.includes('format is invalid')
       || message.includes('must contain')
+      || message.includes('not allowed')
       || message.includes('must be a clean')
       || message.includes('valid provider URL')
       || message.includes('Disable the Live Class addon')) {
