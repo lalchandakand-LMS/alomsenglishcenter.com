@@ -4400,16 +4400,13 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(claims.video.canSubscribe, true);
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
-      const originalPermissionFetch = globalThis.fetch;
       let selfPermissionRequest: Record<string, unknown> | undefined;
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (!url.endsWith('/twirp/livekit.RoomService/GetParticipant')) return originalPermissionFetch(input, init);
-        selfPermissionRequest = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
-        return new Response(JSON.stringify({
-          participant: { permission: { canPublish: false } },
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }) as typeof fetch;
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
+        assert.equal(method, 'GetParticipant');
+        selfPermissionRequest = body;
+        const data = { participant: { permission: { canPublish: false } } };
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const selfPermission = await apiJson<{ connected: boolean; canPublish: boolean }>(
           '/api/live-classroom/' + actualClassId + '/livekit-self-permission',
@@ -4420,7 +4417,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(selfPermission.data.canPublish, false);
         assert.deepEqual(selfPermissionRequest, { room: 'aec-' + actualClassId, identity: studentUid });
       } finally {
-        globalThis.fetch = originalPermissionFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
 
       const liveKitLeave = await apiJson<{ left: boolean }>(
@@ -4459,37 +4456,24 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       );
       assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
 
-      const originalFetch = globalThis.fetch;
-      const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
-      globalThis.fetch = (async (input: any, init?: any) => {
-        const requestUrl = String(input);
-        if (requestUrl.endsWith('/twirp/livekit.RoomService/ListRooms')) {
-          return new Response(JSON.stringify({
-            rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const roomServiceCalls: Array<{ method: string; body: any; authorization: string }> = [];
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body, bearerToken) => {
+        if (method === 'ListRooms') {
+          const data = { rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }] };
+          return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
         }
-        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')
-          && !requestUrl.endsWith('/twirp/livekit.RoomService/ListParticipants')) {
-          return originalFetch(input, init);
-        }
-        roomServiceCalls.push({
-          url: requestUrl,
-          body: JSON.parse(String(init?.body || '{}')),
-          authorization: String(init?.headers?.Authorization || ''),
-        });
-        if (requestUrl.endsWith('/ListParticipants')) {
-          return new Response(JSON.stringify({
-            participants: [{
+        roomServiceCalls.push({ method, body, authorization: bearerToken });
+        const data = method === 'ListParticipants'
+          ? { participants: [{
               identity: studentUid,
               name: 'AEC Test Student',
               metadata: JSON.stringify({ role: 'student' }),
               joinedAt: '2026-12-11T06:00:00.000Z',
               permission: { canPublish: false, canSubscribe: true },
-            }],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-        }
-        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }) as typeof fetch;
+            }] }
+          : {};
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const studentRoster = await apiJsonRaw<{ error: string }>(
           '/api/live-classroom/' + actualClassId + '/livekit-participants',
@@ -4542,12 +4526,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(revoke.status, 200);
         assert.equal(revoke.data.canPublish, false);
         assert.equal(roomServiceCalls.length, 3);
-        assert.deepEqual(roomServiceCalls.map((call) => call.url.split('/').pop()), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
+        assert.deepEqual(roomServiceCalls.map((call) => call.method), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
         assert.ok(roomServiceCalls.every((call) => call.authorization.startsWith('Bearer ')));
-        const permissionUpdates = roomServiceCalls.filter((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant'));
+        const permissionUpdates = roomServiceCalls.filter((call) => call.method === 'UpdateParticipant');
         assert.deepEqual(permissionUpdates.map((call) => call.body.permission.canPublish), [true, false]);
       } finally {
-        globalThis.fetch = originalFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
     } finally {
       await db.run("UPDATE live_classes SET class_mode = 'p2p' WHERE id = ?", [actualClassId]);
@@ -4843,18 +4827,15 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       key: process.env.LIVEKIT_API_KEY,
       secret: process.env.LIVEKIT_API_SECRET,
     };
-    const originalEndFetch = globalThis.fetch;
     const deletedLiveKitRooms: Array<Record<string, unknown>> = [];
     process.env.LIVEKIT_URL = 'wss://live.example.test';
     process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
     process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (!url.startsWith('https://live.example.test/')) return originalEndFetch(input, init);
-      assert.ok(url.endsWith('/DeleteRoom'), 'ending an SFU class must delete its LiveKit room');
-      deletedLiveKitRooms.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
-      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }) as typeof fetch;
+    setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
+      assert.equal(method, 'DeleteRoom', 'ending an SFU class must delete its LiveKit room');
+      deletedLiveKitRooms.push(body);
+      return { status: 200, ok: true, json: async () => ({}), text: async () => '{}' };
+    });
     let ended: Awaited<ReturnType<typeof apiJson<{ status: string; mediaRoomClosed?: boolean }>>>;
     try {
       ended = await apiJson<{ status: string; mediaRoomClosed?: boolean }>(
@@ -4862,7 +4843,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         { method: 'POST', token: adminToken }
       );
     } finally {
-      globalThis.fetch = originalEndFetch;
+      setLiveKitApiRequestOverrideForTests();
       if (previousEndLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousEndLiveKitEnv.url;
       if (previousEndLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousEndLiveKitEnv.key;
       if (previousEndLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousEndLiveKitEnv.secret;
