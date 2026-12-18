@@ -189,6 +189,46 @@ adminRouter.get('/addons', requireAdminPin, async (_req: AuthenticatedRequest, r
   }
 });
 
+adminRouter.get('/addons/:addonId/audit', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  const addonId = String(req.params.addonId || '');
+  if (!/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(addonId) || addonId.length > 96) {
+    res.status(400).json({ error: 'Invalid addon identifier.' });
+    return;
+  }
+  try {
+    const rows = await getDb().all<{
+      id: string; actor_uid: string; action: string; outcome: string;
+      safe_details_json: string; created_at: string;
+    }>(
+      'SELECT id, actor_uid, action, outcome, safe_details_json, created_at FROM addon_audit_events WHERE addon_id = ? ORDER BY created_at DESC, id DESC LIMIT 50',
+      [addonId],
+    );
+    const allowedKeys = new Set(['reason', 'provider', 'version', 'testStatus']);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ events: rows.map((row) => {
+      let parsed: Record<string, unknown> = {};
+      try {
+        const value = JSON.parse(row.safe_details_json || '{}') as unknown;
+        if (value && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+      } catch { /* malformed audit metadata is returned as an empty safe object */ }
+      const details = Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+        allowedKeys.has(key) && ['string', 'number', 'boolean'].includes(typeof value)
+        && (typeof value !== 'string' || value.length <= 160),
+      ));
+      return {
+        id: row.id,
+        actorUid: row.actor_uid,
+        action: row.action,
+        outcome: row.outcome,
+        details,
+        createdAt: row.created_at,
+      };
+    }) });
+  } catch {
+    res.status(500).json({ error: 'Addon audit history could not be loaded.' });
+  }
+});
+
 adminRouter.patch('/addons/:addonId/lifecycle', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   const body = req.body as { lifecycleState?: string; reason?: string };
   const nextState = String(body.lifecycleState || '') as AddonLifecycleState;
