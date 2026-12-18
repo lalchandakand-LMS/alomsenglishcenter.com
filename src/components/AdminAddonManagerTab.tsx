@@ -225,7 +225,7 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
       {addons.some((addon) => addon.addonId === 'aec.live-class') && <div className={`${panel} space-y-4 p-4 sm:p-5`}>
         <div>
           <h3 className="font-black text-white">{isBn ? 'Live Class Provider সংযোগ' : 'Live Class Provider Connection'}</h3>
-          <p className={`mt-1 text-xs leading-6 ${muted}`}>{isBn ? 'প্রথম সংযুক্ত Provider হলো LiveKit SFU। আপনার VPS/Cloud LiveKit সার্ভারের WSS URL, API Key ও Secret দিন। Secret সংরক্ষণের পর আর browser-এ ফেরত পাঠানো হবে না।' : 'LiveKit SFU is the first connected provider. Enter your VPS/cloud LiveKit WSS URL, API Key and Secret. The secret is encrypted at rest and never returned to the browser.'}</p>
+          <p className={`mt-1 text-xs leading-6 ${muted}`}>{isBn ? 'প্রথম সমর্থিত Provider হলো LiveKit SFU। আপনার VPS/Cloud LiveKit সার্ভারের WSS URL, API Key ও Secret দিন। Secret সংরক্ষণের পর আর browser-এ ফেরত পাঠানো হবে না।' : 'LiveKit SFU is the first supported provider. Enter your VPS/cloud LiveKit WSS URL, API Key and Secret. The secret is encrypted at rest and never returned to the browser.'}</p>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1 text-xs font-bold text-slate-300 md:col-span-2">
