@@ -21,6 +21,7 @@ on:
       - 'src/components/CourseCard.tsx'
       - 'src/components/AdminDashboardView.tsx'
       - 'src/components/AdminModuleDashboard.tsx'
+      - 'src/components/SeoPixelManager.tsx'
       - 'src/components/PortalWorkspaceShell.tsx'
       - 'src/components/TeacherPanelView.tsx'
       - 'src/components/BranchManagerPanelView.tsx'
