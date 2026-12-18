@@ -57,6 +57,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '023_oauth_identities.sql',
         '024_public_page_views.sql',
         '025_employee_management.sql',
+        '026_addon_manager.sql',
       ]
     );
 
@@ -183,8 +184,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 24);
-    assert.equal(Number(b?.count), 24);
+    assert.equal(Number(a?.count), 25);
+    assert.equal(Number(b?.count), 25);
   } finally {
     await first.close();
     await second.close();
@@ -250,7 +251,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 24);
+    assert.equal(migrations.length, 25);
   } finally {
     await db.close();
   }
@@ -377,7 +378,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 24, 'the legacy repair should apply every migration, including employee management and public page visitor analytics');
+    assert.equal(Number(total?.count), 25, 'the legacy repair should apply every migration, including employee management and public page visitor analytics');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');

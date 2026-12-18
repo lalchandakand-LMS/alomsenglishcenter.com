@@ -9,6 +9,7 @@ import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '..
 import { createLmsApp } from '../server/index.js';
 import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } from '../server/middleware/auth.js';
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
+import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -174,6 +175,119 @@ test('1. First-run installer detects unconfigured DB, provisions the unified Adm
     },
   });
   assert.equal(repeatRes.status, 409);
+});
+
+
+test('1aa. Admin Addon Manager APIs require PIN and never expose encrypted provider credentials', async () => {
+  await db.run(
+    'INSERT INTO addon_registry (addon_id, lifecycle_state, last_test_status, installed_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+    ['aec.integration-addon', 'installed', 'never', new Date().toISOString(), new Date().toISOString(), 'admin'],
+  );
+  await db.run(
+    'INSERT INTO addon_provider_configs (addon_id, provider_id, endpoint_origin, encrypted_credentials_json, credential_version, configured_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ['aec.integration-addon', 'test-provider', 'https://provider.example', '{"ciphertext":"do-not-return"}', 'v1', new Date().toISOString(), new Date().toISOString()],
+  );
+
+  const denied = await apiJsonRaw<{ error: string }>('/api/admin/addons', { token: adminToken });
+  assert.equal(denied.status, 403);
+
+  const listed = await apiJson<{ addons: Array<Record<string, unknown>> }>('/api/admin/addons', { token: adminToken });
+  assert.equal(listed.status, 200);
+  const addon = listed.data.addons.find((item) => item.addonId === 'aec.integration-addon');
+  assert.ok(addon);
+  assert.equal(addon.secretPresent, true);
+  assert.equal(JSON.stringify(addon).includes('do-not-return'), false);
+  assert.equal(JSON.stringify(addon).includes('encrypted_credentials_json'), false);
+
+  const invalid = await apiJson<{ error: string }>('/api/admin/addons/aec.integration-addon/lifecycle', {
+    method: 'PATCH', token: adminToken, body: { lifecycleState: 'enabled' },
+  });
+  assert.equal(invalid.status, 409);
+
+  const configured = await apiJson<{ ok: boolean; lifecycleState: string }>(
+    '/api/admin/addons/aec.integration-addon/lifecycle',
+    { method: 'PATCH', token: adminToken, body: { lifecycleState: 'configured', reason: 'Provider details saved' } },
+  );
+  assert.equal(configured.status, 200);
+  assert.equal(configured.data.ok, true);
+  assert.equal(configured.data.lifecycleState, 'configured');
+});
+
+
+test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and write-only', async () => {
+  const noPin = await apiJsonRaw<{ error: string }>('/api/admin/addons/aec.live-class/provider-config', {
+    method: 'PUT', token: adminToken,
+    body: { providerId: 'livekit', endpoint: 'wss://media.example.com', apiKey: 'aec-test-key', apiSecret: 'S'.repeat(48) },
+  });
+  assert.equal(noPin.status, 403);
+
+  const unconfiguredTest = await apiJson<{ error: string }>('/api/admin/addons/aec.live-class/test-connection', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(unconfiguredTest.status, 400);
+  assert.match(unconfiguredTest.data.error, /Save a LiveKit provider configuration/);
+
+  const privateEndpoint = await apiJson<{ error: string }>('/api/admin/addons/aec.live-class/provider-config', {
+    method: 'PUT', token: adminToken,
+    body: { providerId: 'livekit', endpoint: 'wss://127.0.0.1', apiKey: 'aec-test-key', apiSecret: 'S'.repeat(48) },
+  });
+  assert.equal(privateEndpoint.status, 400);
+
+  const apiSecret = 'L'.repeat(48);
+  const saved = await apiJson<{ ok: boolean; providerId: string; secretPresent: boolean }>(
+    '/api/admin/addons/aec.live-class/provider-config',
+    {
+      method: 'PUT', token: adminToken,
+      body: { providerId: 'livekit', endpoint: 'wss://media.example.com', apiKey: 'aec-test-key', apiSecret },
+    },
+  );
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.ok, true);
+  assert.equal(saved.data.providerId, 'livekit');
+  assert.equal(saved.data.secretPresent, true);
+
+  setLiveKitApiRequestOverrideForTests(async () => ({
+    status: 401, ok: false, json: async () => ({}), text: async () => 'unauthorized',
+  }));
+  const rejectedConnection = await apiJson<{ ok: boolean; error: string }>('/api/admin/addons/aec.live-class/test-connection', {
+    method: 'POST', token: adminToken,
+  });
+  assert.equal(rejectedConnection.status, 502);
+  assert.equal(rejectedConnection.data.ok, false);
+  assert.match(rejectedConnection.data.error, /rejected the API credentials/);
+  setLiveKitApiRequestOverrideForTests();
+
+
+  const audit = await apiJson<{ events: Array<{ action: string; details: Record<string, unknown> }> }>(
+    '/api/admin/addons/aec.live-class/audit', { token: adminToken },
+  );
+  assert.equal(audit.status, 200);
+  assert.ok(audit.data.events.some((event) => event.action === 'provider_config_saved'));
+  assert.equal(JSON.stringify(audit.data.events).includes(apiSecret), false);
+  assert.equal(JSON.stringify(audit.data.events).includes('aec-test-key'), false);
+
+  const stored = await db.get<{ encrypted_credentials_json: string; endpoint_origin: string }>(
+    'SELECT encrypted_credentials_json, endpoint_origin FROM addon_provider_configs WHERE addon_id = ?',
+    ['aec.live-class'],
+  );
+  assert.ok(stored);
+  assert.equal(stored.endpoint_origin, 'wss://media.example.com');
+  assert.equal(stored.encrypted_credentials_json.includes(apiSecret), false);
+  assert.equal(stored.encrypted_credentials_json.includes('aec-test-key'), false);
+
+  const listed = await apiJson<{ addons: Array<Record<string, unknown>> }>('/api/admin/addons', { token: adminToken });
+  const addon = listed.data.addons.find((item) => item.addonId === 'aec.live-class');
+  assert.ok(addon);
+  assert.equal(addon.secretPresent, true);
+  assert.equal(JSON.stringify(addon).includes(apiSecret), false);
+  assert.equal(JSON.stringify(addon).includes('aec-test-key'), false);
+
+  // Restore the legacy environment-based LiveKit test fixture for later classroom tests.
+  await db.run('DELETE FROM addon_provider_configs WHERE addon_id = ?', ['aec.live-class']);
+  await db.run(
+    "UPDATE addon_registry SET lifecycle_state = 'installed', last_test_status = 'never', last_test_at = NULL, last_error_summary = '' WHERE addon_id = ?",
+    ['aec.live-class'],
+  );
 });
 
 test('1b. API rejects cross-origin cookie mutations and allows same-origin requests', async () => {
@@ -4208,24 +4322,17 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       process.env.LIVEKIT_URL = 'wss://live.example.test';
       process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
       process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
-      const originalFetch = globalThis.fetch;
       const liveKitRoomCalls: Array<{ method: string; body: Record<string, unknown> }> = [];
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (!url.startsWith('https://live.example.test/')) return originalFetch(input, init);
-        const method = url.endsWith('/CreateRoom') ? 'CreateRoom' : 'ListRooms';
-        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
         liveKitRoomCalls.push({ method, body });
         if (method === 'ListRooms') {
           const created = liveKitRoomCalls.some((call) => call.method === 'CreateRoom');
-          return new Response(JSON.stringify({
-            rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          const data = { rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [] };
+          return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
         }
-        return new Response(JSON.stringify({ name: `aec-${actualClassId}`, maxParticipants: 100 }), {
-          status: 200, headers: { 'Content-Type': 'application/json' },
-        });
-      }) as typeof fetch;
+        const data = { name: `aec-${actualClassId}`, maxParticipants: 100 };
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const startedLiveKit = await apiJson<{ status: string; mode: string; room: { maxParticipants: number } }>(
           '/api/live-classroom/' + actualClassId + '/start',
@@ -4252,7 +4359,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
 
       } finally {
-        globalThis.fetch = originalFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
     } finally {
       if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
@@ -4305,16 +4412,13 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.equal(claims.video.canSubscribe, true);
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) && claims.exp <= Math.floor(Date.now() / 1000) + 5 * 60);
 
-      const originalPermissionFetch = globalThis.fetch;
       let selfPermissionRequest: Record<string, unknown> | undefined;
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (!url.endsWith('/twirp/livekit.RoomService/GetParticipant')) return originalPermissionFetch(input, init);
-        selfPermissionRequest = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
-        return new Response(JSON.stringify({
-          participant: { permission: { canPublish: false } },
-        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }) as typeof fetch;
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
+        assert.equal(method, 'GetParticipant');
+        selfPermissionRequest = body;
+        const data = { participant: { permission: { canPublish: false } } };
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const selfPermission = await apiJson<{ connected: boolean; canPublish: boolean }>(
           '/api/live-classroom/' + actualClassId + '/livekit-self-permission',
@@ -4325,7 +4429,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(selfPermission.data.canPublish, false);
         assert.deepEqual(selfPermissionRequest, { room: 'aec-' + actualClassId, identity: studentUid });
       } finally {
-        globalThis.fetch = originalPermissionFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
 
       const liveKitLeave = await apiJson<{ left: boolean }>(
@@ -4364,37 +4468,24 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       );
       assert.equal(studentGrant.status, 403, 'students cannot grant their own microphone permission');
 
-      const originalFetch = globalThis.fetch;
-      const roomServiceCalls: Array<{ url: string; body: any; authorization: string }> = [];
-      globalThis.fetch = (async (input: any, init?: any) => {
-        const requestUrl = String(input);
-        if (requestUrl.endsWith('/twirp/livekit.RoomService/ListRooms')) {
-          return new Response(JSON.stringify({
-            rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const roomServiceCalls: Array<{ method: string; body: any; authorization: string }> = [];
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body, bearerToken) => {
+        if (method === 'ListRooms') {
+          const data = { rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }] };
+          return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
         }
-        if (!requestUrl.endsWith('/twirp/livekit.RoomService/UpdateParticipant')
-          && !requestUrl.endsWith('/twirp/livekit.RoomService/ListParticipants')) {
-          return originalFetch(input, init);
-        }
-        roomServiceCalls.push({
-          url: requestUrl,
-          body: JSON.parse(String(init?.body || '{}')),
-          authorization: String(init?.headers?.Authorization || ''),
-        });
-        if (requestUrl.endsWith('/ListParticipants')) {
-          return new Response(JSON.stringify({
-            participants: [{
+        roomServiceCalls.push({ method, body, authorization: `Bearer ${bearerToken}` });
+        const data = method === 'ListParticipants'
+          ? { participants: [{
               identity: studentUid,
               name: 'AEC Test Student',
               metadata: JSON.stringify({ role: 'student' }),
               joinedAt: '2026-12-11T06:00:00.000Z',
               permission: { canPublish: false, canSubscribe: true },
-            }],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-        }
-        return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-      }) as typeof fetch;
+            }] }
+          : {};
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const studentRoster = await apiJsonRaw<{ error: string }>(
           '/api/live-classroom/' + actualClassId + '/livekit-participants',
@@ -4447,12 +4538,12 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         assert.equal(revoke.status, 200);
         assert.equal(revoke.data.canPublish, false);
         assert.equal(roomServiceCalls.length, 3);
-        assert.deepEqual(roomServiceCalls.map((call) => call.url.split('/').pop()), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
+        assert.deepEqual(roomServiceCalls.map((call) => call.method), ['ListParticipants', 'UpdateParticipant', 'UpdateParticipant']);
         assert.ok(roomServiceCalls.every((call) => call.authorization.startsWith('Bearer ')));
-        const permissionUpdates = roomServiceCalls.filter((call) => call.url.endsWith('/twirp/livekit.RoomService/UpdateParticipant'));
+        const permissionUpdates = roomServiceCalls.filter((call) => call.method === 'UpdateParticipant');
         assert.deepEqual(permissionUpdates.map((call) => call.body.permission.canPublish), [true, false]);
       } finally {
-        globalThis.fetch = originalFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
     } finally {
       await db.run("UPDATE live_classes SET class_mode = 'p2p' WHERE id = ?", [actualClassId]);
@@ -4748,18 +4839,15 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       key: process.env.LIVEKIT_API_KEY,
       secret: process.env.LIVEKIT_API_SECRET,
     };
-    const originalEndFetch = globalThis.fetch;
     const deletedLiveKitRooms: Array<Record<string, unknown>> = [];
     process.env.LIVEKIT_URL = 'wss://live.example.test';
     process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
     process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (!url.startsWith('https://live.example.test/')) return originalEndFetch(input, init);
-      assert.ok(url.endsWith('/DeleteRoom'), 'ending an SFU class must delete its LiveKit room');
-      deletedLiveKitRooms.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
-      return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }) as typeof fetch;
+    setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
+      assert.equal(method, 'DeleteRoom', 'ending an SFU class must delete its LiveKit room');
+      deletedLiveKitRooms.push(body);
+      return { status: 200, ok: true, json: async () => ({}), text: async () => '{}' };
+    });
     let ended: Awaited<ReturnType<typeof apiJson<{ status: string; mediaRoomClosed?: boolean }>>>;
     try {
       ended = await apiJson<{ status: string; mediaRoomClosed?: boolean }>(
@@ -4767,7 +4855,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
         { method: 'POST', token: adminToken }
       );
     } finally {
-      globalThis.fetch = originalEndFetch;
+      setLiveKitApiRequestOverrideForTests();
       if (previousEndLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousEndLiveKitEnv.url;
       if (previousEndLiveKitEnv.key === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = previousEndLiveKitEnv.key;
       if (previousEndLiveKitEnv.secret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = previousEndLiveKitEnv.secret;

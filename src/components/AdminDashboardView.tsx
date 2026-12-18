@@ -31,6 +31,7 @@ import {
   MoreHorizontal,
   Palette,
   Plus,
+  PlugZap,
   Printer,
   RefreshCw,
   Search,
@@ -98,6 +99,7 @@ import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
 import { downloadPaymentReceipt, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
+import { AdminAddonManagerTab } from './AdminAddonManagerTab';
 import { AdminWebsiteCmsTab } from './AdminWebsiteCmsTab';
 import { AdminStoreInventoryPanel } from './AdminStoreInventoryPanel';
 import { AdminAppControlTab } from './AdminAppControlTab';
@@ -174,6 +176,7 @@ type AdminTab =
   | 'media'
   | 'colors'
   | 'app-control'
+  | 'addons'
   | 'updates';
 
 
@@ -725,6 +728,7 @@ export function AdminDashboardView({
         { id: 'cms', label: lang === 'bn' ? 'ওয়েবসাইট ও স্লাইডার' : 'Website & Slider', icon: <Globe className="w-4 h-4" /> },
         { id: 'media', label: lang === 'bn' ? 'মিডিয়া লাইব্রেরি' : 'Media Library', icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'app-control', label: lang === 'bn' ? 'সেটিংস' : 'Settings', icon: <Settings className="w-4 h-4" /> },
+        { id: 'addons', label: lang === 'bn' ? 'Addon Manager' : 'Addon Manager', icon: <PlugZap className="w-4 h-4" /> },
         { id: 'updates', label: lang === 'bn' ? 'ব্যাকআপ ও রিস্টোর' : 'Backup & Restore', icon: <DatabaseBackup className="w-4 h-4" /> },
         { id: 'audit-logs', label: lang === 'bn' ? 'অডিট লগ' : 'Audit Logs', icon: <History className="w-4 h-4" /> },
         { id: 'trash', label: lang === 'bn' ? 'ট্র্যাশ' : 'Trash', icon: <Trash2 className="w-4 h-4" />, badge: trashedItemsCount, badgeTone: 'danger' },
@@ -846,7 +850,9 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {activeTab === 'visitor-analytics' ? (
+      {activeTab === 'addons' ? (
+        <AdminAddonManagerTab lang={lang} />
+      ) : activeTab === 'visitor-analytics' ? (
         <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
       ) : activeTab === 'categories' ? (
         <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} courseStats={courseStats} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
