@@ -3265,10 +3265,13 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
     attendancePresentToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
-  }; branchManagers: unknown[]; guardianReports: unknown[] }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
   assert.deepEqual(response.data.guardianReports, [], 'Guardian reports are loaded only by the paginated workspace endpoint');
+  assert.ok(response.data.attendance.length <= 200, 'overview attendance is a bounded preview, not a complete total');
+  const expectedLiveClasses = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1');
+  assert.equal(response.data.liveClassCount, Number(expectedLiveClasses?.total || 0), 'liveClassCount reports every active live class, not only the upcoming preview');
   const summary = response.data.analytics;
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
@@ -3304,6 +3307,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
   assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
+  assert.ok(summary.totalAttendanceRecords >= response.data.attendance.length, 'all-time attendance total must cover the bounded overview preview');
   assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
   assert.equal(summary.pendingAdmissionApplications, Number(expectedAdmissions?.pending || 0));
   const category = summary.revenueByCategory.find((item) => item.category === course.category);
