@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { getLiveKitServiceConfig, liveKitApiRequest } from '../services/addonProviders.js';
 
 export const liveClassroomRouter = Router();
 
@@ -262,9 +263,10 @@ liveClassroomRouter.post('/:classId/livekit-token', requireAuth, async (req: Aut
       return;
     }
 
-    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const liveKitConfig = await getLiveKitServiceConfig(getDb());
+    const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+    const apiKey = liveKitConfig?.apiKey || '';
+    const apiSecret = liveKitConfig?.apiSecret || '';
     if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
       res.status(503).json({ error: 'AEC LiveKit service is not configured. Contact the administrator.' });
       return;
@@ -342,12 +344,7 @@ export async function ensureLiveKitRoom(input: {
   const serviceUrl = input.liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
   const token = createLiveKitRoomCreateToken({ apiKey: input.apiKey, apiSecret: input.apiSecret });
   const call = async (method: 'ListRooms' | 'CreateRoom', body: Record<string, unknown>) => {
-    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/${method}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
-    });
+    const response = await liveKitApiRequest(input, method, body, token);
     if (!response.ok) throw new Error(`LiveKit ${method} request failed (HTTP ${response.status}).`);
     return response.json() as Promise<{ rooms?: Array<{ name?: string; maxParticipants?: number; max_participants?: number }> }>;
   };
@@ -402,9 +399,10 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
     }>(
       "SELECT id, title, scheduled_iso, seats_total, seats_booked FROM live_classes WHERE active = 1 AND class_mode = 'livekit' ORDER BY scheduled_iso ASC"
     );
-    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const liveKitConfig = await getLiveKitServiceConfig(getDb());
+    const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+    const apiKey = liveKitConfig?.apiKey || '';
+    const apiSecret = liveKitConfig?.apiSecret || '';
     const configured = /^wss:\/\//i.test(liveKitUrl) && Boolean(apiKey) && apiSecret.length >= 32;
     res.setHeader('Cache-Control', 'no-store');
     if (!configured) {
@@ -422,12 +420,7 @@ liveClassroomRouter.get('/admin-status', requireAuth, async (req: AuthenticatedR
     }
     const token = createLiveKitRoomCreateToken({ apiKey, apiSecret });
     const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
-    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/ListRooms`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-      signal: AbortSignal.timeout(8000),
-    });
+    const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'ListRooms', {}, token);
     if (!response.ok) {
       res.status(502).json({
         configured: true, reachable: false, status: 'unreachable',
@@ -489,9 +482,10 @@ liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (re
       res.status(409).json({ error: 'Participant roster is available only in an active LiveKit classroom.' });
       return;
     }
-    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const liveKitConfig = await getLiveKitServiceConfig(getDb());
+    const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+    const apiKey = liveKitConfig?.apiKey || '';
+    const apiSecret = liveKitConfig?.apiSecret || '';
     if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
       res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
       return;
@@ -499,12 +493,7 @@ liveClassroomRouter.get('/:classId/livekit-participants', requireAuth, async (re
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
     const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
-    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/ListParticipants`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room: roomName }),
-      signal: AbortSignal.timeout(8000),
-    });
+    const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'ListParticipants', { room: roomName }, adminToken);
     if (!response.ok) {
       res.status(response.status === 404 ? 409 : 502).json({
         error: response.status === 404 ? 'The LiveKit room is not currently available.' : 'LiveKit could not retrieve the participant list.',
@@ -550,9 +539,10 @@ liveClassroomRouter.get('/:classId/livekit-self-permission', requireAuth, async 
       res.status(409).json({ error: 'Microphone permissions are available only in an active LiveKit classroom.' });
       return;
     }
-    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const liveKitConfig = await getLiveKitServiceConfig(getDb());
+    const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+    const apiKey = liveKitConfig?.apiKey || '';
+    const apiSecret = liveKitConfig?.apiSecret || '';
     if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
       res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
       return;
@@ -560,12 +550,7 @@ liveClassroomRouter.get('/:classId/livekit-self-permission', requireAuth, async 
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
     const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
-    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/GetParticipant`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room: roomName, identity: req.user!.uid }),
-      signal: AbortSignal.timeout(8000),
-    });
+    const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'GetParticipant', { room: roomName, identity: req.user!.uid }, adminToken);
     if (response.status === 404) {
       res.setHeader('Cache-Control', 'no-store');
       res.json({ classId: req.params.classId, connected: false, canPublish: false });
@@ -639,9 +624,10 @@ liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', r
       return;
     }
 
-    const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-    const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-    const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const liveKitConfig = await getLiveKitServiceConfig(getDb());
+    const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+    const apiKey = liveKitConfig?.apiKey || '';
+    const apiSecret = liveKitConfig?.apiSecret || '';
     if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
       res.status(503).json({ error: 'AEC LiveKit service is not configured.' });
       return;
@@ -649,16 +635,11 @@ liveClassroomRouter.post('/:classId/participants/:userId/speaking-permission', r
     const roomName = `aec-${req.params.classId}`;
     const adminToken = createLiveKitRoomAdminToken({ apiKey, apiSecret, roomName });
     const serviceUrl = liveKitUrl.replace(/^wss:/i, 'https:').replace(/\/$/, '');
-    const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/UpdateParticipant`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        room: roomName,
-        identity: target.uid,
-        permission: { canSubscribe: true, canPublish, canPublishData: true, canUpdateMetadata: false },
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
+    const response = await liveKitApiRequest({ liveKitUrl, apiKey, apiSecret }, 'UpdateParticipant', {
+      room: roomName,
+      identity: target.uid,
+      permission: { canSubscribe: true, canPublish, canPublishData: true, canUpdateMetadata: false },
+    }, adminToken);
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 300);
       res.status(response.status === 404 ? 409 : 502).json({
@@ -703,9 +684,10 @@ liveClassroomRouter.post('/:classId/start', requireAuth, async (req: Authenticat
     }
     let liveKitRoom: { roomName: string; maxParticipants: number; created: boolean } | undefined;
     if (requestedMode === 'livekit') {
-      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      const liveKitConfig = await getLiveKitServiceConfig(getDb());
+      const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+      const apiKey = liveKitConfig?.apiKey || '';
+      const apiSecret = liveKitConfig?.apiSecret || '';
       if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
         res.status(503).json({ error: 'AEC LiveKit service is not configured. Configure the institution-controlled SFU before starting a large class.' });
         return;
@@ -751,9 +733,10 @@ liveClassroomRouter.post('/:classId/join', requireAuth, async (req: Authenticate
       return;
     }
     if (classroomMode === 'livekit') {
-      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      const liveKitConfig = await getLiveKitServiceConfig(getDb());
+      const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+      const apiKey = liveKitConfig?.apiKey || '';
+      const apiSecret = liveKitConfig?.apiSecret || '';
       if (!/^wss:\/\//i.test(liveKitUrl) || !apiKey || apiSecret.length < 32) {
         res.status(503).json({ error: 'AEC LiveKit service is not configured. Contact the administrator.' });
         return;
@@ -1051,12 +1034,7 @@ export async function deleteLiveKitRoom(input: {
     apiSecret: input.apiSecret,
     roomName: input.roomName,
   });
-  const response = await fetch(`${serviceUrl}/twirp/livekit.RoomService/DeleteRoom`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: input.roomName }),
-    signal: AbortSignal.timeout(8000),
-  });
+  const response = await liveKitApiRequest(input, 'DeleteRoom', { room: input.roomName }, adminToken);
   // Deleting an already-absent room is an idempotent success.
   if (response.status === 404) return true;
   if (!response.ok) {
@@ -1095,9 +1073,10 @@ liveClassroomRouter.post('/:classId/end', requireAuth, async (req: Authenticated
     // is temporarily unavailable; expose the cleanup result for Admin diagnostics.
     let mediaRoomClosed: boolean | undefined;
     if (String(access.liveClass.class_mode || '') === 'livekit') {
-      const liveKitUrl = String(process.env.LIVEKIT_URL || '').trim();
-      const apiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
-      const apiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+      const liveKitConfig = await getLiveKitServiceConfig(getDb());
+      const liveKitUrl = liveKitConfig?.liveKitUrl || '';
+      const apiKey = liveKitConfig?.apiKey || '';
+      const apiSecret = liveKitConfig?.apiSecret || '';
       if (/^wss:\/\//i.test(liveKitUrl) && apiKey && apiSecret.length >= 32) {
         try {
           mediaRoomClosed = await deleteLiveKitRoom({
