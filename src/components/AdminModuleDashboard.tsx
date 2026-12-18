@@ -23,7 +23,7 @@ export function AdminModuleDashboard({
   return (
     <section className="space-y-5" data-testid="admin-module-dashboard">
       <header className="relative isolate overflow-hidden rounded-3xl border border-orange-400/35 bg-gradient-to-br from-slate-950/95 via-slate-900/95 to-orange-950/45 p-5 text-white shadow-[0_18px_55px_rgba(249,115,22,0.14)] sm:p-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -inset-x-1/3 -top-24 -z-10 h-48 rotate-[-12deg] bg-[linear-gradient(90deg,transparent,rgba(251,146,60,0.10),rgba(253,224,71,0.28),rgba(251,146,60,0.10),transparent)] blur-xl motion-safe:animate-[aec-module-sweep_7s_ease-in-out_infinite]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -inset-x-1/3 -top-24 -z-10 h-48 rotate-[-12deg] bg-[linear-gradient(90deg,transparent,rgba(251,146,60,0.10),rgba(253,224,71,0.28),rgba(251,146,60,0.10),transparent)] blur-xl aec-module-light-sweep motion-safe:animate-[aec-module-sweep_7s_ease-in-out_infinite]" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-orange-500/20 blur-3xl motion-safe:animate-pulse" />
         <p className="text-[10px] font-black uppercase tracking-[.22em] text-orange-300">AEC · Module Workspace</p>
         <h2 className="mt-2 text-2xl font-black drop-shadow-[0_0_18px_rgba(251,146,60,0.25)] sm:text-3xl">{title}</h2>
@@ -71,7 +71,7 @@ export function AdminModuleDashboard({
           50% { transform: translateX(42%) rotate(-12deg); opacity: 1; }
         }
         @media (prefers-reduced-motion: reduce) {
-          [class*="aec-module-sweep"] { animation: none !important; }
+          .aec-module-light-sweep { animation: none !important; }
         }
       `}</style>
     </section>
