@@ -14,6 +14,37 @@ Provide one Admin-controlled, optional addon framework for capabilities that req
 - Uninstall must be a safe lifecycle operation: refuse destructive removal while active sessions or retained records depend on the addon; never delete LMS business records.
 - Addon UI must distinguish installed, configured, connection-tested, enabled, degraded, and disabled states. A saved configuration is not proof of a working provider.
 
+
+## Universal addon contract
+
+The framework is provider-neutral. Live Class is the first addon, not the framework's permanent shape. Future addons (for example payment gateways, SMS/email delivery, analytics, storage, marketing integrations, identity providers, or other classroom services) use the same versioned manifest and lifecycle contract.
+
+Every trusted addon manifest declares:
+- stable namespaced addon ID, publisher, addon version, and manifest version;
+- compatible LMS version range and supported server/web/Android platforms;
+- required and optional addon dependencies with version ranges;
+- capabilities it contributes and the LMS permission names required to invoke those capabilities;
+- typed configuration fields, including which values are secrets;
+- explicit permissions it requests, with no implicit Admin or employee grants.
+
+Every provider implementation conforms to a common adapter contract: validate configuration, test connection with a bounded abortable request, optionally report health, and declare whether it can safely be disabled. Provider-specific features stay behind that adapter; core LMS routes and clients consume stable capabilities rather than provider-specific secret/configuration details.
+
+### Universal security and lifecycle rules
+
+- Only compiled/trusted adapters from an explicit server-side allowlist may execute. Never download and evaluate arbitrary JavaScript, plugins, or scripts from provider URLs or uploaded packages.
+- Manifest validation rejects duplicate IDs/capabilities, unknown permissions, unsupported manifest versions, incompatible LMS versions, dependency cycles, and missing mandatory dependencies.
+- Installation/configuration is separate from enablement. A capability is advertised only when its addon is enabled, compatible, healthy enough for that capability, and all mandatory dependencies are enabled.
+- Admin remains the sole authority for installation and configuration. Employee permissions can expose allowed addon capabilities but cannot grant addon installation, secret viewing, or lifecycle administration.
+- Addon APIs use a namespaced route boundary and common middleware for authentication, permission checks, Admin PIN on lifecycle mutations, validation, rate limiting, audit events, and safe error redaction.
+- Addon-owned tables must be namespaced and migrations versioned. Addons may not alter or delete LMS-owned payment, enrollment, attendance, certificate, student, or course records.
+- Disable/uninstall first runs dependency and active-session checks. If another enabled addon depends on it, block or require an explicit safe dependency plan. Preserve audit history and business records.
+- Configuration schema is declarative only; never execute manifest-provided code. Secrets are write-only from the API and masked in all Admin list/status responses.
+- Capability discovery is the shared contract for web and Android. Clients must not infer provider availability from local config or embed provider credentials.
+
+### Universal addon acceptance tests
+
+For each addon, require manifest/version compatibility, dependency-cycle detection, permission isolation, Admin-PIN enforcement, secret redaction, encryption/tamper rejection, timeout/abort handling, URL/DNS/IP SSRF protections where outbound requests occur, disabled/degraded behavior, audit logging, migration parity on MySQL and SQLite, and safe disable/uninstall behavior. Provider-specific integration and capacity tests are additional gates, not substitutes for the common tests.
+
 ## Initial addon catalog
 
 | Addon | Integration mode | Initial scope |
