@@ -98,3 +98,72 @@ export interface AddonAdapterRegistry {
   get(addonId: string): AddonAdapter | undefined;
   list(): AddonManifest[];
 }
+
+export type AddonHealthState = 'healthy' | 'degraded' | 'unavailable' | 'unknown';
+
+export interface AddonHealthSnapshot {
+  addonId: string;
+  state: AddonHealthState;
+  checkedAt: string;
+  latencyMs?: number;
+  consecutiveFailures: number;
+  safeMessage: string;
+  /** Sanitized, non-secret provider facts only. */
+  metrics?: Record<string, number | string | boolean>;
+}
+
+export interface AddonEventEnvelope<TPayload = unknown> {
+  eventId: string;
+  eventName: string;
+  schemaVersion: number;
+  occurredAt: string;
+  correlationId: string;
+  source: 'lms' | string;
+  payload: TPayload;
+}
+
+export interface AddonEventSubscription {
+  addonId: string;
+  eventNames: string[];
+  /** Retry only transient failures; handlers must be idempotent by eventId. */
+  delivery: {
+    maxAttempts: number;
+    initialBackoffMs: number;
+    maxBackoffMs: number;
+    timeoutMs: number;
+  };
+}
+
+export interface AddonPackageAttestation {
+  addonId: string;
+  version: string;
+  publisherId: string;
+  digestSha256: string;
+  signature: string;
+  signingKeyId: string;
+  signedAt: string;
+  /** Registry verification result; package must not execute when false. */
+  signatureVerified: boolean;
+}
+
+export interface AddonExecutionPolicy {
+  /** Network access is denied by default; adapters declare explicit destinations. */
+  outboundOrigins: string[];
+  timeoutMs: number;
+  maxResponseBytes: number;
+  maxConcurrentOperations: number;
+  /** Secrets are scoped to declared provider keys and never enter event payloads. */
+  secretScopes: string[];
+}
+
+export interface AddonUpdatePlan {
+  addonId: string;
+  fromVersion: string;
+  toVersion: string;
+  compatible: boolean;
+  dependencyChanges: Array<{ addonId: string; from: string | null; to: string | null }>;
+  migrationIds: string[];
+  requiresMaintenanceWindow: boolean;
+  rollbackAvailable: boolean;
+  blockers: string[];
+}
