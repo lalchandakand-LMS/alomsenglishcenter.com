@@ -315,7 +315,7 @@ adminRouter.post('/addons/:addonId/test-connection', requireAdminPin, async (req
       actorUid: req.user!.uid,
     });
     res.setHeader('Cache-Control', 'no-store');
-    res.status(result.ok ? 200 : 502).json(result);
+    res.status(result.ok ? 200 : 502).json(result.ok ? result : { ...result, error: result.message });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('not available in the trusted provider catalog')
