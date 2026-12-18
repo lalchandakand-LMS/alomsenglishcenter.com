@@ -2653,6 +2653,11 @@ export function AdminWebsiteCmsTab({
                   className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
                 />
               </div>
+              <div className="sm:col-span-2 rounded-xl border border-blue-400/20 bg-blue-500/5 p-4 space-y-2">
+                <h4 className="font-extrabold text-sm">Google Search Console Verification</h4>
+                <p className={`text-[11px] ${mutedText}`}>In Google Search Console choose HTML tag verification, then paste only the content value from the tag here. Save and publish the website settings before clicking Verify in Google Search Console.</p>
+                <label className="block"><span className="block font-semibold mb-1">HTML tag verification content</span><input value={seo.googleSearchConsoleVerification || ''} onChange={(e) => setDraft({ ...draft, seoMeta: { ...seo, googleSearchConsoleVerification: e.target.value } })} placeholder="Paste the content value only" className={`w-full h-9 px-3 rounded-lg border font-mono ${inputCls}`} /></label>
+              </div>
               <div className="sm:col-span-2 rounded-xl border border-orange-400/20 bg-orange-500/5 p-4 space-y-3">
                 <div>
                   <h4 className="font-extrabold text-sm">Google Business Profile &amp; Local SEO</h4>
