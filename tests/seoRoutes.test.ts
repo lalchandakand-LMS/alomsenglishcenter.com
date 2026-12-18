@@ -34,6 +34,16 @@ test('SEO category paths resolve to the category landing view', () => {
   assert.equal(parseInitialAppRoute('', '/courses/spoken-english/').view, 'landing-category');
 });
 
+test('published legal and custom page slugs resolve without shadowing protected routes', () => {
+  assert.equal(parseInitialAppRoute('', '/privacy-policy').view, 'legal-page');
+  assert.equal(parseInitialAppRoute('', '/terms').view, 'legal-page');
+  assert.equal(parseInitialAppRoute('', '/refund-policy').view, 'legal-page');
+  assert.equal(parseInitialAppRoute('', '/cookie-policy').view, 'legal-page');
+  assert.equal(parseInitialAppRoute('', '/student-handbook').view, 'legal-page');
+  assert.equal(parseInitialAppRoute('', '/admin-secret').view, 'home');
+  assert.equal(parseInitialAppRoute('', '/portal-control-x').view, 'home');
+});
+
 test('SEO teacher and program paths resolve to their existing landing views', () => {
   assert.equal(parseInitialAppRoute('', '/teachers').view, 'landing-teachers');
   assert.equal(parseInitialAppRoute('', '/programs/ssc').view, 'landing-ssc');
