@@ -1067,7 +1067,7 @@ liveClassroomRouter.post('/:classId/end', requireAuth, async (req: Authenticated
     // is temporarily unavailable; expose the cleanup result for Admin diagnostics.
     let mediaRoomClosed: boolean | undefined;
     if (String(access.liveClass.class_mode || '') === 'livekit') {
-      const liveKitConfig = await getLiveKitServiceConfig(getDb());
+      const liveKitConfig = await getLiveKitServiceConfig(getDb(), true);
       const liveKitUrl = liveKitConfig?.liveKitUrl || '';
       const apiKey = liveKitConfig?.apiKey || '';
       const apiSecret = liveKitConfig?.apiSecret || '';
