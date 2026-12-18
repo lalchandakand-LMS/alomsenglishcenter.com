@@ -3914,6 +3914,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(noAdmissionReview.status, 403, 'employee must not review admissions without the explicit permission');
   const noPaymentVerify = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: employeeToken, body: { status: 'verified' } });
   assert.equal(noPaymentVerify.status, 403, 'employee must not verify payments without the explicit permission');
+  const noPaymentExport = await apiJson('/api/employee/payments/export.csv', { token: employeeToken });
+  assert.equal(noPaymentExport.status, 403, 'employee must not export payments without the explicit permission');
   const noAttendanceManage = await apiJson('/api/employee/attendance/test-id', { method: 'PATCH', token: employeeToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
   assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
   const noAttendanceCreate = await apiJson('/api/employee/attendance', { method: 'POST', token: employeeToken, body: { studentEmail: 'student@example.com', courseTitle: 'Test Course', sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
@@ -5608,6 +5610,8 @@ test('employee payment export is separately permissioned, branch-scoped, and for
 
     const readDenied = await apiJson('/api/employee/payments', { token: login.data.token });
     assert.equal(readDenied.status, 403, 'Export permission must not implicitly grant payment-list access.');
+    const verifyDenied = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: login.data.token, body: { status: 'verified' } });
+    assert.equal(verifyDenied.status, 403, 'Export permission must not grant payment verification authority.');
 
     const now = new Date().toISOString();
     for (const [uid, mail, name, branchId] of [
