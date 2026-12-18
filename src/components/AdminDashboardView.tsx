@@ -3195,11 +3195,17 @@ function AdminOperationsPanels({
         setPaymentHistoryError(error instanceof Error ? error.message : 'Unable to export full payment history.');
       }
     };
+    const activeEnrollmentCount = analyticsSummary
+      ? analyticsSummary.activeEnrollments + analyticsSummary.completedEnrollments
+      : enrollments.filter((item) => item.status === 'active' || item.status === 'completed').length;
+    const enrollmentCountDetail = analyticsSummary
+      ? `${analyticsSummary.activeEnrollments} active · ${analyticsSummary.completedEnrollments} completed`
+      : `${enrollments.length} loaded records`;
     const cards = [
       { label: 'Verified Collections', value: formatLocalizedBdt(financeTotals.verifiedBdt, lang), count: `${financeTotals.verifiedCount} transactions`, tone: 'text-emerald-600 bg-emerald-50' },
       { label: 'Pending Collections', value: formatLocalizedBdt(financeTotals.pendingBdt, lang), count: `${financeTotals.pendingCount} awaiting review`, tone: 'text-amber-600 bg-amber-50' },
       { label: 'Rejected Payments', value: String(financeTotals.rejectedCount), count: formatLocalizedBdt(financeTotals.rejectedBdt, lang), tone: 'text-rose-600 bg-rose-50' },
-      { label: 'Active Enrollments', value: String(enrollments.filter((item) => item.status === 'active' || item.status === 'completed').length), count: `${enrollments.length} total records`, tone: 'text-blue-600 bg-blue-50' },
+      { label: 'Active Enrollments', value: String(activeEnrollmentCount), count: enrollmentCountDetail, tone: 'text-blue-600 bg-blue-50' },
     ];
     return (
       <section className={`space-y-5 ${panelCls}`} data-testid="admin-finance-reports">
