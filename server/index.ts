@@ -574,7 +574,12 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 });
               }
             } else if (legalPageMatch) {
-              const page = (settings.legalPages || []).find((item) =>
+              const defaultLegalPages = settings.legalPages === undefined ? [
+                { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', metaTitle: 'Privacy Policy | ' + brand, metaDescription: 'Learn how ' + brand + ' handles account, learning, attendance and payment information.', published: true },
+                { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using ' + brand + ' website, LMS and learning services.', published: true },
+                { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', metaTitle: 'Refund Policy | ' + brand, metaDescription: 'Read the refund and payment adjustment policy for ' + brand + ' courses.', published: true },
+              ] : settings.legalPages;
+              const page = (defaultLegalPages || []).find((item) =>
                 item.published && (item.slug.toLowerCase() === legalPageMatch[1].toLowerCase() || item.id.toLowerCase() === legalPageMatch[1].toLowerCase())
               );
               if (page) {
