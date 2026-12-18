@@ -410,6 +410,19 @@ export function AdminWebsiteCmsTab({
 
 
   if (mode === 'colors') {
+    const sweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 3.4)));
+    const sweepBrightness = Math.min(100, Math.max(10, Number(theme.cardLightSweepBrightness ?? 82)));
+    const sweepColor = normalizeHexColor(theme.cardLightSweepColor, '#FFFFFF');
+    const sweepStyle = theme.cardLightSweepStyle || 'bright';
+    const updateSweepSetting = (key: 'cardLightSweepSpeedSeconds' | 'cardLightSweepBrightness' | 'cardLightSweepColor' | 'cardLightSweepStyle', value: number | string) =>
+      setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), [key]: value } }));
+    const sweepPreviewStyle = {
+      '--aec-card-sweep-speed': `${sweepSpeed}s`,
+      '--aec-card-sweep-brightness': String(sweepBrightness / 100),
+      '--aec-card-sweep-color': sweepColor,
+      '--aec-card-sweep-width': sweepStyle === 'line' ? '18%' : sweepStyle === 'soft' ? '46%' : '34%',
+      '--aec-card-sweep-blur': sweepStyle === 'line' ? '1px' : sweepStyle === 'soft' ? '9px' : '5px',
+    } as React.CSSProperties;
     const colorKeys: Array<{ key: keyof typeof theme; label: string }> = [
       { key: 'primaryAccent', label: 'Primary Brand Accent' },
       { key: 'adminDashboardPrimaryColor', label: 'Admin Dashboard Primary (Orange)' },
@@ -685,7 +698,8 @@ export function AdminWebsiteCmsTab({
                 { key: 'spotlightEnabled', label: 'Cursor Spotlight Hover Glow' },
                 { key: 'animationsEnabled', label: 'Cosmic Starfield & Motion' },
                 { key: 'colorfulBorderEnabled', label: 'Colorful Card Borders' },
-                { key: 'heroLightSweepEnabled', label: 'Hero Card Light Sweep' },
+                { key: 'heroLightSweepEnabled', label: 'Top Hero Cards Light Sweep' },
+                { key: 'classroomLightSweepEnabled', label: 'Cards Below Slider Light Sweep' },
                 { key: 'cardHoverLiftEnabled', label: 'Lift Cards on Hover (Homepage)' },
                 { key: 'sectionBorderGlowEnabled', label: 'Animated Border Glow (Homepage)' },
                 { key: 'hoverScaleEnabled', label: 'Subtle Card Scale on Hover' },
@@ -714,6 +728,53 @@ export function AdminWebsiteCmsTab({
               </label>
             ))}
           </div>
+
+          <section className={`rounded-2xl border p-5 space-y-4 ${subPanelCls}`} data-testid="admin-card-light-sweep-controls">
+            <div>
+              <h3 className="text-sm font-extrabold">Homepage Card Light Sweep</h3>
+              <p className={`mt-1 text-xs ${mutedText}`}>Control the light pass on the six cards above the slider and the feature cards directly below it. Changes are saved with the Theme Settings button.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="space-y-2 text-xs font-semibold">
+                <span className="flex items-center justify-between"><span>Light sweep speed</span><strong className="text-orange-400">{sweepSpeed.toFixed(1)}s</strong></span>
+                <input aria-label="Card light sweep speed" type="range" min="1.2" max="12" step="0.2" value={sweepSpeed}
+                  onChange={(event) => updateSweepSetting('cardLightSweepSpeedSeconds', Number(event.target.value))}
+                  className="w-full accent-orange-500" />
+                <span className={mutedText}>1.2s fast · 12s slow</span>
+              </label>
+              <label className="space-y-2 text-xs font-semibold">
+                <span className="flex items-center justify-between"><span>Light brightness</span><strong className="text-orange-400">{sweepBrightness}%</strong></span>
+                <input aria-label="Card light sweep brightness" type="range" min="10" max="100" step="1" value={sweepBrightness}
+                  onChange={(event) => updateSweepSetting('cardLightSweepBrightness', Number(event.target.value))}
+                  className="w-full accent-orange-500" />
+                <span className={mutedText}>10% subtle · 100% bright</span>
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 p-3 text-xs font-semibold">
+                <span>Light color</span>
+                <input aria-label="Card light sweep color" type="color" value={sweepColor}
+                  onChange={(event) => updateSweepSetting('cardLightSweepColor', event.target.value.toUpperCase())}
+                  className="h-9 w-12 cursor-pointer rounded bg-transparent" />
+              </label>
+              <label className="space-y-1 text-xs font-semibold">
+                <span>Light effect style</span>
+                <select aria-label="Card light sweep style" value={sweepStyle}
+                  onChange={(event) => updateSweepSetting('cardLightSweepStyle', event.target.value)}
+                  className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}>
+                  <option value="soft">Soft glow</option>
+                  <option value="bright">Bright sweep</option>
+                  <option value="line">Thin light line</option>
+                </select>
+              </label>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2"><span className="text-xs font-bold">Live preview</span><span className={`text-[10px] ${mutedText}`}>Illustrative card</span></div>
+              <div className="aec-admin-light-sweep-preview relative mx-auto flex h-24 max-w-md items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-slate-800 to-slate-950 text-sm font-extrabold text-white shadow-xl"
+                style={sweepPreviewStyle}>
+                Alom’s English Center
+              </div>
+              <p className={`mt-2 text-[10px] ${mutedText}`}>Preview follows your selected speed, brightness, color and style. Your device’s reduced-motion preference is respected on the public site.</p>
+            </div>
+          </section>
         </div>
       </div>
     );
