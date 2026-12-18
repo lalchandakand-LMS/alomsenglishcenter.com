@@ -57,7 +57,7 @@ function isPublicIpv6(address: string): boolean {
   if (first < 0x2000 || first > 0x3fff) return false;
   // Explicitly block documentation, benchmarking, 6to4, and special-purpose ranges.
   if (first === 0x2001 && (words[1] <= 0x01ff || words[1] === 0x0db8)) return false;
-  if (first === 0x2002) return false;
+  if (first === 0x2002 || first === 0x3fff) return false;
   return true;
 }
 
