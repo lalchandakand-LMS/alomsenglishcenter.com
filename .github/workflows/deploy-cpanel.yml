@@ -20,6 +20,7 @@ on:
       - 'src/components/ProgramLandingViews.tsx'
       - 'src/components/CourseCard.tsx'
       - 'src/components/AdminDashboardView.tsx'
+      - 'src/components/AdminModuleDashboard.tsx'
       - 'src/components/PortalWorkspaceShell.tsx'
       - 'src/components/TeacherPanelView.tsx'
       - 'src/components/BranchManagerPanelView.tsx'
