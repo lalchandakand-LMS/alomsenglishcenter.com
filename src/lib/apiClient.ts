@@ -1496,6 +1496,12 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
+  getAdminAddonAudit: (addonId: string) =>
+    request<{ events: Array<{
+      id: string; actorUid: string; action: string; outcome: string;
+      details: Record<string, string | number | boolean>; createdAt: string;
+    }> }>(`/api/admin/addons/${encodeURIComponent(addonId)}/audit`),
+
   // Study Coach
   askStudyCoach: (prompt: string, lang: 'bn' | 'en') =>
     request<{ answer: string; mode: string; recommendedCourseIds: string[] }>(
