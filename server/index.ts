@@ -464,7 +464,8 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             const requestedPath = req.path.replace(/\/+$/, '') || '/';
             const categoryMatch = requestedPath.match(/^\/courses\/([a-z0-9-]+)$/i);
             const courseMatch = requestedPath.match(/^\/course\/([a-zA-Z0-9_-]{2,128})$/);
-            if (categoryMatch || courseMatch) {
+            const legalPageMatch = requestedPath.match(/^\/([a-z0-9]+(?:-[a-z0-9]+)*)$/i);
+            if (categoryMatch || courseMatch || legalPageMatch) {
               const settings = await getSiteSettings(db);
               const brand = settings.brandName || "Alom's English Center";
               const imageCandidate = settings.seoMeta?.ogImageUrl || '/pwa-512x512.png';
@@ -570,6 +571,34 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                   imageUrl,
                   robots: 'noindex, nofollow',
                   schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Course Not Found' },
+                });
+              }
+            } else if (legalPageMatch) {
+              const page = (settings.legalPages || []).find((item) =>
+                item.published && item.slug.toLowerCase() === legalPageMatch[1].toLowerCase()
+              );
+              if (page) {
+                const title = (page.metaTitle || page.titleEn || page.titleBn || 'Information') + ' | ' + brand;
+                const description = (page.metaDescription || page.contentEn || page.contentBn || 'Information and policies from ' + brand + '.').replace(/\s+/g, ' ').slice(0, 200);
+                const canonicalUrl = publicSiteUrl + requestedPath;
+                const schema = {
+                  '@context': 'https://schema.org',
+                  '@type': 'WebPage',
+                  name: page.titleEn || page.titleBn,
+                  description,
+                  url: canonicalUrl,
+                  isPartOf: { '@type': 'WebSite', name: brand, url: publicSiteUrl },
+                };
+                html = injectSeoMetadata(html, { title, description, canonicalUrl, imageUrl, schema });
+              } else {
+                res.status(404);
+                html = injectSeoMetadata(html, {
+                  title: 'Page Not Found | ' + brand,
+                  description: 'The requested page is unavailable.',
+                  canonicalUrl: publicSiteUrl + requestedPath,
+                  imageUrl,
+                  robots: 'noindex, nofollow',
+                  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page Not Found' },
                 });
               }
             }
