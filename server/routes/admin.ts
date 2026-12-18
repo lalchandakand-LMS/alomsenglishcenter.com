@@ -164,7 +164,7 @@ adminRouter.get('/addons', requireAdminPin, async (_req: AuthenticatedRequest, r
               r.last_error_summary, r.installed_at, r.updated_at, r.updated_by,
               CASE WHEN c.addon_id IS NULL THEN 0 ELSE 1 END AS configured,
               CASE WHEN c.encrypted_credentials_json IS NULL THEN 0 ELSE 1 END AS secret_present,
-              c.provider_id
+              c.provider_id, c.endpoint_origin
        FROM addon_registry r
        LEFT JOIN addon_provider_configs c ON c.addon_id = r.addon_id
        ORDER BY r.addon_id ASC`
@@ -182,6 +182,7 @@ adminRouter.get('/addons', requireAdminPin, async (_req: AuthenticatedRequest, r
       configured: Number(row.configured) === 1,
       secretPresent: Number(row.secret_present) === 1,
       providerId: row.provider_id ? String(row.provider_id) : null,
+      endpoint: row.endpoint_origin ? String(row.endpoint_origin) : null,
     })) });
   } catch {
     res.status(500).json({ error: 'Addon registry could not be loaded.' });
