@@ -187,7 +187,7 @@ All mutations require active Admin role plus the existing Admin PIN grant. Apply
 - Registered `aec.live-class` as the first optional addon. Admin-PIN-protected APIs can save LiveKit endpoint/API credentials, run a read-only RoomService connection test, view redacted addon metadata and audit history, and change lifecycle state.
 - Lifecycle transitions to `tested` or `enabled` are rejected unless a successful provider test and saved provider configuration exist. Connection-test attempts are rate-limited.
 - LiveKit classroom token issuance, room creation/deletion, participant roster, and microphone-permission operations now resolve encrypted database credentials only when the addon is enabled. Existing environment-based LiveKit deployments remain backward-compatible only when no database provider configuration has been saved.
-- The bilingual Admin Addon Manager UI, including provider configuration and audit-history controls, is being delivered separately in PR #517. It is not yet part of the default branch.
+- The bilingual Admin Addon Manager UI, including provider configuration and audit-history controls, is included in the consolidated architecture PR #516. It is not yet part of the default branch.
 - Zoom/Google Meet connectors, package installation/update/uninstall, signed registry distribution, durable event queues, and production-scale load validation are not implemented by this phase.
 
 ## Runtime implementation status
