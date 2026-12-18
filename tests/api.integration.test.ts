@@ -5604,6 +5604,15 @@ test('employee payment export is separately permissioned, branch-scoped, and for
   const otherPaymentId = 'payment-accountant-other-' + marker;
 
   try {
+    // Keep this integration test self-contained even when the seed database
+    // has only one active branch.
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherBranchId, 'পরীক্ষা শাখা', 'QA Export Branch', '', '', 'Dhaka', '', 1, 9999],
+    );
+    const otherBranch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [otherBranchId]);
+    assert.ok(otherBranch?.id, 'The temporary active branch must exist for export isolation.');
+
     const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
       method: 'POST', token: adminToken,
       body: { displayName: 'Branch Accountant Export QA', email: employeeEmail, password: employeePassword, jobTitle: 'Accountant', branchId: branch.id, permissions: ['payments.export'] },
@@ -5662,5 +5671,6 @@ test('employee payment export is separately permissioned, branch-scoped, and for
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
       await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
     }
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
   }
 });
