@@ -269,6 +269,13 @@ test('1ab. LiveKit provider configuration is Admin-PIN protected, encrypted and 
   assert.equal(addon.secretPresent, true);
   assert.equal(JSON.stringify(addon).includes(apiSecret), false);
   assert.equal(JSON.stringify(addon).includes('aec-test-key'), false);
+
+  // Restore the legacy environment-based LiveKit test fixture for later classroom tests.
+  await db.run('DELETE FROM addon_provider_configs WHERE addon_id = ?', ['aec.live-class']);
+  await db.run(
+    "UPDATE addon_registry SET lifecycle_state = 'installed', last_test_status = 'never', last_test_at = NULL, last_error_summary = '' WHERE addon_id = ?",
+    ['aec.live-class'],
+  );
 });
 
 test('1b. API rejects cross-origin cookie mutations and allows same-origin requests', async () => {
