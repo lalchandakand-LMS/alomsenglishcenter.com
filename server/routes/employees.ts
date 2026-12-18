@@ -455,13 +455,13 @@ employeePortalRouter.get('/employee/payments/export.csv', requireRole('employee'
     );
     const csvCell = (value: unknown) => {
       let cell = String(value ?? '');
-      if (/^[\\t\\r ]*[=+\\-@]/.test(cell)) cell = "'" + cell;
+      if (/^[\t\r ]*[=+\-@]/.test(cell)) cell = "'" + cell;
       return '"' + cell.replace(/"/g, '""') + '"';
     };
     const csv = [
       ['Transaction ID', 'Student', 'Course', 'Amount (BDT)', 'Status', 'Created At'],
       ...rows.map((row) => [row.tx_id, row.student_name, row.course_title, row.amount_bdt, row.status, row.created_at]),
-    ].map((line) => line.map(csvCell).join(',')).join('\\r\\n');
+    ].map((line) => line.map(csvCell).join(',')).join('\r\n');
     await db.run(
       'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       [crypto.randomUUID(), req.user!.email, 'employee', 'employee_payments_exported', 'Exported ' + rows.length + ' payment records for assigned branch ' + branchId + '.', new Date().toISOString()]
@@ -469,7 +469,7 @@ employeePortalRouter.get('/employee/payments/export.csv', requireRole('employee'
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="aec-branch-payment-history.csv"');
-    res.send('\\uFEFF' + csv);
+    res.send('\uFEFF' + csv);
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to export branch payments.' });
   }
