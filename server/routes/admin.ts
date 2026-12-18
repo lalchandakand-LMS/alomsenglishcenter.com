@@ -1090,7 +1090,7 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     if (incoming.legalPages !== undefined) {
       const pages = incoming.legalPages;
       const allowedLegalSlugs = new Set(['privacy-policy', 'terms', 'refund-policy', 'cookie-policy', 'about', 'contact']);
-      const blockedSlugs = new Set(['api', 'uploads', 'admin', 'admin-secret', 'teacher', 'teacher-studio', 'student', 'my-learning', 'classroom', 'guardian', 'branch-manager', 'employee', 'verify-cert', 'live-classes', 'courses', 'course', 'programs', 'store', 'teachers', 'login', 'register', 'setup', 'install', 'health', 'sitemap-xml', 'robots-txt']);
+      const blockedSlugs = new Set(['api', 'uploads', 'admin', 'admin-secret', 'portal-control-x', 'teacher', 'teacher-studio', 'student', 'my-learning', 'classroom', 'guardian', 'branch-manager', 'employee', 'verify-cert', 'live-classes', 'courses', 'course', 'programs', 'store', 'teachers', 'login', 'register', 'setup', 'install', 'health', 'sitemap-xml', 'robots-txt', 'hsc', 'ssc', 'class', 'class-5-8', 'english', 'skills', 'free', 'category', 'landing-hsc', 'landing-ssc', 'landing-class', 'landing-english', 'landing-skills', 'landing-free', 'landing-store', 'landing-teachers', 'landing-category']);
       if (!Array.isArray(pages) || pages.length > 50) {
         res.status(400).json({ error: 'Legal pages must be a list containing no more than 50 pages.' });
         return;
