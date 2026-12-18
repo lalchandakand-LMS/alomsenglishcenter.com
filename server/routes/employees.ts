@@ -642,7 +642,7 @@ employeePortalRouter.patch('/employee/live-classes/:classId', requireRole('emplo
     const now = new Date().toISOString();
     const updated = await db.transaction(async (tx) => {
       const result = await tx.run(
-        'UPDATE live_classes SET title = ?, scheduled_at_label = ?, scheduled_iso = ? WHERE id = ? AND branch_id = ?',
+        'UPDATE live_classes SET title = ?, scheduled_at_label = ?, scheduled_iso = ? WHERE id = ? AND branch_id = ? AND active = 0',
         [title, scheduledAtLabel, scheduledIso, req.params.classId, branchId]
       );
       if (result.changes !== 1) return false;
@@ -652,7 +652,7 @@ employeePortalRouter.patch('/employee/live-classes/:classId', requireRole('emplo
       );
       return true;
     });
-    if (!updated) { res.status(404).json({ error: 'Live class not found in your assigned branch.' }); return; }
+    if (!updated) { res.status(404).json({ error: 'Live class is not editable: it may be active or outside your assigned branch.' }); return; }
     res.json({ id: req.params.classId, title, scheduledAt: scheduledAtLabel, scheduledIso });
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch live class.' }); }
 });
