@@ -5797,6 +5797,16 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     assert.equal(persistedCategory?.seoRobots, 'noindex, nofollow');
 
     const today = new Date().toISOString().slice(0, 10);
+    const invalidStartDate = await apiJson('/api/employee/marketing/campaigns', {
+      method: 'POST', token,
+      body: { title: 'Invalid start date test', platform: 'facebook', objective: '', content: '', startDate: '2027-02-29', endDate: '2027-03-01', requestedBudgetBdt: 0 },
+    });
+    assert.equal(invalidStartDate.status, 400, 'Campaign start dates must be real calendar dates.');
+    const invalidEndDate = await apiJson('/api/employee/marketing/campaigns', {
+      method: 'POST', token,
+      body: { title: 'Invalid end date test', platform: 'facebook', objective: '', content: '', startDate: '2027-02-28', endDate: '2027-02-30', requestedBudgetBdt: 0 },
+    });
+    assert.equal(invalidEndDate.status, 400, 'Campaign end dates must be real calendar dates.');
     const createdCampaign = await apiJson<{ campaign: { id: string; status: string; requestedBudgetBdt: number } }>('/api/employee/marketing/campaigns', {
       method: 'POST', token,
       body: { title: 'Marketing approval test', platform: 'facebook', objective: 'Test approval workflow', content: 'Test campaign content', startDate: today, endDate: today, requestedBudgetBdt: 5000, submitForApproval: true },
