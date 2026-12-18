@@ -5339,3 +5339,36 @@ test('marketing workspace enforces SEO-only fields and Admin campaign budget app
   const deniedSeo = await apiJson('/api/employee/marketing', { token: noSeoLogin.data.token });
   assert.equal(deniedSeo.status, 403, 'SEO access must require seo.manage independently from promotion access');
 });
+
+
+test('permanent course deletion is blocked while financial or historical records exist', async () => {
+  assert.ok(adminToken && adminPinToken && studentUid, 'Admin and student fixtures are required.');
+  const courseId = 'course-delete-guard-' + crypto.randomUUID();
+  const paymentId = 'payment-delete-guard-' + crypto.randomUUID();
+  const student = await db.get<{ email: string; display_name: string; branch_id: string }>('SELECT email, display_name, branch_id FROM users WHERE uid = ?', [studentUid]);
+  assert.ok(student);
+  const created = await apiJson<{ course: { id: string } }>('/api/admin/courses', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { id: courseId, title: 'Course Delete Guard QA', subtitle: 'Historical data protection', category: 'IELTS', level: 'Intermediate', instructorName: 'AEC QA Teacher', priceBdt: 1000, published: false },
+  });
+  assert.equal(created.status, 201);
+  await db.run(
+    'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [paymentId, 'TX-DELETE-GUARD-' + Date.now(), studentUid, student.display_name, student.email, courseId, 'Course Delete Guard QA', 'manual', 1000, 1000, 'verified', student.branch_id || '', new Date().toISOString()],
+  );
+  try {
+    const blocked = await apiJson<{ error: string; references: { payments: number } }>(`/api/admin/courses/${encodeURIComponent(courseId)}?permanent=true`, {
+      method: 'DELETE', token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(blocked.status, 409);
+    assert.match(blocked.data.error, /archive it instead/i);
+    assert.equal(blocked.data.references.payments, 1);
+    const retainedCourse = await db.get<{ id: string }>('SELECT id FROM courses WHERE id = ?', [courseId]);
+    const retainedPayment = await db.get<{ id: string }>('SELECT id FROM payment_transactions WHERE id = ?', [paymentId]);
+    assert.equal(retainedCourse?.id, courseId, 'the course must remain available for historical records');
+    assert.equal(retainedPayment?.id, paymentId, 'the financial record must never be orphaned or deleted');
+  } finally {
+    await db.run('DELETE FROM payment_transactions WHERE id = ?', [paymentId]);
+    await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+  }
+});

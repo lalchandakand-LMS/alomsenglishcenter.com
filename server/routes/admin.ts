@@ -1957,6 +1957,29 @@ adminRouter.delete('/courses/:courseId', requireAdminPin, async (req, res) => {
     const courseId = req.params.courseId;
     const db = getDb();
     if (permanent) {
+      const [payments, certificates, attendance, liveClasses, batches, inventoryMovements] = await Promise.all([
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM payment_transactions WHERE course_id = ?', [courseId]),
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM certificates WHERE course_id = ?', [courseId]),
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records WHERE course_id = ?', [courseId]),
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM live_classes WHERE course_id = ?', [courseId]),
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM course_batches WHERE course_id = ?', [courseId]),
+        db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM inventory_movements WHERE course_id = ?', [courseId]),
+      ]);
+      const references = {
+        payments: Number(payments?.total || 0),
+        certificates: Number(certificates?.total || 0),
+        attendance: Number(attendance?.total || 0),
+        liveClasses: Number(liveClasses?.total || 0),
+        batches: Number(batches?.total || 0),
+        inventoryMovements: Number(inventoryMovements?.total || 0),
+      };
+      if (Object.values(references).some((count) => count > 0)) {
+        res.status(409).json({
+          error: 'This course has financial or historical records. Archive it instead of permanently deleting it.',
+          references,
+        });
+        return;
+      }
       await db.transaction(async (tx) => {
         await tx.run(
           'DELETE FROM exam_attempts WHERE exam_id IN (SELECT id FROM exams WHERE course_id = ?)',
