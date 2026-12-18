@@ -380,6 +380,12 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     mixpanelToken: '',
     schemaOrgPhone: '',
     schemaOrgAddress: '',
+    googleBusinessProfileUrl: '',
+    googleMapsUrl: '',
+    schemaOrgAddressLocality: '',
+    schemaOrgAddressRegion: '',
+    schemaOrgPostalCode: '',
+    schemaOrgAddressCountry: 'BD',
   },
   securitySettings: {
     hideAdminNavLink: true,
