@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import type { DatabaseAdapter } from '../db/adapter.js';
 import type { AddonLifecycleState } from './addonTypes.js';
 
+const LIVE_CLASS_ADDON_ID = 'aec.live-class';
+
 const TRANSITIONS: Record<AddonLifecycleState, ReadonlySet<AddonLifecycleState>> = {
   installed: new Set(['configured', 'disabled']),
   configured: new Set(['tested', 'disabled']),
@@ -48,6 +50,14 @@ export async function transitionAddonLifecycle(
     if (!Object.hasOwn(TRANSITIONS, currentState)
       || !TRANSITIONS[currentState].has(input.nextState)) {
       throw new Error(`Invalid addon lifecycle transition: ${currentState} -> ${input.nextState}.`);
+    }
+    if (input.addonId === LIVE_CLASS_ADDON_ID && input.nextState === 'disabled') {
+      const activeClasses = await tx.get<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM live_classes WHERE active = 1 AND class_mode = 'livekit'",
+      );
+      if (Number(activeClasses?.count || 0) > 0) {
+        throw new Error('End all active LiveKit classes before disabling the Live Class addon.');
+      }
     }
     if (input.nextState === 'tested' || input.nextState === 'enabled') {
       if (current.last_test_status !== 'passed') {
