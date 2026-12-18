@@ -3304,3 +3304,52 @@
   .aec-auth-primary::after { animation: none !important; }
   .aec-auth-primary { transition: none !important; }
 }
+
+/* Premium light sweep across Admin glass panels, coordinated with KPI and CTA highlights. */
+.aec-admin-reference-theme .aec-admin-glass-panel,
+.aec-admin-reference-theme .glow-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-admin-reference-theme .aec-admin-glass-panel::after,
+.aec-admin-reference-theme .glow-panel::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -42%;
+  width: 28%;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255,255,255,.025) 24%,
+    rgba(255,255,255,.22) 50%,
+    rgba(255,255,255,.035) 76%,
+    transparent 100%
+  );
+  filter: blur(2px);
+  transform: skewX(-18deg);
+  animation: aec-admin-glass-light-sweep 8.5s ease-in-out infinite;
+}
+@keyframes aec-admin-glass-light-sweep {
+  0%, 18% { left: -42%; opacity: 0; }
+  28% { opacity: .72; }
+  52% { opacity: .72; }
+  72%, 100% { left: 118%; opacity: 0; }
+}
+.aec-admin-motion[data-admin-motion="false"] .aec-admin-glass-panel::after,
+.aec-admin-motion[data-admin-motion="false"] .glow-panel::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-admin-reference-theme .aec-admin-glass-panel::after,
+  .aec-admin-reference-theme .glow-panel::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
