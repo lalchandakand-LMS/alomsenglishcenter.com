@@ -649,7 +649,7 @@ export function PortalWorkspaceShell({
                   )}
                   <div className="hidden xl:block leading-tight max-w-[130px] text-left">
                     <p className="text-xs font-bold truncate">{userDisplayName.replace(/\s*\(Admin\)\s*$/i, '')}</p>
-                    <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'সুপার অ্যাডমিন' : 'Super Admin') : roleBadgeLabel}</p>
+                    <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'অ্যাডমিন' : 'Admin') : roleBadgeLabel}</p>
                   </div>
                   <ChevronDown className={`w-4 h-4 ${mutedText} transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -676,7 +676,7 @@ export function PortalWorkspaceShell({
                 {safeAvatar ? <img src={safeAvatar} alt={userDisplayName} referrerPolicy="no-referrer" className="w-8 h-8 rounded-full object-cover object-top scale-125 border border-sky-300/30 shrink-0" /> : <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0">{(userDisplayName || 'AC').slice(0, 2).toUpperCase()}</div>}
                 <div className="hidden xl:block leading-tight max-w-[130px]">
                   <p className="text-xs font-bold truncate">{userDisplayName}</p>
-                  <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'সুপার অ্যাডমিন' : 'Super Admin') : roleBadgeLabel}</p>
+                  <p className={`text-[10px] truncate ${mutedText}`}>{role === 'admin' ? (lang === 'bn' ? 'অ্যাডমিন' : 'Admin') : roleBadgeLabel}</p>
                 </div>
               </div>
             )}
