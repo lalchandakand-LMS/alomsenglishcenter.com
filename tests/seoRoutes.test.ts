@@ -181,9 +181,9 @@ test('server legal SEO shell includes crawler-readable description, robots and s
     imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
     schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy' },
   });
-  assert.match(html, /<meta name="description" content="Learn how Alom&#39;s English Center handles account and payment information\."\s*\/>?/);
+  assert.ok(html.includes('<meta name="description" content="Learn how Alom&#39;s English Center handles account and payment information.">'));
   assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large"/);
-  assert.match(html, /<meta property="og:description" content="Learn how Alom&#39;s English Center handles account and payment information\."/);
-  assert.match(html, /<meta name="twitter:description" content="Learn how Alom&#39;s English Center handles account and payment information\."/);
+  assert.ok(html.includes('<meta property="og:description" content="Learn how Alom&#39;s English Center handles account and payment information.">'));
+  assert.ok(html.includes('<meta name="twitter:description" content="Learn how Alom&#39;s English Center handles account and payment information.">'));
   assert.match(html, /<link rel="canonical" href="https:\/\/alomsenglishcenter\.com\/privacy-policy"/);
 });
