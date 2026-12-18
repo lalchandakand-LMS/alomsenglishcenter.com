@@ -631,7 +631,7 @@ export default function App() {
     const defaultTitle = legalPage ? (lang === 'bn' ? legalPage.titleBn : legalPage.titleEn) : course ? course.title + ' Course' : activeView === 'landing-category'
       ? (category?.nameEn || (landingCategorySlug === 'all' ? 'All Courses' : landingCategorySlug)) + ' Courses'
       : titles[activeView] || brand;
-    const title = pageSeo?.title?.trim() || defaultTitle;
+    const title = category?.seoTitle?.trim() || pageSeo?.title?.trim() || defaultTitle;
     const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
     const documentTitle = activeView === 'home' ? homepageShareTitle : activeView === 'legal-page'
       ? resolveLegalPageDocumentTitle(legalPage?.metaTitle, title, brand)
@@ -643,7 +643,7 @@ export default function App() {
         : activeView === 'landing-category'
         ? 'Explore ' + (category?.nameEn || 'English') + ' courses, live classes and learning resources at ' + brand + ', Bangladesh.'
         : title + ' — IELTS, Spoken English, Grammar and Academic English learning in Bangladesh.';
-    const description = pageSeo?.description?.trim() || defaultDescription;
+    const description = category?.seoDescription?.trim() || category?.descriptionEn?.trim() || pageSeo?.description?.trim() || defaultDescription;
     const canonicalPath = activeView === 'legal-page'
       ? '/' + (legalPage?.slug || legalPageSlug)
       : activeView === 'landing-category'
@@ -662,7 +662,7 @@ export default function App() {
       el.content = content;
     };
     setMeta('description', description);
-    setMeta('robots', publicView ? (pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
+    setMeta('robots', publicView ? (category?.seoRobots || pageSeo?.robots || 'index, follow') + ', max-image-preview:large' : 'noindex, nofollow');
     const socialShareTitle = activeView === 'home' ? 'Aloms English Center' : documentTitle;
     setProperty('og:title', socialShareTitle);
     setMeta('twitter:title', socialShareTitle);
@@ -680,7 +680,7 @@ export default function App() {
       }
     }
     canonical.href = canonicalHref;
-    const socialImage = pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
+    const socialImage = category?.seoImageUrl || pageSeo?.ogImageUrl || siteSettings.seoMeta?.ogImageUrl;
     if (socialImage) {
       setProperty('og:image', socialImage);
       setMeta('twitter:card', 'summary_large_image');
