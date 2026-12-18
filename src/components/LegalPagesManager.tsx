@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { LegalPage, SiteSettings } from '../types/lms';
 import type { AppLanguage } from '../i18n/translations';
 
 interface Props {
   draft?: SiteSettings;
+  settings?: SiteSettings;
   setDraft?: Dispatch<SetStateAction<SiteSettings>>;
   lang: AppLanguage;
   slug?: string;
@@ -16,8 +17,8 @@ const DEFAULT_PAGES: LegalPage[] = [
   { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', contentBn: 'কোর্সের ফি ফেরত বা সমন্বয়ের অনুরোধ সংশ্লিষ্ট কোর্সের শর্ত, ক্লাস/সেবা গ্রহণের অবস্থা এবং প্রযোজ্য আইন অনুযায়ী পর্যালোচনা করা হবে।\n\nঅনুরোধ জমা\nরিফান্ড বা পেমেন্ট সমন্বয়ের অনুরোধে শিক্ষার্থীর নাম, নিবন্ধিত মোবাইল/ইমেইল, কোর্স এবং লেনদেনের রেফারেন্স দিয়ে support@alomsenglishcenter.com-এ যোগাযোগ করুন।\n\nপ্রতিটি অনুরোধ যাচাই করে সিদ্ধান্ত জানানো হবে। অনুমোদিত রিফান্ড মূল পেমেন্ট চ্যানেল ও সংশ্লিষ্ট পেমেন্ট সেবাদাতার প্রক্রিয়া অনুযায়ী সম্পন্ন হতে পারে।', contentEn: 'For a refund or payment adjustment request, email support@alomsenglishcenter.com with the learner’s name, registered mobile/email, course and transaction reference. Requests are reviewed individually. Approved refunds may be processed through the original payment channel, subject to the payment provider’s procedures. Specific written course terms and applicable law take precedence.', metaTitle: 'Refund Policy | Alom’s English Center', metaDescription: 'Read the refund and payment adjustment policy for Alom’s English Center courses.', published: true, showInFooter: true, order: 3 },
 ];
 
-export function LegalPagesManager({ draft, setDraft, lang, slug }: Props) {
-  const pages = draft?.legalPages?.length ? draft.legalPages : DEFAULT_PAGES;
+export function LegalPagesManager({ draft, setDraft, lang, slug, settings }: Props) {
+  const pages = draft?.legalPages?.length ? draft.legalPages : (settings?.legalPages?.length ? settings.legalPages : DEFAULT_PAGES);
   const [selectedId, setSelectedId] = useState(pages[0]?.id || '');
   const selected = pages.find((page) => page.id === selectedId) || pages[0];
   const update = (patch: Partial<LegalPage>) => {
