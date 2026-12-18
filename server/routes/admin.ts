@@ -1086,6 +1086,44 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
 adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const incoming = req.body as Partial<SiteSettings>;
+    let cleanLegalPages: SiteSettings['legalPages'] | undefined;
+    if (incoming.legalPages !== undefined) {
+      const pages = incoming.legalPages;
+      const allowedLegalSlugs = new Set(['privacy-policy', 'terms', 'refund-policy', 'cookie-policy', 'about', 'contact']);
+      const blockedSlugs = new Set(['api', 'uploads', 'admin', 'admin-secret', 'teacher', 'teacher-studio', 'student', 'my-learning', 'classroom', 'guardian', 'branch-manager', 'employee', 'verify-cert', 'live-classes', 'courses', 'course', 'programs', 'store', 'teachers', 'login', 'register', 'setup', 'install', 'health', 'sitemap-xml', 'robots-txt']);
+      if (!Array.isArray(pages) || pages.length > 50) {
+        res.status(400).json({ error: 'Legal pages must be a list containing no more than 50 pages.' });
+        return;
+      }
+      const seenSlugs = new Set<string>();
+      const validPages = pages.every((page) => {
+        const slug = String(page?.slug || '').trim().toLowerCase();
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 2 || slug.length > 48 ||
+            (blockedSlugs.has(slug) && !allowedLegalSlugs.has(slug)) || seenSlugs.has(slug)) return false;
+        seenSlugs.add(slug);
+        return Boolean(String(page?.id || '').trim()) &&
+          String(page.titleBn || '').length <= 150 && String(page.titleEn || '').length <= 150 &&
+          String(page.contentBn || '').length <= 30000 && String(page.contentEn || '').length <= 30000 &&
+          String(page.metaTitle || '').length <= 100 && String(page.metaDescription || '').length <= 200;
+      });
+      if (!validPages) {
+        res.status(400).json({ error: 'One or more legal pages have an invalid or duplicate URL slug, or exceed the content limits.' });
+        return;
+      }
+      cleanLegalPages = pages.map((page, index) => ({
+        id: String(page.id).trim().slice(0, 100),
+        slug: String(page.slug).trim().toLowerCase(),
+        titleBn: String(page.titleBn || '').trim(),
+        titleEn: String(page.titleEn || '').trim(),
+        contentBn: String(page.contentBn || '').slice(0, 30000),
+        contentEn: String(page.contentEn || '').slice(0, 30000),
+        metaTitle: String(page.metaTitle || '').trim().slice(0, 100),
+        metaDescription: String(page.metaDescription || '').trim().slice(0, 200),
+        published: page.published === true,
+        showInFooter: page.showInFooter === true,
+        order: Number.isFinite(Number(page.order)) ? Math.max(0, Math.min(1000, Number(page.order))) : index + 1,
+      }));
+    }
     const requestedAdminPath = incoming.securitySettings?.customAdminPath;
     if (requestedAdminPath !== undefined && String(requestedAdminPath).trim() !== '' && !resolveCustomAdminEntryPath(String(requestedAdminPath))) {
       res.status(400).json({ error: 'Admin URL must be 6–48 characters using lowercase letters, numbers and single hyphens; reserved paths are not allowed.' });
@@ -1096,6 +1134,7 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     const merged: SiteSettings = {
       ...current,
       ...incoming,
+      legalPages: cleanLegalPages === undefined ? current.legalPages : cleanLegalPages,
       carouselSettings: {
         ...current.carouselSettings,
         ...(incoming.carouselSettings || {}),
