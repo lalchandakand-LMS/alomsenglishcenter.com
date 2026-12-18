@@ -1087,6 +1087,7 @@ export const apiClient = {
   getEmployeeMarketingCampaigns: () => request<{ campaigns: any[] }>('/api/employee/marketing/campaigns'),
   saveEmployeeMarketingSeo: (seo: unknown) => request<{ seo: any; campaigns: any[] }>('/api/employee/marketing/seo', { method: 'PUT', body: JSON.stringify(seo) }),
   createEmployeeMarketingCampaign: (payload: unknown) => request<{ campaign: any }>('/api/employee/marketing/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
+  updateEmployeeMarketingCampaign: (id: string, payload: unknown) => request<{ campaign: any }>('/api/employee/marketing/campaigns/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(payload) }),
   getAdminMarketing: () => request<{ seo: any; campaigns: any[] }>('/api/admin/marketing'),
   saveAdminMarketingSeo: (seo: unknown) => request<{ seo: any; campaigns: any[] }>('/api/admin/marketing/seo', { method: 'PUT', body: JSON.stringify(seo) }),
   createAdminMarketingCampaign: (payload: unknown) => request<{ campaign: any }>('/api/admin/marketing/campaigns', { method: 'POST', body: JSON.stringify(payload) }),
