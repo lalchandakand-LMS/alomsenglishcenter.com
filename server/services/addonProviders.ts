@@ -33,6 +33,7 @@ function createRoomListToken(apiKey: string, apiSecret: string): string {
   const encode = (value: Record<string, unknown>) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({
     iss: apiKey,
+    sub: 'aec-addon-connection-test',
     nbf: now - 5,
     exp: now + 60,
     video: { roomList: true },
