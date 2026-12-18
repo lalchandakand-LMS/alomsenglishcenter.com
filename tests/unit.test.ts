@@ -61,9 +61,9 @@ test('Finance dashboard uses server-wide enrollment aggregates instead of the bo
     path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'),
     'utf8'
   );
-  assert.match(adminDashboard, /const activeEnrollmentCount = analyticsSummary\\s*\\?\\s*analyticsSummary\\.activeEnrollments \\+ analyticsSummary\\.completedEnrollments/);
-  assert.match(adminDashboard, /value: String\\(activeEnrollmentCount\\), count: enrollmentCountDetail/);
-  assert.match(adminDashboard, /: \`\\$\\{enrollments\\.length\\} loaded records\`/);
+  assert.match(adminDashboard, /const activeEnrollmentCount = analyticsSummary\s*\?\s*analyticsSummary\.activeEnrollments \+ analyticsSummary\.completedEnrollments/);
+  assert.match(adminDashboard, /value: String\(activeEnrollmentCount\), count: enrollmentCountDetail/);
+  assert.match(adminDashboard, /: \`\$\{enrollments\.length\} loaded records\`/);
 });
 
 test('Admin fraud-risk lookup keeps the newest registration signal for each email', () => {
