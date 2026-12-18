@@ -176,6 +176,42 @@ test('1. First-run installer detects unconfigured DB, provisions the unified Adm
   assert.equal(repeatRes.status, 409);
 });
 
+
+test('1aa. Admin Addon Manager APIs require PIN and never expose encrypted provider credentials', async () => {
+  await db.run(
+    'INSERT INTO addon_registry (addon_id, lifecycle_state, last_test_status, installed_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+    ['aec.integration-addon', 'installed', 'never', new Date().toISOString(), new Date().toISOString(), 'admin'],
+  );
+  await db.run(
+    'INSERT INTO addon_provider_configs (addon_id, provider_id, endpoint_origin, encrypted_credentials_json, credential_version, configured_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    ['aec.integration-addon', 'test-provider', 'https://provider.example', '{"ciphertext":"do-not-return"}', 'v1', new Date().toISOString(), new Date().toISOString()],
+  );
+
+  const denied = await apiJsonRaw<{ error: string }>('/api/admin/addons', { token: adminToken });
+  assert.equal(denied.status, 403);
+
+  const listed = await apiJson<{ addons: Array<Record<string, unknown>> }>('/api/admin/addons', { token: adminToken });
+  assert.equal(listed.status, 200);
+  const addon = listed.data.addons.find((item) => item.addonId === 'aec.integration-addon');
+  assert.ok(addon);
+  assert.equal(addon.secretPresent, true);
+  assert.equal(JSON.stringify(addon).includes('do-not-return'), false);
+  assert.equal(JSON.stringify(addon).includes('encrypted_credentials_json'), false);
+
+  const invalid = await apiJson<{ error: string }>('/api/admin/addons/aec.integration-addon/lifecycle', {
+    method: 'PATCH', token: adminToken, body: { lifecycleState: 'enabled' },
+  });
+  assert.equal(invalid.status, 409);
+
+  const configured = await apiJson<{ ok: boolean; lifecycleState: string }>(
+    '/api/admin/addons/aec.integration-addon/lifecycle',
+    { method: 'PATCH', token: adminToken, body: { lifecycleState: 'configured', reason: 'Provider details saved' } },
+  );
+  assert.equal(configured.status, 200);
+  assert.equal(configured.data.ok, true);
+  assert.equal(configured.data.lifecycleState, 'configured');
+});
+
 test('1b. API rejects cross-origin cookie mutations and allows same-origin requests', async () => {
   const cookie = 'aec_lms_session=' + encodeURIComponent(adminToken);
   const blocked = await apiJson<{ error: string }>('/api/auth/logout', {
