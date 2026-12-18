@@ -39,8 +39,8 @@ export async function transitionAddonLifecycle(
   }
 
   return db.transaction(async (tx) => {
-    const current = await tx.get<{ lifecycle_state: string }>(
-      'SELECT lifecycle_state FROM addon_registry WHERE addon_id = ?',
+    const current = await tx.get<{ lifecycle_state: string; last_test_status: string }>(
+      'SELECT lifecycle_state, last_test_status FROM addon_registry WHERE addon_id = ?',
       [input.addonId],
     );
     if (!current) throw new Error('Addon is not installed.');
@@ -48,6 +48,18 @@ export async function transitionAddonLifecycle(
     if (!Object.hasOwn(TRANSITIONS, currentState)
       || !TRANSITIONS[currentState].has(input.nextState)) {
       throw new Error(`Invalid addon lifecycle transition: ${currentState} -> ${input.nextState}.`);
+    }
+    if (input.nextState === 'tested' || input.nextState === 'enabled') {
+      if (current.last_test_status !== 'passed') {
+        throw new Error('A successful provider connection test is required before marking an addon tested or enabling it.');
+      }
+      const provider = await tx.get<{ provider_id: string }>(
+        'SELECT provider_id FROM addon_provider_configs WHERE addon_id = ?',
+        [input.addonId],
+      );
+      if (!provider?.provider_id) {
+        throw new Error('A saved provider configuration is required before marking an addon tested or enabling it.');
+      }
     }
     const now = new Date().toISOString();
     await tx.run(
