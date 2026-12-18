@@ -5,7 +5,7 @@ import('./dist-server/server/index.js')
     const app = await createLmsApp();
     const port = Number(process.env.PORT || ENV.port || 3000);
     app.listen(port, '0.0.0.0', () => {
-      console.log(`[cPanel Passenger] Alom's English Center LMS started on port ${port}`);
+      console.log(`[cPanel Passenger] Alom's English Center service started on port ${port}`);
     });
   })
   .catch((err) => {
