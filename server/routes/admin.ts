@@ -20,6 +20,7 @@ import { isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft }
 import { parseJsonArray, parseJsonRecord } from '../utils/json.js';
 import { transitionAddonLifecycle } from '../services/addonLifecycle.js';
 import type { AddonLifecycleState } from '../services/addonTypes.js';
+import { saveLiveKitProviderConfig, testLiveKitProviderConnection } from '../services/addonProviders.js';
 
 export const adminRouter = Router();
 
@@ -226,6 +227,58 @@ adminRouter.patch('/addons/:addonId/lifecycle', requireAdminPin, async (req: Aut
     res.status(500).json({ error: 'Addon lifecycle change failed.' });
   }
 });
+
+// Provider credentials are write-only: they are encrypted before persistence and
+// never returned to the browser. Only compiled, trusted provider adapters are accepted.
+adminRouter.put('/addons/:addonId/provider-config', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  const body = req.body as { providerId?: string; endpoint?: string; apiKey?: string; apiSecret?: string };
+  try {
+    await saveLiveKitProviderConfig(getDb(), {
+      addonId: String(req.params.addonId || ''),
+      providerId: String(body.providerId || ''),
+      config: { endpoint: body.endpoint, apiKey: body.apiKey, apiSecret: body.apiSecret },
+      actorUid: req.user!.uid,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, addonId: String(req.params.addonId), providerId: 'livekit', secretPresent: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('not available in the trusted addon catalog')
+      || message.includes('format is invalid')
+      || message.includes('must contain')
+      || message.includes('must be a clean')
+      || message.includes('valid provider URL')
+      || message.includes('Disable the Live Class addon')) {
+      res.status(400).json({ error: message });
+      return;
+    }
+    if (message === 'Live Class addon is not installed.') {
+      res.status(404).json({ error: message });
+      return;
+    }
+    res.status(500).json({ error: 'Provider configuration could not be saved.' });
+  }
+});
+
+adminRouter.post('/addons/:addonId/test-connection', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const result = await testLiveKitProviderConnection(getDb(), {
+      addonId: String(req.params.addonId || ''),
+      actorUid: req.user!.uid,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(result.ok ? 200 : 502).json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('not available in the trusted provider catalog')
+      || message.includes('Save a LiveKit provider configuration')) {
+      res.status(400).json({ error: message });
+      return;
+    }
+    res.status(500).json({ error: 'Provider connection test could not be completed.' });
+  }
+});
+
 
 
 
