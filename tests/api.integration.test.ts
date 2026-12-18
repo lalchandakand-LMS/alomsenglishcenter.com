@@ -3265,11 +3265,12 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
     attendancePresentToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
-  }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
+  }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
   assert.deepEqual(response.data.guardianReports, [], 'Guardian reports are loaded only by the paginated workspace endpoint');
   assert.ok(response.data.attendance.length <= 200, 'overview attendance is a bounded preview, not a complete total');
+  assert.ok(response.data.payments.length <= 200, 'overview payments are a bounded preview, not a complete total');
   const expectedLiveClasses = await db.get<{ total: number }>('SELECT COUNT(*) AS total FROM live_classes WHERE active = 1');
   assert.equal(response.data.liveClassCount, Number(expectedLiveClasses?.total || 0), 'liveClassCount reports every active live class, not only the upcoming preview');
   const summary = response.data.analytics;
@@ -3303,6 +3304,8 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     assert.equal(month.revenueBdt, Number(expectedMonthlyRevenue.find((item) => item.month === month.month)?.revenue || 0));
   }
   assert.equal(summary.pendingPaymentCount, Number(expectedPayments?.pending || 0));
+  assert.ok(summary.pendingPaymentCount > response.data.payments.filter((payment) => payment.status === 'pending').length,
+    'pendingPaymentCount must include pending transactions outside the bounded payments preview');
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
