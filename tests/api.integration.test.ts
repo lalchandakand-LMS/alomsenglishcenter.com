@@ -1041,6 +1041,8 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   assert.equal(batchDirectory.data.limit, 5);
   assert.ok(batchDirectory.data.batches.length <= 5);
   assert.ok(batchDirectory.data.total >= batchDirectory.data.batches.length);
+  assert.ok(batchDirectory.data.batches.every((batch) => Number.isInteger(batch.enrolledCount) && batch.enrolledCount >= 0),
+    'each batch must include its server-reported active/completed enrollment count');
 
   const paymentPage = await apiJson<{
     payments: Array<{ id: string; txId: string }>;
