@@ -21,6 +21,7 @@ import { studyCoachRouter } from './routes/studyCoach.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
 import type { LegalPage } from '../src/types/lms.js';
+import { resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
 
 export interface CreateAppOptions {
   db?: DatabaseAdapter;
@@ -651,7 +652,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
                 item.published && (item.slug.toLowerCase() === legalPageMatch[1].toLowerCase() || item.id.toLowerCase() === legalPageMatch[1].toLowerCase())
               );
               if (page) {
-                const title = (page.metaTitle || page.titleEn || page.titleBn || 'Information') + ' | ' + brand;
+                const title = resolveLegalPageDocumentTitle(page.metaTitle, page.titleEn || page.titleBn || 'Information', brand);
                 const description = (page.metaDescription || page.contentEn || page.contentBn || 'Information and policies from ' + brand + '.').replace(/\s+/g, ' ').slice(0, 200);
                 const canonicalUrl = publicSiteUrl + requestedPath;
                 const schema = {

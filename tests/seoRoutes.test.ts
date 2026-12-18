@@ -156,3 +156,23 @@ test('legal-page SEO title uses the configured meta title without appending the 
     'Terms & Conditions | Alom’s English Center',
   );
 });
+
+
+test('server-rendered legal-page metadata uses the configured full meta title exactly once', () => {
+  const title = resolveLegalPageDocumentTitle(
+    'Privacy Policy | Alom’s English Center',
+    'Privacy Policy',
+    'Alom’s English Center',
+  );
+  const html = injectSeoMetadata('<html><head><title>Old title</title></head><body></body></html>', {
+    title,
+    description: 'Privacy policy description.',
+    canonicalUrl: 'https://alomsenglishcenter.com/privacy-policy',
+    imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: title },
+  });
+  assert.match(html, /<title>Privacy Policy \| Alom’s English Center<\/title>/);
+  assert.doesNotMatch(html, /Alom’s English Center \| Alom’s English Center/);
+  assert.match(html, /<meta name="description" content="Privacy policy description\."/);
+  assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large">/);
+});
