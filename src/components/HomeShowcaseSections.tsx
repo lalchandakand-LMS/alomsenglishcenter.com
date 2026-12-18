@@ -1480,7 +1480,7 @@ export function HomeShowcaseSections({
           </div>
         )}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] text-slate-400" data-testid="footer-legal-links">
-          {(settings.legalPages?.length ? [...settings.legalPages].filter((page) => page.published && page.showInFooter).sort((a,b) => a.order-b.order) : [
+          {(settings.legalPages !== undefined ? [...settings.legalPages].filter((page) => page.published && page.showInFooter).sort((a,b) => a.order-b.order) : [
             { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', published: true, showInFooter: true, order: 1 },
             { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms', published: true, showInFooter: true, order: 2 },
             { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', published: true, showInFooter: true, order: 3 },
