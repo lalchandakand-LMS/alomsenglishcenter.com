@@ -2651,7 +2651,7 @@ function AdminOperationsPanels({
       actions={[
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', onClick: () => onSelectTab('live-classes') },
-        { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('finance') },
+        { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('analytics') },
       ]}
     />;
   }
