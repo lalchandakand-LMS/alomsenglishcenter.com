@@ -5718,7 +5718,22 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
   const email = `marketing-workflow-${Date.now()}@example.com`;
   let uid = '';
   let campaignId = '';
+  let originalCategories: unknown[] | null = null;
+  const testCategory = {
+    id: 'marketing-seo-category-' + Date.now(),
+    slug: 'marketing-seo-category-' + Date.now(),
+    nameBn: 'পরীক্ষামূলক SEO ক্যাটাগরি',
+    nameEn: 'Marketing SEO Test Category',
+    badge: 'QA', icon: 'book', colorFrom: '#38BDF8', colorTo: '#2563EB',
+    active: true, order: 999, descriptionEn: 'A test category for employee SEO permissions.',
+  };
   try {
+    const settingsRow = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+    assert.ok(settingsRow?.setting_json, 'Main site settings must exist for the SEO test.');
+    const settings = JSON.parse(settingsRow.setting_json) as { categories?: unknown[] };
+    originalCategories = settings.categories || [];
+    settings.categories = [...originalCategories, testCategory];
+    await db.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [JSON.stringify(settings), new Date().toISOString()]);
     const created = await apiJson<{ user: { uid: string; role: string }; permissions: string[] }>(
       '/api/admin/employees',
       { method: 'POST', token: adminToken, body: { displayName: 'Marketing Workflow Test', email, password: 'MarketingSecure!2026', jobTitle: 'Marketing Officer', branchId: branch.id, permissions: ['marketing.promote'] } },
@@ -5733,6 +5748,8 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     let token = login.data.token;
     const seoDenied = await apiJson('/api/employee/marketing', { token });
     assert.equal(seoDenied.status, 403, 'marketing.promote must not grant SEO editing access');
+    const seoSaveDenied = await apiJson('/api/employee/marketing/seo', { method: 'PUT', token, body: { categories: [{ id: testCategory.id, seoTitle: 'Unauthorized' }] } });
+    assert.equal(seoSaveDenied.status, 403, 'marketing.promote must not grant category SEO write access');
     const campaignsAllowed = await apiJson<{ campaigns: unknown[] }>('/api/employee/marketing/campaigns', { token });
     assert.equal(campaignsAllowed.status, 200, 'marketing.promote must allow access to the campaign workspace');
 
@@ -5746,14 +5763,32 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     assert.equal(relogin.status, 200);
     token = relogin.data.token;
 
-    const seoWorkspace = await apiJson<{ seo: { siteTitle: string; metaDescription: string } }>('/api/employee/marketing', { token });
+    const seoWorkspace = await apiJson<{ seo: { siteTitle: string; metaDescription: string; categories: Array<{ id: string; nameEn: string; seoTitle: string }> } }>('/api/employee/marketing', { token });
     assert.equal(seoWorkspace.status, 200);
     assert.equal(typeof seoWorkspace.data.seo.siteTitle, 'string');
-    const savedSeo = await apiJson('/api/employee/marketing/seo', {
+    assert.ok(seoWorkspace.data.seo.categories.some((item) => item.id === testCategory.id), 'SEO workspace must expose category metadata without exposing Admin settings');
+    const savedSeo = await apiJson<{ seo: { categories: Array<{ id: string; seoTitle: string; seoDescription: string; seoImageUrl: string; seoRobots: string }> } }>('/api/employee/marketing/seo', {
       method: 'PUT', token,
-      body: { siteTitle: "Alom's English Center", metaDescription: 'English learning for IELTS and career.', metaKeywords: '', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '', landingPageSeo: {} },
+      body: {
+        siteTitle: "Alom's English Center", metaDescription: 'English learning for IELTS and career.', metaKeywords: '',
+        canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '', landingPageSeo: {},
+        categories: [{ id: testCategory.id, seoTitle: 'Marketing SEO Category Title', seoDescription: 'Search-friendly category description.', seoImageUrl: '/uploads/category-seo-test.jpg', seoRobots: 'noindex, nofollow' }],
+      },
     });
-    assert.equal(savedSeo.status, 200, 'seo.manage must allow safe public SEO metadata updates');
+    assert.equal(savedSeo.status, 200, 'seo.manage must allow category SEO metadata updates');
+    const savedCategorySeo = savedSeo.data.seo.categories.find((item) => item.id === testCategory.id);
+    assert.equal(savedCategorySeo?.seoTitle, 'Marketing SEO Category Title');
+    assert.equal(savedCategorySeo?.seoRobots, 'noindex, nofollow');
+    const unsafeCategoryUpdate = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token,
+      body: { categories: [{ id: testCategory.id, nameEn: 'Unauthorized category rename', seoTitle: 'Changed' }] },
+    });
+    assert.equal(unsafeCategoryUpdate.status, 400, 'SEO permission must not allow category name or structural edits');
+    const persistedSettings = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+    const persistedCategory = (JSON.parse(String(persistedSettings?.setting_json || '{}')) as { categories?: Array<{ id: string; nameEn: string; seoTitle?: string; seoRobots?: string }> }).categories?.find((item) => item.id === testCategory.id);
+    assert.equal(persistedCategory?.nameEn, testCategory.nameEn, 'category structural data must remain unchanged');
+    assert.equal(persistedCategory?.seoTitle, 'Marketing SEO Category Title');
+    assert.equal(persistedCategory?.seoRobots, 'noindex, nofollow');
 
     const today = new Date().toISOString().slice(0, 10);
     const createdCampaign = await apiJson<{ campaign: { id: string; status: string; requestedBudgetBdt: number } }>('/api/employee/marketing/campaigns', {
@@ -5782,16 +5817,15 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     });
     assert.equal(employeeEditAfterApproval.status, 403, 'Marketing Officer cannot change a campaign after Admin approval');
   } finally {
-    if (campaignId) {
-      await db.transaction(async (tx) => {
-        const row = await tx.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
-        if (row?.setting_json) {
-          const settings = JSON.parse(row.setting_json) as { marketingCampaigns?: Array<{ id: string }> };
-          settings.marketingCampaigns = (settings.marketingCampaigns || []).filter((item) => item.id !== campaignId);
-          await tx.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [JSON.stringify(settings), new Date().toISOString()]);
-        }
-      });
-    }
+    await db.transaction(async (tx) => {
+      const row = await tx.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+      if (row?.setting_json) {
+        const settings = JSON.parse(row.setting_json) as { marketingCampaigns?: Array<{ id: string }>; categories?: unknown[] };
+        if (campaignId) settings.marketingCampaigns = (settings.marketingCampaigns || []).filter((item) => item.id !== campaignId);
+        if (originalCategories) settings.categories = originalCategories;
+        await tx.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [JSON.stringify(settings), new Date().toISOString()]);
+      }
+    });
     if (uid) {
       await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [uid]);
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [uid]);
