@@ -5421,9 +5421,19 @@ test('marketing workspace enforces SEO-only fields and Admin campaign budget app
   try {
     const safeSeo = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token: employeeToken,
-      body: { siteTitle: 'AEC Marketing SEO Test', metaDescription: 'SEO test description', metaKeywords: 'English, IELTS', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '/pwa-512x512.png', landingPageSeo: {}, categories: seoRead.data.seo.categories },
+      body: { categories: seoRead.data.seo.categories },
     });
     assert.equal(safeSeo.status, 200);
+    const beforeGlobalSeo = JSON.parse(originalRow!.setting_json) as { seoMeta?: unknown; landingPageSeo?: unknown };
+    const attemptedGlobalSeoChange = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token: employeeToken,
+      body: { siteTitle: 'Unauthorized website title', metaDescription: 'Unauthorized global description', categories: seoRead.data.seo.categories },
+    });
+    assert.equal(attemptedGlobalSeoChange.status, 400, 'seo.manage employees must not edit global website or landing-page SEO');
+    const afterGlobalSeo = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+    const afterGlobalSettings = JSON.parse(String(afterGlobalSeo?.setting_json || '{}')) as { seoMeta?: unknown; landingPageSeo?: unknown };
+    assert.deepEqual(afterGlobalSettings.seoMeta, beforeGlobalSeo.seoMeta, 'employee category SEO save must preserve global website SEO');
+    assert.deepEqual(afterGlobalSettings.landingPageSeo, beforeGlobalSeo.landingPageSeo, 'employee category SEO save must preserve landing-page SEO');
     const attemptedCategoryRename = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token: employeeToken,
       body: { categories: seoRead.data.seo.categories.map((category, index) => index === 0 ? { ...category, nameEn: 'Unauthorized rename' } : category) },
@@ -5776,8 +5786,6 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     const savedSeo = await apiJson<{ seo: { categories: Array<{ id: string; seoTitle: string; seoDescription: string; seoImageUrl: string; seoRobots: string }> } }>('/api/employee/marketing/seo', {
       method: 'PUT', token,
       body: {
-        siteTitle: "Alom's English Center", metaDescription: 'English learning for IELTS and career.', metaKeywords: '',
-        canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '', landingPageSeo: {},
         categories: [{ id: testCategory.id, seoTitle: 'Marketing SEO Category Title', seoDescription: 'Search-friendly category description.', seoImageUrl: '/uploads/category-seo-test.jpg', seoRobots: 'noindex, nofollow' }],
       },
     });
@@ -5785,6 +5793,11 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     const savedCategorySeo = savedSeo.data.seo.categories.find((item) => item.id === testCategory.id);
     assert.equal(savedCategorySeo?.seoTitle, 'Marketing SEO Category Title');
     assert.equal(savedCategorySeo?.seoRobots, 'noindex, nofollow');
+    const globalSeoAttempt = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token,
+      body: { siteTitle: 'Employee must not change this', categories: [{ id: testCategory.id, seoTitle: 'Rejected global scope' }] },
+    });
+    assert.equal(globalSeoAttempt.status, 400, 'category SEO permission must reject global website SEO fields');
     const unsafeCategoryUpdate = await apiJson('/api/employee/marketing/seo', {
       method: 'PUT', token,
       body: { categories: [{ id: testCategory.id, nameEn: 'Unauthorized category rename', seoTitle: 'Changed' }] },
