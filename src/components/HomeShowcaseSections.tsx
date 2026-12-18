@@ -536,6 +536,14 @@ export function HomeShowcaseSections({
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-classroom-feature-card { animation: none !important; }
         }
+        /* Keep the requested classroom-card light pass independent from the global
+           decorative-motion toggle; accessibility reduced-motion preferences still win. */
+        @media (prefers-reduced-motion: no-preference) {
+          .aec-home-effects .aec-classroom-feature-card.aec-glass-sweep::after {
+            animation: aec-glass-card-sweep 3.2s linear infinite !important;
+            opacity: 1;
+          }
+        }
         @keyframes aec-glass-card-sweep {
           0% { transform: translateX(0) rotate(23.47deg); opacity: 0; }
           12% { opacity: .8; }
