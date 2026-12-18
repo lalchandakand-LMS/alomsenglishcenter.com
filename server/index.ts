@@ -181,7 +181,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       res.json({
         ok: true,
         courseCatalogReady,
-        platform: "Alom's English Center LMS",
+        platform: "Alom's English Center",
         // Preserve the persisted version for UI compatibility while exposing the
         // actual running package version for deployment health checks.
         version,
@@ -579,7 +579,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
             } else if (isLegalPagePath && legalPageMatch) {
               const defaultLegalPages: LegalPage[] = settings.legalPages === undefined ? [
                 { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', contentBn: '', contentEn: '', showInFooter: true, order: 1, metaTitle: 'Privacy Policy | ' + brand, metaDescription: 'Learn how ' + brand + ' handles account, learning, attendance and payment information.', published: true },
-                { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', contentBn: '', contentEn: '', showInFooter: true, order: 2, metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using ' + brand + ' website, LMS and learning services.', published: true },
+                { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', contentBn: '', contentEn: '', showInFooter: true, order: 2, metaTitle: 'Terms & Conditions | ' + brand, metaDescription: 'Terms for using the ' + brand + ' website and learning services.', published: true },
                 { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', contentBn: '', contentEn: '', showInFooter: true, order: 3, metaTitle: 'Refund Policy | ' + brand, metaDescription: 'Read the refund and payment adjustment policy for ' + brand + ' courses.', published: true },
               ] : settings.legalPages;
               const page = (defaultLegalPages || []).find((item) =>
