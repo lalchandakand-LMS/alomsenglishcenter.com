@@ -2278,7 +2278,7 @@ export function AdminWebsiteCmsTab({
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">Search &amp; Social SEO</p>
                   {(() => {
                     const seoPage = draft.landingPageSeo?.[key] || {};
-                    const updateSeo = (field: 'title' | 'description' | 'canonicalUrl' | 'ogImageUrl' | 'robots', value: string) => {
+                    const updateSeo = (field: 'title' | 'description' | 'canonicalUrl' | 'ogImageUrl' | 'robots' | 'targetQueries', value: string) => {
                       setDraft((prev) => ({
                         ...prev,
                         landingPageSeo: {
@@ -2294,6 +2294,7 @@ export function AdminWebsiteCmsTab({
                         <label className="block text-xs font-semibold space-y-1 md:col-span-2"><span>Meta Description</span><textarea rows={2} maxLength={180} value={seoPage.description || ''} onChange={(e) => updateSeo('description', e.target.value)} placeholder="Write a unique, helpful summary for this landing page." className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /><span className={mutedText}>Recommended: 140–160 characters.</span></label>
                         <label className="block text-xs font-semibold space-y-1"><span>Social Sharing Image URL</span><input type="url" value={seoPage.ogImageUrl || ''} onChange={(e) => updateSeo('ogImageUrl', e.target.value)} placeholder="https://..." className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /></label>
                         <label className="block text-xs font-semibold space-y-1"><span>Search Indexing</span><select value={seoPage.robots || 'index, follow'} onChange={(e) => updateSeo('robots', e.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`}><option value="index, follow">Index this page</option><option value="noindex, nofollow">Noindex this page</option></select></label>
+                        <label className="block text-xs font-semibold space-y-1 md:col-span-2"><span>Target Search Phrases (Admin planning only)</span><textarea rows={2} maxLength={500} value={seoPage.targetQueries || ''} onChange={(e) => updateSeo('targetQueries', e.target.value)} placeholder="e.g. IELTS coaching in Bangladesh, Spoken English course, online English classes" className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /><span className={mutedText}>Write relevant Bangla/English search phrases separated by commas. Use these to guide useful page content; they are not inserted as hidden keywords and do not guarantee rankings.</span></label>
                       </div>
                     );
                   })()}

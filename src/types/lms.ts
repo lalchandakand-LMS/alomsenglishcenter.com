@@ -704,6 +704,8 @@ export interface LandingPageSeo {
   canonicalUrl?: string;
   ogImageUrl?: string;
   robots?: 'index, follow' | 'noindex, nofollow';
+  /** Editorial search-intent targets for Admin/Marketing planning; not emitted as meta keywords. */
+  targetQueries?: string;
 }
 
 export interface ThemeColorsSettings {

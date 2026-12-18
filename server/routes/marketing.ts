@@ -74,17 +74,18 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
   if (siteTitle.length > 120 || metaDescription.length > 320 || metaKeywords.length > 500 || canonicalUrl === null || ogImageUrl === null) return null;
   const incomingPages = body.landingPageSeo === undefined ? current.landingPageSeo : body.landingPageSeo;
   if (!incomingPages || typeof incomingPages !== 'object' || Array.isArray(incomingPages)) return null;
-  const landingPageSeo: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow' }> = { ...current.landingPageSeo };
+  const landingPageSeo: Record<string, { title?: string; description?: string; canonicalUrl?: string; ogImageUrl?: string; robots?: 'index, follow' | 'noindex, nofollow'; targetQueries?: string }> = { ...current.landingPageSeo };
   for (const [key, raw] of Object.entries(incomingPages)) {
     if (!(LANDING_KEYS as readonly string[]).includes(key) || !raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const page = raw as Record<string, unknown>;
-    if (Object.keys(page).some((field) => !['title', 'description', 'canonicalUrl', 'ogImageUrl', 'robots'].includes(field))) return null;
+    if (Object.keys(page).some((field) => !['title', 'description', 'canonicalUrl', 'ogImageUrl', 'robots', 'targetQueries'].includes(field))) return null;
     const title = String(page.title ?? '').trim();
     const description = String(page.description ?? '').trim();
     const pageCanonical = validPublicUrl(page.canonicalUrl ?? '', false);
     const pageImage = validPublicUrl(page.ogImageUrl ?? '', true);
     const robots = page.robots === undefined ? undefined : page.robots as 'index, follow' | 'noindex, nofollow';
-    if (title.length > 120 || description.length > 320 || pageCanonical === null || pageImage === null ||
+    const targetQueries = String(page.targetQueries ?? '').trim();
+    if (title.length > 120 || description.length > 320 || targetQueries.length > 500 || pageCanonical === null || pageImage === null ||
         (robots !== undefined && robots !== 'index, follow' && robots !== 'noindex, nofollow')) return null;
     landingPageSeo[key] = {
       ...(title ? { title } : {}),
@@ -92,6 +93,7 @@ function cleanSeo(input: unknown, current: SafeSeo): SafeSeo | null {
       ...(pageCanonical ? { canonicalUrl: pageCanonical } : {}),
       ...(pageImage ? { ogImageUrl: pageImage } : {}),
       ...(robots ? { robots } : {}),
+      ...(targetQueries ? { targetQueries } : {}),
     };
   }
   return { siteTitle, metaDescription, metaKeywords, canonicalUrl, ogImageUrl, landingPageSeo: landingPageSeo as SafeSeo['landingPageSeo'] };
