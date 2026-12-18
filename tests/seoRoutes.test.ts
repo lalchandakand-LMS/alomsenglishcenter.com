@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseInitialAppRoute } from '../src/utils/lmsLogic.js';
+import { parseInitialAppRoute, resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
 import { injectAnalyticsTracking, injectSeoMetadata } from '../server/index.js';
 import { resolveCustomAdminEntryPath } from '../server/config/env.js';
 
@@ -139,4 +139,20 @@ test('invalid analytics IDs are ignored and no tracking script is injected', () 
     gtmContainerId: 'not-a-container',
   });
   assert.equal(html, shell);
+});
+
+
+test('legal-page SEO title uses the configured meta title without appending the brand twice', () => {
+  assert.equal(
+    resolveLegalPageDocumentTitle('Privacy Policy | Alom’s English Center', 'Privacy Policy', 'Alom’s English Center'),
+    'Privacy Policy | Alom’s English Center',
+  );
+  assert.equal(
+    resolveLegalPageDocumentTitle('  ', 'গোপনীয়তা নীতি', 'Alom’s English Center'),
+    'গোপনীয়তা নীতি | Alom’s English Center',
+  );
+  assert.equal(
+    resolveLegalPageDocumentTitle(undefined, 'Terms & Conditions', 'Alom’s English Center'),
+    'Terms & Conditions | Alom’s English Center',
+  );
 });

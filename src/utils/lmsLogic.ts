@@ -939,3 +939,14 @@ export function isSafeExternalHttpUrl(url?: string): boolean {
   if (!trimmed) return false;
   return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
 }
+
+
+/** Use an Admin-configured legal-page SEO title verbatim; otherwise compose a branded title. */
+export function resolveLegalPageDocumentTitle(
+  metaTitle: string | null | undefined,
+  fallbackTitle: string,
+  brandName: string,
+): string {
+  const configuredTitle = metaTitle?.trim();
+  return configuredTitle || `${fallbackTitle} | ${brandName}`;
+}
