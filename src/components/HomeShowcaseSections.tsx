@@ -551,6 +551,10 @@ export function HomeShowcaseSections({
             animation: aec-hero-card-sweep 3.4s ease-in-out infinite !important;
             opacity: 1;
           }
+          .aec-home-effects[data-aec-motion="false"] .aec-classroom-feature-card.aec-glass-sweep::after {
+            animation: aec-hero-card-sweep 3.4s ease-in-out infinite !important;
+            opacity: 1;
+          }
         }
         @keyframes aec-glass-card-sweep {
           0% { transform: translateX(0) rotate(23.47deg); opacity: 0; }
