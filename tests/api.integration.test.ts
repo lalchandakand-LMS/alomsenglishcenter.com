@@ -4462,7 +4462,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
           const data = { rooms: [{ name: 'aec-' + actualClassId, numParticipants: 12, maxParticipants: 100 }] };
           return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
         }
-        roomServiceCalls.push({ method, body, authorization: bearerToken });
+        roomServiceCalls.push({ method, body, authorization: `Bearer ${bearerToken}` });
         const data = method === 'ListParticipants'
           ? { participants: [{
               identity: studentUid,
