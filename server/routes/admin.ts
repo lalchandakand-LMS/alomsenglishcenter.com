@@ -18,6 +18,8 @@ import { mapEnrollmentRow } from './learning.js';
 import type { SiteSettings, UserRole } from '../../src/types/lms.js';
 import { isStoreProductCategory, STORE_PRODUCT_CATEGORIES, validateCourseDraft } from '../../src/utils/lmsLogic.js';
 import { parseJsonArray, parseJsonRecord } from '../utils/json.js';
+import { transitionAddonLifecycle } from '../services/addonLifecycle.js';
+import type { AddonLifecycleState } from '../services/addonTypes.js';
 
 export const adminRouter = Router();
 
@@ -145,6 +147,85 @@ export async function requireAdminPin(
     res.status(500).json({ error: 'Unable to validate Admin PIN session.' });
   }
 }
+
+
+// Advanced Addon Manager: only the sole Admin, with a fresh PIN grant, can
+// inspect safe lifecycle metadata or change an installed addon's lifecycle.
+const ADDON_LIFECYCLE_STATES = new Set<AddonLifecycleState>([
+  'installed', 'configured', 'tested', 'enabled', 'degraded', 'disabled',
+]);
+
+adminRouter.get('/addons', requireAdminPin, async (_req: AuthenticatedRequest, res) => {
+  try {
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      `SELECT r.addon_id, r.lifecycle_state, r.last_test_status, r.last_test_at,
+              r.last_error_summary, r.installed_at, r.updated_at, r.updated_by,
+              CASE WHEN c.addon_id IS NULL THEN 0 ELSE 1 END AS configured,
+              CASE WHEN c.encrypted_credentials_json IS NULL THEN 0 ELSE 1 END AS secret_present,
+              c.provider_id
+       FROM addon_registry r
+       LEFT JOIN addon_provider_configs c ON c.addon_id = r.addon_id
+       ORDER BY r.addon_id ASC`
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ addons: rows.map((row) => ({
+      addonId: String(row.addon_id),
+      lifecycleState: String(row.lifecycle_state),
+      testStatus: String(row.last_test_status),
+      lastTestAt: row.last_test_at ? String(row.last_test_at) : null,
+      safeErrorSummary: String(row.last_error_summary || ''),
+      installedAt: String(row.installed_at),
+      updatedAt: String(row.updated_at),
+      updatedBy: String(row.updated_by),
+      configured: Number(row.configured) === 1,
+      secretPresent: Number(row.secret_present) === 1,
+      providerId: row.provider_id ? String(row.provider_id) : null,
+    })) });
+  } catch {
+    res.status(500).json({ error: 'Addon registry could not be loaded.' });
+  }
+});
+
+adminRouter.patch('/addons/:addonId/lifecycle', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  const body = req.body as { lifecycleState?: string; reason?: string };
+  const nextState = String(body.lifecycleState || '') as AddonLifecycleState;
+  if (!ADDON_LIFECYCLE_STATES.has(nextState)) {
+    res.status(400).json({ error: 'A valid addon lifecycle state is required.' });
+    return;
+  }
+  const reason = String(body.reason || '').trim();
+  if (reason.length > 160) {
+    res.status(400).json({ error: 'Reason must be 160 characters or fewer.' });
+    return;
+  }
+  try {
+    const db = getDb();
+    const lifecycleState = await transitionAddonLifecycle(db, {
+      addonId: String(req.params.addonId || ''),
+      nextState,
+      actorUid: req.user!.uid,
+      action: 'lifecycle_change',
+      safeDetails: reason ? { reason } : {},
+    });
+    res.json({ ok: true, addonId: String(req.params.addonId), lifecycleState });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (message === 'Addon is not installed.') {
+      res.status(404).json({ error: message });
+      return;
+    }
+    if (message.startsWith('Invalid addon lifecycle transition:')) {
+      res.status(409).json({ error: message });
+      return;
+    }
+    if (message === 'Invalid addon identifier.' || message === 'A valid Admin actor is required.') {
+      res.status(400).json({ error: message });
+      return;
+    }
+    res.status(500).json({ error: 'Addon lifecycle change failed.' });
+  }
+});
 
 
 
