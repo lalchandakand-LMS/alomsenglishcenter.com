@@ -1208,6 +1208,24 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
   }
 
+  // Payment verification notes reject non-text values and oversized payloads before persistence.
+  const invalidVerificationNoteType = await apiJson<{ error: string }>(
+    `/api/admin/payments/${createdPaymentId}/verify`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'verified', note: 12345 } }
+  );
+  assert.equal(invalidVerificationNoteType.status, 400);
+  const oversizedVerificationNote = await apiJson<{ error: string }>(
+    `/api/admin/payments/${createdPaymentId}/verify`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'verified', note: 'x'.repeat(1001) } }
+  );
+  assert.equal(oversizedVerificationNote.status, 400);
+  const validVerificationNoteBoundary = await apiJson<{ id: string; status: string }>(
+    `/api/admin/payments/${createdPaymentId}/verify`,
+    { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'verified', note: 'x'.repeat(1000) } }
+  );
+  assert.equal(validVerificationNoteBoundary.status, 200);
+  assert.equal(validVerificationNoteBoundary.data.status, 'verified');
+
   // Admin verifies pending student payment
   const approveRes = await apiJson<{ id: string; status: string }>(
     `/api/admin/payments/${createdPaymentId}/verify`,
