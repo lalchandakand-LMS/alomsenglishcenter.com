@@ -9,6 +9,7 @@ import { createDatabaseAdapter, setDbForTesting, type DatabaseAdapter } from '..
 import { createLmsApp } from '../server/index.js';
 import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } from '../server/middleware/auth.js';
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
+import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -4302,24 +4303,17 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       process.env.LIVEKIT_URL = 'wss://live.example.test';
       process.env.LIVEKIT_API_KEY = 'aec-test-api-key';
       process.env.LIVEKIT_API_SECRET = 'aec-test-secret-that-is-at-least-thirty-two-characters';
-      const originalFetch = globalThis.fetch;
       const liveKitRoomCalls: Array<{ method: string; body: Record<string, unknown> }> = [];
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (!url.startsWith('https://live.example.test/')) return originalFetch(input, init);
-        const method = url.endsWith('/CreateRoom') ? 'CreateRoom' : 'ListRooms';
-        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+      setLiveKitApiRequestOverrideForTests(async (_config, method, body) => {
         liveKitRoomCalls.push({ method, body });
         if (method === 'ListRooms') {
           const created = liveKitRoomCalls.some((call) => call.method === 'CreateRoom');
-          return new Response(JSON.stringify({
-            rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [],
-          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          const data = { rooms: created ? [{ name: `aec-${actualClassId}`, maxParticipants: 100 }] : [] };
+          return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
         }
-        return new Response(JSON.stringify({ name: `aec-${actualClassId}`, maxParticipants: 100 }), {
-          status: 200, headers: { 'Content-Type': 'application/json' },
-        });
-      }) as typeof fetch;
+        const data = { name: `aec-${actualClassId}`, maxParticipants: 100 };
+        return { status: 200, ok: true, json: async () => data, text: async () => JSON.stringify(data) };
+      });
       try {
         const startedLiveKit = await apiJson<{ status: string; mode: string; room: { maxParticipants: number } }>(
           '/api/live-classroom/' + actualClassId + '/start',
@@ -4346,7 +4340,7 @@ test('AEC cPanel classroom enforces batch enrollment and relays authenticated si
       assert.deepEqual(liveKitJoin.data.iceServers, [], 'SFU clients use LiveKit ICE configuration, not the legacy P2P TURN list');
 
       } finally {
-        globalThis.fetch = originalFetch;
+        setLiveKitApiRequestOverrideForTests();
       }
     } finally {
       if (previousStartLiveKitEnv.url === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = previousStartLiveKitEnv.url;
