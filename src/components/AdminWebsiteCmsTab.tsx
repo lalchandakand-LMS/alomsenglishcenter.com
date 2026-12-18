@@ -770,7 +770,7 @@ export function AdminWebsiteCmsTab({
               <div className="mb-3 flex items-center justify-between gap-2"><span className="text-xs font-bold">Live preview</span><span className={`text-[10px] ${mutedText}`}>Illustrative card</span></div>
               <div className="aec-admin-light-sweep-preview relative mx-auto flex h-24 max-w-md items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-slate-800 to-slate-950 text-sm font-extrabold text-white shadow-xl"
                 style={sweepPreviewStyle}>
-                Alom’s English Center
+                <span className="relative z-10">Alom’s English Center</span>
               </div>
               <p className={`mt-2 text-[10px] ${mutedText}`}>Preview follows your selected speed, brightness, color and style. Your device’s reduced-motion preference is respected on the public site.</p>
             </div>
