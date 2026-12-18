@@ -202,6 +202,12 @@ async function saveSeo(req: AuthenticatedRequest, res: Response) {
     await responseData(req, res);
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'SEO settings could not be saved.' }); }
 }
+function isValidCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function validCampaignInput(body: Record<string, unknown>) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const objective = typeof body.objective === 'string' ? body.objective.trim() : '';
@@ -211,8 +217,8 @@ function validCampaignInput(body: Record<string, unknown>) {
   const endDate = String(body.endDate || '');
   const budget = Number(body.requestedBudgetBdt || 0);
   if (title.length < 3 || title.length > 120 || objective.length > 500 || content.length > 10000 ||
-      !PLATFORM_VALUES.includes(platform) || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate ||
+      !PLATFORM_VALUES.includes(platform) || !isValidCalendarDate(startDate) ||
+      !isValidCalendarDate(endDate) || endDate < startDate ||
       !Number.isFinite(budget) || budget < 0 || budget > 100000000) return null;
   return { title, objective, content, platform, startDate, endDate, requestedBudgetBdt: Math.round(budget) };
 }
