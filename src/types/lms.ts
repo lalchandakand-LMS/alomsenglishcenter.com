@@ -689,6 +689,13 @@ export interface SeoMetaSettings {
   cdnBaseUrl: string;
   schemaOrgPhone: string;
   schemaOrgAddress: string;
+  /** Verified Google Business Profile and Maps references; never used as proof of ownership. */
+  googleBusinessProfileUrl?: string;
+  googleMapsUrl?: string;
+  schemaOrgAddressLocality?: string;
+  schemaOrgAddressRegion?: string;
+  schemaOrgPostalCode?: string;
+  schemaOrgAddressCountry?: string;
 }
 
 export interface LandingPageSeo {
