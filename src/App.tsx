@@ -634,7 +634,7 @@ export default function App() {
     const homepageShareTitle = siteSettings.seoMeta?.siteTitle?.trim() || 'Aloms English Center';
     const documentTitle = activeView === 'home' ? homepageShareTitle : title + ' | ' + brand;
     const defaultDescription = legalPage
-      ? (legalPage.metaDescription || (lang === 'bn' ? legalPage.contentBn : legalPage.contentEn)).replace(/\\s+/g, ' ').slice(0, 200)
+      ? (legalPage.metaDescription || (lang === 'bn' ? legalPage.contentBn : legalPage.contentEn)).replace(/\s+/g, ' ').slice(0, 200)
       : course
         ? (course.subtitle || course.title) + ' — course details, lessons and enrollment at ' + brand + '.'
         : activeView === 'landing-category'
