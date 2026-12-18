@@ -10,7 +10,7 @@ export const employeePortalRouter = Router();
 export const EMPLOYEE_PERMISSION_KEYS = [
   'students.read', 'students.manage',
   'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage',
-  'courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'reports.read', 'branches.read', 'certificates.read', 'seo.manage', 'marketing.promote',
+  'courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'reports.read', 'branches.read', 'certificates.read', 'payments.export', 'seo.manage', 'marketing.promote',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
@@ -442,6 +442,37 @@ employeePortalRouter.get('/employee/admissions', requireRole('employee'), requir
     res.setHeader('Cache-Control', 'no-store');
     res.json({ applications: rows.map((row) => ({ id: String(row.id), applicantName: String(row.applicant_name), phone: String(row.phone), email: String(row.email || ''), courseId: String(row.course_id || ''), status: String(row.status), createdAt: String(row.created_at) })) });
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch admissions.' }); }
+});
+
+employeePortalRouter.get('/employee/payments/export.csv', requireRole('employee'), requireEmployeePermission('payments.export'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const db = getDb();
+    const rows = await db.all<Record<string, unknown>>(
+      'SELECT tx_id, student_name, course_title, amount_bdt, status, created_at FROM payment_transactions WHERE branch_id = ? ORDER BY created_at DESC',
+      [branchId]
+    );
+    const csvCell = (value: unknown) => {
+      let cell = String(value ?? '');
+      if (/^[\\t\\r ]*[=+\\-@]/.test(cell)) cell = "'" + cell;
+      return '"' + cell.replace(/"/g, '""') + '"';
+    };
+    const csv = [
+      ['Transaction ID', 'Student', 'Course', 'Amount (BDT)', 'Status', 'Created At'],
+      ...rows.map((row) => [row.tx_id, row.student_name, row.course_title, row.amount_bdt, row.status, row.created_at]),
+    ].map((line) => line.map(csvCell).join(',')).join('\\r\\n');
+    await db.run(
+      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [crypto.randomUUID(), req.user!.email, 'employee', 'employee_payments_exported', 'Exported ' + rows.length + ' payment records for assigned branch ' + branchId + '.', new Date().toISOString()]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="aec-branch-payment-history.csv"');
+    res.send('\\uFEFF' + csv);
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to export branch payments.' });
+  }
 });
 
 employeePortalRouter.get('/employee/payments', requireRole('employee'), requireEmployeePermission('payments.read'), async (req: AuthenticatedRequest, res) => {
