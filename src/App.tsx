@@ -49,6 +49,7 @@ import { AuthModal } from './components/AuthModal';
 import { StudyCoachWidget } from './components/StudyCoachWidget';
 import { SeoPixelManager } from './components/SeoPixelManager';
 import { AecLoadingOverlay } from './components/AecLoadingOverlay';
+import { LegalPagesManager } from './components/LegalPagesManager';
 
 const SEEN_NOTIF_KEY = 'aec_seen_notifications';
 const SEO_SITE_URL = 'https://alomsenglishcenter.com';
@@ -120,6 +121,7 @@ export default function App() {
   });
 
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
+  const [legalPageSlug] = useState(() => window.location.pathname.replace(/^\/+|\/+$/g, ''));
   const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -912,6 +914,8 @@ export default function App() {
             />
           </>
         )}
+
+        {activeView === 'legal-page' && <LegalPagesManager lang={lang} slug={legalPageSlug} settings={siteSettings} />}
 
         {activeView === 'landing-category' && (
           <CategoryLandingView
