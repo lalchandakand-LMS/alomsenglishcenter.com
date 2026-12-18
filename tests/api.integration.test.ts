@@ -5709,3 +5709,94 @@ test('Admin light sweep controls persist with safe bounded values', async () => 
     assert.equal(restored.status, 200);
   }
 });
+
+
+test('Marketing Officer SEO and campaign workflows enforce explicit permissions and Admin approval', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id, 'An active branch is required to create an employee account.');
+  const email = `marketing-workflow-${Date.now()}@example.com`;
+  let uid = '';
+  let campaignId = '';
+  try {
+    const created = await apiJson<{ user: { uid: string; role: string }; permissions: string[] }>(
+      '/api/admin/employees',
+      { method: 'POST', token: adminToken, body: { displayName: 'Marketing Workflow Test', email, password: 'MarketingSecure!2026', jobTitle: 'Marketing Officer', branchId: branch.id, permissions: ['marketing.promote'] } },
+    );
+    assert.equal(created.status, 201);
+    uid = created.data.user.uid;
+    assert.equal(created.data.user.role, 'employee');
+    const login = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email, password: 'MarketingSecure!2026' },
+    });
+    assert.equal(login.status, 200);
+    let token = login.data.token;
+    const seoDenied = await apiJson('/api/employee/marketing', { token });
+    assert.equal(seoDenied.status, 403, 'marketing.promote must not grant SEO editing access');
+    const campaignsAllowed = await apiJson<{ campaigns: unknown[] }>('/api/employee/marketing/campaigns', { token });
+    assert.equal(campaignsAllowed.status, 200, 'marketing.promote must allow access to the campaign workspace');
+
+    const granted = await apiJson('/api/admin/employees/' + encodeURIComponent(uid), {
+      method: 'PATCH', token: adminToken, body: { permissions: ['seo.manage', 'marketing.promote'] },
+    });
+    assert.equal(granted.status, 200);
+    const relogin = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email, password: 'MarketingSecure!2026' },
+    });
+    assert.equal(relogin.status, 200);
+    token = relogin.data.token;
+
+    const seoWorkspace = await apiJson<{ seo: { siteTitle: string; metaDescription: string } }>('/api/employee/marketing', { token });
+    assert.equal(seoWorkspace.status, 200);
+    assert.equal(typeof seoWorkspace.data.seo.siteTitle, 'string');
+    const savedSeo = await apiJson('/api/employee/marketing/seo', {
+      method: 'PUT', token,
+      body: { siteTitle: "Alom's English Center", metaDescription: 'English learning for IELTS and career.', metaKeywords: '', canonicalUrl: 'https://alomsenglishcenter.com/', ogImageUrl: '', landingPageSeo: {} },
+    });
+    assert.equal(savedSeo.status, 200, 'seo.manage must allow safe public SEO metadata updates');
+
+    const today = new Date().toISOString().slice(0, 10);
+    const createdCampaign = await apiJson<{ campaign: { id: string; status: string; requestedBudgetBdt: number } }>('/api/employee/marketing/campaigns', {
+      method: 'POST', token,
+      body: { title: 'Marketing approval test', platform: 'facebook', objective: 'Test approval workflow', content: 'Test campaign content', startDate: today, endDate: today, requestedBudgetBdt: 5000, submitForApproval: true },
+    });
+    assert.equal(createdCampaign.status, 201);
+    campaignId = createdCampaign.data.campaign.id;
+    assert.equal(createdCampaign.data.campaign.status, 'pending_approval');
+    const employeeApprovalAttempt = await apiJson('/api/employee/marketing/campaigns/' + encodeURIComponent(campaignId), {
+      method: 'PATCH', token, body: { status: 'approved', approvedBudgetBdt: 5000 },
+    });
+    assert.equal(employeeApprovalAttempt.status, 403, 'Marketing Officer cannot approve a campaign or set an approved budget');
+
+    const adminWorkspace = await apiJson<{ campaigns: Array<{ id: string; status: string }> }>('/api/admin/marketing', { token: adminToken });
+    assert.equal(adminWorkspace.status, 200);
+    assert.ok(adminWorkspace.data.campaigns.some((item) => item.id === campaignId && item.status === 'pending_approval'));
+    const approved = await apiJson<{ campaign: { status: string; approvedBudgetBdt: number } }>('/api/admin/marketing/campaigns/' + encodeURIComponent(campaignId), {
+      method: 'PATCH', token: adminToken, body: { status: 'approved', approvedBudgetBdt: 4500, adminNote: 'Approved for test.' },
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.data.campaign.status, 'approved');
+    assert.equal(approved.data.campaign.approvedBudgetBdt, 4500);
+    const employeeEditAfterApproval = await apiJson('/api/employee/marketing/campaigns/' + encodeURIComponent(campaignId), {
+      method: 'PATCH', token, body: { title: 'Attempted post-approval edit' },
+    });
+    assert.equal(employeeEditAfterApproval.status, 403, 'Marketing Officer cannot change a campaign after Admin approval');
+  } finally {
+    if (campaignId) {
+      await db.transaction(async (tx) => {
+        const row = await tx.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
+        if (row?.setting_json) {
+          const settings = JSON.parse(row.setting_json) as { marketingCampaigns?: Array<{ id: string }> };
+          settings.marketingCampaigns = (settings.marketingCampaigns || []).filter((item) => item.id !== campaignId);
+          await tx.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [JSON.stringify(settings), new Date().toISOString()]);
+        }
+      });
+    }
+    if (uid) {
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [uid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [uid]);
+      await db.run('DELETE FROM user_sessions WHERE user_uid = ?', [uid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [uid]);
+    }
+  }
+});
