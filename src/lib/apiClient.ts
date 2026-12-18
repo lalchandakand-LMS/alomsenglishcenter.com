@@ -1461,6 +1461,41 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
+  // Admin Addon Manager registry and provider configuration (credentials are write-only).
+  getAdminAddons: () =>
+    request<{ addons: Array<{
+      addonId: string;
+      lifecycleState: 'installed' | 'configured' | 'tested' | 'enabled' | 'degraded' | 'disabled';
+      testStatus: string;
+      lastTestAt: string | null;
+      safeErrorSummary: string;
+      installedAt: string;
+      updatedAt: string;
+      updatedBy: string;
+      configured: boolean;
+      secretPresent: boolean;
+      providerId: string | null;
+      endpoint: string | null;
+    }> }>('/api/admin/addons'),
+
+  updateAdminAddonLifecycle: (addonId: string, lifecycleState: 'installed' | 'configured' | 'tested' | 'enabled' | 'degraded' | 'disabled', reason?: string) =>
+    request<{ ok: boolean; addonId: string; lifecycleState: string }>(
+      `/api/admin/addons/${encodeURIComponent(addonId)}/lifecycle`,
+      { method: 'PATCH', body: JSON.stringify({ lifecycleState, reason }) }
+    ),
+
+  saveAdminAddonProviderConfig: (addonId: string, config: { providerId: 'livekit'; endpoint: string; apiKey: string; apiSecret: string }) =>
+    request<{ ok: boolean; addonId: string; providerId: string; secretPresent: boolean }>(
+      `/api/admin/addons/${encodeURIComponent(addonId)}/provider-config`,
+      { method: 'PUT', body: JSON.stringify(config) }
+    ),
+
+  testAdminAddonProviderConnection: (addonId: string) =>
+    request<{ ok: boolean; message: string; checkedAt: string }>(
+      `/api/admin/addons/${encodeURIComponent(addonId)}/test-connection`,
+      { method: 'POST' }
+    ),
+
   // Study Coach
   askStudyCoach: (prompt: string, lang: 'bn' | 'en') =>
     request<{ answer: string; mode: string; recommendedCourseIds: string[] }>(
