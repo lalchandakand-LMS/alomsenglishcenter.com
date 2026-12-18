@@ -3914,6 +3914,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(noAdmissionReview.status, 403, 'employee must not review admissions without the explicit permission');
   const noPaymentVerify = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: employeeToken, body: { status: 'verified' } });
   assert.equal(noPaymentVerify.status, 403, 'employee must not verify payments without the explicit permission');
+  const noPaymentExport = await apiJson('/api/employee/payments/export.csv', { token: employeeToken });
+  assert.equal(noPaymentExport.status, 403, 'employee must not export payments without the explicit permission');
   const noAttendanceManage = await apiJson('/api/employee/attendance/test-id', { method: 'PATCH', token: employeeToken, body: { sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
   assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
   const noAttendanceCreate = await apiJson('/api/employee/attendance', { method: 'POST', token: employeeToken, body: { studentEmail: 'student@example.com', courseTitle: 'Test Course', sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
@@ -5572,6 +5574,96 @@ test('Admin legal pages validate safe unique slugs, persist publication state, a
       "UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'",
       [originalRow.setting_json, originalRow.updated_at],
     );
+  }
+});
+
+
+test('employee payment export is separately permissioned, branch-scoped, and formula-safe', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id);
+
+  const marker = crypto.randomUUID();
+  const otherBranchId = 'qa-export-branch-' + marker;
+  const employeeEmail = 'accountant-export-' + marker + '@example.com';
+  const employeePassword = 'AccountantExportSecure!2026';
+  let employeeUid = '';
+  const ownStudentUid = 'usr-accountant-own-' + marker;
+  const otherStudentUid = 'usr-accountant-other-' + marker;
+  const ownPaymentId = 'payment-accountant-own-' + marker;
+  const otherPaymentId = 'payment-accountant-other-' + marker;
+
+  try {
+    // Keep this integration test self-contained even when the seed database
+    // has only one active branch.
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherBranchId, 'পরীক্ষা শাখা', 'QA Export Branch', '', '', 'Dhaka', '', 1, 9999],
+    );
+    const otherBranch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [otherBranchId]);
+    assert.ok(otherBranch?.id, 'The temporary active branch must exist for export isolation.');
+
+    const created = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'Branch Accountant Export QA', email: employeeEmail, password: employeePassword, jobTitle: 'Accountant', branchId: branch.id, permissions: ['payments.export'] },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.user.role, 'employee');
+    employeeUid = created.data.user.uid;
+
+    const login = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email: employeeEmail, password: employeePassword },
+    });
+    assert.equal(login.status, 200);
+
+    const readDenied = await apiJson('/api/employee/payments', { token: login.data.token });
+    assert.equal(readDenied.status, 403, 'Export permission must not implicitly grant payment-list access.');
+    const verifyDenied = await apiJson('/api/employee/payments/test-id/verify', { method: 'PATCH', token: login.data.token, body: { status: 'verified' } });
+    assert.equal(verifyDenied.status, 403, 'Export permission must not grant payment verification authority.');
+
+    const now = new Date().toISOString();
+    for (const [uid, mail, name, branchId] of [
+      [ownStudentUid, 'own-' + marker + '@example.com', '=HYPERLINK("https://example.com")', branch.id],
+      [otherStudentUid, 'other-' + marker + '@example.com', 'Other Branch Payment Student', otherBranch.id],
+    ]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, mail, 'test-hash-not-used-for-login', name, '', 'student', branchId, now],
+      );
+    }
+    const insertPayment = "INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, branch_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)";
+    await db.run(insertPayment, [ownPaymentId, 'TX-ACCOUNTANT-OWN-' + marker, ownStudentUid, '=HYPERLINK("https://example.com")', 'own-' + marker + '@example.com', '', 'accountant-course-own', 'Accountant Export Course', 'bKash', 1500, 1500, branch.id, now]);
+    await db.run(insertPayment, [otherPaymentId, 'TX-ACCOUNTANT-OTHER-' + marker, otherStudentUid, 'Other Branch Payment Student', 'other-' + marker + '@example.com', '', 'accountant-course-other', 'Other Branch Course', 'Nagad', 2500, 2500, otherBranch.id, now]);
+
+    const response = await fetch(`${baseUrl}/api/employee/payments/export.csv`, {
+      headers: { Authorization: `Bearer ${login.data.token}` },
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type') || '', /text\/csv/i);
+    assert.match(response.headers.get('cache-control') || '', /no-store/i);
+    const csvBytes = Buffer.from(await response.arrayBuffer());
+    assert.deepEqual([...csvBytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'CSV should include a UTF-8 BOM for spreadsheet compatibility.');
+    const csv = csvBytes.toString('utf8');
+    assert.ok(csv.includes('TX-ACCOUNTANT-OWN-' + marker));
+    assert.ok(!csv.includes('TX-ACCOUNTANT-OTHER-' + marker), 'Employee export must exclude other-branch payments.');
+    assert.ok(csv.includes("'=HYPERLINK"), 'Spreadsheet formula-like values must be neutralized.');
+    assert.ok(csv.startsWith('\uFEFF'), 'CSV should include a UTF-8 BOM for spreadsheet compatibility.');
+
+    const audit = await db.get<{ total: number | string }>(
+      "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?",
+      ['%' + employeeUid + '%'],
+    );
+    assert.equal(Number(audit?.total || 0), 1, 'Sensitive payment exports must be audit logged.');
+  } finally {
+    await db.run('DELETE FROM payment_transactions WHERE id IN (?, ?)', [ownPaymentId, otherPaymentId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?) AND role = ?', [ownStudentUid, otherStudentUid, 'student']);
+    if (employeeUid) {
+      await db.run("DELETE FROM activity_logs WHERE action_type = 'employee_payments_exported' AND summary LIKE ?", ['%' + employeeUid + '%']);
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [employeeUid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [employeeUid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [employeeUid]);
+    }
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
   }
 });
 

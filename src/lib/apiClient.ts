@@ -1059,6 +1059,24 @@ export const apiClient = {
   getEmployeePayments: () =>
     request<{ payments: Array<{ id: string; transactionId: string; studentName: string; courseTitle: string; amountBdt: number; status: string; createdAt: string }> }>('/api/employee/payments'),
 
+  downloadEmployeePaymentsCsv: async () => {
+    const headers = new Headers();
+    const token = getStoredToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch('/api/employee/payments/export.csv', { credentials: 'include', headers });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({})) as { error?: string };
+      throw new ApiError(payload.error || `Payment export failed (${response.status})`, response.status);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aec-branch-payment-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   getEmployeeAttendance: () =>
     request<{ attendance: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }> }>('/api/employee/attendance'),
 
