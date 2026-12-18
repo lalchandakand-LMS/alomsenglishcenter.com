@@ -562,10 +562,10 @@ export function HomeShowcaseSections({
             left: -55%;
             width: var(--aec-card-sweep-width, 34%);
             background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
-            filter: blur(var(--aec-card-sweep-blur, 5px));
+            filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.2));
             transform: translate3d(-180%, 0, 0) skewX(-18deg);
             animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite !important;
-            opacity: var(--aec-card-sweep-brightness, .82);
+            opacity: 1;
           }
           .aec-home-effects[data-aec-classroom-sweep="false"] .aec-classroom-feature-card.aec-glass-sweep::after {
             animation: none !important;
