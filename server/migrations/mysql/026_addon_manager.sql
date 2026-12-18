@@ -31,3 +31,7 @@ CREATE TABLE IF NOT EXISTS addon_audit_events (
   created_at VARCHAR(64) NOT NULL,
   KEY idx_addon_audit_events_addon_created (addon_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Live Class is the first optional addon; provider connection remains off until Admin configures it.
+INSERT IGNORE INTO addon_registry (addon_id, lifecycle_state, last_test_status, last_test_at, last_error_summary, installed_at, updated_at, updated_by)
+VALUES ('aec.live-class', 'installed', 'never', NULL, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system');
