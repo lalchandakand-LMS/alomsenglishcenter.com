@@ -729,7 +729,7 @@ adminRouter.get('/batches', requireAdminPin, async (req: AuthenticatedRequest, r
     const db = getDb();
     const [rows, count] = await Promise.all([
       db.all<Record<string, unknown>>(
-        'SELECT * FROM course_batches' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        'SELECT course_batches.*, (SELECT COUNT(*) FROM enrollments e WHERE e.batch_id = course_batches.id AND e.status IN (\'active\', \'completed\')) AS enrolled_count FROM course_batches' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
         [...params, paging.limit, paging.offset]
       ),
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM course_batches' + where, params),
@@ -740,6 +740,7 @@ adminRouter.get('/batches', requireAdminPin, async (req: AuthenticatedRequest, r
       id: String(row.id), courseId: String(row.course_id), name: String(row.name),
       startsAt: String(row.starts_at || ''), endsAt: String(row.ends_at || ''),
       active: Number(row.active ?? 1) === 1, createdAt: String(row.created_at || ''),
+      enrolledCount: Number(row.enrolled_count || 0),
     })), page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load batch directory.';
