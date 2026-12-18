@@ -17,35 +17,33 @@ Security controls are enforced by the Express backend and route guards. Client-s
 
 ## 2. Sessions, Devices & Cookies
 
-- Login sessions are HMAC-SHA256 signed and expire after **7 days**. The token contains the user UID, role, expiry, session version and a tracked session ID.
-- The HTTP-only cookie is named aec_lms_session; it uses SameSite=Lax and is marked Secure on production HTTPS requests.
-- The same session token is also returned to API clients for Bearer authentication. Keep it private; do not place it in public URLs or share it.
-- Each login creates a row in user_sessions, recording a bounded user-agent/device label, creation time, last-seen time, expiry and revocation state. Device history is retained for up to 90 days; the Admin UI/API lists the latest 100 sessions for a user.
-- Admin can inspect a user's device sessions, revoke one other device session, or revoke all sessions for another user. For safety, the current Admin session cannot be revoked through these actions.
-- Revoking all sessions increments the user's session_version and marks active session rows revoked in a transaction. Role/status changes and employee access changes also invalidate existing sessions.
-- Authenticated requests reload the active user from the database and validate session expiry, tracked-session revocation and session version. A stale or revoked session does not authenticate.
-- A separate per-device revocation mechanism for the stateless Admin PIN grant is not implemented; the 2-hour grant lifetime remains the limit for that credential.
+- Login sessions are HMAC-SHA256 signed and expire after 7 days. The token contains the user UID, role, expiry, session version and a tracked session ID.
+- The HTTP-only cookie is named aec_lms_session; it uses SameSite=Lax and is marked Secure on production HTTPS requests. The same token is also returned to API clients for Bearer authentication; keep it private.
+- Each login creates a row in user_sessions with a bounded user-agent/device label, creation time, last-seen time, expiry and revocation state. Device history older than 90 days is pruned during a new login. The Admin API lists the latest 100 sessions for a user.
+- Admin can inspect a user's device sessions, revoke one other device session, or revoke all sessions for another user. The current Admin session cannot be revoked through these actions.
+- Revoking all sessions increments the user's session_version and marks active session rows revoked in a database transaction. Employee access changes also increment the version and revoke existing employee sessions.
+- Authenticated requests reload the active user from the database and validate token expiry, tracked-session revocation and session version. A stale or revoked session does not authenticate.
+- Logout revokes all tracked sessions and increments the account session version, invalidating other sessions for that account as well.
+- Per-device revocation of the separate stateless Admin PIN grant is not implemented.
 
 ## 3. Server-Side Roles & Employee Permissions
 
 | Area | Allowed principal | Scope |
 | --- | --- | --- |
-| Public registration | Public | The server creates a student; client-supplied role fields are ignored. Email verification is required before a new registration receives a session. |
+| Public registration | Public | The server creates a student; client-supplied role fields are ignored. New registrations must verify email before receiving a session. |
 | Student learning | student, admin | Student learning records are scoped to the signed-in student. |
-| Teacher Studio | teacher, admin | Teachers are limited to courses/classes assigned to their account. |
-| Branch operations | branch_manager, admin | Branch Managers are restricted to their assigned branch. |
+| Teacher Studio | teacher, admin | Teacher access is limited to assigned courses/classes. |
+| Branch operations | branch_manager, admin | Branch Manager operations are restricted to the assigned branch. |
 | Guardian overview | guardian, admin | Reports are linked to the guardian's registered account and associated students. |
 | Employee workspace | employee | A separate non-Admin principal with explicit permission grants and assigned-branch scope. |
-| Admin management | admin | Admin-only router and update/backup/restore operations remain Admin-only; protected management actions require the Admin PIN grant unless the PIN requirement is explicitly disabled. |
+| Admin management | admin | Admin-only router and management operations remain Admin-only; protected actions additionally require a valid Admin PIN grant. |
 
 - There is exactly one Admin principal. Employees are not Admins and cannot access the Admin router, Admin PIN grant endpoint, or platform backup/restore functions.
-- Employee job titles (for example, Manager, Branch Manager, Teacher, Marketing Officer or Accountant) are descriptive profile data. A job title never grants permissions automatically.
-- The Admin explicitly assigns employee permissions. Current employee permission-backed workflows include student read/manage; admission read/review (approval remains Admin-only); payment read/verify for pending transactions; attendance read/manage; course read/manage; live-class read/manage; branch reports/details; certificate read; SEO management; and promotion campaign planning.
-- Employee data access is enforced by dedicated server endpoints and branch-filtered database queries. A branch-scoped employee cannot access another branch's records merely by changing a URL or client-side filter.
-- Marketing Officers with seo.manage can edit the limited public SEO fields exposed by the Marketing workspace; this does not expose analytics credentials, system settings, security settings or the full Website CMS. Staff with marketing.promote can create and edit their own draft campaigns and submit them for Admin approval. Only Admin can approve/reject a campaign or set its approved budget. Automatic Facebook/Google publishing and ad spending are not connected.
-- Admin controls employee creation, branch, job title, permissions and active status. Changes are audited and invalidate existing employee sessions.
-
-Branch assignment is not editable through self-service profile updates. Admin manages role and branch assignment.
+- Employee job titles (Manager, Branch Manager, Teacher, Marketing Officer, Accountant, etc.) are descriptive profile data. A job title never grants permissions automatically.
+- The Admin explicitly assigns employee permissions. Available keys include student read/manage; admission read/review; payment read/verify; attendance read/manage; course read/manage; live-class read/manage; reports read; branches read; certificates read; SEO management; and promotion campaign planning.
+- Employee permission checks are performed on the server. Branch-scoped employee endpoints use the employee's active assigned branch rather than trusting a branch ID supplied by the browser.
+- The Marketing workspace exposes only a limited public SEO field set to staff with seo.manage; it does not expose analytics credentials, system/security settings or the full Website CMS. Staff with marketing.promote can create/edit their own draft or rejected campaigns and submit them for Admin review. Staff cannot approve campaigns, set approved budgets or publish externally. Admin reviews campaign status and approved budget. External Facebook/Google ad publishing and spend are not connected.
+- Admin controls employee creation, branch, job title, permissions and active status. Employee access changes are audited and invalidate existing employee sessions.
 
 ## 4. Persistent Rate Limiting
 
@@ -62,21 +60,21 @@ Sensitive authentication and verification windows use the shared auth_rate_limit
 
 ## 5. CSRF / Origin Protection & Response Headers
 
-- API mutation methods (POST, PUT, PATCH, DELETE) validate the browser Origin against the request's effective origin. Opaque or malformed origins and cross-origin mutations are rejected.
-- If an Origin header is absent, a cookie-authenticated request marked Sec-Fetch-Site: cross-site is rejected. Bearer-token clients remain supported.
-- This is an Origin/Fetch-Metadata defense-in-depth control; it does not replace safe output handling, authorization checks or careful token storage.
-- The app sets security response headers including X-Frame-Options: SAMEORIGIN, Referrer-Policy: strict-origin-when-cross-origin, and Cross-Origin-Resource-Policy: same-site.
+- API mutation methods (POST, PUT, PATCH, DELETE) validate the browser Origin against the request's effective origin. Opaque, malformed and cross-origin origins are rejected.
+- If Origin is absent, a cookie-authenticated request marked Sec-Fetch-Site: cross-site is rejected. Requests using Bearer tokens remain supported.
+- This is an Origin/Fetch-Metadata defense-in-depth control; it does not replace authorization checks or safe output handling.
+- The app sets security response headers including X-Content-Type-Options: nosniff, X-Frame-Options: SAMEORIGIN, Referrer-Policy: strict-origin-when-cross-origin and Cross-Origin-Resource-Policy: same-site. HSTS is emitted on production HTTPS requests.
 
 ## 6. Payments, Uploads & External Services
 
 - Checkout price and coupon discounts are recalculated from the database; client-supplied prices are ignored.
-- Payment transactions for paid courses remain pending until an authorized verifier reviews them. Automated provider-side bKash/Nagad/Rocket/Upay/SSLCommerz/Bank verification is not enabled merely because a payment method is listed; a real provider adapter, credentials and end-to-end verification are required.
+- Payment transactions remain pending until an authorized verifier reviews them. Automated provider-side bKash/Nagad/Rocket/Upay/SSLCommerz/Bank verification requires a real provider adapter, credentials and end-to-end testing; listing a payment method in settings does not itself verify transactions.
 - Payment branch attribution is taken from authenticated server-side context, not trusted from a checkout request body.
 - /api/media/upload accepts PNG, JPEG and WEBP image signatures up to 5 MB. SVG uploads are rejected.
-- Email OTP delivery uses the server-side Resend integration. Production requires a verified sender, RESEND_API_KEY and EMAIL_FROM; real delivery and the complete registration/reset flows still require operational verification against the production provider.
+- New student registration uses email verification before a session is issued. Production delivery requires a verified Resend sender, RESEND_API_KEY and EMAIL_FROM; actual delivery and the complete registration/reset journey must be tested with the production provider.
 - Email verification is not MFA. A separate second-factor authentication flow is not implemented.
-- SMS remains unavailable until a real server-side SMS gateway is selected, configured and verified. A frontend setting cannot force-enable an unconfigured SMS route.
-- LiveKit credentials, when configured, remain server-side; clients receive only short-lived room-scoped participant tokens. A configured 100-participant room cap is not proof of real 100-person capacity; media-host reachability, device tests and staged load tests are separate release gates.
+- Login accepts mobile numbers only when the account's phone_verified flag is set. Until a real SMS OTP provider is configured and verified, unverified mobile numbers cannot be used to sign in.
+- LiveKit room settings may specify a 100-participant cap, but this is not proof of real 100-person capacity. Media-host reachability, device tests and staged load tests remain separate release gates.
 
 ## 7. Private Admin Access
 
