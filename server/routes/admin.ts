@@ -1770,6 +1770,17 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
       res.status(400).json({ error: 'Status must be verified or rejected.' });
       return;
     }
+    if (body.note !== undefined && typeof body.note !== 'string') {
+      res.status(400).json({ error: 'Payment verification note must be text.' });
+      return;
+    }
+    const note = body.note === undefined || body.note.trim() === ''
+      ? (body.status === 'verified' ? 'Verified by admin' : 'Rejected by admin')
+      : body.note.trim();
+    if (note.length > 1000) {
+      res.status(400).json({ error: 'Payment verification note must be 1000 characters or fewer.' });
+      return;
+    }
 
     const db = getDb();
     const txRow = await db.get<Record<string, unknown>>(
@@ -1787,7 +1798,7 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
         'UPDATE payment_transactions SET status = ?, verification_note = ?, verified_at = ? WHERE id = ?',
         [
           body.status!,
-          (body.note || (body.status === 'verified' ? 'Verified by admin' : 'Rejected by admin')).trim(),
+          note,
           now,
           paymentId,
         ]
