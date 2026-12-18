@@ -1132,8 +1132,8 @@ adminRouter.put('/settings', requireAdminPin, async (req: AuthenticatedRequest, 
     }
     const db = getDb();
     const current = await getSiteSettings(db);
-    const incomingSweep = (incoming.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
-    const currentSweep = (current.themeColors || {}) as NonNullable<SiteSettings['themeColors']>;
+    const incomingSweep = (incoming.themeColors || {}) as Record<string, unknown>;
+    const currentSweep = (current.themeColors || {}) as Record<string, unknown>;
     const clampSweepNumber = (value: unknown, fallback: number, min: number, max: number) => {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
