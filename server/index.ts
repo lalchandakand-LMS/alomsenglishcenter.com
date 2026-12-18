@@ -575,7 +575,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
               }
             } else if (legalPageMatch) {
               const page = (settings.legalPages || []).find((item) =>
-                item.published && item.slug.toLowerCase() === legalPageMatch[1].toLowerCase()
+                item.published && (item.slug.toLowerCase() === legalPageMatch[1].toLowerCase() || item.id.toLowerCase() === legalPageMatch[1].toLowerCase())
               );
               if (page) {
                 const title = (page.metaTitle || page.titleEn || page.titleBn || 'Information') + ' | ' + brand;
