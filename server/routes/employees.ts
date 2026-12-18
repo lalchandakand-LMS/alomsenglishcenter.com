@@ -590,7 +590,7 @@ employeePortalRouter.patch('/employee/courses/:courseId', requireRole('employee'
     const level = typeof body.level === 'string' ? body.level.trim() : '';
     const priceBdt = Number(body.priceBdt);
     if (title.length < 2 || title.length > 191 || category.length < 1 || category.length > 100 ||
-        level.length < 1 || level.length > 80 || !Number.isFinite(priceBdt) || priceBdt < 0 || priceBdt > 10000000) {
+        level.length < 1 || level.length > 80 || !Number.isInteger(priceBdt) || priceBdt < 0 || priceBdt > 10000000) {
       res.status(400).json({ error: 'Provide a valid course title, category, level and price.' }); return;
     }
     const db = getDb();
