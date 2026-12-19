@@ -1121,7 +1121,11 @@ export const apiClient = {
   getEmployeeStaffDirectory: () =>
     request<{ staff: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }> }>('/api/employee/hr/staff-directory'),
   getEmployeeSupportTickets: () =>
-    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }> }>('/api/employee/support/tickets'),
+    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }> }>('/api/employee/support/tickets'),
+  updateEmployeeSupportTicket: (id: string, payload: { status: 'in_progress' | 'waiting_student' | 'resolved' | 'closed' }) =>
+    request<{ updated: boolean; status: string; assignedEmployeeUid: string }>(`/api/employee/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  replyEmployeeSupportTicket: (id: string, body: string) =>
+    request<{ sent: boolean }>(`/api/employee/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
