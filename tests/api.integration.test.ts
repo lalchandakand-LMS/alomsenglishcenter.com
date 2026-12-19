@@ -3118,6 +3118,13 @@ test('10. Admin admission review links approved applications to existing unique 
   });
   assert.equal(denied.status, 403);
 
+  const invalidBranch = await apiJson<{ error: string }>('/api/admin/admission-applications', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { applicantName: 'Invalid Branch Applicant', phone: '+8801711000099', branchId: 'missing-branch-id' },
+  });
+  assert.equal(invalidBranch.status, 400);
+  assert.match(invalidBranch.data.error, /Selected branch does not exist/i);
+
   const created = await apiJson<{ id: string; status: string }>('/api/admin/admission-applications', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
     body: {
