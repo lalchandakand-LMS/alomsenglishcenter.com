@@ -3895,3 +3895,35 @@ html, body, button, input, select, textarea {
 @media (prefers-reduced-motion: reduce) {
   .aec-admission-card-badge { transition: none !important; }
 }
+
+
+/* Restore a clearly visible, smooth sweep on homepage cards and admission badge.
+   The earlier global refinement muted these layers with long timing, heavy blur
+   and low brightness; keep the motion independent from borders and typography. */
+@keyframes aec-top-card-full-face-sweep {
+  0%, 10% { transform: translate3d(-105%, 0, 0) skewX(-12deg); opacity: 0; }
+  24%, 58% { opacity: .82; }
+  88%, 100% { transform: translate3d(105%, 0, 0) skewX(-12deg); opacity: 0; }
+}
+@keyframes aec-hero-visible-sweep {
+  0%, 8% { left: -42%; opacity: 0; }
+  18%, 56% { opacity: .86; }
+  76%, 100% { left: 112%; opacity: 0; }
+}
+.aec-hero-track-card::after,
+.aec-hero-track-tile::after {
+  animation-duration: 5.8s !important;
+  filter: blur(1.4px) brightness(1.22) !important;
+}
+.aec-admission-card-badge::after {
+  animation-duration: 4.2s !important;
+  filter: blur(.65px) brightness(1.35) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::after,
+  .aec-hero-track-tile::after,
+  .aec-admission-card-badge::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
