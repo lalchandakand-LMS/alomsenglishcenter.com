@@ -3459,7 +3459,7 @@ html, body, button, input, select, textarea {
 }
 
 
-/* Public homepage footer: subtle, low-intensity horizontal light pass. */
+/* Public homepage footer: full-height, visible light pass kept behind content. */
 .aec-public-footer {
   position: relative;
   isolation: isolate;
@@ -3468,28 +3468,35 @@ html, body, button, input, select, textarea {
 .aec-public-footer::before {
   content: "";
   position: absolute;
-  z-index: 2;
+  z-index: 0;
   top: 0;
-  left: -36%;
-  width: 34%;
-  height: 1px;
+  bottom: 0;
+  left: -24%;
+  width: 22%;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(255, 177, 91, .08) 22%,
-    rgba(255, 241, 218, .38) 50%,
-    rgba(56, 189, 248, .16) 76%,
+    rgba(255, 146, 55, .05) 16%,
+    rgba(255, 177, 91, .18) 34%,
+    rgba(255, 246, 226, .34) 50%,
+    rgba(56, 189, 248, .16) 68%,
+    rgba(56, 189, 248, .04) 84%,
     transparent 100%);
-  filter: drop-shadow(0 0 2px rgba(255, 164, 74, .22))
-          drop-shadow(0 0 4px rgba(56, 189, 248, .10));
-  animation: aec-public-footer-sweep 10.5s cubic-bezier(.4, 0, .2, 1) infinite;
+  filter: blur(10px) drop-shadow(0 0 9px rgba(255, 164, 74, .20))
+          drop-shadow(0 0 14px rgba(56, 189, 248, .12));
+  transform: translate3d(0, 0, 0) skewX(-12deg);
+  animation: aec-public-footer-sweep 11s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.aec-public-footer > * {
+  position: relative;
+  z-index: 1;
 }
 @keyframes aec-public-footer-sweep {
-  0%, 12% { transform: translate3d(0, 0, 0); opacity: 0; }
-  22% { opacity: .34; }
-  48% { opacity: .24; }
-  70%, 100% { transform: translate3d(430%, 0, 0); opacity: 0; }
+  0%, 12% { transform: translate3d(0, 0, 0) skewX(-12deg); opacity: 0; }
+  22% { opacity: .72; }
+  48% { opacity: .48; }
+  72%, 100% { transform: translate3d(565%, 0, 0) skewX(-12deg); opacity: 0; }
 }
 .aec-public-footer[data-aec-footer-motion="false"]::before {
   animation: none !important;
