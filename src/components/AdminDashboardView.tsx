@@ -53,6 +53,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import adminHeroArtwork from '../assets/images/hero_aloms_english_1795966049002.jpg';
+import { SupportTicketsPanel } from './SupportTicketsPanel';
 import { ApiError, apiClient } from '../lib/apiClient';
 import { SEED_SITE_SETTINGS } from '../data/seedCatalog';
 import type {
@@ -148,6 +149,7 @@ type AdminTab =
   | 'admissions-dashboard'
   | 'attendance-dashboard'
   | 'employee-dashboard'
+  | 'support'
   | 'live-classes-dashboard'
   | 'visitor-analytics'
   | 'audit-logs'
@@ -690,6 +692,7 @@ export function AdminDashboardView({
         { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
         { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
         { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
+        { id: 'support', label: lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'live-classes-dashboard', label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard', icon: <Video className="w-4 h-4" /> },
       ],
     },
@@ -2715,6 +2718,8 @@ function AdminOperationsPanels({
       ]}
     />;
   }
+
+  if (tab === 'support') return <SupportTicketsPanel mode="admin" lang={lang} onNotify={onNotify} />;
 
   if (tab === 'analytics') {
     const studentCount = analyticsSummary?.studentCount ?? 0;
