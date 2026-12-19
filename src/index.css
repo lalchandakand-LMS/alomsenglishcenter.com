@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-display: "Manrope", "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: "Manrope", "Anek Bangla", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -29,7 +29,7 @@
   }
 
   :lang(bn) {
-    font-family: var(--aec-bengali-font, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
+    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", sans-serif);
     letter-spacing: 0;
   }
 
@@ -38,7 +38,7 @@
   :lang(bn) h3,
   :lang(bn) h4,
   :lang(bn) .font-display {
-    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
+    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", sans-serif);
     letter-spacing: -0.01em;
     line-height: 1.35;
   }
@@ -3303,4 +3303,110 @@
 @media (prefers-reduced-motion: reduce) {
   .aec-auth-primary::after { animation: none !important; }
   .aec-auth-primary { transition: none !important; }
+}
+
+
+/* Responsive public typography: headings stay bold, balanced and readable
+   without clipping on narrow phones, tablets, desktop or long Bengali copy. */
+.aec-responsive-hero-title {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(100%, 60rem);
+  min-width: 0;
+  font-size: clamp(1.85rem, 6vw, 3.75rem) !important;
+  line-height: 1.22 !important;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+  padding-inline: .08em;
+  margin-inline: auto;
+  text-shadow: 0 3px 24px rgba(0,0,0,.42);
+}
+main [data-aec-home-section] :is(h1, h2) {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  font-size: clamp(1.4rem, 4vw, 2.55rem) !important;
+  line-height: 1.32 !important;
+  font-weight: 800;
+  letter-spacing: -.018em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: none;
+  text-shadow: 0 2px 18px rgba(249,115,22,.13);
+}
+main [data-aec-home-section] :is(h2, h3) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.aec-hero-track-card {
+  height: auto;
+  min-height: 208px;
+  overflow: hidden;
+}
+.aec-hero-track-card > .aec-hero-track-title {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-wrap: balance;
+  font-weight: 800;
+  line-height: 1.3;
+  padding-block: .08em;
+}
+@media (max-width: 380px) {
+  .aec-hero-track-card {
+    min-height: 198px;
+    padding: 10px 9px 12px;
+    border-radius: 24px;
+  }
+  .aec-hero-track-card > .aec-hero-track-title {
+    font-size: 12px;
+    min-height: 2.8em;
+  }
+}
+@media (min-width: 640px) {
+  .aec-hero-track-card { min-height: 214px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-responsive-hero-title { scroll-behavior: auto; }
+}
+
+
+/* Natural bilingual typography: familiar, readable forms without a synthetic display feel. */
+:root {
+  --aec-font-english: "Inter", "Segoe UI", Arial, sans-serif;
+  --aec-font-bengali: "Hind Siliguri", "Noto Sans Bengali", sans-serif;
+}
+html, body, button, input, select, textarea {
+  font-family: var(--aec-font-english);
+}
+:lang(bn), [lang="bn"], [lang="bn"] * {
+  font-family: var(--aec-font-bengali);
+}
+:lang(bn) :is(h1,h2,h3,h4), [lang="bn"] :is(h1,h2,h3,h4) {
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.42;
+}
+.aec-responsive-hero-title,
+.aec-hero-track-title {
+  font-family: var(--aec-font-english);
+  font-weight: 750;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+:lang(bn) .aec-responsive-hero-title,
+:lang(bn) .aec-hero-track-title,
+[lang="bn"] .aec-responsive-hero-title,
+[lang="bn"] .aec-hero-track-title {
+  font-family: var(--aec-font-bengali);
+  font-weight: 700;
+  letter-spacing: 0;
 }
