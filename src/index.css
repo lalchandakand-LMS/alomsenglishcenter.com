@@ -201,6 +201,30 @@
   transform: translate3d(-108%, 0, 0) skewX(-18deg);
   animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 7.2s) ease-in-out 0s infinite;
 }
+/* Keep the hero card's moving beam independent from its rotating border. */
+.aec-hero-track-card::after { z-index: 1; }
+.aec-hero-track-card::before { z-index: 3; }
+
+/* Admission pills get their own sweep layer; the label remains above it. */
+.aec-admission-card-badge {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-admission-card-badge::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -45% auto -45% -55%;
+  width: var(--aec-card-sweep-width, 34%);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 22%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 10%, transparent) 78%, transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.15));
+  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+  animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
+}
+.aec-admission-badge-content { position: relative; z-index: 1; }
+.aec-admission-card-badge--no-sweep::after { animation: none !important; opacity: 0 !important; }
 .aec-hero-track-card > span {
   position: relative;
   z-index: 2;
@@ -270,6 +294,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-hero-track-card::after,
+  .aec-admission-card-badge::after,
   .aec-admin-light-sweep-preview::after { animation: none !important; opacity: 0 !important; }
 }
 .aec-hero-track-card--featured {
@@ -3434,7 +3459,7 @@ html, body, button, input, select, textarea {
 }
 
 
-/* Public homepage footer: subtle, low-intensity horizontal light pass. */
+/* Public homepage footer: full-height, visible light pass kept behind content. */
 .aec-public-footer {
   position: relative;
   isolation: isolate;
@@ -3443,28 +3468,35 @@ html, body, button, input, select, textarea {
 .aec-public-footer::before {
   content: "";
   position: absolute;
-  z-index: 2;
+  z-index: 0;
   top: 0;
-  left: -36%;
-  width: 34%;
-  height: 1px;
+  bottom: 0;
+  left: -24%;
+  width: 22%;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(255, 177, 91, .08) 22%,
-    rgba(255, 241, 218, .38) 50%,
-    rgba(56, 189, 248, .16) 76%,
+    rgba(255, 146, 55, .05) 16%,
+    rgba(255, 177, 91, .18) 34%,
+    rgba(255, 246, 226, .34) 50%,
+    rgba(56, 189, 248, .16) 68%,
+    rgba(56, 189, 248, .04) 84%,
     transparent 100%);
-  filter: drop-shadow(0 0 2px rgba(255, 164, 74, .22))
-          drop-shadow(0 0 4px rgba(56, 189, 248, .10));
-  animation: aec-public-footer-sweep 10.5s cubic-bezier(.4, 0, .2, 1) infinite;
+  filter: blur(10px) drop-shadow(0 0 9px rgba(255, 164, 74, .20))
+          drop-shadow(0 0 14px rgba(56, 189, 248, .12));
+  transform: translate3d(0, 0, 0) skewX(-12deg);
+  animation: aec-public-footer-sweep 11s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.aec-public-footer > * {
+  position: relative;
+  z-index: 1;
 }
 @keyframes aec-public-footer-sweep {
-  0%, 12% { transform: translate3d(0, 0, 0); opacity: 0; }
-  22% { opacity: .34; }
-  48% { opacity: .24; }
-  70%, 100% { transform: translate3d(430%, 0, 0); opacity: 0; }
+  0%, 12% { transform: translate3d(0, 0, 0) skewX(-12deg); opacity: 0; }
+  22% { opacity: .72; }
+  48% { opacity: .48; }
+  72%, 100% { transform: translate3d(565%, 0, 0) skewX(-12deg); opacity: 0; }
 }
 .aec-public-footer[data-aec-footer-motion="false"]::before {
   animation: none !important;
