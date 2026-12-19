@@ -373,6 +373,9 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects .aec-glass-card,
         .aec-home-effects .aec-program-card {
+          border-width: 3px;
+          border-style: solid;
+          border-color: rgba(255,255,255,.42);
           position: relative;
           isolation: isolate;
           overflow: hidden;
@@ -438,13 +441,13 @@ export function HomeShowcaseSections({
           .aec-home-effects .aec-notice-update-card::after { animation: none !important; opacity: 0 !important; }
         }
         .aec-home-effects .aec-program-card--featured {
-          border: 2px solid transparent;
+          border: 3px solid transparent;
           background: linear-gradient(#110606,#110606) padding-box, linear-gradient(180deg,#ffbd01 0%,#fe2601 100%) border-box;
           box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 20px rgba(255,255,255,.08), 0 3px 0 #fe2601, 0 14px 32px rgba(0,0,0,.3);
         }
         .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
           background-color: rgba(17,6,6,.72);
-          border-color: rgba(255,255,255,.20);
+          border-color: rgba(255,255,255,.48);
         }
 
         /* Visible always-on warm neon for the offline programme/category cards. */
@@ -466,8 +469,8 @@ export function HomeShowcaseSections({
         }
         @keyframes aec-program-card-light-pass {
           0% { transform: translate3d(-180%,0,0) skewX(-20deg); opacity: 0; }
-          18% { opacity: .58; }
-          52% { opacity: .42; }
+          18% { opacity: .96; }
+          52% { opacity: .82; }
           100% { transform: translate3d(460%,0,0) skewX(-20deg); opacity: 0; }
         }
         .aec-home-effects[data-aec-motion="true"] .aec-program-card {
@@ -480,29 +483,32 @@ export function HomeShowcaseSections({
           top: -38%;
           bottom: -38%;
           left: -42%;
-          width: 32%;
+          width: 38%;
           display: block;
           pointer-events: none;
-          opacity: .58;
+          opacity: .96;
           transform: translate3d(-180%,0,0) skewX(-20deg);
           background: linear-gradient(90deg,
             transparent 0%,
-            rgba(255,126,48,.08) 22%,
-            rgba(255,255,255,.68) 50%,
-            rgba(255,176,86,.18) 78%,
+            rgba(255,126,48,.22) 16%,
+            rgba(255,255,255,.92) 43%,
+            #FFFFFF 50%,
+            rgba(255,255,255,.88) 57%,
+            rgba(125,211,252,.28) 82%,
             transparent 100%);
-          filter: blur(2px) brightness(1.12);
+          filter: blur(1px) brightness(1.35);
           mix-blend-mode: screen;
-          animation: aec-program-card-light-pass 7.4s cubic-bezier(.4,0,.2,1) infinite;
+          animation: aec-program-card-light-pass 5.2s cubic-bezier(.4,0,.2,1) infinite;
           will-change: transform, opacity;
         }
         .aec-home-effects .aec-program-card--featured {
-          border-color: rgba(255,181,35,.92);
-          box-shadow: inset 0 0 18px rgba(255,142,28,.12),
-            0 0 12px rgba(255,130,24,.42), 0 0 28px rgba(255,190,45,.20);
+          border-color: rgba(255,205,92,.98);
+          box-shadow: inset 0 2px 0 rgba(255,255,255,.30), inset 0 -2px 0 rgba(120,45,0,.38), inset 0 0 22px rgba(255,142,28,.16),
+            0 0 14px rgba(255,130,24,.48), 0 0 32px rgba(255,190,45,.24), 0 16px 32px rgba(0,0,0,.38);
         }
         .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
-          border-color: rgba(255,145,72,.46);
+          border-color: rgba(255,145,72,.72);
+          box-shadow: inset 0 2px 0 rgba(255,255,255,.24), inset 0 -2px 0 rgba(0,0,0,.26), 0 14px 30px rgba(0,0,0,.38), 0 0 0 1px rgba(255,145,72,.16);
         }
         .aec-home-effects .aec-program-card:hover {
           border-color: rgba(255,194,82,.98);
@@ -515,8 +521,8 @@ export function HomeShowcaseSections({
           animation: none !important;
         }
         .aec-home-effects[data-aec-motion="false"] .aec-program-card__light-sweep {
-          animation: none !important;
-          opacity: 0 !important;
+          animation: aec-program-card-light-pass 5.2s cubic-bezier(.4,0,.2,1) infinite;
+          opacity: .96;
         }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-program-card { animation: none !important; }
@@ -799,8 +805,8 @@ export function HomeShowcaseSections({
                 <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3" style={{ textAlign: prog.textAlign || 'center', background: `linear-gradient(135deg,${prog.colorFrom || ['#EF4444','#3B82F6','#DC2626','#EA580C','#991B1B','#1E293B'][idx % 6]},${prog.colorTo || ['#B91C1C','#1D4ED8','#991B1B','#9A3412','#450A0A','#0F172A'][idx % 6]})` }}>
                   {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full" style={{ objectFit: prog.imageFit || 'cover', opacity: Math.max(0, Math.min(100, prog.imageOpacity ?? 35)) / 100 }} />}
                   <span className="absolute inset-0 bg-black/10" />
-                  <span className="relative z-10 inline-flex w-fit max-w-full items-center rounded-full border border-white/25 bg-black/50 px-3 py-1 font-black uppercase tracking-[.14em] shadow-sm backdrop-blur-md" style={{ color: prog.badgeTextColor || '#FFFFFF', fontSize: `${Math.max(9, Math.min(14, prog.badgeFontSize ?? 10))}px`, lineHeight: 1.25 }}>{prog.category}</span>
-                  <span className="relative z-10 mt-2 leading-snug" style={{ color: prog.audienceColor || 'rgba(255,255,255,.9)', fontSize: `${Math.max(10, Math.min(24, prog.audienceFontSize ?? 12))}px`, fontWeight: Math.max(400, Math.min(900, (lang === 'bn' ? prog.audienceFontWeightBn : prog.audienceFontWeightEn) ?? 700)) }}>{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+                  <span className="relative z-10 inline-flex w-fit max-w-full items-center rounded-full border border-white/25 bg-black/50 px-3 py-1 font-black uppercase tracking-[.14em] shadow-sm backdrop-blur-md" style={{ color: prog.badgeTextColor || '#FFFFFF', fontSize: `${Math.max(12, Math.min(16, prog.badgeFontSize ?? 13))}px`, lineHeight: 1.3 }}>{prog.category}</span>
+                  <span className="relative z-10 mt-2 leading-snug [text-wrap:balance] drop-shadow-[0_1px_3px_rgba(0,0,0,.8)]" style={{ color: prog.audienceColor || 'rgba(255,255,255,.96)', fontSize: `${Math.max(14, Math.min(24, prog.audienceFontSize ?? 16))}px`, fontWeight: Math.max(600, Math.min(900, (lang === 'bn' ? prog.audienceFontWeightBn : prog.audienceFontWeightEn) ?? 750)) }}>{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
                 </span>
                 <span className="mt-2 line-clamp-2 break-words [text-wrap:balance]" style={{ color: prog.titleColor || '#FFFFFF', fontSize: `${Math.max(14, Math.min(24, prog.titleFontSize ?? 17))}px`, fontWeight: Math.max(700, Math.min(900, (lang === 'bn' ? prog.titleFontWeightBn : prog.titleFontWeightEn) ?? prog.titleFontWeight ?? 850)), lineHeight: lang === 'bn' ? 1.42 : 1.22, letterSpacing: lang === 'bn' ? '0' : '-.025em', textAlign: prog.textAlign || 'left' }}>{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
                 <span className="mt-1 line-clamp-2 font-semibold leading-relaxed" style={{ color: prog.audienceColor || '#CBD5E1', fontSize: `${Math.max(10, Math.min(16, prog.audienceFontSize ?? 12))}px`, lineHeight: lang === 'bn' ? 1.55 : 1.4, textAlign: prog.textAlign || 'left' }}>{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
