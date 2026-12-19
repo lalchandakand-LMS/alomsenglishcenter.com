@@ -1041,6 +1041,9 @@ export const apiClient = {
   getAdminEmployees: () =>
     request<{ employees: Array<{ user: UserProfile; jobTitle: string; permissions: string[] }>; availablePermissions: string[] }>('/api/admin/employees'),
 
+  getAdminEmployeeAudit: () =>
+    request<{ events: Array<{ actorEmail: string; actorRole: string; actionType: string; summary: string; createdAt: string }> }>('/api/admin/employees/audit'),
+
   createEmployee: (payload: { displayName: string; email: string; phone?: string; password: string; jobTitle: string; branchId: string; permissions: string[] }) =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/admin/employees', { method: 'POST', body: JSON.stringify(payload) }),
 
