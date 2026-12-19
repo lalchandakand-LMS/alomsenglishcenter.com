@@ -250,9 +250,26 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
                 <article key={ticket.id} className="rounded-xl border border-slate-500/15 p-4">
                   <div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{ticket.subject}</p><span className="text-xs text-slate-500">{ticket.priority} · {ticket.status}</span></div>
                   <p className="mt-1 text-xs text-slate-500">{ticket.studentName}</p>
-                  <div className="mt-3 space-y-2">{ticket.messages.slice(-5).map((message) => <p key={message.id} className="rounded-lg bg-slate-500/5 p-2 text-sm"><span className="font-semibold">{message.authorRole}: </span>{message.body}</p>)}</div>
+                  <div className="mt-3 rounded-xl border border-slate-500/10 p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-500">{bn ? 'সম্পূর্ণ কথোপকথন' : 'Full conversation'}</span>
+                      <span className="text-[10px] text-slate-500">{ticket.messages.length} {bn ? 'টি বার্তা' : 'messages'}</span>
+                    </div>
+                    <div className="max-h-80 space-y-2 overflow-y-auto">
+                      {ticket.messages.map((message) => (
+                        <div key={message.id} className={message.authorRole === 'employee' ? 'ml-3 rounded-xl border border-sky-500/15 bg-sky-500/5 p-3' : 'mr-3 rounded-xl border border-slate-500/10 bg-slate-500/5 p-3'}>
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{message.authorRole === 'employee' ? (bn ? 'কর্মী' : 'Staff') : message.authorRole === 'admin' ? 'Admin' : (bn ? 'শিক্ষার্থী' : 'Student')}</span>
+                            <time className="text-[10px] text-slate-500">{new Date(message.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB')}</time>
+                          </div>
+                          <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {!ticket.assignedEmployeeUid && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'in_progress')} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{bn ? 'টিকিটটি গ্রহণ করুন' : 'Claim ticket'}</button>}
+                    {ticket.assignedEmployeeUid && ticket.status !== 'closed' && ticket.status !== 'resolved' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'waiting_student')} className="rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-600 disabled:opacity-50">{bn ? 'শিক্ষার্থীর উত্তরের অপেক্ষা' : 'Waiting for student'}</button>}
                     {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => { setReplyOpenTicketId((current) => current === ticket.id ? null : ticket.id); setWorkspaceError(''); }} className="rounded-lg border border-sky-500/30 px-3 py-2 text-xs font-bold text-sky-600 disabled:opacity-50">{replyOpenTicketId === ticket.id ? (bn ? 'উত্তর বন্ধ করুন' : 'Cancel reply') : (bn ? 'উত্তর দিন' : 'Reply')}</button>}
                     {ticket.assignedEmployeeUid && ticket.status !== 'resolved' && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'resolved')} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'সমাধান সম্পন্ন' : 'Mark resolved'}</button>}
                     {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'closed')} className="rounded-lg border border-slate-500/30 px-3 py-2 text-xs font-bold disabled:opacity-50">{bn ? 'বন্ধ করুন' : 'Close'}</button>}
