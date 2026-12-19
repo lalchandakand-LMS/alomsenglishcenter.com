@@ -10,18 +10,7 @@ import {
   Building2,
   CheckCircle2,
   FileText,
-  Facebook,
-  Instagram,
-  Linkedin,
-  MessageCircle,
-  Music2,
-  Youtube,
-  Send,
-  AtSign,
-  Pin,
-  Video,
   X,
-  Globe,
   GraduationCap,
   MapPin,
   PlayCircle,
@@ -71,29 +60,6 @@ interface HomeShowcaseSectionsProps {
   onOpenTrialModal?: () => void;
   onCloseTrialModal?: () => void;
   lang: AppLanguage;
-}
-
-function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number]['platform']) {
-  switch (platform) {
-    case 'facebook': return Facebook;
-    case 'instagram': return Instagram;
-    case 'youtube': return Youtube;
-    case 'tiktok': return Music2;
-    case 'whatsapp': return MessageCircle;
-    case 'linkedin': return Linkedin;
-    case 'telegram': return Send;
-    case 'x': return X;
-    case 'threads': return AtSign;
-    case 'pinterest': return Pin;
-    case 'vimeo': return Video;
-    default: return Globe;
-  }
-}
-
-function isVerifiedCampusPhone(phone?: string): boolean {
-  const digits = (phone || '').replace(/\D/g, '');
-  const unverified = new Set(['16910', '8801711002233', '8801711004455', '8801711006677', '01711002233', '01711004455', '01711006677']);
-  return digits.length >= 10 && !unverified.has(digits);
 }
 
 function noticeBelongsToActiveCampus(branchName: string | undefined, campuses: SiteSettings['campuses']): boolean {
@@ -208,7 +174,6 @@ export function HomeShowcaseSections({
   const onlineAccent = normalizeHexColor(theme.onlineAccent, '#38BDF8');
   const offlineBg = normalizeHexColor(theme.offlineSectionBg, '#08121B');
   const offlineAccent = normalizeHexColor(theme.offlineAccent, '#38BDF8');
-  const footerBg = normalizeHexColor(theme.footerBg, '#000000');
   const spotlightColor = normalizeHexColor(theme.spotlightColor, primaryAccent);
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
@@ -247,13 +212,6 @@ export function HomeShowcaseSections({
   );
   const safeCenterSubBn = sanitizeRetiredCampusCopy(copy.centerSubBn, campuses, 'bn');
   const safeCenterSubEn = sanitizeRetiredCampusCopy(copy.centerSubEn, campuses, 'en');
-  const publicWhatsApp = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'whatsapp' && /^https?:\/\//i.test(link.url.trim())
-  );
-  const publicYouTube = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'youtube' && /^https?:\/\//i.test(link.url.trim())
-  );
-
   useEffect(() => {
     if (campuses.length && !campuses.some((campus) => campus.nameEn === trialForm.branch)) {
       setTrialForm((previous) => ({ ...previous, branch: campuses[0].nameEn }));
