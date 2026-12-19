@@ -5415,15 +5415,20 @@ test('employee student and payment workspaces are isolated to the assigned activ
 
 test('HR staff directory is permission-gated, branch-scoped, and excludes personal contact fields', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required for HR directory tests.');
-  const branches = await db.all<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 2");
-  assert.ok(branches.length >= 2, 'Two active branches are required to verify HR branch isolation.');
+  const branches = await db.all<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branches.length >= 1, 'An active branch is required to verify HR branch isolation.');
   const marker = crypto.randomUUID();
+  const otherBranchId = 'qa-hr-isolation-' + marker;
   const hrEmail = 'hr-directory-' + marker + '@example.com';
   const otherEmail = 'hr-other-branch-' + marker + '@example.com';
   const noPermissionEmail = 'hr-no-permission-' + marker + '@example.com';
   const password = 'HrDirectorySecure!2026';
   const createdUids: string[] = [];
   try {
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherBranchId, 'পরীক্ষা HR শাখা', 'QA HR Isolation Branch', '', '', 'Dhaka', '', 1, 9997],
+    );
     const createEmployee = async (displayName: string, email: string, branchId: string, permissions: string[]) => {
       const response = await apiJson<{ user: { uid: string } }>('/api/admin/employees', {
         method: 'POST', token: adminToken,
@@ -5434,7 +5439,7 @@ test('HR staff directory is permission-gated, branch-scoped, and excludes person
       return response.data.user.uid;
     };
     const hrUid = await createEmployee('HR Directory QA', hrEmail, branches[0].id, ['hr.directory.read']);
-    await createEmployee('Other Branch HR QA', otherEmail, branches[1].id, ['hr.directory.read']);
+    await createEmployee('Other Branch HR QA', otherEmail, otherBranchId, ['hr.directory.read']);
     await createEmployee('No Permission HR QA', noPermissionEmail, branches[0].id, []);
 
     const hrLogin = await apiJson<{ token: string }>('/api/auth/login', {
@@ -5465,6 +5470,7 @@ test('HR staff directory is permission-gated, branch-scoped, and excludes person
       await db.run('DELETE FROM user_sessions WHERE user_uid = ?', [uid]);
       await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [uid]);
     }
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
   }
 });
 
