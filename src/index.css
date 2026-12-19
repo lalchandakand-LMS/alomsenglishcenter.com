@@ -29,7 +29,10 @@
   }
 
   :lang(bn) {
-    font-family: var(--aec-bengali-font, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
+    /* Keep Latin glyphs on the selected English face and fall back per glyph
+       to the selected Bengali face. This avoids replacing mixed-language
+       headings with a Bengali-only family. */
+    font-family: var(--aec-font-english), var(--aec-bengali-font, "Hind Siliguri"), "Noto Sans Bengali", sans-serif;
     letter-spacing: 0;
   }
 
@@ -38,9 +41,9 @@
   :lang(bn) h3,
   :lang(bn) h4,
   :lang(bn) .font-display {
-    font-family: var(--aec-bengali-display, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
+    font-family: var(--aec-font-english), var(--aec-bengali-display, "Hind Siliguri"), "Noto Sans Bengali", sans-serif;
     letter-spacing: -0.01em;
-    line-height: 1.35;
+    line-height: 1.42;
   }
 
   .tabular-nums {
@@ -3388,8 +3391,11 @@ main [data-aec-home-section] :is(h2, h3) {
 html, body, button, input, select, textarea {
   font-family: var(--aec-font-english);
 }
-:lang(bn), [lang="bn"], [lang="bn"] * {
-  font-family: var(--aec-font-bengali);
+:lang(bn), [lang="bn"] {
+  /* Font fallback is glyph-aware: Inter for Latin, then the selected Bangla
+     family for Bengali code points (including ড় and য়). */
+  font-family: var(--aec-font-english), var(--aec-font-bengali), "Noto Sans Bengali", sans-serif;
+  letter-spacing: 0;
 }
 :lang(bn) :is(h1,h2,h3,h4), [lang="bn"] :is(h1,h2,h3,h4) {
   font-weight: 700;
