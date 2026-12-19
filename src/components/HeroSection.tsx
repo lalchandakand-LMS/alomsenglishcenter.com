@@ -65,7 +65,7 @@ export function HeroSection({
   const spotlightColor = normalizeHexColor(theme.spotlightColor, heroGlowColor);
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
-  const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false && theme.animationsEnabled !== false && !prefersReducedMotion;
+  const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false && theme.animationsEnabled !== false;
   const cardLightSweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 3.4)));
   const cardLightSweepBrightness = Math.min(100, Math.max(10, Number(theme.cardLightSweepBrightness ?? 82))) / 100;
   const cardLightSweepColor = normalizeHexColor(theme.cardLightSweepColor, '#FFFFFF');
@@ -228,7 +228,7 @@ export function HeroSection({
                   ? `0 0 ${Math.round(typography.glowIntensity / 5)}px ${typography.glowColor}`
                   : 'none',
               };
-              if (!active || !animationsEnabled || prefersReducedMotion) {
+              if (!active || !animationsEnabled) {
                 return <span className={className} style={textStyle}>{copy}</span>;
               }
               return (
