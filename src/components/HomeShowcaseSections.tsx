@@ -480,20 +480,22 @@ export function HomeShowcaseSections({
           top: -38%;
           bottom: -38%;
           left: -42%;
-          width: 32%;
+          width: 38%;
           display: block;
           pointer-events: none;
-          opacity: .58;
+          opacity: .96;
           transform: translate3d(-180%,0,0) skewX(-20deg);
           background: linear-gradient(90deg,
             transparent 0%,
-            rgba(255,126,48,.08) 22%,
-            rgba(255,255,255,.68) 50%,
-            rgba(255,176,86,.18) 78%,
+            rgba(255,126,48,.22) 16%,
+            rgba(255,255,255,.92) 43%,
+            #FFFFFF 50%,
+            rgba(255,255,255,.88) 57%,
+            rgba(125,211,252,.28) 82%,
             transparent 100%);
-          filter: blur(2px) brightness(1.12);
+          filter: blur(1px) brightness(1.35);
           mix-blend-mode: screen;
-          animation: aec-program-card-light-pass 7.4s cubic-bezier(.4,0,.2,1) infinite;
+          animation: aec-program-card-light-pass 5.2s cubic-bezier(.4,0,.2,1) infinite;
           will-change: transform, opacity;
         }
         .aec-home-effects .aec-program-card--featured {
@@ -515,8 +517,8 @@ export function HomeShowcaseSections({
           animation: none !important;
         }
         .aec-home-effects[data-aec-motion="false"] .aec-program-card__light-sweep {
-          animation: none !important;
-          opacity: 0 !important;
+          animation: aec-program-card-light-pass 5.2s cubic-bezier(.4,0,.2,1) infinite;
+          opacity: .96;
         }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-program-card { animation: none !important; }
