@@ -6066,9 +6066,35 @@ test('support tickets enforce student ownership and assigned employee scope', as
     const own=studentTickets.data.tickets.find(ticket=>ticket.id===created.data.ticketId);
     assert.ok(own);
     assert.ok(own.messages.some(message=>message.authorRole==='employee'&&message.body==='We are checking your course access now.'));
+    const noPin=await apiJson('/api/admin/support/tickets',{token:adminToken,skipPinToken:true});
+    assert.equal(noPin.status,403,'Admin support queue must require the Admin PIN grant.');
     const adminQueue=await apiJson<{tickets:Array<{id:string}>}>('/api/admin/support/tickets',{token:adminToken});
     assert.equal(adminQueue.status,200);
     assert.ok(adminQueue.data.tickets.some(ticket=>ticket.id===created.data.ticketId));
+    const adminAssign=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId),{
+      method:'PATCH',token:adminToken,body:{assignedEmployeeUid:employeeUid,status:'in_progress'},
+    });
+    assert.equal(adminAssign.status,200,'Admin may assign a ticket to an active employee in its branch.');
+    const adminReply=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
+      method:'POST',token:adminToken,body:{body:'Admin has reviewed your support request.'},
+    });
+    assert.equal(adminReply.status,201);
+    const studentReply=await apiJson('/api/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
+      method:'POST',token:studentToken,body:{body:'Thank you, I can provide more details if needed.'},
+    });
+    assert.equal(studentReply.status,201);
+    const closeTicket=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId),{
+      method:'PATCH',token:adminToken,body:{status:'closed'},
+    });
+    assert.equal(closeTicket.status,200);
+    const closedStudentReply=await apiJson('/api/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
+      method:'POST',token:studentToken,body:{body:'This reply should be rejected after closure.'},
+    });
+    assert.equal(closedStudentReply.status,409);
+    const closedEmployeeReply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
+      method:'POST',token:employeeLogin.data.token,body:{body:'This employee reply should be rejected after closure.'},
+    });
+    assert.equal(closedEmployeeReply.status,409);
   } finally {
     await db.run('DELETE FROM support_ticket_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE student_uid = ?)',[studentUid]);
     await db.run('DELETE FROM support_tickets WHERE student_uid = ?',[studentUid]);
