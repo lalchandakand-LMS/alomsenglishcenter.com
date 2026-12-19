@@ -294,6 +294,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-hero-track-card::after,
+  .aec-hero-track-tile::after,
   .aec-admission-card-badge::after,
   .aec-admin-light-sweep-preview::after { animation: none !important; opacity: 0 !important; }
 }
@@ -334,17 +335,33 @@
   background: rgba(255,255,255,.15);
   box-shadow: 0 0 24px rgba(255,255,255,.12);
 }
+/* A single full-width travel path keeps the light beam visible across each coloured tile and admission pill. */
+@keyframes aec-hero-visible-sweep {
+  0%, 8% { left: -42%; opacity: 0; }
+  18%, 56% { opacity: .98; }
+  76%, 100% { left: 112%; opacity: 0; }
+}
 .aec-hero-track-tile::after {
   content: "";
   position: absolute;
   z-index: 2;
-  inset: -35% auto -35% -55%;
-  width: 34%;
+  inset-block: -35%;
+  left: -42%;
+  width: var(--aec-card-sweep-width, 34%);
   pointer-events: none;
   transform: skewX(-22deg);
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.12) 25%, rgba(255,255,255,.88) 50%, rgba(255,255,255,.14) 75%, transparent);
-  filter: blur(3px);
-  animation: aec-hero-card-sweep 3.8s ease-in-out infinite;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 22%,
+    var(--aec-card-sweep-color, #FFFFFF) 50%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 14%, transparent) 78%,
+    transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 3px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.35));
+  animation: aec-hero-visible-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
+}
+.aec-hero-track-card--no-sweep .aec-hero-track-tile::after {
+  animation: none !important;
+  opacity: 0 !important;
 }
 .aec-admission-card-badge {
   position: relative;
@@ -356,24 +373,23 @@
   content: "";
   position: absolute;
   z-index: 1;
-  inset-block: 0;
+  inset-block: -18%;
   left: -42%;
-  width: 34%;
+  width: var(--aec-card-sweep-width, 34%);
   pointer-events: none;
   transform: skewX(-22deg);
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.22) 24%, rgba(255,255,255,.98) 50%, rgba(255,255,255,.22) 76%, transparent 100%);
-  filter: blur(1px);
-  animation: aec-admission-badge-sweep 2.35s ease-in-out infinite;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 16%, transparent) 22%,
+    var(--aec-card-sweep-color, #FFFFFF) 50%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 18%, transparent) 78%,
+    transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 1px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.45));
+  animation: aec-hero-visible-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
 }
 .aec-admission-card-badge > .aec-admission-badge-content {
   position: relative;
   z-index: 2;
-}
-@keyframes aec-admission-badge-sweep {
-  0%, 8% { left: -42%; opacity: 0; }
-  18% { opacity: .95; }
-  56% { opacity: .95; }
-  76%, 100% { left: 112%; opacity: 0; }
 }
 @keyframes aec-admission-badge-glow {
   0%, 100% { box-shadow: 0 0 8px rgba(249,115,22,.14); }
@@ -416,6 +432,7 @@
   .aec-hero-track-card,
   .aec-hero-track-card::before,
   .aec-hero-track-card::after,
+  .aec-hero-track-tile::after,
   .aec-badge-gentle-bounce,
   .aec-hero-cta-glow,
   .aec-hero-cta-glow::after,
