@@ -28,12 +28,12 @@ function mapTicket(row: Record<string,unknown>, list: Record<string,unknown>[]) 
 async function addMessage(ticketId:string, uid:string, role:'student'|'employee'|'admin', body:string) {
   const now=new Date().toISOString();
   await getDb().transaction(async tx=>{
-    const current=await tx.get<{status:string}>('SELECT status FROM support_tickets WHERE id=?',[ticketId]);
-    if(!current) throw new Error('Support ticket not found.');
-    if(current.status==='closed') throw new Error('This ticket is closed.');
+    const nextStatus=role==='student'?'open':role==='employee'?'waiting_student':undefined;
+    const update=nextStatus
+      ? await tx.run("UPDATE support_tickets SET updated_at=?,status=? WHERE id=? AND status <> 'closed'",[now,nextStatus,ticketId])
+      : await tx.run("UPDATE support_tickets SET updated_at=? WHERE id=? AND status <> 'closed'",[now,ticketId]);
+    if(update.changes===0) throw new Error('This ticket is closed or unavailable.');
     await tx.run('INSERT INTO support_ticket_messages (id,ticket_id,author_uid,author_role,body,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),ticketId,uid,role,body,now]);
-    const nextStatus=role==='student'?'open':role==='employee'?'waiting_student':current.status;
-    await tx.run('UPDATE support_tickets SET updated_at=?, status=? WHERE id=?',[now,nextStatus,ticketId]);
   });
 }
 supportRouter.get('/support/tickets',requireRole('student'),async(req:AuthenticatedRequest,res)=>{
