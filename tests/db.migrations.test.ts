@@ -27,6 +27,10 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     );
     assert.equal(employeeProfileTable?.name, 'employee_profiles');
     assert.equal(employeePermissionsTable?.name, 'employee_permissions');
+    const supportTicketsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'support_tickets'");
+    const supportMessagesTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'support_ticket_messages'");
+    assert.equal(supportTicketsTable?.name, 'support_tickets');
+    assert.equal(supportMessagesTable?.name, 'support_ticket_messages');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -58,6 +62,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '024_public_page_views.sql',
         '025_employee_management.sql',
         '026_addon_manager.sql',
+        '027_support_tickets.sql',
       ]
     );
 
