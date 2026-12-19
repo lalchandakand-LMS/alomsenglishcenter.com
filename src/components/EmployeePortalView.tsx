@@ -34,6 +34,7 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'certificates.read': { en: 'View branch certificates', bn: 'শাখার সার্টিফিকেট দেখা' },
   'seo.manage': { en: 'Manage website SEO', bn: 'ওয়েবসাইট SEO পরিচালনা' },
   'marketing.promote': { en: 'Manage promotions and campaigns', bn: 'প্রমোশন ও ক্যাম্পেইন পরিচালনা' },
+  'hr.directory.read': { en: 'View assigned-branch staff directory', bn: 'নিজ শাখার কর্মী তালিকা দেখা' },
 };
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
@@ -53,6 +54,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     branch?: { id: string; nameBn: string; nameEn: string; addressBn: string; addressEn: string; city: string; phone: string };
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
     certificates?: Array<{ certId: string; studentName: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean }>;
+    staffDirectory?: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }>;
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     if (permissions.has('branches.read')) tasks.push(apiClient.getEmployeeBranch().then((r) => { if (active) setWorkspace((v) => ({ ...v, branch: r.branch })); }));
     if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
     if (permissions.has('certificates.read')) tasks.push(apiClient.getEmployeeCertificates().then((r) => { if (active) setWorkspace((v) => ({ ...v, certificates: r.certificates })); }));
+    if (permissions.has('hr.directory.read')) tasks.push(apiClient.getEmployeeStaffDirectory().then((r) => { if (active) setWorkspace((v) => ({ ...v, staffDirectory: r.staff })); }));
     Promise.all(tasks).catch((err) => { if (active) setWorkspaceError(err instanceof Error ? err.message : 'Some branch information could not be loaded.'); });
     return () => { active = false; };
   }, [profile]);
@@ -207,6 +210,21 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           </section>
         )}
         {workspaceError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{workspaceError}</p>}
+        {workspace.staffDirectory && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'শাখার কর্মী তালিকা' : 'Branch staff directory'}</h2>
+            <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু নাম, পদবি ও অ্যাকাউন্টের অবস্থা দেখানো হয়। ব্যক্তিগত যোগাযোগের তথ্য বা বেতন এখানে প্রকাশ করা হয় না।' : 'Only names, job titles and account status are shown. Personal contact details and salary information are not exposed.'}</p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {workspace.staffDirectory.map((staff) => (
+                <article key={staff.uid} className="flex items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-3">
+                  <div className="min-w-0"><p className="truncate text-sm font-bold">{staff.displayName}</p><p className="mt-1 text-xs text-slate-500">{staff.jobTitle}</p></div>
+                  <span className={staff.active ? 'shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-600' : 'shrink-0 rounded-full bg-slate-500/10 px-2.5 py-1 text-[11px] font-bold text-slate-500'}>{staff.active ? (bn ? 'সক্রিয়' : 'Active') : (bn ? 'নিষ্ক্রিয়' : 'Inactive')}</span>
+                </article>
+              ))}
+              {!workspace.staffDirectory.length && <p className="text-sm text-slate-500">{bn ? 'এই শাখায় কোনো কর্মী পাওয়া যায়নি।' : 'No staff found in this branch.'}</p>}
+            </div>
+          </section>
+        )}
         {workspace.certificates && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার সার্টিফিকেট' : 'Branch certificates'}</h2>
