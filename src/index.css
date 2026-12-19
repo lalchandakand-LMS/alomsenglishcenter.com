@@ -3380,10 +3380,10 @@ main [data-aec-home-section] :is(h2, h3) {
 }
 
 
-/* Premium bilingual type pairing: Manrope for English, Anek Bangla for Bangla. */
+/* Natural bilingual typography: familiar, readable forms without a synthetic display feel. */
 :root {
-  --aec-font-english: "Manrope", "Plus Jakarta Sans", system-ui, sans-serif;
-  --aec-font-bengali: "Anek Bangla", "Noto Sans Bengali", sans-serif;
+  --aec-font-english: "Inter", "Segoe UI", Arial, sans-serif;
+  --aec-font-bengali: "Hind Siliguri", "Noto Sans Bengali", sans-serif;
 }
 html, body, button, input, select, textarea {
   font-family: var(--aec-font-english);
@@ -3392,14 +3392,14 @@ html, body, button, input, select, textarea {
   font-family: var(--aec-font-bengali);
 }
 :lang(bn) :is(h1,h2,h3,h4), [lang="bn"] :is(h1,h2,h3,h4) {
-  font-weight: 800;
-  letter-spacing: -.012em;
-  line-height: 1.38;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.42;
 }
 .aec-responsive-hero-title,
 .aec-hero-track-title {
   font-family: var(--aec-font-english);
-  font-weight: 800;
+  font-weight: 750;
   font-feature-settings: "kern" 1, "liga" 1;
 }
 :lang(bn) .aec-responsive-hero-title,
@@ -3407,6 +3407,6 @@ html, body, button, input, select, textarea {
 [lang="bn"] .aec-responsive-hero-title,
 [lang="bn"] .aec-hero-track-title {
   font-family: var(--aec-font-bengali);
-  font-weight: 800;
-  letter-spacing: -.012em;
+  font-weight: 700;
+  letter-spacing: 0;
 }
