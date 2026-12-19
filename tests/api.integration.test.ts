@@ -5498,8 +5498,14 @@ test('marketing workspace enforces SEO-only fields and Admin campaign budget app
   assert.equal(login.data.user.role, 'employee');
   const employeeToken = login.data.token;
 
-  const seoRead = await apiJson<{ seo: { siteTitle: string; metaDescription: string; mixpanelToken?: string }; campaigns: unknown[] }>('/api/employee/marketing', { token: employeeToken });
+  const seoRead = await apiJson<{ seo: { siteTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; ogImageUrl: string; landingPageSeo: Record<string, unknown>; categories: unknown[]; mixpanelToken?: string }; campaigns: unknown[] }>('/api/employee/marketing', { token: employeeToken });
   assert.equal(seoRead.status, 200);
+  assert.equal(seoRead.data.seo.siteTitle, '', 'Marketing Officers must not receive global website SEO settings');
+  assert.equal(seoRead.data.seo.metaDescription, '', 'Marketing Officers must not receive global meta description');
+  assert.equal(seoRead.data.seo.metaKeywords, '', 'Marketing Officers must not receive global meta keywords');
+  assert.equal(seoRead.data.seo.canonicalUrl, '', 'Marketing Officers must not receive the global canonical URL');
+  assert.equal(seoRead.data.seo.ogImageUrl, '', 'Marketing Officers must not receive the global social image URL');
+  assert.deepEqual(seoRead.data.seo.landingPageSeo, {}, 'Marketing Officers must not receive landing-page SEO configuration');
   assert.equal(seoRead.data.seo.mixpanelToken, undefined, 'private analytics credentials must never be exposed to Marketing Officers');
 
   const originalRow = await db.get<{ setting_json: string }>("SELECT setting_json FROM site_settings WHERE setting_key = 'main'");
