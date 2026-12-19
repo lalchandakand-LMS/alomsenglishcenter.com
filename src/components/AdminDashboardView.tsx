@@ -236,6 +236,7 @@ function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
 
 function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: CampusItem[]; lang: AppLanguage; onNotify: (message: string) => void }) {
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
+  const [auditEvents, setAuditEvents] = useState<Array<{ actorEmail: string; actorRole: string; actionType: string; summary: string; createdAt: string }>>([]);
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -249,6 +250,12 @@ function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: 
       const result = await apiClient.getAdminEmployees();
       setEmployees(result.employees);
       setAvailablePermissions(result.availablePermissions);
+      try {
+        const audit = await apiClient.getAdminEmployeeAudit();
+        setAuditEvents(audit.events);
+      } catch {
+        setAuditEvents([]);
+      }
     } catch (error) {
       onNotify(error instanceof Error ? error.message : 'Unable to load employee accounts.');
     } finally { setLoading(false); }
@@ -306,6 +313,19 @@ function AdminEmployeeManagementPanel({ campuses, lang, onNotify }: { campuses: 
         <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">{bn ? 'কর্মচারী তালিকা' : 'Employee accounts'}</h3><button type="button" onClick={() => void reload()} className="rounded-lg border border-slate-500/25 px-3 py-1.5 text-xs font-bold">{bn ? 'রিফ্রেশ' : 'Refresh'}</button></div>
         {loading ? <p className="p-5 text-sm text-slate-500">{bn ? 'লোড হচ্ছে…' : 'Loading…'}</p> : employees.length === 0 ? <p className="rounded-xl border border-dashed border-slate-500/30 p-5 text-sm text-slate-500">{bn ? 'এখনো কোনো কর্মচারী অ্যাকাউন্ট নেই।' : 'No employee accounts have been created yet.'}</p> : employees.map((employee) => <article key={employee.user.uid} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500/15 p-4"><div className="min-w-0"><p className="truncate text-sm font-extrabold">{employee.user.displayName} <span className="font-normal text-slate-500">· {employee.jobTitle}</span></p><p className="mt-1 truncate text-xs text-slate-500">{employee.user.email} · {employee.user.branchId} · {employee.permissions.length} permissions · {employee.user.active ? (bn ? 'সক্রিয়' : 'Active') : (bn ? 'নিষ্ক্রিয়' : 'Inactive')}</p></div><div className="flex gap-2"><button type="button" onClick={() => edit(employee)} className="rounded-lg border border-slate-500/25 px-3 py-2 text-xs font-bold">{bn ? 'সম্পাদনা' : 'Edit access'}</button><button type="button" onClick={async () => { try { await apiClient.updateEmployee(employee.user.uid, { active: !employee.user.active }); await reload(); onNotify(bn ? 'কর্মচারীর অ্যাকাউন্ট স্ট্যাটাস পরিবর্তন হয়েছে।' : 'Employee account status updated.'); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update account.'); } }} className="rounded-lg border border-slate-500/25 px-3 py-2 text-xs font-bold">{employee.user.active ? (bn ? 'নিষ্ক্রিয়' : 'Deactivate') : (bn ? 'সক্রিয়' : 'Reactivate')}</button></div></article>)}
       </div>
+      <section className="space-y-3 rounded-2xl border border-slate-500/15 bg-white/5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="text-sm font-extrabold">{bn ? 'কর্মচারী কার্যক্রমের Audit Log' : 'Employee activity audit log'}</h3><p className="mt-1 text-[11px] text-slate-500">{bn ? 'কর্মচারী তৈরি, অনুমতি পরিবর্তন এবং কর্মচারীদের করা কাজের সর্বশেষ ১০০টি রেকর্ড।' : 'Latest 100 employee account changes and employee-performed actions.'}</p></div>
+          <span className="rounded-full border border-slate-500/20 px-3 py-1 text-[10px] font-bold">{auditEvents.length} {bn ? 'রেকর্ড' : 'events'}</span>
+        </div>
+        {auditEvents.length === 0 ? <p className="rounded-xl border border-dashed border-slate-500/25 p-4 text-xs text-slate-500">{bn ? 'এখনো কোনো কর্মচারী কার্যক্রম পাওয়া যায়নি।' : 'No employee activity has been recorded yet.'}</p> : <div className="max-h-[26rem] space-y-2 overflow-y-auto pr-1">
+          {auditEvents.map((event, index) => <article key={event.createdAt + event.actionType + event.actorEmail + index} className="rounded-xl border border-slate-500/15 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-extrabold">{event.actionType.replaceAll('_', ' ')}</p><time className="text-[10px] text-slate-500">{Number.isNaN(Date.parse(event.createdAt)) ? event.createdAt : new Date(event.createdAt).toLocaleString()}</time></div>
+            <p className="mt-1 text-[11px] text-slate-500">{event.actorEmail} · {event.actorRole}</p>
+            <p className="mt-2 break-words text-xs leading-relaxed">{event.summary}</p>
+          </article>)}
+        </div>}
+      </section>
     </section>
   );
 }
