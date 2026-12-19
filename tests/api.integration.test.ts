@@ -2231,6 +2231,74 @@ test('6d. Admin branch CMS supports create, update and safe archive with databas
   }
 });
 
+test('6e. Admin legal pages are PIN-protected, validated, and persisted across bootstrap reloads', async () => {
+  const before = await apiJson<{ settings: { legalPages?: Array<Record<string, unknown>> } }>('/api/bootstrap');
+  assert.equal(before.status, 200);
+  const originalPages = before.data.settings.legalPages || [];
+  const pageId = 'native-legal-page-qa-' + Date.now();
+  const page = {
+    id: pageId,
+    slug: 'qa-legal-page-' + Date.now(),
+    titleBn: 'পরীক্ষামূলক নীতিমালা',
+    titleEn: 'QA Legal Page',
+    contentBn: 'পরীক্ষার বাংলা কনটেন্ট',
+    contentEn: 'Persisted English legal content',
+    metaTitle: 'QA Legal Page SEO',
+    metaDescription: 'Legal page persistence integration test',
+    published: true,
+    showInFooter: true,
+    order: 900,
+  };
+  try {
+    const noPin = await apiJsonRaw<{ error: string }>('/api/admin/settings', {
+      method: 'PUT', token: adminToken, body: { legalPages: [page] },
+    });
+    assert.equal(noPin.status, 403, 'legal page writes must require the Admin PIN');
+
+    const saved = await apiJson<{ ok?: boolean }>('/api/admin/settings', {
+      method: 'PUT', token: adminToken, body: { legalPages: [...originalPages, page] },
+    });
+    assert.equal(saved.status, 200);
+
+    const stored = await db.get<{ setting_json: string }>(
+      "SELECT setting_json FROM site_settings WHERE setting_key = 'main'"
+    );
+    assert.ok(stored, 'main site settings row must exist');
+    const persistedSettings = JSON.parse(stored.setting_json) as { legalPages?: Array<Record<string, unknown>> };
+    assert.ok(persistedSettings.legalPages?.some((item) =>
+      item.id === pageId && item.slug === page.slug &&
+      item.contentEn === page.contentEn && item.published === true && item.showInFooter === true
+    ), 'legal page content and publication flags must be persisted in MySQL/SQLite settings JSON');
+
+    const reloaded = await apiJson<{ settings: { legalPages?: Array<Record<string, unknown>> } }>('/api/bootstrap');
+    assert.equal(reloaded.status, 200);
+    const reloadedPage = reloaded.data.settings.legalPages?.find((item) => item.id === pageId);
+    assert.ok(reloadedPage, 'saved legal page must survive a fresh bootstrap read');
+    assert.equal(reloadedPage.slug, page.slug);
+    assert.equal(reloadedPage.contentBn, page.contentBn);
+    assert.equal(reloadedPage.contentEn, page.contentEn);
+    assert.equal(reloadedPage.published, true);
+    assert.equal(reloadedPage.showInFooter, true);
+
+    const duplicateSlug = await apiJson<{ error: string }>('/api/admin/settings', {
+      method: 'PUT', token: adminToken,
+      body: { legalPages: [page, { ...page, id: pageId + '-duplicate' }] },
+    });
+    assert.equal(duplicateSlug.status, 400, 'duplicate legal page slugs must be rejected');
+
+    const reservedSlug = await apiJson<{ error: string }>('/api/admin/settings', {
+      method: 'PUT', token: adminToken,
+      body: { legalPages: [{ ...page, id: pageId + '-reserved', slug: 'admin-secret' }] },
+    });
+    assert.equal(reservedSlug.status, 400, 'reserved application routes must not be shadowed by legal pages');
+  } finally {
+    const restored = await apiJson('/api/admin/settings', {
+      method: 'PUT', token: adminToken, body: { legalPages: originalPages },
+    });
+    assert.equal(restored.status, 200, 'test must restore original legal pages');
+  }
+});
+
 test('6f. Admin course stats are PIN-protected and exclude trashed/store products', async () => {
   const activeId = 'native-course-stats-active-' + Date.now();
   const trashId = activeId + '-trash';
