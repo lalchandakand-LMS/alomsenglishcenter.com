@@ -3434,7 +3434,7 @@ html, body, button, input, select, textarea {
 }
 
 
-/* Public homepage footer: restore the separate, restrained horizontal light pass. */
+/* Public homepage footer: subtle, low-intensity horizontal light pass. */
 .aec-public-footer {
   position: relative;
   isolation: isolate;
@@ -3447,23 +3447,23 @@ html, body, button, input, select, textarea {
   top: 0;
   left: -36%;
   width: 34%;
-  height: 2px;
+  height: 1px;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(255, 177, 91, .18) 22%,
-    rgba(255, 241, 218, .9) 50%,
-    rgba(56, 189, 248, .42) 76%,
+    rgba(255, 177, 91, .08) 22%,
+    rgba(255, 241, 218, .38) 50%,
+    rgba(56, 189, 248, .16) 76%,
     transparent 100%);
-  filter: drop-shadow(0 0 4px rgba(255, 164, 74, .62))
-          drop-shadow(0 0 9px rgba(56, 189, 248, .28));
-  animation: aec-public-footer-sweep 8.2s cubic-bezier(.4, 0, .2, 1) infinite;
+  filter: drop-shadow(0 0 2px rgba(255, 164, 74, .22))
+          drop-shadow(0 0 4px rgba(56, 189, 248, .10));
+  animation: aec-public-footer-sweep 10.5s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 @keyframes aec-public-footer-sweep {
   0%, 12% { transform: translate3d(0, 0, 0); opacity: 0; }
-  22% { opacity: .88; }
-  48% { opacity: .68; }
+  22% { opacity: .34; }
+  48% { opacity: .24; }
   70%, 100% { transform: translate3d(430%, 0, 0); opacity: 0; }
 }
 .aec-public-footer[data-aec-footer-motion="false"]::before {
