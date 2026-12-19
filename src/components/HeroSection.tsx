@@ -300,13 +300,13 @@ export function HeroSection({
                     <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
                       <span className="aec-hero-track-tile-shine" />
                       <span className="relative z-10 flex w-full items-center justify-center gap-2 text-center">
-                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-white">{track.badge}</span>
+                        <span className="text-[10px] font-black uppercase tracking-[0.14em] text-white/95 sm:text-[11px]">{track.badge}</span>
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-white">
                           <TrackIcon className="h-[14px] w-[14px]" />
                         </span>
                       </span>
                     </span>
-                    <span className="aec-hero-track-title mt-2 flex min-h-[2.6em] w-full items-center justify-center px-1 text-center text-[clamp(12px,2.8vw,15px)] font-extrabold leading-snug text-white">
+                    <span className="aec-hero-track-title mt-2 flex min-h-[2.8em] w-full items-center justify-center px-1.5 text-center text-[clamp(13px,2.9vw,17px)] font-black leading-[1.28] tracking-[-0.025em] text-white [text-wrap:balance]">
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
                   </motion.button>
@@ -316,7 +316,7 @@ export function HeroSection({
                     aria-label={lang === 'bn' ? `${track.titleBn} কোর্সে ভর্তি হতে ক্লিক করুন` : `Click to enroll in ${track.titleEn}`}
                     title={lang === 'bn' ? 'ভর্তি হতে ক্লিক করুন' : 'Click to enroll'}
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    className={`aec-admission-card-badge mt-2 inline-flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-red-200 bg-red-600 px-3 py-1 text-[10px] font-black leading-tight text-white shadow-[0_0_16px_rgba(239,38,38,.62)] transition duration-200 hover:scale-105 hover:bg-red-500 hover:shadow-[0_0_22px_rgba(239,38,38,.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:px-3.5 sm:text-[11px] ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
+                    className={`aec-admission-card-badge mt-2 inline-flex max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-red-200/90 bg-red-600 px-3.5 py-1.5 text-[10px] font-extrabold leading-[1.25] tracking-[0.01em] text-white shadow-[0_0_16px_rgba(239,38,38,.62)] transition duration-200 hover:scale-105 hover:bg-red-500 hover:shadow-[0_0_22px_rgba(239,38,38,.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:px-4 sm:text-[11px] ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
                     style={{ "--aec-card-sweep-speed": `${cardLightSweepSpeed}s`, "--aec-card-sweep-brightness": String(cardLightSweepBrightness), "--aec-card-sweep-color": cardLightSweepColor, "--aec-card-sweep-blur": cardLightSweepBlur, "--aec-card-sweep-width": cardLightSweepWidth } as CSSProperties}
                   >
                     <span className="aec-admission-badge-content inline-flex items-center justify-center gap-1">
