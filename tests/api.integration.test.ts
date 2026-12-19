@@ -125,6 +125,7 @@ let studentUid = '';
 let createdPaymentId = '';
 let createdBackupId = '';
 let appliedReleaseId = '';
+const admissionTestBranchId = 'qa-admission-branch';
 
 test('0a. OAuth provider discovery exposes only public availability flags', async () => {
   const response = await fetch(`${baseUrl}/api/auth/providers`);
@@ -3112,11 +3113,25 @@ test('11. Admin module rename and move update all lessons atomically', async () 
 
 
 test('10. Admin admission review links approved applications to existing unique course enrollments', async () => {
+  // The integration database is intentionally isolated and starts with no seeded branches.
+  // Create a real branch so the new branch-existence validation is tested without
+  // weakening the production API guard or relying on legacy fixture IDs.
+  await db.run(
+    'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 9999)',
+    [admissionTestBranchId, 'ভর্তি পরীক্ষামূলক শাখা', 'Admission Test Branch', 'Test address', 'Test address', 'Dhaka', ''],
+  );
   const denied = await apiJson('/api/admin/admission-applications', {
     method: 'POST', token: studentToken,
     body: { applicantName: 'Denied Student', phone: '+8801711000000' },
   });
   assert.equal(denied.status, 403);
+
+  const invalidBranch = await apiJson<{ error: string }>('/api/admin/admission-applications', {
+    method: 'POST', token: adminToken, pinToken: adminPinToken,
+    body: { applicantName: 'Invalid Branch Applicant', phone: '+8801711000099', branchId: 'missing-branch-id' },
+  });
+  assert.equal(invalidBranch.status, 400);
+  assert.match(invalidBranch.data.error, /Selected branch does not exist/i);
 
   const created = await apiJson<{ id: string; status: string }>('/api/admin/admission-applications', {
     method: 'POST', token: adminToken, pinToken: adminPinToken,
@@ -3133,7 +3148,7 @@ test('10. Admin admission review links approved applications to existing unique 
       guardianRelation: 'Parent',
       address: 'Uttara, Dhaka',
       quota: 'General',
-      branchId: 'camp-uttara',
+      branchId: admissionTestBranchId,
       courseId: 'spoken-english-fluency-pro',
     },
   });
@@ -3230,7 +3245,7 @@ test('10a. Concurrent Admin admission reviews cannot link one application to two
       email: 'admission.concurrent.second@example.com',
       password: 'StudentPass!2026',
       phone: '+8801711998877',
-      branchId: 'camp-uttara',
+      branchId: admissionTestBranchId,
     },
   });
   assert.equal(secondStudent.status, 201);
@@ -3248,7 +3263,7 @@ test('10a. Concurrent Admin admission reviews cannot link one application to two
       phone: '+8801711887766',
       email: 'admission.concurrent.applicant@example.com',
       courseId: course.id,
-      branchId: 'camp-uttara',
+      branchId: admissionTestBranchId,
     },
   });
   assert.equal(created.status, 201);

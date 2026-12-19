@@ -2709,6 +2709,10 @@ adminRouter.post('/admission-applications', requireAdminPin, async (req: Authent
       return;
     }
     const db = getDb();
+    if (values[9] && !(await db.get('SELECT id FROM branches WHERE id = ?', [values[9]]))) {
+      res.status(400).json({ error: 'Selected branch does not exist.' });
+      return;
+    }
     const id = `adm-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const now = new Date().toISOString();
     await db.run(
