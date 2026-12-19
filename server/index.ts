@@ -373,7 +373,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
         { id: 'privacy-policy', slug: 'privacy-policy', titleBn: 'গোপনীয়তা নীতি', titleEn: 'Privacy Policy', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 1, published: true },
         { id: 'terms', slug: 'terms', titleBn: 'ব্যবহারের শর্তাবলি', titleEn: 'Terms & Conditions', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 2, published: true },
         { id: 'refund-policy', slug: 'refund-policy', titleBn: 'রিফান্ড নীতি', titleEn: 'Refund Policy', contentBn: '', contentEn: '', metaTitle: '', metaDescription: '', showInFooter: true, order: 3, published: true },
-      ] : settings.legalPages;
+      ] : [...(settings.legalPages || [])].sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
       for (const page of sitemapLegalPages || []) {
         const slug = String(page.slug || '').trim().toLowerCase();
         if (page.published && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 100) {
