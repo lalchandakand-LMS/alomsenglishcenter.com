@@ -319,8 +319,10 @@ export function HeroSection({
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
                     className="aec-admission-card-badge mt-2 inline-flex max-w-full cursor-pointer items-center justify-center gap-1 rounded-full border border-red-200 bg-red-600 px-3 py-1 text-[10px] font-black leading-tight text-white shadow-[0_0_16px_rgba(239,38,38,.62)] transition duration-200 hover:scale-105 hover:bg-red-500 hover:shadow-[0_0_22px_rgba(239,38,38,.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:px-3.5 sm:text-[11px]"
                   >
-                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-yellow-200" aria-hidden="true" />
-                    {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
+                    <span className="aec-admission-badge-content inline-flex items-center justify-center gap-1">
+                      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-yellow-200" aria-hidden="true" />
+                      {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
+                    </span>
                   </button>
 
                 </div>
