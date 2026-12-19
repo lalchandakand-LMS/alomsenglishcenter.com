@@ -3752,3 +3752,78 @@ html, body, button, input, select, textarea {
   .aec-home-effects .aec-glass-card,
   .aec-home-effects .aec-program-card { border-width: 4px !important; }
 }
+
+
+/* True thick-glass side profile: visible refractive rim, layered glass edge,
+   and a substantial front-facing side wall (not just a thicker flat outline). */
+.aec-hero-track-card,
+.aec-hero-track-tile,
+.aec-home-effects .aec-glass-card,
+.aec-home-effects .aec-program-card {
+  border-style: solid !important;
+  border-width: 8px !important;
+  border-top-color: rgba(255,255,255,.96) !important;
+  border-right-color: rgba(125,211,252,.82) !important;
+  border-bottom-color: rgba(7,35,62,.96) !important;
+  border-left-color: rgba(186,230,253,.9) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.82),
+    inset 2px 0 0 rgba(255,255,255,.32),
+    inset 0 -5px 0 rgba(3,22,42,.58),
+    inset -3px 0 0 rgba(3,35,60,.32),
+    0 2px 0 rgba(186,230,253,.78),
+    0 5px 0 rgba(58,133,169,.72),
+    0 8px 0 rgba(8,42,67,.96),
+    0 11px 0 rgba(2,16,31,.92),
+    0 22px 34px rgba(0,0,0,.48),
+    0 0 22px rgba(125,211,252,.16) !important;
+}
+.aec-hero-track-card--featured,
+.aec-home-effects .aec-program-card--featured {
+  border-top-color: rgba(255,250,225,.98) !important;
+  border-right-color: rgba(255,184,76,.96) !important;
+  border-bottom-color: rgba(111,35,8,.98) !important;
+  border-left-color: rgba(255,220,151,.96) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.92),
+    inset 2px 0 0 rgba(255,244,207,.48),
+    inset 0 -5px 0 rgba(91,24,3,.72),
+    inset -3px 0 0 rgba(111,35,8,.34),
+    0 2px 0 rgba(255,218,143,.94),
+    0 5px 0 rgba(205,111,34,.92),
+    0 8px 0 rgba(104,38,9,.98),
+    0 11px 0 rgba(39,15,5,.96),
+    0 23px 36px rgba(0,0,0,.54),
+    0 0 25px rgba(255,165,54,.24) !important;
+}
+.aec-hero-track-tile {
+  border-width: 6px !important;
+  border-top-color: rgba(255,255,255,.98) !important;
+  border-right-color: rgba(186,230,253,.86) !important;
+  border-bottom-color: rgba(15,48,72,.94) !important;
+  border-left-color: rgba(224,242,254,.94) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.78),
+    inset 0 -3px 0 rgba(0,0,0,.48),
+    0 2px 0 rgba(186,230,253,.74),
+    0 5px 0 rgba(12,42,66,.92),
+    0 8px 14px rgba(0,0,0,.34) !important;
+}
+.aec-hero-track-card:hover,
+.aec-home-effects .aec-glass-card:hover,
+.aec-home-effects .aec-program-card:hover {
+  transform: translateY(-4px) !important;
+  filter: saturate(1.06) brightness(1.035);
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card,
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card { border-width: 6px !important; }
+  .aec-hero-track-tile { border-width: 5px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card,
+  .aec-hero-track-tile,
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card { transition: none !important; }
+}
