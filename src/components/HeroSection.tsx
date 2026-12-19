@@ -274,12 +274,13 @@ export function HeroSection({
             return (
               <>
                 <h1
+                  lang={lang}
                   style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
                   className="aec-responsive-hero-title relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
                 >
                   {renderLetterRise(headline, typography.enabled && typography.headlineEnabled, '', `linear-gradient(100deg, ${typography.headlineColorStart} 0%, ${typography.headlineColorMiddle} 52%, ${typography.headlineColorEnd} 100%)`, true)}
                 </h1>
-                <p className="relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
+                <p lang={lang} className="aec-responsive-hero-subtitle relative z-10 mt-3 text-sm sm:text-lg font-medium text-slate-200 max-w-2xl mx-auto leading-relaxed">
                   {renderLetterRise(subheadline, typography.enabled && typography.subheadlineEnabled, '', `linear-gradient(100deg, ${typography.subheadlineColorStart} 0%, ${typography.subheadlineColorEnd} 100%)`, false)}
                 </p>
               </>
