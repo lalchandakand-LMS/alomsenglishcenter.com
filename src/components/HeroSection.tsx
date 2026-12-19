@@ -259,7 +259,7 @@ export function HeroSection({
               <>
                 <h1
                   style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
-                  className="relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+                  className="aec-responsive-hero-title relative z-10 text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.15] text-white text-balance max-w-4xl mx-auto drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
                 >
                   {renderLetterRise(headline, typography.enabled && typography.headlineEnabled, '', `linear-gradient(100deg, ${typography.headlineColorStart} 0%, ${typography.headlineColorMiddle} 52%, ${typography.headlineColorEnd} 100%)`, true)}
                 </h1>
@@ -307,7 +307,7 @@ export function HeroSection({
                         </span>
                       </span>
                     </span>
-                    <span className="mt-2 block min-h-[20px] w-full text-center text-[14px] font-semibold leading-tight text-white">
+                    <span className="aec-hero-track-title mt-2 flex min-h-[2.6em] w-full items-center justify-center px-1 text-center text-[clamp(12px,2.8vw,15px)] font-extrabold leading-snug text-white">
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
                   </motion.button>
