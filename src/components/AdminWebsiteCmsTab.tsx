@@ -150,6 +150,7 @@ export function AdminWebsiteCmsTab({
   const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
+  const [fontUploading, setFontUploading] = useState(false);
   const selectCmsTab = (next: CmsSubTab) => { setCmsTab(next); setMobileSidebarOpen(false); };
   useEffect(() => { setPublishedSnapshot(JSON.stringify(published)); }, [published]);
   useEffect(() => {
@@ -335,6 +336,31 @@ export function AdminWebsiteCmsTab({
     ...SEED_SITE_SETTINGS.themeColors!,
     ...(draft.themeColors || {}),
   };
+  const handleFontFileUpload = async (file?: File) => {
+    if (!file) return;
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!['woff2', 'woff', 'ttf', 'otf'].includes(extension || '')) { window.alert('শুধু WOFF2, WOFF, TTF বা OTF ফন্ট ফাইল আপলোড করুন।'); return; }
+    if (file.size > 5 * 1024 * 1024) { window.alert('ফন্ট ফাইল সর্বোচ্চ 5 MB হতে পারবে।'); return; }
+    setFontUploading(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('ফাইল পড়া যায়নি।'));
+        reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি।'));
+        reader.readAsDataURL(file);
+      });
+      const result = await apiClient.uploadFont({ dataUrl, filename: file.name });
+      setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), uploadedFonts: [result.font, ...(prev.themeColors?.uploadedFonts || [])] } }));
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'ফন্ট আপলোড করা যায়নি।'); }
+    finally { setFontUploading(false); }
+  };
+  const handleFontDelete = async (font: NonNullable<typeof theme.uploadedFonts>[number]) => {
+    if (!window.confirm('এই ফন্টটি Font Library থেকে মুছে ফেলবেন?')) return;
+    try {
+      await apiClient.deleteFont(font.url.split('/').pop() || '');
+      setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), uploadedFonts: (prev.themeColors?.uploadedFonts || []).filter((item) => item.id !== font.id) } }));
+    } catch (error) { window.alert(error instanceof Error ? error.message : 'ফন্ট মুছতে সমস্যা হয়েছে।'); }
+  };
   const seo = {
     ...SEED_SITE_SETTINGS.seoMeta!,
     ...(draft.seoMeta || {}),
@@ -495,46 +521,41 @@ export function AdminWebsiteCmsTab({
 
         <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-font-library">
           <div>
-            <h3 className="text-base font-extrabold">Website Font Library · ফন্ট লাইব্রেরি</h3>
-            <p className={`text-xs mt-1 ${mutedText}`}>Admin can choose separate fonts for Bangla and English. Enter a Google Fonts family name to load it across the website after publishing. Examples: Hind Siliguri, Noto Sans Bengali, Inter, Roboto, Lato, Nunito Sans.</p>
+            <h3 className="text-base font-extrabold">Website Font Library · নিজের ফন্ট ইনস্টল করুন</h3>
+            <p className={`text-xs mt-1 ${mutedText}`}>নিজের font file আপলোড করুন। WOFF2, WOFF, TTF ও OTF সমর্থিত; সর্বোচ্চ 5 MB। একবার আপলোড হলে ফন্টটি ওয়েবসাইটের সার্ভারে সংরক্ষিত থাকবে।</p>
           </div>
+          <label className={`flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-4 ${subPanelCls}`}>
+            <span className="text-sm font-bold">Upload font file</span>
+            <input type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" disabled={fontUploading} onChange={(event) => { void handleFontFileUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} className="min-w-0 flex-1 text-xs" />
+            <span className="text-xs text-orange-400">{fontUploading ? "Uploading..." : "Install Font"}</span>
+          </label>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <label className={`block rounded-xl border p-4 space-y-2 ${subPanelCls}`}>
-              <span className="block text-xs font-extrabold">English Font Family</span>
-              <input
-                aria-label="English Google Fonts family"
-                value={theme.englishFontFamily || 'Inter'}
-                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: e.target.value } }))}
-                placeholder="e.g. Inter"
-                maxLength={60}
-                className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}
-              />
-              <span className={`block text-[11px] ${mutedText}`}>Google Fonts family name only. Letters, numbers, spaces and hyphens are supported.</span>
-              <div className="rounded-lg bg-black/20 p-3">
-                <span className="block text-[10px] uppercase tracking-wider opacity-60">Preview · English</span>
-                <span className="mt-1 block text-xl font-bold" style={{ fontFamily: `"${(theme.englishFontFamily || 'Inter').replace(/[^a-zA-Z0-9 -]/g, '').trim() || 'Inter'}", Arial, sans-serif` }}>Master English with confidence</span>
-              </div>
-            </label>
-            <label className={`block rounded-xl border p-4 space-y-2 ${subPanelCls}`}>
-              <span className="block text-xs font-extrabold">বাংলা ফন্ট ফ্যামিলি</span>
-              <input
-                aria-label="Bengali Google Fonts family"
-                value={theme.bengaliFontFamily || 'Hind Siliguri'}
-                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFontFamily: e.target.value } }))}
-                placeholder="যেমন Hind Siliguri"
-                maxLength={60}
-                className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}
-              />
-              <span className={`block text-[11px] ${mutedText}`}>Google Fonts-এ থাকা বাংলা ফন্টের family name লিখুন।</span>
-              <div className="rounded-lg bg-black/20 p-3">
-                <span className="block text-[10px] uppercase tracking-wider opacity-60">Preview · বাংলা</span>
-                <span className="mt-1 block text-xl font-bold" lang="bn" style={{ fontFamily: `"${(theme.bengaliFontFamily || 'Hind Siliguri').replace(/[^a-zA-Z0-9 -]/g, '').trim() || 'Hind Siliguri'}", sans-serif` }}>ইংরেজি শিখুন আনন্দের সাথে</span>
-              </div>
-            </label>
+            <div className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+              <h4 className="text-sm font-extrabold">English website font</h4>
+              <select aria-label="Select uploaded English font" value={theme.englishFontAssetId || ""} onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontAssetId: e.target.value || undefined } }))} className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}>
+                <option value="">Use Google Fonts / default</option>
+                {(theme.uploadedFonts || []).map((font) => <option key={font.id} value={font.id}>{font.name} ({font.format.toUpperCase()})</option>)}
+              </select>
+              <p className="text-xl font-bold" style={{ fontFamily: theme.englishFontAssetId ? "AECUploadedEnglish, Arial, sans-serif" : `"${theme.englishFontFamily || "Inter"}", Arial, sans-serif` }}>Master English with confidence</p>
+              <label className="block text-xs font-semibold">Google Fonts fallback / family name<input value={theme.englishFontFamily || "Inter"} onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: e.target.value, englishFontAssetId: undefined } }))} maxLength={60} className={`mt-1 w-full h-9 rounded-lg border px-3 ${inputCls}`} /></label>
+            </div>
+            <div className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
+              <h4 className="text-sm font-extrabold">বাংলা ওয়েবসাইট ফন্ট</h4>
+              <select aria-label="Select uploaded Bengali font" value={theme.bengaliFontAssetId || ""} onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFontAssetId: e.target.value || undefined } }))} className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}>
+                <option value="">Google Fonts / ডিফল্ট ব্যবহার করুন</option>
+                {(theme.uploadedFonts || []).map((font) => <option key={font.id} value={font.id}>{font.name} ({font.format.toUpperCase()})</option>)}
+              </select>
+              <p lang="bn" className="text-xl font-bold" style={{ fontFamily: theme.bengaliFontAssetId ? "AECUploadedBengali, sans-serif" : `"${theme.bengaliFontFamily || "Hind Siliguri"}", sans-serif` }}>ইংরেজি শিখুন আনন্দের সাথে</p>
+              <label className="block text-xs font-semibold">Google Fonts fallback / বাংলা ফন্টের নাম<input value={theme.bengaliFontFamily || "Hind Siliguri"} onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFontFamily: e.target.value, bengaliFontAssetId: undefined } }))} maxLength={60} className={`mt-1 w-full h-9 rounded-lg border px-3 ${inputCls}`} /></label>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h4 className="text-xs font-extrabold uppercase tracking-wide">Installed fonts · ইনস্টল করা ফন্ট</h4>
+            {(theme.uploadedFonts || []).length === 0 ? <p className={`text-xs ${mutedText}`}>এখনো কোনো font file upload করা হয়নি।</p> : (theme.uploadedFonts || []).map((font) => <div key={font.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 ${subPanelCls}`}><div><p className="text-sm font-bold">{font.name}</p><p className={`text-[11px] ${mutedText}`}>{font.format.toUpperCase()} · {new Date(font.addedAtIso).toLocaleDateString()}</p></div><div className="flex items-center gap-2"><span className="text-[10px] text-emerald-400">{theme.englishFontAssetId === font.id || theme.bengaliFontAssetId === font.id ? "ACTIVE" : "INSTALLED"}</span><button type="button" onClick={() => void handleFontDelete(font)} disabled={theme.englishFontAssetId === font.id || theme.bengaliFontAssetId === font.id} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs text-red-300 disabled:opacity-40">Delete</button></div></div>)}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={`text-[11px] ${mutedText}`}>Fonts load from Google Fonts. The Admin can change them at any time; changes become public after Publish Live.</p>
-            <button type="button" onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: 'Inter', bengaliFontFamily: 'Hind Siliguri', bengaliFont: 'hind' } }))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Restore readable defaults</button>
+            <p className={`text-[11px] ${mutedText}`}>ফন্ট Apply করে Save Theme Settings চাপুন। Publish Live করলে পুরো ওয়েবসাইটের heading, paragraph, button, menu, card ও form-এ নির্বাচিত ফন্ট ব্যবহার হবে।</p>
+            <button type="button" onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: "Inter", bengaliFontFamily: "Hind Siliguri", englishFontAssetId: undefined, bengaliFontAssetId: undefined } }))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Restore defaults</button>
           </div>
         </div>
 
