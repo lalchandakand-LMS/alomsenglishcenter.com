@@ -28,24 +28,6 @@
     line-height: 1.25;
   }
 
-  :lang(bn) {
-    /* Keep Latin glyphs on the selected English face and fall back per glyph
-       to the selected Bengali face. This avoids replacing mixed-language
-       headings with a Bengali-only family. */
-    font-family: var(--aec-font-english), var(--aec-bengali-font, "Hind Siliguri"), "Noto Sans Bengali", sans-serif;
-    letter-spacing: 0;
-  }
-
-  :lang(bn) h1,
-  :lang(bn) h2,
-  :lang(bn) h3,
-  :lang(bn) h4,
-  :lang(bn) .font-display {
-    font-family: var(--aec-font-english), var(--aec-bengali-display, "Hind Siliguri"), "Noto Sans Bengali", sans-serif;
-    letter-spacing: -0.01em;
-    line-height: 1.42;
-  }
-
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
@@ -3447,28 +3429,36 @@ main [data-aec-home-section] :is(h2, h3) {
 }
 
 
-/* Natural bilingual typography: familiar, readable forms without a synthetic display feel. */
+/* One source of truth for bilingual typography. Admin font settings override
+   these natural, readable defaults through the --aec-font-* custom properties. */
 :root {
   --aec-font-english: "Inter", "Segoe UI", Arial, sans-serif;
   --aec-font-bengali: "Hind Siliguri", "Noto Sans Bengali", sans-serif;
+  --aec-bengali-font: var(--aec-font-bengali);
+  --aec-bengali-display: var(--aec-font-bengali);
 }
 html, body, button, input, select, textarea {
-  font-family: var(--aec-font-english);
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
+}
+h1, h2, h3, h4, .font-display {
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
 }
 :lang(bn), [lang="bn"] {
-  /* Font fallback is glyph-aware: Inter for Latin, then the selected Bangla
-     family for Bengali code points (including ড় and য়). */
+  /* Keep Latin glyphs on the English face and fall back to the Bengali face
+     for Bengali glyphs, including ড় and য়. */
   font-family: var(--aec-font-english), var(--aec-font-bengali), "Noto Sans Bengali", sans-serif;
   letter-spacing: 0;
 }
-:lang(bn) :is(h1,h2,h3,h4), [lang="bn"] :is(h1,h2,h3,h4) {
+:lang(bn) :is(h1,h2,h3,h4,.font-display),
+[lang="bn"] :is(h1,h2,h3,h4,.font-display) {
+  font-family: var(--aec-font-english), var(--aec-bengali-display, var(--aec-font-bengali)), "Noto Sans Bengali", sans-serif;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.42;
 }
 .aec-responsive-hero-title,
 .aec-hero-track-title {
-  font-family: var(--aec-font-english);
+  font-family: var(--aec-font-english), var(--aec-font-bengali), Arial, sans-serif;
   font-weight: 750;
   font-feature-settings: "kern" 1, "liga" 1;
 }
@@ -3476,11 +3466,10 @@ html, body, button, input, select, textarea {
 :lang(bn) .aec-hero-track-title,
 [lang="bn"] .aec-responsive-hero-title,
 [lang="bn"] .aec-hero-track-title {
-  font-family: var(--aec-font-bengali);
+  font-family: var(--aec-font-english), var(--aec-font-bengali), "Noto Sans Bengali", sans-serif;
   font-weight: 700;
   letter-spacing: 0;
 }
-
 
 /* Public homepage footer: intentionally no animated light-sweep effect. */
 .aec-public-footer {
