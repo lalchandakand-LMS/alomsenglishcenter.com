@@ -739,7 +739,7 @@ employeePortalRouter.get('/employee/hr/staff-directory', requireRole('employee')
     const branchId = await getActiveEmployeeBranch(req);
     if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
     const rows = await getDb().all<Record<string, unknown>>(
-      "SELECT u.uid, u.display_name, u.active, ep.job_title FROM users u INNER JOIN employee_profiles ep ON ep.user_uid = u.uid WHERE u.role = 'employee' AND u.branch_id = ? ORDER BY u.display_name COLLATE NOCASE ASC LIMIT 200",
+      "SELECT u.uid, u.display_name, u.active, ep.job_title FROM users u INNER JOIN employee_profiles ep ON ep.user_uid = u.uid WHERE u.role = 'employee' AND u.branch_id = ? ORDER BY u.display_name ASC LIMIT 200",
       [branchId]
     );
     res.setHeader('Cache-Control', 'no-store');
