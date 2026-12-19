@@ -794,14 +794,14 @@ export function HomeShowcaseSections({
                 }}
                 className={`aec-program-card aec-glass-sweep relative flex h-[215px] w-full min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
               >
-                <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3 text-center" style={{ background: ['linear-gradient(135deg,#EF4444,#B91C1C)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#DC2626,#991B1B)','linear-gradient(135deg,#EA580C,#9A3412)','linear-gradient(135deg,#991B1B,#450A0A)','linear-gradient(135deg,#1E293B,#0F172A)'][idx % 6] }}>
-                  {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity" />}
+                <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3" style={{ textAlign: prog.textAlign || 'center', background: `linear-gradient(135deg,${prog.colorFrom || ['#EF4444','#3B82F6','#DC2626','#EA580C','#991B1B','#1E293B'][idx % 6]},${prog.colorTo || ['#B91C1C','#1D4ED8','#991B1B','#9A3412','#450A0A','#0F172A'][idx % 6]})` }}>
+                  {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full" style={{ objectFit: prog.imageFit || 'cover', opacity: Math.max(0, Math.min(100, prog.imageOpacity ?? 35)) / 100 }} />}
                   <span className="absolute inset-0 bg-black/10" />
-                  <span className="relative z-10 rounded-full border border-white/20 bg-black/45 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white">{prog.category}</span>
-                  <span className="relative z-10 mt-2 text-xs leading-tight text-white/90">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+                  <span className="relative z-10 rounded-full border border-white/20 bg-black/45 px-2.5 py-1 font-bold uppercase tracking-wide" style={{ color: prog.badgeTextColor || '#FFFFFF', fontSize: `${Math.max(9, Math.min(18, prog.badgeFontSize ?? 10))}px` }}>{prog.category}</span>
+                  <span className="relative z-10 mt-2 leading-snug" style={{ color: prog.audienceColor || 'rgba(255,255,255,.9)', fontSize: `${Math.max(10, Math.min(24, prog.audienceFontSize ?? 12))}px`, fontWeight: Math.max(400, Math.min(900, (lang === 'bn' ? prog.audienceFontWeightBn : prog.audienceFontWeightEn) ?? 700)) }}>{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
                 </span>
-                <span className="mt-2 line-clamp-1 text-sm font-bold text-white">{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
-                <span className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+                <span className="mt-2 line-clamp-2 break-words leading-snug" style={{ color: prog.titleColor || '#FFFFFF', fontSize: `${Math.max(12, Math.min(24, prog.titleFontSize ?? 14))}px`, fontWeight: Math.max(500, Math.min(900, (lang === 'bn' ? prog.titleFontWeightBn : prog.titleFontWeightEn) ?? prog.titleFontWeight ?? 800)), textAlign: prog.textAlign || 'left' }}>{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
+                <span className="mt-0.5 line-clamp-1" style={{ color: prog.audienceColor || '#94A3B8', fontSize: `${Math.max(10, Math.min(20, (prog.audienceFontSize ?? 12) - 1))}px`, textAlign: prog.textAlign || 'left' }}>{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
                 <span className="aec-program-card__light-sweep" aria-hidden="true" />
               </button>
               </SpotlightSurface>

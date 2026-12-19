@@ -1763,6 +1763,26 @@ export function AdminWebsiteCmsTab({
                     <input value={program.audienceEn} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, audienceEn: e.target.value } : item) }))} placeholder="Audience EN" className={`h-8 px-2.5 rounded border ${inputCls}`} />
                     <input value={program.category} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, category: e.target.value } : item) }))} placeholder="Category / track" className={`h-8 px-2.5 rounded border sm:col-span-2 ${inputCls}`} />
                   </div>
+                  <details className="rounded-xl border border-white/10 p-3">
+                    <summary className="cursor-pointer text-xs font-extrabold text-orange-300">Card Typography &amp; Image Controls</summary>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      {([
+                        ['titleFontSize','Title size (px)',12,24],['titleFontWeight','Title weight',500,900],
+                        ['audienceFontSize','Inner text size (px)',10,24],['badgeFontSize','Badge size (px)',9,18],
+                        ['imageOpacity','Image opacity (%)',0,100],
+                      ] as const).map(([key,label,min,max]) => <label key={key} className="space-y-1 text-[10px] font-semibold">{label}<input type="number" min={min} max={max} value={program[key] ?? (key === 'titleFontSize' ? 14 : key === 'titleFontWeight' ? 700 : key === 'audienceFontSize' ? 12 : key === 'badgeFontSize' ? 10 : 35)} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) } : item) }))} className={`h-9 w-full rounded border px-2 ${inputCls}`} /></label>)}
+                      <label className="space-y-1 text-[10px] font-semibold">Image fit<select value={program.imageFit || 'cover'} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, imageFit: e.target.value as 'cover' | 'contain' } : item) }))} className={`h-9 w-full rounded border px-2 ${inputCls}`}><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
+                      <label className="space-y-1 text-[10px] font-semibold">Text alignment<select value={program.textAlign || 'center'} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, textAlign: e.target.value as 'left' | 'center' | 'right' } : item) }))} className={`h-9 w-full rounded border px-2 ${inputCls}`}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+                      {(['colorFrom','colorTo','titleColor','audienceColor','badgeTextColor'] as const).map((key) => <label key={key} className="space-y-1 text-[10px] font-semibold">{({colorFrom:'Image background start',colorTo:'Image background end',titleColor:'Title color',audienceColor:'Audience text color',badgeTextColor:'Badge text color'})[key]}<span className={`flex h-9 items-center gap-2 rounded border px-2 ${inputCls}`}><input type="color" value={program[key] || ({colorFrom:'#3B82F6',colorTo:'#1D4ED8',titleColor:'#FFFFFF',audienceColor:'#CBD5E1',badgeTextColor:'#FFFFFF'})[key]} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, [key]: e.target.value } : item) }))} className="h-6 w-8 bg-transparent" /><code>{program[key] || 'Theme default'}</code></span></label>)}
+                      {([
+                        ['titleFontWeightBn','বাংলা শিরোনামের Bold (500–900)',800],
+                        ['titleFontWeightEn','English title bold (500–900)',800],
+                        ['audienceFontWeightBn','বাংলা ভেতরের লেখার Bold',700],
+                        ['audienceFontWeightEn','English inner text bold',700],
+                      ] as const).map(([key,label,fallback]) => <label key={key} className="space-y-1 text-[10px] font-semibold">{label}<input type="number" min={500} max={900} step={100} value={program[key] ?? fallback} onChange={(e) => setDraft((prev) => ({ ...prev, offlinePrograms: (prev.offlinePrograms || SEED_SITE_SETTINGS.offlinePrograms || []).map((item) => item.id === program.id ? { ...item, [key]: Math.max(500, Math.min(900, Number(e.target.value) || 500)) } : item) }))} className={`h-9 w-full rounded border px-2 ${inputCls}`} /></label>)}
+                    </div>
+                    <p className="mt-2 text-[10px] text-slate-400">Changes are saved with the existing Website CMS Publish action. Image uploads continue to use Media Library.</p>
+                  </details>
                 </div>
               ))}
             </div>
