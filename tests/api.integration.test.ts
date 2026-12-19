@@ -5775,6 +5775,71 @@ test('employee payment export is separately permissioned, branch-scoped, and for
 });
 
 
+
+test('HR staff directory is branch-scoped and excludes personal employee data', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id);
+  const marker = crypto.randomUUID();
+  const otherBranchId = 'qa-hr-branch-' + marker;
+  const hrEmail = 'hr-directory-' + marker + '@example.com';
+  const otherEmail = 'hr-other-branch-' + marker + '@example.com';
+  const hrPassword = 'HrDirectorySecure!2026';
+  const otherPassword = 'HrOtherSecure!2026';
+  let hrUid = '';
+  let otherUid = '';
+  try {
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [otherBranchId, 'পরীক্ষা HR শাখা', 'QA HR Branch', '', '', 'Dhaka', '', 1, 9998],
+    );
+    const hrCreated = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'HR Directory QA', email: hrEmail, phone: '01711110001', password: hrPassword, jobTitle: 'HR Officer', branchId: branch.id, permissions: ['hr.directory.read'] },
+    });
+    assert.equal(hrCreated.status, 201);
+    hrUid = hrCreated.data.user.uid;
+    const otherCreated = await apiJson<{ user: { uid: string; role: string } }>('/api/admin/employees', {
+      method: 'POST', token: adminToken,
+      body: { displayName: 'Other Branch Confidential Staff', email: otherEmail, phone: '01711110002', password: otherPassword, jobTitle: 'Accountant', branchId: otherBranchId, permissions: [] },
+    });
+    assert.equal(otherCreated.status, 201);
+    otherUid = otherCreated.data.user.uid;
+
+    const login = await apiJson<{ token: string }>('/api/auth/login', {
+      method: 'POST', body: { email: hrEmail, password: hrPassword },
+    });
+    assert.equal(login.status, 200);
+    const response = await apiJson<{ staff: Array<Record<string, unknown>> }>('/api/employee/hr/staff-directory', { token: login.data.token });
+    assert.equal(response.status, 200);
+    assert.match(JSON.stringify(response.data), /HR Directory QA/);
+    assert.ok(!JSON.stringify(response.data).includes('Other Branch Confidential Staff'), 'HR must not see employees assigned to another branch.');
+    const own = response.data.staff.find((staff) => staff.uid === hrUid);
+    assert.ok(own, 'The HR officer should see their own branch directory record.');
+    assert.deepEqual(Object.keys(own).sort(), ['active', 'displayName', 'jobTitle', 'uid']);
+    assert.equal(own.displayName, 'HR Directory QA');
+    assert.equal(own.jobTitle, 'HR Officer');
+    assert.equal(own.active, true);
+    assert.match(response.data.staff.map((staff) => String(staff.displayName)).join('|'), /HR Directory QA/);
+    assert.ok(!JSON.stringify(response.data).includes(hrEmail), 'Directory must not expose employee email addresses.');
+    assert.ok(!JSON.stringify(response.data).includes('01711110001'), 'Directory must not expose employee phone numbers.');
+
+    const denied = await apiJson('/api/employee/hr/staff-directory', {
+      token: (await apiJson<{ token: string }>('/api/auth/login', { method: 'POST', body: { email: otherEmail, password: otherPassword } })).data.token,
+    });
+    assert.equal(denied.status, 403, 'Employees without hr.directory.read must not access the directory.');
+  } finally {
+    for (const uid of [hrUid, otherUid]) {
+      if (!uid) continue;
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?', [uid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?', [uid]);
+      await db.run('DELETE FROM user_sessions WHERE user_uid = ?', [uid]);
+      await db.run("DELETE FROM users WHERE uid = ? AND role = 'employee'", [uid]);
+    }
+    await db.run('DELETE FROM branches WHERE id = ?', [otherBranchId]);
+  }
+});
+
 test('Admin light sweep controls persist with safe bounded values', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
   const before = await apiJson<{ settings: { themeColors?: Record<string, unknown> } }>('/api/bootstrap');
