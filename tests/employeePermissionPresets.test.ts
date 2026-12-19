@@ -10,8 +10,9 @@ test('employee presets include the institution job titles without granting acces
   assert.equal(byKey.get('manager')?.jobTitle, 'Manager');
   assert.equal(byKey.get('support-staff')?.jobTitle, 'Support Staff');
   assert.equal(byKey.get('hr-officer')?.jobTitle, 'HR Officer');
-  assert.deepEqual(byKey.get('hr-officer')?.permissions, []);
+  assert.deepEqual(byKey.get('hr-officer')?.permissions, ['hr.directory.read']);
   assert.deepEqual(byKey.get('support-staff')?.permissions, []);
+  assert.ok(byKey.get('hr-officer')?.permissions.every((permission) => permission === 'hr.directory.read'));
   assert.ok(byKey.get('manager')?.permissions.every((permission) => permission.endsWith('.read')));
   assert.ok(EMPLOYEE_PERMISSION_PRESETS.every((preset) => !preset.permissions.includes('admin')));
 });

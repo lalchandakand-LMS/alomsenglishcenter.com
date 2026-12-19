@@ -58,9 +58,9 @@ export const EMPLOYEE_PERMISSION_PRESETS: EmployeePermissionPreset[] = [
   },
   {
     key: 'hr-officer',
-    title: 'HR Officer (profile only)',
+    title: 'HR Officer (branch staff directory)',
     jobTitle: 'HR Officer',
-    permissions: [],
+    permissions: ['hr.directory.read'],
   },
   {
     key: 'support-staff',
