@@ -319,30 +319,41 @@ export default function App() {
     };
   }, []);
 
-  // Apply Admin-selected Google Fonts globally with safe family-name validation.
+  // Uploaded Admin fonts take priority over Google Fonts and apply globally.
   useEffect(() => {
     const theme = siteSettings.themeColors;
-    const english = (theme?.englishFontFamily || 'Inter').trim().replace(/\s+/g, ' ');
-    const bengali = (theme?.bengaliFontFamily || 'Hind Siliguri').trim().replace(/\s+/g, ' ');
-    const safeFamily = (value: string, fallback: string) =>
-      /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(value) ? value : fallback;
-    const englishFamily = safeFamily(english, 'Inter');
-    const bengaliFamily = safeFamily(bengali, 'Hind Siliguri');
-    const linkId = 'aec-admin-google-fonts';
-    let link = document.getElementById(linkId) as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement('link');
-      link.id = linkId;
-      link.rel = 'stylesheet';
-      document.head.appendChild(link);
-    }
-    const families = [...new Set([englishFamily, bengaliFamily])];
-    link.href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700;800`).join('&')}&display=swap`;
-    document.documentElement.style.setProperty('--aec-font-english', `"${englishFamily}", Arial, sans-serif`);
-    document.documentElement.style.setProperty('--aec-font-bengali', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
-    document.documentElement.style.setProperty('--aec-bengali-font', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
-    document.documentElement.style.setProperty('--aec-bengali-display', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
-  }, [siteSettings.themeColors?.englishFontFamily, siteSettings.themeColors?.bengaliFontFamily, siteSettings.themeColors?.bengaliFont]);
+    const fonts = theme?.uploadedFonts || [];
+    const englishAsset = fonts.find((font) => font.id === theme?.englishFontAssetId);
+    const bengaliAsset = fonts.find((font) => font.id === theme?.bengaliFontAssetId);
+    const safeFamily = (value: string | undefined, fallback: string) => {
+      const normalized = (value || fallback).trim().replace(/\\s+/g, ' ');
+      return /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(normalized) ? normalized : fallback;
+    };
+    const englishFamily = englishAsset ? 'AECUploadedEnglish' : safeFamily(theme?.englishFontFamily, 'Inter');
+    const bengaliFamily = bengaliAsset ? 'AECUploadedBengali' : safeFamily(theme?.bengaliFontFamily, 'Hind Siliguri');
+    const cssFormat = (font: NonNullable<typeof fonts>[number]) => font.format === 'woff2' ? 'woff2' : font.format === 'woff' ? 'woff' : font.format === 'otf' ? 'opentype' : 'truetype';
+    const css = [
+      englishAsset ? \"@font-face{font-family:'AECUploadedEnglish';src:url('\" + englishAsset.url + \"') format('\" + cssFormat(englishAsset) + \"');font-style:normal;font-weight:100 900;font-display:swap;}\" : '',
+      bengaliAsset ? \"@font-face{font-family:'AECUploadedBengali';src:url('\" + bengaliAsset.url + \"') format('\" + cssFormat(bengaliAsset) + \"');font-style:normal;font-weight:100 900;font-display:swap;}\" : '',
+    ].join('');
+    let style = document.getElementById('aec-admin-uploaded-fonts') as HTMLStyleElement | null;
+    if (!style) { style = document.createElement('style'); style.id = 'aec-admin-uploaded-fonts'; document.head.appendChild(style); }
+    style.textContent = css;
+    const googleFamilies = [...new Set([
+      ...(!englishAsset ? [safeFamily(theme?.englishFontFamily, 'Inter')] : []),
+      ...(!bengaliAsset ? [safeFamily(theme?.bengaliFontFamily, 'Hind Siliguri')] : []),
+    ])];
+    let link = document.getElementById('aec-admin-google-fonts') as HTMLLinkElement | null;
+    if (googleFamilies.length) {
+      if (!link) { link = document.createElement('link'); link.id = 'aec-admin-google-fonts'; link.rel = 'stylesheet'; document.head.appendChild(link); }
+      link.href = 'https://fonts.googleapis.com/css2?' + googleFamilies.map((family) => 'family=' + encodeURIComponent(family).replace(/%20/g, '+') + ':wght@400;500;600;700;800').join('&') + '&display=swap';
+    } else link?.remove();
+    document.documentElement.style.setProperty('--aec-font-english', '\"' + englishFamily + '\", Arial, sans-serif');
+    document.documentElement.style.setProperty('--aec-font-bengali', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
+    document.documentElement.style.setProperty('--aec-bengali-font', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
+    document.documentElement.style.setProperty('--aec-bengali-display', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
+  }, [siteSettings.themeColors]);
+
 
   // Optional visitor-side deterrents. These do not replace server-side security and
   // are deliberately disabled for signed-in Admins so maintenance/debugging remains possible.
