@@ -160,14 +160,15 @@ export function AdminWebsiteCmsTab({
     const english = safeFamily(draft.themeColors?.englishFontFamily, 'Inter');
     const bengali = safeFamily(draft.themeColors?.bengaliFontFamily, 'Hind Siliguri');
     const families = [...new Set([english, bengali])];
-    let link = document.getElementById('aec-admin-google-fonts') as HTMLLinkElement | null;
+    let link = document.getElementById('aec-admin-google-font-preview') as HTMLLinkElement | null;
     if (!link) {
       link = document.createElement('link');
-      link.id = 'aec-admin-google-fonts';
+      link.id = 'aec-admin-google-font-preview';
       link.rel = 'stylesheet';
       document.head.appendChild(link);
     }
     link.href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700;800`).join('&')}&display=swap`;
+    return () => { document.getElementById('aec-admin-google-font-preview')?.remove(); };
   }, [draft.themeColors?.englishFontFamily, draft.themeColors?.bengaliFontFamily]);
   const publishedState = JSON.parse(publishedSnapshot) as SiteSettings;
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
