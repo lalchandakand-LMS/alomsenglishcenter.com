@@ -61,7 +61,7 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
   if (settings.homeSectionVisibility?.footer === false) return null;
 
   return (
-            <motion.footer {...revealMotion} hidden={settings.homeSectionVisibility?.footer === false} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
+            <motion.footer {...revealMotion} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
               className="mt-10 border-t border-white/10 text-slate-300 py-12"
             >
               <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
