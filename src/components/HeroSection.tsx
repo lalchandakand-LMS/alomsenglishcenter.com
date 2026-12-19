@@ -290,7 +290,6 @@ export function HeroSection({
                       '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
                       '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
                       '--aec-card-sweep-color': cardLightSweepColor,
-                      '--aec-card-sweep-width': cardLightSweepWidth,
                       '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${(index + 1) * 70}ms`,
                       background: isFeatured
