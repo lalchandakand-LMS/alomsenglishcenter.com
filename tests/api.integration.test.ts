@@ -5737,17 +5737,23 @@ test('Admin legal pages validate safe unique slugs, persist publication state, a
     order: originalPages.length + 1,
   };
 
+  const earlierPage = { ...page, id: page.id + '-earlier', slug: slug + '-earlier', order: page.order - 10 };
+  const laterPage = { ...page, id: page.id + '-later', slug: slug + '-later', order: page.order + 10 };
+
   try {
     const published = await apiJson<{ settings: { legalPages?: Array<{ id: string; slug: string; published: boolean }> } }>(
       '/api/admin/settings',
-      { method: 'PUT', token: adminToken, body: { legalPages: [...originalPages, page] } },
+      { method: 'PUT', token: adminToken, body: { legalPages: [...originalPages, laterPage, page, earlierPage] } },
     );
     assert.equal(published.status, 200);
     assert.ok(published.data.settings.legalPages?.some((item) => item.id === page.id && item.slug === slug && item.published));
 
     const publishedSitemap = await fetch(`${baseUrl}/sitemap.xml`);
     assert.equal(publishedSitemap.status, 200);
-    assert.match(await publishedSitemap.text(), new RegExp('/' + slug + '(?:<|$)'));
+    const publishedSitemapXml = await publishedSitemap.text();
+    assert.match(publishedSitemapXml, new RegExp('/' + slug + '(?:<|$)'));
+    assert.ok(publishedSitemapXml.indexOf('/' + earlierPage.slug + '<') < publishedSitemapXml.indexOf('/' + laterPage.slug + '<'),
+      'published legal pages must follow the Admin-configured order in the sitemap');
 
     const unpublished = await apiJson<{ settings: { legalPages?: Array<{ id: string; published: boolean }> } }>(
       '/api/admin/settings',
