@@ -18,6 +18,7 @@ import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEv
   Lesson,
   LiveClass,
   MediaAssetItem,
+  UploadedFontAsset,
   PaymentTransaction,
   PlatformReleaseRecord,
   QuizQuestion,
@@ -797,6 +798,9 @@ export const apiClient = {
     request<{ deleted: string }>(`/api/media/${encodeURIComponent(filename)}`, {
       method: 'DELETE',
     }),
+
+  uploadFont: (payload: { dataUrl: string; filename: string }) => request<{ font: UploadedFontAsset }>('/api/media/fonts', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteFont: (filename: string) => request<{ deleted: string }>('/api/media/fonts/' + encodeURIComponent(filename), { method: 'DELETE' }),
 
   // Admin Control Center
   verifyAdminPin: async (pin: string) => {

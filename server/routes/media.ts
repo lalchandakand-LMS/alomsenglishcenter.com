@@ -96,6 +96,59 @@ function readImageDimensions(buffer: Buffer): { width: number; height: number } 
   return undefined;
 }
 
+const MAX_FONT_UPLOAD_BYTES = 5 * 1024 * 1024;
+function detectFontExtension(buffer: Buffer): 'woff2' | 'woff' | 'ttf' | 'otf' | null {
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString('ascii') === 'wOF2') return 'woff2';
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString('ascii') === 'wOFF') return 'woff';
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString('ascii') === 'OTTO') return 'otf';
+  if (buffer.length >= 4 && buffer.subarray(0, 4).toString('hex') === '00010000') return 'ttf';
+  return null;
+}
+mediaRouter.post('/fonts', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  let storedPath = '';
+  try {
+    if (!(await hasAdminMediaPin(req, res))) return;
+    const body = req.body as { dataUrl?: string; filename?: string };
+    const match = /^data:[^;,]+;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(body.dataUrl || '').trim());
+    if (!match) { res.status(400).json({ error: 'Upload a valid WOFF2, WOFF, TTF or OTF font file.' }); return; }
+    const buffer = Buffer.from(match[1].replace(/\s+/g, ''), 'base64');
+    if (!buffer.length || buffer.length > MAX_FONT_UPLOAD_BYTES) { res.status(400).json({ error: 'Font file size must be between 1 byte and 5 MB.' }); return; }
+    const extension = detectFontExtension(buffer);
+    if (!extension) { res.status(400).json({ error: 'Invalid font signature. Supported: WOFF2, WOFF, TTF and OTF.' }); return; }
+    const originalName = String(body.filename || 'custom-font.' + extension).slice(0, 120);
+    const safeBase = originalName.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 36) || 'custom-font';
+    const storedName = 'font-' + Date.now() + '-' + crypto.randomBytes(6).toString('hex') + '-' + safeBase + '.' + extension;
+    const fontDir = path.join(ENV.uploadDir, 'fonts');
+    fs.mkdirSync(fontDir, { recursive: true });
+    storedPath = path.join(fontDir, storedName);
+    fs.writeFileSync(storedPath, buffer, { flag: 'wx', mode: 0o644 });
+    const db = getDb();
+    const settings = await getSiteSettings(db);
+    const font = { id: 'font-' + crypto.randomUUID(), name: originalName.replace(/\.[^.]+$/, '').slice(0, 80) || safeBase, url: '/uploads/fonts/' + storedName, format: extension, addedAtIso: new Date().toISOString() };
+    const updated: SiteSettings = { ...settings, themeColors: { ...settings.themeColors!, uploadedFonts: [font, ...(settings.themeColors?.uploadedFonts || [])].slice(0, 40) } };
+    await db.run(`UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'`, [JSON.stringify(updated), new Date().toISOString()]);
+    res.status(201).json({ font });
+  } catch (err) {
+    if (storedPath) { try { fs.unlinkSync(storedPath); } catch { /* cleanup best effort */ } }
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Font upload failed.' });
+  }
+});
+mediaRouter.delete('/fonts/:filename', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!(await hasAdminMediaPin(req, res))) return;
+    const filename = path.basename(req.params.filename || '');
+    if (!filename || filename !== req.params.filename || !/^font-[a-zA-Z0-9_-]+\.(?:woff2?|ttf|otf)$/.test(filename)) { res.status(400).json({ error: 'Invalid font filename.' }); return; }
+    const db = getDb(); const settings = await getSiteSettings(db);
+    const fonts = settings.themeColors?.uploadedFonts || [];
+    const font = fonts.find((item) => item.url.endsWith('/' + filename));
+    if (!font) { res.status(404).json({ error: 'Font was not found in the Admin Font Library.' }); return; }
+    if (settings.themeColors?.englishFontAssetId === font.id || settings.themeColors?.bengaliFontAssetId === font.id) { res.status(409).json({ error: 'This font is active. Choose another font before deleting it.' }); return; }
+    const updated: SiteSettings = { ...settings, themeColors: { ...settings.themeColors!, uploadedFonts: fonts.filter((item) => item.id !== font.id) } };
+    await db.run(`UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'`, [JSON.stringify(updated), new Date().toISOString()]);
+    try { const target = path.join(ENV.uploadDir, 'fonts', filename); if (fs.existsSync(target)) fs.unlinkSync(target); } catch { /* orphan cleanup best effort */ }
+    res.json({ deleted: filename });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Font delete failed.' }); }
+});
 mediaRouter.get('/library', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
   try {
     if (req.user?.role === 'admin' && !(await hasAdminMediaPin(req, res))) return;
