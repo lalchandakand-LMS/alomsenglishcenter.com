@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Facebook, Instagram, Linkedin, MessageCircle, Music2, Youtube, Send, AtSign, Pin, Video, X, Globe,
 } from 'lucide-react';
@@ -38,6 +38,7 @@ function getSocialIcon(platform: NonNullable<SiteSettings['socialLinks']>[number
 }
 
 export function PublicFooter({ settings, branchManagers, lang, onNavigateView }: PublicFooterProps) {
+  const prefersReducedMotion = useReducedMotion();
   const theme = { ...SEED_SITE_SETTINGS.themeColors!, ...(settings.themeColors || {}) };
   const footerBg = normalizeHexColor(theme.footerBg, '#000000');
   const copy = { ...SEED_SITE_SETTINGS.sectionCopy!, ...(settings.sectionCopy || {}) };
@@ -48,11 +49,15 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
   const publicYouTube = (settings.socialLinks || []).find((link) =>
     link.active && link.platform === 'youtube' && /^https?:\\/\\//i.test(link.url.trim())
   );
-  const homeSectionOrder = [...(settings.homeSectionOrder || [])];
+  const defaultHomeSectionOrder = ['branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'admission', 'store', 'footer'];
+  const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)].filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
+  defaultHomeSectionOrder.forEach((key) => { if (!homeSectionOrder.includes(key)) homeSectionOrder.push(key); });
   const sectionOrderStyle = (key: string) => ({
     order: homeSectionOrder.indexOf(key) < 0 ? 12 : homeSectionOrder.indexOf(key),
   });
-  const revealMotion = {};
+  const revealMotion = theme.animationsEnabled !== false && !prefersReducedMotion
+    ? { initial: { opacity: 0, y: 26 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.12 }, transition: { duration: 0.62, ease: [0.22, 1, 0.36, 1] as const } }
+    : {};
   if (settings.homeSectionVisibility?.footer === false) return null;
 
   return (
