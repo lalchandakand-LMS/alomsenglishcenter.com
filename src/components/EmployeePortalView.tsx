@@ -60,6 +60,8 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
+  const [replyOpenTicketId, setReplyOpenTicketId] = useState<string | null>(null);
+  const [supportReplyDrafts, setSupportReplyDrafts] = useState<Record<string, string>>({});
   const [attendanceForm, setAttendanceForm] = useState({
     studentEmail: '',
     courseTitle: '',
@@ -132,13 +134,18 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     finally { setWorkspaceActionBusy(null); }
   };
   const replySupportTicket = async (id: string) => {
-    const body = window.prompt(bn ? 'শিক্ষার্থীকে উত্তর লিখুন' : 'Write a reply to the student');
-    if (body === null || body.trim().length < 2) return;
+    const body = (supportReplyDrafts[id] || '').trim();
+    if (body.length < 2 || body.length > 5000) {
+      setWorkspaceError(bn ? 'উত্তর কমপক্ষে ২ এবং সর্বোচ্চ ৫০০০ অক্ষরের হতে হবে।' : 'Reply must be between 2 and 5,000 characters.');
+      return;
+    }
     setWorkspaceActionBusy(id); setWorkspaceError('');
     try {
-      await apiClient.replyEmployeeSupportTicket(id, body.trim());
+      await apiClient.replyEmployeeSupportTicket(id, body);
       const refreshed = await apiClient.getEmployeeSupportTickets();
       setWorkspace((current) => ({ ...current, supportTickets: refreshed.tickets }));
+      setSupportReplyDrafts((current) => ({ ...current, [id]: '' }));
+      setReplyOpenTicketId(null);
     } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Support ticket reply failed.'); }
     finally { setWorkspaceActionBusy(null); }
   };
@@ -246,10 +253,17 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
                   <div className="mt-3 space-y-2">{ticket.messages.slice(-5).map((message) => <p key={message.id} className="rounded-lg bg-slate-500/5 p-2 text-sm"><span className="font-semibold">{message.authorRole}: </span>{message.body}</p>)}</div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {!ticket.assignedEmployeeUid && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'in_progress')} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{bn ? 'টিকিটটি গ্রহণ করুন' : 'Claim ticket'}</button>}
-                    {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void replySupportTicket(ticket.id)} className="rounded-lg border border-sky-500/30 px-3 py-2 text-xs font-bold text-sky-600 disabled:opacity-50">{bn ? 'উত্তর দিন' : 'Reply'}</button>}
+                    {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => { setReplyOpenTicketId((current) => current === ticket.id ? null : ticket.id); setWorkspaceError(''); }} className="rounded-lg border border-sky-500/30 px-3 py-2 text-xs font-bold text-sky-600 disabled:opacity-50">{replyOpenTicketId === ticket.id ? (bn ? 'উত্তর বন্ধ করুন' : 'Cancel reply') : (bn ? 'উত্তর দিন' : 'Reply')}</button>}
                     {ticket.assignedEmployeeUid && ticket.status !== 'resolved' && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'resolved')} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'সমাধান সম্পন্ন' : 'Mark resolved'}</button>}
                     {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'closed')} className="rounded-lg border border-slate-500/30 px-3 py-2 text-xs font-bold disabled:opacity-50">{bn ? 'বন্ধ করুন' : 'Close'}</button>}
                   </div>
+                  {replyOpenTicketId === ticket.id && ticket.assignedEmployeeUid && ticket.status !== 'closed' && (
+                    <form className="mt-3 space-y-2 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3" onSubmit={(event) => { event.preventDefault(); void replySupportTicket(ticket.id); }}>
+                      <label className="block text-xs font-semibold" htmlFor={`employee-ticket-reply-${ticket.id}`}>{bn ? 'শিক্ষার্থীকে উত্তর' : 'Reply to student'}</label>
+                      <textarea id={`employee-ticket-reply-${ticket.id}`} required minLength={2} maxLength={5000} rows={4} value={supportReplyDrafts[ticket.id] || ''} onChange={(event) => setSupportReplyDrafts((current) => ({ ...current, [ticket.id]: event.target.value }))} placeholder={bn ? 'আপনার উত্তর লিখুন…' : 'Write your response…'} className="w-full resize-y rounded-lg border border-slate-500/20 bg-slate-950/40 px-3 py-2 text-sm text-current outline-none focus:border-sky-500" />
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-500">{(supportReplyDrafts[ticket.id] || '').length}/5000</span><button type="submit" disabled={workspaceActionBusy === ticket.id || (supportReplyDrafts[ticket.id] || '').trim().length < 2} className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{workspaceActionBusy === ticket.id ? (bn ? 'পাঠানো হচ্ছে…' : 'Sending…') : (bn ? 'উত্তর পাঠান' : 'Send reply')}</button></div>
+                    </form>
+                  )}
                 </article>
               ))}
               {!workspace.supportTickets.length && <p className="text-sm text-slate-500">{bn ? 'কোনো টিকিট নেই।' : 'No tickets in your queue.'}</p>}
