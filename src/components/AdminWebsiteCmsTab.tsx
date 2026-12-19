@@ -171,6 +171,16 @@ export function AdminWebsiteCmsTab({
     link.href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700;800`).join('&')}&display=swap`;
     return () => { document.getElementById('aec-admin-google-font-preview')?.remove(); };
   }, [draft.themeColors?.englishFontFamily, draft.themeColors?.bengaliFontFamily]);
+  useEffect(() => {
+    const fonts = draft.themeColors?.uploadedFonts || [];
+    const english = fonts.find((font) => font.id === draft.themeColors?.englishFontAssetId);
+    const bengali = fonts.find((font) => font.id === draft.themeColors?.bengaliFontAssetId);
+    const format = (font: NonNullable<typeof fonts>[number]) => font.format === 'woff2' ? 'woff2' : font.format === 'woff' ? 'woff' : font.format === 'otf' ? 'opentype' : 'truetype';
+    let style = document.getElementById('aec-admin-uploaded-font-preview') as HTMLStyleElement | null;
+    if (!style) { style = document.createElement('style'); style.id = 'aec-admin-uploaded-font-preview'; document.head.appendChild(style); }
+    style.textContent = [english ? '@font-face{font-family:AECUploadedEnglish;src:url(' + JSON.stringify(english.url) + ') format(' + format(english) + ');font-weight:100 900;font-display:swap;}' : '', bengali ? '@font-face{font-family:AECUploadedBengali;src:url(' + JSON.stringify(bengali.url) + ') format(' + format(bengali) + ');font-weight:100 900;font-display:swap;}' : ''].join('');
+    return () => { document.getElementById('aec-admin-uploaded-font-preview')?.remove(); };
+  }, [draft.themeColors?.uploadedFonts, draft.themeColors?.englishFontAssetId, draft.themeColors?.bengaliFontAssetId]);
   const publishedState = JSON.parse(publishedSnapshot) as SiteSettings;
   const dirtyKeys = (Object.keys(draft) as Array<keyof SiteSettings>).filter((key) => JSON.stringify(draft[key]) !== JSON.stringify(publishedState[key]));
   const sectionFields: Record<string, Array<keyof SiteSettings>> = {
