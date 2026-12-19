@@ -15,7 +15,7 @@ interface PublicFooterProps {
 }
 
 function isVerifiedCampusPhone(phone?: string): boolean {
-  const digits = (phone || '').replace(/\\D/g, '');
+  const digits = (phone || '').replace(/\D/g, '');
   const unverified = new Set(['16910', '8801711002233', '8801711004455', '8801711006677', '01711002233', '01711004455', '01711006677']);
   return digits.length >= 10 && !unverified.has(digits);
 }
@@ -44,10 +44,10 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
   const copy = { ...SEED_SITE_SETTINGS.sectionCopy!, ...(settings.sectionCopy || {}) };
   const campuses = filterActiveStorefrontBranches(settings.campuses || [], branchManagers);
   const publicWhatsApp = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'whatsapp' && /^https?:\\/\\//i.test(link.url.trim())
+    link.active && link.platform === 'whatsapp' && /^https?:\/\//i.test(link.url.trim())
   );
   const publicYouTube = (settings.socialLinks || []).find((link) =>
-    link.active && link.platform === 'youtube' && /^https?:\\/\\//i.test(link.url.trim())
+    link.active && link.platform === 'youtube' && /^https?:\/\//i.test(link.url.trim())
   );
   const defaultHomeSectionOrder = ['branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'admission', 'store', 'footer'];
   const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)].filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
