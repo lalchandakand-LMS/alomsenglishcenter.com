@@ -122,6 +122,10 @@ export default function App() {
     }
   });
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const [activeView, setActiveView] = useState<AppView>(initialRoute.view);
   const [legalPageSlug] = useState(() => window.location.pathname.replace(/^\/+|\/+$/g, ''));
   const [landingCategorySlug, setLandingCategorySlug] = useState(() => {
