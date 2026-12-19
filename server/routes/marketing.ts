@@ -170,7 +170,13 @@ async function responseData(req: AuthenticatedRequest, res: Response) {
   let campaigns = mapCampaign((settings as SiteSettings & { marketingCampaigns?: unknown }).marketingCampaigns);
   if (req.user?.role === 'employee') campaigns = campaigns.filter((item) => item.createdBy === req.user!.uid);
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ seo: safeSeo(settings), campaigns });
+  const fullSeo = safeSeo(settings);
+  // Marketing employees may edit category SEO only; do not disclose global or
+  // landing-page SEO configuration in the employee API response.
+  const seo = req.user?.role === 'employee'
+    ? { siteTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', ogImageUrl: '', landingPageSeo: {}, categories: fullSeo.categories }
+    : fullSeo;
+  res.json({ seo, campaigns });
 }
 async function employeeCampaignData(req: AuthenticatedRequest, res: Response) {
   const settings = await getSiteSettings();
