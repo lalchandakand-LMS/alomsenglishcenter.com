@@ -3916,3 +3916,72 @@ html, body, button, input, select, textarea {
     opacity: 0 !important;
   }
 }
+
+
+/* Refine homepage cards and admission pill: restrained, premium glass rather than
+   heavy bevels. Preserve layout, content, typography, interactions and sweep layers. */
+.aec-hero-track-card,
+.aec-hero-track-tile,
+.aec-home-effects .aec-glass-card,
+.aec-home-effects .aec-program-card {
+  border: 1px solid rgba(190, 220, 242, .20) !important;
+  border-radius: 20px !important;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 0 18px rgba(255,255,255,.025),
+    0 8px 22px rgba(0,0,0,.24) !important;
+}
+.aec-hero-track-card--featured,
+.aec-home-effects .aec-program-card--featured {
+  border-color: rgba(255, 190, 92, .34) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,245,220,.16),
+    inset 0 0 20px rgba(255,170,65,.045),
+    0 8px 24px rgba(0,0,0,.26),
+    0 0 16px rgba(255,160,55,.08) !important;
+}
+.aec-hero-track-card:hover,
+.aec-hero-track-tile:hover,
+.aec-home-effects .aec-glass-card:hover,
+.aec-home-effects .aec-program-card:hover {
+  transform: translateY(-3px) !important;
+  border-color: rgba(205,230,248,.34) !important;
+  filter: brightness(1.025) saturate(1.025);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.15),
+    0 12px 28px rgba(0,0,0,.30) !important;
+}
+.aec-hero-track-card--featured:hover,
+.aec-home-effects .aec-program-card--featured:hover {
+  border-color: rgba(255,205,125,.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,245,220,.20),
+    0 12px 28px rgba(0,0,0,.30),
+    0 0 18px rgba(255,160,55,.11) !important;
+}
+.aec-admission-card-badge {
+  border: 1px solid rgba(255,175,175,.20) !important;
+  border-radius: 999px !important;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 3px 9px rgba(55,8,12,.22),
+    0 0 9px rgba(239,38,38,.10) !important;
+}
+.aec-admission-card-badge:hover {
+  border-color: rgba(255,190,190,.30) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 5px 13px rgba(55,8,12,.26),
+    0 0 12px rgba(239,38,38,.14) !important;
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card,
+  .aec-hero-track-tile,
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card {
+    border-width: 1px !important;
+    border-radius: 17px !important;
+  }
+}
