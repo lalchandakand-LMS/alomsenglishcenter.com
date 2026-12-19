@@ -733,12 +733,19 @@ export interface LandingPageSeo {
   targetQueries?: string;
 }
 
+export interface UploadedFontAsset {
+  id: string; name: string; url: string; format: 'woff2' | 'woff' | 'ttf' | 'otf'; addedAtIso: string;
+}
+
 export interface ThemeColorsSettings {
   /** Legacy Bengali font preset retained for existing installations. */
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
   /** Google Fonts family names selected by the sole Admin for the public website. */
   englishFontFamily?: string;
   bengaliFontFamily?: string;
+  uploadedFonts?: UploadedFontAsset[];
+  englishFontAssetId?: string;
+  bengaliFontAssetId?: string;
   primaryAccent: string;
   /** Admin-controlled live homepage hero background palette. */
   homepageBackgroundPreset?: 'midnight' | 'aurora' | 'ocean' | 'violet' | 'custom';
