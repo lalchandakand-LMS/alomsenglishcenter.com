@@ -3459,7 +3459,7 @@ html, body, button, input, select, textarea {
 }
 
 
-/* Public homepage footer: full-height, visible light pass kept behind content. */
+/* Public homepage footer: a clearly visible full-height orange-white-cyan light pass. */
 .aec-public-footer {
   position: relative;
   isolation: isolate;
@@ -3469,34 +3469,34 @@ html, body, button, input, select, textarea {
   content: "";
   position: absolute;
   z-index: 0;
-  top: 0;
-  bottom: 0;
-  left: -24%;
-  width: 22%;
+  top: -8%;
+  bottom: -8%;
+  left: -30%;
+  width: 28%;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(255, 146, 55, .05) 16%,
-    rgba(255, 177, 91, .18) 34%,
-    rgba(255, 246, 226, .34) 50%,
-    rgba(56, 189, 248, .16) 68%,
-    rgba(56, 189, 248, .04) 84%,
+    rgba(255, 146, 55, .14) 14%,
+    rgba(255, 177, 91, .38) 32%,
+    rgba(255, 250, 236, .76) 50%,
+    rgba(56, 189, 248, .38) 68%,
+    rgba(56, 189, 248, .12) 86%,
     transparent 100%);
-  filter: blur(10px) drop-shadow(0 0 9px rgba(255, 164, 74, .20))
-          drop-shadow(0 0 14px rgba(56, 189, 248, .12));
+  filter: blur(5px) drop-shadow(0 0 12px rgba(255, 164, 74, .42))
+          drop-shadow(0 0 20px rgba(56, 189, 248, .28));
   transform: translate3d(0, 0, 0) skewX(-12deg);
-  animation: aec-public-footer-sweep 11s cubic-bezier(.4, 0, .2, 1) infinite;
+  animation: aec-public-footer-sweep 9s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 .aec-public-footer > * {
   position: relative;
   z-index: 1;
 }
 @keyframes aec-public-footer-sweep {
-  0%, 12% { transform: translate3d(0, 0, 0) skewX(-12deg); opacity: 0; }
-  22% { opacity: .72; }
-  48% { opacity: .48; }
-  72%, 100% { transform: translate3d(565%, 0, 0) skewX(-12deg); opacity: 0; }
+  0%, 10% { transform: translate3d(0, 0, 0) skewX(-12deg); opacity: 0; }
+  20% { opacity: .96; }
+  46% { opacity: .72; }
+  70%, 100% { transform: translate3d(565%, 0, 0) skewX(-12deg); opacity: 0; }
 }
 .aec-public-footer[data-aec-footer-motion="false"]::before {
   animation: none !important;
