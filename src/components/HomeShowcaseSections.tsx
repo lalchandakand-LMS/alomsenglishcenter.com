@@ -1034,7 +1034,7 @@ export function HomeShowcaseSections({
 
       {/* SECTION 6: STUDY RESOURCE HUB & FREE PDFs */}
       <motion.section {...revealMotion} data-aec-home-section="resources" style={sectionOrderStyle('resources')} hidden={settings.homeSectionVisibility?.resources === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="rounded-3xl border border-white/10 bg-[#080B14] p-6 sm:p-10">
+        <div className="rounded-3xl border border-white/10 bg-[#080B14] p-4 sm:p-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -1044,7 +1044,7 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? copy.resourcesSubBn : copy.resourcesSubEn}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {STUDY_RESOURCE_TABS.map((tab) => (
                 <button
                   key={tab}
@@ -1055,52 +1055,58 @@ export function HomeShowcaseSections({
                       ? { backgroundColor: primaryAccent, borderColor: primaryAccent }
                       : undefined
                   }
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold border cursor-pointer ${
                     resourceTab === tab
                       ? 'text-white'
                       : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/10'
                   }`}
                 >
-                  {tab}
+                  {lang === 'bn'
+                    ? ({
+                        'IELTS Mock Tests': 'IELTS মক টেস্ট',
+                        'Spoken Phrasebooks': 'স্পোকেন ইংলিশ',
+                        'HSC/SSC Notes': 'SSC–HSC নোটস',
+                        'Kids Worksheets': 'শিশুদের ওয়ার্কশিট',
+                      }[tab] || tab)
+                    : tab}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             {visibleResources.map((res) => (
-              <div
+              <article
                 key={res.id}
-                className="aec-glass-card rounded-2xl bg-[#0E1322] border border-white/10 p-5 flex items-start justify-between gap-3"
+                className="aec-glass-card rounded-2xl border border-white/10 bg-[#0E1322]/90 p-4 sm:p-5 flex items-start gap-3"
               >
-                <div className="min-w-0 flex gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0">
-                    <FileText className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="inline-block px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">
-                      {res.metaBadge}
-                    </span>
-                    <h3 className="mt-1.5 text-sm font-bold text-white leading-snug">
-                      {lang === 'bn' ? res.titleBn : res.titleEn}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-400">
-                      {lang === 'bn' ? res.descBn : res.descEn}
-                    </p>
-                  </div>
+                <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-300/20 text-orange-200 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5" />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectCategory(res.category);
-                    onExploreCourses();
-                  }}
-                  aria-label={lang === 'bn' ? res.titleBn : res.titleEn}
-                  className="p-2 rounded-lg bg-white/10 hover:bg-[#1CAB55] text-white shrink-0 cursor-pointer"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
+                <div className="min-w-0 flex-1">
+                  <span className="inline-flex px-2 py-1 rounded-md bg-white/[0.06] text-slate-300 text-[10px] font-semibold tracking-wide">
+                    {res.metaBadge}
+                  </span>
+                  <h3 className="mt-2 text-[15px] sm:text-base font-bold text-white leading-7 break-words">
+                    {lang === 'bn' ? res.titleBn : res.titleEn}
+                  </h3>
+                  <p className="mt-1.5 text-[13px] text-slate-300 leading-6">
+                    {lang === 'bn' ? res.descBn : res.descEn}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectCategory(res.category);
+                      onExploreCourses();
+                    }}
+                    aria-label={lang === 'bn' ? res.ctaBn : res.ctaEn}
+                    className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-orange-300 hover:text-orange-200 cursor-pointer"
+                  >
+                    {lang === 'bn' ? res.ctaBn : res.ctaEn}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </article>
             ))}
           </div>
         </div>
