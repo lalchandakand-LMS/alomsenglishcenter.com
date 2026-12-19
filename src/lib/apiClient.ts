@@ -1120,6 +1120,8 @@ export const apiClient = {
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
   getEmployeeStaffDirectory: () =>
     request<{ staff: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }> }>('/api/employee/hr/staff-directory'),
+  getEmployeeSupportTickets: () =>
+    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }> }>('/api/employee/support/tickets'),
 
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
