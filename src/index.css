@@ -192,10 +192,10 @@
   content: "";
   position: absolute;
   z-index: 20;
-  top: -220px;
+  inset-block: 0;
   left: 0;
   width: var(--aec-card-sweep-width, 34%);
-  height: 620px;
+  height: auto;
   pointer-events: none;
   filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .62) * 1.2));
   background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
