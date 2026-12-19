@@ -387,11 +387,12 @@ export function HomeShowcaseSections({
           top: -35%;
           bottom: -35%;
           left: -55%;
-          width: 38%;
+          width: 26%;
           pointer-events: none;
-          background: linear-gradient(90deg,transparent,rgba(255,255,255,.24),transparent);
+          background: linear-gradient(90deg,transparent,rgba(255,214,168,.10),rgba(255,255,255,.58),rgba(125,211,252,.16),transparent);
+          filter: blur(1.5px);
           transform: rotate(23.47deg);
-          animation: aec-glass-card-sweep 2.6s linear infinite;
+          animation: aec-glass-card-sweep 7.2s cubic-bezier(.4,0,.2,1) infinite;
         }
         .aec-home-effects .aec-program-card--featured {
           border: 2px solid transparent;
@@ -422,8 +423,8 @@ export function HomeShowcaseSections({
         }
         @keyframes aec-program-card-light-pass {
           0% { transform: translate3d(-180%,0,0) skewX(-20deg); opacity: 0; }
-          16% { opacity: .95; }
-          68% { opacity: .82; }
+          18% { opacity: .58; }
+          52% { opacity: .42; }
           100% { transform: translate3d(460%,0,0) skewX(-20deg); opacity: 0; }
         }
         .aec-home-effects[data-aec-motion="true"] .aec-program-card {
@@ -439,17 +440,17 @@ export function HomeShowcaseSections({
           width: 32%;
           display: block;
           pointer-events: none;
-          opacity: .88;
+          opacity: .58;
           transform: translate3d(-180%,0,0) skewX(-20deg);
           background: linear-gradient(90deg,
             transparent 0%,
-            rgba(255,126,48,.10) 22%,
-            rgba(255,255,255,.90) 50%,
-            rgba(255,176,86,.28) 78%,
+            rgba(255,126,48,.08) 22%,
+            rgba(255,255,255,.68) 50%,
+            rgba(255,176,86,.18) 78%,
             transparent 100%);
           filter: blur(2px) brightness(1.12);
           mix-blend-mode: screen;
-          animation: aec-program-card-light-pass 4.6s ease-in-out infinite;
+          animation: aec-program-card-light-pass 7.4s cubic-bezier(.4,0,.2,1) infinite;
           will-change: transform, opacity;
         }
         .aec-home-effects .aec-program-card--featured {
@@ -585,8 +586,8 @@ export function HomeShowcaseSections({
         }
         @keyframes aec-glass-card-sweep {
           0% { transform: translateX(0) rotate(23.47deg); opacity: 0; }
-          12% { opacity: .8; }
-          62% { opacity: .45; }
+          18% { opacity: .48; }
+          42% { opacity: .32; }
           100% { transform: translateX(520%) rotate(23.47deg); opacity: 0; }
         }
 
