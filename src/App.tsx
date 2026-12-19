@@ -348,7 +348,7 @@ export default function App() {
       if (!link) { link = document.createElement('link'); link.id = 'aec-admin-google-fonts'; link.rel = 'stylesheet'; document.head.appendChild(link); }
       link.href = 'https://fonts.googleapis.com/css2?' + googleFamilies.map((family) => 'family=' + encodeURIComponent(family).replace(/%20/g, '+') + ':wght@400;500;600;700;800').join('&') + '&display=swap';
     } else link?.remove();
-    document.documentElement.style.setProperty('--aec-font-english', '\"' + englishFamily + '\", Arial, sans-serif');
+    document.documentElement.style.setProperty('--aec-font-english', '"' + englishFamily + '", "' + bengaliFamily + '", Arial, sans-serif');
     document.documentElement.style.setProperty('--aec-font-bengali', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
     document.documentElement.style.setProperty('--aec-bengali-font', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
     document.documentElement.style.setProperty('--aec-bengali-display', '\"' + bengaliFamily + '\", \"Noto Sans Bengali\", sans-serif');
