@@ -155,7 +155,7 @@ export function AdminWebsiteCmsTab({
   useEffect(() => { setPublishedSnapshot(JSON.stringify(published)); }, [published]);
   useEffect(() => {
     const safeFamily = (value: string | undefined, fallback: string) => {
-      const normalized = (value || fallback).trim().replace(/\\s+/g, ' ');
+      const normalized = (value || fallback).trim().replace(/\s+/g, ' ');
       return /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(normalized) ? normalized : fallback;
     };
     const english = safeFamily(draft.themeColors?.englishFontFamily, 'Inter');
@@ -240,7 +240,7 @@ export function AdminWebsiteCmsTab({
     const current = splitTeacherTags(teacher[field]);
     updateTeacher(id, { [field]: (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]).join(', ') });
   };
-  const normalizeTeacherName = (value: string) => value.trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+  const normalizeTeacherName = (value: string) => value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
   const mergeDuplicateTeachers = (name: string) => {
     const matches = (draft.teachers || []).filter((teacher) => normalizeTeacherName(teacher.name) === normalizeTeacherName(name));
     if (matches.length < 2) return;
