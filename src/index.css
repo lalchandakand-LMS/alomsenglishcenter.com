@@ -3579,8 +3579,9 @@ html, body, button, input, select, textarea {
   animation: aec-top-card-full-face-sweep 10s ease-in-out infinite !important;
 }
 .aec-hero-track-tile::after {
-  inset-block: 0 !important;
-  left: -100% !important;
+  inset: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
   width: 100% !important;
   background: linear-gradient(
     112deg,
