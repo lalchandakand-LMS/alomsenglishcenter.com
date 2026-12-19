@@ -313,7 +313,7 @@ export function HeroSection({
                   </motion.button>
                   <span
                     data-testid={`hero-track-admission-${track.id}`}
-                    className="aec-admission-card-badge mt-2 inline-flex items-center justify-center gap-1 rounded-full border border-red-200/70 bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold leading-tight text-white shadow-[0_0_14px_rgba(220,38,38,.38)]"
+                    className="aec-admission-card-badge mt-2 inline-flex max-w-full items-center justify-center gap-1 whitespace-nowrap rounded-full border border-red-200/70 bg-red-600 px-2 py-0.5 text-[9px] font-extrabold leading-tight text-white shadow-[0_0_14px_rgba(220,38,38,.38)] sm:px-2.5 sm:text-[10px]"
                   >
                     <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-300" aria-hidden="true" />
                     {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
