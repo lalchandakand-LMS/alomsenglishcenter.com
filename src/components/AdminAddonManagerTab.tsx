@@ -52,6 +52,10 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
   const [auditAddon, setAuditAddon] = useState<string | null>(null);
   const [auditEvents, setAuditEvents] = useState<Array<{ id: string; actorUid: string; action: string; outcome: string; details: Record<string, string | number | boolean>; createdAt: string }>>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  type LiveKitAdminSnapshot = Awaited<ReturnType<typeof apiClient.getLiveKitAdminStatus>>;
+  const [liveKitSnapshot, setLiveKitSnapshot] = useState<LiveKitAdminSnapshot | null>(null);
+  const [liveKitLoading, setLiveKitLoading] = useState(false);
+  const [liveKitError, setLiveKitError] = useState('');
 
   const loadAddons = useCallback(async () => {
     setLoading(true);
@@ -69,6 +73,26 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
   }, [isBn]);
 
   useEffect(() => { void loadAddons(); }, [loadAddons]);
+
+  const refreshLiveKitStatus = useCallback(async () => {
+    setLiveKitLoading(true);
+    setLiveKitError('');
+    try {
+      const snapshot = await apiClient.getLiveKitAdminStatus();
+      setLiveKitSnapshot(snapshot);
+      if (snapshot.error) setLiveKitError(snapshot.error);
+    } catch (err) {
+      setLiveKitError(err instanceof Error ? err.message : (isBn ? 'LiveKit সার্ভারের অবস্থা পাওয়া যায়নি।' : 'Unable to read LiveKit service status.'));
+    } finally {
+      setLiveKitLoading(false);
+    }
+  }, [isBn]);
+
+  useEffect(() => {
+    void refreshLiveKitStatus();
+    const timer = window.setInterval(() => void refreshLiveKitStatus(), 30000);
+    return () => window.clearInterval(timer);
+  }, [refreshLiveKitStatus]);
 
   const counts = useMemo(() => ({
     total: addons.length,
@@ -220,6 +244,52 @@ export function AdminAddonManagerTab({ lang }: { lang: AppLanguage }) {
       {auditAddon && <div className={`${panel} space-y-3 p-4 sm:p-5`}>
         <div className="flex items-center justify-between gap-3"><div><h3 className="font-black text-white">{isBn ? 'Audit History' : 'Audit History'}</h3><p className={`mt-1 text-xs ${muted}`}>{auditAddon} · {isBn ? 'সর্বশেষ ৫০টি ঘটনা' : 'Latest 50 events'}</p></div><button type="button" onClick={() => void loadAuditHistory(auditAddon)} className="rounded-lg border border-slate-600 px-3 py-2 text-xs text-slate-200">{isBn ? 'রিফ্রেশ' : 'Refresh'}</button></div>
         {auditLoading ? <p className={`text-sm ${muted}`}>{isBn ? 'লোড হচ্ছে…' : 'Loading…'}</p> : auditEvents.length === 0 ? <p className={`text-sm ${muted}`}>{isBn ? 'কোনো Audit Event নেই।' : 'No audit events yet.'}</p> : <div className="space-y-2">{auditEvents.map((event) => <div key={event.id} className="rounded-xl border border-slate-700/70 bg-slate-900/55 p-3"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-bold text-white">{event.action}</span><span className="text-[11px] text-slate-400">{new Date(event.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-GB')}</span></div><p className="mt-1 text-[11px] text-slate-400">{event.actorUid} · {event.outcome}</p>{Object.keys(event.details).length > 0 && <p className="mt-1 break-words text-[11px] text-slate-300">{Object.entries(event.details).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}</div>)}</div>}
+      </div>}
+
+      {addons.some((addon) => addon.addonId === 'aec.live-class') && <div className={`${panel} space-y-4 p-4 sm:p-5`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-black text-white">{isBn ? 'Live Class সার্ভার মনিটর' : 'Live Class Server Monitor'}</h3>
+            <p className={`mt-1 text-xs leading-5 ${muted}`}>{isBn ? 'LiveKit SFU সংযোগ, সক্রিয় রুম ও অংশগ্রহণকারীর বর্তমান অবস্থা।' : 'LiveKit SFU connectivity, active rooms and current participant status.'}</p>
+          </div>
+          <button type="button" onClick={() => void refreshLiveKitStatus()} disabled={liveKitLoading} className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-200 hover:border-orange-300/50 disabled:opacity-50">
+            <RefreshCw className={`h-3.5 w-3.5 ${liveKitLoading ? 'animate-spin' : ''}`} />{isBn ? 'রিফ্রেশ' : 'Refresh'}
+          </button>
+        </div>
+        {liveKitError && <p role="alert" className="rounded-lg border border-rose-400/25 bg-rose-500/10 p-3 text-xs text-rose-200">{liveKitError}</p>}
+        {liveKitSnapshot ? <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: isBn ? 'সার্ভার অবস্থা' : 'Service status', value: liveKitSnapshot.reachable ? (isBn ? 'সংযুক্ত' : 'Connected') : liveKitSnapshot.configured ? (isBn ? 'অপ্রাপ্য' : 'Unreachable') : (isBn ? 'কনফিগার হয়নি' : 'Not configured'), good: liveKitSnapshot.reachable },
+              { label: isBn ? 'সক্রিয় SFU রুম' : 'Active SFU rooms', value: liveKitSnapshot.activeRooms, good: liveKitSnapshot.reachable },
+              { label: isBn ? 'সংযুক্ত অংশগ্রহণকারী' : 'Connected participants', value: liveKitSnapshot.connectedParticipants, good: true },
+              { label: isBn ? 'রুমের কনফিগার্ড সীমা' : 'Configured room capacity', value: liveKitSnapshot.participantCapacity, good: false },
+            ].map((metric) => <div key={metric.label} className="rounded-xl border border-slate-700/70 bg-slate-900/55 p-3">
+              <p className="text-[10px] font-bold text-slate-400">{metric.label}</p>
+              <p className={`mt-1 break-words text-sm font-black ${metric.good ? 'text-emerald-300' : 'text-amber-200'}`}>{metric.value}</p>
+            </div>)}
+          </div>
+          {liveKitSnapshot.classes?.length ? <div className="space-y-2">
+            <h4 className="text-xs font-black text-slate-200">{isBn ? 'সক্রিয় LiveKit ক্লাস' : 'Active LiveKit classes'}</h4>
+            {liveKitSnapshot.classes.map((item) => {
+              const verified = item.state === 'connected' && item.capacityVerified === true && item.maxParticipants === 100;
+              const stateLabel = verified ? (isBn ? 'রুমের ১০০ আসন সীমা যাচাই হয়েছে' : '100-seat room cap verified')
+                : item.state === 'room_not_found' ? (isBn ? 'রুম পাওয়া যায়নি' : 'Room not found')
+                : item.state === 'waiting_for_service' ? (isBn ? 'SFU সংযোগের অপেক্ষায়' : 'Waiting for SFU')
+                : item.state === 'capacity_mismatch' ? (isBn ? 'রুমের আসন সীমা মেলেনি' : 'Room capacity mismatch')
+                : (isBn ? 'রুমের সীমা যাচাই হয়নি' : 'Room cap not verified');
+              return <div key={item.classId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/70 bg-slate-900/55 p-3">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-xs font-bold text-white">{item.title}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{item.connectedParticipants}/{item.maxParticipants || 100} {isBn ? 'সংযুক্ত' : 'connected'} · {item.learnerSeatsBooked}/{item.learnerSeatsTotal} {isBn ? 'বুকিং' : 'booked'}</p>
+                </div>
+                <span className={`text-[10px] font-bold ${verified ? 'text-emerald-300' : 'text-amber-200'}`}>{stateLabel}</span>
+              </div>;
+            })}
+          </div> : <p className={`text-xs ${muted}`}>{isBn ? 'এখন কোনো সক্রিয় LiveKit ক্লাস নেই।' : 'No active LiveKit classes right now.'}</p>}
+          {liveKitSnapshot.sampledAt && <p className="text-[10px] text-slate-500">{isBn ? 'সর্বশেষ পরীক্ষা: ' : 'Last checked: '}{new Date(liveKitSnapshot.sampledAt).toLocaleString(isBn ? 'bn-BD' : 'en-GB')}</p>}
+        </> : liveKitLoading ? <p className={`text-xs ${muted}`}>{isBn ? 'সার্ভার পরীক্ষা হচ্ছে…' : 'Checking service…'}</p> : null}
+        <p className="rounded-lg border border-amber-400/20 bg-amber-500/5 p-3 text-[11px] leading-5 text-amber-100/80">{isBn ? 'সতর্কতা: ১০০ আসনের room cap যাচাই হওয়া মানে ১০০ জনের বাস্তব ক্লাস সক্ষমতা প্রমাণিত নয়। উৎপাদনে চালুর আগে VPS, নেটওয়ার্ক এবং ২০→৩০→৫০→১০০ জনের load test পাস করতে হবে।' : 'Important: a verified 100-seat room cap does not prove real-world capacity. Production use still requires the media VPS, network verification and staged 20→30→50→100 participant load tests.'}</p>
       </div>}
 
       {addons.some((addon) => addon.addonId === 'aec.live-class') && <div className={`${panel} space-y-4 p-4 sm:p-5`}>
