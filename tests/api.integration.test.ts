@@ -6122,7 +6122,7 @@ test('support tickets enforce student ownership and assigned employee scope', as
     });
     assert.equal(closedStudentReply.status,409);
     const closedEmployeeReply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
-      method:'POST',token:employeeLogin.data.token,body:{body:'This employee reply should be rejected after closure.'},
+      method:'POST',token:winningToken,body:{body:'This employee reply should be rejected after closure.'},
     });
     assert.equal(closedEmployeeReply.status,409);
   } finally {
