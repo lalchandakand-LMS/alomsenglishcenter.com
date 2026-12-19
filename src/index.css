@@ -3481,3 +3481,60 @@ html, body, button, input, select, textarea {
   position: relative;
   isolation: isolate;
 }
+
+/* Global light-sweep refinement: slower travel, softer highlights, restrained glow. */
+@keyframes aec-hero-card-sweep {
+  0%, 8% { transform: translate3d(-108%, 0, 0) skewX(-18deg); opacity: 0; }
+  22% { opacity: .32; }
+  58% { opacity: .32; }
+  100% { transform: translate3d(108%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+@keyframes aec-hero-visible-sweep {
+  0%, 8% { left: -42%; opacity: 0; }
+  18%, 56% { opacity: .30; }
+  76%, 100% { left: 112%; opacity: 0; }
+}
+@keyframes aec-hero-cta-sweep {
+  0%, 18% { transform: translateX(-160%) skewX(-20deg); opacity: 0; }
+  30% { opacity: .22; }
+  48% { opacity: .22; }
+  70%, 100% { transform: translateX(260%) skewX(-20deg); opacity: 0; }
+}
+@keyframes aec-light-sweep {
+  0% { transform: translate3d(-160%, 0, 0) skewX(-22deg); opacity: 0; }
+  20% { opacity: .28; }
+  60% { opacity: .28; }
+  100% { transform: translate3d(260%, 0, 0) skewX(-22deg); opacity: 0; }
+}
+@keyframes aec-admin-panel-glint {
+  0%, 8% { left: -45%; opacity: 0; }
+  18%, 78% { opacity: .30; }
+  100% { left: 115%; opacity: 0; }
+}
+@keyframes aec-admin-shine-sweep {
+  from { left: -45%; opacity: 0; }
+  18% { opacity: .30; }
+  to { left: 125%; opacity: 0; }
+}
+.aec-hero-track-card::after,
+.aec-hero-track-tile::after,
+.aec-admission-card-badge::after,
+.aec-admin-light-sweep-preview::after {
+  animation-duration: 10s !important;
+  filter: blur(7px) brightness(.58) !important;
+}
+.aec-hero-cta-glow::after,
+.aec-light-sweep::after {
+  animation-duration: 9s !important;
+  filter: blur(4px) brightness(.48) !important;
+}
+.aec-admin-dark .aec-admin-glass-panel::after,
+.aec-admin-dark .glow-panel::after {
+  animation-duration: 11s !important;
+  filter: drop-shadow(0 0 2px rgba(34,211,238,.18)) !important;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.34),rgba(34,211,238,.34),transparent) !important;
+}
+.aec-admin-reference-theme .aec-admin-quick-action:hover::after {
+  animation-duration: 1.25s !important;
+  filter: brightness(.62) blur(1px) !important;
+}
