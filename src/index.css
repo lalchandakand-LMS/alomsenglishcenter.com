@@ -196,8 +196,8 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .62) * 1.2));
-  background: linear-gradient(105deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 4%, transparent) 22%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 38%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 62%, transparent 82%);
+  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.75));
+  background: linear-gradient(105deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 10%, transparent) 22%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 34%, transparent) 38%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 34%, transparent) 62%, transparent 82%);
   transform: translate3d(-108%, 0, 0) skewX(-18deg);
   animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 7.2s) ease-in-out 0s infinite;
 }
@@ -347,16 +347,18 @@
   z-index: 2;
   inset-block: -35%;
   left: -42%;
-  width: var(--aec-card-sweep-width, 34%);
+  width: clamp(42px, 24%, 92px);
   pointer-events: none;
   transform: skewX(-22deg);
   background: linear-gradient(90deg,
     transparent 0%,
-    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 22%,
-    var(--aec-card-sweep-color, #FFFFFF) 50%,
-    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 14%, transparent) 78%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 28%, transparent) 18%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 72%, transparent) 42%,
+    #FFFFFF 50%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 72%, transparent) 58%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 28%, transparent) 82%,
     transparent 100%);
-  filter: blur(var(--aec-card-sweep-blur, 3px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.35));
+  filter: blur(1.2px) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.7));
   animation: aec-hero-visible-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
 }
 .aec-hero-track-card--no-sweep .aec-hero-track-tile::after {
@@ -375,16 +377,18 @@
   z-index: 1;
   inset-block: -18%;
   left: -42%;
-  width: var(--aec-card-sweep-width, 34%);
+  width: clamp(36px, 26%, 84px);
   pointer-events: none;
   transform: skewX(-22deg);
   background: linear-gradient(90deg,
     transparent 0%,
-    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 16%, transparent) 22%,
-    var(--aec-card-sweep-color, #FFFFFF) 50%,
-    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 18%, transparent) 78%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 32%, transparent) 18%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 78%, transparent) 42%,
+    #FFFFFF 50%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 78%, transparent) 58%,
+    color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 32%, transparent) 82%,
     transparent 100%);
-  filter: blur(var(--aec-card-sweep-blur, 1px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.45));
+  filter: blur(.6px) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.8));
   animation: aec-hero-visible-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
 }
 .aec-admission-card-badge > .aec-admission-badge-content {
