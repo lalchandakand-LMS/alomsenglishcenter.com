@@ -228,7 +228,7 @@ export function HeroSection({
                   ? `0 0 ${Math.round(typography.glowIntensity / 5)}px ${typography.glowColor}`
                   : 'none',
               };
-              if (!active || lang !== 'en' || !animationsEnabled || prefersReducedMotion) {
+              if (!active || !animationsEnabled || prefersReducedMotion) {
                 return <span className={className} style={textStyle}>{copy}</span>;
               }
               return (
