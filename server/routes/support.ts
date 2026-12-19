@@ -63,7 +63,7 @@ supportRouter.post('/support/tickets/:ticketId/messages',requireRole('student'),
   if(body.length<2||body.length>5000){res.status(400).json({error:'Message must contain 2–5000 characters.'});return;}
   const t=await getDb().get<{id:string;status:string}>('SELECT id,status FROM support_tickets WHERE id=? AND student_uid=?',[req.params.ticketId,req.user!.uid]);
   if(!t){res.status(404).json({error:'Support ticket not found.'});return;} if(t.status==='closed'){res.status(409).json({error:'This ticket is closed.'});return;}
-  try{await addMessage(t.id,req.user!.uid,'student',body);res.status(201).json({sent:true});}catch{res.status(500).json({error:'Unable to send your message.'});}
+  try{await addMessage(t.id,req.user!.uid,'student',body);res.status(201).json({sent:true});}catch(error){const closed=error instanceof Error&&error.message.toLowerCase().includes('closed');res.status(closed?409:500).json({error:closed?'This ticket is closed.':'Unable to send your message.'});}
 });
 
 supportRouter.get('/employee/support/tickets',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
@@ -92,7 +92,7 @@ supportRouter.post('/employee/support/tickets/:ticketId/messages',requireRole('e
   if(!t){res.status(404).json({error:'Ticket is not assigned to your account.'});return;}
   if(t.status==='closed'){res.status(409).json({error:'This ticket is closed.'});return;}
   try{await addMessage(t.id,req.user!.uid,'employee',body);res.status(201).json({sent:true});}
-  catch(error){res.status(error instanceof Error&&error.message==='This ticket is closed.'?409:500).json({error:error instanceof Error?error.message:'Unable to send your reply.'});}
+  catch(error){const closed=error instanceof Error&&error.message.toLowerCase().includes('closed');res.status(closed?409:500).json({error:closed?'This ticket is closed.':error instanceof Error?error.message:'Unable to send your reply.'});}
 });
 
 supportAdminRouter.use(requireRole('admin'),requireAdminPin);
@@ -117,5 +117,5 @@ supportAdminRouter.post('/tickets/:ticketId/messages',async(req:AuthenticatedReq
   const t=await getDb().get<{id:string;status:string}>('SELECT id,status FROM support_tickets WHERE id=?',[req.params.ticketId]);if(!t){res.status(404).json({error:'Support ticket not found.'});return;}
   if(t.status==='closed'){res.status(409).json({error:'This ticket is closed.'});return;}
   try{await addMessage(t.id,req.user!.uid,'admin',body);res.status(201).json({sent:true});}
-  catch(error){res.status(error instanceof Error&&error.message==='This ticket is closed.'?409:500).json({error:error instanceof Error?error.message:'Unable to send Admin reply.'});}
+  catch(error){const closed=error instanceof Error&&error.message.toLowerCase().includes('closed');res.status(closed?409:500).json({error:closed?'This ticket is closed.':error instanceof Error?error.message:'Unable to send Admin reply.'});}
 });
