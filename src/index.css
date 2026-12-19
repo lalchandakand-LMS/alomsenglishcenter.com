@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Manrope", "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
-  --font-sans: "Manrope", "Anek Bangla", system-ui, sans-serif;
+  --font-display: "Inter", "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: "Inter", "Hind Siliguri", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -29,7 +29,7 @@
   }
 
   :lang(bn) {
-    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", sans-serif);
+    font-family: var(--aec-bengali-font, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
     letter-spacing: 0;
   }
 
@@ -38,7 +38,7 @@
   :lang(bn) h3,
   :lang(bn) h4,
   :lang(bn) .font-display {
-    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", sans-serif);
+    font-family: var(--aec-bengali-display, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
     letter-spacing: -0.01em;
     line-height: 1.35;
   }
