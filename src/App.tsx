@@ -326,15 +326,15 @@ export default function App() {
     const englishAsset = fonts.find((font) => font.id === theme?.englishFontAssetId);
     const bengaliAsset = fonts.find((font) => font.id === theme?.bengaliFontAssetId);
     const safeFamily = (value: string | undefined, fallback: string) => {
-      const normalized = (value || fallback).trim().replace(/\\s+/g, ' ');
+      const normalized = (value || fallback).trim().replace(/\s+/g, ' ');
       return /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(normalized) ? normalized : fallback;
     };
     const englishFamily = englishAsset ? 'AECUploadedEnglish' : safeFamily(theme?.englishFontFamily, 'Inter');
     const bengaliFamily = bengaliAsset ? 'AECUploadedBengali' : safeFamily(theme?.bengaliFontFamily, 'Hind Siliguri');
     const cssFormat = (font: NonNullable<typeof fonts>[number]) => font.format === 'woff2' ? 'woff2' : font.format === 'woff' ? 'woff' : font.format === 'otf' ? 'opentype' : 'truetype';
     const css = [
-      englishAsset ? \"@font-face{font-family:'AECUploadedEnglish';src:url('\" + englishAsset.url + \"') format('\" + cssFormat(englishAsset) + \"');font-style:normal;font-weight:100 900;font-display:swap;}\" : '',
-      bengaliAsset ? \"@font-face{font-family:'AECUploadedBengali';src:url('\" + bengaliAsset.url + \"') format('\" + cssFormat(bengaliAsset) + \"');font-style:normal;font-weight:100 900;font-display:swap;}\" : '',
+      englishAsset ? '@font-face{font-family:AECUploadedEnglish;src:url(' + JSON.stringify(englishAsset.url) + ') format(' + cssFormat(englishAsset) + ');font-style:normal;font-weight:100 900;font-display:swap;}' : '',
+      bengaliAsset ? '@font-face{font-family:AECUploadedBengali;src:url(' + JSON.stringify(bengaliAsset.url) + ') format(' + cssFormat(bengaliAsset) + ');font-style:normal;font-weight:100 900;font-display:swap;}' : '',
     ].join('');
     let style = document.getElementById('aec-admin-uploaded-fonts') as HTMLStyleElement | null;
     if (!style) { style = document.createElement('style'); style.id = 'aec-admin-uploaded-fonts'; document.head.appendChild(style); }
