@@ -548,7 +548,7 @@ function StudentTabContent({
                 <span className={`text-[11px] font-bold uppercase ${tx.status === 'verified' ? 'text-emerald-400' : tx.status === 'pending' ? 'text-amber-400' : 'text-rose-400'}`}>{tx.status}</span>
                 <div className="flex flex-wrap justify-end gap-1.5">
                   <button type="button" onClick={() => printPaymentReceipt(tx, getPaymentReceiptBranding(tx, siteSettings))} className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 px-2.5 py-1.5 text-[11px] font-bold text-sky-400 hover:bg-sky-500/10">
-                    <Printer className="h-3.5 w-3.5" />{lang === 'bn' ? 'প্রিন্ট' : 'Print'}
+                    <Printer className="h-3.5 w-3.5" />{lang === 'bn' ? 'প্রিন্ট / PDF সংরক্ষণ' : 'Print / Save PDF'}
                   </button>
                   <button type="button" onClick={() => downloadPaymentReceipt(tx, getPaymentReceiptBranding(tx, siteSettings))} className="inline-flex items-center gap-1 rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[11px] font-bold text-orange-400 hover:bg-orange-500/10">
                     <Download className="h-3.5 w-3.5" />{lang === 'bn' ? 'HTML ডাউনলোড' : 'Download HTML'}
