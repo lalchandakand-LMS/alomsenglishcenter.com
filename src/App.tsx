@@ -32,6 +32,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { HomeShowcaseSections } from './components/HomeShowcaseSections';
+import { PublicFooter } from './components/PublicFooter';
 import { CategoryLandingView } from './components/CategoryLandingView';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
 import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
@@ -1149,6 +1150,8 @@ export default function App() {
           />
         )}
       </main>
+
+      {!isPortalWorkspace && <PublicFooter settings={siteSettings} branchManagers={branchManagers} lang={lang} onNavigateView={handleNavigateView} />}
 
       <AuthModal
         open={authModalOpen}
