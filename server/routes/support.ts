@@ -28,8 +28,12 @@ function mapTicket(row: Record<string,unknown>, list: Record<string,unknown>[]) 
 async function addMessage(ticketId:string, uid:string, role:'student'|'employee'|'admin', body:string) {
   const now=new Date().toISOString();
   await getDb().transaction(async tx=>{
+    const current=await tx.get<{status:string}>('SELECT status FROM support_tickets WHERE id=?',[ticketId]);
+    if(!current) throw new Error('Support ticket not found.');
+    if(current.status==='closed') throw new Error('This ticket is closed.');
     await tx.run('INSERT INTO support_ticket_messages (id,ticket_id,author_uid,author_role,body,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),ticketId,uid,role,body,now]);
-    await tx.run('UPDATE support_tickets SET updated_at=?, status=? WHERE id=?',[now,role==='student'?'open':'waiting_student',ticketId]);
+    const nextStatus=role==='student'?'open':role==='employee'?'waiting_student':current.status;
+    await tx.run('UPDATE support_tickets SET updated_at=?, status=? WHERE id=?',[now,nextStatus,ticketId]);
   });
 }
 supportRouter.get('/support/tickets',requireRole('student'),async(req:AuthenticatedRequest,res)=>{
@@ -72,17 +76,23 @@ supportRouter.get('/employee/support/tickets',requireRole('employee'),requireSup
 });
 supportRouter.patch('/employee/support/tickets/:ticketId',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
   const status=typeof req.body?.status==='string'&&statuses.has(req.body.status)?req.body.status:'in_progress',now=new Date().toISOString(),branch=String(req.user?.branchId||'');
-  const t=await getDb().get<{id:string}>('SELECT id FROM support_tickets WHERE id=? AND branch_id=? AND (assigned_employee_uid=? OR assigned_employee_uid IS NULL)',[req.params.ticketId,branch,req.user!.uid]);
-  if(!t){res.status(404).json({error:'Ticket is not available in your branch.'});return;}
-  try{await getDb().run('UPDATE support_tickets SET assigned_employee_uid=?,status=?,updated_at=?,resolved_at=? WHERE id=?',[req.user!.uid,status,now,status==='resolved'?now:null,t.id]);res.json({updated:true,status,assignedEmployeeUid:req.user!.uid});}
-  catch{res.status(500).json({error:'Unable to update support ticket.'});}
+  try{
+    const result=await getDb().run(
+      "UPDATE support_tickets SET assigned_employee_uid=?,status=?,updated_at=?,resolved_at=? WHERE id=? AND branch_id=? AND (assigned_employee_uid=? OR assigned_employee_uid IS NULL) AND status <> 'closed'",
+      [req.user!.uid,status,now,status==='resolved'?now:null,req.params.ticketId,branch,req.user!.uid],
+    );
+    if(result.changes===0){res.status(409).json({error:'Ticket is already claimed, closed, or unavailable in your branch.'});return;}
+    res.json({updated:true,status,assignedEmployeeUid:req.user!.uid});
+  } catch{res.status(500).json({error:'Unable to update support ticket.'});}
 });
 supportRouter.post('/employee/support/tickets/:ticketId/messages',requireRole('employee'),requireSupportPermission,async(req:AuthenticatedRequest,res)=>{
   const body=typeof req.body?.body==='string'?req.body.body.trim():'';
   if(body.length<2||body.length>5000){res.status(400).json({error:'Message must contain 2–5000 characters.'});return;}
-  const t=await getDb().get<{id:string}>('SELECT id FROM support_tickets WHERE id=? AND branch_id=? AND assigned_employee_uid=?',[req.params.ticketId,req.user?.branchId||'',req.user!.uid]);
+  const t=await getDb().get<{id:string;status:string}>('SELECT id,status FROM support_tickets WHERE id=? AND branch_id=? AND assigned_employee_uid=?',[req.params.ticketId,req.user?.branchId||'',req.user!.uid]);
   if(!t){res.status(404).json({error:'Ticket is not assigned to your account.'});return;}
-  try{await addMessage(t.id,req.user!.uid,'employee',body);res.status(201).json({sent:true});}catch{res.status(500).json({error:'Unable to send your reply.'});}
+  if(t.status==='closed'){res.status(409).json({error:'This ticket is closed.'});return;}
+  try{await addMessage(t.id,req.user!.uid,'employee',body);res.status(201).json({sent:true});}
+  catch(error){res.status(error instanceof Error&&error.message==='This ticket is closed.'?409:500).json({error:error instanceof Error?error.message:'Unable to send your reply.'});}
 });
 
 supportAdminRouter.use(requireRole('admin'),requireAdminPin);
@@ -104,6 +114,8 @@ supportAdminRouter.patch('/tickets/:ticketId',async(req:AuthenticatedRequest,res
 supportAdminRouter.post('/tickets/:ticketId/messages',async(req:AuthenticatedRequest,res)=>{
   const body=typeof req.body?.body==='string'?req.body.body.trim():'';
   if(body.length<2||body.length>5000){res.status(400).json({error:'Message must contain 2–5000 characters.'});return;}
-  const t=await getDb().get('SELECT id FROM support_tickets WHERE id=?',[req.params.ticketId]);if(!t){res.status(404).json({error:'Support ticket not found.'});return;}
-  try{await addMessage(req.params.ticketId,req.user!.uid,'admin',body);res.status(201).json({sent:true});}catch{res.status(500).json({error:'Unable to send Admin reply.'});}
+  const t=await getDb().get<{id:string;status:string}>('SELECT id,status FROM support_tickets WHERE id=?',[req.params.ticketId]);if(!t){res.status(404).json({error:'Support ticket not found.'});return;}
+  if(t.status==='closed'){res.status(409).json({error:'This ticket is closed.'});return;}
+  try{await addMessage(t.id,req.user!.uid,'admin',body);res.status(201).json({sent:true});}
+  catch(error){res.status(error instanceof Error&&error.message==='This ticket is closed.'?409:500).json({error:error instanceof Error?error.message:'Unable to send Admin reply.'});}
 });
