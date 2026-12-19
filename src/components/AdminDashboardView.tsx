@@ -204,6 +204,7 @@ const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'seo.manage': { bn: 'ওয়েবসাইট SEO পরিচালনা', en: 'Manage website SEO' },
   'marketing.promote': { bn: 'প্রমোশন ও ক্যাম্পেইন পরিচালনা', en: 'Manage promotions and campaigns' },
   'hr.directory.read': { bn: 'নিজ শাখার কর্মী তালিকা দেখা (সীমিত তথ্য)', en: 'View assigned-branch staff directory (limited fields)' },
+  'support.tickets.manage': { bn: 'নিজ শাখার Support Ticket পরিচালনা', en: 'Manage support tickets in assigned branch' },
 };
 
 function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
@@ -220,6 +221,7 @@ function getEmployeePermissionLabel(permission: string, lang: AppLanguage) {
     reports: lang === 'bn' ? 'রিপোর্ট' : 'Reports',
     branches: lang === 'bn' ? 'শাখা' : 'Branches',
     hr: lang === 'bn' ? 'কর্মী তালিকা' : 'Staff directory',
+    support: lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support tickets',
   };
   const actions: Record<string, string> = {
     read: lang === 'bn' ? 'দেখা' : 'View',
