@@ -56,7 +56,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
     certificates?: Array<{ certId: string; studentName: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean }>;
     staffDirectory?: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }>;
-    supportTickets?: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>;
+    supportTickets?: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>;
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
@@ -122,6 +122,27 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Payment verification failed.'); }
     finally { setWorkspaceActionBusy(null); }
   };
+  const updateSupportTicket = async (id: string, status: 'in_progress' | 'waiting_student' | 'resolved' | 'closed') => {
+    setWorkspaceActionBusy(id); setWorkspaceError('');
+    try {
+      await apiClient.updateEmployeeSupportTicket(id, { status });
+      const refreshed = await apiClient.getEmployeeSupportTickets();
+      setWorkspace((current) => ({ ...current, supportTickets: refreshed.tickets }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Support ticket update failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+  const replySupportTicket = async (id: string) => {
+    const body = window.prompt(bn ? 'শিক্ষার্থীকে উত্তর লিখুন' : 'Write a reply to the student');
+    if (body === null || body.trim().length < 2) return;
+    setWorkspaceActionBusy(id); setWorkspaceError('');
+    try {
+      await apiClient.replyEmployeeSupportTicket(id, body.trim());
+      const refreshed = await apiClient.getEmployeeSupportTickets();
+      setWorkspace((current) => ({ ...current, supportTickets: refreshed.tickets }));
+    } catch (err) { setWorkspaceError(err instanceof Error ? err.message : 'Support ticket reply failed.'); }
+    finally { setWorkspaceActionBusy(null); }
+  };
+
   const correctAttendance = async (item: NonNullable<typeof workspace.attendance>[number], status: 'present' | 'late' | 'absent') => {
     if (!window.confirm(bn ? 'উপস্থিতির অবস্থা পরিবর্তন করবেন?' : 'Change this attendance status?')) return;
     setWorkspaceActionBusy(item.id);
@@ -222,7 +243,13 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
                 <article key={ticket.id} className="rounded-xl border border-slate-500/15 p-4">
                   <div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{ticket.subject}</p><span className="text-xs text-slate-500">{ticket.priority} · {ticket.status}</span></div>
                   <p className="mt-1 text-xs text-slate-500">{ticket.studentName}</p>
-                  <div className="mt-3 space-y-2">{ticket.messages.slice(-3).map((message) => <p key={message.id} className="rounded-lg bg-slate-500/5 p-2 text-sm"><span className="font-semibold">{message.authorRole}: </span>{message.body}</p>)}</div>
+                  <div className="mt-3 space-y-2">{ticket.messages.slice(-5).map((message) => <p key={message.id} className="rounded-lg bg-slate-500/5 p-2 text-sm"><span className="font-semibold">{message.authorRole}: </span>{message.body}</p>)}</div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!ticket.assignedEmployeeUid && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'in_progress')} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{bn ? 'টিকিটটি গ্রহণ করুন' : 'Claim ticket'}</button>}
+                    {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void replySupportTicket(ticket.id)} className="rounded-lg border border-sky-500/30 px-3 py-2 text-xs font-bold text-sky-600 disabled:opacity-50">{bn ? 'উত্তর দিন' : 'Reply'}</button>}
+                    {ticket.assignedEmployeeUid && ticket.status !== 'resolved' && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'resolved')} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'সমাধান সম্পন্ন' : 'Mark resolved'}</button>}
+                    {ticket.assignedEmployeeUid && ticket.status !== 'closed' && <button type="button" disabled={workspaceActionBusy === ticket.id} onClick={() => void updateSupportTicket(ticket.id, 'closed')} className="rounded-lg border border-slate-500/30 px-3 py-2 text-xs font-bold disabled:opacity-50">{bn ? 'বন্ধ করুন' : 'Close'}</button>}
+                  </div>
                 </article>
               ))}
               {!workspace.supportTickets.length && <p className="text-sm text-slate-500">{bn ? 'কোনো টিকিট নেই।' : 'No tickets in your queue.'}</p>}
