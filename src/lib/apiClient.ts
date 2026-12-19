@@ -1118,6 +1118,8 @@ export const apiClient = {
   updateAdminMarketingCampaign: (id: string, payload: unknown) => request<{ campaign: any }>('/api/admin/marketing/campaigns/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(payload) }),
   getEmployeeProfile: () =>
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
+  getEmployeeStaffDirectory: () =>
+    request<{ staff: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }> }>('/api/employee/hr/staff-directory'),
 
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),
