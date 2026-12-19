@@ -3446,12 +3446,12 @@ h1, h2, h3, h4, .font-display {
 :lang(bn), [lang="bn"] {
   /* Keep Latin glyphs on the English face and fall back to the Bengali face
      for Bengali glyphs, including ড় and য়. */
-  font-family: var(--aec-font-english), var(--aec-font-bengali), "Noto Sans Bengali", sans-serif;
+  font-family: var(--aec-font-bengali), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
   letter-spacing: 0;
 }
 :lang(bn) :is(h1,h2,h3,h4,.font-display),
 [lang="bn"] :is(h1,h2,h3,h4,.font-display) {
-  font-family: var(--aec-font-english), var(--aec-bengali-display, var(--aec-font-bengali)), "Noto Sans Bengali", sans-serif;
+  font-family: var(--aec-bengali-display, var(--aec-font-bengali)), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
   font-weight: 700;
   letter-spacing: 0;
   line-height: 1.42;
@@ -3466,9 +3466,19 @@ h1, h2, h3, h4, .font-display {
 :lang(bn) .aec-hero-track-title,
 [lang="bn"] .aec-responsive-hero-title,
 [lang="bn"] .aec-hero-track-title {
-  font-family: var(--aec-font-english), var(--aec-font-bengali), "Noto Sans Bengali", sans-serif;
+  font-family: var(--aec-bengali-display, var(--aec-font-bengali)), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
   font-weight: 700;
   letter-spacing: 0;
+}
+:lang(bn) .aec-responsive-hero-subtitle,
+[lang="bn"] .aec-responsive-hero-subtitle {
+  font-family: var(--aec-font-bengali), var(--aec-font-english), "Noto Sans Bengali", sans-serif;
+  font-size: clamp(1rem, 2.4vw, 1.3rem);
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 /* Public homepage footer: intentionally no animated light-sweep effect. */
