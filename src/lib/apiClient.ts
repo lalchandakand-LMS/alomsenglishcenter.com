@@ -27,6 +27,8 @@ import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEv
   UserRole,
 } from '../types/lms';
 
+export interface SupportTicket { id: string; studentUid: string; studentName: string; branchId: string; subject: string; category: string; priority: string; status: string; assignedEmployeeUid: string | null; createdAt: string; updatedAt: string; messages: Array<{ id: string; authorUid: string; authorRole: string; body: string; createdAt: string }> }
+
 const TOKEN_STORAGE_KEY = 'aec_auth_token';
 const PIN_TOKEN_STORAGE_KEY = 'aec_admin_pin_token';
 
@@ -1120,6 +1122,23 @@ export const apiClient = {
     request<{ user: UserProfile; jobTitle: string; permissions: string[] }>('/api/employee/me'),
   getEmployeeStaffDirectory: () =>
     request<{ staff: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }> }>('/api/employee/hr/staff-directory'),
+  getStudentSupportTickets: () => request<{ tickets: SupportTicket[] }>('/api/support/tickets'),
+  createStudentSupportTicket: (payload: { subject: string; category: string; priority: 'normal' | 'urgent'; message: string }) =>
+    request<{ ticketId: string; status: string }>('/api/support/tickets', { method: 'POST', body: JSON.stringify(payload) }),
+  replyStudentSupportTicket: (id: string, body: string) =>
+    request<{ sent: boolean }>(`/api/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
+  getAdminSupportTickets: () => request<{ tickets: SupportTicket[] }>('/api/admin/support/tickets'),
+  updateAdminSupportTicket: (id: string, payload: { status?: string; assignedEmployeeUid?: string | null }) =>
+    request<{ updated: boolean }>(`/api/admin/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  replyAdminSupportTicket: (id: string, body: string) =>
+    request<{ sent: boolean }>(`/api/admin/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
+
+  getEmployeeSupportTickets: () =>
+    request<{ tickets: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; assignedEmployeeUid: string | null; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }> }>('/api/employee/support/tickets'),
+  updateEmployeeSupportTicket: (id: string, payload: { status: 'in_progress' | 'waiting_student' | 'resolved' | 'closed' }) =>
+    request<{ updated: boolean; status: string; assignedEmployeeUid: string }>(`/api/employee/support/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  replyEmployeeSupportTicket: (id: string, body: string) =>
+    request<{ sent: boolean }>(`/api/employee/support/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
 
   createAdminStudent: (payload: { displayName: string; email: string; phone?: string; password: string; branchId?: string; role?: Extract<UserRole, 'student' | 'teacher' | 'branch_manager'> }) =>
     request<{ user: UserProfile }>('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }).then((r) => r.user),

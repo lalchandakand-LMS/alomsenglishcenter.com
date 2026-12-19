@@ -30,6 +30,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { SupportTicketsPanel } from './SupportTicketsPanel';
 import { ImagePickerField } from './ImagePickerField';
 import {
   PortalWorkspaceShell,
@@ -70,6 +71,7 @@ type StudentTab =
   | 'exams'
   | 'attendance'
   | 'payments'
+  | 'support'
   | 'certificates'
   | 'notifications'
   | 'profile';
@@ -385,6 +387,8 @@ function StudentTabContent({
       </div>
     );
   }
+
+  if (tab === 'support') return <SupportTicketsPanel mode="student" lang={lang} />;
 
   if (tab === 'courses') {
     return (
@@ -748,6 +752,7 @@ export function MyLearningView(props: MyLearningViewProps) {
         { id: 'exams', label: props.lang === 'bn' ? 'পরীক্ষা ও গ্রেড' : 'Exams & Grades', icon: <ClipboardCheck className="w-4 h-4" />, badge: props.examAttempts.length },
         { id: 'attendance', label: props.lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" /> },
         { id: 'payments', label: props.lang === 'bn' ? 'পেমেন্ট রসিদ' : 'Payments', icon: <CreditCard className="w-4 h-4" /> },
+        { id: 'support', label: props.lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets', icon: <Bell className="w-4 h-4" /> },
         { id: 'certificates', label: props.lang === 'bn' ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="w-4 h-4" />, badge: props.certificates.length },
         { id: 'notifications', label: props.lang === 'bn' ? 'নোটিফিকেশন' : 'Notifications', icon: <Bell className="w-4 h-4" /> },
         { id: 'profile', label: props.lang === 'bn' ? 'প্রোফাইল' : 'Profile', icon: <User className="w-4 h-4" /> },
