@@ -319,18 +319,37 @@ export default function App() {
     };
   }, []);
 
-  // Apply the admin-selected Bengali font globally without overriding English typography.
+  // Apply Admin-selected Google Fonts globally with safe family-name validation.
   useEffect(() => {
     const fontStacks: Record<string, string> = {
-      anek: '"Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif',
-      noto: '"Noto Sans Bengali", "Anek Bangla", "Hind Siliguri", sans-serif',
-      hind: '"Hind Siliguri", "Noto Sans Bengali", "Anek Bangla", sans-serif',
-      tiro: '"Tiro Bangla", "Noto Sans Bengali", "Anek Bangla", serif',
+      anek: 'Anek Bangla',
+      noto: 'Noto Sans Bengali',
+      hind: 'Hind Siliguri',
+      tiro: 'Tiro Bangla',
     };
-    const selected = siteSettings.themeColors?.bengaliFont || 'anek';
-    document.documentElement.style.setProperty('--aec-bengali-font', fontStacks[selected] || fontStacks.anek);
-    document.documentElement.style.setProperty('--aec-bengali-display', fontStacks[selected] || fontStacks.anek);
-  }, [siteSettings.themeColors?.bengaliFont]);
+    const theme = siteSettings.themeColors;
+    const english = (theme?.englishFontFamily || 'Inter').trim().replace(/\s+/g, ' ');
+    const legacyBengali = fontStacks[theme?.bengaliFont || 'hind'] || fontStacks.hind;
+    const bengali = (theme?.bengaliFontFamily || legacyBengali).trim().replace(/\s+/g, ' ');
+    const safeFamily = (value: string, fallback: string) =>
+      /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(value) ? value : fallback;
+    const englishFamily = safeFamily(english, 'Inter');
+    const bengaliFamily = safeFamily(bengali, 'Hind Siliguri');
+    const linkId = 'aec-admin-google-fonts';
+    let link = document.getElementById(linkId) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.id = linkId;
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    const families = [...new Set([englishFamily, bengaliFamily])];
+    link.href = `https://fonts.googleapis.com/css2?${families.map((family) => `family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;500;600;700;800`).join('&')}&display=swap`;
+    document.documentElement.style.setProperty('--aec-font-english', `"${englishFamily}", Arial, sans-serif`);
+    document.documentElement.style.setProperty('--aec-font-bengali', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
+    document.documentElement.style.setProperty('--aec-bengali-font', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
+    document.documentElement.style.setProperty('--aec-bengali-display', `"${bengaliFamily}", "Noto Sans Bengali", sans-serif`);
+  }, [siteSettings.themeColors?.englishFontFamily, siteSettings.themeColors?.bengaliFontFamily, siteSettings.themeColors?.bengaliFont]);
 
   // Optional visitor-side deterrents. These do not replace server-side security and
   // are deliberately disabled for signed-in Admins so maintenance/debugging remains possible.
