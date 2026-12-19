@@ -394,6 +394,49 @@ export function HomeShowcaseSections({
           transform: rotate(23.47deg);
           animation: aec-glass-card-sweep 7.2s cubic-bezier(.4,0,.2,1) infinite;
         }
+        /* Campus notices and batch updates share the Admin-controlled homepage sweep settings. */
+        @keyframes aec-notice-update-sweep {
+          0%, 8% { transform: translate3d(-180%, 0, 0) skewX(-18deg); opacity: 0; }
+          22% { opacity: .82; }
+          58% { opacity: .82; }
+          100% { transform: translate3d(520%, 0, 0) skewX(-18deg); opacity: 0; }
+        }
+        .aec-home-effects .aec-notice-update-card {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+        }
+        .aec-home-effects .aec-notice-update-card::after {
+          content: "";
+          position: absolute;
+          z-index: 0;
+          top: -35%;
+          bottom: -35%;
+          left: -55%;
+          width: var(--aec-card-sweep-width, 34%);
+          pointer-events: none;
+          background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 22%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 78%, transparent 100%);
+          filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.15));
+          transform: translate3d(-180%, 0, 0) skewX(-18deg);
+          animation: none;
+          opacity: 0;
+        }
+        .aec-home-effects .aec-notice-update-card > * {
+          position: relative;
+          z-index: 1;
+        }
+        .aec-home-effects[data-aec-classroom-sweep="true"] .aec-notice-update-card::after {
+          animation: aec-notice-update-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
+          opacity: 1;
+        }
+        .aec-home-effects[data-aec-classroom-sweep="false"] .aec-notice-update-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-notice-update-card::after {
+          animation: none !important;
+          opacity: 0 !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-notice-update-card::after { animation: none !important; opacity: 0 !important; }
+        }
         .aec-home-effects .aec-program-card--featured {
           border: 2px solid transparent;
           background: linear-gradient(#110606,#110606) padding-box, linear-gradient(180deg,#ffbd01 0%,#fe2601 100%) border-box;
@@ -1275,7 +1318,7 @@ export function HomeShowcaseSections({
                 .map((notice, idx) => (
                   <div
                     key={notice.id}
-                    className={`aec-glass-card rounded-2xl border bg-gradient-to-br p-4 text-xs ${getNoticeGradient(idx)}`}
+                    className={`aec-glass-card aec-notice-update-card rounded-2xl border bg-gradient-to-br p-4 text-xs ${getNoticeGradient(idx)}`}
                   >
                     <p className="text-[10px] font-mono text-amber-300">
                       {notice.branchName || 'All Campuses'} · {notice.dateLabel}
