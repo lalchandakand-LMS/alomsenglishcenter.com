@@ -466,8 +466,8 @@ export function HomeShowcaseSections({
         }
         @keyframes aec-program-card-light-pass {
           0% { transform: translate3d(-180%,0,0) skewX(-20deg); opacity: 0; }
-          18% { opacity: .58; }
-          52% { opacity: .42; }
+          18% { opacity: .96; }
+          52% { opacity: .82; }
           100% { transform: translate3d(460%,0,0) skewX(-20deg); opacity: 0; }
         }
         .aec-home-effects[data-aec-motion="true"] .aec-program-card {
