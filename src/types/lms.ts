@@ -734,8 +734,11 @@ export interface LandingPageSeo {
 }
 
 export interface ThemeColorsSettings {
-  /** Admin-selected global Bengali font preset. */
+  /** Legacy Bengali font preset retained for existing installations. */
   bengaliFont?: 'anek' | 'noto' | 'hind' | 'tiro';
+  /** Google Fonts family names selected by the sole Admin for the public website. */
+  englishFontFamily?: string;
+  bengaliFontFamily?: string;
   primaryAccent: string;
   /** Admin-controlled live homepage hero background palette. */
   homepageBackgroundPreset?: 'midnight' | 'aurora' | 'ocean' | 'violet' | 'custom';
