@@ -1061,7 +1061,14 @@ export function HomeShowcaseSections({
                       : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/10'
                   }`}
                 >
-                  {tab}
+                  {lang === 'bn'
+                    ? ({
+                        'IELTS Mock Tests': 'IELTS মক টেস্ট',
+                        'Spoken Phrasebooks': 'স্পোকেন ইংলিশ',
+                        'HSC/SSC Notes': 'SSC–HSC নোটস',
+                        'Kids Worksheets': 'শিশুদের ওয়ার্কশিট',
+                      }[tab] || tab)
+                    : tab}
                 </button>
               ))}
             </div>
