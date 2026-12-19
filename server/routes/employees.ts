@@ -10,7 +10,7 @@ export const employeePortalRouter = Router();
 export const EMPLOYEE_PERMISSION_KEYS = [
   'students.read', 'students.manage',
   'admissions.read', 'admissions.review', 'payments.read', 'payments.verify', 'attendance.read', 'attendance.manage',
-  'courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'reports.read', 'branches.read', 'certificates.read', 'payments.export', 'seo.manage', 'marketing.promote',
+  'courses.read', 'courses.manage', 'live_classes.read', 'live_classes.manage', 'reports.read', 'branches.read', 'certificates.read', 'payments.export', 'seo.manage', 'marketing.promote', 'hr.directory.read',
 ] as const;
 export type EmployeePermission = typeof EMPLOYEE_PERMISSION_KEYS[number];
 
@@ -732,6 +732,21 @@ employeePortalRouter.get('/employee/certificates', requireRole('employee'), requ
     res.setHeader('Cache-Control', 'no-store');
     res.json({ certificates: rows.map((row) => ({ certId: String(row.cert_id), studentName: String(row.student_name), courseTitle: String(row.course_title), scorePercent: Number(row.score_percent ?? 100), issuedAtLabel: String(row.issued_at_label), revoked: Number(row.revoked ?? 0) === 1 })) });
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch certificates.' }); }
+});
+
+employeePortalRouter.get('/employee/hr/staff-directory', requireRole('employee'), requireEmployeePermission('hr.directory.read'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const rows = await getDb().all<Record<string, unknown>>(
+      "SELECT u.uid, u.display_name, u.active, ep.job_title FROM users u INNER JOIN employee_profiles ep ON ep.user_uid = u.uid WHERE u.role = 'employee' AND u.branch_id = ? ORDER BY u.display_name COLLATE NOCASE ASC LIMIT 200",
+      [branchId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ staff: rows.map((row) => ({ uid: String(row.uid), displayName: String(row.display_name), jobTitle: String(row.job_title), active: Number(row.active ?? 0) === 1 })) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load the assigned-branch staff directory.' });
+  }
 });
 
 employeePortalRouter.get('/employee/me', requireRole('employee'), async (req: AuthenticatedRequest, res) => {
