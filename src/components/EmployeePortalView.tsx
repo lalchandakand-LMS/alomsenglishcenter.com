@@ -35,6 +35,7 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'seo.manage': { en: 'Manage website SEO', bn: 'ওয়েবসাইট SEO পরিচালনা' },
   'marketing.promote': { en: 'Manage promotions and campaigns', bn: 'প্রমোশন ও ক্যাম্পেইন পরিচালনা' },
   'hr.directory.read': { en: 'View assigned-branch staff directory', bn: 'নিজ শাখার কর্মী তালিকা দেখা' },
+  'support.tickets.manage': { en: 'Manage assigned-branch support tickets', bn: 'নিজ শাখার Support Ticket পরিচালনা' },
 };
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
@@ -55,6 +56,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     reports?: { students: number; admissions: number; pendingPayments: number; pendingAmountBdt: number; verifiedPayments: number; verifiedAmountBdt: number; attendanceRecords: number; courses: number; activeLiveClasses: number };
     certificates?: Array<{ certId: string; studentName: string; courseTitle: string; scorePercent: number; issuedAtLabel: string; revoked: boolean }>;
     staffDirectory?: Array<{ uid: string; displayName: string; jobTitle: string; active: boolean }>;
+    supportTickets?: Array<{ id: string; studentName: string; subject: string; priority: string; status: string; messages: Array<{ id: string; authorRole: string; body: string; createdAt: string }> }>;
   }>({});
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceActionBusy, setWorkspaceActionBusy] = useState<string | null>(null);
@@ -95,6 +97,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     if (permissions.has('reports.read')) tasks.push(apiClient.getEmployeeReports().then((r) => { if (active) setWorkspace((v) => ({ ...v, reports: r })); }));
     if (permissions.has('certificates.read')) tasks.push(apiClient.getEmployeeCertificates().then((r) => { if (active) setWorkspace((v) => ({ ...v, certificates: r.certificates })); }));
     if (permissions.has('hr.directory.read')) tasks.push(apiClient.getEmployeeStaffDirectory().then((r) => { if (active) setWorkspace((v) => ({ ...v, staffDirectory: r.staff })); }));
+    if (permissions.has('support.tickets.manage')) tasks.push(apiClient.getEmployeeSupportTickets().then((r) => { if (active) setWorkspace((v) => ({ ...v, supportTickets: r.tickets })); }));
     Promise.all(tasks).catch((err) => { if (active) setWorkspaceError(err instanceof Error ? err.message : 'Some branch information could not be loaded.'); });
     return () => { active = false; };
   }, [profile]);
@@ -210,6 +213,22 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           </section>
         )}
         {workspaceError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{workspaceError}</p>}
+        {workspace.supportTickets && (
+          <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
+            <h2 className="text-lg font-extrabold">{bn ? 'সাপোর্ট টিকিট' : 'Support ticket queue'}</h2>
+            <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু আপনার শাখার অর্পিত অথবা অনির্ধারিত টিকিট দেখানো হয়।' : 'Only tickets from your branch that are assigned to you or unassigned are shown.'}</p>
+            <div className="mt-4 space-y-3">
+              {workspace.supportTickets.map((ticket) => (
+                <article key={ticket.id} className="rounded-xl border border-slate-500/15 p-4">
+                  <div className="flex flex-wrap justify-between gap-2"><p className="font-bold">{ticket.subject}</p><span className="text-xs text-slate-500">{ticket.priority} · {ticket.status}</span></div>
+                  <p className="mt-1 text-xs text-slate-500">{ticket.studentName}</p>
+                  <div className="mt-3 space-y-2">{ticket.messages.slice(-3).map((message) => <p key={message.id} className="rounded-lg bg-slate-500/5 p-2 text-sm"><span className="font-semibold">{message.authorRole}: </span>{message.body}</p>)}</div>
+                </article>
+              ))}
+              {!workspace.supportTickets.length && <p className="text-sm text-slate-500">{bn ? 'কোনো টিকিট নেই।' : 'No tickets in your queue.'}</p>}
+            </div>
+          </section>
+        )}
         {workspace.staffDirectory && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার কর্মী তালিকা' : 'Branch staff directory'}</h2>
