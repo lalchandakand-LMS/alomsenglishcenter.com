@@ -373,6 +373,9 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects .aec-glass-card,
         .aec-home-effects .aec-program-card {
+          border-width: 3px;
+          border-style: solid;
+          border-color: rgba(255,255,255,.42);
           position: relative;
           isolation: isolate;
           overflow: hidden;
@@ -438,13 +441,13 @@ export function HomeShowcaseSections({
           .aec-home-effects .aec-notice-update-card::after { animation: none !important; opacity: 0 !important; }
         }
         .aec-home-effects .aec-program-card--featured {
-          border: 2px solid transparent;
+          border: 3px solid transparent;
           background: linear-gradient(#110606,#110606) padding-box, linear-gradient(180deg,#ffbd01 0%,#fe2601 100%) border-box;
           box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 20px rgba(255,255,255,.08), 0 3px 0 #fe2601, 0 14px 32px rgba(0,0,0,.3);
         }
         .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
           background-color: rgba(17,6,6,.72);
-          border-color: rgba(255,255,255,.20);
+          border-color: rgba(255,255,255,.48);
         }
 
         /* Visible always-on warm neon for the offline programme/category cards. */
@@ -499,12 +502,13 @@ export function HomeShowcaseSections({
           will-change: transform, opacity;
         }
         .aec-home-effects .aec-program-card--featured {
-          border-color: rgba(255,181,35,.92);
-          box-shadow: inset 0 0 18px rgba(255,142,28,.12),
-            0 0 12px rgba(255,130,24,.42), 0 0 28px rgba(255,190,45,.20);
+          border-color: rgba(255,205,92,.98);
+          box-shadow: inset 0 2px 0 rgba(255,255,255,.30), inset 0 -2px 0 rgba(120,45,0,.38), inset 0 0 22px rgba(255,142,28,.16),
+            0 0 14px rgba(255,130,24,.48), 0 0 32px rgba(255,190,45,.24), 0 16px 32px rgba(0,0,0,.38);
         }
         .aec-home-effects .aec-program-card:not(.aec-program-card--featured) {
-          border-color: rgba(255,145,72,.46);
+          border-color: rgba(255,145,72,.72);
+          box-shadow: inset 0 2px 0 rgba(255,255,255,.24), inset 0 -2px 0 rgba(0,0,0,.26), 0 14px 30px rgba(0,0,0,.38), 0 0 0 1px rgba(255,145,72,.16);
         }
         .aec-home-effects .aec-program-card:hover {
           border-color: rgba(255,194,82,.98);
