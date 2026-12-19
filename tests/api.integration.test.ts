@@ -6014,7 +6014,7 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
 });
 
 
-test('support tickets enforce student ownership, branch isolation and assigned employee scope', async () => {
+test('support tickets enforce student ownership and assigned employee scope', async () => {
   assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
   const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
   assert.ok(branch?.id);
