@@ -469,6 +469,10 @@ export interface OfflineProgramCard {
   audienceFontSize?: number;
   badgeFontSize?: number;
   titleFontWeight?: number;
+  titleFontWeightBn?: number;
+  titleFontWeightEn?: number;
+  audienceFontWeightBn?: number;
+  audienceFontWeightEn?: number;
   imageOpacity?: number;
   imageFit?: 'cover' | 'contain';
   textAlign?: 'left' | 'center' | 'right';
