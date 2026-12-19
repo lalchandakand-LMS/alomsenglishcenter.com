@@ -472,20 +472,27 @@ export function HomeShowcaseSections({
           animation: aec-program-card-neon-breathe 3.6s ease-in-out infinite;
           will-change: box-shadow;
         }
-        .aec-home-effects .aec-program-card.aec-glass-sweep::after {
-          z-index: 2;
-          top: -42%;
-          bottom: -42%;
+        .aec-home-effects .aec-program-card__light-sweep {
+          position: absolute;
+          z-index: 30;
+          top: -38%;
+          bottom: -38%;
           left: -42%;
-          width: 28%;
+          width: 32%;
+          display: block;
+          pointer-events: none;
+          opacity: .88;
+          transform: translate3d(-180%,0,0) skewX(-20deg);
           background: linear-gradient(90deg,
             transparent 0%,
-            rgba(255,170,72,.12) 24%,
-            rgba(255,255,255,.88) 50%,
-            rgba(255,128,48,.30) 76%,
+            rgba(255,126,48,.10) 22%,
+            rgba(255,255,255,.90) 50%,
+            rgba(255,176,86,.28) 78%,
             transparent 100%);
-          filter: blur(2px);
-          animation: aec-program-card-light-pass 4.8s ease-in-out infinite;
+          filter: blur(2px) brightness(1.12);
+          mix-blend-mode: screen;
+          animation: aec-program-card-light-pass 4.6s ease-in-out infinite;
+          will-change: transform, opacity;
         }
         .aec-home-effects .aec-program-card--featured {
           border-color: rgba(255,181,35,.92);
@@ -505,15 +512,15 @@ export function HomeShowcaseSections({
         .aec-home-effects[data-aec-motion="false"] .aec-program-card {
           animation: none !important;
         }
-        .aec-home-effects[data-aec-motion="false"] .aec-program-card.aec-glass-sweep::after {
+        .aec-home-effects[data-aec-motion="false"] .aec-program-card__light-sweep {
           animation: none !important;
-          opacity: 0;
+          opacity: 0 !important;
         }
         @media (prefers-reduced-motion: reduce) {
           .aec-home-effects .aec-program-card { animation: none !important; }
-          .aec-home-effects .aec-program-card.aec-glass-sweep::after {
+          .aec-home-effects .aec-program-card__light-sweep {
             animation: none !important;
-            opacity: 0;
+            opacity: 0 !important;
           }
         }
         .aec-home-effects[data-aec-motion="true"] .aec-magic-bento-card {
@@ -795,6 +802,7 @@ export function HomeShowcaseSections({
                 </span>
                 <span className="mt-2 line-clamp-1 text-sm font-bold text-white">{lang === 'bn' ? prog.titleBn : prog.titleEn}</span>
                 <span className="mt-0.5 line-clamp-1 text-[11px] text-slate-400">{lang === 'bn' ? prog.audienceBn : prog.audienceEn}</span>
+                <span className="aec-program-card__light-sweep" aria-hidden="true" />
               </button>
               </SpotlightSurface>
             ))}
