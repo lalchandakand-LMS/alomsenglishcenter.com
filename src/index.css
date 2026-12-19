@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif;
+  --font-display: "Manrope", "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: "Manrope", "Anek Bangla", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -29,7 +29,7 @@
   }
 
   :lang(bn) {
-    font-family: var(--aec-bengali-font, "Hind Siliguri", "Noto Sans Bengali", sans-serif);
+    font-family: var(--aec-bengali-font, "Anek Bangla", "Noto Sans Bengali", sans-serif);
     letter-spacing: 0;
   }
 
@@ -38,7 +38,7 @@
   :lang(bn) h3,
   :lang(bn) h4,
   :lang(bn) .font-display {
-    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", "Hind Siliguri", sans-serif);
+    font-family: var(--aec-bengali-display, "Anek Bangla", "Noto Sans Bengali", sans-serif);
     letter-spacing: -0.01em;
     line-height: 1.35;
   }
@@ -3377,4 +3377,36 @@ main [data-aec-home-section] :is(h2, h3) {
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-responsive-hero-title { scroll-behavior: auto; }
+}
+
+
+/* Premium bilingual type pairing: Manrope for English, Anek Bangla for Bangla. */
+:root {
+  --aec-font-english: "Manrope", "Plus Jakarta Sans", system-ui, sans-serif;
+  --aec-font-bengali: "Anek Bangla", "Noto Sans Bengali", sans-serif;
+}
+html, body, button, input, select, textarea {
+  font-family: var(--aec-font-english);
+}
+:lang(bn), [lang="bn"], [lang="bn"] * {
+  font-family: var(--aec-font-bengali);
+}
+:lang(bn) :is(h1,h2,h3,h4), [lang="bn"] :is(h1,h2,h3,h4) {
+  font-weight: 800;
+  letter-spacing: -.012em;
+  line-height: 1.38;
+}
+.aec-responsive-hero-title,
+.aec-hero-track-title {
+  font-family: var(--aec-font-english);
+  font-weight: 800;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+:lang(bn) .aec-responsive-hero-title,
+:lang(bn) .aec-hero-track-title,
+[lang="bn"] .aec-responsive-hero-title,
+[lang="bn"] .aec-hero-track-title {
+  font-family: var(--aec-font-bengali);
+  font-weight: 800;
+  letter-spacing: -.012em;
 }
