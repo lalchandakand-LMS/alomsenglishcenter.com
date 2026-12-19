@@ -6030,7 +6030,13 @@ test('support tickets enforce student ownership and assigned employee scope', as
   const employeeEmail = 'support-agent-' + marker + '@example.com';
   const now = new Date().toISOString();
   let employeeUid = '';
+  let secondEmployeeUid = '';
+  let foreignEmployeeUid = '';
+  const foreignBranchId = 'support-foreign-' + marker;
+  const secondStudentUid = 'support-student-other-' + marker;
   try {
+    await db.run('INSERT INTO branches (id,name_bn,name_en,address_bn,address_en,city,phone,active,sort_order) VALUES (?,?,?,?,?,?,?,1,9998)',[foreignBranchId,'অন্য শাখা','Support Foreign Branch','','','Dhaka','']);
+    await db.run('INSERT INTO users (id,uid,email,password_hash,display_name,phone,role,branch_id,active,email_verified,created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)',[secondStudentUid,secondStudentUid,'support-other-'+marker+'@example.com','test-hash','Other Support Student','','student',branch.id,now]);
     await db.run(
       'INSERT INTO users (id,uid,email,password_hash,display_name,phone,role,branch_id,active,email_verified,created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)',
       [studentUid,studentUid,studentEmail,'test-hash','Support Test Student','', 'student', branch.id, now]
@@ -6041,7 +6047,12 @@ test('support tickets enforce student ownership and assigned employee scope', as
     });
     assert.equal(employee.status,201);
     employeeUid=employee.data.user.uid;
+    const secondEmployee=await apiJson<{user:{uid:string}}>('/api/admin/employees',{method:'POST',token:adminToken,body:{displayName:'Support Test Agent Two',email:'support-agent-two-'+marker+'@example.com',password:'SupportSecure!2026',jobTitle:'Support Staff',branchId:branch.id,permissions:['support.tickets.manage']}});
+    assert.equal(secondEmployee.status,201); secondEmployeeUid=secondEmployee.data.user.uid;
+    const foreignEmployee=await apiJson<{user:{uid:string}}>('/api/admin/employees',{method:'POST',token:adminToken,body:{displayName:'Foreign Support Agent',email:'support-agent-foreign-'+marker+'@example.com',password:'SupportSecure!2026',jobTitle:'Support Staff',branchId:foreignBranchId,permissions:['support.tickets.manage']}});
+    assert.equal(foreignEmployee.status,201); foreignEmployeeUid=foreignEmployee.data.user.uid;
     const studentToken=signSessionToken(studentUid,'student');
+    const otherStudentToken=signSessionToken(secondStudentUid,'student');
     const denied = await apiJson('/api/employee/support/tickets',{token:studentToken});
     assert.equal(denied.status,403);
     const created=await apiJson<{ticketId:string}>('/api/support/tickets',{
@@ -6050,15 +6061,28 @@ test('support tickets enforce student ownership and assigned employee scope', as
     assert.equal(created.status,201);
     const employeeLogin=await apiJson<{token:string}>('/api/auth/login',{method:'POST',body:{email:employeeEmail,password:'SupportSecure!2026'}});
     assert.equal(employeeLogin.status,200);
+    const secondEmployeeLogin=await apiJson<{token:string}>('/api/auth/login',{method:'POST',body:{email:'support-agent-two-'+marker+'@example.com',password:'SupportSecure!2026'}});
+    assert.equal(secondEmployeeLogin.status,200);
+    const foreignEmployeeLogin=await apiJson<{token:string}>('/api/auth/login',{method:'POST',body:{email:'support-agent-foreign-'+marker+'@example.com',password:'SupportSecure!2026'}});
+    assert.equal(foreignEmployeeLogin.status,200);
+    const foreignQueue=await apiJson<{tickets:Array<{id:string}>}>('/api/employee/support/tickets',{token:foreignEmployeeLogin.data.token});
+    assert.equal(foreignQueue.status,200);
+    assert.equal(foreignQueue.data.tickets.some(ticket=>ticket.id===created.data.ticketId),false,'Employees in another branch must not see this ticket.');
+    const foreignClaim=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token:foreignEmployeeLogin.data.token,body:{status:'in_progress'}});
+    assert.equal(foreignClaim.status,409,'Employees in another branch must not claim this ticket.');
+    const foreignReply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{method:'POST',token:foreignEmployeeLogin.data.token,body:{body:'Unauthorized cross-branch reply.'}});
+    assert.equal(foreignReply.status,404,'Employees in another branch must not reply to this ticket.');
+    const otherStudentReply=await apiJson('/api/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{method:'POST',token:otherStudentToken,body:{body:'Unauthorized other student reply.'}});
+    assert.equal(otherStudentReply.status,404,'Students must not reply to another student ticket.');
     const queue=await apiJson<{tickets:Array<{id:string;studentUid:string}>}>('/api/employee/support/tickets',{token:employeeLogin.data.token});
     assert.equal(queue.status,200);
     assert.ok(queue.data.tickets.some(ticket=>ticket.id===created.data.ticketId&&ticket.studentUid===studentUid));
-    const claim=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{
-      method:'PATCH',token:employeeLogin.data.token,body:{status:'in_progress'},
-    });
-    assert.equal(claim.status,200);
+    const competingClaims=await Promise.all([employeeLogin.data.token,secondEmployeeLogin.data.token].map(token=>apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token,body:{status:'in_progress'}})));
+    assert.equal(competingClaims.filter(result=>result.status===200).length,1,'Exactly one competing employee claim must succeed.');
+    assert.equal(competingClaims.filter(result=>result.status===409).length,1,'The losing competing employee claim must receive 409.');
+    const winningToken=competingClaims[0].status===200?employeeLogin.data.token:secondEmployeeLogin.data.token;
     const reply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
-      method:'POST',token:employeeLogin.data.token,body:{body:'We are checking your course access now.'},
+      method:'POST',token:winningToken,body:{body:'We are checking your course access now.'},
     });
     assert.equal(reply.status,201);
     const studentTickets=await apiJson<{tickets:Array<{id:string;messages:Array<{authorRole:string;body:string}>}>}>('/api/support/tickets',{token:studentToken});
@@ -6075,6 +6099,12 @@ test('support tickets enforce student ownership and assigned employee scope', as
       method:'PATCH',token:adminToken,body:{assignedEmployeeUid:employeeUid,status:'in_progress'},
     });
     assert.equal(adminAssign.status,200,'Admin may assign a ticket to an active employee in its branch.');
+    const invalidBranchAssign=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token:adminToken,body:{assignedEmployeeUid:foreignEmployeeUid,status:'in_progress'}});
+    assert.equal(invalidBranchAssign.status,400,'Admin must not assign a ticket to an employee in another branch.');
+    await db.run('UPDATE users SET active=0 WHERE uid=?',[secondEmployeeUid]);
+    const inactiveAssign=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId),{method:'PATCH',token:adminToken,body:{assignedEmployeeUid:secondEmployeeUid,status:'in_progress'}});
+    assert.equal(inactiveAssign.status,400,'Admin must not assign a ticket to an inactive employee.');
+    await db.run('UPDATE users SET active=1 WHERE uid=?',[secondEmployeeUid]);
     const adminReply=await apiJson('/api/admin/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
       method:'POST',token:adminToken,body:{body:'Admin has reviewed your support request.'},
     });
@@ -6099,6 +6129,10 @@ test('support tickets enforce student ownership and assigned employee scope', as
     await db.run('DELETE FROM support_ticket_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE student_uid = ?)',[studentUid]);
     await db.run('DELETE FROM support_tickets WHERE student_uid = ?',[studentUid]);
     await db.run('DELETE FROM users WHERE uid = ? AND role = ?',[studentUid,'student']);
+    await db.run('DELETE FROM users WHERE uid = ? AND role = ?',[secondStudentUid,'student']);
+    if(foreignEmployeeUid){await db.run('DELETE FROM employee_permissions WHERE user_uid=?',[foreignEmployeeUid]);await db.run('DELETE FROM employee_profiles WHERE user_uid=?',[foreignEmployeeUid]);await db.run('DELETE FROM user_sessions WHERE user_uid=?',[foreignEmployeeUid]);await db.run('DELETE FROM users WHERE uid=? AND role=?',[foreignEmployeeUid,'employee']);}
+    await db.run('DELETE FROM branches WHERE id=?',[foreignBranchId]);
+    if(secondEmployeeUid){await db.run('DELETE FROM employee_permissions WHERE user_uid=?',[secondEmployeeUid]);await db.run('DELETE FROM employee_profiles WHERE user_uid=?',[secondEmployeeUid]);await db.run('DELETE FROM user_sessions WHERE user_uid=?',[secondEmployeeUid]);await db.run('DELETE FROM users WHERE uid=? AND role=?',[secondEmployeeUid,'employee']);}
     if(employeeUid){
       await db.run('DELETE FROM employee_permissions WHERE user_uid = ?',[employeeUid]);
       await db.run('DELETE FROM employee_profiles WHERE user_uid = ?',[employeeUid]);
