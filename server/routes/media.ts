@@ -126,7 +126,7 @@ mediaRouter.post('/fonts', requireRole('admin'), async (req: AuthenticatedReques
     const settings = await getSiteSettings(db);
     const font = { id: 'font-' + crypto.randomUUID(), name: originalName.replace(/\.[^.]+$/, '').slice(0, 80) || safeBase, url: '/uploads/fonts/' + storedName, format: extension, addedAtIso: new Date().toISOString() };
     const updated: SiteSettings = { ...settings, themeColors: { ...settings.themeColors!, uploadedFonts: [font, ...(settings.themeColors?.uploadedFonts || [])].slice(0, 40) } };
-    await db.run(\"UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'\", [JSON.stringify(updated), new Date().toISOString()]);
+    await db.run("UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'", [JSON.stringify(updated), new Date().toISOString()]);
     res.status(201).json({ font });
   } catch (err) {
     if (storedPath) { try { fs.unlinkSync(storedPath); } catch { /* cleanup best effort */ } }
@@ -137,7 +137,7 @@ mediaRouter.delete('/fonts/:filename', requireRole('admin'), async (req: Authent
   try {
     if (!(await hasAdminMediaPin(req, res))) return;
     const filename = path.basename(req.params.filename || '');
-    if (!filename || filename !== req.params.filename || !/^font-[a-zA-Z0-9-]+\.(?:woff2?|ttf|otf)$/.test(filename)) { res.status(400).json({ error: 'Invalid font filename.' }); return; }
+    if (!filename || filename !== req.params.filename || !/^font-[a-zA-Z0-9_-]+\.(?:woff2?|ttf|otf)$/.test(filename)) { res.status(400).json({ error: 'Invalid font filename.' }); return; }
     const db = getDb(); const settings = await getSiteSettings(db);
     const fonts = settings.themeColors?.uploadedFonts || [];
     const font = fonts.find((item) => item.url.endsWith('/' + filename));
