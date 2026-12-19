@@ -1663,6 +1663,32 @@ test('4c. Assigned teacher can record attendance and only receives their attenda
   assert.equal(adminAssignedClass.status, 201);
   assert.equal(adminAssignedClass.data.liveClass.instructorId, login.data.user.uid);
   assert.equal(adminAssignedClass.data.liveClass.instructorName, login.data.user.displayName);
+  const adminUpdatedAssignedClass = await apiJson<{ liveClass: { id: string; title: string; instructorId: string; instructorName: string; scheduledIso: string; durationMinutes: number } }>(`/api/teacher/live-classes/${adminAssignedClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: adminToken,
+    body: {
+      title: 'Admin updated assigned teacher live class',
+      instructorId: login.data.user.uid,
+      scheduledAtLabel: 'Updated admin schedule',
+      scheduledIso: '2030-02-01T12:00:00.000Z',
+      durationMinutes: 75,
+    },
+  });
+  assert.equal(adminUpdatedAssignedClass.status, 200);
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.id, adminAssignedClass.data.liveClass.id);
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.title, 'Admin updated assigned teacher live class');
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.instructorId, login.data.user.uid);
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.instructorName, login.data.user.displayName);
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.scheduledIso, '2030-02-01T12:00:00.000Z');
+  assert.equal(adminUpdatedAssignedClass.data.liveClass.durationMinutes, 75);
+
+  const adminInvalidDurationUpdate = await apiJson(`/api/teacher/live-classes/${adminAssignedClass.data.liveClass.id}`, {
+    method: 'PUT',
+    token: adminToken,
+    body: { durationMinutes: 600 },
+  });
+  assert.equal(adminInvalidDurationUpdate.status, 400, 'Admin API must enforce the same 15–240 minute duration limit.');
+
   const teacherSeesAdminAssignedClass = await apiJson<{ liveClasses: Array<{ id: string }> }>('/api/teacher/overview', {
     token: login.data.token,
   });
