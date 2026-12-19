@@ -144,7 +144,7 @@ mediaRouter.delete('/fonts/:filename', requireRole('admin'), async (req: Authent
     if (!font) { res.status(404).json({ error: 'Font was not found in the Admin Font Library.' }); return; }
     if (settings.themeColors?.englishFontAssetId === font.id || settings.themeColors?.bengaliFontAssetId === font.id) { res.status(409).json({ error: 'This font is active. Choose another font before deleting it.' }); return; }
     const updated: SiteSettings = { ...settings, themeColors: { ...settings.themeColors!, uploadedFonts: fonts.filter((item) => item.id !== font.id) } };
-    await db.run(\"UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'\", [JSON.stringify(updated), new Date().toISOString()]);
+    await db.run(`UPDATE site_settings SET setting_json = ?, updated_at = ? WHERE setting_key = 'main'`, [JSON.stringify(updated), new Date().toISOString()]);
     try { const target = path.join(ENV.uploadDir, 'fonts', filename); if (fs.existsSync(target)) fs.unlinkSync(target); } catch { /* orphan cleanup best effort */ }
     res.json({ deleted: filename });
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : 'Font delete failed.' }); }
