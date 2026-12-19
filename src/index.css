@@ -3568,13 +3568,13 @@ html, body, button, input, select, textarea {
     112deg,
     transparent 0%,
     rgba(255,255,255,.018) 16%,
-    rgba(255,255,255,.055) 32%,
-    rgba(255,255,255,.13) 50%,
-    rgba(255,255,255,.055) 68%,
+    rgba(255,255,255,.085) 32%,
+    rgba(255,255,255,.19) 50%,
+    rgba(255,255,255,.085) 68%,
     rgba(255,255,255,.018) 84%,
     transparent 100%
   ) !important;
-  filter: blur(8px) brightness(.72) !important;
+  filter: blur(7px) brightness(.88) !important;
   transform: translate3d(-105%, 0, 0) skewX(-12deg);
   animation: aec-top-card-full-face-sweep 10s ease-in-out infinite !important;
 }
@@ -3587,18 +3587,18 @@ html, body, button, input, select, textarea {
     112deg,
     transparent 0%,
     rgba(255,255,255,.018) 16%,
-    rgba(255,255,255,.06) 34%,
-    rgba(255,255,255,.14) 50%,
-    rgba(255,255,255,.06) 66%,
+    rgba(255,255,255,.09) 34%,
+    rgba(255,255,255,.20) 50%,
+    rgba(255,255,255,.09) 66%,
     rgba(255,255,255,.018) 84%,
     transparent 100%
   ) !important;
-  filter: blur(7px) brightness(.72) !important;
+  filter: blur(6px) brightness(.88) !important;
   animation: aec-top-card-full-face-sweep 10s ease-in-out infinite !important;
 }
 @keyframes aec-top-card-full-face-sweep {
   0%, 12% { transform: translate3d(-105%, 0, 0) skewX(-12deg); opacity: 0; }
-  24%, 56% { opacity: .42; }
+  24%, 56% { opacity: .58; }
   88%, 100% { transform: translate3d(105%, 0, 0) skewX(-12deg); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
