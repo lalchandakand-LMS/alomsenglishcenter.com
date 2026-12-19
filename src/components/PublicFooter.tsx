@@ -62,7 +62,8 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
 
   return (
             <motion.footer {...revealMotion} style={{ ...sectionOrderStyle('footer'), backgroundColor: footerBg }}
-              className="mt-10 border-t border-white/10 text-slate-300 py-12"
+              data-aec-footer-motion={theme.animationsEnabled !== false && !prefersReducedMotion ? 'true' : 'false'}
+              className="aec-public-footer mt-10 border-t border-white/10 text-slate-300 py-12"
             >
               <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">
                 <div>
