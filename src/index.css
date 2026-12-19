@@ -201,6 +201,30 @@
   transform: translate3d(-108%, 0, 0) skewX(-18deg);
   animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 7.2s) ease-in-out 0s infinite;
 }
+/* Keep the hero card's moving beam independent from its rotating border. */
+.aec-hero-track-card::after { z-index: 1; }
+.aec-hero-track-card::before { z-index: 3; }
+
+/* Admission pills get their own sweep layer; the label remains above it. */
+.aec-admission-card-badge {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-admission-card-badge::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -45% auto -45% -55%;
+  width: var(--aec-card-sweep-width, 34%);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 22%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 10%, transparent) 78%, transparent 100%);
+  filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.15));
+  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+  animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 3.4s) ease-in-out infinite;
+}
+.aec-admission-badge-content { position: relative; z-index: 1; }
+.aec-admission-card-badge--no-sweep::after { animation: none !important; opacity: 0 !important; }
 .aec-hero-track-card > span {
   position: relative;
   z-index: 2;
@@ -270,6 +294,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .aec-hero-track-card::after,
+  .aec-admission-card-badge::after,
   .aec-admin-light-sweep-preview::after { animation: none !important; opacity: 0 !important; }
 }
 .aec-hero-track-card--featured {
