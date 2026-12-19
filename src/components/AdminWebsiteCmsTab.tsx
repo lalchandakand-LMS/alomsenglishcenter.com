@@ -475,30 +475,48 @@ export function AdminWebsiteCmsTab({
           </button>
         </div>
 
-        <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-bengali-typography">
+        <div className={`rounded-2xl p-6 space-y-5 ${panelCls}`} data-testid="admin-font-library">
           <div>
-            <h3 className="text-base font-extrabold">Premium Bengali Typography</h3>
-            <p className={`text-xs mt-1 ${mutedText}`}>Choose the Bengali font used across the public website, homepage, landing pages and panels. English typography remains unchanged.</p>
+            <h3 className="text-base font-extrabold">Website Font Library · ফন্ট লাইব্রেরি</h3>
+            <p className={`text-xs mt-1 ${mutedText}`}>Admin can choose separate fonts for Bangla and English. Enter a Google Fonts family name to load it across the website after publishing. Examples: Hind Siliguri, Noto Sans Bengali, Inter, Roboto, Lato, Nunito Sans.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {([
-              { value: 'anek', name: 'Anek Bangla', detail: 'Modern · Bold headings' },
-              { value: 'noto', name: 'Noto Sans Bengali', detail: 'Clean · Highly readable' },
-              { value: 'hind', name: 'Hind Siliguri', detail: 'Friendly · Smooth reading' },
-              { value: 'tiro', name: 'Tiro Bangla', detail: 'Elegant · Editorial style' },
-            ] as const).map((font) => {
-              const selected = (theme.bengaliFont || 'anek') === font.value;
-              return (
-                <button key={font.value} type="button" aria-pressed={selected}
-                  onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFont: font.value } }))}
-                  className={`rounded-xl border p-4 text-left transition-colors ${selected ? 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/30' : subPanelCls}`}>
-                  <span className="block text-lg font-bold" style={{ fontFamily: font.value === 'tiro' ? '"Tiro Bangla", serif' : font.value === 'hind' ? '"Hind Siliguri", sans-serif' : font.value === 'noto' ? '"Noto Sans Bengali", sans-serif' : '"Anek Bangla", sans-serif' }}>বাংলা শিখুন</span>
-                  <span className="block mt-2 text-xs font-extrabold">{font.name}</span>
-                  <span className={`block mt-1 text-[11px] ${mutedText}`}>{font.detail}</span>
-                  {selected && <span className="inline-block mt-2 text-[10px] font-bold text-orange-400">ACTIVE</span>}
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <label className={`block rounded-xl border p-4 space-y-2 ${subPanelCls}`}>
+              <span className="block text-xs font-extrabold">English Font Family</span>
+              <input
+                aria-label="English Google Fonts family"
+                value={theme.englishFontFamily || 'Inter'}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: e.target.value } }))}
+                placeholder="e.g. Inter"
+                maxLength={60}
+                className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}
+              />
+              <span className={`block text-[11px] ${mutedText}`}>Google Fonts family name only. Letters, numbers, spaces and hyphens are supported.</span>
+              <div className="rounded-lg bg-black/20 p-3">
+                <span className="block text-[10px] uppercase tracking-wider opacity-60">Preview · English</span>
+                <span className="mt-1 block text-xl font-bold" style={{ fontFamily: `"${(theme.englishFontFamily || 'Inter').replace(/[^a-zA-Z0-9 -]/g, '').trim() || 'Inter'}", Arial, sans-serif` }}>Master English with confidence</span>
+              </div>
+            </label>
+            <label className={`block rounded-xl border p-4 space-y-2 ${subPanelCls}`}>
+              <span className="block text-xs font-extrabold">বাংলা ফন্ট ফ্যামিলি</span>
+              <input
+                aria-label="Bengali Google Fonts family"
+                value={theme.bengaliFontFamily || 'Hind Siliguri'}
+                onChange={(e) => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), bengaliFontFamily: e.target.value } }))}
+                placeholder="যেমন Hind Siliguri"
+                maxLength={60}
+                className={`w-full h-10 rounded-lg border px-3 text-sm ${inputCls}`}
+              />
+              <span className={`block text-[11px] ${mutedText}`}>Google Fonts-এ থাকা বাংলা ফন্টের family name লিখুন।</span>
+              <div className="rounded-lg bg-black/20 p-3">
+                <span className="block text-[10px] uppercase tracking-wider opacity-60">Preview · বাংলা</span>
+                <span className="mt-1 block text-xl font-bold" lang="bn" style={{ fontFamily: `"${(theme.bengaliFontFamily || 'Hind Siliguri').replace(/[^a-zA-Z0-9 -]/g, '').trim() || 'Hind Siliguri'}", sans-serif` }}>ইংরেজি শিখুন আনন্দের সাথে</span>
+              </div>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className={`text-[11px] ${mutedText}`}>Fonts load from Google Fonts. The Admin can change them at any time; changes become public after Publish Live.</p>
+            <button type="button" onClick={() => setDraft((prev) => ({ ...prev, themeColors: { ...(prev.themeColors || theme), englishFontFamily: 'Inter', bengaliFontFamily: 'Hind Siliguri', bengaliFont: 'hind' } }))} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold">Restore readable defaults</button>
           </div>
         </div>
 
