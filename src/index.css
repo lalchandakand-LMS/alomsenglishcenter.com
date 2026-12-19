@@ -3433,7 +3433,7 @@ main [data-aec-home-section] :is(h2, h3) {
    these natural, readable defaults through the --aec-font-* custom properties. */
 :root {
   --aec-font-english: "Inter", "Segoe UI", Arial, sans-serif;
-  --aec-font-bengali: "Hind Siliguri", "Noto Sans Bengali", sans-serif;
+  --aec-font-bengali: "Noto Sans Bengali", "Hind Siliguri", sans-serif;
   --aec-bengali-font: var(--aec-font-bengali);
   --aec-bengali-display: var(--aec-font-bengali);
 }
