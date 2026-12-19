@@ -327,12 +327,25 @@
 .aec-admission-card-badge::after {
   content: "";
   position: absolute;
-  inset: -30% auto -30% -80%;
-  width: 45%;
+  z-index: 1;
+  inset-block: 0;
+  left: -42%;
+  width: 34%;
   pointer-events: none;
   transform: skewX(-22deg);
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent);
-  animation: aec-hero-card-sweep 3.2s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.22) 24%, rgba(255,255,255,.98) 50%, rgba(255,255,255,.22) 76%, transparent 100%);
+  filter: blur(1px);
+  animation: aec-admission-badge-sweep 2.35s ease-in-out infinite;
+}
+.aec-admission-card-badge > .aec-admission-badge-content {
+  position: relative;
+  z-index: 2;
+}
+@keyframes aec-admission-badge-sweep {
+  0%, 8% { left: -42%; opacity: 0; }
+  18% { opacity: .95; }
+  56% { opacity: .95; }
+  76%, 100% { left: 112%; opacity: 0; }
 }
 @keyframes aec-admission-badge-glow {
   0%, 100% { box-shadow: 0 0 8px rgba(249,115,22,.14); }
