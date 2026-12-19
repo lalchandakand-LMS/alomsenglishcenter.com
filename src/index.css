@@ -3538,3 +3538,16 @@ html, body, button, input, select, textarea {
   animation-duration: 1.25s !important;
   filter: brightness(.62) blur(1px) !important;
 }
+
+
+/* Keep the "ভর্তি চলছে / Admission Going On" announcement sweep visible but gentle. */
+.aec-announcement-bar::before {
+  animation-duration: 9s !important;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent) !important;
+  filter: blur(1px) brightness(.72);
+}
+@keyframes aec-announcement-sheen {
+  0%, 18% { left: -45%; opacity: 0; }
+  35%, 58% { opacity: .28; }
+  78%, 100% { left: 120%; opacity: 0; }
+}
