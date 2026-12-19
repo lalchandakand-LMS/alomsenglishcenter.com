@@ -3476,49 +3476,8 @@ html, body, button, input, select, textarea {
 }
 
 
-/* Public homepage footer: a clearly visible full-height orange-white-cyan light pass. */
+/* Public homepage footer: intentionally no animated light-sweep effect. */
 .aec-public-footer {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-}
-.aec-public-footer::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  top: -8%;
-  bottom: -8%;
-  left: -30%;
-  width: 28%;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(255, 146, 55, .14) 14%,
-    rgba(255, 177, 91, .38) 32%,
-    rgba(255, 250, 236, .76) 50%,
-    rgba(56, 189, 248, .38) 68%,
-    rgba(56, 189, 248, .12) 86%,
-    transparent 100%);
-  filter: blur(5px) drop-shadow(0 0 12px rgba(255, 164, 74, .42))
-          drop-shadow(0 0 20px rgba(56, 189, 248, .28));
-  transform: translate3d(0, 0, 0) skewX(-12deg);
-  animation: aec-public-footer-sweep 9s cubic-bezier(.4, 0, .2, 1) infinite;
-}
-.aec-public-footer > * {
-  position: relative;
-  z-index: 1;
-}
-@keyframes aec-public-footer-sweep {
-  0%, 10% { transform: translate3d(0, 0, 0) skewX(-12deg); opacity: 0; }
-  20% { opacity: .96; }
-  46% { opacity: .72; }
-  70%, 100% { transform: translate3d(565%, 0, 0) skewX(-12deg); opacity: 0; }
-}
-.aec-public-footer[data-aec-footer-motion="false"]::before {
-  animation: none !important;
-  opacity: 0 !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .aec-public-footer::before { animation: none !important; opacity: 0 !important; }
 }
