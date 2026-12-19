@@ -29,13 +29,9 @@ async function addMessage(ticketId:string, uid:string, role:'student'|'employee'
   const now=new Date().toISOString();
   await getDb().transaction(async tx=>{
     await tx.run('INSERT INTO support_ticket_messages (id,ticket_id,author_uid,author_role,body,created_at) VALUES (?,?,?,?,?,?)',[crypto.randomUUID(),ticketId,uid,role,body,now]);
-    await tx.run('UPDATE support_tickets SET updated_at=?, status=CASE WHEN status IN (?,?) THEN ? ELSE status END WHERE id=?',[now,'resolved','closed',role==='student'?'open':'waiting_student',ticketId]);
+    await tx.run('UPDATE support_tickets SET updated_at=?, status=? WHERE id=?',[now,role==='student'?'open':'waiting_student',ticketId]);
   });
 }
-async function ticketById(id:string) {
-  return getDb().get<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE t.id=?',[id]);
-}
-
 supportRouter.get('/support/tickets',requireRole('student'),async(req:AuthenticatedRequest,res)=>{
   try {
     const rows=await getDb().all<Record<string,unknown>>('SELECT t.*,u.display_name AS student_name FROM support_tickets t INNER JOIN users u ON u.uid=t.student_uid WHERE t.student_uid=? ORDER BY t.updated_at DESC LIMIT 100',[req.user!.uid]);
@@ -102,7 +98,7 @@ supportAdminRouter.patch('/tickets/:ticketId',async(req:AuthenticatedRequest,res
   const t=await getDb().get<{id:string;branch_id:string}>('SELECT id,branch_id FROM support_tickets WHERE id=?',[req.params.ticketId]);
   if(!t){res.status(404).json({error:'Support ticket not found.'});return;}
   if(assignee){const emp=await getDb().get('SELECT uid FROM users WHERE uid=? AND role=? AND active=1 AND branch_id=?',[assignee,'employee',t.branch_id]);if(!emp){res.status(400).json({error:'Assign an active employee in the same branch.'});return;}}
-  try{const now=new Date().toISOString();await getDb().run('UPDATE support_tickets SET assigned_employee_uid=COALESCE(?,assigned_employee_uid),status=COALESCE(?,status),updated_at=?,resolved_at=CASE WHEN ?=? THEN ? WHEN ?=? THEN NULL ELSE resolved_at END WHERE id=?',[assignee===undefined?null:assignee,status||null,now,status,'resolved',now,status,'open',t.id]);res.json({updated:true});}
+  try{const now=new Date().toISOString();if(assignee!==undefined&&status){await getDb().run('UPDATE support_tickets SET assigned_employee_uid=?,status=?,updated_at=?,resolved_at=? WHERE id=?',[assignee,status,now,status==='resolved'?now:null,t.id]);}else if(assignee!==undefined){await getDb().run('UPDATE support_tickets SET assigned_employee_uid=?,updated_at=? WHERE id=?',[assignee,now,t.id]);}else{await getDb().run('UPDATE support_tickets SET status=?,updated_at=?,resolved_at=? WHERE id=?',[status,now,status==='resolved'?now:null,t.id]);}res.json({updated:true});}
   catch{res.status(500).json({error:'Unable to update support ticket.'});}
 });
 supportAdminRouter.post('/tickets/:ticketId/messages',async(req:AuthenticatedRequest,res)=>{
