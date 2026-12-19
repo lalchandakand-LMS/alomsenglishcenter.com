@@ -3,7 +3,8 @@ import { apiClient, type SupportTicket } from '../lib/apiClient';
 import type { UserProfile } from '../types/lms';
 type Props = { mode: 'student' | 'admin'; lang: 'bn' | 'en'; onNotify?: (message: string) => void };
 const statuses = ['open','in_progress','waiting_student','resolved','closed'];
-const label = (v:string,b:boolean) => b ? ({open:'নতুন',in_progress:'চলমান',waiting_student:'শিক্ষার্থীর উত্তরের অপেক্ষায়',resolved:'সমাধান হয়েছে',closed:'বন্ধ',normal:'সাধারণ',urgent:'জরুরি'}[v]||v) : v.replaceAll('_',' ');
+const supportLabels: Record<string, string> = { open:'নতুন', in_progress:'চলমান', waiting_student:'শিক্ষার্থীর উত্তরের অপেক্ষায়', resolved:'সমাধান হয়েছে', closed:'বন্ধ', normal:'সাধারণ', urgent:'জরুরি' };
+const label = (v:string,b:boolean) => b ? (supportLabels[v] || v) : v.replaceAll('_',' ');
 export function SupportTicketsPanel({mode,lang,onNotify}:Props) {
  const bn=lang==='bn'; const [tickets,setTickets]=useState<SupportTicket[]>([]); const [employees,setEmployees]=useState<Array<{user:UserProfile;jobTitle:string}>>([]);
  const [loading,setLoading]=useState(true); const [error,setError]=useState(''); const [busy,setBusy]=useState(''); const [selected,setSelected]=useState('');
