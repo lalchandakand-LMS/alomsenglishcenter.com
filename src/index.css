@@ -3551,3 +3551,59 @@ html, body, button, input, select, textarea {
   35%, 58% { opacity: .28; }
   78%, 100% { left: 120%; opacity: 0; }
 }
+
+
+/* Top hero cards: let a broad, soft highlight travel over the complete card face. */
+.aec-hero-track-card,
+.aec-hero-track-tile {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.aec-hero-track-card::after {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    rgba(255,255,255,.018) 16%,
+    rgba(255,255,255,.055) 32%,
+    rgba(255,255,255,.13) 50%,
+    rgba(255,255,255,.055) 68%,
+    rgba(255,255,255,.018) 84%,
+    transparent 100%
+  ) !important;
+  filter: blur(8px) brightness(.72) !important;
+  transform: translate3d(-105%, 0, 0) skewX(-12deg);
+  animation: aec-top-card-full-face-sweep 10s ease-in-out infinite !important;
+}
+.aec-hero-track-tile::after {
+  inset-block: 0 !important;
+  left: -100% !important;
+  width: 100% !important;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    rgba(255,255,255,.018) 16%,
+    rgba(255,255,255,.06) 34%,
+    rgba(255,255,255,.14) 50%,
+    rgba(255,255,255,.06) 66%,
+    rgba(255,255,255,.018) 84%,
+    transparent 100%
+  ) !important;
+  filter: blur(7px) brightness(.72) !important;
+  animation: aec-top-card-full-face-sweep 10s ease-in-out infinite !important;
+}
+@keyframes aec-top-card-full-face-sweep {
+  0%, 12% { transform: translate3d(-105%, 0, 0) skewX(-12deg); opacity: 0; }
+  24%, 56% { opacity: .42; }
+  88%, 100% { transform: translate3d(105%, 0, 0) skewX(-12deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::after,
+  .aec-hero-track-tile::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
