@@ -459,6 +459,19 @@ export interface OfflineProgramCard {
   category: string;
   highlighted?: boolean;
   active?: boolean;
+  /** Per-card Admin visual controls; omitted values preserve the established theme. */
+  colorFrom?: string;
+  colorTo?: string;
+  titleColor?: string;
+  audienceColor?: string;
+  badgeTextColor?: string;
+  titleFontSize?: number;
+  audienceFontSize?: number;
+  badgeFontSize?: number;
+  titleFontWeight?: number;
+  imageOpacity?: number;
+  imageFit?: 'cover' | 'contain';
+  textAlign?: 'left' | 'center' | 'right';
 }
 
 export interface StudyResourceItem {
