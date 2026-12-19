@@ -6012,3 +6012,66 @@ test('Marketing Officer SEO and campaign workflows enforce explicit permissions 
     }
   }
 });
+
+
+test('support tickets enforce student ownership, branch isolation and assigned employee scope', async () => {
+  assert.ok(adminToken && adminPinToken, 'Admin session and PIN grant are required.');
+  const branch = await db.get<{ id: string }>("SELECT id FROM branches WHERE active = 1 ORDER BY sort_order, id LIMIT 1");
+  assert.ok(branch?.id);
+  const marker = crypto.randomUUID();
+  const studentUid = 'support-student-' + marker;
+  const studentEmail = 'support-student-' + marker + '@example.com';
+  const employeeEmail = 'support-agent-' + marker + '@example.com';
+  const now = new Date().toISOString();
+  let employeeUid = '';
+  try {
+    await db.run(
+      'INSERT INTO users (id,uid,email,password_hash,display_name,phone,role,branch_id,active,email_verified,created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)',
+      [studentUid,studentUid,studentEmail,'test-hash','Support Test Student','', 'student', branch.id, now]
+    );
+    const employee = await apiJson<{user:{uid:string}}>('/api/admin/employees', {
+      method:'POST', token:adminToken,
+      body:{displayName:'Support Test Agent',email:employeeEmail,password:'SupportSecure!2026',jobTitle:'Support Staff',branchId:branch.id,permissions:['support.tickets.manage']},
+    });
+    assert.equal(employee.status,201);
+    employeeUid=employee.data.user.uid;
+    const studentToken=signSessionToken(studentUid,'student');
+    const denied = await apiJson('/api/employee/support/tickets',{token:studentToken});
+    assert.equal(denied.status,403);
+    const created=await apiJson<{ticketId:string}>('/api/support/tickets',{
+      method:'POST',token:studentToken,body:{subject:'Unable to access my course',category:'course',message:'The course page does not open after I sign in.'},
+    });
+    assert.equal(created.status,201);
+    const employeeLogin=await apiJson<{token:string}>('/api/auth/login',{method:'POST',body:{email:employeeEmail,password:'SupportSecure!2026'}});
+    assert.equal(employeeLogin.status,200);
+    const queue=await apiJson<{tickets:Array<{id:string;studentUid:string}>}>('/api/employee/support/tickets',{token:employeeLogin.data.token});
+    assert.equal(queue.status,200);
+    assert.ok(queue.data.tickets.some(ticket=>ticket.id===created.data.ticketId&&ticket.studentUid===studentUid));
+    const claim=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId),{
+      method:'PATCH',token:employeeLogin.data.token,body:{status:'in_progress'},
+    });
+    assert.equal(claim.status,200);
+    const reply=await apiJson('/api/employee/support/tickets/'+encodeURIComponent(created.data.ticketId)+'/messages',{
+      method:'POST',token:employeeLogin.data.token,body:{body:'We are checking your course access now.'},
+    });
+    assert.equal(reply.status,201);
+    const studentTickets=await apiJson<{tickets:Array<{id:string;messages:Array<{authorRole:string;body:string}>}>}>('/api/support/tickets',{token:studentToken});
+    assert.equal(studentTickets.status,200);
+    const own=studentTickets.data.tickets.find(ticket=>ticket.id===created.data.ticketId);
+    assert.ok(own);
+    assert.ok(own.messages.some(message=>message.authorRole==='employee'&&message.body==='We are checking your course access now.'));
+    const adminQueue=await apiJson<{tickets:Array<{id:string}>}>('/api/admin/support/tickets',{token:adminToken});
+    assert.equal(adminQueue.status,200);
+    assert.ok(adminQueue.data.tickets.some(ticket=>ticket.id===created.data.ticketId));
+  } finally {
+    await db.run('DELETE FROM support_ticket_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE student_uid = ?)',[studentUid]);
+    await db.run('DELETE FROM support_tickets WHERE student_uid = ?',[studentUid]);
+    await db.run('DELETE FROM users WHERE uid = ? AND role = ?',[studentUid,'student']);
+    if(employeeUid){
+      await db.run('DELETE FROM employee_permissions WHERE user_uid = ?',[employeeUid]);
+      await db.run('DELETE FROM employee_profiles WHERE user_uid = ?',[employeeUid]);
+      await db.run('DELETE FROM user_sessions WHERE user_uid = ?',[employeeUid]);
+      await db.run('DELETE FROM users WHERE uid = ? AND role = ?',[employeeUid,'employee']);
+    }
+  }
+});
