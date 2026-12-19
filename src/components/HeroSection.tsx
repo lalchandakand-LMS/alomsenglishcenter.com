@@ -231,6 +231,27 @@ export function HeroSection({
               if (!active || prefersReducedMotion) {
                 return <span className={className} style={textStyle}>{copy}</span>;
               }
+              // Bengali letters contain dependent vowel signs and conjuncts. Animate the
+              // complete Bengali line as one grapheme-safe unit instead of splitting code points.
+              if (lang === 'bn') {
+                return (
+                  <span className={className} style={textStyle}>
+                    <span className="sr-only">{copy}</span>
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ opacity: 0, y: typography.riseDistancePx }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: typography.durationMs / 1000,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      style={{ display: 'inline-block', whiteSpace: 'pre-line' }}
+                    >
+                      {copy}
+                    </motion.span>
+                  </span>
+                );
+              }
               return (
                 <span className={className} style={textStyle}>
                   <span className="sr-only">{copy}</span>
