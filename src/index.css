@@ -133,10 +133,10 @@
   inherits: false;
 }
 @keyframes aec-hero-card-sweep {
-  0% { transform: translate3d(-180%, 0, 0) skewX(-18deg); opacity: 0; }
-  14% { opacity: .52; }
-  42% { opacity: .52; }
-  100% { transform: translate3d(520%, 0, 0) skewX(-18deg); opacity: 0; }
+  0%, 8% { transform: translate3d(-108%, 0, 0) skewX(-18deg); opacity: 0; }
+  22% { opacity: .78; }
+  58% { opacity: .78; }
+  100% { transform: translate3d(108%, 0, 0) skewX(-18deg); opacity: 0; }
 }
 @keyframes aec-hero-cta-sweep {
   0%, 18% { transform: translateX(-160%) skewX(-20deg); opacity: 0; }
@@ -191,16 +191,19 @@
 .aec-hero-track-card::after {
   content: "";
   position: absolute;
-  z-index: 20;
-  inset-block: 0;
-  left: 0;
-  width: var(--aec-card-sweep-width, 34%);
-  height: auto;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   filter: blur(var(--aec-card-sweep-blur, 5px)) brightness(calc(var(--aec-card-sweep-brightness, .62) * 1.2));
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 5%, transparent) 20%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 8%, transparent) 80%, transparent 100%);
-  transform: translate3d(-180%, 0, 0) skewX(-18deg);
+  background: linear-gradient(105deg, transparent 0%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 4%, transparent) 22%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 38%, var(--aec-card-sweep-color, #FFFFFF) 50%, color-mix(in srgb, var(--aec-card-sweep-color, #FFFFFF) 12%, transparent) 62%, transparent 82%);
+  transform: translate3d(-108%, 0, 0) skewX(-18deg);
   animation: aec-hero-card-sweep var(--aec-card-sweep-speed, 7.2s) ease-in-out 0s infinite;
+}
+.aec-hero-track-card > span {
+  position: relative;
+  z-index: 2;
 }
 .aec-hero-track-card--no-sweep::after {
   animation: none !important;
