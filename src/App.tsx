@@ -321,16 +321,9 @@ export default function App() {
 
   // Apply Admin-selected Google Fonts globally with safe family-name validation.
   useEffect(() => {
-    const fontStacks: Record<string, string> = {
-      anek: 'Anek Bangla',
-      noto: 'Noto Sans Bengali',
-      hind: 'Hind Siliguri',
-      tiro: 'Tiro Bangla',
-    };
     const theme = siteSettings.themeColors;
     const english = (theme?.englishFontFamily || 'Inter').trim().replace(/\s+/g, ' ');
-    const legacyBengali = fontStacks[theme?.bengaliFont || 'hind'] || fontStacks.hind;
-    const bengali = (theme?.bengaliFontFamily || legacyBengali).trim().replace(/\s+/g, ' ');
+    const bengali = (theme?.bengaliFontFamily || 'Hind Siliguri').trim().replace(/\s+/g, ' ');
     const safeFamily = (value: string, fallback: string) =>
       /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/.test(value) ? value : fallback;
     const englishFamily = safeFamily(english, 'Inter');
