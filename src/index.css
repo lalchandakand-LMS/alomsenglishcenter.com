@@ -3895,3 +3895,24 @@ html, body, button, input, select, textarea {
 @media (prefers-reduced-motion: reduce) {
   .aec-admission-card-badge { transition: none !important; }
 }
+
+
+/* Restore a clearly visible, smooth light sweep on homepage cards and admission badge.
+   Keep the highlight on the card face and avoid changing borders or typography. */
+.aec-hero-track-card::after {
+  animation-duration: 5.8s !important;
+  filter: blur(2.5px) brightness(1.18) !important;
+  opacity: .9;
+}
+.aec-admission-card-badge::after {
+  animation-duration: 2.8s !important;
+  filter: blur(1.2px) brightness(1.28) !important;
+  opacity: .92;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::after,
+  .aec-admission-card-badge::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
