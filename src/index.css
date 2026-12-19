@@ -3337,7 +3337,6 @@ main [data-aec-home-section] :is(h1, h2) {
   overflow-wrap: anywhere;
   word-break: normal;
   hyphens: none;
-  margin-inline: auto;
   text-shadow: 0 2px 18px rgba(249,115,22,.13);
 }
 main [data-aec-home-section] :is(h2, h3) {
@@ -3349,7 +3348,7 @@ main [data-aec-home-section] :is(h2, h3) {
 .aec-hero-track-card {
   height: auto;
   min-height: 208px;
-  overflow: visible;
+  overflow: hidden;
 }
 .aec-hero-track-card > .aec-hero-track-title {
   max-width: 100%;
