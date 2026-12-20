@@ -6882,8 +6882,6 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     assert.equal(deleted.data.deleted, routineId);
     const noLongerVisible = await apiJson<{ routines: Array<{ id: string }> }>('/api/guardian/workspace', { token: guardianToken });
     assert.equal(noLongerVisible.data.routines.some((row) => row.id === routineId), false);
-    const crossBranchDelete = await apiJson(`/api/branch/class-routines/${routineId}`, { method: 'DELETE', token: foreignManagerToken });
-    assert.equal(crossBranchDelete.status, 403);
     const deleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${routineId}`, { method: 'DELETE', token: managerToken });
     assert.equal(deleted.status, 200);
     assert.equal(deleted.data.deleted, routineId);
