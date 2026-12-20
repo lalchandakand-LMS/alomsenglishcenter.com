@@ -954,6 +954,27 @@ export function AdminDashboardView({
   );
 }
 
+function AdminVisitorAnalyticsSummary({ lang, panelCls, mutedText, onDetails }: { lang: AppLanguage; panelCls: string; mutedText: string; onDetails: () => void }) {
+  const [summary, setSummary] = useState<{ todayUniqueVisitors: number; totalViews: number } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    apiClient.getAdminVisitorAnalytics()
+      .then((data) => { if (active) setSummary({ todayUniqueVisitors: data.todayUniqueVisitors, totalViews: data.totalViews }); })
+      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'Unable to load visitor summary.'); });
+    return () => { active = false; };
+  }, []);
+  return (
+    <section className={`rounded-2xl border p-4 sm:p-5 ${panelCls}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="text-sm font-black">{lang === 'bn' ? 'ভিজিটর অ্যানালিটিক্স সারাংশ' : 'Visitor analytics summary'}</h3><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'মূল ড্যাশবোর্ডে সংক্ষিপ্ত পরিসংখ্যান; বিস্তারিত আলাদা পৃষ্ঠায়।' : 'A compact overview here; detailed analytics lives on its own page.'}</p></div>
+        <button type="button" onClick={onDetails} className="rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 py-2 text-xs font-bold text-orange-600">{lang === 'bn' ? 'বিস্তারিত দেখুন' : 'View details'} →</button>
+      </div>
+      {error ? <p className="mt-3 text-xs text-rose-500">{error}</p> : <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary?.todayUniqueVisitors ?? '—'}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'মোট পেজ ভিউ' : 'Total page views'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary?.totalViews ?? '—'}</strong></div></div>}
+    </section>
+  );
+}
+
 function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminVisitorAnalytics>> | null>(null);
   const [error, setError] = useState('');
@@ -2763,7 +2784,7 @@ function AdminOperationsPanels({
   }
   if (tab === 'payments-dashboard') {
     const verifiedPayments = payments.filter((item) => item.status === 'verified');
-    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);\n    const todayRevenue = verifiedPayments.filter((item) => item.createdAt.slice(0, 10) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const pendingPayments = payments.filter((item) => item.status === 'pending');\n    const rejectedPayments = payments.filter((item) => item.status === 'rejected');\n    const pendingAmount = pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
+    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);\n    const todayRevenue = verifiedPayments.filter((item) => item.createdAt.slice(0, 10) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const pendingPayments = payments.filter((item) => item.status === 'pending');\n    const rejectedPayments = payments.filter((item) => item.status === 'rejected');\n    const pendingAmount = analyticsSummary?.pendingRevenueBdt ?? pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -2998,7 +3019,7 @@ function AdminOperationsPanels({
           })}
         </section>
 
-        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
+        <AdminVisitorAnalyticsSummary lang={lang} panelCls={panelCls} mutedText={mutedText} onDetails={() => onSelectTab('visitor-analytics')} />
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
