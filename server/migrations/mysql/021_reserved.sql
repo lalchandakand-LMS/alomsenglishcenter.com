@@ -1,0 +1,2 @@
+-- Reserved migration sequence slot. The password reset migration is 022_password_reset_codes.sql.
+-- Keep this no-op file so MySQL and SQLite migration histories remain sequential and unambiguous.

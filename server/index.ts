@@ -146,6 +146,26 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   // Production security headers. HSTS is emitted only on HTTPS requests so
   // local development and HTTP health checks are not accidentally pinned.
   app.use((req, res, next) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "frame-ancestors 'self'",
+        "form-action 'self' https:",
+        "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
+        "script-src-attr 'none'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https: wss:",
+        "media-src 'self' data: blob: https:",
+        "worker-src 'self' blob:",
+        "frame-src 'self' https:",
+        "manifest-src 'self'",
+      ].join('; ')
+    );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
