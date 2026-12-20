@@ -787,7 +787,10 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-program-card::after,
         .aec-home-effects .aec-course-card::after,
         .aec-home-effects .aec-notice-update-card::after,
-        .aec-home-effects .aec-custom-home-section::after {
+        .aec-home-effects .aec-custom-home-section::after,
+        .aec-home-effects .aec-glass-panel::after,
+        .aec-home-effects .aec-magic-bento-card::after,
+        .aec-home-effects .aec-classroom-feature-card::after,
           content: "";
           position: absolute;
           z-index: 12;
@@ -803,8 +806,7 @@ export function HomeShowcaseSections({
           animation-delay: calc(var(--aec-home-card-index,0) * .72s);
           will-change: transform,opacity;
         }
-        .aec-home-effects .aec-program-card__light-sweep,
-        .aec-home-effects .aec-glass-sweep::after { display: none !important; }
+        .aec-home-effects .aec-program-card__light-sweep { display: none !important; }
         .aec-home-effects[data-aec-motion="true"] .aec-program-card { animation: none !important; }
         .aec-home-effects .aec-glass-card:hover,
         .aec-home-effects .aec-program-card:hover,
@@ -819,7 +821,10 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-program-card:hover::after,
         .aec-home-effects .aec-course-card:hover::after,
         .aec-home-effects .aec-notice-update-card:hover::after,
-        .aec-home-effects .aec-custom-home-section:hover::after { animation-duration: 3.2s; }
+        .aec-home-effects .aec-custom-home-section:hover::after,
+        .aec-home-effects .aec-glass-panel:hover::after,
+        .aec-home-effects .aec-magic-bento-card:hover::after,
+        .aec-home-effects .aec-classroom-feature-card:hover::after { animation-duration: 3.2s; }
         .aec-home-effects .aec-glass-card h3,
         .aec-home-effects .aec-program-card h3,
         .aec-home-effects .aec-course-card h3,
@@ -828,7 +833,10 @@ export function HomeShowcaseSections({
         .aec-home-effects[data-aec-motion="false"] .aec-program-card::after,
         .aec-home-effects[data-aec-motion="false"] .aec-course-card::after,
         .aec-home-effects[data-aec-motion="false"] .aec-notice-update-card::after,
-        .aec-home-effects[data-aec-motion="false"] .aec-custom-home-section::after { animation: none !important; opacity: 0 !important; }
+        .aec-home-effects[data-aec-motion="false"] .aec-custom-home-section::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-glass-panel::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-magic-bento-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-classroom-feature-card::after { animation: none !important; opacity: 0 !important; }
         @media (max-width: 639px) {
           .aec-home-effects .aec-glass-card,
           .aec-home-effects .aec-program-card,
