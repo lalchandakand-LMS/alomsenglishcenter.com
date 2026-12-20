@@ -49,6 +49,7 @@ import type {
 import {
   COURSE_CATEGORIES,
   isSafeImageSrc,
+  isSafeExternalHttpUrl,
   normalizeHexColor,
   reorderCarouselSlides,
   resolveCdnImageUrl,
@@ -1292,7 +1293,7 @@ export function AdminWebsiteCmsTab({
         return (
           <section className={'rounded-2xl p-4 sm:p-6 space-y-5 ' + panelCls} data-testid="admin-photo-story-carousel">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="text-lg font-extrabold">Two-row Infinite Photo Story</h2><p className={'mt-1 text-xs ' + mutedText}>Manage the 10 Minute School-inspired photo strip below the existing hero slider. Images are uploaded to the existing Media Library.</p></div>
+              <div><h2 className="text-lg font-extrabold">Social Updates & Photo Story</h2><p className={'mt-1 text-xs ' + mutedText}>Curate student achievements, class activities and recent Facebook posts. Upload images to the existing Media Library, add captions and a source link, then publish or hide each update.</p></div>
               <label className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold"><input type="checkbox" checked={config.enabled} onChange={(e) => updateConfig({ enabled: e.target.checked })} className="h-4 w-4 accent-orange-500" /> Show section</label>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
@@ -1304,17 +1305,27 @@ export function AdminWebsiteCmsTab({
               <label className={'flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ' + subPanelCls}><input type="checkbox" checked={config.fadeEdges} onChange={(e) => updateConfig({ fadeEdges: e.target.checked })} className="h-4 w-4 accent-orange-500" /> Fade both edges</label>
               <label className="space-y-1"><span className="text-xs font-bold">Loop duration (seconds)</span><input type="number" min={15} max={120} value={config.speedSeconds} onChange={(e) => updateConfig({ speedSeconds: Math.min(120, Math.max(15, Number(e.target.value) || 35)) })} className={'w-full rounded-xl border px-3 py-2 text-sm ' + inputCls} /></label>
             </div>
-            <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-extrabold">Carousel Photos ({config.images.length})</h3><p className={'text-[11px] ' + mutedText}>Add, upload, reorder by changing the list, or remove images. Each row repeats automatically to keep the motion seamless.</p></div><button type="button" onClick={() => updateConfig({ images: [...config.images, { id: 'story-' + Date.now(), url: '', altBn: '', altEn: '', active: true }] })} className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-extrabold text-white">+ Add Photo</button></div>
+            <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-extrabold">Social Updates ({config.images.length})</h3><p className={'text-[11px] ' + mutedText}>Add, upload, reorder by changing the list, or remove images. Active updates appear one at a time on the homepage carousel.</p></div><button type="button" onClick={() => updateConfig({ images: [...config.images, { id: 'story-' + Date.now(), url: '', altBn: '', altEn: '', active: true }] })} className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-extrabold text-white">+ Add Photo</button></div>
             <div className="grid gap-4 lg:grid-cols-2">
               {config.images.map((photo, index) => (
                 <div key={photo.id} className={'space-y-3 rounded-xl border p-3 ' + subPanelCls}>
                   <div className="flex items-center justify-between gap-2"><span className="text-xs font-extrabold">Photo {index + 1}</span><div className="flex items-center gap-3"><label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={photo.active} onChange={(e) => updatePhoto(photo.id, { active: e.target.checked })} className="h-3.5 w-3.5 accent-orange-500" /> Active</label><button type="button" disabled={index === 0} onClick={() => { const next = [...config.images]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; updateConfig({ images: next }); }} aria-label="Move photo up" className="text-xs font-bold text-sky-400 disabled:opacity-30">↑</button><button type="button" disabled={index === config.images.length - 1} onClick={() => { const next = [...config.images]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; updateConfig({ images: next }); }} aria-label="Move photo down" className="text-xs font-bold text-sky-400 disabled:opacity-30">↓</button><button type="button" onClick={() => updateConfig({ images: config.images.filter((item) => item.id !== photo.id) })} className="text-xs font-bold text-rose-400">Remove</button></div></div>
                   <ImagePickerField label={'Photo ' + (index + 1)} value={photo.url} onChange={(url) => updatePhoto(photo.id, { url })} folder="banners" isDark={isDark} />
                   <div className="grid gap-2 sm:grid-cols-2"><label className="space-y-1"><span className="text-[11px] font-semibold">বাংলা Alt text</span><input value={photo.altBn} onChange={(e) => updatePhoto(photo.id, { altBn: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label><label className="space-y-1"><span className="text-[11px] font-semibold">English Alt text</span><input value={photo.altEn} onChange={(e) => updatePhoto(photo.id, { altEn: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label></div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="space-y-1"><span className="text-[11px] font-semibold">বাংলা ক্যাপশন</span><textarea value={photo.captionBn || ''} onChange={(e) => updatePhoto(photo.id, { captionBn: e.target.value })} rows={2} placeholder="শিক্ষার্থীর অর্জন বা কার্যক্রমের বিবরণ" className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label>
+                    <label className="space-y-1"><span className="text-[11px] font-semibold">English caption</span><textarea value={photo.captionEn || ''} onChange={(e) => updatePhoto(photo.id, { captionEn: e.target.value })} rows={2} placeholder="Describe this achievement or activity" className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <label className="space-y-1"><span className="text-[11px] font-semibold">Category</span><select value={photo.category || 'Learning Moments'} onChange={(e) => updatePhoto(photo.id, { category: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls}><option>Student Achievements</option><option>Class Activities</option><option>Learning Moments</option><option>Events</option><option>Announcements</option></select></label>
+                    <label className="space-y-1"><span className="text-[11px] font-semibold">Post date</span><input type="date" value={photo.publishedAt || ''} onChange={(e) => updatePhoto(photo.id, { publishedAt: e.target.value })} className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label>
+                    <label className="flex items-center gap-2 pt-5 text-[11px] font-semibold"><input type="checkbox" checked={photo.featured === true} onChange={(e) => updatePhoto(photo.id, { featured: e.target.checked })} className="h-3.5 w-3.5 accent-orange-500" /> Feature this update</label>
+                  </div>
+                  <label className="block space-y-1"><span className="text-[11px] font-semibold">Facebook post URL (optional)</span><input type="url" value={photo.sourceUrl || ''} onChange={(e) => updatePhoto(photo.id, { sourceUrl: e.target.value })} placeholder="https://www.facebook.com/..." className={'w-full rounded-lg border px-2.5 py-2 text-xs ' + inputCls} /></label>
                 </div>
               ))}
             </div>
-            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-60"><Save className="mr-1 inline h-4 w-4" />{saving ? 'Saving...' : 'Save Photo Story Carousel'}</button></div>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-60"><Save className="mr-1 inline h-4 w-4" />{saving ? 'Saving...' : 'Save Social Updates'}</button></div>
           </section>
         );
       })()}
