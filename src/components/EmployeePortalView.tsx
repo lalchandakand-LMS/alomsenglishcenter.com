@@ -273,7 +273,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
       <div className="space-y-6">
         {loading && <p className="rounded-2xl border border-slate-500/20 p-5 text-sm">{bn ? 'অনুমতি লোড হচ্ছে…' : 'Loading your access…'}</p>}
         {error && <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/5 p-5 text-sm text-red-500">{error}</p>}
-        {profile && (
+        {profile && activeTab === 'overview' && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="text-lg font-extrabold">{bn ? 'আপনার দায়িত্ব ও অনুমতি' : 'Your responsibilities & permissions'}</h2><p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু Admin কর্তৃক নির্ধারিত অনুমতিগুলো দেখানো হচ্ছে।' : 'Only permissions explicitly assigned by the Admin are shown.'}</p></div>
@@ -291,7 +291,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
           </section>
         )}
         {workspaceError && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-sm text-red-500">{workspaceError}</p>}
-        {workspace.supportTickets && (
+        {activeTab === 'support' && workspace.supportTickets && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'সাপোর্ট টিকিট' : 'Support ticket queue'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু আপনার শাখার অর্পিত অথবা অনির্ধারিত টিকিট দেখানো হয়।' : 'Only tickets from your branch that are assigned to you or unassigned are shown.'}</p>
@@ -337,7 +337,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             </div>
           </section>
         )}
-        {workspace.staffDirectory && (
+        {activeTab === 'staff' && workspace.staffDirectory && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার কর্মী তালিকা' : 'Branch staff directory'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু নাম, পদবি ও অ্যাকাউন্টের অবস্থা দেখানো হয়। ব্যক্তিগত যোগাযোগের তথ্য বা বেতন এখানে প্রকাশ করা হয় না।' : 'Only names, job titles and account status are shown. Personal contact details and salary information are not exposed.'}</p>
@@ -352,7 +352,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             </div>
           </section>
         )}
-        {workspace.certificates && (
+        {activeTab === 'certificates' && workspace.certificates && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার সার্টিফিকেট' : 'Branch certificates'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'শুধু আপনার নির্ধারিত শাখার শিক্ষার্থীদের সার্টিফিকেট দেখানো হচ্ছে। ইস্যু ও বাতিলের ক্ষমতা Admin-এর কাছে থাকে।' : 'Only certificates belonging to students in your assigned branch are shown. Issuing and revoking certificates remain Admin-only.'}</p>
@@ -370,7 +370,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             </div>
           </section>
         )}
-        {workspace.reports && (
+        {activeTab === 'overview' && workspace.reports && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার সারসংক্ষেপ' : 'Branch overview'}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -385,16 +385,16 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             <div className="mt-3 grid gap-2 sm:grid-cols-2"><p className="rounded-lg bg-slate-500/5 p-3 text-xs">{bn ? 'অপেক্ষমাণ অর্থ' : 'Pending amount'}: ৳{workspace.reports.pendingAmountBdt.toLocaleString()}</p><p className="rounded-lg bg-slate-500/5 p-3 text-xs">{bn ? 'যাচাইকৃত অর্থ' : 'Verified amount'}: ৳{workspace.reports.verifiedAmountBdt.toLocaleString()}</p></div>
           </section>
         )}
-        {workspace.branch && (
+        {activeTab === 'branch' && workspace.branch && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? workspace.branch.nameBn : workspace.branch.nameEn}</h2><p className="mt-2 text-sm text-slate-500">{bn ? workspace.branch.addressBn : workspace.branch.addressEn}</p><p className="mt-1 text-xs text-slate-500">{workspace.branch.city} · {workspace.branch.phone}</p></section>
         )}
-        {workspace.admissions && (
+        {activeTab === 'admissions' && workspace.admissions && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'ভর্তি আবেদন' : 'Admission applications'}</h2><div className="mt-4 space-y-2">{workspace.admissions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span className="font-bold">{item.applicantName} · {item.phone}</span><span className="text-slate-500">{item.status}</span>{profile?.permissions.includes('admissions.review') && item.status !== 'approved' && <div className="flex gap-2">{item.status !== 'rejected' && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void reviewAdmission(item.id, 'rejected')} className="rounded-lg border border-red-500/30 px-3 py-1 text-xs font-bold text-red-500 disabled:opacity-50">{bn ? 'বাতিল' : 'Reject'}</button>}{item.status === 'rejected' && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void reviewAdmission(item.id, 'pending')} className="rounded-lg border border-orange-500/30 px-3 py-1 text-xs font-bold text-orange-600 disabled:opacity-50">{bn ? 'পুনরায় চালু' : 'Reopen'}</button>}</div>}</div>)}{!workspace.admissions.length && <p className="text-sm text-slate-500">{bn ? 'কোনো আবেদন নেই।' : 'No applications.'}</p>}</div></section>
         )}
-        {(workspace.payments || profile?.permissions.includes('payments.export')) && (
+        {activeTab === 'payments' && (workspace.payments || profile?.permissions.includes('payments.export')) && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">{bn ? 'পেমেন্ট রেকর্ড' : 'Payment records'}</h2>{profile?.permissions.includes('payments.export') && <button type="button" disabled={workspaceActionBusy === 'payment-export'} onClick={async () => { setWorkspaceActionBusy('payment-export'); try { await apiClient.downloadEmployeePaymentsCsv(); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to export branch payments.'); } finally { setWorkspaceActionBusy(null); } }} className="rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-600 disabled:opacity-50">{workspaceActionBusy === 'payment-export' ? (bn ? 'এক্সপোর্ট হচ্ছে…' : 'Exporting…') : (bn ? 'CSV ডাউনলোড' : 'Export CSV')}</button>}</div><div className="mt-4 space-y-2">{(workspace.payments || []).map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="font-bold">৳{item.amountBdt.toLocaleString()} · {item.status}</span>{profile?.permissions.includes('payments.verify') && item.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'verified')} className="rounded-lg border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-600 disabled:opacity-50">{bn ? 'যাচাই' : 'Verify'}</button><button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void verifyPayment(item.id, 'rejected')} className="rounded-lg border border-red-500/30 px-3 py-1 text-xs font-bold text-red-500 disabled:opacity-50">{bn ? 'বাতিল' : 'Reject'}</button></div>}</div>)}{!(workspace.payments || []).length && <p className="text-sm text-slate-500">{bn ? 'কোনো পেমেন্ট নেই।' : 'No payments.'}</p>}</div></section>
         )}
-        {workspace.attendance && (
+        {activeTab === 'attendance' && workspace.attendance && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'উপস্থিতি' : 'Attendance'}</h2>
             {profile?.permissions.includes('attendance.manage') && (
@@ -443,16 +443,16 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             )}
             <div className="mt-4 space-y-2">{workspace.attendance.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3 text-sm"><span>{item.studentName} · {item.courseTitle}</span><span className="text-slate-500">{item.sessionDate} · {item.status}</span>{profile?.permissions.includes('attendance.manage') && <div className="flex flex-wrap gap-1">{(['present', 'late', 'absent'] as const).filter((status) => status !== item.status).map((status) => <button key={status} type="button" disabled={workspaceActionBusy === item.id} onClick={() => void correctAttendance(item, status)} className="rounded-lg border border-orange-500/25 px-2 py-1 text-[10px] font-bold disabled:opacity-50">{status}</button>)}</div>}</div>)}{!workspace.attendance.length && <p className="text-sm text-slate-500">{bn ? 'কোনো রেকর্ড নেই।' : 'No records.'}</p>}</div></section>
         )}
-        {workspace.courses && (
+        {activeTab === 'courses' && workspace.courses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'কোর্স' : 'Courses'}</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{workspace.courses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.category} · {item.level} · ৳{item.priceBdt.toLocaleString()}</p>{profile?.permissions.includes('courses.manage') && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void editEmployeeCourse(item)} className="mt-2 rounded-lg border border-orange-500/30 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{bn ? 'সম্পাদনা' : 'Edit course'}</button>}</div>)}</div></section>
         )}
-        {profile && (profile.permissions.includes('seo.manage') || profile.permissions.includes('marketing.promote')) && (
+        {activeTab === 'marketing' && profile && (profile.permissions.includes('seo.manage') || profile.permissions.includes('marketing.promote')) && (
           <MarketingWorkspace mode="employee" lang={lang} permissions={profile.permissions} />
         )}
-        {workspace.liveClasses && (
+        {activeTab === 'live-classes' && workspace.liveClasses && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6"><h2 className="text-lg font-extrabold">{bn ? 'লাইভ ক্লাস' : 'Live classes'}</h2><div className="mt-4 space-y-2">{workspace.liveClasses.map((item) => <div key={item.id} className="rounded-xl border border-slate-500/15 p-3 text-sm"><p className="font-bold">{item.title}</p><p className="mt-1 text-xs text-slate-500">{item.instructorName} · {item.scheduledAt}</p>{profile?.permissions.includes('live_classes.manage') && <button type="button" disabled={workspaceActionBusy === item.id} onClick={() => void editEmployeeLiveClass(item)} className="mt-2 rounded-lg border border-orange-500/30 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{bn ? 'সম্পাদনা' : 'Edit schedule'}</button>}</div>)}</div></section>
         )}
-        {(profile?.permissions.includes('students.read') || profile?.permissions.includes('students.manage')) && (
+        {activeTab === 'students' && (profile?.permissions.includes('students.read') || profile?.permissions.includes('students.manage')) && (
           <section className="rounded-3xl border border-orange-400/20 bg-white/5 p-6">
             <h2 className="text-lg font-extrabold">{bn ? 'শাখার শিক্ষার্থী' : 'Students in your branch'}</h2>
             <p className="mt-1 text-xs text-slate-500">{bn ? 'সিস্টেম শুধু আপনার নির্ধারিত শাখার শিক্ষার্থী দেখায়।' : 'The server limits this list to your assigned branch.'}</p>
