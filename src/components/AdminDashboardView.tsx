@@ -2040,6 +2040,7 @@ function AdminOperationsPanels({
     const enrolledCourseIds = new Set(attendanceStudentCourseIds);
     const eligibleCourses = courses.filter((course) => !course.trashed && enrolledCourseIds.has(course.id));
     return (
+      <>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" data-testid="attendance-kpi-stats">
         {[
           { label: 'Total records', value: attendanceSummary.total, tone: 'text-sky-500', detail: 'All recorded sessions' },
@@ -2114,6 +2115,7 @@ function AdminOperationsPanels({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-500/10 pt-3"><p className={`text-xs ${mutedText}`}>Page {attendancePage} of {attendancePages}</p><div className="flex gap-2"><button type="button" disabled={attendanceLoading || attendancePage <= 1} onClick={() => setAttendancePage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Previous</button><button type="button" disabled={attendanceLoading || attendancePage >= attendancePages} onClick={() => setAttendancePage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">Next</button></div></div>
         </section>
       </div>
+      </>
     );
   }
 
