@@ -4291,3 +4291,103 @@ h1, h2, h3, h4, .font-display {
   .aec-hero-track-card::before { animation: none !important; }
   .aec-hero-track-card:hover { transform: none; }
 }
+
+
+/* Final source-of-truth for the top learning cards.
+   Earlier visual experiments left !important declarations that hid the 3D rim
+   and forced a different sweep duration. These final rules deliberately win
+   those conflicts while preserving the Admin-controlled sweep variables. */
+.aec-hero-track-card {
+  border-width: 5px !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-radius: 22px !important;
+  background-clip: padding-box, border-box !important;
+  transform-style: preserve-3d !important;
+  backface-visibility: hidden;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.34),
+    inset 0 -3px 0 rgba(0,0,0,.34),
+    0 3px 0 rgba(4,12,28,.92),
+    0 8px 0 rgba(0,0,0,.48),
+    0 18px 32px rgba(0,0,0,.42),
+    0 0 0 1px rgba(255,255,255,.14) !important;
+  transition:
+    transform .38s cubic-bezier(.2,.8,.2,1),
+    box-shadow .38s ease,
+    filter .38s ease !important;
+}
+.aec-hero-track-card--featured {
+  box-shadow:
+    inset 0 2px 0 rgba(255,248,226,.48),
+    inset 0 -3px 0 rgba(92,30,5,.46),
+    0 3px 0 rgba(75,25,4,.96),
+    0 8px 0 rgba(35,12,3,.78),
+    0 18px 34px rgba(0,0,0,.46),
+    0 0 20px rgba(255,160,55,.18) !important;
+}
+.aec-hero-track-card::before {
+  display: block !important;
+  z-index: 3 !important;
+  opacity: .56 !important;
+  animation-name: aec-hero-card-rim-rotate !important;
+  animation-duration: 12s !important;
+  animation-timing-function: linear !important;
+  animation-iteration-count: infinite !important;
+  pointer-events: none;
+}
+.aec-hero-track-card:hover::before,
+.aec-hero-track-card:focus-visible::before {
+  opacity: .96 !important;
+}
+.aec-hero-track-card::after {
+  z-index: 1 !important;
+  inset-block: -22% !important;
+  left: -78% !important;
+  width: var(--aec-card-sweep-width, 72%) !important;
+  height: auto !important;
+  opacity: 0 !important;
+  animation-name: aec-hero-card-full-surface-sweep !important;
+  animation-duration: var(--aec-card-sweep-speed, 10s) !important;
+  animation-timing-function: cubic-bezier(.4,0,.2,1) !important;
+  animation-iteration-count: infinite !important;
+  filter: blur(var(--aec-card-sweep-blur, 8px)) brightness(calc(var(--aec-card-sweep-brightness, .82) * 1.45)) !important;
+  mix-blend-mode: screen;
+}
+.aec-hero-track-card:not(.aec-hero-track-card--no-sweep)::after {
+  opacity: .94 !important;
+}
+.aec-hero-track-card:hover,
+.aec-hero-track-card:focus-visible {
+  transform: translateY(-6px) rotateX(2deg) rotateY(-1deg) scale(1.02) !important;
+  filter: brightness(1.055) saturate(1.045) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,255,255,.44),
+    inset 0 -3px 0 rgba(0,0,0,.36),
+    0 4px 0 rgba(4,12,28,.94),
+    0 10px 0 rgba(0,0,0,.52),
+    0 24px 40px rgba(0,0,0,.50),
+    0 0 26px rgba(255,155,65,.20) !important;
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card {
+    border-width: 4px !important;
+    border-radius: 18px !important;
+  }
+  .aec-hero-track-card > .aec-hero-track-photo {
+    border-radius: 14px 14px 0 0 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::before,
+  .aec-hero-track-card::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .aec-hero-track-card,
+  .aec-hero-track-card:hover,
+  .aec-hero-track-card:focus-visible {
+    transform: none !important;
+    transition: none !important;
+  }
+}
