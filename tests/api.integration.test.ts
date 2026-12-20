@@ -6719,7 +6719,7 @@ test('Branch Manager live-class schedule CRUD is limited to the assigned branch 
   } finally {
     await db.run('DELETE FROM live_classroom_signals WHERE live_class_id IN (SELECT id FROM live_classes WHERE branch_id IN (?, ?))', [branchA, branchB]);
     await db.run('DELETE FROM live_classes WHERE branch_id IN (?, ?)', [branchA, branchB]);
-    await db.run('DELETE FROM course_batches WHERE course_id LIKE ?', [`qa-live-schedule-course-a-${marker}`]);
+    await db.run('DELETE FROM course_batches WHERE course_id = ?', [`qa-live-schedule-course-a-${marker}`]);
     await db.run('DELETE FROM courses WHERE id = ?', [`qa-live-schedule-course-a-${marker}`]);
     await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?)', [`qa-live-schedule-manager-a-${marker}`, `qa-live-schedule-manager-b-${marker}`, `qa-live-schedule-teacher-a-${marker}`, `qa-live-schedule-teacher-b-${marker}`]);
     await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
