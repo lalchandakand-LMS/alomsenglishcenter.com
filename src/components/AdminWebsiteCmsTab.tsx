@@ -190,7 +190,7 @@ export function AdminWebsiteCmsTab({
     header_cta: ['floatingEnrollBn', 'floatingEnrollEn', 'floatingEnrollActive'],
     sunrise: ['sunriseScenes', 'activeSunriseSceneId', 'heroStarCount'],
     homepage: ['homeSectionVisibility', 'homeSectionVisibilityEdited', 'homeSectionOrder', 'customHomepageSections', 'offlineHighlights'],
-    hero: ['heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation'],
+    hero: ['heroHeadline', 'heroHeadlineBn', 'heroSubheadline', 'heroSubheadlineBn', 'heroExploreCtaBn', 'heroExploreCtaEn', 'heroTracks', 'statsCounters', 'admissionBanner', 'heroTypographyAnimation'],
     carousel: ['heroSliders', 'carouselSettings'],
     photo_story: ['photoStoryCarousel'],
     branches: ['campuses'],
