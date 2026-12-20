@@ -6882,9 +6882,6 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     assert.equal(deleted.data.deleted, routineId);
     const noLongerVisible = await apiJson<{ routines: Array<{ id: string }> }>('/api/guardian/workspace', { token: guardianToken });
     assert.equal(noLongerVisible.data.routines.some((row) => row.id === routineId), false);
-    const deleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${routineId}`, { method: 'DELETE', token: managerToken });
-    assert.equal(deleted.status, 200);
-    assert.equal(deleted.data.deleted, routineId);
   } finally {
     await db.run('DELETE FROM branch_class_routines WHERE branch_id IN (?, ?)', [branchA, branchB]);
     await db.run('DELETE FROM activity_logs WHERE actor_email = ? AND action_type LIKE ?', [`${managerUid}@integration.test`, 'branch_class_routine_%']);
