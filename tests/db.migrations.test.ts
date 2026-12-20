@@ -68,6 +68,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '027_support_tickets.sql',
         '028_single_admin_guard.sql',
         '029_trial_bookings.sql',
+        '030_attendance_workflow_fields.sql',
       ]
     );
 
@@ -238,8 +239,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 29);
-    assert.equal(Number(b?.count), 29);
+    assert.equal(Number(a?.count), 30);
+    assert.equal(Number(b?.count), 30);
   } finally {
     await first.close();
     await second.close();
@@ -305,7 +306,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 29);
+    assert.equal(migrations.length, 30);
   } finally {
     await db.close();
   }
