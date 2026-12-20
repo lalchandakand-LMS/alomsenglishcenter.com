@@ -110,11 +110,27 @@ test('SEO metadata injection replaces shell tags instead of creating duplicate c
   assert.equal((html.match(/name="description"/g) || []).length, 1);
   assert.equal((html.match(/name="robots"/g) || []).length, 1);
   assert.equal((html.match(/property="og:title"/g) || []).length, 1);
+  assert.match(html, /<meta property="og:title" content="IELTS &amp; Spoken English">/);
+  assert.match(html, /<meta name="twitter:title" content="IELTS &amp; Spoken English">/);
   assert.equal((html.match(/name="twitter:card"/g) || []).length, 1);
   assert.match(html, /"@type":"CollectionPage"/);
   assert.ok(html.includes('id="aec-schema-org"'));
   assert.ok(html.includes('"@type":"EducationalOrganization"'));
   assert.ok(html.includes('id="aec-page-seo-schema"'));
+});
+
+test('homepage social preview title stays short without changing the Admin-configured document title', () => {
+  const html = injectSeoMetadata('<html><head><title>Admin Site Title</title></head><body></body></html>', {
+    title: 'Admin Site Title',
+    socialTitle: 'Aloms English Center',
+    description: 'Homepage description.',
+    canonicalUrl: 'https://alomsenglishcenter.com/',
+    imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
+    schema: { '@context': 'https://schema.org', '@type': 'EducationalOrganization' },
+  });
+  assert.match(html, /<title>Admin Site Title<\/title>/);
+  assert.match(html, /<meta property="og:title" content="Aloms English Center">/);
+  assert.match(html, /<meta name="twitter:title" content="Aloms English Center">/);
 });
 
 test('SEO metadata injection supports noindex for unavailable course/category pages', () => {

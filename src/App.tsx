@@ -722,7 +722,7 @@ export default function App() {
     if (socialImage) {
       setProperty('og:image', socialImage);
       setMeta('twitter:card', 'summary_large_image');
-      setMeta('twitter:title', document.title);
+      setMeta('twitter:title', socialShareTitle);
       setMeta('twitter:description', description);
     }
     let pageSchema = document.getElementById('aec-page-schema') as HTMLScriptElement | null;
