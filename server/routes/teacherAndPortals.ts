@@ -1710,7 +1710,7 @@ portalsRouter.get(
       );
       if (studentIds.length === 0) {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ attendance: [], payments: [], liveClasses: [], notices, attendanceTotal: 0, paymentTotal: 0 });
+        res.json({ attendance: [], payments: [], liveClasses: [], weeklySchedule: [], notices, attendanceTotal: 0, paymentTotal: 0 });
         return;
       }
 
@@ -1733,7 +1733,7 @@ portalsRouter.get(
           studentIds
         ),
         db.all<Record<string, unknown>>(
-          `SELECT user_id, course_id, batch_id FROM enrollments WHERE user_id IN (${placeholders}) AND status IN ('active', 'completed')`,
+          `SELECT e.user_id, e.course_id, e.batch_id, u.branch_id FROM enrollments e INNER JOIN users u ON u.uid = e.user_id WHERE e.user_id IN (${placeholders}) AND e.status IN ('active', 'completed')`,
           studentIds
         ),
       ]);
@@ -1756,6 +1756,43 @@ portalsRouter.get(
             liveClassParams
           )
         : [];
+
+      const today = new Date().toISOString().slice(0, 10);
+      const schedulePairs = enrollmentRows
+        .map((row) => ({
+          userId: String(row.user_id || ''),
+          courseId: String(row.course_id || ''),
+          batchId: String(row.batch_id || ''),
+          branchId: String(row.branch_id || ''),
+        }))
+        .filter((row) => row.courseId && row.branchId);
+      const scheduleConditions = schedulePairs.map(() => "(bs.course_id = ? AND bs.branch_id = ? AND (bs.batch_id IS NULL OR bs.batch_id = '' OR bs.batch_id = ?))");
+      const scheduleParams: string[] = [today, today];
+      schedulePairs.forEach((row) => scheduleParams.push(row.courseId, row.branchId, row.batchId));
+      const weeklyScheduleRows = scheduleConditions.length
+        ? await db.all<Record<string, unknown>>(
+            `SELECT DISTINCT bs.id, bs.branch_id, bs.course_id, bs.batch_id, bs.teacher_id, bs.room_name, bs.day_of_week, bs.start_time, bs.end_time, bs.effective_from, bs.effective_to, bs.active, bs.created_by, bs.created_at, bs.updated_at,
+              b.name_en AS branch_name, c.title AS course_title, cb.name AS batch_name, u.display_name AS teacher_name
+             FROM branch_schedules bs
+             LEFT JOIN branches b ON b.id = bs.branch_id
+             LEFT JOIN courses c ON c.id = bs.course_id
+             LEFT JOIN course_batches cb ON cb.id = bs.batch_id
+             LEFT JOIN users u ON u.uid = bs.teacher_id
+             WHERE bs.active = 1 AND bs.effective_from <= ? AND (bs.effective_to IS NULL OR bs.effective_to >= ?)
+               AND (${scheduleConditions.join(' OR ')})
+             ORDER BY bs.day_of_week ASC, bs.start_time ASC`,
+            scheduleParams
+          )
+        : [];
+      const weeklySchedule = weeklyScheduleRows.map((row) => {
+        const schedule = mapBranchScheduleRow(row);
+        const linkedStudentIds = schedulePairs.filter((enrollment) =>
+          enrollment.courseId === schedule.courseId &&
+          enrollment.branchId === schedule.branchId &&
+          (!schedule.batchId || schedule.batchId === enrollment.batchId)
+        ).map((enrollment) => enrollment.userId);
+        return { ...schedule, studentIds: [...new Set(linkedStudentIds)] };
+      });
 
       const liveClasses = liveClassRows.map((row) => {
         const courseId = String(row.course_id || '');
@@ -1817,6 +1854,7 @@ portalsRouter.get(
           verifiedAt: String(row.verified_at || ''),
         })),
         liveClasses,
+        weeklySchedule,
         notices,
         attendanceTotal: Number(attendanceCount?.total || 0),
         paymentTotal: Number(paymentCount?.total || 0),
