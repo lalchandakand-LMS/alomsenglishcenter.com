@@ -29,8 +29,8 @@ async function courseBelongsToBranch(db: ReturnType<typeof getDb>, courseId: str
   return Boolean(await db.get(
     `SELECT c.id FROM courses c
      LEFT JOIN users t ON t.uid = c.instructor_id AND t.role = 'teacher'
-     WHERE c.id = ? AND c.trashed = 0 AND (c.branch_id = ? OR t.branch_id = ?)`,
-    [courseId, branchId, branchId]
+     WHERE c.id = ? AND c.trashed = 0 AND COALESCE(NULLIF(c.branch_id, ''), t.branch_id) = ?`,
+    [courseId, branchId]
   ));
 }
 
@@ -1654,8 +1654,8 @@ portalsRouter.get('/branch/resources', requireRole('branch_manager', 'admin'), a
       res.status(403).json({ error: 'An active assigned branch is required.' });
       return;
     }
-    const batchWhere = branchId ? 'WHERE (c.branch_id = ? OR t.branch_id = ?)' : '';
-    const batchParams = branchId ? [branchId, branchId] : [];
+    const batchWhere = branchId ? "WHERE COALESCE(NULLIF(c.branch_id, ''), t.branch_id) = ?" : '';
+    const batchParams = branchId ? [branchId] : [];
     const roomWhere = branchId ? 'WHERE r.branch_id = ?' : '';
     const roomParams = branchId ? [branchId] : [];
     const [batches, rooms, branches] = await Promise.all([
