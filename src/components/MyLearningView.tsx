@@ -509,7 +509,7 @@ function StudentTabContent({
                     <td className="py-2.5 pr-4">{a.branchName || '—'}</td>
                     <td className="py-2.5 pr-4 uppercase font-mono">{a.mode}</td>
                     <td className="py-2.5 pr-4 font-mono">{a.sessionDate}</td>
-                    <td className="py-2.5 font-bold text-emerald-400 uppercase">{a.status}</td>
+                    <td className={`py-2.5 font-bold uppercase ${a.status === 'present' ? 'text-emerald-400' : a.status === 'late' ? 'text-amber-400' : a.status === 'absent' ? 'text-rose-400' : 'text-slate-400'}`}>{a.status}</td>
                   </tr>
                 ))}
               </tbody>

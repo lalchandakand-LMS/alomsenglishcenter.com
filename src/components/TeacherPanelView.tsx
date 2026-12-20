@@ -1001,7 +1001,7 @@ function TeacherTabContent({
                   <p className="font-bold">{item.studentName} · {item.courseTitle}</p>
                   <p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p>
                 </div>
-                <span className="font-bold uppercase">{item.status}</span>
+                <span className={`font-bold uppercase ${item.status === 'present' ? 'text-emerald-400' : item.status === 'late' ? 'text-amber-400' : item.status === 'absent' ? 'text-rose-400' : 'text-slate-400'}`}>{item.status}</span>
               </div>
             ))}
           </div>
