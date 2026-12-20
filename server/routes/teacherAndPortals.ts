@@ -1126,7 +1126,7 @@ portalsRouter.get(
         : [];
       res.setHeader('Cache-Control', 'no-store');
       res.json({
-        branches,
+        branches: branches.map((item) => ({ id: String(item.id), nameBn: String(item.name_bn || ''), nameEn: String(item.name_en || '') })),
         teachers: teachers.map((teacher) => ({ id: String(teacher.uid), name: String(teacher.display_name || '') })),
         courses: courses.map((course) => ({ id: String(course.id), title: String(course.title || ''), instructorId: String(course.instructor_id || '') })),
         batches: batches.map((batch) => ({ id: String(batch.id), courseId: String(batch.course_id), name: String(batch.name || ''), startsAt: String(batch.starts_at || ''), endsAt: String(batch.ends_at || '') })),
@@ -1299,7 +1299,8 @@ portalsRouter.patch(
         res.status(403).json({ error: 'You can only manage live classes assigned to your branch.' }); return;
       }
       const next = Number(row.active) === 1 ? 0 : 1;
-      if (next === 1 && Date.parse(String((await db.get<{ scheduled_iso: string }>('SELECT scheduled_iso FROM live_classes WHERE id = ?', [req.params.classId]))?.scheduled_iso || '')) <= Date.now()) {
+      const scheduledIso = String((await db.get<{ scheduled_iso: string }>('SELECT scheduled_iso FROM live_classes WHERE id = ?', [req.params.classId]))?.scheduled_iso || '');
+      if (next === 1 && (!Number.isFinite(Date.parse(scheduledIso)) || Date.parse(scheduledIso) <= Date.now())) {
         res.status(409).json({ error: 'A past class cannot be activated. Update its schedule first.' }); return;
       }
       await db.run('UPDATE live_classes SET active = ? WHERE id = ? AND branch_id = ?', [next, req.params.classId, String(row.branch_id || '')]);
