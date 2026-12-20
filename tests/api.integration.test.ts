@@ -6745,3 +6745,152 @@ test('Branch Manager live-class schedule CRUD is limited to the assigned branch 
     await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
   }
 });
+
+
+
+test('Branch Manager weekly routines enforce branch, teacher and batch ownership and appear only for linked Guardian students', async () => {
+  const now = new Date().toISOString();
+  const marker = crypto.randomUUID();
+  const branchA = `qa-weekly-routine-a-${marker}`;
+  const branchB = `qa-weekly-routine-b-${marker}`;
+  const managerUid = `qa-weekly-manager-a-${marker}`;
+  const foreignManagerUid = `qa-weekly-manager-b-${marker}`;
+  const teacherUid = `qa-weekly-teacher-a-${marker}`;
+  const guardianUid = `qa-weekly-guardian-${marker}`;
+  const studentA = `qa-weekly-student-a-${marker}`;
+  const studentB = `qa-weekly-student-b-${marker}`;
+  const courseId = `qa-weekly-course-${marker}`;
+  const batchId = `qa-weekly-batch-${marker}`;
+  let routineId = '';
+  let adminRoutineId = '';
+  try {
+    for (const [id, name] of [[branchA, 'QA Weekly Routine A'], [branchB, 'QA Weekly Routine B']]) {
+      await db.run(
+        'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+        [id, name, name, '', '', 'Dhaka', '']
+      );
+    }
+    for (const [uid, role, branchId, email] of [
+      [managerUid, 'branch_manager', branchA, `${managerUid}@integration.test`],
+      [foreignManagerUid, 'branch_manager', branchB, `${foreignManagerUid}@integration.test`],
+      [teacherUid, 'teacher', branchA, `${teacherUid}@integration.test`],
+      [guardianUid, 'guardian', branchA, `${guardianUid}@integration.test`],
+      [studentA, 'student', branchA, `${studentA}@integration.test`],
+      [studentB, 'student', branchB, `${studentB}@integration.test`],
+    ]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, email, 'test-hash', uid, '', role, branchId, now]
+      );
+    }
+    await db.run(
+      `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+       SELECT ?, 'QA Weekly Routine Course', title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+       FROM courses WHERE id = ?`,
+      [courseId, teacherUid, teacherUid, branchA, now, now, 'ielts-band-8-mastery']
+    );
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchId, courseId, 'QA Weekly Evening Batch', '2030-01-01', '2030-03-01', now]
+    );
+    for (const studentId of [studentA, studentB]) {
+      await db.run(
+        'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+        [`enr-${studentId}`, studentId, courseId, now, batchId, 'active']
+      );
+      await db.run(
+        'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [`gr-${studentId}`, guardianUid, `${guardianUid}@integration.test`, studentId, studentId, 'QA Weekly Routine A', 'QA', 90, 85, '', 'integration-test', now]
+      );
+    }
+
+    const managerToken = signSessionToken(managerUid, 'branch_manager');
+    const foreignManagerToken = signSessionToken(foreignManagerUid, 'branch_manager');
+    const guardianToken = signSessionToken(guardianUid, 'guardian');
+    const adminRoutineToken = adminToken;
+    const created = await apiJson<{ id: string }>('/api/branch/class-routines', {
+      method: 'POST', token: managerToken,
+      body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '18:00', endTime: '19:00', mode: 'hybrid', room: 'Room 2' },
+    });
+    assert.equal(created.status, 201);
+    routineId = created.data.id;
+
+    const duplicate = await apiJson('/api/branch/class-routines', {
+      method: 'POST', token: managerToken,
+      body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '18:30', endTime: '19:30', mode: 'offline' },
+    });
+    assert.equal(duplicate.status, 409, 'Overlapping class times for the same teacher or batch must be rejected.');
+
+    const listed = await apiJson<{ routines: Array<{ id: string; branchId: string; teacherName: string }> }>('/api/branch/class-routines', { token: managerToken });
+    assert.equal(listed.status, 200);
+    assert.ok(listed.data.routines.some((row) => row.id === routineId && row.branchId === branchA));
+    const foreignList = await apiJson<{ routines: Array<{ id: string }> }>('/api/branch/class-routines', { token: foreignManagerToken });
+    assert.equal(foreignList.status, 200);
+    assert.equal(foreignList.data.routines.some((row) => row.id === routineId), false);
+
+    const crossBranchEdit = await apiJson(`/api/branch/class-routines/${routineId}`, {
+      method: 'PUT', token: foreignManagerToken,
+      body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '19:00', endTime: '20:00', mode: 'offline' },
+    });
+    assert.equal(crossBranchEdit.status, 403);
+    const crossBranchDelete = await apiJson(`/api/branch/class-routines/${routineId}`, {
+      method: 'DELETE', token: foreignManagerToken,
+    });
+    assert.equal(crossBranchDelete.status, 403);
+
+    const adminCreated = await apiJson<{ id: string }>('/api/branch/class-routines', {
+      method: 'POST', token: adminRoutineToken,
+      body: { branchId: branchA, courseId, batchId, teacherId: teacherUid, weekday: 4, startTime: '20:00', endTime: '21:00', mode: 'offline' },
+    });
+    assert.equal(adminCreated.status, 201);
+    adminRoutineId = adminCreated.data.id;
+    const adminDeleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${adminCreated.data.id}`, {
+      method: 'DELETE', token: adminRoutineToken,
+    });
+    assert.equal(adminDeleted.status, 200);
+    assert.equal(adminDeleted.data.deleted, adminCreated.data.id);
+
+    const updated = await apiJson(`/api/branch/class-routines/${routineId}`, {
+      method: 'PUT', token: managerToken,
+      body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '19:00', endTime: '20:00', mode: 'online', room: 'Online' },
+    });
+    assert.equal(updated.status, 200);
+
+    const guardianWorkspace = await apiJson<{ routines: Array<{ id: string; studentIds: string[]; weekday: number; startTime: string }> }>(
+      '/api/guardian/workspace', { token: guardianToken }
+    );
+    assert.equal(guardianWorkspace.status, 200);
+    const guardianRoutine = guardianWorkspace.data.routines.find((row) => row.id === routineId);
+    assert.ok(guardianRoutine, 'The linked student in the routine branch should see the weekly routine.');
+    assert.deepEqual(guardianRoutine.studentIds, [studentA], 'A student enrolled from another branch must not inherit this branch routine.');
+    assert.equal(guardianRoutine.weekday, 2);
+    assert.equal(guardianRoutine.startTime, '19:00');
+
+    const otherStudentWorkspace = await apiJson<{ routines: Array<{ id: string }> }>(
+      `/api/guardian/workspace?studentId=${encodeURIComponent(studentB)}`, { token: guardianToken }
+    );
+    assert.equal(otherStudentWorkspace.status, 200);
+    assert.equal(otherStudentWorkspace.data.routines.some((row) => row.id === routineId), false);
+
+    const disabled = await apiJson<{ active: boolean }>(`/api/branch/class-routines/${routineId}/toggle`, { method: 'PATCH', token: managerToken });
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.data.active, false);
+    const deleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${routineId}`, {
+      method: 'DELETE', token: managerToken,
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.deleted, routineId);
+    const noLongerVisible = await apiJson<{ routines: Array<{ id: string }> }>('/api/guardian/workspace', { token: guardianToken });
+    assert.equal(noLongerVisible.data.routines.some((row) => row.id === routineId), false);
+  } finally {
+    await db.run('DELETE FROM branch_class_routines WHERE branch_id IN (?, ?)', [branchA, branchB]);
+    await db.run('DELETE FROM activity_logs WHERE actor_email = ? AND action_type LIKE ?', [`${managerUid}@integration.test`, 'branch_class_routine_%']);
+    if (adminRoutineId) await db.run('DELETE FROM activity_logs WHERE action_type LIKE ? AND summary LIKE ?', ['branch_class_routine_%', `%${adminRoutineId}%`]);
+    await db.run('DELETE FROM guardian_reports WHERE guardian_id = ?', [guardianUid]);
+    await db.run('DELETE FROM enrollments WHERE user_id IN (?, ?)', [studentA, studentB]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+    await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?, ?, ?)', [managerUid, foreignManagerUid, teacherUid, guardianUid, studentA, studentB]);
+    await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
+});
