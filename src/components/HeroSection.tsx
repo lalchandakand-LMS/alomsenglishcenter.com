@@ -95,7 +95,7 @@ export function HeroSection({
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   })();
   const activeSliders: HeroSliderItem[] = (settings.heroSliders || [])
-    .filter((s) => s.active && isSafeImageSrc(s.imageUrl) && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
+    .filter((s) => settings.homeSectionVisibility?.['hero-slider'] !== false && s.active && isSafeImageSrc(s.imageUrl) && (!s.startDate || s.startDate <= todayLocal) && (!s.endDate || s.endDate >= todayLocal))
     .sort((a, b) => a.order - b.order);
 
   useEffect(() => {
