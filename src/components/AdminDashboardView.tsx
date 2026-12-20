@@ -2880,7 +2880,15 @@ function AdminOperationsPanels({
       ?? verifiedPayments.filter((item) => getDhakaDateKey(new Date(item.createdAt)) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     const pendingPayments = payments.filter((item) => item.status === 'pending');
     const rejectedPayments = payments.filter((item) => item.status === 'rejected');
+    const rejectedPaymentCount = analyticsSummary?.rejectedPaymentCount ?? rejectedPayments.length;
     const pendingAmount = analyticsSummary?.pendingRevenueBdt ?? pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
+    const paymentGatewayBreakdown = analyticsSummary?.paymentGatewayBreakdown
+      ?? Object.entries(payments.reduce<Record<string, { count: number; amountBdt: number }>>((acc, item) => {
+        const gateway = item.gateway || 'Other';
+        const current = acc[gateway] || { count: 0, amountBdt: 0 };
+        acc[gateway] = { count: current.count + 1, amountBdt: current.amountBdt + Number(item.amountBdt || 0) };
+        return acc;
+      }, {})).map(([gateway, value]) => ({ gateway, ...value }));
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -2889,11 +2897,11 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? payments.length, detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
         { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? pendingPayments.length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'বর্তমানে লোড হওয়া অপেক্ষমাণ পেমেন্ট' : 'Pending amount in the loaded payment feed' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'সার্ভারের সব অপেক্ষমাণ লেনদেনের যোগফল' : 'Server total across all pending transactions' },
         { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
         { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
         { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
-        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPayments.length, detail: lang === 'bn' ? 'লোড হওয়া পেমেন্ট তালিকা' : 'Rejected in the loaded payment feed' },
+        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPaymentCount, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল লেনদেন' : 'Server count across all rejected transactions' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
@@ -2906,7 +2914,7 @@ function AdminOperationsPanels({
           <div className="space-y-2">{payments.filter((item) => item.status === 'pending').sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0,5).map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-500/15 p-3"><div className="min-w-0"><p className="truncate text-xs font-bold">{payment.studentName || payment.studentEmail}</p><p className={`text-[10px] ${mutedText}`}>{payment.txId} · {formatLocalizedBdt(payment.amountBdt, lang)}</p></div><div className="flex gap-1"><button type="button" onClick={async () => { try { await adminApi.verifyPayment(payment.id, 'verified'); onNotify(lang === 'bn' ? 'পেমেন্ট অনুমোদিত হয়েছে।' : 'Payment verified.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to verify payment.'); } }} className="rounded-lg bg-emerald-500/15 px-2 py-1.5 text-[10px] font-bold text-emerald-600">{lang === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button type="button" onClick={async () => { if (!window.confirm(`Reject payment ${payment.txId}?`)) return; try { await adminApi.verifyPayment(payment.id, 'rejected'); onNotify(lang === 'bn' ? 'পেমেন্ট বাতিল করা হয়েছে।' : 'Payment rejected.'); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to reject payment.'); } }} className="rounded-lg bg-rose-500/15 px-2 py-1.5 text-[10px] font-bold text-rose-600">{lang === 'bn' ? 'বাতিল' : 'Reject'}</button></div></div>)}
           {payments.filter((item) => item.status === 'pending').length === 0 && <p className={`py-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট নেই।' : 'No pending payments.'}</p>}</div>
         </section>
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'গেটওয়ে অনুযায়ী পেমেন্ট' : 'Payment gateway breakdown'}</h3><div className="space-y-2">{Object.entries(payments.reduce<Record<string,number>>((acc,item)=>{acc[item.gateway || 'Other']=(acc[item.gateway || 'Other']||0)+Number(item.amountBdt||0);return acc;},{})).map(([gateway,amount])=><div key={gateway} className="flex items-center justify-between rounded-lg bg-slate-500/5 px-3 py-2 text-xs"><span>{gateway}</span><strong>{formatLocalizedBdt(amount,lang)}</strong></div>)}</div></section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'গেটওয়ে অনুযায়ী পেমেন্ট' : 'Payment gateway breakdown'}</h3><div className="space-y-2">{paymentGatewayBreakdown.map((item)=><div key={item.gateway} className="flex items-center justify-between rounded-lg bg-slate-500/5 px-3 py-2 text-xs"><div><span className="font-bold">{item.gateway}</span><span className={`ml-2 ${mutedText}`}>{item.count.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} {lang === 'bn' ? 'টি লেনদেন' : 'transactions'}</span></div><strong>{formatLocalizedBdt(item.amountBdt,lang)}</strong></div>)}</div></section>
       </AdminModuleDashboard>;
   }
   if (tab === 'trial-bookings') {
@@ -3006,6 +3014,10 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'admissions-dashboard') {
+    const totalApplications = analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length;
+    const approvedApplications = analyticsSummary?.approvedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'approved').length;
+    const rejectedApplications = analyticsSummary?.rejectedAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'rejected').length;
+    const conversionRate = totalApplications ? Math.round(approvedApplications / totalApplications * 100) : 0;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -3014,9 +3026,9 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
         { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
-        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: admissionApplications.filter((item) => item.status === 'approved').length, detail: lang === 'bn' ? 'অনুমোদন পাওয়া আবেদন' : 'Approved applications' },
-        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: admissionApplications.filter((item) => item.status === 'rejected').length, detail: lang === 'bn' ? 'বাতিল আবেদন' : 'Rejected applications' },
-        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: (admissionApplications.length ? Math.round(admissionApplications.filter((item) => item.status === 'approved').length / admissionApplications.length * 100) : 0) + '%', detail: lang === 'bn' ? 'মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of loaded applications' },
+        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: approvedApplications, detail: lang === 'bn' ? 'সার্ভারের সব অনুমোদিত আবেদন' : 'Server count of approved applications' },
+        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: rejectedApplications, detail: lang === 'bn' ? 'সার্ভারের সব বাতিল আবেদন' : 'Server count of rejected applications' },
+        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: conversionRate + '%', detail: lang === 'bn' ? 'সার্ভারের মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of all server-recorded applications' },
         { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
         { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
       ]}
