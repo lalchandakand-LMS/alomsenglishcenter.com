@@ -853,6 +853,89 @@ export function HomeShowcaseSections({
           .aec-home-effects .aec-notice-update-card::after,
           .aec-home-effects .aec-custom-home-section::after { animation: none !important; opacity: 0 !important; }
         }
+
+        /* Match every homepage card to the exact active top-card frame and border. */
+        .aec-home-effects .aec-glass-card,
+        .aec-home-effects .aec-program-card,
+        .aec-home-effects .aec-course-card,
+        .aec-home-effects .aec-notice-update-card,
+        .aec-home-effects .aec-custom-home-section,
+        .aec-home-effects .aec-glass-panel,
+        .aec-home-effects .aec-magic-bento-card,
+        .aec-home-effects .aec-classroom-feature-card,
+        .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea),
+        .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea),
+        .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea) {
+          position: relative;
+          isolation: isolate;
+          box-sizing: border-box;
+          border: 0 !important;
+          border-radius: 36px !important;
+          background-color: rgba(8,4,4,.44) !important;
+          background-image:
+            radial-gradient(ellipse 90% 42% at 24% 8%,rgba(255,255,255,.08) 0%,transparent 66%),
+            radial-gradient(ellipse 92% 58% at 68% 100%,rgba(255,84,14,.30) 0%,transparent 74%),
+            linear-gradient(155deg,rgba(16,8,8,.34) 0%,rgba(8,4,4,.44) 52%,rgba(30,11,5,.50) 100%) !important;
+          -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+          backdrop-filter: blur(18px) saturate(180%) !important;
+          box-shadow: 10px 24px 48px rgba(0,0,0,.84),10px 14px 32px rgba(255,78,0,.32),14px 12px 30px rgba(255,118,12,.22) !important;
+          transform-style: preserve-3d;
+        }
+        .aec-home-effects .aec-glass-card::before,
+        .aec-home-effects .aec-program-card::before,
+        .aec-home-effects .aec-course-card::before,
+        .aec-home-effects .aec-notice-update-card::before,
+        .aec-home-effects .aec-custom-home-section::before,
+        .aec-home-effects .aec-glass-panel::before,
+        .aec-home-effects .aec-magic-bento-card::before,
+        .aec-home-effects .aec-classroom-feature-card::before,
+        .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before,
+        .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before,
+        .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea)::before {
+          content: "";
+          position: absolute;
+          z-index: 24;
+          inset: 0;
+          padding: 1.5px 8px 8px 1.5px;
+          border-radius: 36px;
+          pointer-events: none;
+          background: linear-gradient(142deg,rgba(255,210,72,.38) 0%,rgba(255,156,20,.72) 30%,rgba(255,102,0,.96) 62%,#ff3f00 84%,#ffb01e 100%);
+          -webkit-mask: linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+          mask-composite: exclude;
+        }
+        .aec-home-effects .aec-glass-card:hover,
+        .aec-home-effects .aec-program-card:hover,
+        .aec-home-effects .aec-course-card:hover,
+        .aec-home-effects .aec-notice-update-card:hover,
+        .aec-home-effects .aec-custom-home-section:hover,
+        .aec-home-effects .aec-glass-panel:hover,
+        .aec-home-effects .aec-magic-bento-card:hover,
+        .aec-home-effects .aec-classroom-feature-card:hover,
+        .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover,
+        .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover,
+        .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea):hover {
+          box-shadow: 12px 30px 58px rgba(0,0,0,.90),12px 18px 40px rgba(255,88,0,.46),18px 14px 38px rgba(255,140,20,.30) !important;
+        }
+        .aec-home-effects .aec-program-card--featured::before {
+          background: linear-gradient(142deg,rgba(255,210,72,.38) 0%,rgba(255,156,20,.72) 30%,rgba(255,102,0,.96) 62%,#ff3f00 84%,#ffb01e 100%) !important;
+        }
+        @media (max-width: 639px) {
+          .aec-home-effects .aec-glass-card,
+          .aec-home-effects .aec-program-card,
+          .aec-home-effects .aec-course-card,
+          .aec-home-effects .aec-notice-update-card,
+          .aec-home-effects .aec-custom-home-section,
+          .aec-home-effects .aec-glass-panel,
+          .aec-home-effects .aec-magic-bento-card,
+          .aec-home-effects .aec-classroom-feature-card,
+          .aec-home-effects section [class*="rounded-2xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea),
+          .aec-home-effects section [class*="rounded-3xl"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea),
+          .aec-home-effects section [class*="rounded-[48px]"][class*="border"]:not(button):not(img):not(input):not(select):not(textarea) {
+            border-radius: 36px !important;
+          }
+        }
       `}</style>
       <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE CENTRES & PROGRAMMES — existing CMS branches and programme data */}

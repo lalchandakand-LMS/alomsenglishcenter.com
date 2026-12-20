@@ -767,3 +767,16 @@ test('homepage learning cards keep one exact reference source without legacy rim
   assert.doesNotMatch(stylesheet, /\.aec-hero-track-card\s*\{[^}]*border-width:\s*5px\s*!important;/);
   assert.doesNotMatch(stylesheet, /\.aec-hero-track-card::after\s*\{[^}]*animation-duration:\s*10s\s*!important;/);
 });
+
+test('all homepage cards reuse the exact top learning-card frame and border geometry', () => {
+  const homepageSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HomeShowcaseSections.tsx'),
+    'utf8'
+  );
+  assert.match(homepageSource, /Match every homepage card to the exact active top-card frame and border/);
+  assert.match(homepageSource, /padding: 1\.5px 8px 8px 1\.5px/);
+  assert.match(homepageSource, /border-radius: 36px/);
+  assert.match(homepageSource, /rgba\(255,210,72,\.38\).*rgba\(255,156,20,\.72\).*rgba\(255,102,0,\.96\)/);
+  assert.match(homepageSource, /blur\(18px\) saturate\(180%\)/);
+  assert.match(homepageSource, /aec-home-shared-card-sweep/);
+});
