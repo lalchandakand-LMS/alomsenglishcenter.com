@@ -1174,10 +1174,17 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
   // Attendance corrections require Admin PIN and create an auditable activity entry.
   const correctionId = 'admin-attendance-correction-regression';
   const correctionDate = new Date().toISOString().slice(0, 10);
+  const correctionNextDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const correctionConflictDate = new Date(Date.now() + 172_800_000).toISOString().slice(0, 10);
   await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
   await db.run(
     'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [correctionId, studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', correctionDate, 'online', 'late', 'test-fixture', new Date().toISOString()]
+  );
+  await db.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [correctionId]);
+  await db.run(
+    'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+    [studentUid, 'ielts-band-8-mastery', correctionDate, 'online', correctionId]
   );
   try {
     const correctionWithoutPin = await apiJson('/api/admin/attendance/' + correctionId, {
@@ -1196,7 +1203,7 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     assert.equal(impossibleCalendarDate.status, 400);
     const corrected = await apiJson<{ id: string; status: string }>('/api/admin/attendance/' + correctionId, {
       method: 'PATCH', token: adminToken, pinToken: adminPinToken,
-      body: { sessionDate: correctionDate, mode: 'online', status: 'present' },
+      body: { sessionDate: correctionNextDate, mode: 'offline', status: 'present' },
     });
     assert.equal(corrected.status, 200);
     assert.equal(corrected.data.status, 'present');
@@ -1205,8 +1212,35 @@ test('4. Exam access control blocks unenrolled students and Admin payment verifi
     );
     assert.equal(correctionLog?.action_type, 'attendance_record_corrected');
     assert.match(correctionLog?.summary || '', new RegExp(correctionId));
+    const updatedDedupKey = await db.get<{ session_date: string; mode: string; record_id: string }>(
+      'SELECT session_date, mode, record_id FROM attendance_dedup_keys WHERE record_id = ?',
+      [correctionId]
+    );
+    assert.equal(updatedDedupKey?.session_date, correctionNextDate, 'editing the session date must update the dedup key');
+    assert.equal(updatedDedupKey?.mode, 'offline', 'editing the mode must update the dedup key');
+    assert.equal(updatedDedupKey?.record_id, correctionId);
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['admin-attendance-conflict-regression', studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', correctionConflictDate, 'online', 'present', 'test-fixture', new Date().toISOString()]
+    );
+    await db.run(
+      'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+      [studentUid, 'ielts-band-8-mastery', correctionConflictDate, 'online', 'admin-attendance-conflict-regression']
+    );
+    const duplicateCorrection = await apiJson<{ error: string }>('/api/admin/attendance/' + correctionId, {
+      method: 'PATCH', token: adminToken, pinToken: adminPinToken,
+      body: { sessionDate: correctionConflictDate, mode: 'online', status: 'absent' },
+    });
+    assert.equal(duplicateCorrection.status, 409, 'an edit must not collide with another student/course/session dedup key');
+    const unchangedAfterConflict = await db.get<{ session_date: string; mode: string; status: string }>(
+      'SELECT session_date, mode, status FROM attendance_records WHERE id = ?',
+      [correctionId]
+    );
+    assert.deepEqual(unchangedAfterConflict, { session_date: correctionNextDate, mode: 'offline', status: 'present' });
+
   } finally {
-    await db.run('DELETE FROM attendance_records WHERE id = ?', [correctionId]);
+    await db.run('DELETE FROM attendance_dedup_keys WHERE record_id IN (?, ?)', [correctionId, 'admin-attendance-conflict-regression']);
+    await db.run('DELETE FROM attendance_records WHERE id IN (?, ?)', [correctionId, 'admin-attendance-conflict-regression']);
   }
 
   // Payment verification notes reject non-text values and oversized payloads before persistence.
@@ -1451,6 +1485,11 @@ test('4a. Lesson completion rejects a lesson ID that belongs to another course',
   assert.ok(roster.data.students.some((student) => student.uid === studentUid && student.email === 'nabila.student@example.com'));
   assert.ok(roster.data.total >= 1);
   assert.equal(roster.data.truncated, false);
+  const studentCoursesWithoutPin = await apiJson('/api/admin/attendance/student-courses?userId=' + encodeURIComponent(studentUid), { token: adminToken, skipPinToken: true });
+  assert.equal(studentCoursesWithoutPin.status, 403, 'student course lookup must remain protected by the Admin PIN');
+  const studentCourses = await apiJson<{ courseIds: string[] }>('/api/admin/attendance/student-courses?userId=' + encodeURIComponent(studentUid), { token: adminToken });
+  assert.equal(studentCourses.status, 200);
+  assert.ok(studentCourses.data.courseIds.includes('ielts-band-8-mastery'), 'per-student course lookup must not depend on the overview enrollment page limit');
   try {
     const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
       method: 'POST',
