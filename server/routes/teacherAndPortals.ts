@@ -1310,18 +1310,20 @@ portalsRouter.patch(
         scopeClause = 'ar.branch_id = ?';
         scopeParams.push(branchId);
       }
-      const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string }>(
-        `SELECT ar.id, ar.student_id, ar.course_id, ar.course_title FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
+      const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string; teacher_id: string | null; teacher_name: string | null; notes: string | null }>(
+        `SELECT ar.id, ar.student_id, ar.course_id, ar.course_title, ar.teacher_id, ar.teacher_name, ar.notes FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
         [req.params.attendanceId, ...scopeParams]
       );
       if (!existing) { res.status(404).json({ error: 'Attendance record not found in your assigned scope.' }); return; }
-      const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
+      const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : String(existing.teacher_id || '');
       if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
-      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
-      if (teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
-      if (user.role === 'branch_manager' && teacherId && String(teacher?.branch_id || '') !== String(user.branchId || '')) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
-      if (user.role === 'teacher' && teacherId && teacherId !== user.uid) { res.status(403).json({ error: 'Teachers cannot assign attendance to another teacher.' }); return; }
-      const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
+      const teacherChanged = teacherId !== String(existing.teacher_id || '');
+      const teacher = teacherId && teacherChanged ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      if (teacherChanged && teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+      if (user.role === 'branch_manager' && teacherChanged && teacherId && String(teacher?.branch_id || '') !== String(user.branchId || '')) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
+      if (user.role === 'teacher' && teacherChanged && teacherId !== user.uid) { res.status(403).json({ error: 'Teachers cannot assign attendance to another teacher.' }); return; }
+      const teacherName = teacherChanged ? (teacher?.display_name || '') : String(existing.teacher_name || '');
+      const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : String(existing.notes || '');
       const resolvedCourse = existing.course_id
         ? null
         : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
@@ -1352,7 +1354,7 @@ portalsRouter.patch(
         } else {
           await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
         }
-        await tx.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?', [sessionDate, body.mode, body.status, teacherId || null, teacher?.display_name || '', notes, req.params.attendanceId]);
+        await tx.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?', [sessionDate, body.mode, body.status, teacherId || null, teacherName, notes, req.params.attendanceId]);
         await tx.run(
           'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
           [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'attendance_record_corrected', `Corrected attendance ${req.params.attendanceId}: ${sessionDate} / ${body.mode} / ${body.status}`, now]
