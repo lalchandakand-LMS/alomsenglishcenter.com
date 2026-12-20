@@ -1137,14 +1137,16 @@ function TeacherTabContent({
               className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}
             />
             <div className="grid grid-cols-2 gap-2">
-              <select value={attendanceForm.mode} onChange={(e) => setAttendanceForm({ ...attendanceForm, mode: e.target.value as 'online' | 'offline' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+              <select value={attendanceForm.mode} onChange={(e) => setAttendanceForm({ ...attendanceForm, mode: e.target.value as 'online' | 'offline' | 'hybrid' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="online">Online</option>
                 <option value="offline">Offline</option>
+                <option value="hybrid">Hybrid</option>
               </select>
-              <select value={attendanceForm.status} onChange={(e) => setAttendanceForm({ ...attendanceForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+              <select value={attendanceForm.status} onChange={(e) => setAttendanceForm({ ...attendanceForm, status: e.target.value as 'present' | 'late' | 'absent' | 'excused' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="present">Present</option>
                 <option value="late">Late</option>
                 <option value="absent">Absent</option>
+                <option value="excused">Excused</option>
               </select>
             </div>
             <button type="submit" disabled={recordableCourses.length === 0 || !attendanceForm.studentEmail || attendanceOptionsLoading} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">
