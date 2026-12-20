@@ -10,6 +10,7 @@ import { createLmsApp } from '../server/index.js';
 import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } from '../server/middleware/auth.js';
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
+import { runLiveClassReminderSweep } from '../server/services/liveClassReminders.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
@@ -6892,5 +6893,109 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
     await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?, ?, ?)', [managerUid, foreignManagerUid, teacherUid, guardianUid, studentA, studentB]);
     await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
+});
+
+
+test('Live class reminder sweeps notify enrolled students and linked guardians once per reminder window', async () => {
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const branchId = 'qa-live-reminder-branch';
+  const studentUid = 'qa-live-reminder-student';
+  const guardianUid = 'qa-live-reminder-guardian';
+  const courseId = 'qa-live-reminder-course';
+  const batchId = 'qa-live-reminder-batch';
+  const class15Id = 'qa-live-reminder-class-15m';
+  const class1hId = 'qa-live-reminder-class-1h';
+  const guardianEmail = `${guardianUid}@integration.test`;
+  try {
+    for (const [uid, role] of [[studentUid, 'student'], [guardianUid, 'guardian']]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, createdAt]
+      );
+    }
+    await db.run(
+      `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+       SELECT ?, 'QA Reminder Course', title_bn, subtitle, subtitle_bn, category, level, 'QA Teacher', 'qa-teacher', ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+       FROM courses WHERE id = ?`,
+      [courseId, branchId, createdAt, createdAt, 'ielts-band-8-mastery']
+    );
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchId, courseId, 'QA Reminder Batch', '2035-01-01', '2035-03-01', createdAt]
+    );
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, batch_id, enrolled_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+      ['qa-live-reminder-enrollment', studentUid, courseId, batchId, createdAt, 'active']
+    );
+    await db.run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)',
+      ['qa-live-reminder-guardian-link', guardianUid, guardianEmail, studentUid, 'QA Reminder Student', 'QA Branch', 'Weekly', '', 'integration-test', createdAt]
+    );
+    const scheduled15 = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    const scheduled1h = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
+    for (const [id, title, scheduledIso] of [
+      [class15Id, 'QA Class in 10 Minutes', scheduled15],
+      [class1hId, 'QA Class in 30 Minutes', scheduled1h],
+    ]) {
+      await db.run(
+        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 60, 30, 0, ?, 1, ?, ?, ?, ?)',
+        [id, title, 'QA Teacher', 'qa-teacher', 'IELTS', branchId, 'QA Branch', 'Upcoming', scheduledIso, 'https://meet.example/qa-reminder', createdAt, courseId, batchId, 'external']
+      );
+    }
+
+    const firstSweep = await runLiveClassReminderSweep(now);
+    assert.equal(firstSweep.classesChecked, 2);
+    assert.equal(firstSweep.notificationsCreated, 4);
+    const secondSweep = await runLiveClassReminderSweep(now);
+    assert.equal(secondSweep.notificationsCreated, 0);
+    const stored = await db.all<{ reminder_type: string; user_id: string }>(
+      'SELECT reminder_type, user_id FROM user_notifications WHERE related_id IN (?, ?)',
+      [class15Id, class1hId]
+    );
+    assert.equal(stored.length, 4);
+    assert.deepEqual(new Set(stored.map((row) => row.reminder_type)), new Set(['15m', '1h']));
+
+    const studentToken = signSessionToken(studentUid, 'student');
+    const guardianToken = signSessionToken(guardianUid, 'guardian');
+    const studentFeed = await apiJson<{ notifications: Array<{ id: string; title: string }> }>('/api/notifications?lang=en', { token: studentToken });
+    const guardianFeed = await apiJson<{ notifications: Array<{ id: string; title: string }> }>('/api/notifications?lang=bn', { token: guardianToken });
+    assert.equal(studentFeed.status, 200);
+    assert.equal(guardianFeed.status, 200);
+    assert.equal(studentFeed.data.notifications.length, 2);
+    assert.equal(guardianFeed.data.notifications.length, 2);
+    assert.ok(studentFeed.data.notifications.every((item) => item.title === 'Upcoming live class reminder'));
+    assert.ok(guardianFeed.data.notifications.every((item) => item.title === 'লাইভ ক্লাসের রিমাইন্ডার'));
+
+    const unauthorizedRead = await apiJson<{ read: boolean }>(
+      `/api/notifications/${guardianFeed.data.notifications[0].id.slice('live-reminder-'.length)}/read`,
+      { method: 'PATCH', token: studentToken }
+    );
+    assert.equal(unauthorizedRead.status, 200);
+    assert.equal(unauthorizedRead.data.read, false);
+
+    const studentRead = await apiJson<{ read: boolean }>(
+      `/api/notifications/${studentFeed.data.notifications[0].id.slice('live-reminder-'.length)}/read`,
+      { method: 'PATCH', token: studentToken }
+    );
+    assert.equal(studentRead.status, 200);
+    assert.equal(studentRead.data.read, true);
+    const studentRemaining = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: studentToken });
+    assert.equal(studentRemaining.data.notifications.length, 1);
+
+    const guardianReadAll = await apiJson<{ read: number }>('/api/notifications/read-all', { method: 'POST', token: guardianToken });
+    assert.equal(guardianReadAll.status, 200);
+    assert.equal(guardianReadAll.data.read, 2);
+    const guardianRemaining = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: guardianToken });
+    assert.equal(guardianRemaining.data.notifications.length, 0);
+  } finally {
+    await db.run('DELETE FROM user_notifications WHERE user_id IN (?, ?) OR related_id IN (?, ?)', [studentUid, guardianUid, class15Id, class1hId]);
+    await db.run('DELETE FROM live_classes WHERE id IN (?, ?)', [class15Id, class1hId]);
+    await db.run('DELETE FROM guardian_reports WHERE id = ?', ['qa-live-reminder-guardian-link']);
+    await db.run('DELETE FROM enrollments WHERE id = ?', ['qa-live-reminder-enrollment']);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
+    await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?)', [studentUid, guardianUid]);
   }
 });
