@@ -18,7 +18,15 @@ interface EmployeeProfile {
 interface EmployeePortalViewProps {
   user: UserProfile | null;
   onSignOut: () => void;
-  lang: 'bn' | 'en';
+  lang: AppLanguage;
+  siteSettings?: SiteSettings;
+  notifications?: AppNotification[];
+  seenNotificationIds?: string[];
+  onMarkNotificationSeen?: (id: string) => void;
+  onMarkAllNotificationsSeen?: () => void;
+  onNavigateView?: (view: AppView) => void;
+  onProfileUpdated?: (user: UserProfile) => void;
+  onChangeLang?: (next: AppLanguage) => void;
 }
 
 const permissionLabels: Record<string, { en: string; bn: string }> = {
@@ -44,7 +52,11 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
   'support.tickets.manage': { en: 'Manage assigned-branch support tickets', bn: 'নিজ শাখার Support Ticket পরিচালনা' },
 };
 
-export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
+export function EmployeePortalView({
+  user, onSignOut, lang, siteSettings, notifications = [], seenNotificationIds = [],
+  onMarkNotificationSeen = () => {}, onMarkAllNotificationsSeen = () => {},
+  onNavigateView, onProfileUpdated, onChangeLang,
+}: EmployeePortalViewProps) {
   const [profile, setProfile] = useState<EmployeeProfile | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
