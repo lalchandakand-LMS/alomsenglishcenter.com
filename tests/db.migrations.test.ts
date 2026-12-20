@@ -81,7 +81,6 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '032_live_class_reminder_deliveries.sql',
         '033_user_notifications.sql',
         '034_branch_rooms.sql',
-        '034_branch_rooms.sql',
       ]
     );
 
