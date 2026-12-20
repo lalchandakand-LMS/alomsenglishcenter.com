@@ -352,7 +352,7 @@ export function HeroSection({
           })()}
 
           {/* Six requested learning paths sit directly above the promotional slider. */}
-          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-4 grid w-full max-w-[1220px] grid-cols-2 gap-x-4 gap-y-8 text-center sm:grid-cols-3 lg:grid-cols-6">
+          <div data-testid="hero-category-cards" hidden={settings.homeSectionVisibility?.["learning-path"] === false} className="relative z-20 mx-auto mt-4 grid w-full max-w-[1220px] grid-cols-2 gap-x-4 gap-y-8 text-center sm:grid-cols-3 lg:grid-cols-6">
             {heroTrackCards.map((track, index) => {
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
