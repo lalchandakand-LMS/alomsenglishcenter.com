@@ -70,8 +70,8 @@ async function sendReminderEmail(input: Parameters<ReminderMailer>[0]): Promise<
   const roleCopy = input.role === 'teacher'
     ? 'Your scheduled class is approaching.'
     : input.role === 'guardian'
-      ? 'A class booked by your linked learner is approaching.'
-      : 'Your booked class is approaching.';
+      ? 'A class assigned to your linked learner is approaching.'
+      : 'Your scheduled class is approaching.';
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
