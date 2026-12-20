@@ -805,6 +805,7 @@ export function HomeShowcaseSections({
         }
         .aec-home-effects .aec-program-card__light-sweep,
         .aec-home-effects .aec-glass-sweep::after { display: none !important; }
+        .aec-home-effects[data-aec-motion="true"] .aec-program-card { animation: none !important; }
         .aec-home-effects .aec-glass-card:hover,
         .aec-home-effects .aec-program-card:hover,
         .aec-home-effects .aec-course-card:hover,
