@@ -1333,8 +1333,13 @@ portalsRouter.patch(
               'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
               [studentId, courseKey, sessionDate, body.mode!, req.params.attendanceId]
             );
-          } catch {
-            throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+          } catch (insertError) {
+            const raced = await tx.get<{ record_id: string }>(
+              'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ? LIMIT 1',
+              [studentId, courseKey, sessionDate, body.mode!]
+            );
+            if (raced && raced.record_id !== req.params.attendanceId) throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+            throw insertError;
           }
         } else {
           await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
