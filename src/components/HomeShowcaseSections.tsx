@@ -1570,7 +1570,7 @@ export function HomeShowcaseSections({
       )}
 
       {/* SECTION 11: ADMISSION CTA BANNER + PWA INSTALL */}
-      {safeAdmissionBanner.headlineEn && (
+      {safeAdmissionBanner.enabled !== false && Boolean(safeAdmissionBanner.headlineEn?.trim()) && (
         <motion.section {...revealMotion} data-aec-home-section="admission" style={sectionOrderStyle('admission')} hidden={settings.homeSectionVisibility?.admission === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl bg-gradient-to-r from-[#0B2D1F] via-[#0B1730] to-[#261115] border border-emerald-400/20 p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="max-w-xl">
