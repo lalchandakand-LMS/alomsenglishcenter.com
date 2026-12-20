@@ -786,6 +786,22 @@ test('all homepage cards reuse the exact top learning-card frame and border geom
 });
 
 
+test('Branch Manager schedule tab wires the branch-scoped live-class CRUD workspace', () => {
+  const panel = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchManagerPanelView.tsx'), 'utf8');
+  const schedule = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchLiveClassScheduleManager.tsx'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  assert.match(panel, /import \{ BranchLiveClassScheduleManager \} from '\.\/BranchLiveClassScheduleManager'/);
+  assert.match(panel, /tab === 'live-classes' && <BranchLiveClassScheduleManager lang=\{lang\} \/>/);
+  assert.match(schedule, /apiClient\.getBranchLiveClasses\(\)/);
+  assert.match(schedule, /apiClient\.getBranchLiveClassOptions\(\)/);
+  assert.match(schedule, /apiClient\.createBranchLiveClass\(payload\)/);
+  assert.match(schedule, /apiClient\.updateBranchLiveClass\(editingId, payload\)/);
+  assert.match(schedule, /apiClient\.toggleBranchLiveClass\(id\)/);
+  assert.match(schedule, /apiClient\.deleteBranchLiveClass\(id\)/);
+  assert.match(schedule, /role="status"/);
+  assert.match(apiClient, /\/api\/branch\/live-classes\/options/);
+});
+
 test('Branch Manager dashboard renders upcoming live classes from branch-scoped schedule data', () => {
   const portalRoutes = fs.readFileSync(
     path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'),
