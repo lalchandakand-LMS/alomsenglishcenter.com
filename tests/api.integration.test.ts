@@ -6961,6 +6961,10 @@ test('In-app notification feed is user-scoped, unread-only and hides rescheduled
     assert.equal(read.data.read, true);
     const afterRead = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: studentToken });
     assert.equal(afterRead.data.notifications.length, 0);
+    const readAll = await apiJson<{ read: number }>('/api/notifications/read-all', { method: 'POST', token: guardianToken });
+    assert.equal(readAll.data.read, 1);
+    const guardianAfterReadAll = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: guardianToken });
+    assert.equal(guardianAfterReadAll.data.notifications.length, 0);
 
     await db.run('UPDATE live_classes SET scheduled_iso = ? WHERE id = ?', [new Date(now.getTime() + 25 * 60_000).toISOString(), classId]);
     const staleGuardianFeed = await apiJson<{ notifications: unknown[] }>('/api/notifications', { token: guardianToken });
