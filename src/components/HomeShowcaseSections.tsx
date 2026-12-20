@@ -1620,10 +1620,10 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? safeAdmissionBanner.badgeBn : safeAdmissionBanner.badgeEn}
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold">
-                {lang === 'bn' ? safeAdmissionBanner.headlineBn : admissionBanner.headlineEn}
+                {lang === 'bn' ? safeAdmissionBanner.headlineBn : safeAdmissionBanner.headlineEn}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-200">
-                {lang === 'bn' ? admissionBanner.subBn : admissionBanner.subEn}
+                {lang === 'bn' ? safeAdmissionBanner.subBn : safeAdmissionBanner.subEn}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <BobbingEnrollButton
@@ -1635,10 +1635,10 @@ export function HomeShowcaseSections({
                 <PWAInstallButton variant="banner" lang={lang} />
               </div>
             </div>
-            {safeAdmissionBanner.imageUrl && isSafeImageSrc(admissionBanner.imageUrl) && (
+            {safeAdmissionBanner.imageUrl && isSafeImageSrc(safeAdmissionBanner.imageUrl) && (
               <img
-                src={resolveCdnImageUrl(admissionBanner.imageUrl, cdnBaseUrl)}
-                alt={lang === 'bn' ? admissionBanner.headlineBn : admissionBanner.headlineEn}
+                src={resolveCdnImageUrl(safeAdmissionBanner.imageUrl, cdnBaseUrl)}
+                alt={lang === 'bn' ? safeAdmissionBanner.headlineBn : safeAdmissionBanner.headlineEn}
                 referrerPolicy="no-referrer"
                 className="w-full lg:w-80 aspect-[16/10] rounded-2xl object-cover border border-white/15 shadow-2xl"
               />
