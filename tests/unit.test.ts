@@ -890,6 +890,8 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.match(portalRoutes, /branch_class_routine_deleted/);
   assert.match(portalRoutes, /room = \? AND room <> ''/);
   assert.match(portalRoutes, /s\.branch_id = r\.branch_id/);
+  assert.match(portalRoutes, /e\.status = 'active'/);
+  assert.match(portalRoutes, /b\.active = 1 AND c\.trashed = 0/);
   assert.match(portalRoutes, /routines,\s*notices/);
   assert.match(apiClient, /getBranchClassRoutines/);
   assert.match(apiClient, /createBranchClassRoutine/);
