@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { DoorOpen, Edit2, RefreshCw, Save, Trash2, Users, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
-import { usePortalTheme } from '../hooks/usePortalTheme';
-import type { AppLanguage } from '../types/lms';
+import { usePortalTheme } from './PortalWorkspaceShell';
+import type { AppLanguage } from '../i18n/translations';
 
 type Resources = Awaited<ReturnType<typeof apiClient.getBranchResources>>;
 type Options = Awaited<ReturnType<typeof apiClient.getBranchLiveClassOptions>>;
