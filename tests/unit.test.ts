@@ -917,7 +917,7 @@ test('live-class reminder scheduler is wired into production startup with a pers
   const server = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
   const service = fs.readFileSync(path.resolve(process.cwd(), 'server/services/liveClassReminders.ts'), 'utf8');
   const migration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/032_live_class_reminder_deliveries.sql'), 'utf8');
-  assert.match(server, /startLiveClassReminderScheduler\(\)/);
+  assert.match(server, /if \(process\.env\.NODE_ENV === 'production'\) startLiveClassReminderScheduler\(\)/);
   assert.match(service, /setInterval\(run, 60_000\)/);
   assert.match(service, /reminderMinutes: 10 \| 30/);
   assert.match(service, /status = 'sent'/);
