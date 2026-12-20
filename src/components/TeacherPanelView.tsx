@@ -284,9 +284,9 @@ function TeacherTabContent({
       setBulkAttendanceStatuses((current) => Object.fromEntries(Object.entries(current).map(([uid, status]) => [
         uid, selected.some((student) => student.uid === uid) && !failedIds.includes(uid) ? '' : status,
       ])));
+      if (saved) await onReload();
       if (failedIds.length) setErrMsg(`Saved ${saved}; failed for: ${failedNames.join(', ')}`);
       else setNotice(`Attendance saved for ${saved} students on this page.`);
-      if (saved) await onReload();
     } catch (error) {
       setErrMsg(error instanceof Error ? error.message : 'Unable to save bulk attendance.');
     } finally {
