@@ -1720,6 +1720,12 @@ export function HomeShowcaseSections({
               </div>
             )}
 
+            <div className="mt-5 flex justify-center">
+              <button type="button" onClick={() => onNavigateView('activities')} className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-500/10 px-5 py-2.5 text-xs font-extrabold text-orange-100 shadow-lg shadow-orange-950/20 transition hover:border-orange-200/50 hover:bg-orange-500/20">
+                {lang === 'bn' ? 'সব কার্যক্রম ও অর্জন দেখুন' : 'Explore all activities & achievements'} <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
             {photoStoryImages.length > 1 && (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label={lang === 'bn' ? 'ছবি নির্বাচন' : 'Choose photo'}>
                 {photoStoryImages.map((photo, index) => (
