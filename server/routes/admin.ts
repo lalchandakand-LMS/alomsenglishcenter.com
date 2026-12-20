@@ -782,7 +782,7 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
         reviewedAt: String(a.reviewed_at || ''), linkedUserId: String(a.linked_user_id || ''),
         enrollmentId: String(a.enrollment_id || ''), createdAt: String(a.created_at), updatedAt: String(a.updated_at),
       })),
-      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit), summary,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load admission applications.';
@@ -865,6 +865,23 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records' + where, params),
     ]);
     const total = Number(count?.total || 0);
+    const summaryRow = await db.get<Record<string, number | string | null>>(
+      `SELECT COUNT(*) AS total,
+        SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
+        SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
+        SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
+        SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online,
+        SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline
+       FROM attendance_records`
+    );
+    const summary = {
+      total: Number(summaryRow?.total || 0),
+      present: Number(summaryRow?.present || 0),
+      late: Number(summaryRow?.late || 0),
+      absent: Number(summaryRow?.absent || 0),
+      online: Number(summaryRow?.online || 0),
+      offline: Number(summaryRow?.offline || 0),
+    };
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       attendance: rows.map((row) => ({
