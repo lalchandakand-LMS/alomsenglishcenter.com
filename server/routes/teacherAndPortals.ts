@@ -1753,8 +1753,8 @@ portalsRouter.patch('/branch/batches/:batchId', requireRole('branch_manager', 'a
       [req.params.batchId]
     );
     if (!current) { res.status(404).json({ error: 'Batch not found.' }); return; }
-    if (user.role !== 'admin' && String(current.branch_id || '') !== String(user.branchId || '')) {
-      res.status(403).json({ error: 'You can only update batches in your assigned branch.' });
+    if (user.role !== 'admin' && (!(await resolveBranchResourceScope(db, user)) || String(current.branch_id || '') !== String(user.branchId || ''))) {
+      res.status(403).json({ error: 'You can only update batches in your active assigned branch.' });
       return;
     }
     const name = body.name === undefined ? String(current.name) : String(body.name).trim();
@@ -1789,8 +1789,8 @@ portalsRouter.delete('/branch/batches/:batchId', requireRole('branch_manager', '
       [req.params.batchId]
     );
     if (!current) { res.status(404).json({ error: 'Batch not found.' }); return; }
-    if (user.role !== 'admin' && String(current.branch_id || '') !== String(user.branchId || '')) {
-      res.status(403).json({ error: 'You can only delete batches in your assigned branch.' });
+    if (user.role !== 'admin' && (!(await resolveBranchResourceScope(db, user)) || String(current.branch_id || '') !== String(user.branchId || ''))) {
+      res.status(403).json({ error: 'You can only delete batches in your active assigned branch.' });
       return;
     }
     const [enrollments, lessons, liveClasses, routines] = await Promise.all([
@@ -1849,8 +1849,8 @@ portalsRouter.patch('/branch/rooms/:roomId', requireRole('branch_manager', 'admi
     const body = req.body as { name?: string; capacity?: number; location?: string; active?: boolean };
     const current = await db.get<Record<string, unknown>>('SELECT * FROM branch_rooms WHERE id = ?', [req.params.roomId]);
     if (!current) { res.status(404).json({ error: 'Room not found.' }); return; }
-    if (user.role !== 'admin' && String(current.branch_id) !== String(user.branchId || '')) {
-      res.status(403).json({ error: 'You can only update rooms in your assigned branch.' });
+    if (user.role !== 'admin' && (!(await resolveBranchResourceScope(db, user)) || String(current.branch_id) !== String(user.branchId || ''))) {
+      res.status(403).json({ error: 'You can only update rooms in your active assigned branch.' });
       return;
     }
     const name = body.name === undefined ? String(current.name) : String(body.name).trim();
@@ -1862,10 +1862,19 @@ portalsRouter.patch('/branch/rooms/:roomId', requireRole('branch_manager', 'admi
     }
     const duplicate = await db.get('SELECT id FROM branch_rooms WHERE branch_id = ? AND LOWER(name) = LOWER(?) AND id <> ?', [String(current.branch_id), name, req.params.roomId]);
     if (duplicate) { res.status(409).json({ error: 'A room with this name already exists in this branch.' }); return; }
-    await db.run(
-      'UPDATE branch_rooms SET name = ?, capacity = ?, location = ?, active = ?, updated_at = ? WHERE id = ?',
-      [name, capacity, location, body.active === undefined ? Number(current.active ?? 1) : body.active ? 1 : 0, new Date().toISOString(), req.params.roomId]
-    );
+    const updatedAt = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE branch_rooms SET name = ?, capacity = ?, location = ?, active = ?, updated_at = ? WHERE id = ?',
+        [name, capacity, location, body.active === undefined ? Number(current.active ?? 1) : body.active ? 1 : 0, updatedAt, req.params.roomId]
+      );
+      if (name !== String(current.name)) {
+        await tx.run(
+          'UPDATE branch_class_routines SET room = ?, updated_at = ? WHERE branch_id = ? AND room = ?',
+          [name, updatedAt, String(current.branch_id), String(current.name)]
+        );
+      }
+    });
     res.json({ id: req.params.roomId, branchId: String(current.branch_id), name, capacity, location, active: body.active === undefined ? Number(current.active ?? 1) === 1 : Boolean(body.active) });
   } catch (error) {
     res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update branch room.' });
@@ -1878,8 +1887,8 @@ portalsRouter.delete('/branch/rooms/:roomId', requireRole('branch_manager', 'adm
     const user = req.user!;
     const current = await db.get<{ id: string; branch_id: string; name: string }>('SELECT id, branch_id, name FROM branch_rooms WHERE id = ?', [req.params.roomId]);
     if (!current) { res.status(404).json({ error: 'Room not found.' }); return; }
-    if (user.role !== 'admin' && String(current.branch_id) !== String(user.branchId || '')) {
-      res.status(403).json({ error: 'You can only delete rooms in your assigned branch.' });
+    if (user.role !== 'admin' && (!(await resolveBranchResourceScope(db, user)) || String(current.branch_id) !== String(user.branchId || ''))) {
+      res.status(403).json({ error: 'You can only delete rooms in your active assigned branch.' });
       return;
     }
     const routines = await db.get<{ total: number }>(
