@@ -21,6 +21,7 @@ import type {
   PaymentTransaction,
   SiteSettings,
   UserProfile,
+  UserRole,
 } from './types/lms';
 import {
   filterNotificationsByRole,
