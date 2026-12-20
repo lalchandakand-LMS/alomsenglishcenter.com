@@ -15,7 +15,7 @@ test('shared public footer is mounted once and participates in homepage section 
   assert.match(app, /!isPortalWorkspace && activeView !== 'home' && <PublicFooter settings=\{siteSettings\} branchManagers=\{branchManagers\} lang=\{lang\} onNavigateView=\{handleNavigateView\} \/>/);
   assert.match(home, /import \{ PublicFooter \} from '\.\/PublicFooter';/);
   assert.match(home, /<PublicFooter settings=\{settings\} branchManagers=\{branchManagers\} lang=\{lang\} onNavigateView=\{onNavigateView\} \/>/);
-  assert.match(home, /sectionOrderStyle\('footer'\)/);
+  assert.match(footer, /sectionOrderStyle\('footer'\)/);
   assert.equal((app.match(/<PublicFooter\b/g) || []).length, 1);
   assert.equal((home.match(/<PublicFooter\b/g) || []).length, 1);
   assert.match(footer, /homeSectionVisibility\?\.footer === false/);
