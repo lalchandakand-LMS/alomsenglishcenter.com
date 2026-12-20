@@ -591,7 +591,7 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
       draftCount: Number(drafts?.total || 0), trashedCount: Number(trashed?.total || 0),
       storeProductsCount: Number(storeProducts?.total || 0),
       lowStockCount: Number(lowStockCount?.total || 0),
-      lowStockProducts: lowStockProducts.map((row) => ({ id: String(row.id), title: String(row.title || ''), stockQuantity: Number(row.stock_quantity), lowStockThreshold: Number(row.low_stock_threshold || 5) })),
+      lowStockProducts: lowStockProducts.map((row) => ({ id: String(row.id), title: String(row.title || ''), stockQuantity: Number(row.stock_quantity), lowStockThreshold: Number(row.low_stock_threshold ?? 5) })),
       categoryCounts,
     });
   } catch {
