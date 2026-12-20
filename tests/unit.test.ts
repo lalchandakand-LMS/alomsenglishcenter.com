@@ -784,3 +784,26 @@ test('all homepage cards reuse the exact top learning-card frame and border geom
   assert.match(homepageSource, /'--aec-home-card-index': campuses\.length \+ idx/);
   assert.doesNotMatch(homepageSource, /\.aec-home-effects \.aec-glass-panel::after/);
 });
+
+
+test('Branch Manager dashboard renders upcoming live classes from branch-scoped schedule data', () => {
+  const portalRoutes = fs.readFileSync(
+    path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'),
+    'utf8'
+  );
+  const branchPanel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/BranchManagerPanelView.tsx'),
+    'utf8'
+  );
+  const apiClient = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/lib/apiClient.ts'),
+    'utf8'
+  );
+
+  assert.match(portalRoutes, /WHERE active = 1 AND scheduled_iso >= \? AND branch_name = \?/);
+  assert.match(portalRoutes, /liveClasses: liveClassRows\.map/);
+  assert.match(branchPanel, /liveClasses=\{liveClasses\}/);
+  assert.match(branchPanel, /Upcoming Class Schedule/);
+  assert.match(branchPanel, /No upcoming active live classes are scheduled for this branch\./);
+  assert.match(apiClient, /liveClasses: Array<\{/);
+});

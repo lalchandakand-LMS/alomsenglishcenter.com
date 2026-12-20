@@ -724,6 +724,11 @@ export const apiClient = {
     request<{
       branches: SiteSettings['campuses'];
       notices: SiteSettings['notices'];
+      liveClasses: Array<{
+    id: string; title: string; instructorName: string; track: string; branchName: string;
+    scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
+    courseId: string; batchId: string; classMode: string;
+  }>;
       attendance: AttendanceRecord[];
       admissions: Array<{
         id: string;
