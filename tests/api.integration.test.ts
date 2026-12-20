@@ -6762,6 +6762,7 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
   const courseId = `qa-weekly-course-${marker}`;
   const batchId = `qa-weekly-batch-${marker}`;
   let routineId = '';
+  let adminRoutineId = '';
   try {
     for (const [id, name] of [[branchA, 'QA Weekly Routine A'], [branchB, 'QA Weekly Routine B']]) {
       await db.run(
@@ -6842,6 +6843,7 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
       body: { branchId: branchA, courseId, batchId, teacherId: teacherUid, weekday: 4, startTime: '20:00', endTime: '21:00', mode: 'offline' },
     });
     assert.equal(adminCreated.status, 201);
+    adminRoutineId = adminCreated.data.id;
     const adminDeleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${adminCreated.data.id}`, {
       method: 'DELETE', token: adminRoutineToken,
     });
@@ -6888,6 +6890,7 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
   } finally {
     await db.run('DELETE FROM branch_class_routines WHERE branch_id IN (?, ?)', [branchA, branchB]);
     await db.run('DELETE FROM activity_logs WHERE actor_email = ? AND action_type LIKE ?', [`${managerUid}@integration.test`, 'branch_class_routine_%']);
+    if (adminRoutineId) await db.run('DELETE FROM activity_logs WHERE action_type LIKE ? AND summary LIKE ?', ['branch_class_routine_%', `%${adminRoutineId}%`]);
     await db.run('DELETE FROM guardian_reports WHERE guardian_id = ?', [guardianUid]);
     await db.run('DELETE FROM enrollments WHERE user_id IN (?, ?)', [studentA, studentB]);
     await db.run('DELETE FROM course_batches WHERE id = ?', [batchId]);
