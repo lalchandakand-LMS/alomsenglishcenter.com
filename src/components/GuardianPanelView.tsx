@@ -51,6 +51,7 @@ function GuardianContent({
   const studentAttendance = workspace.attendance.filter((item) => !selectedStudent || item.studentId === selectedStudent);
   const studentPayments = workspace.payments.filter((item) => !selectedStudent || item.userId === selectedStudent);
   const studentLiveClasses = workspace.liveClasses.filter((item) => !selectedStudent || item.studentIds.includes(selectedStudent));
+  const studentRoutines = workspace.routines.filter((item) => !selectedStudent || item.studentIds.includes(selectedStudent));
   const latest = [...studentReports].sort((a, b) =>
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   )[0];
@@ -189,14 +190,25 @@ function GuardianContent({
         </div></section>}
       {activeTab === 'routine' && <section className={panel}>
         <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-cyan-300"/><h2 className="font-extrabold">ক্লাস শিডিউল ও নোটিশ</h2></div>
-        <p className={muted + ' mt-2'}>শিক্ষার্থীর কোর্স/ব্যাচে নির্ধারিত আসন্ন লাইভ ক্লাস এবং সংশ্লিষ্ট শাখার নোটিশ।</p>
-        <div className="mt-4 space-y-2">{studentLiveClasses.map((item) => <article key={item.id} className={subPanel}>
-          <p className="font-bold">{item.title}</p><p className={muted}>{item.instructorName} · {item.branchName || item.track}</p><p className="mt-2 text-sm font-bold text-cyan-200">{new Date(item.scheduledIso).toLocaleString('bn-BD')}</p><p className={muted}>সময়কাল: {item.durationMinutes} মিনিট</p>
-        </article>)}
-        {!studentLiveClasses.length && <p className={muted}>এই শিক্ষার্থীর কোর্স/ব্যাচে এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।</p>}</div>
+        <p className={muted + ' mt-2'}>শিক্ষার্থীর সক্রিয় কোর্স ও ব্যাচ অনুযায়ী সাপ্তাহিক ক্লাস রুটিন, আসন্ন লাইভ ক্লাস এবং সংশ্লিষ্ট শাখার নোটিশ।</p>
+        <div className="mt-4 space-y-2">
+          {studentRoutines.map((item) => <article key={item.id} className={subPanel}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">{item.courseTitle}</p><span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[10px] font-bold text-cyan-200">{['রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার','শুক্রবার','শনিবার'][item.weekday]}</span></div>
+            <p className={muted + ' mt-1'}>{item.batchName} · {item.teacherName}</p>
+            <p className="mt-2 text-sm font-bold text-cyan-200">{item.startTime} – {item.endTime}</p>
+            <p className={muted}>{item.mode === 'online' ? 'অনলাইন' : item.mode === 'hybrid' ? 'হাইব্রিড' : 'অফলাইন'}{item.room ? ' · ' + item.room : ''}</p>
+          </article>)}
+          {!studentRoutines.length && <p className={muted}>এই শিক্ষার্থীর সক্রিয় ব্যাচে এখনো সাপ্তাহিক রুটিন প্রকাশ করা হয়নি।</p>}
+        </div>
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <h3 className="mb-3 flex items-center gap-2 font-bold"><CalendarClock className="h-4 w-4 text-cyan-300"/>আসন্ন লাইভ ক্লাস</h3>
+          <div className="space-y-2">{studentLiveClasses.map((item) => <article key={item.id} className={subPanel}>
+            <p className="font-bold">{item.title}</p><p className={muted}>{item.instructorName} · {item.branchName || item.track}</p><p className="mt-2 text-sm font-bold text-cyan-200">{new Date(item.scheduledIso).toLocaleString('bn-BD')}</p><p className={muted}>সময়কাল: {item.durationMinutes} মিনিট</p>
+          </article>)}
+          {!studentLiveClasses.length && <p className={muted}>এই শিক্ষার্থীর জন্য এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।</p>}</div>
         <div className="mt-5 border-t border-white/10 pt-4"><div className="mb-3 flex items-center gap-2"><Bell className="h-4 w-4 text-amber-300"/><h3 className="font-bold">শাখার নোটিশ</h3></div><div className="space-y-2">{workspace.notices.map((notice) => <article key={notice.id} className={subPanel}><div className="flex items-center justify-between gap-2"><p className="font-bold">{notice.titleBn || notice.titleEn}</p>{notice.pinned && <span className="text-[10px] font-bold text-amber-200">পিন করা</span>}</div><p className={muted + ' mt-1'}>{notice.bodyBn || notice.bodyEn}</p><p className={muted + ' mt-2'}>{notice.dateLabel}</p></article>)}
         {!workspace.notices.length && <p className={muted}>আপনার সন্তানের শাখায় কোনো সক্রিয় নোটিশ নেই।</p>}</div></div>
-        <p className="mt-4 text-[11px] text-amber-200/80">নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই; এখানে আসন্ন লাইভ ক্লাস ও শাখার নোটিশ দেখানো হয়।</p>
+        <p className="mt-4 text-[11px] text-amber-200/80">সাপ্তাহিক রুটিনের পরিবর্তন জানতে শাখা অফিসের নোটিশ দেখুন।</p>
       </section>}
       {activeTab === 'contact' && <section className={panel}><h2 className="font-extrabold">শিক্ষক / অ্যাডভাইজর যোগাযোগ</h2><p className={`${muted} mt-2`}>সাহায্যের জন্য AEC অ্যাডভাইজরের সঙ্গে যোগাযোগ করুন।</p><div className="mt-4 flex flex-wrap gap-2">{phone && <a className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white" href={`tel:+${phone.startsWith('0') ? `88${phone}` : phone}`}><Phone className="mr-2 inline h-4 w-4"/>কল করুন</a>}{whatsapp && <a className="rounded-xl bg-[#128C7E] px-4 py-3 text-sm font-bold text-white" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 inline h-4 w-4"/>WhatsApp</a>}</div></section>}
     </div>
@@ -209,7 +221,7 @@ export function GuardianPanelView({
   onNavigateView, onProfileUpdated,
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
-  const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], notices: [], attendanceTotal: 0, paymentTotal: 0, attendancePage: 1, paymentPage: 1, pageSize: 25 });
+  const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], routines: [], notices: [], attendanceTotal: 0, paymentTotal: 0, attendancePage: 1, paymentPage: 1, pageSize: 25 });
   const [attendancePage, setAttendancePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
   const [selectedStudent, setSelectedStudent] = useState('');
