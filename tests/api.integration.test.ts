@@ -3718,14 +3718,14 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     insertedAttendanceIds.push(id);
     await db.run(
       'INSERT INTO attendance_records (id, student_name, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, 'Analytics Test Student', 'Analytics Test Course', `${today}T10:00:00.000Z`, 'online', i % 2 === 0 ? 'present' : 'absent', 'admin-test', `${today}T10:00:00.000Z`]
+      [id, 'Analytics Test Student', 'Analytics Test Course', `${today}T10:00:00.000Z`, (['online', 'offline', 'hybrid'] as const)[i % 3], (['present', 'late', 'absent', 'excused'] as const)[i % 4], 'admin-test', `${today}T10:00:00.000Z`]
     );
   }
 
   const response = await apiJson<{ analytics: {
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
     pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
-    attendancePresentToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+    attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
@@ -3746,8 +3746,8 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const expectedPayments = await db.get<{ total: number; verifiedCount: number; verified: number; pending: number; pendingAmount: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount FROM payment_transactions"
   );
-  const expectedAttendance = await db.get<{ total: number; present: number; allTimeTotal: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
+  const expectedAttendance = await db.get<{ total: number; present: number; late: number; absent: number; excused: number; allTimeTotal: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
   );
   const expectedAdmissions = await db.get<{ total: number; pending: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending FROM admission_applications"
@@ -3775,6 +3775,9 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
+  assert.equal(summary.attendanceLateToday, Number(expectedAttendance?.late || 0));
+  assert.equal(summary.attendanceAbsentToday, Number(expectedAttendance?.absent || 0));
+  assert.equal(summary.attendanceExcusedToday, Number(expectedAttendance?.excused || 0));
   assert.equal(summary.totalAttendanceRecords, Number(expectedAttendance?.allTimeTotal || 0));
   assert.ok(summary.totalAttendanceRecords >= response.data.attendance.length, 'all-time attendance total must cover the bounded overview preview');
   assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
