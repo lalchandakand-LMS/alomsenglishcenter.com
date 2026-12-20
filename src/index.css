@@ -4295,14 +4295,12 @@ h1, h2, h3, h4, .font-display {
 
 
 /* Final source-of-truth for the top learning cards.
-/* Keep the highlight above the image and below the title layer. */
+   Keep the highlight above the image and below the title layer.
+   These final rules override earlier rim suppression and sweep-duration
+   experiments while preserving Admin-controlled sweep variables. */
 .aec-hero-track-card::after {
   transform: translate3d(0, 0, 12px) skewX(-16deg) !important;
 }
-
-   Earlier visual experiments left !important declarations that hid the 3D rim
-   and forced a different sweep duration. These final rules deliberately win
-   those conflicts while preserving the Admin-controlled sweep variables. */
 .aec-hero-track-card {
   border-width: 5px !important;
   border-style: solid !important;
