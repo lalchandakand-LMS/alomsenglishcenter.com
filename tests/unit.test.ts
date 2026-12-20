@@ -893,6 +893,8 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.match(apiClient, /createBranchClassRoutine/);
   assert.match(apiClient, /updateBranchClassRoutine/);
   assert.match(apiClient, /toggleBranchClassRoutine/);
+  assert.match(apiClient, /deleteBranchClassRoutine/);
+  assert.match(routineUi, /apiClient\\.deleteBranchClassRoutine\\(row\.id\)/);
   assert.match(branchPanel, /id: 'weekly-routine'/);
   assert.match(branchPanel, /<BranchWeeklyRoutineManager lang=\{lang\} \/>/);
   assert.match(routineUi, /data-testid="branch-weekly-routine-manager"/);
