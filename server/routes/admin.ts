@@ -876,7 +876,7 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
     const mode = String(req.query.mode || 'all');
     const status = String(req.query.status || 'all');
     const courseTitle = String(req.query.courseTitle || 'all').trim().slice(0, 120);
-    if (!['all', 'online', 'offline'].includes(mode) || !['all', 'present', 'late', 'absent'].includes(status)) {
+    if (!['all', 'online', 'offline', 'hybrid'].includes(mode) || !['all', 'present', 'late', 'absent', 'excused'].includes(status)) {
       res.status(400).json({ error: 'Invalid attendance mode or status filter.' });
       return;
     }
@@ -924,8 +924,9 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
         studentName: String(row.student_name || ''), studentEmail: String(row.student_email || ''),
         branchName: String(row.branch_name || ''), courseTitle: String(row.course_title || ''),
         sessionDate: String(row.session_date || ''), mode: String(row.mode || 'online'),
-        status: String(row.status || 'absent'), recordedBy: String(row.recorded_by || ''),
-        createdAt: String(row.created_at || ''),
+        status: String(row.status || 'absent'), teacherId: String(row.teacher_id || ''),
+        teacherName: String(row.teacher_name || ''), notes: String(row.notes || ''),
+        recordedBy: String(row.recorded_by || ''), createdAt: String(row.created_at || ''),
       })),
       page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit), summary,
     });
@@ -1796,13 +1797,13 @@ adminRouter.patch('/users/:uid/role', requireAdminPin, async (req: Authenticated
 
 adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
-    const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
+    const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline' | 'hybrid'; status?: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string };
     const sessionDate = String(body.sessionDate || '');
     const parsedSessionDate = new Date(sessionDate + 'T00:00:00.000Z');
     const isValidCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(sessionDate)
       && !Number.isNaN(parsedSessionDate.getTime())
       && parsedSessionDate.toISOString().slice(0, 10) === sessionDate;
-    if (!isValidCalendarDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+    if (!isValidCalendarDate || !['online', 'offline', 'hybrid'].includes(String(body.mode)) || !['present', 'late', 'absent', 'excused'].includes(String(body.status))) {
       res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
       return;
     }
@@ -1815,6 +1816,11 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
       res.status(404).json({ error: 'Attendance record not found.' });
       return;
     }
+    const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
+    if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
+    const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number }>("SELECT uid, display_name, active FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+    if (teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+    const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
     const resolvedCourse = existing.course_id
       ? null
       : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
@@ -1841,8 +1847,8 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
         await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
       }
       await tx.run(
-        'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?',
-        [sessionDate, body.mode, body.status, req.params.attendanceId]
+        'UPDATE attendance_records SET session_date = ?, mode = ?, status = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?',
+        [sessionDate, body.mode, body.status, teacherId || null, teacher?.display_name || '', notes, req.params.attendanceId]
       );
       await tx.run(
         'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
