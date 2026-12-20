@@ -861,6 +861,10 @@ export const apiClient = {
       monthly: Array<{ month: string; views: number; visitors: number }>;
     }>('/api/admin/visitor-analytics'),
 
+  getAdminAttendanceRoster: (courseId: string) => {
+    const params = new URLSearchParams({ courseId });
+    return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?' + params.toString());
+  },
   getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline'; status?: 'all' | 'present' | 'late' | 'absent'; courseTitle?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
