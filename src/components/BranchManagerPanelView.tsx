@@ -273,7 +273,7 @@ function BranchTabContent({
                   <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
                   <p className={mutedText}>{a.branchName} · {a.mode} · {a.sessionDate}</p>
                 </div>
-                <span className="font-bold uppercase text-emerald-400">{a.status}</span>
+                <span className={`font-bold uppercase ${a.status === 'present' ? 'text-emerald-400' : a.status === 'late' ? 'text-amber-400' : a.status === 'absent' ? 'text-rose-400' : 'text-slate-400'}`}>{a.status}</span>
               </div>
             ))}
           </div>
