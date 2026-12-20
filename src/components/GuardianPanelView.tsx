@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award, CalendarCheck, CalendarDays, CreditCard, Download,
+  Award, CalendarCheck, CreditCard, Download,
   FileText, LayoutDashboard, Lock, MessageCircle, Phone,
   Receipt, TrendingUp, Users, Wallet, Bell, BookOpen,
 } from 'lucide-react';
 import type {
-  AppNotification, AppView, AttendanceRecord, GlobalNoticeItem, GuardianReport, LiveClass, PaymentTransaction, SiteSettings, UserProfile,
+  AppNotification, AppView, GuardianReport, SiteSettings, UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
