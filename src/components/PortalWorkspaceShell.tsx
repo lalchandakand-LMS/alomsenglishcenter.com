@@ -139,31 +139,8 @@ export function PortalWorkspaceShell({
     if (activeParent) setExpandedNavItems((current) => current.includes(activeParent.id) ? current : [...current, activeParent.id]);
   }, [activeTab, navGroups]);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [liveClassNotifications, setLiveClassNotifications] = useState<AppNotification[]>([]);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const loadLiveClassNotifications = async () => {
-      try {
-        const next = await apiClient.getNotifications(lang);
-        if (active) setLiveClassNotifications(next);
-      } catch {
-        // Keep the rest of the portal notification feed available if the reminder API is temporarily unavailable.
-      }
-    };
-    if (user?.uid) {
-      void loadLiveClassNotifications();
-      const timer = window.setInterval(() => void loadLiveClassNotifications(), 60_000);
-      return () => {
-        active = false;
-        window.clearInterval(timer);
-      };
-    }
-    setLiveClassNotifications([]);
-    return () => { active = false; };
-  }, [role, user?.uid, lang]);
-
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [profileName, setProfileName] = useState(user?.displayName || userDisplayName);
   const [profilePhone, setProfilePhone] = useState(user?.phone || '');
@@ -256,8 +233,7 @@ export function PortalWorkspaceShell({
     }
   };
 
-  const displayNotifications = [...liveClassNotifications, ...notifications];
-  const unreadCount = countUnreadNotifications(displayNotifications, seenNotificationIds);
+  const unreadCount = countUnreadNotifications(notifications, seenNotificationIds);
   const seenSet = new Set(seenNotificationIds);
   const safeLogo = logoUrl && isSafeImageSrc(logoUrl) ? logoUrl : '/aec-logo.png';
   const safeAvatar = userAvatarUrl && isSafeImageSrc(userAvatarUrl) ? userAvatarUrl : '';
@@ -597,12 +573,7 @@ export function PortalWorkspaceShell({
                       <button
                         type="button"
                         data-testid="portal-mark-all-seen"
-                        onClick={() => {
-                          onMarkAllNotificationsSeen();
-                          if (liveClassNotifications.length) {
-                            void apiClient.markAllNotificationsRead().then(() => setLiveClassNotifications([])).catch(() => {});
-                          }
-                        }}
+                        onClick={onMarkAllNotificationsSeen}
                         className={`text-[11px] font-bold ${isSharedGlassWorkspace ? 'text-orange-400' : 'text-emerald-400'} hover:underline inline-flex items-center gap-1 cursor-pointer`}
                       >
                         <CheckCheck className="w-3.5 h-3.5" />
@@ -611,27 +582,20 @@ export function PortalWorkspaceShell({
                     )}
                   </div>
 
-                  {displayNotifications.length === 0 ? (
+                  {notifications.length === 0 ? (
                     <p className={`text-xs py-4 text-center ${mutedText}`}>
                       {lang === 'bn' ? 'কোনো নোটিফিকেশন নেই।' : 'No notifications right now.'}
                     </p>
                   ) : (
                     <div className="space-y-1.5 max-h-72 overflow-y-auto">
-                      {displayNotifications.map((n) => {
+                      {notifications.map((n) => {
                         const isSeen = seenSet.has(n.id);
                         return (
                           <button
                             key={n.id}
                             type="button"
                             onClick={() => {
-                              if (n.id.startsWith('live-reminder-')) {
-                                const notificationId = n.id.slice('live-reminder-'.length);
-                                void apiClient.markNotificationRead(notificationId)
-                                  .then(() => setLiveClassNotifications((current) => current.filter((item) => item.id !== n.id)))
-                                  .catch(() => {});
-                              } else {
-                                onMarkNotificationSeen(n.id);
-                              }
+                              onMarkNotificationSeen(n.id);
                               if (n.targetView && onNavigateView) {
                                 onNavigateView(n.targetView);
                                 setNotifOpen(false);
