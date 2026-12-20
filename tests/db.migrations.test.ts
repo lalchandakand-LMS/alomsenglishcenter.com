@@ -41,6 +41,8 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(userNotificationsTable?.name, 'user_notifications');
     const branchRoomsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'branch_rooms'");
     assert.equal(branchRoomsTable?.name, 'branch_rooms');
+    const branchRoomsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'branch_rooms'");
+    assert.equal(branchRoomsTable?.name, 'branch_rooms');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -80,6 +82,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '031_branch_class_routines.sql',
         '032_live_class_reminder_deliveries.sql',
         '033_user_notifications.sql',
+        '034_branch_rooms.sql',
         '034_branch_rooms.sql',
       ]
     );
@@ -322,7 +325,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 33);
+    assert.equal(migrations.length, 34);
   } finally {
     await db.close();
   }
