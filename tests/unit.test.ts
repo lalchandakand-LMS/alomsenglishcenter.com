@@ -925,7 +925,7 @@ test('Live class reminders are persisted, deduplicated and scoped to the signed-
   assert.match(reminderService, /'24h'/);
   assert.match(reminderService, /dedupeKey/);
   assert.match(reminderService, /liveClass\.scheduled_iso/);
-  assert.match(reminderService, /clearPendingLiveClassReminders/);
+  assert.match(reminderService, /clearLiveClassReminders/);
   assert.match(reminderService, /guardian_reports/);
   assert.match(reminderService, /runLiveClassReminderSweep/);
   assert.match(notificationRoutes, /WHERE user_id = \?/);
