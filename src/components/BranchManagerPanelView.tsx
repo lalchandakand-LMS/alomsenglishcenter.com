@@ -428,10 +428,11 @@ function BranchTabContent({
                 <option value="online">{t('অনলাইন','Online')}</option>
                 <option value="hybrid">Hybrid</option>
               </select>
-              <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+              <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' | 'excused' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="present">{t('উপস্থিত','Present')}</option>
                 <option value="late">{t('দেরিতে','Late')}</option>
                 <option value="absent">{t('অনুপস্থিত','Absent')}</option>
+                <option value="excused">{t('ছুটি অনুমোদিত','Excused')}</option>
               </select>
             </div>
             <button type="submit" disabled={!attForm.studentEmail || !attForm.courseTitle || attendanceOptionsLoading} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer disabled:opacity-50">
