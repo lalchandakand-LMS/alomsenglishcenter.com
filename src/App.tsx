@@ -579,7 +579,7 @@ export default function App() {
             : 'Visit your enrolled Classroom to complete Timed Exams and submit Assignments.',
         createdAtLabel: 'Today',
         targetRoles: ['student'] as UserRole[],
-        targetView: 'my-learning',
+        targetView: 'my-learning' as AppView,
       });
     }
 
