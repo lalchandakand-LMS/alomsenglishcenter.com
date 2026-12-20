@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   CalendarCheck,
@@ -89,6 +89,7 @@ function BranchTabContent({
   const t = (bn: string, en: string) => isBn ? bn : en;
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   type BranchAttendanceRow = Awaited<ReturnType<typeof apiClient.getBranchAttendance>>['attendance'][number];
+  const attendanceRegisterRequestRef = useRef(0);
   const [attendanceRegister, setAttendanceRegister] = useState<{ attendance: BranchAttendanceRow[]; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; loading: boolean; error: string }>({
     attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
   });
@@ -249,12 +250,14 @@ function BranchTabContent({
   };
 
   const fetchAttendanceRegister = useCallback(async (page = attendanceRegisterPage) => {
+    const requestId = ++attendanceRegisterRequestRef.current;
     setAttendanceRegister((current) => ({ ...current, loading: true, error: '' }));
     try {
       const result = await apiClient.getBranchAttendance({
         ...attendanceRegisterFilters, page, limit: 25,
         branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
       });
+      if (requestId !== attendanceRegisterRequestRef.current) return;
       if (page > result.totalPages && page > 1) {
         setAttendanceRegisterPage(result.totalPages);
         setAttendanceRegister((current) => ({ ...current, loading: false, error: '' }));
@@ -262,7 +265,7 @@ function BranchTabContent({
       }
       setAttendanceRegister({ ...result, loading: false, error: '' });
     } catch (error) {
-      setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
+      if (requestId === attendanceRegisterRequestRef.current) setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
     }
   }, [attendanceRegisterPage, attendanceRegisterFilters, selectedBranchId, user.role]);
   useEffect(() => {
