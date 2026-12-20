@@ -1681,7 +1681,7 @@ export function HomeShowcaseSections({
                     { icon: Radio, bn: 'লাইভ ক্লাস', en: 'Live classes' },
                     { icon: Video, bn: 'রেকর্ডেড লেসন', en: 'Recorded lessons' },
                     { icon: ClipboardCheck, bn: 'কুইজ ও প্র্যাকটিস', en: 'Quizzes & practice' },
-                    { icon: Wifi, bn: 'ক্যাশড কনটেন্টে অফলাইন অ্যাক্সেস', en: 'Offline access to cached content' },
+                    { icon: Smartphone, bn: 'হোম স্ক্রিন থেকে দ্রুত ক্লাসে প্রবেশ', en: 'Quick access from your home screen' },
                   ].map((feature) => (
                     <div key={feature.en} className="flex min-h-[66px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-3 py-3 backdrop-blur-md">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-300/20 bg-orange-400/10 text-orange-200"><feature.icon className="h-4 w-4" /></span>
