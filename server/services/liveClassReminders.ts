@@ -100,16 +100,23 @@ type InAppRecipient = {
 async function getEnrolledStudents(db: DatabaseAdapter, liveClass: ReminderClass): Promise<InAppRecipient[]> {
   const courseId = String(liveClass.course_id || '').trim();
   const batchId = String(liveClass.batch_id || '').trim();
-  if (!courseId || !batchId) return [];
-  const enrolledRows = await db.all<InAppRecipient>(
-    `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
-     FROM enrollments e
-     INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
-     INNER JOIN course_batches b ON b.id = e.batch_id AND b.course_id = e.course_id AND b.active = 1
-     INNER JOIN courses c ON c.id = e.course_id AND c.published = 1 AND c.trashed = 0
-     WHERE e.course_id = ? AND e.batch_id = ? AND e.status IN ('active', 'completed')`,
-    [courseId, batchId]
-  );
+  const enrolledRows = courseId && batchId
+    ? await db.all<InAppRecipient>(
+        `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
+         FROM enrollments e
+         INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
+         INNER JOIN course_batches b ON b.id = e.batch_id AND b.course_id = e.course_id AND b.active = 1
+         INNER JOIN courses c ON c.id = e.course_id AND c.published = 1 AND c.trashed = 0
+         WHERE e.course_id = ? AND e.batch_id = ? AND e.status IN ('active', 'completed')`,
+        [courseId, batchId]
+      )
+    : await db.all<InAppRecipient>(
+        `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
+         FROM live_class_bookings b
+         INNER JOIN users u ON u.uid = b.user_id AND u.role = 'student' AND u.active = 1
+         WHERE b.live_class_id = ?`,
+        [liveClass.id]
+      );
   const byUid = new Map<string, InAppRecipient>();
   for (const student of enrolledRows) {
     const uid = String(student.uid || '').trim();
