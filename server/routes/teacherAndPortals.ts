@@ -1544,8 +1544,8 @@ portalsRouter.patch(
       const db = getDb();
       const user = req.user!;
       const isAdmin = user.role === 'admin';
-      const row = await db.get<{ branch_id: string; active: number; weekday: number; start_time: string; end_time: string; teacher_id: string; batch_id: string }>(
-        'SELECT branch_id, active, weekday, start_time, end_time, teacher_id, batch_id FROM branch_class_routines WHERE id = ?',
+      const row = await db.get<{ branch_id: string; active: number; weekday: number; start_time: string; end_time: string; teacher_id: string; batch_id: string; room: string }>(
+        'SELECT branch_id, active, weekday, start_time, end_time, teacher_id, batch_id, room FROM branch_class_routines WHERE id = ?',
         [req.params.routineId]
       );
       if (!row) { res.status(404).json({ error: 'Weekly routine not found.' }); return; }
@@ -1556,8 +1556,8 @@ portalsRouter.patch(
       const next = Number(row.active) === 1 ? 0 : 1;
       if (next === 1) {
         const conflict = await db.get<{ id: string }>(
-          'SELECT id FROM branch_class_routines WHERE branch_id = ? AND weekday = ? AND active = 1 AND start_time < ? AND end_time > ? AND (teacher_id = ? OR batch_id = ?) AND id <> ? LIMIT 1',
-          [String(row.branch_id), row.weekday, row.end_time, row.start_time, row.teacher_id, row.batch_id, req.params.routineId]
+          'SELECT id FROM branch_class_routines WHERE branch_id = ? AND weekday = ? AND active = 1 AND start_time < ? AND end_time > ? AND (teacher_id = ? OR batch_id = ? OR (room = ? AND room <> '')) AND id <> ? LIMIT 1',
+          [String(row.branch_id), row.weekday, row.end_time, row.start_time, row.teacher_id, row.batch_id, row.room, req.params.routineId]
         );
         if (conflict) { res.status(409).json({ error: 'This teacher or batch already has an active class during the selected time.' }); return; }
       }
