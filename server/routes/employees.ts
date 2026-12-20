@@ -515,7 +515,7 @@ employeePortalRouter.get('/employee/attendance/options', requireRole('employee')
     const db = getDb();
     const [students, count] = await Promise.all([
       db.all<{ uid: string; email: string; display_name: string; phone: string }>(
-        `SELECT u.uid, u.email, u.display_name, u.phone
+        `SELECT u.uid, u.email, u.display_name, COALESCE(u.phone, '') AS phone
          FROM users u
          WHERE u.role = 'student' AND u.active = 1 AND u.branch_id = ?
            AND EXISTS (
