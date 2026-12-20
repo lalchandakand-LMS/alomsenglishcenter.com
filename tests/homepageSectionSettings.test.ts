@@ -71,10 +71,10 @@ test('homepage light sweep phases target cards, not the entire custom section wr
   const selectorStart = home.indexOf('const selector = [');
   const selectorEnd = home.indexOf('].join(\', \')', selectorStart);
   const selectorBlock = home.slice(selectorStart, selectorEnd);
-  assert.doesNotMatch(selectorBlock, /^\s*'\.aec-custom-home-section',/m);
-  assert.doesNotMatch(selectorBlock, /^\s*'\.aec-glass-panel',/m);
-  assert.match(selectorBlock, /rounded-2xl.*not\(\.aec-custom-home-section\)/);
-  assert.match(selectorBlock, /rounded-3xl.*not\(\.aec-custom-home-section\)/);
+  assert.doesNotMatch(selectorBlock, /aec-custom-home-section|aec-glass-panel|rounded-2xl|rounded-3xl/);
+  assert.match(selectorBlock, /\.aec-glass-card/);
+  assert.match(selectorBlock, /\.aec-magic-bento-card/);
+  assert.match(selectorBlock, /\.aec-classroom-feature-card/);
   const sweepStart = home.indexOf('.aec-home-effects .aec-glass-card::after');
   const sweepEnd = home.indexOf('{', sweepStart);
   assert.doesNotMatch(home.slice(sweepStart, sweepEnd), /aec-custom-home-section/);
