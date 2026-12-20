@@ -774,9 +774,13 @@ test('all homepage cards reuse the exact top learning-card frame and border geom
     'utf8'
   );
   assert.match(homepageSource, /Match every homepage card to the exact top-card frame with translucent glass-tone outer rims/);
-  assert.match(homepageSource, /padding: 1px 5px 5px 1px/);
+  assert.match(homepageSource, /padding: 1\.5px;/);
   assert.match(homepageSource, /border-radius: 36px/);
   assert.match(homepageSource, /rgba\(255,255,255,\.92\).*rgba\(220,244,255,\.72\).*rgba\(125,211,252,\.62\)/);
   assert.match(homepageSource, /blur\(18px\) saturate\(180%\)/);
   assert.match(homepageSource, /aec-home-shared-card-sweep/);
+  assert.match(homepageSource, /animation-delay: calc\(var\(--aec-home-card-index,0\) \* \.72s\)/);
+  assert.match(homepageSource, /'--aec-home-card-index': idx/);
+  assert.match(homepageSource, /'--aec-home-card-index': campuses\.length \+ idx/);
+  assert.doesNotMatch(homepageSource, /\.aec-home-effects \.aec-glass-panel::after/);
 });
