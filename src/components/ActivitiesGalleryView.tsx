@@ -34,7 +34,7 @@ export function ActivitiesGalleryView({ settings, lang, onBack }: ActivitiesGall
   const availableCategories = CATEGORY_LABELS.filter((category) => category === 'All'
     || updates.some((item) => (item.category || 'Learning Moments') === category));
   const formatDate = (value?: string) => {
-    if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return '';
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
     const date = new Date(value + 'T00:00:00');
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   };
