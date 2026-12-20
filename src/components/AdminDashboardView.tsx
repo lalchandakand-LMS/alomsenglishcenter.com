@@ -97,6 +97,7 @@ import {
   STORE_PRODUCT_CATEGORIES,
 } from '../utils/lmsLogic';
 import { formatLocalizedBdt, type AppLanguage } from '../i18n/translations';
+import { getDhakaDateKey } from '../utils/dhakaDate';
 import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
 import { ImagePickerField } from './ImagePickerField';
 import { AdminUpdateCenterTab } from './AdminUpdateCenterTab';
@@ -2857,7 +2858,7 @@ function AdminOperationsPanels({
   if (tab === 'payments-dashboard') {
     const verifiedPayments = payments.filter((item) => item.status === 'verified');
     const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
-    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
     const todayRevenue = verifiedPayments.filter((item) => item.createdAt.slice(0, 10) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     const pendingPayments = payments.filter((item) => item.status === 'pending');
     const rejectedPayments = payments.filter((item) => item.status === 'rejected');
@@ -3012,7 +3013,7 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'attendance-dashboard') {
-    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
     const todayAttendance = attendance.filter((item) => item.sessionDate === todayKey);
     const todayTotal = analyticsSummary?.attendanceTotalToday ?? todayAttendance.length;
     const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
@@ -3040,7 +3041,7 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
-    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const todayKey = getDhakaDateKey();
     const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso?.slice(0, 10) === todayKey);
     const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
     const upcomingExamCount = exams.filter((item) => item.active).length;
