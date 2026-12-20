@@ -3985,6 +3985,17 @@ h1, h2, h3, h4, .font-display {
   }
 }
 
+@keyframes aec-hero-card-full-surface-sweep {
+  0%, 10% { transform: translate3d(0,0,10px) skewX(-16deg); opacity: 0; }
+  22% { opacity: .38; }
+  52% { opacity: .48; }
+  78%, 100% { transform: translate3d(250%,0,10px) skewX(-16deg); opacity: 0; }
+}
+@keyframes aec-hero-card-rim-rotate {
+  to { --aec-hero-card-angle: 360deg; }
+}
+[data-testid="hero-category-cards"] > div { perspective: 1100px; }
+
 /* Consolidated homepage card finish.
    One source of truth for the top learning cards: raised frame, photo, sweep,
    rim and bilingual title each occupy a deliberate visual layer. */
