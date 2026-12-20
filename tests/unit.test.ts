@@ -745,14 +745,18 @@ test('top hero learning cards follow the supplied 3D glass card geometry and 6.4
 });
 
 
-test('final homepage card rules override legacy rim suppression and restore the configured sweep', () => {
+test('homepage learning cards keep one exact reference source without legacy rim or sweep overrides', () => {
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
-  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Final source-of-truth for the top learning cards.'));
-  assert.match(finalCardRules, /\.aec-hero-track-card::before\s*\{[\s\S]*?display: block !important;[\s\S]*?animation-name: aec-hero-card-rim-rotate !important;/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?animation-name: aec-hero-card-full-surface-sweep !important;[\s\S]*?animation-duration: var\(--aec-card-sweep-speed, 10s\) !important;/);
-  assert.match(finalCardRules, /border-width: 5px !important;/);
-  assert.match(finalCardRules, /background-clip: padding-box, border-box !important;/);
+  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Exact homepage learning-card reference — one authoritative rule set. */'));
+  assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1\.5px;[\s\S]*?border-radius: 36px;/);
+  assert.match(finalCardRules, /\.card-frame-muted[\s\S]*?padding:1\.5px 6\.5px 6\.5px 1\.5px;[\s\S]*?border-radius:36px;/);
+  assert.match(finalCardRules, /backdrop-filter:blur\(18px\) saturate\(180%\)/);
+  assert.match(finalCardRules, /height: 146px;[\s\S]*?border-radius: 30px;/);
+  assert.match(finalCardRules, /animation:light-sweep 6\.4s cubic-bezier\(\.35,0,\.25,1\) infinite;/);
+  assert.match(finalCardRules, /animation-duration:3\.2s;/);
+  assert.match(finalCardRules, /calc\(var\(--aec-home-card-index,0\)\*\.72s\)/);
+  assert.match(finalCardRules, /width: 166px !important;[\s\S]*?height: 64px !important;[\s\S]*?margin-top: 9px !important;/);
   assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(stylesheet, /translate3d\(0, 0, 12px\) skewX\(-16deg\)/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?transform: translate3d\(0, 0, 12px\) skewX\(-16deg\) !important;/);
+  assert.doesNotMatch(stylesheet, /\.aec-hero-track-card\s*\{[^}]*border-width:\s*5px\s*!important;/);
+  assert.doesNotMatch(stylesheet, /\.aec-hero-track-card::after\s*\{[^}]*animation-duration:\s*10s\s*!important;/);
 });
