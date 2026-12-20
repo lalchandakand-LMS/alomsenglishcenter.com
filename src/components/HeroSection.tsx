@@ -252,7 +252,7 @@ export function HeroSection({
               enabled: settings.heroTypographyAnimation?.enabled !== false,
               headlineEnabled: settings.heroTypographyAnimation?.headlineEnabled !== false,
               subheadlineEnabled: settings.heroTypographyAnimation?.subheadlineEnabled !== false,
-              durationMs: Math.min(1800, Math.max(120, settings.heroTypographyAnimation?.durationMs ?? 620)),
+              durationMs: Math.min(1800, Math.max(120, settings.heroTypographyAnimation?.durationMs ?? 640)),
               staggerMs: Math.min(120, Math.max(0, settings.heroTypographyAnimation?.staggerMs ?? 24)),
               riseDistancePx: Math.min(80, Math.max(0, settings.heroTypographyAnimation?.riseDistancePx ?? 22)),
               headlineColorStart: settings.heroTypographyAnimation?.headlineColorStart ?? '#FFFFFF',
