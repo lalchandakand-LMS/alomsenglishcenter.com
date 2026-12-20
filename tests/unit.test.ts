@@ -955,3 +955,14 @@ test('Live class email reminder cycle also creates persistent in-app notificatio
   assert.match(sqliteMigration, /dedupe_key TEXT NOT NULL UNIQUE/);
   assert.match(mysqlMigration, /UNIQUE KEY uq_user_notifications_dedupe/);
 });
+
+
+test('Admin destructive and approval actions use the existing accessible confirmation modal instead of native confirm dialogs', () => {
+  const adminView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AdminDashboardView.tsx'), 'utf8');
+  assert.doesNotMatch(adminView, /window\.confirm\(/);
+  assert.match(adminView, /saveConfirmOpen &&/);
+  assert.match(adminView, /role="dialog" aria-modal="true"/);
+  assert.match(adminView, /'revokeUserSession'/);
+  assert.match(adminView, /pendingAdminAction\.current/);
+});
+
