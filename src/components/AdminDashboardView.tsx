@@ -707,10 +707,10 @@ export function AdminDashboardView({
       groupLabel: lang === 'bn' ? 'কাজভিত্তিক ড্যাশবোর্ড' : 'Module Dashboards',
       items: [
         { id: 'course-dashboard', label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course Dashboard', icon: <BookOpen className="w-4 h-4" /> },
-        { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" />, badge: pendingPaymentsCount },
+        { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" /> },
         { id: 'marketing-dashboard', label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard', icon: <Megaphone className="w-4 h-4" /> },
         { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
-        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" />, badge: analyticsSummary?.totalAttendanceRecords ?? attendance.length },
+        { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" /> },
         { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
         { id: 'support', label: lang === 'bn' ? 'সাপোর্ট টিকিট' : 'Support Tickets', icon: <HeartHandshake className="w-4 h-4" /> },
         { id: 'live-classes-dashboard', label: lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard', icon: <Video className="w-4 h-4" /> },
