@@ -790,6 +790,24 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
   }
 });
 
+adminRouter.get('/attendance/roster', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
+    if (!courseId || courseId.length > 191) { res.status(400).json({ error: 'Select a valid course to load its enrolled student roster.' }); return; }
+    const db = getDb();
+    const course = await db.get<{ id: string; title: string }>('SELECT id, title FROM courses WHERE id = ? AND trashed = 0 LIMIT 1', [courseId]);
+    if (!course) { res.status(404).json({ error: 'Course not found or unavailable.' }); return; }
+    const [students, count] = await Promise.all([
+      db.all<Record<string, unknown>>(`SELECT DISTINCT u.uid, u.email, u.display_name, b.name_en AS branch_name FROM enrollments e INNER JOIN users u ON u.uid = e.user_id LEFT JOIN branches b ON b.id = u.branch_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1 ORDER BY u.display_name ASC, u.email ASC LIMIT 500`, [courseId]),
+      db.get<{ total: number | string }>(`SELECT COUNT(DISTINCT u.uid) AS total FROM enrollments e INNER JOIN users u ON u.uid = e.user_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1`, [courseId]),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ course: { id: course.id, title: course.title }, students: students.map((student) => ({ uid: String(student.uid), email: String(student.email || ''), displayName: String(student.display_name || ''), branchName: String(student.branch_name || 'Unassigned') })), total, truncated: total > students.length });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load the enrolled student roster.' });
+  }
+});
 adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);

@@ -1443,6 +1443,14 @@ test('4a. Lesson completion rejects a lesson ID that belongs to another course',
   );
   assert.ok(enrollment, 'checkout fixture must create the student course enrollment');
   await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+  const rosterWithoutPin = await apiJson('/api/admin/attendance/roster?courseId=ielts-band-8-mastery', { token: adminToken, skipPinToken: true });
+  assert.equal(rosterWithoutPin.status, 403, 'attendance roster must remain protected by the Admin PIN');
+  const roster = await apiJson<{ course: { id: string }; students: Array<{ uid: string; email: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?courseId=ielts-band-8-mastery', { token: adminToken });
+  assert.equal(roster.status, 200);
+  assert.equal(roster.data.course.id, 'ielts-band-8-mastery');
+  assert.ok(roster.data.students.some((student) => student.uid === studentUid && student.email === 'nabila.student@example.com'));
+  assert.ok(roster.data.total >= 1);
+  assert.equal(roster.data.truncated, false);
   try {
     const result = await apiJson<{ error: string }>('/api/learning/complete-lesson', {
       method: 'POST',

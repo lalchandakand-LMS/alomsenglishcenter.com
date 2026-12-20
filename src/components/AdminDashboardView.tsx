@@ -1224,6 +1224,45 @@ function AdminOperationsPanels({
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
+  const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
+  const [bulkCourseId, setBulkCourseId] = useState('');
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
+  const [bulkRoster, setBulkRoster] = useState<Array<{ uid: string; email: string; displayName: string; branchName: string }>>([]);
+  const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
+  const [bulkRosterTotal, setBulkRosterTotal] = useState(0);
+  const [bulkRosterTruncated, setBulkRosterTruncated] = useState(false);
+  const [bulkRosterLoading, setBulkRosterLoading] = useState(false);
+  const [bulkRosterError, setBulkRosterError] = useState<string | null>(null);
+  const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
+  const [bulkAttendanceMessage, setBulkAttendanceMessage] = useState<string | null>(null);
+  const loadBulkAttendanceRoster = useCallback(async (courseId: string) => {
+    setBulkCourseId(courseId); setBulkRoster([]); setBulkAttendanceStatuses({}); setBulkRosterTotal(0); setBulkRosterTruncated(false); setBulkRosterError(null); setBulkAttendanceMessage(null);
+    if (!courseId) return;
+    setBulkRosterLoading(true);
+    try { const result = await adminApi.getAdminAttendanceRoster(courseId); setBulkRoster(result.students); setBulkRosterTotal(result.total); setBulkRosterTruncated(result.truncated); }
+    catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to load enrolled students.'); }
+    finally { setBulkRosterLoading(false); }
+  }, [adminApi]);
+  const saveBulkAttendance = async () => {
+    const course = courses.find((item) => item.id === bulkCourseId && !item.trashed);
+    if (!course) { setBulkRosterError('Select a course first.'); return; }
+    const selected = bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid]));
+    if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
+    setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
+    let saved = 0; const failed: string[] = [];
+    try {
+      for (let offset = 0; offset < selected.length; offset += 8) {
+        const chunk = selected.slice(offset, offset + 8);
+        const results = await Promise.allSettled(chunk.map((student) => adminApi.recordAttendance({ studentEmail: student.email, courseTitle: course.title, sessionDate: bulkSessionDate, mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' })));
+        results.forEach((result, index) => { if (result.status === 'fulfilled') saved += 1; else failed.push(chunk[index].displayName || chunk[index].email); });
+      }
+      setBulkAttendanceMessage('Saved ' + saved + ' of ' + selected.length + ' attendance records.' + (failed.length ? ' Failed: ' + failed.join(', ') + '.' : ''));
+      if (saved > 0) await onReload();
+      if (failed.length === 0) setBulkAttendanceStatuses({});
+    } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to save class attendance.'); }
+    finally { setBulkAttendanceSaving(false); }
+  };
   const [courseOptionSearch, setCourseOptionSearch] = useState('');
   const [courseOptions, setBatchCourseOptions] = useState<Array<{ id: string; title: string; category: string; published: boolean }> | null>(null);
   const [courseOptionsLoading, setBatchCourseOptionsLoading] = useState(false);
@@ -1981,6 +2020,10 @@ function AdminOperationsPanels({
     const eligibleCourses = courses.filter((course) => !course.trashed && enrolledCourseIds.has(course.id));
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-12 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setAttendanceEntryMode('single')} className={`rounded-lg px-4 py-2 text-xs font-bold ${attendanceEntryMode === 'single' ? 'bg-blue-600 text-white' : 'border border-slate-500/20 text-slate-500'}`}>Single Student</button>
+          <button type="button" onClick={() => setAttendanceEntryMode('bulk')} className={`rounded-lg px-4 py-2 text-xs font-bold ${attendanceEntryMode === 'bulk' ? 'bg-emerald-600 text-white' : 'border border-slate-500/20 text-slate-500'}`}>Bulk Session</button>
+        </div>
         <form onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
@@ -2005,7 +2048,7 @@ function AdminOperationsPanels({
           } catch (error) {
             onNotify(error instanceof Error ? error.message : 'Unable to save attendance.');
           }
-        }} className={`xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+        }} className={`${attendanceEntryMode === 'single' ? '' : 'hidden'} xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Record Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Record a student's attendance for a course session.</p></div>
           {userOptionsError && <p role="alert" className="text-[11px] text-rose-500">{userOptionsError}</p>}
           <input aria-label="Search attendance students" value={userOptionSearch} onChange={(event) => setUserOptionSearch(event.target.value)} placeholder="Search student name, email or phone…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls}`} />
@@ -2018,6 +2061,18 @@ function AdminOperationsPanels({
           <button type="submit" disabled={!selectedStudent || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
           {studentOptions !== null && students.length === 0 && !userOptionsLoading && !userOptionsError && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
         </form>
+        <section className={`${attendanceEntryMode === 'bulk' ? '' : 'hidden'} xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+          <div><h2 className="text-sm font-extrabold">Bulk Class Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Load real enrolled students for one course and mark the class session together.</p></div>
+          <label className={`block text-[11px] ${mutedText}`}>Course<select value={bulkCourseId} onChange={(event) => void loadBulkAttendanceRoster(event.target.value)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="">Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
+          <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Session date<input type="date" value={bulkSessionDate} onChange={(event) => setBulkSessionDate(event.target.value)} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(event) => setBulkAttendanceMode(event.target.value as 'online' | 'offline')} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className={`text-xs font-bold ${mutedText}`}>{bulkRosterTotal} enrolled students</p><button type="button" disabled={!bulkRoster.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses(Object.fromEntries(bulkRoster.map((student) => [student.uid, 'present'])))} className="text-xs font-bold text-emerald-500 disabled:opacity-40">Mark all Present</button></div>
+          {bulkRosterTruncated && <p role="status" className="text-[11px] text-amber-500">Only the first 500 enrolled students are loaded. Bulk save is disabled to avoid silently missing students.</p>}
+          {bulkRosterLoading && <p className={`text-xs ${mutedText}`}>Loading enrolled students…</p>}
+          {bulkRosterError && <p role="alert" className="text-xs text-rose-500">{bulkRosterError}</p>}
+          {bulkAttendanceMessage && <p role="status" className="text-xs text-emerald-500">{bulkAttendanceMessage}</p>}
+          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{bulkRoster.map((student) => <div key={student.uid} className={`flex items-center gap-2 rounded-lg border border-slate-500/15 p-2 ${subPanelCls}`}><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{student.displayName}</p><p className={`truncate text-[10px] ${mutedText}`}>{student.email} · {student.branchName}</p></div><select aria-label={`Attendance status for ${student.displayName}`} value={bulkAttendanceStatuses[student.uid] || ''} onChange={(event) => setBulkAttendanceStatuses((current) => ({ ...current, [student.uid]: event.target.value as 'present' | 'late' | 'absent' | '' }))} className={`h-8 w-24 rounded-lg border px-1 text-[11px] ${inputCls}`}><option value="">Skip</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></div>)}</div>
+          <button type="button" disabled={bulkAttendanceSaving || bulkRosterLoading || !bulkRoster.length || bulkRosterTruncated || !bulkRoster.some((student) => Boolean(bulkAttendanceStatuses[student.uid]))} onClick={() => void saveBulkAttendance()} className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold">{bulkAttendanceSaving ? 'Saving class attendance…' : 'Save ' + bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid])).length + ' selected records'}</button>
+        </section>
         <section className={`xl:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-extrabold">Attendance Records ({attendanceTotal})</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Search and filter the complete attendance register.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={attendanceLoading || attendanceTotal === 0} onClick={async () => { try { const exported: AttendanceRecord[] = []; let page = 1; let totalPages = 1; do { const result = await adminApi.getAdminAttendance({ page, limit: 100, search: attendanceSearch, mode: attendanceModeFilter, status: attendanceStatusFilter, courseTitle: attendanceCourseFilter }); exported.push(...result.attendance); totalPages = Math.max(1, result.totalPages); page += 1; } while (page <= totalPages); const quote = (value: unknown) => { const raw = String(value ?? ''); const safe = /^[=+@-]/.test(raw) ? "'" + raw : raw; return '"' + safe.replace(/"/g, '""') + '"'; }; const columns: Array<keyof AttendanceRecord> = ['studentName', 'studentEmail', 'courseTitle', 'branchName', 'sessionDate', 'mode', 'status', 'recordedBy']; const csv = '\uFEFF' + [columns.join(','), ...exported.map((item) => columns.map((key) => quote(item[key])).join(','))].join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const link = document.createElement('a'); link.href = url; link.download = 'aec-attendance-records.csv'; document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); onNotify(`Exported ${exported.length} attendance records.`); } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to export attendance records.'); } }} className="text-xs font-bold text-emerald-500 disabled:opacity-50">Export CSV</button><button type="button" onClick={() => { setAttendanceSearch(''); setAttendanceModeFilter('all'); setAttendanceStatusFilter('all'); setAttendanceCourseFilter('all'); setAttendancePage(1); }} className="text-xs font-bold text-slate-400">Clear filters</button><button type="button" onClick={() => void onReload()} className="text-xs font-bold text-blue-500">Refresh</button></div></div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2"><input aria-label="Search attendance records" value={attendanceSearch} onChange={(event) => { setAttendanceSearch(event.target.value); setAttendancePage(1); }} placeholder="Search student, email, course or branch…" className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`} /><select aria-label="Filter attendance course" value={attendanceCourseFilter} onChange={(event) => { setAttendanceCourseFilter(event.target.value); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All courses</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}</select><select aria-label="Filter attendance mode" value={attendanceModeFilter} onChange={(event) => { setAttendanceModeFilter(event.target.value as typeof attendanceModeFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All modes</option><option value="online">Online</option><option value="offline">Offline</option></select><select aria-label="Filter attendance status" value={attendanceStatusFilter} onChange={(event) => { setAttendanceStatusFilter(event.target.value as typeof attendanceStatusFilter); setAttendancePage(1); }} className={`h-9 px-3 rounded-lg border text-xs ${inputCls}`}><option value="all">All statuses</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></div>
           <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className={`${mutedText} border-b border-slate-500/20`}><th className="py-2 pr-3">Student</th><th className="py-2 pr-3">Course</th><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Mode</th><th className="py-2">Status</th></tr></thead><tbody>{attendanceRows.map((item) => <tr key={item.id} className="border-b border-slate-500/10"><td className="py-2 pr-3 font-semibold">{item.studentName}</td><td className="py-2 pr-3">{item.courseTitle}</td><td className="py-2 pr-3">{editingAttendanceId === item.id ? <input aria-label="Attendance date" type="date" value={attendanceEditForm.sessionDate} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, sessionDate: event.target.value })} className="h-8 px-2 rounded border" /> : item.sessionDate}</td><td className="py-2 pr-3 capitalize">{editingAttendanceId === item.id ? <select aria-label="Attendance mode" value={attendanceEditForm.mode} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, mode: event.target.value as "online" | "offline" })} className="h-8 px-2 rounded border"><option value="online">Online</option><option value="offline">Offline</option></select> : item.mode}</td><td className="py-2 capitalize">{editingAttendanceId === item.id ? <div className="flex items-center gap-2"><select aria-label="Attendance status" value={attendanceEditForm.status} onChange={(event) => setAttendanceEditForm({ ...attendanceEditForm, status: event.target.value as "present" | "late" | "absent" })} className="h-8 px-2 rounded border"><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select><button type="button" onClick={async () => { try { await adminApi.updateAttendance(item.id, attendanceEditForm); setEditingAttendanceId(null); onNotify("Attendance record updated."); await onReload(); } catch (error) { onNotify(error instanceof Error ? error.message : "Unable to update attendance."); } }} className="text-emerald-500 font-bold">Save</button><button type="button" onClick={() => setEditingAttendanceId(null)} className="text-slate-400 font-bold">Cancel</button></div> : <div className="flex items-center gap-2">{item.status}<button type="button" onClick={() => { setEditingAttendanceId(item.id); setAttendanceEditForm({ sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="text-sky-500 font-bold">Edit</button></div>}</td></tr>)}</tbody></table></div>
