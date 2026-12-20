@@ -353,7 +353,9 @@ export function HeroSection({
                   >
                     <span className="aec-admission-badge-content inline-flex items-center justify-center gap-1">
                       <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-yellow-200" aria-hidden="true" />
-                      {lang === 'bn' ? 'ভর্তি চলছে' : 'Admission Going On'}
+                      {lang === 'bn'
+                        ? track.statusTagBn?.trim() || 'ভর্তি চলছে'
+                        : track.statusTagEn?.trim() || 'Admission Going On'}
                     </span>
                   </button>
 

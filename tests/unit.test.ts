@@ -667,3 +667,20 @@ test('homepage learning-card titles wrap safely for long Admin-authored bilingua
   assert.match(stylesheet, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
   assert.match(stylesheet, /@media \(max-width: 359px\)[\s\S]*?font-size: 12px !important;/);
 });
+
+test('homepage learning-card admission labels are editable in Bangla and English', () => {
+  const heroSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HeroSection.tsx'),
+    'utf8'
+  );
+  const cmsSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminWebsiteCmsTab.tsx'),
+    'utf8'
+  );
+  assert.match(cmsSource, /Admission label \(বাংলা\)/);
+  assert.match(cmsSource, /Admission label \(English\)/);
+  assert.match(cmsSource, /statusTagBn: e\.target\.value/);
+  assert.match(cmsSource, /statusTagEn: e\.target\.value/);
+  assert.match(heroSource, /track\.statusTagBn\?\.trim\(\) \|\| 'ভর্তি চলছে'/);
+  assert.match(heroSource, /track\.statusTagEn\?\.trim\(\) \|\| 'Admission Going On'/);
+});

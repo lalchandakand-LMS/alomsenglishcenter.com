@@ -1473,6 +1473,20 @@ export function AdminWebsiteCmsTab({
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
+                    <span className="font-semibold">Admission label (বাংলা)</span>
+                    <input value={track.statusTagBn || ''} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagBn: e.target.value } : item) };
+                    })} placeholder="যেমন: ভর্তি চলছে" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">Admission label (English)</span>
+                    <input value={track.statusTagEn || ''} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagEn: e.target.value } : item) };
+                    })} placeholder="e.g. Admission open" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
                     <span className="font-semibold">Category destination</span>
                     <input value={track.category} onChange={(e) => setDraft((prev) => {
                       const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
