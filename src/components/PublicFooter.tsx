@@ -49,8 +49,8 @@ export function PublicFooter({ settings, branchManagers, lang, onNavigateView }:
   const publicYouTube = (settings.socialLinks || []).find((link) =>
     link.active && link.platform === 'youtube' && /^https?:\/\//i.test(link.url.trim())
   );
-  const defaultHomeSectionOrder = ['branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'admission', 'store', 'footer'];
-  const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)].filter((key, index, list) => defaultHomeSectionOrder.includes(key) && list.indexOf(key) === index);
+  const defaultHomeSectionOrder = ['branches', 'catalog', 'online', 'offline', 'resources', 'teachers', 'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'faq', 'admission', 'store', ...(settings.customHomepageSections || []).map((section) => `custom:${section.id}`), 'footer'];
+  const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)].filter((key, index, list) => (defaultHomeSectionOrder.includes(key) || key.startsWith('custom:')) && list.indexOf(key) === index);
   defaultHomeSectionOrder.forEach((key) => { if (!homeSectionOrder.includes(key)) homeSectionOrder.push(key); });
   const sectionOrderStyle = (key: string) => ({
     order: homeSectionOrder.indexOf(key) < 0 ? 12 : homeSectionOrder.indexOf(key),
