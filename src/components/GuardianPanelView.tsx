@@ -5,9 +5,10 @@ import {
   Receipt, TrendingUp, Users, Wallet, Bell, BookOpen,
 } from 'lucide-react';
 import type {
-  AppNotification, AppView, GuardianReport, SiteSettings, UserProfile,
+  AppNotification, AppView, AttendanceRecord, GlobalNoticeItem, GuardianReport, LiveClass, PaymentTransaction, SiteSettings, UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { downloadPaymentReceipt, getPaymentReceiptBranding, printPaymentReceipt } from '../utils/paymentReceipt';
 import { PortalWorkspaceShell } from './PortalWorkspaceShell';
 import type { AppLanguage } from '../i18n/translations';
 
@@ -33,9 +34,11 @@ const formatDate = (value: string) => {
   }).format(date);
 };
 
+type GuardianWorkspace = Awaited<ReturnType<typeof apiClient.getGuardianWorkspace>>;
+
 function GuardianContent({
-  reports, hotline, userName, activeTab,
-}: { reports: GuardianReport[]; hotline: string; userName: string; activeTab: string }) {
+  reports, workspace, hotline, userName, activeTab, siteSettings,
+}: { reports: GuardianReport[]; workspace: GuardianWorkspace; hotline: string; userName: string; activeTab: string; siteSettings?: SiteSettings }) {
   const [selectedStudent, setSelectedStudent] = useState('');
   const students = useMemo(() => {
     const unique = new Map<string, GuardianReport>();
@@ -50,6 +53,9 @@ function GuardianContent({
   const studentReports = reports.filter((report) =>
     !selectedStudent || (report.studentId || report.studentName) === selectedStudent
   );
+  const studentAttendance = workspace.attendance.filter((item) => !selectedStudent || item.studentId === selectedStudent);
+  const studentPayments = workspace.payments.filter((item) => !selectedStudent || item.userId === selectedStudent);
+  const studentLiveClasses = workspace.liveClasses.filter((item) => !selectedStudent || item.studentIds.includes(selectedStudent));
   const latest = [...studentReports].sort((a, b) =>
     new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   )[0];
@@ -162,10 +168,41 @@ function GuardianContent({
         </>
       )}
 
-      {activeTab === 'attendance' && <section className={panel}><h2 className="font-extrabold">উপস্থিতির ইতিহাস</h2><p className={`${muted} mt-2`}>তারিখভিত্তিক উপস্থিতি, অনুপস্থিতি ও দেরির রেকর্ড দেখানোর জন্য Attendance Log API সংযুক্ত করা প্রয়োজন। বর্তমান রিপোর্টে শুধু সামগ্রিক উপস্থিতির শতাংশ আছে।</p><div className="mt-4 rounded-xl border border-dashed border-blue-200/20 p-6 text-center"><CalendarDays className="mx-auto h-8 w-8 text-cyan-300" /><p className="mt-2 text-sm font-bold">দৈনিক উপস্থিতির রেকর্ড পাওয়া যায়নি</p></div></section>}
+      {activeTab === 'attendance' && <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold">উপস্থিতির ইতিহাস</h2><p className={muted}>সংশ্লিষ্ট শিক্ষার্থীর তারিখভিত্তিক উপস্থিতি রেকর্ড</p></div><span className="rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-bold text-cyan-200">{studentAttendance.length} / {workspace.attendanceTotal}</span></div>
+        <div className="mt-4 space-y-2">{studentAttendance.map((item) => <article key={item.id} className={subPanel}>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold">{item.studentName} · {item.courseTitle}</p><p className={muted}>{formatDate(item.sessionDate)} · {item.mode === 'online' ? 'অনলাইন' : 'অফলাইন'}</p></div>
+          <span className={'rounded-full px-3 py-1 text-xs font-extrabold ' + (item.status === 'present' ? 'bg-emerald-400/15 text-emerald-200' : item.status === 'late' ? 'bg-amber-400/15 text-amber-200' : 'bg-rose-400/15 text-rose-200')}>{item.status === 'present' ? 'উপস্থিত' : item.status === 'late' ? 'দেরি' : 'অনুপস্থিত'}</span></div>
+        </article>)}
+        {!studentAttendance.length && <p className={muted}>এই শিক্ষার্থীর জন্য এখনো উপস্থিতির রেকর্ড নেই।</p>}
+        {workspace.attendanceTotal > workspace.attendance.length && <p className="text-[11px] text-amber-200">সাম্প্রতিক ২০০টি রেকর্ড দেখানো হচ্ছে।</p>}
+        </div></section>}
       {activeTab === 'results' && <section className={panel}><h2 className="font-extrabold">পরীক্ষা ও ফলাফল</h2><div className="mt-3 space-y-2">{studentReports.length ? studentReports.map((r) => <div key={r.id} className={subPanel}><div className="flex justify-between gap-3"><b>{r.reportPeriod}</b><b className="text-cyan-300">{r.examAverage}%</b></div><p className={muted}>{r.studentName} · {r.courseTitle || 'কোর্স উল্লেখ নেই'}</p></div>) : <p className={muted}>এখনো কোনো পরীক্ষার রিপোর্ট নেই।</p>}</div><p className={`${muted} mt-3`}>বিষয়ভিত্তিক IELTS/ইংরেজি দক্ষতার স্কোর আলাদাভাবে সংরক্ষিত হলে এখানে দেখানো যাবে।</p></section>}
-      {activeTab === 'fees' && <section className={panel}><div className="flex items-center gap-2"><Receipt className="h-5 w-5 text-amber-300"/><h2 className="font-extrabold">ফি ও পেমেন্ট রসিদ</h2></div><p className={`${muted} mt-2`}>বর্তমান Guardian Report-এ কেবল ফি স্ট্যাটাস আছে; লেনদেন, টাকার পরিমাণ, রসিদ URL বা Pay Now API যুক্ত নেই।</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className={subPanel}><p className={muted}>রিপোর্টে পরিশোধিত</p><p className="mt-1 text-2xl font-bold text-emerald-300">{paidCount}</p></div><div className={subPanel}><p className={muted}>রিপোর্টে বকেয়া</p><p className="mt-1 text-2xl font-bold text-amber-300">{dueCount}</p></div></div></section>}
-      {activeTab === 'routine' && <section className={panel}><div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-cyan-300"/><h2 className="font-extrabold">ক্লাস রুটিন ও নোটিশ</h2></div><p className={`${muted} mt-2`}>Guardian portal-এর জন্য নির্দিষ্ট রুটিন ও ক্যাম্পাস নোটিশ API এখনো সংযুক্ত নেই।</p><div className="mt-4 rounded-xl border border-dashed border-blue-200/20 p-6 text-center"><Bell className="mx-auto h-8 w-8 text-cyan-300"/><p className="mt-2 text-sm">নতুন নোটিশ বা রুটিন পাওয়া যায়নি।</p></div></section>}
+      {activeTab === 'fees' && <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold">ফি ও পেমেন্ট রসিদ</h2><p className={muted}>শিক্ষার্থীর সংরক্ষিত লেনদেনের তথ্য</p></div><span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-200">{studentPayments.length} / {workspace.paymentTotal}</span></div>
+        <div className="mt-4 space-y-3">{studentPayments.map((payment) => {
+          const branding = getPaymentReceiptBranding(payment, siteSettings);
+          return <article key={payment.id} className={subPanel}>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-bold">{payment.courseTitle}</p><p className={muted}>{payment.txId} · {payment.gateway} · {formatDate(payment.createdAt)}</p><p className="mt-2 text-xl font-extrabold text-amber-200">৳{payment.amountBdt.toLocaleString('bn-BD')}</p></div>
+            <span className={'rounded-full px-3 py-1 text-xs font-extrabold ' + (payment.status === 'verified' ? 'bg-emerald-400/15 text-emerald-200' : payment.status === 'pending' ? 'bg-amber-400/15 text-amber-200' : 'bg-rose-400/15 text-rose-200')}>{payment.status === 'verified' ? 'যাচাইকৃত' : payment.status === 'pending' ? 'অপেক্ষমাণ' : 'বাতিল'}</span></div>
+            {payment.verificationNote && <p className={muted + ' mt-2'}>নোট: {payment.verificationNote}</p>}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3"><button type="button" onClick={() => printPaymentReceipt(payment, branding)} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white">প্রিন্ট / PDF</button><button type="button" onClick={() => downloadPaymentReceipt(payment, branding)} className="rounded-lg border border-orange-300/30 px-3 py-2 text-xs font-bold text-orange-100">রসিদ ডাউনলোড</button></div>
+          </article>;
+        })}
+        {!studentPayments.length && <p className={muted}>এই শিক্ষার্থীর নামে কোনো পেমেন্ট লেনদেন পাওয়া যায়নি।</p>}
+        {workspace.paymentTotal > workspace.payments.length && <p className="text-[11px] text-amber-200">সাম্প্রতিক ২০০টি লেনদেন দেখানো হচ্ছে।</p>}
+        </div></section>}
+      {activeTab === 'routine' && <section className={panel}>
+        <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-cyan-300"/><h2 className="font-extrabold">ক্লাস শিডিউল ও নোটিশ</h2></div>
+        <p className={muted + ' mt-2'}>শিক্ষার্থীর কোর্স/ব্যাচে নির্ধারিত আসন্ন লাইভ ক্লাস এবং সংশ্লিষ্ট শাখার নোটিশ।</p>
+        <div className="mt-4 space-y-2">{studentLiveClasses.map((item) => <article key={item.id} className={subPanel}>
+          <p className="font-bold">{item.title}</p><p className={muted}>{item.instructorName} · {item.branchName || item.track}</p><p className="mt-2 text-sm font-bold text-cyan-200">{new Date(item.scheduledIso).toLocaleString('bn-BD')}</p><p className={muted}>সময়কাল: {item.durationMinutes} মিনিট</p>
+        </article>)}
+        {!studentLiveClasses.length && <p className={muted}>এই শিক্ষার্থীর কোর্স/ব্যাচে এখনো কোনো আসন্ন লাইভ ক্লাস নির্ধারিত নেই।</p>}</div>
+        <div className="mt-5 border-t border-white/10 pt-4"><div className="mb-3 flex items-center gap-2"><Bell className="h-4 w-4 text-amber-300"/><h3 className="font-bold">শাখার নোটিশ</h3></div><div className="space-y-2">{workspace.notices.map((notice) => <article key={notice.id} className={subPanel}><div className="flex items-center justify-between gap-2"><p className="font-bold">{notice.titleBn || notice.titleEn}</p>{notice.pinned && <span className="text-[10px] font-bold text-amber-200">পিন করা</span>}</div><p className={muted + ' mt-1'}>{notice.bodyBn || notice.bodyEn}</p><p className={muted + ' mt-2'}>{notice.dateLabel}</p></article>)}
+        {!workspace.notices.length && <p className={muted}>আপনার সন্তানের শাখায় কোনো সক্রিয় নোটিশ নেই।</p>}</div></div>
+        <p className="mt-4 text-[11px] text-amber-200/80">নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই; এখানে আসন্ন লাইভ ক্লাস ও শাখার নোটিশ দেখানো হয়।</p>
+      </section>}
       {activeTab === 'contact' && <section className={panel}><h2 className="font-extrabold">শিক্ষক / অ্যাডভাইজর যোগাযোগ</h2><p className={`${muted} mt-2`}>সাহায্যের জন্য AEC অ্যাডভাইজরের সঙ্গে যোগাযোগ করুন।</p><div className="mt-4 flex flex-wrap gap-2">{phone && <a className="rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white" href={`tel:+${phone.startsWith('0') ? `88${phone}` : phone}`}><Phone className="mr-2 inline h-4 w-4"/>কল করুন</a>}{whatsapp && <a className="rounded-xl bg-[#128C7E] px-4 py-3 text-sm font-bold text-white" href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 inline h-4 w-4"/>WhatsApp</a>}</div></section>}
     </div>
   );
@@ -177,16 +214,20 @@ export function GuardianPanelView({
   onNavigateView, onProfileUpdated,
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
+  const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], notices: [], attendanceTotal: 0, paymentTotal: 0 });
   const [activeTab, setActiveTab] = useState('overview');
   const [loadError, setLoadError] = useState('');
   const allowed = user?.role === 'guardian' || user?.role === 'admin';
 
   useEffect(() => {
     if (!allowed) return;
-    apiClient.getGuardianOverview().then(setReports).catch((error: unknown) => {
+    Promise.all([apiClient.getGuardianOverview(), apiClient.getGuardianWorkspace()]).then(([nextReports, nextWorkspace]) => {
+      setReports(nextReports);
+      setWorkspace(nextWorkspace);
+    }).catch((error: unknown) => {
       setLoadError(error instanceof Error ? error.message : 'রিপোর্ট লোড করা যায়নি।');
     });
-  }, [allowed]);
+  }, [allowed, user?.uid]);
 
   if (!user) return (
     <section className="mx-auto max-w-2xl px-4 py-16 text-center"><div className="rounded-2xl border border-slate-200 bg-white p-10"><Users className="mx-auto mb-3 h-9 w-9 text-emerald-600"/><h1 className="text-xl font-extrabold text-slate-900">অভিভাবক লগইন প্রয়োজন</h1><p className="mt-2 text-sm text-slate-600">সন্তানের রিপোর্ট দেখতে লগইন করুন।</p><button type="button" onClick={onSignIn} className="mt-5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white">লগইন</button></div></section>
@@ -217,7 +258,7 @@ export function GuardianPanelView({
       onProfileUpdated={onProfileUpdated}
     >
       {loadError && <p role="alert" className="mb-3 rounded-xl border border-rose-300/20 bg-rose-500/10 p-3 text-sm text-rose-200">রিপোর্ট লোড হয়নি: {loadError}</p>}
-      <GuardianContent reports={reports} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab}/>
+      <GuardianContent reports={reports} workspace={workspace} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab} siteSettings={siteSettings}/>
     </PortalWorkspaceShell>
   );
 }
