@@ -1118,7 +1118,7 @@ export interface SiteSettings {
     resendCooldownSeconds: number;
     resendLimitPerWindow: number;
   };
-  homeSectionVisibility?: Partial<Record<'learning-path' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'admission' | 'store' | 'photoStoryCarousel' | 'footer', boolean>>;
+  homeSectionVisibility?: Partial<Record<'learning-path' | 'hero-slider' | 'branches' | 'catalog' | 'online' | 'offline' | 'resources' | 'teachers' | 'stats' | 'testimonials' | 'notices' | 'faq' | 'admission' | 'store' | 'photoStoryCarousel' | 'footer', boolean>>;
   /** Keys explicitly changed in the Admin homepage visibility panel. */
   homeSectionVisibilityEdited?: string[];
   /** Admin-editable bilingual hero copy for each program landing page. */
