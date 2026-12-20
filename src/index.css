@@ -1112,8 +1112,8 @@ h4,
   backdrop-filter: blur(28px) saturate(155%);
 }.aec-portal-glass.aec-admin-light > div > header,
 .aec-portal-glass.aec-admin-light > div > footer{
-  background-color: rgba(245, 249, 255, .68) !important;
-  background-image: linear-gradient(110deg, rgba(255,255,255,.82), rgba(232,241,255,.46)) !important;
+  background-color: rgba(248, 250, 252, .96) !important;
+  background-image: linear-gradient(110deg, rgba(255,255,255,.98), rgba(241,247,255,.94)) !important;
   border-color: rgba(66, 100, 145, .18) !important;
   color: #17243b !important;
 }.aec-portal-glass.aec-admin-light main{
@@ -2052,7 +2052,15 @@ h4,
   box-shadow: 0 8px 28px rgba(0, 0, 0, .18) !important;
   backdrop-filter: blur(22px) saturate(145%);
   -webkit-backdrop-filter: blur(22px) saturate(145%);
-}.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div > main{
+}.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div > footer{
+  background: rgba(7, 18, 39, .96) !important;
+  background-image: linear-gradient(90deg, rgba(56, 189, 248, .055), transparent 72%) !important;
+  border-top: 1px solid rgba(56, 189, 248, .20) !important;
+  color: #94a3b8 !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+.aec-admin-reference-theme:has(.aec-admin-dark) .aec-portal-glass > div > main{
   color: #f4f8ff !important;
 }.aec-admin-reference-theme:has(.aec-admin-dark) .aec-admin-reference-hero{
   border-color: rgba(56, 189, 248, .34) !important;
