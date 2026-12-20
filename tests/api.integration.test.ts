@@ -4151,6 +4151,8 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(noAttendanceManage.status, 403, 'employee must not change attendance without the explicit permission');
   const noAttendanceCreate = await apiJson('/api/employee/attendance', { method: 'POST', token: employeeToken, body: { studentEmail: 'student@example.com', courseTitle: 'Test Course', sessionDate: '2026-12-01', mode: 'offline', status: 'present' } });
   assert.equal(noAttendanceCreate.status, 403, 'employee must not create attendance without the explicit permission');
+  const noAttendanceOptions = await apiJson('/api/employee/attendance/options', { token: employeeToken });
+  assert.equal(noAttendanceOptions.status, 403, 'attendance roster options must require attendance.manage');
   const adminRouteDenied = await apiJsonRaw('/api/admin/employees', { token: employeeToken, pinToken: adminPinToken });
   assert.equal(adminRouteDenied.status, 403, 'employee must never enter Admin routes even with an Admin-bound PIN token');
   const pinDenied = await apiJsonRaw('/api/admin/verify-pin', { method: 'POST', token: employeeToken, body: { pin: '492817' } });
@@ -4185,6 +4187,10 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   await db.run(
     'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
     [testStudentUid, testStudentUid, testStudentEmail, 'test-hash-not-used-for-login', 'Employee Payment Student', '', 'student', branch.id, new Date().toISOString()],
+  );
+  await db.run(
+    "INSERT INTO enrollments (id, user_id, course_id, enrolled_at, status) VALUES (?, ?, ?, ?, 'active')",
+    ['enr-employee-options-' + crypto.randomUUID(), testStudentUid, testCourse.id, new Date().toISOString()],
   );
   const ownCertificateId = 'cert-employee-own-' + crypto.randomUUID();
   const ownCertificateCode = 'AEC-EMP-OWN-' + crypto.randomUUID().slice(0, 8).toUpperCase();
@@ -4236,6 +4242,12 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   });
   assert.equal(relogin.status, 200);
   const newToken = relogin.data.token;
+  const attendanceOptions = await apiJson<{ students: Array<{ uid: string; email: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/employee/attendance/options', { token: newToken });
+  assert.equal(attendanceOptions.status, 200);
+  const eligibleStudent = attendanceOptions.data.students.find((student) => student.uid === testStudentUid);
+  assert.ok(eligibleStudent, 'attendance options must include eligible students from the assigned branch');
+  assert.ok(eligibleStudent.courses.some((course) => course.id === testCourse.id && course.title === testCourse.title), 'attendance options must include only courses the student is enrolled in');
+  assert.equal(typeof attendanceOptions.data.truncated, 'boolean');
   const invalidEmployeeAttendance = await apiJson('/api/employee/attendance', {
     method: 'POST', token: newToken,
     body: { studentEmail: 'not-an-email', courseTitle: '', sessionDate: '2026-02-30', mode: 'onsite', status: 'unknown' },
