@@ -36,7 +36,7 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
     setLoading(true);
     try {
       const [nextRows, nextOptions] = await Promise.all([
-        apiClient.getBranchClassRoutines(),
+        apiClient.getBranchClassRoutines(isAdmin ? form.branchId : ''),
         apiClient.getBranchLiveClassOptions(),
       ]);
       setRows(nextRows);
@@ -47,7 +47,7 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
     } finally {
       setLoading(false);
     }
-  }, [bn, assignedBranchId]);
+  }, [bn, assignedBranchId, isAdmin, form.branchId]);
 
   useEffect(() => { void load(); }, [load]);
 
