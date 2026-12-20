@@ -916,6 +916,13 @@ export interface PhotoStoryCarouselImage {
   url: string;
   altBn: string;
   altEn: string;
+  /** Optional editorial details for a curated Facebook/social update. */
+  captionBn?: string;
+  captionEn?: string;
+  category?: string;
+  publishedAt?: string;
+  sourceUrl?: string;
+  featured?: boolean;
   active: boolean;
 }
 
