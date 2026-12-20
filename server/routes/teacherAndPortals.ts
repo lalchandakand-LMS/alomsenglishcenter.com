@@ -1317,8 +1317,9 @@ portalsRouter.patch(
       if (!existing) { res.status(404).json({ error: 'Attendance record not found in your assigned scope.' }); return; }
       const teacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
       if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
-      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number }>("SELECT uid, display_name, active FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
       if (teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+      if (user.role === 'branch_manager' && teacherId && String(teacher?.branch_id || '') !== String(user.branchId || '')) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
       if (user.role === 'teacher' && teacherId && teacherId !== user.uid) { res.status(403).json({ error: 'Teachers cannot assign attendance to another teacher.' }); return; }
       const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
       const resolvedCourse = existing.course_id
@@ -1475,8 +1476,9 @@ portalsRouter.post(
       }
       const teacherId = requestedTeacherId || String(course.instructor_id || '');
       if (teacherId.length > 96) { res.status(400).json({ error: 'Invalid teacher selection.' }); return; }
-      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number }>("SELECT uid, display_name, active FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; active: number; branch_id: string }>("SELECT uid, display_name, active, COALESCE(branch_id, '') AS branch_id FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
       if (teacherId && (!teacher || Number(teacher.active) !== 1)) { res.status(400).json({ error: 'Select an active teacher.' }); return; }
+      if (req.user!.role === 'branch_manager' && teacherId && String(teacher?.branch_id || '') !== assignedBranchId) { res.status(403).json({ error: 'You can only assign teachers from your branch.' }); return; }
       if (req.user!.role === 'teacher' && (String(course.instructor_id || '') !== req.user!.uid || teacherId !== req.user!.uid)) {
         res.status(403).json({ error: 'Teachers can only record attendance for their assigned courses.' });
         return;
