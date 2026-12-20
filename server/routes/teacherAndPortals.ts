@@ -2311,12 +2311,12 @@ portalsRouter.get(
                 b.name AS batch_name, t.display_name AS teacher_name,
                 s.uid AS student_id, s.display_name AS student_name
          FROM branch_class_routines r
-         INNER JOIN enrollments e ON e.course_id = r.course_id AND e.batch_id = r.batch_id AND e.status IN ('active', 'completed')
+         INNER JOIN enrollments e ON e.course_id = r.course_id AND e.batch_id = r.batch_id AND e.status = 'active'
          INNER JOIN users s ON s.uid = e.user_id AND s.role = 'student' AND s.branch_id = r.branch_id
          INNER JOIN courses c ON c.id = r.course_id
          INNER JOIN course_batches b ON b.id = r.batch_id
          INNER JOIN users t ON t.uid = r.teacher_id AND t.role = 'teacher'
-         WHERE r.active = 1 AND s.uid IN (${placeholders})
+         WHERE r.active = 1 AND b.active = 1 AND c.trashed = 0 AND s.uid IN (${placeholders})
          ORDER BY r.weekday ASC, r.start_time ASC, r.id ASC, s.display_name ASC`,
         studentIds
       );
