@@ -26,6 +26,7 @@ import type {
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import { downloadAttendanceCsv } from '../utils/attendanceCsv';
+import { BranchLiveClassScheduleManager } from './BranchLiveClassScheduleManager';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
