@@ -564,7 +564,7 @@ export default function App() {
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[],
         targetView: 'home',
       }))];
 
@@ -577,7 +577,7 @@ export default function App() {
             ? 'আপনার এনরোল করা কোর্সের ক্লাসরুমে গিয়ে Exam ও Assignment জমা দিন।'
             : 'Visit your enrolled Classroom to complete Timed Exams and submit Assignments.',
         createdAtLabel: 'Today',
-        targetRoles: ['student'],
+        targetRoles: ['student'] as UserRole[],
         targetView: 'my-learning',
       });
     }
