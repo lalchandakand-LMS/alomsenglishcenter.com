@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CalendarClock, Check, Edit2, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { AppLanguage } from '../i18n/translations';
 import type { LiveClass } from '../types/lms';
@@ -45,7 +45,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
         apiClient.getBranchLiveClasses(),
         apiClient.getBranchLiveClassOptions(),
       ]);
-      setRows(nextRows as ScheduleRow[]);
+      setRows(nextRows);
       setOptions(nextOptions);
       setForm((current) => ({
         ...current,
@@ -76,7 +76,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
     setPendingDeleteId('');
   };
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
     const scheduledDate = new Date(form.scheduledLocal);
