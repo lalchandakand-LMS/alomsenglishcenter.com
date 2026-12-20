@@ -160,7 +160,19 @@ export function HeroSection({
     { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', colorFrom: '#38BDF8', colorTo: '#0284C7', imageUrl: 'https://images.unsplash.com/photo-1758270705696-ec9caffc73dd?auto=format&fit=crop&w=900&q=85', icon: PenLine },
     { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', colorFrom: '#4ADE80', colorTo: '#16A34A', imageUrl: 'https://images.unsplash.com/photo-1780844824566-2fb198a6b93c?auto=format&fit=crop&w=900&q=85', icon: Baby },
     { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', colorFrom: '#10B981', colorTo: '#047857', imageUrl: 'https://images.unsplash.com/photo-1744809482817-9a9d4fc280af?auto=format&fit=crop&w=900&q=85', icon: BriefcaseBusiness },
-  ].map((item, index) => ({ ...item, ...savedHeroTracks.find((saved) => saved.id === item.id), icon: item.icon, order: savedHeroTracks.find((saved) => saved.id === item.id)?.order ?? index + 1 }))
+  ].map((item, index) => {
+    const saved = savedHeroTracks.find((candidate) => candidate.id === item.id);
+    const savedImageUrl = saved?.imageUrl || '';
+    // Replace only the six legacy bundled defaults; preserve every Admin-uploaded/custom URL.
+    const legacyDefaultPhoto = /photo-(1434030216411-0b793f4b4173|1529390079861-591de354faf5|1503676260728-1c00da094a0b|1455390582262-044cdead277a|1503454537195-1dcabb73ffb9|1523240795612-9a054b0db644)/.test(savedImageUrl);
+    return {
+      ...item,
+      ...saved,
+      imageUrl: legacyDefaultPhoto ? item.imageUrl : (savedImageUrl || item.imageUrl),
+      icon: item.icon,
+      order: saved?.order ?? index + 1,
+    };
+  })
     .filter((track) => track.active !== false)
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
