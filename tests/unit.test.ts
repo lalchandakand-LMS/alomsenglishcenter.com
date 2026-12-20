@@ -664,7 +664,8 @@ test('homepage learning-card titles wrap safely for long Admin-authored bilingua
   );
   assert.match(heroSource, /data-testid="hero-category-cards"[\s\S]*?grid-cols-2[\s\S]*?lg:grid-cols-6/);
   assert.match(heroSource, /aec-hero-track-title/);
-  assert.match(stylesheet, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
+  const canonicalRules = stylesheet.slice(stylesheet.lastIndexOf('/* Canonical top learning-card system.'));
+  assert.match(canonicalRules, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
   assert.match(stylesheet, /@media \(max-width: 359px\)[\s\S]*?font-size: 12px !important;/);
 });
 
