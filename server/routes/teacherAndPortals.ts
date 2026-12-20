@@ -1113,7 +1113,7 @@ portalsRouter.get(
       const teacherIds = teachers.map((teacher) => String(teacher.uid));
       const courseBranchScope = isAdmin ? '' : " AND (COALESCE(branch_id, '') = '' OR branch_id = ?)";
       const courses = teacherIds.length
-        ? await db.all<{ id: string; title: string; instructor_id: string }>(
+        ? await db.all<{ id: string; title: string; instructor_id: string; branch_id: string }>(
             `SELECT id, title, instructor_id, branch_id FROM courses WHERE trashed = 0 AND instructor_id IN (${teacherIds.map(() => '?').join(', ')})${courseBranchScope} ORDER BY title ASC`,
             isAdmin ? teacherIds : [...teacherIds, branchId]
           )
