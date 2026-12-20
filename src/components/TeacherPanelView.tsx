@@ -223,6 +223,12 @@ function TeacherTabContent({
   const currentAttendanceCourseId = recordableCourses.some((course) => course.id === attendanceForm.courseId)
     ? attendanceForm.courseId
     : recordableCourses[0]?.id || '';
+  const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
+  const [bulkAttendanceCourseId, setBulkAttendanceCourseId] = useState(currentAttendanceCourseId);
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
+  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
+  const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
+  const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
   const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>({ students: [], page: 1, limit: 100, total: 0, totalPages: 1, hasMore: false });
   const [attendanceRosterSearch, setAttendanceRosterSearch] = useState('');
   const [attendanceRosterPage, setAttendanceRosterPage] = useState(1);
@@ -240,6 +246,53 @@ function TeacherTabContent({
     return () => { active = false; };
   }, [tab, user.uid, user.role, attendanceRosterPage, attendanceRosterSearch]);
   const eligibleAttendanceStudents = attendanceOptions.students.filter((student) => student.courses.some((course) => course.id === currentAttendanceCourseId));
+  const bulkEligibleStudents = attendanceOptions.students.filter((student) => student.courses.some((course) => course.id === bulkAttendanceCourseId));
+  useEffect(() => {
+    if (!recordableCourses.some((course) => course.id === bulkAttendanceCourseId)) setBulkAttendanceCourseId(recordableCourses[0]?.id || '');
+  }, [recordableCourses, bulkAttendanceCourseId]);
+  useEffect(() => {
+    setBulkAttendanceStatuses(Object.fromEntries(bulkEligibleStudents.map((student) => [student.uid, '' as const])));
+  }, [attendanceOptions.students, bulkAttendanceCourseId]);
+
+  const handleBulkRecordAttendance = async () => {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(bulkSessionDate) || Number.isNaN(new Date(bulkSessionDate + 'T00:00:00.000Z').getTime())) {
+      setErrMsg('Choose a valid attendance date.');
+      return;
+    }
+    const selectedCourse = recordableCourses.find((course) => course.id === bulkAttendanceCourseId);
+    if (!selectedCourse) { setErrMsg('Choose a course assigned to your teacher account.'); return; }
+    const selected = bulkEligibleStudents.filter((student) => Boolean(bulkAttendanceStatuses[student.uid]));
+    if (!selected.length) { setErrMsg('Select an attendance status for at least one student on this page.'); return; }
+    setBulkAttendanceSaving(true);
+    setNotice(null);
+    setErrMsg(null);
+    let saved = 0;
+    const failedIds: string[] = [];
+    const failedNames: string[] = [];
+    try {
+      for (let offset = 0; offset < selected.length; offset += 8) {
+        const chunk = selected.slice(offset, offset + 8);
+        const results = await Promise.allSettled(chunk.map((student) => apiClient.recordAttendance({
+          studentEmail: student.email, courseTitle: selectedCourse.title, sessionDate: bulkSessionDate,
+          mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent',
+        })));
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') saved += 1;
+          else { failedIds.push(chunk[index].uid); failedNames.push(chunk[index].displayName || chunk[index].email); }
+        });
+      }
+      setBulkAttendanceStatuses((current) => Object.fromEntries(Object.entries(current).map(([uid, status]) => [
+        uid, selected.some((student) => student.uid === uid) && !failedIds.includes(uid) ? '' : status,
+      ])));
+      if (saved) await onReload();
+      if (failedIds.length) setErrMsg(`Saved ${saved}; failed for: ${failedNames.join(', ')}`);
+      else setNotice(`Attendance saved for ${saved} students on this page.`);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to save bulk attendance.');
+    } finally {
+      setBulkAttendanceSaving(false);
+    }
+  };
 
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -971,7 +1024,8 @@ function TeacherTabContent({
 
       {tab === 'attendance' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls} ${attendanceEntryMode === 'single' ? '' : 'hidden'}`}>
+            <div className="flex gap-2"><button type="button" onClick={() => setAttendanceEntryMode('single')} className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-bold ${attendanceEntryMode === 'single' ? 'bg-emerald-600 text-white' : 'border border-slate-500/20'}`}>Single</button><button type="button" onClick={() => setAttendanceEntryMode('bulk')} className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-bold ${attendanceEntryMode === 'bulk' ? 'bg-emerald-600 text-white' : 'border border-slate-500/20'}`}>Bulk</button></div>
             <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
             <input aria-label="Search enrolled students" value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} placeholder="Search by name, phone or email…" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <select
@@ -1017,6 +1071,21 @@ function TeacherTabContent({
             </button>
             {recordableCourses.length === 0 && <p className={mutedText}>No course is assigned to this teacher account yet.</p>}
           </form>
+          <section className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls} ${attendanceEntryMode === 'bulk' ? '' : 'hidden'}`}>
+            <div className="flex gap-2"><button type="button" onClick={() => setAttendanceEntryMode('single')} className="flex-1 rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">Single</button><button type="button" onClick={() => setAttendanceEntryMode('bulk')} className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white">Bulk</button></div>
+            <div><h2 className="text-sm font-extrabold">Bulk Attendance</h2><p className={`mt-1 text-[11px] ${mutedText}`}>Mark attendance for enrolled students in your selected course, one roster page at a time.</p></div>
+            <select value={bulkAttendanceCourseId} onChange={(e) => { setBulkAttendanceCourseId(e.target.value); setAttendanceRosterPage(1); }} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}><option value="">Select your course</option>{recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
+            <input aria-label="Search bulk attendance students" value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} placeholder="Search by name, phone or email…" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>Roster: {attendanceOptions.total} · Page {attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => { setAttendanceRosterPage((page) => Math.max(1, page - 1)); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Prev</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => { setAttendanceRosterPage((page) => page + 1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Next</button></div></div>
+            <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Date<input type="date" value={bulkSessionDate} onChange={(e) => setBulkSessionDate(e.target.value)} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(e) => setBulkAttendanceMode(e.target.value as 'online' | 'offline')} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label></div>
+            <div className="flex items-center justify-between gap-2"><span className={`text-[10px] ${mutedText}`}>{bulkEligibleStudents.length} eligible students on this page</span><button type="button" disabled={!bulkEligibleStudents.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses(Object.fromEntries(bulkEligibleStudents.map((student) => [student.uid, 'present' as const])))} className="text-[10px] font-bold text-emerald-500 disabled:opacity-40">Mark all Present</button></div>
+            {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
+            {attendanceOptionsLoading && <p className={`text-[11px] ${mutedText}`}>Loading students…</p>}
+            <div className="max-h-[360px] overflow-y-auto space-y-2 pr-1">{bulkEligibleStudents.map((student) => (
+              <div key={student.uid} className={`rounded-lg border border-slate-500/15 p-2 ${subPanelCls}`}><div className="mb-2 min-w-0"><p className="truncate text-xs font-bold">{student.displayName}</p><p className={`truncate text-[10px] ${mutedText}`}>{student.email}</p></div><select aria-label={student.displayName + ' attendance'} value={bulkAttendanceStatuses[student.uid] || ''} disabled={bulkAttendanceSaving} onChange={(e) => setBulkAttendanceStatuses((current) => ({ ...current, [student.uid]: e.target.value as 'present' | 'late' | 'absent' | '' }))} className={`h-8 w-full rounded-lg border px-2 text-[10px] ${inputCls}`}><option value="">Skip</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></div>
+            ))}{!bulkEligibleStudents.length && !attendanceOptionsLoading && <p className={`py-4 text-center text-[11px] ${mutedText}`}>No students for this course on this page. Try another page or search.</p>}</div>
+            <button type="button" disabled={bulkAttendanceSaving || attendanceOptionsLoading || !bulkSessionDate || !bulkEligibleStudents.some((student) => Boolean(bulkAttendanceStatuses[student.uid]))} onClick={() => void handleBulkRecordAttendance()} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">{bulkAttendanceSaving ? 'Saving…' : 'Save bulk attendance'}</button>
+          </section>
           <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
             {filteredAttendance.length === 0 ? (

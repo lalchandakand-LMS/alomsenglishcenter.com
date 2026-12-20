@@ -124,7 +124,17 @@ function BranchTabContent({
     mode: 'offline' as 'online' | 'offline',
     status: 'present' as 'present' | 'late' | 'absent',
   });
+  const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
+  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('offline');
+  const [bulkAttendanceRows, setBulkAttendanceRows] = useState<Record<string, { courseId: string; status: 'present' | 'late' | 'absent' | '' }>>({});
+  const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
   const selectedAttendanceStudent = attendanceOptions.students.find((student) => student.email === attForm.studentEmail);
+  useEffect(() => {
+    setBulkAttendanceRows(Object.fromEntries(attendanceOptions.students.map((student) => [
+      student.uid, { courseId: student.courses[0]?.id || '', status: '' as const },
+    ])));
+  }, [attendanceOptions.students]);
   useEffect(() => {
     let active = true;
     setAttendanceOptionsLoading(true);
@@ -163,6 +173,51 @@ function BranchTabContent({
       await onReload();
     } catch (error) {
       setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save attendance.' });
+    }
+  };
+
+  const handleBulkRecordAttendance = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bulkSessionDate) || Number.isNaN(new Date(bulkSessionDate + 'T00:00:00.000Z').getTime())) {
+      setMsg({ type: 'error', text: 'Choose a valid attendance date.' });
+      return;
+    }
+    const selected = attendanceOptions.students.flatMap((student) => {
+      const row = bulkAttendanceRows[student.uid];
+      const course = student.courses.find((item) => item.id === row?.courseId);
+      return row?.status && course ? [{ student, course, status: row.status }] : [];
+    });
+    if (!selected.length) {
+      setMsg({ type: 'error', text: 'Choose a course and attendance status for at least one student on this page.' });
+      return;
+    }
+    setBulkAttendanceSaving(true);
+    setMsg(null);
+    let saved = 0;
+    const failedIds: string[] = [];
+    const failedNames: string[] = [];
+    try {
+      for (let offset = 0; offset < selected.length; offset += 8) {
+        const chunk = selected.slice(offset, offset + 8);
+        const results = await Promise.allSettled(chunk.map(({ student, course, status }) => apiClient.recordAttendance({
+          studentEmail: student.email, courseTitle: course.title, sessionDate: bulkSessionDate,
+          mode: bulkAttendanceMode, status,
+        })));
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') saved += 1;
+          else { failedIds.push(chunk[index].student.uid); failedNames.push(chunk[index].student.displayName || chunk[index].student.email); }
+        });
+      }
+      setBulkAttendanceRows((current) => Object.fromEntries(Object.entries(current).map(([uid, row]) => [
+        uid, { ...row, status: selected.some((item) => item.student.uid === uid) && !failedIds.includes(uid) ? '' : row.status },
+      ])));
+      setMsg(failedIds.length
+        ? { type: 'error', text: `Saved ${saved}; failed for: ${failedNames.join(', ')}` }
+        : { type: 'success', text: `Attendance saved for ${saved} students on this page.` });
+      if (saved) await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save bulk attendance.' });
+    } finally {
+      setBulkAttendanceSaving(false);
     }
   };
 
@@ -263,10 +318,11 @@ function BranchTabContent({
 
       {tab === 'attendance' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
+          <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls} ${attendanceEntryMode === 'single' ? '' : 'hidden'}`}>
+            <div className="flex gap-2"><button type="button" onClick={() => setAttendanceEntryMode('single')} className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-bold ${attendanceEntryMode === 'single' ? 'bg-emerald-600 text-white' : 'border border-slate-500/20'}`}>{t('একক','Single')}</button><button type="button" onClick={() => setAttendanceEntryMode('bulk')} className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-bold ${attendanceEntryMode === 'bulk' ? 'bg-emerald-600 text-white' : 'border border-slate-500/20'}`}>{t('বাল্ক','Bulk')}</button></div>
             <h2 className="text-sm font-extrabold">{t('শিক্ষার্থীর উপস্থিতি নথিভুক্ত করুন','Log Student Attendance')}</h2>
             <p className={`text-[11px] ${mutedText}`}>{t('আপনার শাখার ভর্তি থাকা শিক্ষার্থী এবং তাদের কোর্স থেকেই নির্বাচন করুন।','Choose from active students and their enrolled courses in your branch.')}</p>
-            <input aria-label={t('শিক্ষার্থী খুঁজুন','Search students')} value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} placeholder={t('নাম, ফোন বা ইমেইল দিয়ে খুঁজুন…','Search by name, phone or email…')} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <input aria-label={t('শিক্ষার্থী খুঁজুন','Search students')} value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} placeholder={t('নাম, ফোন বা ইমেইল দিয়ে খুঁজুন…','Search by name, phone or email…')} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <select required value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value, courseTitle: '' })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
               <option value="">{attendanceOptionsLoading ? t('লোড হচ্ছে…','Loading…') : t('শিক্ষার্থী নির্বাচন করুন','Select student')}</option>
               {attendanceOptions.students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
@@ -292,6 +348,21 @@ function BranchTabContent({
               {t('উপস্থিতি সংরক্ষণ','Save Attendance')}
             </button>
           </form>
+          <section className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls} ${attendanceEntryMode === 'bulk' ? '' : 'hidden'}`}>
+            <div className="flex gap-2"><button type="button" onClick={() => setAttendanceEntryMode('single')} className="flex-1 rounded-lg border border-slate-500/20 px-3 py-2 text-[11px] font-bold">{t('একক','Single')}</button><button type="button" onClick={() => setAttendanceEntryMode('bulk')} className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white">{t('বাল্ক','Bulk')}</button></div>
+            <div><h2 className="text-sm font-extrabold">{t('একসাথে উপস্থিতি নিন','Bulk Attendance')}</h2><p className={`mt-1 text-[11px] ${mutedText}`}>{t('বর্তমান রোস্টার পৃষ্ঠার শিক্ষার্থীদের কোর্স ও অবস্থা নির্বাচন করুন।','Choose course and status for students on the current roster page.')}</p></div>
+            <input aria-label={t('বাল্ক উপস্থিতির শিক্ষার্থী খুঁজুন','Search bulk attendance students')} value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); }} placeholder={t('নাম, ফোন বা ইমেইল দিয়ে খুঁজুন…','Search by name, phone or email…')} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>{t('মোট: ','Total: ')}{toLocalizedDigits(attendanceOptions.total, lang)} · {t('পৃষ্ঠা ','Page ')}{attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => { setAttendanceRosterPage((page) => Math.max(1, page - 1)); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">{t('আগে','Prev')}</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => { setAttendanceRosterPage((page) => page + 1); setAttForm((current) => ({ ...current, studentEmail: '', courseTitle: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">{t('পরে','Next')}</button></div></div>
+            <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>{t('তারিখ','Date')}<input type="date" value={bulkSessionDate} onChange={(e) => setBulkSessionDate(e.target.value)} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>{t('মোড','Mode')}<select value={bulkAttendanceMode} onChange={(e) => setBulkAttendanceMode(e.target.value as 'online' | 'offline')} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}><option value="offline">{t('অফলাইন','Offline')}</option><option value="online">{t('অনলাইন','Online')}</option></select></label></div>
+            <div className="flex items-center justify-between gap-2"><span className={`text-[10px] ${mutedText}`}>{t('এই পৃষ্ঠার শিক্ষার্থী','Students on this page')}</span><button type="button" disabled={!attendanceOptions.students.some((student) => student.courses.length > 0) || bulkAttendanceSaving} onClick={() => setBulkAttendanceRows((current) => Object.fromEntries(attendanceOptions.students.map((student) => [student.uid, { ...(current[student.uid] || { courseId: student.courses[0]?.id || '' }), status: student.courses.length ? 'present' : '' }])))} className="text-[10px] font-bold text-emerald-500 disabled:opacity-40">{t('সবাই উপস্থিত','Mark all present')}</button></div>
+            {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
+            {attendanceOptionsLoading && <p className={`text-[11px] ${mutedText}`}>{t('লোড হচ্ছে…','Loading students…')}</p>}
+            <div className="max-h-[360px] overflow-y-auto space-y-2 pr-1">{attendanceOptions.students.map((student) => {
+              const row = bulkAttendanceRows[student.uid] || { courseId: student.courses[0]?.id || '', status: '' as const };
+              return <div key={student.uid} className={`rounded-lg border border-slate-500/15 p-2 ${subPanelCls}`}><div className="mb-2 min-w-0"><p className="truncate text-xs font-bold">{student.displayName}</p><p className={`truncate text-[10px] ${mutedText}`}>{student.email} · {student.phone}</p></div><div className="grid grid-cols-2 gap-2"><select aria-label={t(student.displayName + ' কোর্স','Course for ' + student.displayName)} value={row.courseId} disabled={!student.courses.length} onChange={(e) => setBulkAttendanceRows((current) => ({ ...current, [student.uid]: { ...row, courseId: e.target.value } }))} className={`h-8 min-w-0 rounded-lg border px-1 text-[10px] ${inputCls}`}><option value="">{t('কোর্স','Course')}</option>{student.courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select><select aria-label={t(student.displayName + ' উপস্থিতি','Attendance for ' + student.displayName)} value={row.status} disabled={!row.courseId || bulkAttendanceSaving} onChange={(e) => setBulkAttendanceRows((current) => ({ ...current, [student.uid]: { ...row, status: e.target.value as 'present' | 'late' | 'absent' | '' } }))} className={`h-8 min-w-0 rounded-lg border px-1 text-[10px] ${inputCls}`}><option value="">{t('বাদ','Skip')}</option><option value="present">{t('উপস্থিত','Present')}</option><option value="late">{t('দেরিতে','Late')}</option><option value="absent">{t('অনুপস্থিত','Absent')}</option></select></div></div>;
+            })}</div>
+            <button type="button" disabled={bulkAttendanceSaving || attendanceOptionsLoading || !bulkSessionDate || !attendanceOptions.students.some((student) => Boolean(bulkAttendanceRows[student.uid]?.status && bulkAttendanceRows[student.uid]?.courseId))} onClick={() => void handleBulkRecordAttendance()} className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white disabled:opacity-50">{bulkAttendanceSaving ? t('সংরক্ষণ হচ্ছে…','Saving…') : t('বাল্ক উপস্থিতি সংরক্ষণ','Save bulk attendance')}</button>
+          </section>
 
           <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
             <h2 className="text-sm font-extrabold">{t('উপস্থিতি রেজিস্টার','Attendance Register')} ({filteredAttendance.length})</h2>
