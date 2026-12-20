@@ -958,3 +958,29 @@ test('Live class email reminder cycle also creates persistent in-app notificatio
   assert.match(sqliteMigration, /dedupe_key TEXT NOT NULL UNIQUE/);
   assert.match(mysqlMigration, /UNIQUE KEY uq_user_notifications_dedupe/);
 });
+
+
+test('Branch batch and room APIs enforce effective branch ownership and protect linked records', () => {
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const resourcesUi = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchResourcesManager.tsx'), 'utf8');
+  const sqliteMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/034_branch_rooms.sql'), 'utf8');
+  const mysqlMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/034_branch_rooms.sql'), 'utf8');
+  assert.match(sqliteMigration, /CREATE TABLE IF NOT EXISTS branch_rooms/);
+  assert.match(mysqlMigration, /CREATE TABLE IF NOT EXISTS branch_rooms/);
+  assert.match(portalRoutes, /resolveBranchResourceScope/);
+  assert.match(portalRoutes, /COALESCE\(NULLIF\(c\.branch_id, ''\), t\.branch_id\) = \?/);
+  assert.match(portalRoutes, /This batch is linked to student or class records/);
+  assert.match(portalRoutes, /This room is used by a weekly class routine/);
+  assert.match(apiClient, /getBranchResources/);
+  assert.match(apiClient, /createBranchBatch/);
+  assert.match(apiClient, /updateBranchBatch/);
+  assert.match(apiClient, /deleteBranchBatch/);
+  assert.match(apiClient, /createBranchRoom/);
+  assert.match(apiClient, /updateBranchRoom/);
+  assert.match(apiClient, /deleteBranchRoom/);
+  assert.match(resourcesUi, /pendingBatchDelete/);
+  assert.match(resourcesUi, /pendingRoomDelete/);
+  assert.doesNotMatch(resourcesUi, /window\.confirm/);
+});
+
