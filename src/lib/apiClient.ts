@@ -772,6 +772,20 @@ export const apiClient = {
   getGuardianOverview: () =>
     request<{ reports: GuardianReport[] }>('/api/guardian/overview').then((r) => r.reports),
 
+  getGuardianWorkspace: () =>
+    request<{
+      attendance: Array<Pick<AttendanceRecord, 'id' | 'studentId' | 'studentName' | 'studentEmail' | 'branchName' | 'courseTitle' | 'sessionDate' | 'mode' | 'status' | 'createdAt'>>;
+      payments: PaymentTransaction[];
+      liveClasses: Array<{
+        id: string; title: string; instructorName: string; track: string; branchName: string;
+        scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
+        courseId: string; batchId: string; classMode: string; studentIds: string[];
+      }>;
+      notices: NonNullable<SiteSettings['notices']>;
+      attendanceTotal: number;
+      paymentTotal: number;
+    }>('/api/guardian/workspace'),
+
   // Media Library & Uploads
   getMediaLibrary: () =>
     request<{ assets: MediaAssetItem[] }>('/api/media/library').then((r) => r.assets),

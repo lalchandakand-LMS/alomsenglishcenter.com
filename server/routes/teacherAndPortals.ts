@@ -1359,3 +1359,144 @@ portalsRouter.get(
     }
   }
 );
+
+
+// Guardian workspace data is always scoped through the student accounts linked
+// to the signed-in guardian's reports. Never accept student IDs from the client.
+portalsRouter.get(
+  '/guardian/workspace',
+  requireRole('guardian', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const db = getDb();
+      const linkedReports = user.role === 'admin'
+        ? await db.all<Record<string, unknown>>('SELECT student_id, branch_name FROM guardian_reports')
+        : await db.all<Record<string, unknown>>(
+            'SELECT student_id, branch_name FROM guardian_reports WHERE guardian_id = ? OR LOWER(guardian_email) = ?',
+            [user.uid, user.email.toLowerCase()]
+          );
+      const studentIds = [...new Set(linkedReports.map((row) => String(row.student_id || '').trim()).filter(Boolean))];
+      const branchNames = new Set(linkedReports.map((row) => String(row.branch_name || '').trim()).filter(Boolean));
+      const settings = await getSiteSettings(db);
+      const notices = (settings.notices || []).filter((notice) =>
+        notice.active && (!notice.branchName || branchNames.has(notice.branchName))
+      );
+      if (studentIds.length === 0) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ attendance: [], payments: [], liveClasses: [], notices, attendanceTotal: 0, paymentTotal: 0 });
+        return;
+      }
+
+      const placeholders = studentIds.map(() => '?').join(', ');
+      const [attendanceRows, attendanceCount, paymentRows, paymentCount, enrollmentRows] = await Promise.all([
+        db.all<Record<string, unknown>>(
+          `SELECT * FROM attendance_records WHERE student_id IN (${placeholders}) ORDER BY session_date DESC, created_at DESC LIMIT 200`,
+          studentIds
+        ),
+        db.get<{ total: number | string }>(
+          `SELECT COUNT(*) AS total FROM attendance_records WHERE student_id IN (${placeholders})`,
+          studentIds
+        ),
+        db.all<Record<string, unknown>>(
+          `SELECT * FROM payment_transactions WHERE user_id IN (${placeholders}) ORDER BY created_at DESC LIMIT 200`,
+          studentIds
+        ),
+        db.get<{ total: number | string }>(
+          `SELECT COUNT(*) AS total FROM payment_transactions WHERE user_id IN (${placeholders})`,
+          studentIds
+        ),
+        db.all<Record<string, unknown>>(
+          `SELECT user_id, course_id, batch_id FROM enrollments WHERE user_id IN (${placeholders}) AND status IN ('active', 'completed')`,
+          studentIds
+        ),
+      ]);
+
+      const courseIds = [...new Set(enrollmentRows.map((row) => String(row.course_id || '')).filter(Boolean))];
+      const batchIds = [...new Set(enrollmentRows.map((row) => String(row.batch_id || '')).filter(Boolean))];
+      const liveClassClauses: string[] = [];
+      const liveClassParams: Array<string> = [new Date().toISOString()];
+      if (courseIds.length) {
+        liveClassClauses.push(`course_id IN (${courseIds.map(() => '?').join(', ')})`);
+        liveClassParams.push(...courseIds);
+      }
+      if (batchIds.length) {
+        liveClassClauses.push(`batch_id IN (${batchIds.map(() => '?').join(', ')})`);
+        liveClassParams.push(...batchIds);
+      }
+      const liveClassRows = liveClassClauses.length
+        ? await db.all<Record<string, unknown>>(
+            `SELECT id, title, instructor_name, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND (${liveClassClauses.join(' OR ')}) ORDER BY scheduled_iso ASC, id ASC LIMIT 50`,
+            liveClassParams
+          )
+        : [];
+
+      const liveClasses = liveClassRows.map((row) => {
+        const courseId = String(row.course_id || '');
+        const batchId = String(row.batch_id || '');
+        const linkedStudentIds = enrollmentRows
+          .filter((enrollment) =>
+            (courseId && String(enrollment.course_id || '') === courseId) ||
+            (batchId && String(enrollment.batch_id || '') === batchId)
+          )
+          .map((enrollment) => String(enrollment.user_id));
+        return {
+          id: String(row.id),
+          title: String(row.title || ''),
+          instructorName: String(row.instructor_name || ''),
+          track: String(row.track || ''),
+          branchName: String(row.branch_name || ''),
+          scheduledAtLabel: String(row.scheduled_at_label || ''),
+          scheduledIso: String(row.scheduled_iso || ''),
+          durationMinutes: Number(row.duration_minutes || 0),
+          courseId,
+          batchId,
+          classMode: String(row.class_mode || 'external'),
+          studentIds: [...new Set(linkedStudentIds)],
+        };
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        attendance: attendanceRows.map((row) => ({
+          id: String(row.id),
+          studentId: String(row.student_id || ''),
+          studentName: String(row.student_name || ''),
+          studentEmail: String(row.student_email || ''),
+          branchName: String(row.branch_name || ''),
+          courseTitle: String(row.course_title || ''),
+          sessionDate: String(row.session_date || ''),
+          mode: String(row.mode || 'online'),
+          status: String(row.status || 'absent'),
+          createdAt: String(row.created_at || ''),
+        })),
+        payments: paymentRows.map((row) => ({
+          id: String(row.id),
+          txId: String(row.tx_id || ''),
+          userId: String(row.user_id || ''),
+          studentName: String(row.student_name || ''),
+          studentEmail: String(row.student_email || ''),
+          studentPhone: String(row.student_phone || ''),
+          courseId: String(row.course_id || ''),
+          courseTitle: String(row.course_title || ''),
+          gateway: String(row.gateway || ''),
+          amountBdt: Number(row.amount_bdt || 0),
+          originalPriceBdt: Number(row.original_price_bdt || 0),
+          couponCode: String(row.coupon_code || ''),
+          discountPercent: Number(row.discount_percent || 0),
+          status: String(row.status || 'pending'),
+          verificationNote: String(row.verification_note || ''),
+          branchId: String(row.branch_id || ''),
+          createdAt: String(row.created_at || ''),
+          verifiedAt: String(row.verified_at || ''),
+        })),
+        liveClasses,
+        notices,
+        attendanceTotal: Number(attendanceCount?.total || 0),
+        paymentTotal: Number(paymentCount?.total || 0),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load guardian workspace.' });
+    }
+  }
+);
