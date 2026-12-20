@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS branch_schedules (
+  id VARCHAR(191) NOT NULL PRIMARY KEY,
+  branch_id VARCHAR(191) NOT NULL,
+  course_id VARCHAR(191) NOT NULL,
+  batch_id VARCHAR(191) NULL,
+  teacher_id VARCHAR(191) NOT NULL,
+  room_name VARCHAR(191) NOT NULL DEFAULT '',
+  day_of_week TINYINT UNSIGNED NOT NULL,
+  start_time VARCHAR(5) NOT NULL,
+  end_time VARCHAR(5) NOT NULL,
+  effective_from DATE NOT NULL,
+  effective_to DATE NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  created_by VARCHAR(191) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  INDEX idx_branch_schedules_branch_day (branch_id, day_of_week, active, start_time),
+  INDEX idx_branch_schedules_teacher_day (teacher_id, day_of_week, active, start_time),
+  INDEX idx_branch_schedules_course_batch (course_id, batch_id, active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
