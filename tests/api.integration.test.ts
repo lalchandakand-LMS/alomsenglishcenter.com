@@ -2172,7 +2172,76 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
     assert.ok(branchAOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')));
     assert.ok(branchBOptions.data.students.every((student) => student.uid !== studentUid), 'branch manager roster must not expose students from another branch');
     assert.ok(teacherOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')), 'teacher roster must include students enrolled in the teacher\'s assigned courses');
+
+    await db.run(
+      'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['attendance-teacher-isolation', studentUid, 'Isolation Test Student', studentEmailRow?.email || 'nabila.student@example.com', 'isolation-branch-a', 'Isolation Branch A', 'ielts-band-8-mastery', 'IELTS Band 8 Mastery', now.slice(0, 10), 'online', 'present', 'test', now]
+    );
+    const teacherToken = signSessionToken(teacherUid, 'teacher');
+    const [branchARegister, branchBRegister, teacherRegister] = await Promise.all([
+      apiJson<{ attendance: Array<{ id: string; branchId: string; status: string }>; total: number; totalPages: number }>('/api/branch/attendance?page=1&limit=20', { token: branchAToken }),
+      apiJson<{ attendance: Array<{ id: string; branchId: string; status: string }>; total: number }>('/api/branch/attendance?page=1&limit=20', { token: branchBToken }),
+      apiJson<{ attendance: Array<{ id: string; courseId: string }>; total: number }>('/api/branch/attendance?page=1&limit=20', { token: teacherToken }),
+    ]);
+    assert.equal(branchARegister.status, 200);
+    assert.equal(branchBRegister.status, 200);
+    assert.equal(teacherRegister.status, 200);
+    assert.ok(branchARegister.data.attendance.some((record) => record.id === 'attendance-isolation-branch-a'));
+    assert.ok(branchARegister.data.attendance.some((record) => record.id === 'attendance-teacher-isolation'));
+    assert.ok(branchARegister.data.attendance.every((record) => record.branchId === 'isolation-branch-a'));
+    assert.ok(branchBRegister.data.attendance.some((record) => record.id === 'attendance-isolation-branch-b'));
+    assert.ok(branchBRegister.data.attendance.every((record) => record.branchId === 'isolation-branch-b'));
+    assert.ok(teacherRegister.data.attendance.some((record) => record.id === 'attendance-teacher-isolation'));
+    assert.ok(teacherRegister.data.attendance.every((record) => record.courseId === 'ielts-band-8-mastery'));
+
+    const branchFilter = await apiJson<{ attendance: Array<{ id: string }>; total: number }>(
+      '/api/branch/attendance?search=Isolation%20Test%20Student&status=present&mode=offline',
+      { token: branchAToken }
+    );
+    assert.equal(branchFilter.status, 200);
+    assert.ok(branchFilter.data.attendance.some((record) => record.id === 'attendance-isolation-branch-a'));
+
+    const forbiddenEdit = await apiJson('/api/branch/attendance/attendance-isolation-branch-a', {
+      method: 'PATCH', token: branchBToken,
+      body: { sessionDate: '2026-12-19', mode: 'online', status: 'late' },
+    });
+    assert.equal(forbiddenEdit.status, 404, 'a branch manager must not edit another branch attendance record');
+
+    const correctionDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const corrected = await apiJson<{ id: string; sessionDate: string; mode: string; status: string }>(
+      '/api/branch/attendance/attendance-isolation-branch-a',
+      { method: 'PATCH', token: branchAToken, body: { sessionDate: correctionDate, mode: 'online', status: 'late' } }
+    );
+    assert.equal(corrected.status, 200);
+    assert.equal(corrected.data.sessionDate, correctionDate);
+    assert.equal(corrected.data.mode, 'online');
+    assert.equal(corrected.data.status, 'late');
+    const correctedKey = await db.get<{ session_date: string; mode: string; record_id: string }>(
+      'SELECT session_date, mode, record_id FROM attendance_dedup_keys WHERE record_id = ?',
+      ['attendance-isolation-branch-a']
+    );
+    assert.equal(correctedKey?.session_date, correctionDate);
+    assert.equal(correctedKey?.mode, 'online');
+    assert.equal(correctedKey?.record_id, 'attendance-isolation-branch-a');
+
+    const deletedBranchRecord = await apiJson<{ deleted: boolean }>('/api/branch/attendance/attendance-isolation-branch-a', {
+      method: 'DELETE', token: branchAToken,
+    });
+    assert.equal(deletedBranchRecord.status, 200);
+    assert.equal(deletedBranchRecord.data.deleted, true);
+    assert.equal(await db.get('SELECT record_id FROM attendance_dedup_keys WHERE record_id = ?', ['attendance-isolation-branch-a']), undefined);
+    assert.equal(await db.get('SELECT id FROM attendance_records WHERE id = ?', ['attendance-isolation-branch-a']), undefined);
+
+    const deletedTeacherRecord = await apiJson<{ deleted: boolean }>('/api/branch/attendance/attendance-teacher-isolation', {
+      method: 'DELETE', token: teacherToken,
+    });
+    assert.equal(deletedTeacherRecord.status, 200);
+    assert.equal(deletedTeacherRecord.data.deleted, true);
   } finally {
+    await db.run('DELETE FROM attendance_dedup_keys WHERE record_id IN (?, ?, ?)', ['attendance-isolation-branch-a', 'attendance-isolation-branch-b', 'attendance-teacher-isolation']);
+    await db.run('DELETE FROM attendance_records WHERE id IN (?, ?, ?)', ['attendance-isolation-branch-a', 'attendance-isolation-branch-b', 'attendance-teacher-isolation']);
+    await db.run('DELETE FROM activity_logs WHERE summary LIKE ?', ['%attendance-isolation-branch-a%']);
+    await db.run('DELETE FROM activity_logs WHERE summary LIKE ?', ['%attendance-teacher-isolation%']);
     await db.run('UPDATE users SET branch_id = ? WHERE uid = ?', [originalStudent?.branch_id || '', studentUid]);
     await db.run('UPDATE courses SET branch_id = ?, instructor_id = ? WHERE id = ?', [originalCourse?.branch_id || '', originalCourse?.instructor_id || '', 'ielts-band-8-mastery']);
     if (originalEnrollment) {
