@@ -224,12 +224,12 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     imageUrl: '/src/assets/images/smart_english_classroom_1795970288741.jpg',
   },
   heroTracks: [
-    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', highlighted: true, colorFrom: '#ffb25a', colorTo: '#fe2601' },
-    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', highlighted: true, colorFrom: '#60A5FA', colorTo: '#1D4ED8' },
-    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', highlighted: true, colorFrom: '#FB923C', colorTo: '#EA580C' },
-    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', highlighted: false, colorFrom: '#38BDF8', colorTo: '#0284C7' },
-    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', highlighted: false, colorFrom: '#4ADE80', colorTo: '#16A34A' },
-    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', highlighted: false, colorFrom: '#A855F7', colorTo: '#7E22CE' },
+    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', highlighted: true, active: true, order: 1, imageUrl: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=900&q=85', colorFrom: '#ffb25a', colorTo: '#fe2601' },
+    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', highlighted: true, active: true, order: 2, imageUrl: 'https://images.unsplash.com/photo-1529390079861-591de354faf5?auto=format&fit=crop&w=900&q=85', colorFrom: '#60A5FA', colorTo: '#1D4ED8' },
+    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', highlighted: true, active: true, order: 3, imageUrl: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=900&q=85', colorFrom: '#FB923C', colorTo: '#EA580C' },
+    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', active: true, order: 4, imageUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85', highlighted: false, colorFrom: '#38BDF8', colorTo: '#0284C7' },
+    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', active: true, order: 5, imageUrl: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=900&q=85', highlighted: false, colorFrom: '#4ADE80', colorTo: '#16A34A' },
+    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', active: true, order: 6, imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=85', highlighted: false, colorFrom: '#A855F7', colorTo: '#7E22CE' },
   ],
   categories: [
     { id: 'cat-ielts', slug: 'IELTS', nameBn: 'IELTS মাস্টারি', nameEn: 'IELTS', badge: 'IELTS', icon: 'graduation', colorFrom: '#38BDF8', colorTo: '#2563EB', active: true, order: 1 },
