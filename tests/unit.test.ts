@@ -737,21 +737,21 @@ test('top hero learning cards use raised 3D depth and a broad 10-second full-sur
   assert.match(heroSource, /rotateX: 2, rotateY: -1/);
   assert.match(seedSource, /cardLightSweepSpeedSeconds: 10/);
   assert.match(stylesheet, /\[data-testid="hero-category-cards"\] > div\s*\{\s*perspective: 1100px;/);
-  assert.match(stylesheet, /\.aec-hero-track-card\s*\{[\s\S]*?transform-style: preserve-3d;[\s\S]*?0 22px 38px/);
+  assert.match(stylesheet, /\.aec-hero-track-card\s*\{[\s\S]*?transform-style: preserve-3d !important;[\s\S]*?0 18px 30px/);
   assert.match(stylesheet, /@keyframes aec-hero-card-full-surface-sweep/);
   assert.match(stylesheet, /width: var\(--aec-card-sweep-width, 72%\)/);
   assert.match(stylesheet, /animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
 });
 
 
-test('final homepage card rules override legacy rim suppression and restore the configured sweep', () => {
+test('homepage hero cards use one consolidated layered 3D frame and Admin-controlled sweep', () => {
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
-  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Final source-of-truth for the top learning cards.'));
-  assert.match(finalCardRules, /\.aec-hero-track-card::before\s*\{[\s\S]*?display: block !important;[\s\S]*?animation-name: aec-hero-card-rim-rotate !important;/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?animation-name: aec-hero-card-full-surface-sweep !important;[\s\S]*?animation-duration: var\(--aec-card-sweep-speed, 10s\) !important;/);
-  assert.match(finalCardRules, /border-width: 5px !important;/);
-  assert.match(finalCardRules, /background-clip: padding-box, border-box !important;/);
+  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Consolidated homepage card finish.'));
+  assert.match(finalCardRules, /\.aec-hero-track-card\s*\{[\s\S]*?border: 3px solid[\s\S]*?transform-style: preserve-3d !important;/);
+  assert.match(finalCardRules, /\.aec-hero-track-card > \.aec-hero-track-photo\s*\{[\s\S]*?z-index: 1;/);
+  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?z-index: 2 !important;[\s\S]*?animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
+  assert.match(finalCardRules, /\.aec-hero-track-card::before\s*\{[\s\S]*?z-index: 3 !important;[\s\S]*?animation: aec-hero-card-rim-rotate 14s/);
+  assert.match(finalCardRules, /\.aec-hero-track-card > \.aec-hero-track-title,[\s\S]*?z-index: 4 !important;/);
   assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(stylesheet, /translate3d\(0, 0, 12px\) skewX\(-16deg\)/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?transform: translate3d\(0, 0, 12px\) skewX\(-16deg\) !important;/);
-});
+  assert.equal((finalCardRules.match(/\.aec-hero-track-card::after\s*\{/g) || []).length, 1);
+});;
