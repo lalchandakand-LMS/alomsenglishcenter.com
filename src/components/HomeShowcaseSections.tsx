@@ -35,7 +35,6 @@ import { CourseCard } from './CourseCard';
 import { BobbingEnrollButton, SpotlightSurface } from './SpotlightSurface';
 import { CornerSparkles, CosmicStarfieldCanvas } from './CosmicStarfieldCanvas';
 import { PWAInstallButton } from './PWAInstallButton';
-import { PublicFooter } from './PublicFooter';
 import { STUDIO_IMAGE_PRESETS } from './ImagePickerField';
 import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
@@ -1935,7 +1934,6 @@ export function HomeShowcaseSections({
           </div>
         </div>
       )}
-      <PublicFooter settings={settings} branchManagers={branchManagers} lang={lang} onNavigateView={onNavigateView} />
     </div>
   );
 }
