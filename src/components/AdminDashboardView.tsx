@@ -2839,6 +2839,7 @@ function AdminOperationsPanels({
   }
 
   if (tab === 'course-dashboard') {
+    const lowStockProducts = courseStats?.lowStockProducts ?? courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).map((item) => ({ id: item.id, title: item.title, stockQuantity: item.stockQuantity || 0, lowStockThreshold: item.lowStockThreshold ?? 5 })).slice(0, 10);
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -2849,7 +2850,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? courses.filter((item) => item.published && !item.trashed).length, detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
         { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? courses.filter((item) => !item.published && !item.trashed).length, detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
         { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? courses.filter((item) => item.trashed).length, detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
-        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).length, detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
+        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courseStats?.lowStockCount ?? courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).length, detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
         { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
       ]}
@@ -2869,6 +2870,16 @@ function AdminOperationsPanels({
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top courses'}</h3>
           <div className="space-y-2">{[...courses].filter((item) => item.published && !item.trashed).sort((a,b) => (b.enrolledCount || 0) - (a.enrolledCount || 0)).slice(0,5).map((course) => <div key={course.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-500/15 px-3 py-2"><span className="min-w-0 truncate text-xs font-bold">{course.title}</span><strong className="shrink-0 text-xs text-orange-500">{(course.enrolledCount || 0).toLocaleString()}</strong></div>)}</div>
+        </section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black">{lang === 'bn' ? 'কম স্টকের বই — পুনরায় স্টক করুন' : 'Low-stock inventory alerts'}</h3>
+            <button type="button" onClick={() => onSelectTab('courses')} className="text-xs font-bold text-orange-500">{lang === 'bn' ? 'স্টক পরিচালনা' : 'Manage stock'} →</button>
+          </div>
+          {lowStockProducts.length ? <div className="space-y-2">{lowStockProducts.map((product) => <div key={product.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/5 px-3 py-2">
+            <div className="min-w-0"><p className="truncate text-xs font-bold">{product.title}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'সতর্কতা সীমা' : 'Alert threshold'}: {product.lowStockThreshold}</p></div>
+            <strong className="shrink-0 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs font-black text-rose-500">{product.stockQuantity} {lang === 'bn' ? 'টি বাকি' : 'left'}</strong>
+          </div>)}</div> : <p className={`rounded-xl border border-dashed border-emerald-400/25 bg-emerald-500/5 p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'সব পণ্যের স্টক নিরাপদ সীমায় আছে।' : 'All tracked products are above their low-stock thresholds.'}</p>}
         </section>
       </AdminModuleDashboard>;
   }
