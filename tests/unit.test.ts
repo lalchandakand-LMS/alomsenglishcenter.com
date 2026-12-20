@@ -871,3 +871,34 @@ test('Branch Manager class scheduling uses branch-scoped APIs and a dedicated bi
   assert.match(scheduleUi, /apiClient\.updateBranchLiveClass\(editingId, payload\)/);
   assert.doesNotMatch(scheduleUi, /window\.confirm/);
 });
+
+
+test('weekly class routines are branch-scoped and rendered in Branch Manager and Guardian portals', () => {
+  const portalRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/teacherAndPortals.ts'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const branchPanel = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchManagerPanelView.tsx'), 'utf8');
+  const routineUi = fs.readFileSync(path.resolve(process.cwd(), 'src/components/BranchWeeklyRoutineManager.tsx'), 'utf8');
+  const guardianView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/GuardianPanelView.tsx'), 'utf8');
+  const mysqlMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/031_branch_class_routines.sql'), 'utf8');
+  const sqliteMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/031_branch_class_routines.sql'), 'utf8');
+
+  assert.match(mysqlMigration, /CREATE TABLE IF NOT EXISTS branch_class_routines/);
+  assert.match(sqliteMigration, /CREATE TABLE IF NOT EXISTS branch_class_routines/);
+  assert.match(portalRoutes, /'\/branch\/class-routines'[\s\S]*?requireRole\('branch_manager', 'admin'\)/);
+  assert.match(portalRoutes, /start_time < \? AND end_time > \?/);
+  assert.match(portalRoutes, /branch_class_routine_created/);
+  assert.match(portalRoutes, /s\.branch_id = r\.branch_id/);
+  assert.match(portalRoutes, /routines,\s*notices/);
+  assert.match(apiClient, /getBranchClassRoutines/);
+  assert.match(apiClient, /createBranchClassRoutine/);
+  assert.match(apiClient, /updateBranchClassRoutine/);
+  assert.match(apiClient, /toggleBranchClassRoutine/);
+  assert.match(branchPanel, /id: 'weekly-routine'/);
+  assert.match(branchPanel, /<BranchWeeklyRoutineManager lang=\{lang\} \/>/);
+  assert.match(routineUi, /data-testid="branch-weekly-routine-manager"/);
+  assert.match(routineUi, /apiClient\.createBranchClassRoutine\(payload\)/);
+  assert.match(routineUi, /apiClient\.updateBranchClassRoutine\(editingId, payload\)/);
+  assert.match(guardianView, /studentRoutines\.map/);
+  assert.doesNotMatch(guardianView, /নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই/);
+});
+
