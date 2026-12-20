@@ -578,7 +578,7 @@ export default function App() {
             ? 'আপনার এনরোল করা কোর্সের ক্লাসরুমে গিয়ে Exam ও Assignment জমা দিন।'
             : 'Visit your enrolled Classroom to complete Timed Exams and submit Assignments.',
         createdAtLabel: 'Today',
-        targetRoles: ['student'],
+        targetRoles: ['student'] as UserRole[],
         targetView: 'my-learning',
       });
     }
