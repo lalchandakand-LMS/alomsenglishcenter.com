@@ -63,7 +63,7 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
 
   const resetForm = () => {
     setEditingId('');
-    setForm(emptyForm(assignedBranchId || options?.branches[0]?.id || ''));
+    setForm(emptyForm(form.branchId || assignedBranchId || options?.branches[0]?.id || ''));
     setPendingDeleteId('');
   };
 
@@ -203,7 +203,7 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
             {rows.map((row) => <article key={row.id} className={`rounded-xl border p-3 ${subPanelCls}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-extrabold">{row.courseTitle} · {row.batchName}</p><span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${row.active ? 'bg-emerald-400/10 text-emerald-300' : 'bg-slate-500/15 text-slate-300'}`}>{row.active ? t('সক্রিয়', 'Active') : t('নিষ্ক্রিয়', 'Inactive')}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-extrabold">{row.courseTitle} · {row.batchName}</p>{isAdmin && <span className="text-[9px] text-slate-400">{row.branchName}</span>}<span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${row.active ? 'bg-emerald-400/10 text-emerald-300' : 'bg-slate-500/15 text-slate-300'}`}>{row.active ? t('সক্রিয়', 'Active') : t('নিষ্ক্রিয়', 'Inactive')}</span></div>
                   <p className={`mt-1 text-[10px] ${mutedText}`}>{row.teacherName} · {days[row.weekday]} · {row.startTime}–{row.endTime}</p>
                   <p className={`mt-1 text-[10px] ${mutedText}`}>{row.mode === 'online' ? t('অনলাইন', 'Online') : row.mode === 'hybrid' ? t('হাইব্রিড', 'Hybrid') : t('অফলাইন', 'Offline')}{row.room ? ' · ' + row.room : ''}</p>
                 </div>
