@@ -1415,6 +1415,98 @@ export function AdminWebsiteCmsTab({
         <div className={`rounded-2xl p-6 space-y-5 text-xs ${panelCls}`}>
           <h3 className="text-base font-extrabold">Brand Identity, Announcement Bar &amp; Hero Copy</h3>
 
+          <section className={`rounded-2xl border p-4 sm:p-5 space-y-4 ${subPanelCls}`} data-testid="admin-hero-learning-cards">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-extrabold">Homepage Top Learning Cards</h4>
+                <p className={`mt-1 text-[11px] ${mutedText}`}>Manage the six photo-led cards shown below the main homepage headline. Upload a different image, edit both languages, change the accent colours, or hide a card.</p>
+              </div>
+              <span className="rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1 text-[10px] font-bold text-orange-300">6 card slots</span>
+            </div>
+            {(draft.heroTracks?.length ? draft.heroTracks : (SEED_SITE_SETTINGS.heroTracks || [])).map((track, index) => (
+              <div key={track.id} className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-12 sm:p-4">
+                <div className="sm:col-span-4">
+                  <ImagePickerField
+                    label={`Card ${index + 1} · Cover Image`}
+                    value={track.imageUrl || ''}
+                    onChange={(url) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, imageUrl: url } : item) };
+                    })}
+                    isDark={isDark}
+                    folder="homepage-hero-cards"
+                    placeholder="Upload or select a course / learning photo"
+                  />
+                  <label className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
+                    <span className="text-[11px] font-semibold">Show this card</span>
+                    <input
+                      type="checkbox"
+                      checked={track.active !== false}
+                      onChange={(e) => setDraft((prev) => {
+                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, active: e.target.checked } : item) };
+                      })}
+                      className="h-4 w-4 accent-orange-500"
+                    />
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:col-span-8 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="font-semibold">বাংলা শিরোনাম</span>
+                    <input value={track.titleBn} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, titleBn: e.target.value } : item) };
+                    })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">English title</span>
+                    <input value={track.titleEn} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, titleEn: e.target.value } : item) };
+                    })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">Badge / short label</span>
+                    <input value={track.badge} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, badge: e.target.value } : item) };
+                    })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="font-semibold">Category destination</span>
+                    <input value={track.category} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, category: e.target.value } : item) };
+                    })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
+                      <span className="text-[11px] font-semibold">Accent start</span>
+                      <input type="color" aria-label={`Card ${index + 1} accent start`} value={track.colorFrom || '#EA580C'} onChange={(e) => setDraft((prev) => {
+                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, colorFrom: e.target.value } : item) };
+                      })} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
+                    </label>
+                    <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
+                      <span className="text-[11px] font-semibold">Accent end</span>
+                      <input type="color" aria-label={`Card ${index + 1} accent end`} value={track.colorTo || '#C2410C'} onChange={(e) => setDraft((prev) => {
+                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, colorTo: e.target.value } : item) };
+                      })} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
+                    </label>
+                  </div>
+                  <label className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-3 py-2">
+                    <span className="text-[11px] font-semibold">Featured border</span>
+                    <input type="checkbox" checked={Boolean(track.highlighted)} onChange={(e) => setDraft((prev) => {
+                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, highlighted: e.target.checked } : item) };
+                    })} className="h-4 w-4 accent-orange-500" />
+                  </label>
+                </div>
+              </div>
+            ))}
+            <p className={`text-[10px] ${mutedText}`}>Changes are saved with the main Website CMS save action. Images should be landscape photos with the subject near the centre.</p>
+          </section>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
