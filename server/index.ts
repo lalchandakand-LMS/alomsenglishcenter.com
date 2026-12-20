@@ -15,6 +15,8 @@ import { employeeAdminRouter, employeePortalRouter } from './routes/employees.js
 import { installerRouter } from './routes/installer.js';
 import { learningRouter } from './routes/learning.js';
 import { liveClassroomRouter } from './routes/liveClassroom.js';
+import { startLiveClassReminderScheduler } from './services/liveClassReminders.js';
+import { notificationsRouter } from './routes/notifications.js';
 import { mediaRouter } from './routes/media.js';
 import { marketingAdminRouter, marketingEmployeeRouter } from './routes/marketing.js';
 import { studyCoachRouter } from './routes/studyCoach.js';
@@ -267,6 +269,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   });
 
   app.use('/api/installer', installerRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', catalogRouter);
   app.use('/api', learningRouter);
@@ -783,6 +786,7 @@ if (isEntrypoint) {
         console.log(
           `Alom's English Center service started`
         );
+        if (process.env.NODE_ENV === 'production') startLiveClassReminderScheduler();
       });
     })
     .catch((err) => {

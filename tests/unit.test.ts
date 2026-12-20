@@ -911,3 +911,47 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.doesNotMatch(guardianView, /নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই/);
 });
 
+
+
+test('live-class reminder scheduler is wired into production startup with a persistent delivery ledger', () => {
+  const server = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
+  const service = fs.readFileSync(path.resolve(process.cwd(), 'server/services/liveClassReminders.ts'), 'utf8');
+  const migration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/032_live_class_reminder_deliveries.sql'), 'utf8');
+  assert.match(server, /if \(process\.env\.NODE_ENV === 'production'\) startLiveClassReminderScheduler\(\)/);
+  assert.match(service, /setInterval\(run, 60_000\)/);
+  assert.match(service, /reminderMinutes: 10 \| 30/);
+  assert.match(service, /status = 'sent'/);
+  assert.match(service, /attempts < 3/);
+  assert.match(migration, /UNIQUE \(live_class_id, recipient_email, reminder_minutes, scheduled_iso\)/);
+});
+
+
+
+test('Live class email reminder cycle also creates persistent in-app notifications safely', () => {
+  const reminderService = fs.readFileSync(path.resolve(process.cwd(), 'server/services/liveClassReminders.ts'), 'utf8');
+  const notificationRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/notifications.ts'), 'utf8');
+  const serverIndex = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  const sqliteMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/033_user_notifications.sql'), 'utf8');
+  const mysqlMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/033_user_notifications.sql'), 'utf8');
+
+  assert.match(reminderService, /getInAppRecipients/);
+  assert.match(reminderService, /e\.status IN \('active', 'completed'\)/);
+  assert.match(reminderService, /createInAppReminderOnce/);
+  assert.match(reminderService, /notificationsCreated/);
+  assert.match(reminderService, /scheduled_iso/);
+  assert.match(notificationRoutes, /INNER JOIN live_classes lc ON lc\.id = n\.related_id/);
+  assert.match(notificationRoutes, /lc\.scheduled_iso = n\.related_schedule AND lc\.active = 1/);
+  assert.match(notificationRoutes, /WHERE n\.user_id = \?/);
+  assert.match(notificationRoutes, /WHERE id = \? AND user_id = \?/);
+  assert.match(serverIndex, /app\.use\('\/api\/notifications', notificationsRouter\)/);
+  assert.match(apiClient, /getNotifications/);
+  assert.match(apiClient, /markNotificationRead/);
+  assert.match(apiClient, /markAllNotificationsRead/);
+  assert.match(appSource, /refreshServerNotifications/);
+  assert.match(appSource, /setInterval\(\(\) => void refreshServerNotifications\(\), 60_000\)/);
+  assert.match(sqliteMigration, /related_schedule TEXT NOT NULL/);
+  assert.match(sqliteMigration, /dedupe_key TEXT NOT NULL UNIQUE/);
+  assert.match(mysqlMigration, /UNIQUE KEY uq_user_notifications_dedupe/);
+});

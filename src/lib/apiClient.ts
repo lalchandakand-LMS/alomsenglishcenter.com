@@ -1,4 +1,4 @@
-import type { AdmissionApplication, AttendanceRecord, TeacherVerificationAuditEvent,
+import type { AdmissionApplication, AppNotification, AppView, AttendanceRecord, TeacherVerificationAuditEvent,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
@@ -256,6 +256,17 @@ export const apiClient = {
     request<{ authenticated: boolean; user: UserProfile | null }>('/api/auth/session').then(
       (r) => r.user
     ),
+
+  getNotifications: (lang: 'bn' | 'en' = 'bn') =>
+    request<{ notifications: Array<Omit<AppNotification, 'targetView'> & { targetView?: string }> }>(`/api/notifications?lang=${lang}`).then((r) => r.notifications.map((item) => ({ ...item, targetView: item.targetView as AppView | undefined }))),
+
+  markNotificationRead: (id: string) => {
+    const notificationId = id.startsWith('live-reminder-') ? id.slice('live-reminder-'.length) : id;
+    return request<{ id: string; read: boolean }>(`/api/notifications/${encodeURIComponent(notificationId)}/read`, { method: 'PATCH' });
+  },
+
+  markAllNotificationsRead: () =>
+    request<{ read: number }>('/api/notifications/read-all', { method: 'POST' }),
 
   getMe: () => request<{ user: UserProfile }>('/api/auth/me').then((r) => r.user),
 
