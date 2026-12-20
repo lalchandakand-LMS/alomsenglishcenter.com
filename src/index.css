@@ -4673,3 +4673,16 @@ h1, h2, h3, h4, .font-display {
   opacity:0; transition:opacity 180ms ease;
 }
 .aec-hero-track-card:hover .aec-hero-track-photo::after { opacity:1; }
+
+@keyframes aec-badge-entrance {
+  from { opacity:0; transform:translateY(16px) scale(.88); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+.aec-admission-card-badge {
+  animation-name:aec-badge-entrance,badge-float-y;
+  animation-duration:580ms,2.6s;
+  animation-timing-function:cubic-bezier(.16,1,.3,1),ease-in-out;
+  animation-fill-mode:both,none;
+  animation-delay:calc(320ms + var(--aec-home-card-index,0)*70ms),calc(var(--aec-home-card-index,0)*.35s);
+  animation-iteration-count:1,infinite;
+}
