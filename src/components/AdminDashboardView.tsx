@@ -884,7 +884,7 @@ export function AdminDashboardView({
       {activeTab === 'addons' ? (
         <AdminAddonManagerTab lang={lang} />
       ) : activeTab === 'visitor-analytics' ? (
-        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} />
+        <AdminVisitorAnalyticsPanel lang={lang} panelCls={panelCls} mutedText={mutedText} isDark={isDark} />
       ) : activeTab === 'categories' ? (
         <AdminCourseCategoriesTab draft={cmsDraft} setDraft={setCmsDraft} courses={courses} courseStats={courseStats} saving={savingSettings} onSave={() => handleSaveSettings(cmsDraft)} lang={lang} />
       ) : activeTab === 'media' ? (
@@ -988,7 +988,7 @@ function AdminVisitorAnalyticsSummary({ lang, panelCls, mutedText, onDetails }: 
   );
 }
 
-function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLanguage; panelCls: string; mutedText: string }) {
+function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText, isDark }: { lang: AppLanguage; panelCls: string; mutedText: string; isDark: boolean }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof apiClient.getAdminVisitorAnalytics>> | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1031,10 +1031,10 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
     { label: lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : "Today's unique visitors", value: data?.todayUniqueVisitors ?? 0, detail: lang === 'bn' ? 'নতুন ও রিটার্ন' : 'New & returning', Icon: UserCheck, tone: 'violet' },
   ];
   const tones: Record<string, string> = {
-    cyan: 'border-cyan-400/25 bg-cyan-400/[.06] text-cyan-300 shadow-cyan-500/10',
-    emerald: 'border-emerald-400/25 bg-emerald-400/[.06] text-emerald-300 shadow-emerald-500/10',
-    orange: 'border-orange-400/25 bg-orange-400/[.06] text-orange-300 shadow-orange-500/10',
-    violet: 'border-violet-400/25 bg-violet-400/[.06] text-violet-300 shadow-violet-500/10',
+    cyan: isDark ? 'border-cyan-400/25 bg-cyan-400/[.06] text-cyan-300 shadow-cyan-500/10' : 'border-cyan-300 bg-cyan-50 text-cyan-800 shadow-cyan-100',
+    emerald: isDark ? 'border-emerald-400/25 bg-emerald-400/[.06] text-emerald-300 shadow-emerald-500/10' : 'border-emerald-300 bg-emerald-50 text-emerald-800 shadow-emerald-100',
+    orange: isDark ? 'border-orange-400/25 bg-orange-400/[.06] text-orange-300 shadow-orange-500/10' : 'border-orange-300 bg-orange-50 text-orange-800 shadow-orange-100',
+    violet: isDark ? 'border-violet-400/25 bg-violet-400/[.06] text-violet-300 shadow-violet-500/10' : 'border-violet-300 bg-violet-50 text-violet-800 shadow-violet-100',
   };
   const pages = [...(data?.popularPages || [])].sort((a, b) => b.views - a.views).slice(0, 5);
   return <section className={'aec-admin-glass-panel rounded-2xl border border-orange-400/20 p-5 sm:p-6 ' + panelCls} data-testid="admin-visitor-analytics">
@@ -1050,17 +1050,17 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
       </div>
     </div>
     {error && <p role="alert" className="mb-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-400">{error}</p>}
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, detail, Icon, tone }) => <div key={label} className={'rounded-2xl border p-3.5 shadow-lg backdrop-blur-xl transition hover:-translate-y-0.5 ' + tones[tone]}><div className="flex items-start justify-between gap-2"><p className="text-[10px] font-bold text-slate-400">{label}</p><span className="rounded-xl border border-current/20 bg-slate-950/20 p-2"><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-2xl font-black tabular-nums text-white">{loading && !data ? '…' : Number(value).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p><p className="mt-1 text-[10px] font-medium opacity-80">{detail}</p></div>)}</div>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, detail, Icon, tone }) => <div key={label} className={'rounded-2xl border p-3.5 shadow-lg backdrop-blur-xl transition hover:-translate-y-0.5 ' + tones[tone]}><div className="flex items-start justify-between gap-2"><p className="text-[10px] font-bold text-slate-400">{label}</p><span className="rounded-xl border border-current/20 bg-slate-950/20 p-2"><Icon className="h-4 w-4" /></span></div><p className={'mt-2 text-2xl font-black tabular-nums ' + (isDark ? 'text-white' : 'text-slate-900')}>{loading && !data ? '…' : Number(value).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p><p className="mt-1 text-[10px] font-medium opacity-80">{detail}</p></div>)}</div>
     <div className="mt-5 grid gap-4 xl:grid-cols-[.92fr_1.08fr]">
-      <div className="min-w-0 rounded-2xl border border-slate-500/15 bg-slate-950/[.18] p-4">
+      <div className={'min-w-0 rounded-2xl border border-slate-500/15 p-4 ' + (isDark ? 'bg-slate-950/[.18]' : 'bg-white/70')}>
         <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-xs font-extrabold">{lang === 'bn' ? 'জনপ্রিয় পোস্ট / পেজ' : 'Popular posts & pages'}</h4><span className="text-[9px] text-slate-500">{lang === 'bn' ? 'শীর্ষ ৫' : 'TOP 5'}</span></div>
         {pages.length ? <div className="space-y-3">{pages.map((page, index) => {
           const percent = data?.totalViews ? Math.round((page.views / data.totalViews) * 100) : 0;
           const width = data?.totalViews ? Math.max(2, page.views / Math.max(1, ...pages.map((item) => item.views)) * 100) : 0;
-          return <div key={page.path} className="space-y-1.5"><div className="flex items-center gap-2.5"><span className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[10px] font-black ' + (index === 0 ? 'border-amber-400/40 bg-amber-400/15 text-amber-300' : 'border-slate-500/20 bg-slate-500/10 text-slate-400')}>#{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-extrabold text-slate-100">{pageLabels[page.path] || page.path}</p><p className="truncate font-mono text-[9px] text-slate-500">{page.path}</p></div><div className="shrink-0 text-right"><p className="text-xs font-black tabular-nums text-white">{page.views.toLocaleString()}</p><p className="text-[9px] text-slate-500">{percent}%</p></div></div><div className="ml-8 h-1.5 overflow-hidden rounded-full bg-slate-500/15"><div className={'h-full rounded-full bg-gradient-to-r ' + pageColors[index % pageColors.length] + ' shadow-[0_0_10px_rgba(34,211,238,.18)] transition-all duration-700'} style={{ width: width + '%' }} /></div></div>;
+          return <div key={page.path} className="space-y-1.5"><div className="flex items-center gap-2.5"><span className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[10px] font-black ' + (index === 0 ? 'border-amber-400/40 bg-amber-400/15 text-amber-300' : 'border-slate-500/20 bg-slate-500/10 text-slate-400')}>#{index + 1}</span><div className="min-w-0 flex-1"><p className={'truncate text-[11px] font-extrabold ' + (isDark ? 'text-slate-100' : 'text-slate-900')}>{pageLabels[page.path] || page.path}</p><p className={'truncate font-mono text-[9px] ' + mutedText}>{page.path}</p></div><div className="shrink-0 text-right"><p className={'text-xs font-black tabular-nums ' + (isDark ? 'text-white' : 'text-slate-900')}>{page.views.toLocaleString()}</p><p className="text-[9px] text-slate-500">{percent}%</p></div></div><div className="ml-8 h-1.5 overflow-hidden rounded-full bg-slate-500/15"><div className={'h-full rounded-full bg-gradient-to-r ' + pageColors[index % pageColors.length] + ' shadow-[0_0_10px_rgba(34,211,238,.18)] transition-all duration-700'} style={{ width: width + '%' }} /></div></div>;
         })}</div> : <p className={'py-8 text-center text-xs ' + mutedText}>{loading ? 'Loading visitor data…' : 'No public page views recorded yet.'}</p>}
       </div>
-      <div className="min-w-0 rounded-2xl border border-slate-500/15 bg-slate-950/[.18] p-4">
+      <div className={'min-w-0 rounded-2xl border border-slate-500/15 p-4 ' + (isDark ? 'bg-slate-950/[.18]' : 'bg-white/70')}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-xs font-extrabold">{lang === 'bn' ? 'ভিজিট ট্রেন্ড' : 'Visitor trend'}</h4><p className="mt-1 text-[9px] text-slate-500">{lang === 'bn' ? 'শেষ ' + (range === 7 ? '৭' : '৩০') + ' দিনের পেজ ভিউ' : 'Page views · last ' + range + ' days'}</p></div><div className="flex items-center gap-3 text-[9px]"><span className="flex items-center gap-1 text-orange-300"><i className="h-1.5 w-1.5 rounded-full bg-orange-400" />{lang === 'bn' ? 'পেজ ভিউ' : 'Views'}</span><span className="flex items-center gap-1 text-cyan-300"><i className="h-1.5 w-1.5 rounded-full bg-cyan-400" />{lang === 'bn' ? 'ইউনিক' : 'Unique'}</span></div></div>
         <div className="relative"><svg viewBox="0 0 590 212" role="img" aria-label={lang === 'bn' ? 'দৈনিক পেজ ভিউ চার্ট' : 'Daily page views chart'} className="h-[220px] w-full overflow-visible">
           <defs><linearGradient id="aecVisitorArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#F97316" stopOpacity=".32" /><stop offset="100%" stopColor="#F97316" stopOpacity="0" /></linearGradient><filter id="aecVisitorGlow"><feGaussianBlur stdDeviation="4" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
@@ -1068,7 +1068,7 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
           <polygon points={areaPoints} fill="url(#aecVisitorArea)" /><polyline points={linePoints} fill="none" stroke="#FB923C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" filter="url(#aecVisitorGlow)" />
           {chartDays.map((day, index) => <g key={day.key}><circle cx={chartX(index)} cy={chartY(day.views)} r={index === chartDays.length - 1 ? 5 : 2.5} fill={index === chartDays.length - 1 ? '#22D3EE' : '#FB923C'} stroke="#0B1220" strokeWidth="1.5"><title>{formatDay(day.date, true)}: {day.views} views · {day.visitors} unique</title></circle></g>)}
           {chartDays.filter((_, index) => range === 7 || index % 5 === 0 || index === chartDays.length - 1).map((day) => { const index = chartDays.findIndex((item) => item.key === day.key); return <text key={day.key} x={chartX(index)} y="198" textAnchor="middle" fill="currentColor" opacity=".58" fontSize="9">{formatDay(day.date)}</text>; })}
-        </svg><div className="mt-1 flex items-center justify-between rounded-xl border border-cyan-400/15 bg-cyan-400/[.04] px-3 py-2 text-[10px]"><span className="font-bold text-cyan-300">{formatDay(chartDays[chartDays.length - 1].date, true)}</span><span className="text-slate-300">{chartDays[chartDays.length - 1].views} views · {chartDays[chartDays.length - 1].visitors} unique</span></div></div>
+        </svg><div className="mt-1 flex items-center justify-between rounded-xl border border-cyan-400/15 bg-cyan-400/[.04] px-3 py-2 text-[10px]"><span className="font-bold text-cyan-300">{formatDay(chartDays[chartDays.length - 1].date, true)}</span><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{chartDays[chartDays.length - 1].views} views · {chartDays[chartDays.length - 1].visitors} unique</span></div></div>
       </div>
     </div>
   </section>;
