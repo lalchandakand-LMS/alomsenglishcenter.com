@@ -874,7 +874,7 @@ export const apiClient = {
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
       mode: filters.mode || 'all', status: filters.status || 'all', courseTitle: filters.courseTitle || 'all',
     });
-    return request<{ attendance: AttendanceRecord[]; page: number; limit: number; total: number; totalPages: number }>(
+    return request<{ attendance: AttendanceRecord[]; page: number; limit: number; total: number; totalPages: number; summary: { total: number; present: number; late: number; absent: number; online: number; offline: number } }>(
       '/api/admin/attendance?' + params.toString()
     );
   },
