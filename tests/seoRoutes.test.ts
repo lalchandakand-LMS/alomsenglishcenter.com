@@ -128,7 +128,7 @@ test('homepage social preview title stays short without changing the Admin-confi
     imageUrl: 'https://alomsenglishcenter.com/pwa-512x512.png',
     schema: { '@context': 'https://schema.org', '@type': 'EducationalOrganization' },
   });
-  assert.match(html, /<title>Admin Site Title<\\/title>/);
+  assert.match(html, /<title>Admin Site Title<\/title>/);
   assert.match(html, /<meta property="og:title" content="Aloms English Center">/);
   assert.match(html, /<meta name="twitter:title" content="Aloms English Center">/);
 });
