@@ -63,6 +63,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '025_employee_management.sql',
         '026_addon_manager.sql',
         '027_support_tickets.sql',
+        '028_single_admin_guard.sql',
       ]
     );
 
@@ -105,6 +106,50 @@ test('schema migrations are recorded once and do not replay legacy data updates'
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
     assert.deepEqual(second, first);
+  } finally {
+    await db.close();
+  }
+});
+
+
+test('database enforces at most one Admin identity for inserts and role changes', async () => {
+  const db: DatabaseAdapter = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  try {
+    await runMigrations(db);
+    const insertUser = async (uid: string, role: string) => db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [uid, uid, uid + '@example.test', 'test-hash', uid, '', role, '', 'now']
+    );
+    await insertUser('single-admin-a', 'admin');
+    await insertUser('single-admin-b', 'student');
+
+    await assert.rejects(
+      () => insertUser('single-admin-duplicate', 'admin'),
+      /UNIQUE constraint failed/i,
+      'a second Admin row must be rejected by SQLite itself'
+    );
+    await assert.rejects(
+      () => insertUser('single-legacy-super-admin', 'super_admin'),
+      /UNIQUE constraint failed/i,
+      'legacy super_admin must share the same single-Admin slot'
+    );
+    await assert.rejects(
+      () => db.run("UPDATE users SET role = 'admin' WHERE uid = ?", ['single-admin-b']),
+      /UNIQUE constraint failed/i,
+      'a direct role promotion must not bypass the database guard'
+    );
+
+    await db.run("UPDATE users SET role = 'student' WHERE uid = ?", ['single-admin-a']);
+    await db.run("UPDATE users SET role = 'admin' WHERE uid = ?", ['single-admin-b']);
+    await assert.rejects(
+      () => db.run("UPDATE users SET role = 'super_admin' WHERE uid = ?", ['single-admin-a']),
+      /UNIQUE constraint failed/i,
+      'role updates to the legacy Admin alias must also be rejected'
+    );
+    const admins = await db.get<{ total: number }>(
+      "SELECT COUNT(*) AS total FROM users WHERE role IN ('admin', 'super_admin')"
+    );
+    assert.equal(Number(admins?.total), 1);
   } finally {
     await db.close();
   }
@@ -189,8 +234,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 26);
-    assert.equal(Number(b?.count), 26);
+    assert.equal(Number(a?.count), 27);
+    assert.equal(Number(b?.count), 27);
   } finally {
     await first.close();
     await second.close();
@@ -256,7 +301,7 @@ test('legacy schema with missing additive lesson columns is repaired without rep
     const migrations = await legacyDb.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
-    assert.equal(migrations.length, 26);
+    assert.equal(migrations.length, 27);
   } finally {
     await db.close();
   }
@@ -383,7 +428,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 26, 'the legacy repair should apply every migration, including support tickets, employee management, and public page visitor analytics');
+    assert.equal(Number(total?.count), 27, 'the legacy repair should apply every migration, including support tickets, employee management, and public page visitor analytics');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
