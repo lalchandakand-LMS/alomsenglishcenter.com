@@ -3710,7 +3710,7 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
     insertedPaymentIds.push(id);
     await db.run(
       'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, course_id, course_title, gateway, amount_bdt, original_price_bdt, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, id, `analytics-user-${i}`, 'Analytics Test Student', `analytics-${i}@example.test`, course.id, 'Analytics Test Course', 'test', 11, 11, i % 2 === 0 ? 'verified' : 'pending', `${today}T10:00:00.000Z`]
+      [id, id, `analytics-user-${i}`, 'Analytics Test Student', `analytics-${i}@example.test`, course.id, 'Analytics Test Course', 'test', 11, 11, i % 3 === 0 ? 'verified' : i % 3 === 1 ? 'pending' : 'rejected', `${today}T10:00:00.000Z`]
     );
   }
   for (let i = 0; i < 205; i += 1) {
@@ -3724,8 +3724,8 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
 
   const response = await apiJson<{ analytics: {
     activeEnrollments: number; completedEnrollments: number; totalPaymentTransactions: number; verifiedPaymentCount: number; verifiedRevenueBdt: number;
-    pendingPaymentCount: number; pendingRevenueBdt: number; attendanceTotalToday: number; totalAttendanceRecords: number;
-    attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
+    pendingPaymentCount: number; pendingRevenueBdt: number; rejectedPaymentCount: number; paymentGatewayBreakdown: Array<{ gateway: string; count: number; amountBdt: number }>; attendanceTotalToday: number; totalAttendanceRecords: number;
+    approvedAdmissionApplications: number; rejectedAdmissionApplications: number; attendancePresentToday: number; attendanceLateToday: number; attendanceAbsentToday: number; attendanceExcusedToday: number; totalAdmissionApplications: number; pendingAdmissionApplications: number; revenueByCategory: Array<{ category: string; count: number; revenueBdt: number }>;
   }; branchManagers: unknown[]; guardianReports: unknown[]; attendance: unknown[]; payments: Array<{ status: string }>; liveClassCount: number }>(`/api/admin/overview?today=${today}`, { token: adminToken, pinToken: adminPinToken });
   assert.equal(response.status, 200);
   assert.deepEqual(response.data.branchManagers, [], 'Branch managers are loaded only by the paginated workspace endpoint');
@@ -3743,14 +3743,14 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   const expectedEnrollments = await db.get<{ active: number; completed: number }>(
     "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
   );
-  const expectedPayments = await db.get<{ total: number; verifiedCount: number; verified: number; pending: number; pendingAmount: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount FROM payment_transactions"
+  const expectedPayments = await db.get<{ total: number; verifiedCount: number; verified: number; pending: number; pendingAmount: number; rejected: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verifiedCount, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pendingAmount, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected FROM payment_transactions"
   );
   const expectedAttendance = await db.get<{ total: number; present: number; late: number; absent: number; excused: number; allTimeTotal: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS allTimeTotal FROM attendance_records WHERE DATE(session_date) = ?", [today]
   );
-  const expectedAdmissions = await db.get<{ total: number; pending: number }>(
-    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending FROM admission_applications"
+  const expectedAdmissions = await db.get<{ total: number; pending: number; approved: number; rejected: number }>(
+    "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected FROM admission_applications"
   );
   const expectedEmployees = await db.get<{ total: number }>("SELECT COUNT(*) AS total FROM users WHERE role = 'employee'");
   assert.equal(summary.activeEnrollments, Number(expectedEnrollments?.active || 0));
@@ -3773,6 +3773,9 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.ok(summary.pendingPaymentCount > response.data.payments.filter((payment) => payment.status === 'pending').length,
     'pendingPaymentCount must include pending transactions outside the bounded payments preview');
   assert.equal(summary.pendingRevenueBdt, Number(expectedPayments?.pendingAmount || 0));
+  assert.equal(summary.rejectedPaymentCount, Number(expectedPayments?.rejected || 0));
+  const expectedGatewayBreakdown = await db.all<{ gateway: string; count: number; amount: number }>("SELECT COALESCE(NULLIF(TRIM(gateway), ''), 'Other') AS gateway, COUNT(*) AS count, SUM(amount_bdt) AS amount FROM payment_transactions GROUP BY COALESCE(NULLIF(TRIM(gateway), ''), 'Other') ORDER BY amount DESC, gateway ASC");
+  assert.deepEqual(summary.paymentGatewayBreakdown, expectedGatewayBreakdown.map((row) => ({ gateway: row.gateway, count: Number(row.count), amountBdt: Number(row.amount) })));
   assert.equal(summary.attendanceTotalToday, Number(expectedAttendance?.total || 0));
   assert.equal(summary.attendancePresentToday, Number(expectedAttendance?.present || 0));
   assert.equal(summary.attendanceLateToday, Number(expectedAttendance?.late || 0));
@@ -3782,6 +3785,8 @@ test('Admin analytics summary counts every record beyond dashboard feed limits',
   assert.ok(summary.totalAttendanceRecords >= response.data.attendance.length, 'all-time attendance total must cover the bounded overview preview');
   assert.equal(summary.totalAdmissionApplications, Number(expectedAdmissions?.total || 0));
   assert.equal(summary.pendingAdmissionApplications, Number(expectedAdmissions?.pending || 0));
+  assert.equal(summary.approvedAdmissionApplications, Number(expectedAdmissions?.approved || 0));
+  assert.equal(summary.rejectedAdmissionApplications, Number(expectedAdmissions?.rejected || 0));
   const category = summary.revenueByCategory.find((item) => item.category === course.category);
   const expectedCategory = await db.get<{ total: number; revenue: number }>(
     "SELECT COUNT(*) AS total, SUM(CASE WHEN status <> 'suspended' THEN amount_paid_bdt ELSE 0 END) AS revenue FROM enrollments WHERE course_id = ?", [course.id]
