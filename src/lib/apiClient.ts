@@ -1194,7 +1194,7 @@ export const apiClient = {
   verifyEmployeePayment: (id: string, payload: { status: 'verified' | 'rejected'; note?: string }) =>
     request<{ id: string; status: string; verifiedAt: string }>(`/api/employee/payments/${encodeURIComponent(id)}/verify`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
-  updateEmployeeAttendance: (id: string, payload: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+  updateEmployeeAttendance: (id: string, payload: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused' }) =>
     request<{ id: string; sessionDate: string; mode: string; status: string }>(`/api/employee/attendance/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   getEmployeeAdmissions: () =>
@@ -1230,7 +1230,7 @@ export const apiClient = {
   getEmployeeAttendance: () =>
     request<{ attendance: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }> }>('/api/employee/attendance'),
 
-  createEmployeeAttendance: (payload: { studentEmail: string; courseTitle: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+  createEmployeeAttendance: (payload: { studentEmail: string; courseTitle: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused' }) =>
     request<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string; recorded: boolean; updated: boolean }>('/api/employee/attendance', { method: 'POST', body: JSON.stringify(payload) }),
 
   getEmployeeCourses: () =>

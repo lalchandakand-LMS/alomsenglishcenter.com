@@ -4544,6 +4544,33 @@ test('employee accounts stay non-admin, require explicit permissions and remain 
   assert.equal(employeeAttendanceDuplicate.status, 200);
   assert.equal(employeeAttendanceDuplicate.data.id, employeeAttendanceCreate.data.id, 'duplicate attendance must update the existing record');
   assert.equal(employeeAttendanceDuplicate.data.updated, true);
+
+  const employeeHybridExcused = await apiJson<{ id: string; mode: string; status: string }>('/api/employee/attendance', {
+    method: 'POST', token: newToken,
+    body: { studentEmail: testStudentEmail, courseTitle: testCourse.title, sessionDate: '2026-12-03', mode: 'hybrid', status: 'excused' },
+  });
+  assert.equal(employeeHybridExcused.status, 200);
+  assert.equal(employeeHybridExcused.data.mode, 'hybrid');
+  assert.equal(employeeHybridExcused.data.status, 'excused');
+
+  const employeeHybridCorrection = await apiJson<{ id: string; mode: string; status: string }>('/api/employee/attendance/' + encodeURIComponent(employeeHybridExcused.data.id), {
+    method: 'PATCH', token: newToken,
+    body: { sessionDate: '2026-12-04', mode: 'online', status: 'excused' },
+  });
+  assert.equal(employeeHybridCorrection.status, 200);
+  assert.equal(employeeHybridCorrection.data.mode, 'online');
+  assert.equal(employeeHybridCorrection.data.status, 'excused');
+  const correctedDedupKey = await db.get<{ session_date: string; mode: string }>(
+    'SELECT session_date, mode FROM attendance_dedup_keys WHERE record_id = ?',
+    [employeeHybridExcused.data.id]
+  );
+  assert.deepEqual(correctedDedupKey, { session_date: '2026-12-04', mode: 'online' }, 'Employee edits must move the deduplication key in the same transaction.');
+  const staleDedupKey = await db.get<{ record_id: string }>(
+    'SELECT record_id FROM attendance_dedup_keys WHERE record_id = ? AND session_date = ? AND mode = ?',
+    [employeeHybridExcused.data.id, '2026-12-03', 'hybrid']
+  );
+  assert.equal(staleDedupKey, undefined, 'Employee edits must not leave a stale deduplication key.');
+
   if (otherPaymentId) {
     const otherVerify = await apiJson(`/api/employee/payments/${encodeURIComponent(otherPaymentId)}/verify`, {
       method: 'PATCH', token: newToken, body: { status: 'verified' },
