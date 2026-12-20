@@ -37,18 +37,13 @@ const formatDate = (value: string) => {
 type GuardianWorkspace = Awaited<ReturnType<typeof apiClient.getGuardianWorkspace>>;
 
 function GuardianContent({
-  reports, workspace, hotline, userName, activeTab, siteSettings, onAttendancePageChange, onPaymentPageChange,
-}: { reports: GuardianReport[]; workspace: GuardianWorkspace; hotline: string; userName: string; activeTab: string; siteSettings?: SiteSettings; onAttendancePageChange: (page: number) => void; onPaymentPageChange: (page: number) => void }) {
-  const [selectedStudent, setSelectedStudent] = useState('');
+  reports, workspace, hotline, userName, activeTab, siteSettings, selectedStudent, onSelectStudent, onAttendancePageChange, onPaymentPageChange,
+}: { reports: GuardianReport[]; workspace: GuardianWorkspace; hotline: string; userName: string; activeTab: string; siteSettings?: SiteSettings; selectedStudent: string; onSelectStudent: (studentId: string) => void; onAttendancePageChange: (page: number) => void; onPaymentPageChange: (page: number) => void }) {
   const students = useMemo(() => {
     const unique = new Map<string, GuardianReport>();
     reports.forEach((report) => unique.set(report.studentId || report.studentName, report));
     return [...unique.entries()].map(([id, report]) => ({ id, name: report.studentName }));
   }, [reports]);
-
-  useEffect(() => {
-    if (!selectedStudent && students.length) setSelectedStudent(students[0].id);
-  }, [selectedStudent, students]);
 
   const studentReports = reports.filter((report) =>
     !selectedStudent || (report.studentId || report.studentName) === selectedStudent
@@ -85,7 +80,7 @@ function GuardianContent({
             {students.length > 1 && (
               <label className="text-xs font-semibold">
                 <span className="sr-only">সন্তান নির্বাচন</span>
-                <select value={selectedStudent} onChange={(event) => setSelectedStudent(event.target.value)}
+                <select value={selectedStudent} onChange={(event) => onSelectStudent(event.target.value)}
                   className="rounded-xl border border-white/25 bg-[#0B347F] px-3 py-2 text-sm text-white">
                   {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
                 </select>
@@ -217,19 +212,21 @@ export function GuardianPanelView({
   const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], notices: [], attendanceTotal: 0, paymentTotal: 0, attendancePage: 1, paymentPage: 1, pageSize: 25 });
   const [attendancePage, setAttendancePage] = useState(1);
   const [paymentPage, setPaymentPage] = useState(1);
+  const [selectedStudent, setSelectedStudent] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [loadError, setLoadError] = useState('');
   const allowed = user?.role === 'guardian' || user?.role === 'admin';
 
   useEffect(() => {
     if (!allowed) return;
-    Promise.all([apiClient.getGuardianOverview(), apiClient.getGuardianWorkspace({ attendancePage, paymentPage })]).then(([nextReports, nextWorkspace]) => {
+    Promise.all([apiClient.getGuardianOverview(), apiClient.getGuardianWorkspace({ attendancePage, paymentPage, studentId: selectedStudent })]).then(([nextReports, nextWorkspace]) => {
       setReports(nextReports);
       setWorkspace(nextWorkspace);
+      if (!selectedStudent && nextReports.length) setSelectedStudent(nextReports[0].studentId || nextReports[0].studentName);
     }).catch((error: unknown) => {
       setLoadError(error instanceof Error ? error.message : 'রিপোর্ট লোড করা যায়নি।');
     });
-  }, [allowed, user?.uid, attendancePage, paymentPage]);
+  }, [allowed, user?.uid, attendancePage, paymentPage, selectedStudent]);
 
   if (!user) return (
     <section className="mx-auto max-w-2xl px-4 py-16 text-center"><div className="rounded-2xl border border-slate-200 bg-white p-10"><Users className="mx-auto mb-3 h-9 w-9 text-emerald-600"/><h1 className="text-xl font-extrabold text-slate-900">অভিভাবক লগইন প্রয়োজন</h1><p className="mt-2 text-sm text-slate-600">সন্তানের রিপোর্ট দেখতে লগইন করুন।</p><button type="button" onClick={onSignIn} className="mt-5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white">লগইন</button></div></section>
@@ -260,7 +257,7 @@ export function GuardianPanelView({
       onProfileUpdated={onProfileUpdated}
     >
       {loadError && <p role="alert" className="mb-3 rounded-xl border border-rose-300/20 bg-rose-500/10 p-3 text-sm text-rose-200">রিপোর্ট লোড হয়নি: {loadError}</p>}
-      <GuardianContent reports={reports} workspace={workspace} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab} siteSettings={siteSettings} onAttendancePageChange={setAttendancePage} onPaymentPageChange={setPaymentPage}/>
+      <GuardianContent reports={reports} workspace={workspace} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab} siteSettings={siteSettings} selectedStudent={selectedStudent} onSelectStudent={(studentId) => { setSelectedStudent(studentId); setAttendancePage(1); setPaymentPage(1); }} onAttendancePageChange={setAttendancePage} onPaymentPageChange={setPaymentPage}/>
     </PortalWorkspaceShell>
   );
 }
