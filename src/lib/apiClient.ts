@@ -736,7 +736,7 @@ export const apiClient = {
 
   updateBranchClassRoutine: (id: string, payload: {
     courseId: string; batchId: string; teacherId: string; weekday: number;
-    startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room?: string;
+    startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room?: string; branchId?: string;
   }) => request<{ id: string; updated: boolean }>(`/api/branch/class-routines/${encodeURIComponent(id)}`, {
     method: 'PUT', body: JSON.stringify(payload),
   }),
