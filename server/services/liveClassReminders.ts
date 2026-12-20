@@ -166,9 +166,9 @@ export async function runLiveClassReminderSweep(now = new Date()) {
     reminderSweepRunning = false;
   }
 }
-export async function clearPendingLiveClassReminders(liveClassId: string) {
+export async function clearLiveClassReminders(liveClassId: string) {
   const db = getDb();
-  await db.run('DELETE FROM user_notifications WHERE related_id = ? AND read_at IS NULL', [liveClassId]);
+  await db.run('DELETE FROM user_notifications WHERE related_id = ?', [liveClassId]);
 }
 
 export function startLiveClassReminderScheduler() {
