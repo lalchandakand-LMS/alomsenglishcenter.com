@@ -37,18 +37,13 @@ const formatDate = (value: string) => {
 type GuardianWorkspace = Awaited<ReturnType<typeof apiClient.getGuardianWorkspace>>;
 
 function GuardianContent({
-  reports, workspace, hotline, userName, activeTab, siteSettings,
-}: { reports: GuardianReport[]; workspace: GuardianWorkspace; hotline: string; userName: string; activeTab: string; siteSettings?: SiteSettings }) {
-  const [selectedStudent, setSelectedStudent] = useState('');
+  reports, workspace, hotline, userName, activeTab, siteSettings, selectedStudent, onSelectStudent, onAttendancePageChange, onPaymentPageChange,
+}: { reports: GuardianReport[]; workspace: GuardianWorkspace; hotline: string; userName: string; activeTab: string; siteSettings?: SiteSettings; selectedStudent: string; onSelectStudent: (studentId: string) => void; onAttendancePageChange: (page: number) => void; onPaymentPageChange: (page: number) => void }) {
   const students = useMemo(() => {
     const unique = new Map<string, GuardianReport>();
     reports.forEach((report) => unique.set(report.studentId || report.studentName, report));
     return [...unique.entries()].map(([id, report]) => ({ id, name: report.studentName }));
   }, [reports]);
-
-  useEffect(() => {
-    if (!selectedStudent && students.length) setSelectedStudent(students[0].id);
-  }, [selectedStudent, students]);
 
   const studentReports = reports.filter((report) =>
     !selectedStudent || (report.studentId || report.studentName) === selectedStudent
@@ -85,7 +80,7 @@ function GuardianContent({
             {students.length > 1 && (
               <label className="text-xs font-semibold">
                 <span className="sr-only">সন্তান নির্বাচন</span>
-                <select value={selectedStudent} onChange={(event) => setSelectedStudent(event.target.value)}
+                <select value={selectedStudent} onChange={(event) => onSelectStudent(event.target.value)}
                   className="rounded-xl border border-white/25 bg-[#0B347F] px-3 py-2 text-sm text-white">
                   {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
                 </select>
@@ -175,7 +170,7 @@ function GuardianContent({
           <span className={'rounded-full px-3 py-1 text-xs font-extrabold ' + (item.status === 'present' ? 'bg-emerald-400/15 text-emerald-200' : item.status === 'late' ? 'bg-amber-400/15 text-amber-200' : 'bg-rose-400/15 text-rose-200')}>{item.status === 'present' ? 'উপস্থিত' : item.status === 'late' ? 'দেরি' : 'অনুপস্থিত'}</span></div>
         </article>)}
         {!studentAttendance.length && <p className={muted}>এই শিক্ষার্থীর জন্য এখনো উপস্থিতির রেকর্ড নেই।</p>}
-        {workspace.attendanceTotal > workspace.attendance.length && <p className="text-[11px] text-amber-200">সাম্প্রতিক ২০০টি রেকর্ড দেখানো হচ্ছে।</p>}
+<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3"><p className="text-[11px] text-blue-100/60">পৃষ্ঠা {workspace.attendancePage} / {Math.max(1, Math.ceil(workspace.attendanceTotal / workspace.pageSize))} · মোট {workspace.attendanceTotal}টি রেকর্ড</p><div className="flex gap-2"><button type="button" disabled={workspace.attendancePage <= 1} onClick={() => onAttendancePageChange(workspace.attendancePage - 1)} className="rounded-lg border border-cyan-300/20 px-3 py-1.5 text-xs font-bold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-35">আগের পৃষ্ঠা</button><button type="button" disabled={workspace.attendancePage >= Math.ceil(workspace.attendanceTotal / workspace.pageSize)} onClick={() => onAttendancePageChange(workspace.attendancePage + 1)} className="rounded-lg border border-cyan-300/20 px-3 py-1.5 text-xs font-bold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-35">পরের পৃষ্ঠা</button></div></div>
         </div></section>}
       {activeTab === 'results' && <section className={panel}><h2 className="font-extrabold">পরীক্ষা ও ফলাফল</h2><div className="mt-3 space-y-2">{studentReports.length ? studentReports.map((r) => <div key={r.id} className={subPanel}><div className="flex justify-between gap-3"><b>{r.reportPeriod}</b><b className="text-cyan-300">{r.examAverage}%</b></div><p className={muted}>{r.studentName} · {r.courseTitle || 'কোর্স উল্লেখ নেই'}</p></div>) : <p className={muted}>এখনো কোনো পরীক্ষার রিপোর্ট নেই।</p>}</div><p className={`${muted} mt-3`}>বিষয়ভিত্তিক IELTS/ইংরেজি দক্ষতার স্কোর আলাদাভাবে সংরক্ষিত হলে এখানে দেখানো যাবে।</p></section>}
       {activeTab === 'fees' && <section className={panel}>
@@ -190,7 +185,7 @@ function GuardianContent({
           </article>;
         })}
         {!studentPayments.length && <p className={muted}>এই শিক্ষার্থীর নামে কোনো পেমেন্ট লেনদেন পাওয়া যায়নি।</p>}
-        {workspace.paymentTotal > workspace.payments.length && <p className="text-[11px] text-amber-200">সাম্প্রতিক ২০০টি লেনদেন দেখানো হচ্ছে।</p>}
+<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3"><p className="text-[11px] text-blue-100/60">পৃষ্ঠা {workspace.paymentPage} / {Math.max(1, Math.ceil(workspace.paymentTotal / workspace.pageSize))} · মোট {workspace.paymentTotal}টি রেকর্ড</p><div className="flex gap-2"><button type="button" disabled={workspace.paymentPage <= 1} onClick={() => onPaymentPageChange(workspace.paymentPage - 1)} className="rounded-lg border border-cyan-300/20 px-3 py-1.5 text-xs font-bold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-35">আগের পৃষ্ঠা</button><button type="button" disabled={workspace.paymentPage >= Math.ceil(workspace.paymentTotal / workspace.pageSize)} onClick={() => onPaymentPageChange(workspace.paymentPage + 1)} className="rounded-lg border border-cyan-300/20 px-3 py-1.5 text-xs font-bold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-35">পরের পৃষ্ঠা</button></div></div>
         </div></section>}
       {activeTab === 'routine' && <section className={panel}>
         <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-cyan-300"/><h2 className="font-extrabold">ক্লাস শিডিউল ও নোটিশ</h2></div>
@@ -214,20 +209,24 @@ export function GuardianPanelView({
   onNavigateView, onProfileUpdated,
 }: GuardianPanelViewProps) {
   const [reports, setReports] = useState<GuardianReport[]>([]);
-  const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], notices: [], attendanceTotal: 0, paymentTotal: 0 });
+  const [workspace, setWorkspace] = useState<GuardianWorkspace>({ attendance: [], payments: [], liveClasses: [], notices: [], attendanceTotal: 0, paymentTotal: 0, attendancePage: 1, paymentPage: 1, pageSize: 25 });
+  const [attendancePage, setAttendancePage] = useState(1);
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [selectedStudent, setSelectedStudent] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [loadError, setLoadError] = useState('');
   const allowed = user?.role === 'guardian' || user?.role === 'admin';
 
   useEffect(() => {
     if (!allowed) return;
-    Promise.all([apiClient.getGuardianOverview(), apiClient.getGuardianWorkspace()]).then(([nextReports, nextWorkspace]) => {
+    Promise.all([apiClient.getGuardianOverview(), apiClient.getGuardianWorkspace({ attendancePage, paymentPage, studentId: selectedStudent })]).then(([nextReports, nextWorkspace]) => {
       setReports(nextReports);
       setWorkspace(nextWorkspace);
+      if (!selectedStudent && nextReports.length) setSelectedStudent(nextReports[0].studentId || nextReports[0].studentName);
     }).catch((error: unknown) => {
       setLoadError(error instanceof Error ? error.message : 'রিপোর্ট লোড করা যায়নি।');
     });
-  }, [allowed, user?.uid]);
+  }, [allowed, user?.uid, attendancePage, paymentPage, selectedStudent]);
 
   if (!user) return (
     <section className="mx-auto max-w-2xl px-4 py-16 text-center"><div className="rounded-2xl border border-slate-200 bg-white p-10"><Users className="mx-auto mb-3 h-9 w-9 text-emerald-600"/><h1 className="text-xl font-extrabold text-slate-900">অভিভাবক লগইন প্রয়োজন</h1><p className="mt-2 text-sm text-slate-600">সন্তানের রিপোর্ট দেখতে লগইন করুন।</p><button type="button" onClick={onSignIn} className="mt-5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white">লগইন</button></div></section>
@@ -258,7 +257,7 @@ export function GuardianPanelView({
       onProfileUpdated={onProfileUpdated}
     >
       {loadError && <p role="alert" className="mb-3 rounded-xl border border-rose-300/20 bg-rose-500/10 p-3 text-sm text-rose-200">রিপোর্ট লোড হয়নি: {loadError}</p>}
-      <GuardianContent reports={reports} workspace={workspace} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab} siteSettings={siteSettings}/>
+      <GuardianContent reports={reports} workspace={workspace} hotline={siteSettings?.hotline || '01624214042'} userName={user.displayName} activeTab={activeTab} siteSettings={siteSettings} selectedStudent={selectedStudent} onSelectStudent={(studentId) => { setSelectedStudent(studentId); setAttendancePage(1); setPaymentPage(1); }} onAttendancePageChange={setAttendancePage} onPaymentPageChange={setPaymentPage}/>
     </PortalWorkspaceShell>
   );
 }
