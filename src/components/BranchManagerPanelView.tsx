@@ -519,7 +519,7 @@ function BranchTabContent({
       )}
 
       {tab === 'live-classes' && <BranchLiveClassScheduleManager lang={lang} />}
-      {tab === 'weekly-routine' && <BranchWeeklyRoutineManager lang={lang} />}
+      {tab === 'weekly-routine' && <BranchWeeklyRoutineManager lang={lang} isAdmin={user.role === 'admin'} assignedBranchId={user.branchId || ''} />}
 
       {tab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
