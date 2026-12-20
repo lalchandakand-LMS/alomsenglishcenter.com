@@ -1245,6 +1245,7 @@ function AdminOperationsPanels({
   const [trialDirectorySearch, setTrialDirectorySearch] = useState('');
   const [trialDirectoryStatus, setTrialDirectoryStatus] = useState<'all' | 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'>('all');
   const [trialDirectory, setTrialDirectory] = useState({ bookings: [] as AdminTrialBooking[], total: 0, totalPages: 1, loading: false, error: '' });
+  const [trialNoteDrafts, setTrialNoteDrafts] = useState<Record<string, string>>({});
   const [employeeRetryKey, setEmployeeRetryKey] = useState(0);
   const [employeeSnapshot, setEmployeeSnapshot] = useState({ pendingTeachers: 0, activeEmployees: 0, inactiveEmployees: 0, roleCounts: [] as Array<{ role: string; count: number }>, branchManagerTotal: null as number | null, loading: false, error: '' });
   useEffect(() => {
@@ -2896,15 +2897,15 @@ function AdminOperationsPanels({
                 <td className="px-3 py-3"><p className="font-bold">{booking.studentName}</p><p className={`mt-1 ${mutedText}`}>{booking.phone}</p></td>
                 <td className="px-3 py-3"><p className="font-semibold">{booking.track}</p><p className={`mt-1 ${mutedText}`}>{booking.branch}</p></td>
                 <td className={`px-3 py-3 whitespace-nowrap ${mutedText}`}>{new Date(booking.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB')}</td>
-                <td className="px-3 py-3"><input aria-label={lang === 'bn' ? booking.studentName + ' অ্যাডমিন নোট' : booking.studentName + ' admin note'} defaultValue={booking.adminNote} maxLength={1000} onBlur={async (event) => {
-                  const nextNote = event.currentTarget.value.trim();
-                  if (nextNote === booking.adminNote) return;
+                <td className="px-3 py-3"><div className="flex items-center gap-2"><input aria-label={lang === 'bn' ? booking.studentName + ' অ্যাডমিন নোট' : booking.studentName + ' admin note'} value={trialNoteDrafts[booking.id] ?? booking.adminNote} maxLength={1000} onChange={(event) => setTrialNoteDrafts((current) => ({ ...current, [booking.id]: event.target.value }))} className={`h-8 w-48 rounded-lg border px-2 text-[11px] ${inputCls}`} /><button type="button" disabled={(trialNoteDrafts[booking.id] ?? booking.adminNote) === booking.adminNote} onClick={async () => {
+                  const adminNote = (trialNoteDrafts[booking.id] ?? booking.adminNote).trim();
                   try {
-                    await adminApi.updateAdminTrialBooking(booking.id, { status: booking.status, adminNote: nextNote });
-                    setTrialDirectory((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, adminNote: nextNote } : item) }));
+                    await adminApi.updateAdminTrialBooking(booking.id, { status: booking.status, adminNote });
+                    setTrialDirectory((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, adminNote } : item) }));
+                    setTrialNoteDrafts((current) => ({ ...current, [booking.id]: adminNote }));
                     onNotify(lang === 'bn' ? 'অ্যাডমিন নোট সংরক্ষিত হয়েছে।' : 'Admin note saved.');
                   } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to save admin note.'); }
-                }} className={`h-8 w-48 rounded-lg border px-2 text-[11px] ${inputCls}`} /></td>
+                }} className="text-[10px] font-bold text-emerald-500 disabled:opacity-40">{lang === 'bn' ? 'সংরক্ষণ' : 'Save'}</button></div></td>
                 <td className="px-3 py-3"><select aria-label={lang === 'bn' ? booking.studentName + ' বুকিংয়ের অবস্থা' : booking.studentName + ' booking status'} value={booking.status} onChange={async (event) => {
                   const status = event.target.value as typeof booking.status;
                   try {
