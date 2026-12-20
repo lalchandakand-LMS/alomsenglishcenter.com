@@ -1064,8 +1064,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
         [trendStartIso]
       ),
-      db.get<{ total: number | string; present: number | string; all_time_total: number | string }>(
-        "SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END) AS present, (SELECT COUNT(*) FROM attendance_records) AS all_time_total FROM attendance_records WHERE DATE(session_date) = ?",
+      db.get<{ total: number | string; present: number | string; late: number | string; absent: number | string; excused: number | string; all_time_total: number | string }>(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS all_time_total FROM attendance_records WHERE DATE(session_date) = ?",
         [today]
       ),
       db.get<{ total: number | string; pending: number | string }>(
@@ -1109,6 +1109,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       pendingRevenueBdt: Number(paymentCounts?.pending_revenue || 0),
       attendanceTotalToday: Number(attendanceCounts?.total || 0),
       attendancePresentToday: Number(attendanceCounts?.present || 0),
+      attendanceLateToday: Number(attendanceCounts?.late || 0),
+      attendanceAbsentToday: Number(attendanceCounts?.absent || 0),
+      attendanceExcusedToday: Number(attendanceCounts?.excused || 0),
       totalAttendanceRecords: Number(attendanceCounts?.all_time_total || 0),
       totalAdmissionApplications: Number(admissionCounts?.total || 0),
       pendingAdmissionApplications: Number(admissionCounts?.pending || 0),

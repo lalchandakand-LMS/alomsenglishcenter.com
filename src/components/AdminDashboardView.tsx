@@ -3035,8 +3035,11 @@ function AdminOperationsPanels({
     const todayAttendance = attendance.filter((item) => item.sessionDate === todayKey);
     const todayTotal = analyticsSummary?.attendanceTotalToday ?? todayAttendance.length;
     const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
-    const todayLate = todayAttendance.filter((item) => item.status === 'late').length;
-    const todayAbsent = Math.max(0, todayTotal - todayPresent - todayLate);
+    const todayLate = analyticsSummary?.attendanceLateToday ?? todayAttendance.filter((item) => item.status === 'late').length;
+    const todayAbsent = analyticsSummary?.attendanceAbsentToday ?? todayAttendance.filter((item) => item.status === 'absent').length;
+    const todayExcused = analyticsSummary?.attendanceExcusedToday ?? todayAttendance.filter((item) => item.status === 'excused').length;
+    const attendanceEligibleTotal = Math.max(0, todayTotal - todayExcused);
+    const attendanceRate = attendanceEligibleTotal ? Math.round((todayPresent + todayLate) / attendanceEligibleTotal * 100) : 0;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -3044,8 +3047,11 @@ function AdminOperationsPanels({
       description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
       stats={[
         { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal, detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
-        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: (todayTotal ? Math.round(todayPresent / todayTotal * 100) : 0) + '%', detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Present divided by server-reported total' },
-        { label: lang === 'bn' ? 'উপস্থিত / দেরি / অনুপস্থিত' : 'Present / Late / Absent', value: `${todayPresent} / ${todayLate} / ${todayAbsent}`, detail: lang === 'bn' ? 'আজকের স্ট্যাটাস বিভাজন' : 'Today’s status breakdown' },
+        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: attendanceRate + '%', detail: lang === 'bn' ? 'দেরিসহ উপস্থিত; এক্সকিউজড বাদ' : 'Present plus late; excused records excluded' },
+        { label: lang === 'bn' ? 'উপস্থিত' : 'Present', value: todayPresent, detail: lang === 'bn' ? 'সময়ে উপস্থিত' : 'On-time attendance' },
+        { label: lang === 'bn' ? 'দেরি' : 'Late', value: todayLate, detail: lang === 'bn' ? 'দেরিতে উপস্থিত' : 'Arrived late' },
+        { label: lang === 'bn' ? 'অনুপস্থিত' : 'Absent', value: todayAbsent, detail: lang === 'bn' ? 'অনুপস্থিতির রেকর্ড' : 'Absent records' },
+        { label: lang === 'bn' ? 'ছুটি / এক্সকিউজড' : 'Excused', value: todayExcused, detail: lang === 'bn' ? 'অনুমোদিত ছুটি' : 'Approved excused records' },
         { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records' },
       ]}
       actions={[
@@ -3054,8 +3060,8 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'রিপোর্ট' : 'Reports', onClick: () => onSelectTab('analytics') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang==='bn'?'আজকের উপস্থিতির সামারি':'Today attendance summary'}</h3><button type="button" onClick={()=>onSelectTab('attendance')} className="text-xs font-bold text-orange-500">{lang==='bn'?'উপস্থিতি নিন':'Take attendance'} →</button></div>{todayAttendance.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.studentName}</p><p className={`text-[10px] ${mutedText}`}>{item.courseTitle} · {item.mode}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.status==='present'?'bg-emerald-500/10 text-emerald-600':item.status==='late'?'bg-amber-500/10 text-amber-600':'bg-rose-500/10 text-rose-600'}`}>{item.status}</span></div>)}{todayAttendance.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজকের উপস্থিতির রেকর্ড নেই।':'No attendance records for today.'}</p>}</section>
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'মোড অনুযায়ী রেকর্ড':'Records by mode'}</h3>{(['online','offline'] as const).map(mode=><div key={mode} className="flex justify-between border-b border-slate-500/10 py-2 text-xs"><span>{mode==='online'?'Online':'Offline'}</span><strong>{attendance.filter(x=>x.mode===mode).length}</strong></div>)}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-black">{lang==='bn'?'আজকের উপস্থিতির সামারি':'Today attendance summary'}</h3><button type="button" onClick={()=>onSelectTab('attendance')} className="text-xs font-bold text-orange-500">{lang==='bn'?'উপস্থিতি নিন':'Take attendance'} →</button></div>{todayAttendance.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.studentName}</p><p className={`text-[10px] ${mutedText}`}>{item.courseTitle} · {item.mode}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${item.status==='present'?'bg-emerald-500/10 text-emerald-600':item.status==='late'?'bg-amber-500/10 text-amber-600':item.status==='absent'?'bg-rose-500/10 text-rose-600':'bg-sky-500/10 text-sky-600'}`}>{item.status}</span></div>)}{todayAttendance.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজকের উপস্থিতির রেকর্ড নেই।':'No attendance records for today.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'মোড অনুযায়ী রেকর্ড':'Records by mode'}</h3>{(['online','offline','hybrid'] as const).map(mode=><div key={mode} className="flex justify-between border-b border-slate-500/10 py-2 text-xs"><span>{mode==='online'?'Online':mode==='offline'?'Offline':'Hybrid'}</span><strong>{attendance.filter(x=>x.mode===mode).length}</strong></div>)}</section>
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {

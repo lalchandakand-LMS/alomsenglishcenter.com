@@ -175,6 +175,9 @@ export interface AdminAnalyticsSummary {
   pendingRevenueBdt: number;
   attendanceTotalToday: number;
   attendancePresentToday: number;
+  attendanceLateToday: number;
+  attendanceAbsentToday: number;
+  attendanceExcusedToday: number;
   totalAttendanceRecords: number;
   totalAdmissionApplications: number;
   pendingAdmissionApplications: number;
