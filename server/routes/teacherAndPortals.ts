@@ -1128,6 +1128,16 @@ portalsRouter.get(
         res.status(403).json({ error: 'Your account is not assigned to a branch.' });
         return;
       }
+      const requestedPage = Number(req.query.page || 1);
+      const requestedLimit = Number(req.query.limit || 100);
+      const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(100000, requestedPage)) : 1;
+      const limit = Number.isSafeInteger(requestedLimit) ? Math.max(1, Math.min(100, requestedLimit)) : 100;
+      const offset = (page - 1) * limit;
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+      const searchClause = search
+        ? " AND (LOWER(u.display_name) LIKE LOWER(?) OR LOWER(u.email) LIKE LOWER(?) OR COALESCE(u.phone, '') LIKE ?)"
+        : '';
+      const searchParams = search ? ['%' + search + '%', '%' + search + '%', '%' + search + '%'] : [];
       const scopeClause = role === 'teacher'
         ? 'c.instructor_id = ?'
         : role === 'branch_manager'
@@ -1140,18 +1150,18 @@ portalsRouter.get(
            FROM users u
            INNER JOIN enrollments e ON e.user_id = u.uid AND e.status IN ('active', 'completed')
            INNER JOIN courses c ON c.id = e.course_id AND c.trashed = 0
-           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}
+           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}${searchClause}
            ORDER BY u.display_name ASC, u.email ASC
-           LIMIT 500`,
-          scopeParams
+           LIMIT ? OFFSET ?`,
+          [...scopeParams, ...searchParams, limit, offset]
         ),
         db.get<{ total: number | string }>(
           `SELECT COUNT(DISTINCT u.uid) AS total
            FROM users u
            INNER JOIN enrollments e ON e.user_id = u.uid AND e.status IN ('active', 'completed')
            INNER JOIN courses c ON c.id = e.course_id AND c.trashed = 0
-           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}`,
-          scopeParams
+           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}${searchClause}`,
+          [...scopeParams, ...searchParams]
         ),
       ]);
       const studentIds = students.map((student) => String(student.uid));
@@ -1176,6 +1186,7 @@ portalsRouter.get(
         }
         coursesByStudent.set(key, courses);
       }
+      const total = Number(count?.total || 0);
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         students: students.map((student) => ({
@@ -1186,8 +1197,11 @@ portalsRouter.get(
           branchId: String(student.branch_id || ''),
           courses: coursesByStudent.get(String(student.uid)) || [],
         })),
-        total: Number(count?.total || 0),
-        truncated: Number(count?.total || 0) > students.length,
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+        hasMore: page < Math.ceil(total / limit),
       });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance roster options.' });

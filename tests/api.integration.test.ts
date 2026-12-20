@@ -2125,14 +2125,22 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
     );
   }
   try {
-    const [branchAOptions, branchBOptions, teacherOptions] = await Promise.all([
-      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: branchAToken }),
-      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: branchBToken }),
-      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: signSessionToken(teacherUid, 'teacher') }),
+    const studentEmailRow = await db.get<{ email: string }>('SELECT email FROM users WHERE uid = ?', [studentUid]);
+    const [branchAOptions, branchBOptions, teacherOptions, searchedRoster] = await Promise.all([
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance/options', { token: branchAToken }),
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance/options', { token: branchBToken }),
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance/options', { token: signSessionToken(teacherUid, 'teacher') }),
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>(`/api/branch/attendance/options?page=1&limit=1&search=${encodeURIComponent(studentEmailRow?.email || '')}`, { token: branchAToken }),
     ]);
     assert.equal(branchAOptions.status, 200);
     assert.equal(branchBOptions.status, 200);
     assert.equal(teacherOptions.status, 200);
+    assert.equal(searchedRoster.status, 200);
+    assert.equal(searchedRoster.data.page, 1);
+    assert.equal(searchedRoster.data.limit, 1);
+    assert.equal(searchedRoster.data.total, 1);
+    assert.equal(searchedRoster.data.totalPages, 1);
+    assert.ok(searchedRoster.data.students.some((student) => student.uid === studentUid), 'roster search must find enrolled students by email');
     assert.ok(branchAOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')));
     assert.ok(branchBOptions.data.students.every((student) => student.uid !== studentUid), 'branch manager roster must not expose students from another branch');
     assert.ok(teacherOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')), 'teacher roster must include students enrolled in the teacher\'s assigned courses');
