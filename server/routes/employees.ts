@@ -77,6 +77,26 @@ export function requireEmployeePermission(permission: EmployeePermission) {
 employeeAdminRouter.use(requireRole('admin'));
 employeeAdminRouter.use(requireAdminPin);
 
+employeeAdminRouter.get('/audit', async (_req: AuthenticatedRequest, res) => {
+  try {
+    const rows = await getDb().all<{
+      actor_email: string; actor_role: string; action_type: string; summary: string; created_at: string;
+    }>(
+      "SELECT actor_email, actor_role, action_type, summary, created_at FROM activity_logs WHERE action_type LIKE 'employee%' OR actor_role = 'employee' ORDER BY created_at DESC LIMIT 100"
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ events: rows.map((row) => ({
+      actorEmail: String(row.actor_email || ''),
+      actorRole: String(row.actor_role || ''),
+      actionType: String(row.action_type || ''),
+      summary: String(row.summary || '').slice(0, 500),
+      createdAt: String(row.created_at || ''),
+    })) });
+  } catch {
+    res.status(500).json({ error: 'Employee activity history could not be loaded.' });
+  }
+});
+
 employeeAdminRouter.get('/', async (_req: AuthenticatedRequest, res) => {
   try {
     const db = getDb();
