@@ -2003,6 +2003,50 @@ test('4d. Guardian reports link registered accounts and calculate live attendanc
   assert.equal(report.examAverage, Math.round(Number(expectedExamAverage?.average ?? 0)));
 });
 
+test('4d1. Guardian workspace returns linked student attendance, payments and upcoming class data', async () => {
+  const now = new Date().toISOString();
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const courseId = 'ielts-band-8-mastery';
+  await db.run(
+    'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['guardian-workspace-attendance-1', studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', 'camp-uttara', 'Uttara', courseId, 'IELTS Band 8 Mastery', now.slice(0, 10), 'offline', 'late', 'test-fixture', now]
+  );
+  await db.run(
+    'INSERT INTO payment_transactions (id, tx_id, user_id, student_name, student_email, student_phone, course_id, course_title, gateway, amount_bdt, original_price_bdt, coupon_code, discount_percent, status, verification_note, branch_id, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['guardian-workspace-payment-1', 'GDN-WORKSPACE-001', studentUid, 'Nabila Rahman', 'nabila.student@alomsenglishcenter.com', '01700000000', courseId, 'IELTS Band 8 Mastery', 'bKash', 1500, 1500, '', 0, 'verified', '', 'camp-uttara', now, now]
+  );
+  await db.run(
+    "INSERT OR IGNORE INTO enrollments (id, user_id, course_id, enrolled_at, status) VALUES (?, ?, ?, ?, 'active')",
+    ['guardian-workspace-enrollment-1', studentUid, courseId, now]
+  );
+  await db.run(
+    'INSERT INTO live_classes (id, title, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['guardian-workspace-live-1', 'Guardian Workspace Test Class', 'Test Teacher', 'IELTS', 'camp-uttara', 'Uttara', 'Tomorrow', future, 60, 30, 0, 'https://example.test/live', 1, now, courseId, null, 'external']
+  );
+
+  try {
+    const token = signSessionToken('guardian-test-1', 'guardian');
+    const workspace = await apiJson<{
+      attendance: Array<{ id: string; studentId: string; status: string }>;
+      payments: Array<{ id: string; userId: string; txId: string }>;
+      liveClasses: Array<{ id: string; studentIds: string[]; meetingLink?: string }>;
+      notices: unknown[];
+    }>('/api/guardian/workspace', { token });
+    assert.equal(workspace.status, 200);
+    assert.ok(workspace.data.attendance.some((item) => item.id === 'guardian-workspace-attendance-1' && item.studentId === studentUid && item.status === 'late'));
+    assert.ok(workspace.data.payments.some((item) => item.id === 'guardian-workspace-payment-1' && item.userId === studentUid && item.txId === 'GDN-WORKSPACE-001'));
+    const liveClass = workspace.data.liveClasses.find((item) => item.id === 'guardian-workspace-live-1');
+    assert.ok(liveClass);
+    assert.ok(liveClass.studentIds.includes(studentUid));
+    assert.equal(liveClass.meetingLink, undefined, 'guardian schedule must not expose student classroom join links');
+  } finally {
+    await db.run('DELETE FROM live_classes WHERE id = ?', ['guardian-workspace-live-1']);
+    await db.run('DELETE FROM payment_transactions WHERE id = ?', ['guardian-workspace-payment-1']);
+    await db.run('DELETE FROM attendance_records WHERE id = ?', ['guardian-workspace-attendance-1']);
+    await db.run('DELETE FROM enrollments WHERE id = ?', ['guardian-workspace-enrollment-1']);
+  }
+});
+
 
 test('4e. Guardian and branch-manager portals enforce row-level account and branch isolation', async () => {
   const now = new Date().toISOString();
