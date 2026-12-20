@@ -773,7 +773,7 @@ export const apiClient = {
     return request<{ attendance: Array<{ id: string; studentId: string; studentName: string; studentEmail: string; branchId: string; branchName: string; courseId: string; courseTitle: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; teacherName?: string; notes?: string; recordedBy: string; createdAt: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance?' + params.toString());
   },
   updateBranchAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string }) =>
-    request<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }>(
+    request<{ id: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused' }>(
       '/api/branch/attendance/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) }
     ),
   deleteBranchAttendance: (id: string) =>
