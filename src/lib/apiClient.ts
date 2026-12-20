@@ -758,6 +758,39 @@ export const apiClient = {
   deleteBranchClassRoutine: (id: string) =>
     request<{ deleted: string }>(`/api/branch/class-routines/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  getBranchResources: () =>
+    request<{
+      batches: Array<{ id: string; courseId: string; courseTitle: string; branchId: string; branchName: string; name: string; startsAt: string; endsAt: string; active: boolean; enrolledCount: number }>;
+      rooms: Array<{ id: string; branchId: string; branchName: string; name: string; capacity: number; location: string; active: boolean }>;
+      branches: Array<{ id: string; nameBn: string; nameEn: string }>;
+    }>('/api/branch/resources'),
+
+  createBranchBatch: (payload: { branchId?: string; courseId: string; name: string; startsAt?: string; endsAt?: string }) =>
+    request<{ batch: { id: string; branchId: string; courseId: string; name: string; startsAt: string; endsAt: string; active: boolean; enrolledCount: number } }>('/api/branch/batches', {
+      method: 'POST', body: JSON.stringify(payload),
+    }).then((r) => r.batch),
+
+  updateBranchBatch: (id: string, payload: { name?: string; startsAt?: string; endsAt?: string; active?: boolean }) =>
+    request<{ id: string; name: string; startsAt: string; endsAt: string; active: boolean }>(`/api/branch/batches/${encodeURIComponent(id)}`, {
+      method: 'PATCH', body: JSON.stringify(payload),
+    }),
+
+  deleteBranchBatch: (id: string) =>
+    request<{ deleted: string; references?: { enrollments: number; lessons: number; liveClasses: number; weeklyRoutines: number } }>(`/api/branch/batches/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  createBranchRoom: (payload: { branchId?: string; name: string; capacity?: number; location?: string }) =>
+    request<{ room: { id: string; branchId: string; name: string; capacity: number; location: string; active: boolean } }>('/api/branch/rooms', {
+      method: 'POST', body: JSON.stringify(payload),
+    }).then((r) => r.room),
+
+  updateBranchRoom: (id: string, payload: { name?: string; capacity?: number; location?: string; active?: boolean }) =>
+    request<{ id: string; branchId: string; name: string; capacity: number; location: string; active: boolean }>(`/api/branch/rooms/${encodeURIComponent(id)}`, {
+      method: 'PATCH', body: JSON.stringify(payload),
+    }),
+
+  deleteBranchRoom: (id: string) =>
+    request<{ deleted: string }>(`/api/branch/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   getBranchLiveClasses: () =>
     request<{ liveClasses: Array<LiveClass & { branchId: string; seatsTotal: number; seatsBooked: number; active: boolean }> }>('/api/branch/live-classes').then((r) => r.liveClasses),
 
@@ -767,6 +800,7 @@ export const apiClient = {
       teachers: Array<{ id: string; name: string; branchId: string }>;
       courses: Array<{ id: string; title: string; instructorId: string; branchId: string }>;
       batches: Array<{ id: string; courseId: string; name: string; startsAt: string; endsAt: string }>;
+      rooms: Array<{ id: string; branchId: string; name: string; capacity: number; location: string }>;
     }>('/api/branch/live-classes/options'),
 
   createBranchLiveClass: (payload: {
