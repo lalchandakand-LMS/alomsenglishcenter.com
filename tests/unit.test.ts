@@ -726,3 +726,19 @@ test('homepage learning paths use distinct real Unsplash classroom photography b
   }
   assert.equal(new Set(photoIds).size, 6);
 });
+
+
+test('top hero learning cards use raised 3D depth and a broad 10-second full-surface sweep', () => {
+  const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const seedSource = fs.readFileSync(path.resolve(process.cwd(), 'src/data/seedCatalog.ts'), 'utf8');
+  assert.match(heroSource, /cardLightSweepSpeedSeconds \?\? 10/);
+  assert.match(heroSource, /'--aec-card-sweep-width': cardLightSweepWidth/);
+  assert.match(heroSource, /rotateX: 2, rotateY: -1/);
+  assert.match(seedSource, /cardLightSweepSpeedSeconds: 10/);
+  assert.match(stylesheet, /\[data-testid="hero-category-cards"\] > div\s*\{\s*perspective: 1100px;/);
+  assert.match(stylesheet, /\.aec-hero-track-card\s*\{[\s\S]*?transform-style: preserve-3d;[\s\S]*?0 22px 38px/);
+  assert.match(stylesheet, /@keyframes aec-hero-card-full-surface-sweep/);
+  assert.match(stylesheet, /width: var\(--aec-card-sweep-width, 72%\)/);
+  assert.match(stylesheet, /animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
+});
