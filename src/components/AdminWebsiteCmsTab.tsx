@@ -1006,6 +1006,7 @@ export function AdminWebsiteCmsTab({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
                 ['learning-path', 'Hero Learning Cards'],
+                ['hero-slider', 'Hero Promotional Slider'],
                 ['branches', 'Offline Branches & Programs'],
                 ['catalog', 'Course Catalog'],
                 ['online', 'Online Learning Benefits'],
@@ -1067,14 +1068,16 @@ export function AdminWebsiteCmsTab({
                 ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
-                ['photoStoryCarousel', 'Story Carousel'], ['notices', 'Notice Board'], ['admission', 'Admission Banner & PWA Install'],
+                ['photoStoryCarousel', 'Story Carousel'], ['notices', 'Notice Board'], ['faq', 'Frequently Asked Questions'], ['admission', 'Admission Banner & PWA Install'],
                 ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
               ] as const;
+              const customItems = (draft.customHomepageSections || []).map((section) => [`custom:${section.id}`, `Custom: ${section.titleEn || section.titleBn || section.id}`] as const);
+              const allSectionItems = [...sectionItems, ...customItems];
               const currentOrder: string[] = [];
               (draft.homeSectionOrder || sectionItems.map(([key]) => key)).forEach((key) => {
-                if (sectionItems.some(([id]) => id === key) && !currentOrder.includes(key)) currentOrder.push(key);
+                if (allSectionItems.some(([id]) => id === key) && !currentOrder.includes(key)) currentOrder.push(key);
               });
-              sectionItems.forEach(([key]) => { if (!currentOrder.includes(key)) currentOrder.push(key); });
+              allSectionItems.forEach(([key]) => { if (!currentOrder.includes(key)) currentOrder.push(key); });
               const applySectionOrder = (next: string[]) => {
                 setDraft((prev) => ({ ...prev, homeSectionOrder: next }));
               };
@@ -1108,7 +1111,7 @@ export function AdminWebsiteCmsTab({
                       className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${subPanelCls} cursor-grab active:cursor-grabbing ${homeSectionDragId === key ? 'opacity-50' : ''}`}>
                       <GripVertical className="w-4 h-4 text-slate-400 hidden sm:block" aria-hidden="true" />
                       <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center">{index + 1}</span>
-                      <span className="text-sm font-semibold flex-1 min-w-0">{sectionItems.find(([id]) => id === key)?.[1] || key}</span>
+                      <span className="text-sm font-semibold flex-1 min-w-0">{allSectionItems.find(([id]) => id === key)?.[1] || key}</span>
                       <div className="ml-auto flex items-center gap-1">
                         <button type="button" onClick={() => moveSection(key, -1)} disabled={index === 0}
                           aria-label={`Move ${key} section up`} title="Move up"
@@ -2529,6 +2532,10 @@ export function AdminWebsiteCmsTab({
             </div>
             {(draft.faqItems || []).map((faq) => (
               <div key={faq.id} className={`rounded-xl border p-3.5 space-y-2 ${subPanelCls}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <label className="inline-flex items-center gap-2"><input type="checkbox" checked={faq.active} onChange={(e) => setDraft({ ...draft, faqItems: (draft.faqItems || []).map((x) => x.id === faq.id ? { ...x, active: e.target.checked } : x) })} /> Show on homepage</label>
+                  <label className="inline-flex items-center gap-2">Display order <input type="number" min="0" value={faq.order} onChange={(e) => setDraft({ ...draft, faqItems: (draft.faqItems || []).map((x) => x.id === faq.id ? { ...x, order: Number(e.target.value) || 0 } : x) })} className={`w-16 h-8 px-2 rounded border ${inputCls}`} /></label>
+                </div>
                 <div className="flex gap-2">
                   <input
                     value={faq.questionEn}
