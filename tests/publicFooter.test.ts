@@ -12,12 +12,12 @@ test('shared public footer is mounted once and participates in homepage section 
   ]);
 
   assert.match(app, /import \{ PublicFooter \} from '\.\/components\/PublicFooter';/);
-  assert.match(app, /!isPortalWorkspace && activeView !== 'home' && <PublicFooter settings=\{siteSettings\} branchManagers=\{branchManagers\} lang=\{lang\} onNavigateView=\{handleNavigateView\} \/>/);
-  assert.match(home, /import \{ PublicFooter \} from '\.\/PublicFooter';/);
-  assert.match(home, /<PublicFooter settings=\{settings\} branchManagers=\{branchManagers\} lang=\{lang\} onNavigateView=\{onNavigateView\} \/>/);
+  assert.match(app, /!isPortalWorkspace && <PublicFooter settings=\{siteSettings\} branchManagers=\{branchManagers\} lang=\{lang\} onNavigateView=\{handleNavigateView\} \/>/);
+  assert.doesNotMatch(home, /import \{ PublicFooter \} from '\.\/PublicFooter';/);
+  assert.doesNotMatch(home, /<PublicFooter\b/);
   assert.match(footer, /sectionOrderStyle\('footer'\)/);
   assert.equal((app.match(/<PublicFooter\b/g) || []).length, 1);
-  assert.equal((home.match(/<PublicFooter\b/g) || []).length, 1);
+  assert.equal((home.match(/<PublicFooter\b/g) || []).length, 0);
   assert.match(footer, /homeSectionVisibility\?\.footer === false/);
 });
 
@@ -35,6 +35,6 @@ test('shared footer preserves CMS-managed legal, campus, social and contact beha
 
 test('authenticated portal workspaces are excluded from the public footer mount', async () => {
   const app = await read('../src/App.tsx');
-  assert.match(app, /\{!isPortalWorkspace && activeView !== 'home' && <PublicFooter/);
+  assert.match(app, /\{!isPortalWorkspace && <PublicFooter/);
   assert.match(app, /const isPortalWorkspace/);
 });
