@@ -85,6 +85,8 @@ on:
       - 'src/components/HomeShowcaseSections.tsx'
       - 'src/components/ProgramLandingViews.tsx'
       - 'src/types/lms.ts'
+      - 'server/migrations/mysql/**'
+      - 'server/migrations/sqlite/**'
 permissions:
   actions: read
   contents: read
