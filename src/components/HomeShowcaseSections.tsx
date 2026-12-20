@@ -302,7 +302,7 @@ export function HomeShowcaseSections({
       className="aec-home-effects relative isolate flex flex-col text-white"
       onPointerMove={(event) => {
         if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const card = (event.target as HTMLElement).closest<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card, [class*="aec-card-"]');
+        const card = (event.target as HTMLElement).closest<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card');
         if (!card || !event.currentTarget.contains(card)) return;
         const rect = card.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
@@ -314,7 +314,7 @@ export function HomeShowcaseSections({
         card.style.setProperty('--aec-home-card-pointer-y', `${(py * 100).toFixed(1)}%`);
       }}
       onPointerLeave={(event) => {
-        event.currentTarget.querySelectorAll<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card, [class*="aec-card-"]').forEach((card) => {
+        event.currentTarget.querySelectorAll<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card').forEach((card) => {
           card.style.setProperty('--aec-home-card-tilt-x', '0deg');
           card.style.setProperty('--aec-home-card-tilt-y', '0deg');
         });
