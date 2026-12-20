@@ -1,11 +1,22 @@
 import {
+  Award,
   Bell,
+  BookOpen,
+  BriefcaseBusiness,
   CheckCheck,
   ChevronDown,
+  FileText,
+  Gift,
   Globe,
+  GraduationCap,
+  Headphones,
+  Laptop,
   Menu,
+  Mic,
+  PenLine,
   Phone,
   Search,
+  Sparkles,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -27,6 +38,31 @@ import {
   normalizeHexColor,
 } from '../utils/lmsLogic';
 import { PWAInstallButton } from './PWAInstallButton';
+
+function LandingMenuIcon({ id }: { id: AppView }) {
+  const iconClass = "h-4 w-4";
+  if (id === 'landing-english') return <Laptop className={iconClass} />;
+  if (id === 'landing-skills') return <Award className={iconClass} />;
+  if (id === 'landing-free') return <Gift className={iconClass} />;
+  if (id === 'landing-class') return <GraduationCap className={iconClass} />;
+  if (id === 'landing-ssc' || id === 'landing-hsc') return <BookOpen className={iconClass} />;
+  return <BookOpen className={iconClass} />;
+}
+
+function CategoryMenuIcon({ icon }: { icon?: string }) {
+  const iconClass = "h-4 w-4";
+  switch ((icon || '').toLowerCase()) {
+    case 'graduation': return <GraduationCap className={iconClass} />;
+    case 'mic': return <Mic className={iconClass} />;
+    case 'pen': return <PenLine className={iconClass} />;
+    case 'book': return <BookOpen className={iconClass} />;
+    case 'sparkles': return <Sparkles className={iconClass} />;
+    case 'headphones': return <Headphones className={iconClass} />;
+    case 'award': return <Award className={iconClass} />;
+    case 'briefcase': return <BriefcaseBusiness className={iconClass} />;
+    default: return <FileText className={iconClass} />;
+  }
+}
 
 interface NavbarProps {
   activeView: AppView;
@@ -334,7 +370,7 @@ export function Navbar({
             </button>
             {classMenuOpen && (
               <div className="absolute left-0 top-full pt-1.5 z-50 w-60">
-                <div className="rounded-2xl border border-emerald-300/25 bg-[#071426]/95 shadow-[0_16px_48px_rgba(0,0,0,.55),0_0_24px_rgba(16,185,129,.16)] p-2 text-white backdrop-blur-2xl">
+                <div className="rounded-2xl border border-orange-300/20 bg-[#071426]/95 shadow-[0_18px_52px_rgba(0,0,0,.58),0_0_28px_rgba(249,115,22,.12)] p-2 text-white backdrop-blur-2xl">
                   {classLandingItems.map((lp) => (
                     lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full block px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10">{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer text-left transition-all duration-300 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] ${activeView === lp.id ? 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30 shadow-[0_0_14px_rgba(16,185,129,.18)]' : 'text-slate-200'}`}><span>{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>
                   ))}
@@ -376,9 +412,13 @@ export function Navbar({
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {lang === 'bn' ? 'ইংরেজি ও স্কিলস পেজ' : 'English Landing Pages'}
                   </p>
-                  {englishLandingItems.map((lp) => (
-                    lp.href ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="w-full block px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-400/10">{lang === 'bn' ? lp.labelBn : lp.labelEn}</a> : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"><span className="truncate">{lang === 'bn' ? lp.labelBn : lp.labelEn}</span></button>
-                  ))}
+                  {englishLandingItems.map((lp) => {
+                    const label = lang === 'bn' ? lp.labelBn : lp.labelEn;
+                    const content = <><span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-orange-300/20 bg-gradient-to-br from-orange-400/20 to-amber-300/10 text-orange-200"><LandingMenuIcon id={lp.id} /></span><span className="min-w-0 flex-1 truncate">{label}</span></>;
+                    return lp.href
+                      ? <a key={`${lp.id}-${lp.labelEn}`} href={lp.href} target={lp.openInNewTab ? '_blank' : undefined} rel={lp.openInNewTab ? 'noopener noreferrer' : undefined} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-xs font-semibold text-slate-200 transition-all duration-300 hover:border-orange-300/25 hover:bg-orange-400/10 hover:text-orange-100">{content}</a>
+                      : <button key={lp.id} type="button" onClick={() => handleNavClick(lp.id)} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-xs font-semibold text-slate-200 transition-all duration-300 hover:border-orange-300/25 hover:bg-orange-400/10 hover:text-orange-100">{content}</button>;
+                  })}
                   <div className="my-1.5 border-t border-slate-100" />
                   <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {lang === 'bn' ? 'সকল কোর্স ক্যাটাগরি' : 'All Course Tracks'}
@@ -388,23 +428,36 @@ export function Navbar({
                         slug: c.slug,
                         label: lang === 'bn' ? c.nameBn : c.nameEn,
                         badge: c.badge,
+                        icon: c.icon,
+                        colorFrom: c.colorFrom,
+                        colorTo: c.colorTo,
                       }))
                     : COURSE_CATEGORIES.map((c) => ({
                         slug: c,
                         label: c,
                         badge: c.slice(0, 5),
+                        icon: 'book',
+                        colorFrom: '#F97316',
+                        colorTo: '#D97706',
                       }))
-                  ).map((cat) => (
-                    <button
-                      key={cat.slug}
-                      type="button"
-                      onClick={() => handleSelectTrackAndScroll(cat.slug)}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 border border-transparent hover:border-emerald-300/30 hover:bg-emerald-400/10 hover:text-emerald-200 hover:shadow-[0_0_16px_rgba(16,185,129,.22)] transition-all duration-300 cursor-pointer text-left"
-                    >
-                      <span className="truncate">{cat.label}</span>
-                      <span className="text-[10px] font-mono text-emerald-600">{cat.badge}</span>
-                    </button>
-                  ))}
+                  ).map((cat) => {
+                    const accent = normalizeHexColor(cat.colorFrom, '#F97316');
+                    const accentEnd = normalizeHexColor(cat.colorTo, '#D97706');
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => handleSelectTrackAndScroll(cat.slug)}
+                        className="group flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-xs font-semibold text-slate-200 transition-all duration-300 hover:border-white/15 hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 text-white shadow-inner transition-transform duration-300 group-hover:scale-105" style={{ background: `linear-gradient(135deg, ${accent}55, ${accentEnd}35)`, color: accent }}>
+                          <CategoryMenuIcon icon={cat.icon} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{cat.label}</span>
+                        <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-1 text-[9px] font-black tracking-wider text-slate-300">{cat.badge}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
