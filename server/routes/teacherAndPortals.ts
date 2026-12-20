@@ -6,6 +6,7 @@ import { mapEnrollmentRow } from './learning.js';
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import type { SiteSettings } from '../../src/types/lms.js';
 import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
+import { BRANCH_SCHEDULE_SELECT, mapBranchScheduleRow } from '../services/branchSchedules.js';
 
 export const portalsRouter = Router();
 
@@ -1648,6 +1649,46 @@ portalsRouter.get(
 
 // Guardian workspace data is always scoped through the student accounts linked
 // to the signed-in guardian's reports. Never accept student IDs from the client.
+portalsRouter.get('/branch/schedule', requireRole('branch_manager', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = req.user!;
+    const branchId = user.role === 'branch_manager' ? String(user.branchId || '').trim() : String(req.query.branchId || '').trim();
+    if (user.role === 'branch_manager' && !branchId) { res.status(403).json({ error: 'Your account is not assigned to a branch.' }); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const clauses = ['bs.active = 1', 'bs.effective_from <= ?', '(bs.effective_to IS NULL OR bs.effective_to >= ?)'];
+    const params: Array<string | number> = [today, today];
+    if (branchId) { clauses.push('bs.branch_id = ?'); params.push(branchId); }
+    const rows = await getDb().all<Record<string, unknown>>(
+      `${BRANCH_SCHEDULE_SELECT} WHERE ${clauses.join(' AND ')} ORDER BY bs.day_of_week ASC, bs.start_time ASC LIMIT 500`,
+      params
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ schedules: rows.map(mapBranchScheduleRow) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch schedule.' });
+  }
+});
+
+portalsRouter.get('/teacher/schedule', requireRole('teacher', 'admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = req.user!;
+    const teacherId = user.role === 'teacher' ? user.uid : String(req.query.teacherId || '').trim();
+    if (user.role === 'teacher' && !teacherId) { res.status(403).json({ error: 'Teacher identity is required.' }); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const clauses = ['bs.active = 1', 'bs.effective_from <= ?', '(bs.effective_to IS NULL OR bs.effective_to >= ?)'];
+    const params: Array<string | number> = [today, today];
+    if (teacherId) { clauses.push('bs.teacher_id = ?'); params.push(teacherId); }
+    const rows = await getDb().all<Record<string, unknown>>(
+      `${BRANCH_SCHEDULE_SELECT} WHERE ${clauses.join(' AND ')} ORDER BY bs.day_of_week ASC, bs.start_time ASC LIMIT 500`,
+      params
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ schedules: rows.map(mapBranchScheduleRow) });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load teacher schedule.' });
+  }
+});
+
 portalsRouter.get(
   '/guardian/workspace',
   requireRole('guardian', 'admin'),
