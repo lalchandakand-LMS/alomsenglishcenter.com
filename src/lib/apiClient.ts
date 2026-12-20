@@ -739,7 +739,7 @@ export const apiClient = {
       }>;
     }>('/api/branch/overview'),
 
-  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+  updateAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused'; teacherId?: string; notes?: string }) =>
     request<{ id: string; sessionDate: string; mode: string; status: string }>(
       `/api/admin/attendance/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify(patch) }
@@ -749,8 +749,10 @@ export const apiClient = {
     studentEmail: string;
     courseTitle: string;
     sessionDate?: string;
-    mode: 'online' | 'offline';
-    status: 'present' | 'late' | 'absent';
+    mode: 'online' | 'offline' | 'hybrid';
+    status: 'present' | 'late' | 'absent' | 'excused';
+    teacherId?: string;
+    notes?: string;
   }) =>
     request<{ id: string; recorded: boolean; updated?: boolean; status?: string; sessionDate?: string }>('/api/branch/attendance', {
       method: 'POST',
