@@ -1973,6 +1973,89 @@ adminRouter.patch('/payments/:paymentId/verify', requireAdminPin, async (req: Au
   }
 });
 
+adminRouter.get('/trial-bookings', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const query = req.query as Record<string, unknown>;
+    const status = String(query.status || 'all');
+    if (!['all', 'pending', 'contacted', 'scheduled', 'completed', 'cancelled'].includes(status)) {
+      res.status(400).json({ error: 'Invalid trial booking status filter.' });
+      return;
+    }
+    const search = String(query.search || '').trim().slice(0, 120);
+    const clauses: string[] = [];
+    const params: Array<string | number> = [];
+    if (status !== 'all') { clauses.push('status = ?'); params.push(status); }
+    if (search) {
+      const pattern = '%' + search + '%';
+      clauses.push('(LOWER(student_name) LIKE LOWER(?) OR phone LIKE ? OR LOWER(track) LIKE LOWER(?) OR LOWER(branch) LIKE LOWER(?))');
+      params.push(pattern, pattern, pattern, pattern);
+    }
+    const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
+    const db = getDb();
+    const [rows, count] = await Promise.all([
+      db.all<Record<string, unknown>>(
+        'SELECT * FROM trial_bookings' + where + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+        [...params, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM trial_bookings' + where, params),
+    ]);
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      bookings: rows.map((row) => ({
+        id: String(row.id), studentName: String(row.student_name || ''), phone: String(row.phone || ''),
+        track: String(row.track || ''), branch: String(row.branch || ''), status: String(row.status || 'pending'),
+        adminNote: String(row.admin_note || ''), createdAt: String(row.created_at || ''), updatedAt: String(row.updated_at || ''),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to load trial bookings.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
+  }
+});
+
+adminRouter.patch('/trial-bookings/:bookingId', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const body = req.body as { status?: string; adminNote?: string };
+    const status = String(body.status || '');
+    const adminNote = typeof body.adminNote === 'string' ? body.adminNote.trim() : '';
+    if (!['pending', 'contacted', 'scheduled', 'completed', 'cancelled'].includes(status)) {
+      res.status(400).json({ error: 'Choose a valid trial booking status.' });
+      return;
+    }
+    if (adminNote.length > 1000) {
+      res.status(400).json({ error: 'Admin note must be 1000 characters or fewer.' });
+      return;
+    }
+    const db = getDb();
+    const now = new Date().toISOString();
+    const changed = await db.transaction(async (tx) => {
+      const result = await tx.run(
+        'UPDATE trial_bookings SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?',
+        [status, adminNote, now, req.params.bookingId]
+      );
+      if (result.changes !== 1) return false;
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, req.user!.email, 'admin', 'trial_booking_updated',
+          `Updated free trial booking ${req.params.bookingId}: status ${status}.`, now]
+      );
+      return true;
+    });
+    if (!changed) { res.status(404).json({ error: 'Trial booking not found.' }); return; }
+    const row = await db.get<Record<string, unknown>>('SELECT * FROM trial_bookings WHERE id = ?', [req.params.bookingId]);
+    res.json({ booking: row ? {
+      id: String(row.id), studentName: String(row.student_name || ''), phone: String(row.phone || ''),
+      track: String(row.track || ''), branch: String(row.branch || ''), status: String(row.status || 'pending'),
+      adminNote: String(row.admin_note || ''), createdAt: String(row.created_at || ''), updatedAt: String(row.updated_at || ''),
+    } : null });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update trial booking.' });
+  }
+});
+
 adminRouter.get('/coupons', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
