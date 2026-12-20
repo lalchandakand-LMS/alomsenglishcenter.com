@@ -6594,17 +6594,19 @@ test('support tickets enforce student ownership and assigned employee scope', as
 
 test('Branch Manager live-class schedule CRUD is limited to the assigned branch and its active teachers', async () => {
   const now = new Date().toISOString();
-  const branchA = 'qa-live-schedule-branch-a';
-  const branchB = 'qa-live-schedule-branch-b';
+  const marker = crypto.randomUUID();
+  const branchA = `qa-live-schedule-branch-a-${marker}`;
+  const branchB = `qa-live-schedule-branch-b-${marker}`;
+  try {
   for (const [id, name] of [[branchA, 'QA Schedule Branch A'], [branchB, 'QA Schedule Branch B']]) {
     await db.run(
       'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
       [id, name, name, '', '', 'Dhaka', '']
     );
   }
-  const managerUid = 'qa-live-schedule-manager-a';
-  const foreignManagerUid = 'qa-live-schedule-manager-b';
-  const teacherUid = 'qa-live-schedule-teacher-a';
+  const managerUid = `qa-live-schedule-manager-a-${marker}`;
+  const foreignManagerUid = `qa-live-schedule-manager-b-${marker}`;
+  const teacherUid = `qa-live-schedule-teacher-a-${marker}`;
   for (const [uid, role, branchId] of [
     [managerUid, 'branch_manager', branchA],
     [foreignManagerUid, 'branch_manager', branchB],
@@ -6615,14 +6617,14 @@ test('Branch Manager live-class schedule CRUD is limited to the assigned branch 
       [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, now]
     );
   }
-  const courseId = 'qa-live-schedule-course-a';
+  const courseId = `qa-live-schedule-course-a-${marker}`;
   await db.run(
     `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
      SELECT ?, 'QA Branch Schedule Course', title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
      FROM courses WHERE id = ?`,
     [courseId, teacherUid, teacherUid, branchA, now, now, 'ielts-band-8-mastery']
   );
-  const batchId = 'qa-live-schedule-batch-a';
+  const batchId = `qa-live-schedule-batch-a-${marker}`;
   await db.run(
     'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
     [batchId, courseId, 'QA Evening Batch', '2030-01-01', '2030-03-01', now]
@@ -6704,7 +6706,7 @@ test('Branch Manager live-class schedule CRUD is limited to the assigned branch 
   assert.equal(deleted.status, 200);
   assert.equal(deleted.data.deleted, created.data.liveClass.id);
 
-  const wrongBranchTeacher = 'qa-live-schedule-teacher-b';
+  const wrongBranchTeacher = `qa-live-schedule-teacher-b-${marker}`;
   await db.run(
     'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
     [wrongBranchTeacher, wrongBranchTeacher, `${wrongBranchTeacher}@integration.test`, 'test-hash', wrongBranchTeacher, '', 'teacher', branchB, now]
@@ -6714,4 +6716,12 @@ test('Branch Manager live-class schedule CRUD is limited to the assigned branch 
     body: { title: 'Wrong Branch Teacher', instructorId: wrongBranchTeacher, scheduledIso: '2035-01-01T12:00:00.000Z', meetingLink: 'https://meet.example/wrong-branch' },
   });
   assert.equal(invalidTeacher.status, 403);
+  } finally {
+    await db.run('DELETE FROM live_classroom_signals WHERE live_class_id IN (SELECT id FROM live_classes WHERE branch_id IN (?, ?))', [branchA, branchB]);
+    await db.run('DELETE FROM live_classes WHERE branch_id IN (?, ?)', [branchA, branchB]);
+    await db.run('DELETE FROM course_batches WHERE course_id LIKE ?', [`qa-live-schedule-course-a-${marker}`]);
+    await db.run('DELETE FROM courses WHERE id = ?', [`qa-live-schedule-course-a-${marker}`]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?)', [`qa-live-schedule-manager-a-${marker}`, `qa-live-schedule-manager-b-${marker}`, `qa-live-schedule-teacher-a-${marker}`, `qa-live-schedule-teacher-b-${marker}`]);
+    await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
 });
