@@ -17,6 +17,6 @@ test('attendance CSV escapes quotes and prevents spreadsheet formula execution',
   assert.match(csv, /"'\t@SUM\(1,1\)"/);
   assert.match(csv, /"IELTS, Band 8"/);
   assert.match(csv, /"Main ""Campus"""/);
-  assert.ok(!csv.includes('\n'));
+  assert.ok(!csv.replace(/\r\n/g, '').includes('\n'));
   assert.ok(csv.includes('\r\n'));
 });
