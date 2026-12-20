@@ -4482,7 +4482,7 @@ h1, h2, h3, h4, .font-display {
 .aec-home-effects .aec-course-card:hover,
 .aec-home-effects .aec-custom-home-section:hover,
 .aec-home-effects .aec-notice-update-card:hover {
-  transform: translateY(-6px) rotateX(2deg) rotateY(-2deg) scale(1.02) !important;
+  transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x, 0deg)) rotateY(var(--aec-home-card-tilt-y, 0deg)) translateY(-6px) scale(1.02) !important;
   box-shadow:
     0 24px 42px rgba(0,0,0,.52),
     inset 0 1px 0 rgba(255,255,255,.38),
@@ -4529,7 +4529,7 @@ h1, h2, h3, h4, .font-display {
 .aec-home-effects .aec-course-card:hover,
 .aec-home-effects .aec-custom-home-section:hover,
 .aec-home-effects .aec-notice-update-card:hover {
-  transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x)) rotateY(var(--aec-home-card-tilt-y)) translateY(-6px) scale(1.02) !important;
+  transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x, 0deg)) rotateY(var(--aec-home-card-tilt-y, 0deg)) translateY(-6px) scale(1.02) !important;
 }
 @media (max-width: 639px) {
   .aec-hero-track-card,
