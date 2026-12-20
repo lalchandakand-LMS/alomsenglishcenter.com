@@ -558,7 +558,7 @@ export default function App() {
   };
 
   const notifications: AppNotification[] = useMemo(() => {
-    const base: AppNotification[] = [...serverNotifications, ...(siteSettings.notices || [])
+    const base = [...serverNotifications, ...(siteSettings.notices || [])
       .filter((n) => n.active)
       .map((n) => ({
         id: `notice-${n.id}`,
@@ -567,7 +567,7 @@ export default function App() {
         createdAtLabel: n.dateLabel,
         targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[],
         targetView: 'home' as AppView,
-      }))];
+      }))] as AppNotification[];
 
     if (user?.role === 'student') {
       base.unshift({
