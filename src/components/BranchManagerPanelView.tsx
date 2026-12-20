@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
   CalendarCheck,
@@ -24,6 +24,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { downloadAttendanceCsv } from '../utils/attendanceCsv';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -87,6 +88,16 @@ function BranchTabContent({
   const isBn = lang === 'bn';
   const t = (bn: string, en: string) => isBn ? bn : en;
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  type BranchAttendanceRow = Awaited<ReturnType<typeof apiClient.getBranchAttendance>>['attendance'][number];
+  const [attendanceRegister, setAttendanceRegister] = useState<{ attendance: BranchAttendanceRow[]; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; loading: boolean; error: string }>({
+    attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
+  });
+  const [attendanceRegisterPage, setAttendanceRegisterPage] = useState(1);
+  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent', mode: 'all' as 'all' | 'online' | 'offline', fromDate: '', toDate: '' });
+  const [editingAttendance, setEditingAttendance] = useState<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' } | null>(null);
+  const [deleteAttendanceId, setDeleteAttendanceId] = useState('');
+  const [attendanceMutationLoading, setAttendanceMutationLoading] = useState(false);
+  const [attendanceExporting, setAttendanceExporting] = useState(false);
   const q = searchQuery.trim().toLowerCase();
   const assignedBranchName =
     branches.find((b) => b.id === user.branchId)?.nameEn ||
@@ -237,13 +248,83 @@ function BranchTabContent({
     }
   };
 
-  const filteredAttendance = scopedAttendance.filter(
-    (a) =>
-      !q ||
-      a.studentName.toLowerCase().includes(q) ||
-      a.courseTitle.toLowerCase().includes(q) ||
-      a.branchName.toLowerCase().includes(q)
-  );
+  const fetchAttendanceRegister = useCallback(async (page = attendanceRegisterPage) => {
+    setAttendanceRegister((current) => ({ ...current, loading: true, error: '' }));
+    try {
+      const result = await apiClient.getBranchAttendance({
+        ...attendanceRegisterFilters, page, limit: 25,
+        branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
+      });
+      setAttendanceRegister({ ...result, loading: false, error: '' });
+    } catch (error) {
+      setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
+    }
+  }, [attendanceRegisterPage, attendanceRegisterFilters, selectedBranchId, user.role]);
+  useEffect(() => {
+    if (tab === 'attendance') void fetchAttendanceRegister();
+  }, [tab, fetchAttendanceRegister]);
+  const saveAttendanceEdit = async () => {
+    if (!editingAttendance) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.updateBranchAttendance(editingAttendance.id, {
+        sessionDate: editingAttendance.sessionDate, mode: editingAttendance.mode, status: editingAttendance.status,
+      });
+      setEditingAttendance(null);
+      setDeleteAttendanceId('');
+      setMsg({ type: 'success', text: t('উপস্থিতির তথ্য সংশোধন হয়েছে।','Attendance record updated.') });
+      await fetchAttendanceRegister();
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to update attendance.' });
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const deleteAttendanceRecord = async () => {
+    if (!deleteAttendanceId) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.deleteBranchAttendance(deleteAttendanceId);
+      setDeleteAttendanceId('');
+      setEditingAttendance(null);
+      setMsg({ type: 'success', text: t('উপস্থিতির রেকর্ড মুছে ফেলা হয়েছে।','Attendance record deleted.') });
+      await fetchAttendanceRegister();
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to delete attendance.' });
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const exportAttendanceRegister = async () => {
+    setAttendanceExporting(true);
+    try {
+      const all: BranchAttendanceRow[] = [];
+      let page = 1;
+      let hasMore = true;
+      while (hasMore && page <= 1000) {
+        const result = await apiClient.getBranchAttendance({
+          ...attendanceRegisterFilters, page, limit: 100,
+          branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
+        });
+        all.push(...result.attendance);
+        hasMore = result.hasMore;
+        page += 1;
+      }
+      if (!all.length) {
+        setMsg({ type: 'error', text: t('রপ্তানির জন্য কোনো রেকর্ড নেই।','No attendance records match the selected filters.') });
+        return;
+      }
+      downloadAttendanceCsv(all, 'branch-attendance');
+      setMsg({ type: 'success', text: t('উপস্থিতির CSV ডাউনলোড শুরু হয়েছে।','Attendance CSV export started.') });
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to export attendance.' });
+    } finally {
+      setAttendanceExporting(false);
+    }
+  };
+
   const filteredAdmissions = scopedAdmissions.filter(
     (ad) =>
       !q ||
