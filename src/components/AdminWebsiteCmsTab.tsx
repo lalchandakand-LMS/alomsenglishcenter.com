@@ -78,6 +78,7 @@ const DEFAULT_NAVIGATION_MENU: NavigationMenuItem[] = [
   { id: 'nav-live', group: 'primary', view: 'live-classes', labelBn: 'লাইভ ক্লাস', labelEn: 'Live Classes', active: true, order: 2 },
   { id: 'nav-certificate', group: 'primary', view: 'verify-cert', labelBn: 'সার্টিফিকেট যাচাই', labelEn: 'Certificates', active: true, order: 3 },
   { id: 'nav-teachers', group: 'primary', view: 'landing-teachers', labelBn: 'শিক্ষকমণ্ডলী', labelEn: 'Our Teachers', active: true, order: 4 },
+  { id: 'nav-activities', group: 'primary', view: 'activities', labelBn: 'কার্যক্রম ও অর্জন', labelEn: 'Activities & Gallery', active: true, order: 5 },
   { id: 'nav-class', group: 'class', view: 'landing-class', labelBn: 'ক্লাস ৫–১২', labelEn: 'Class 5–12 Academic', active: true, order: 1 },
   { id: 'nav-ssc', group: 'class', view: 'landing-ssc', labelBn: 'এসএসসি ব্যাচ', labelEn: 'SSC Batches', active: true, order: 2 },
   { id: 'nav-hsc', group: 'class', view: 'landing-hsc', labelBn: 'এইচএসসি ব্যাচ', labelEn: 'HSC Batches', active: true, order: 3 },
