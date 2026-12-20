@@ -1108,6 +1108,9 @@ export const apiClient = {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
+  getEmployeeAttendanceOptions: () =>
+    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/employee/attendance/options'),
+
   getEmployeeAttendance: () =>
     request<{ attendance: Array<{ id: string; studentName: string; courseTitle: string; sessionDate: string; mode: string; status: string }> }>('/api/employee/attendance'),
 

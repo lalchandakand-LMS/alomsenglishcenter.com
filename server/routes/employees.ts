@@ -508,6 +508,76 @@ employeePortalRouter.get('/employee/payments', requireRole('employee'), requireE
   } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load branch payments.' }); }
 });
 
+employeePortalRouter.get('/employee/attendance/options', requireRole('employee'), requireEmployeePermission('attendance.manage'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const branchId = await getActiveEmployeeBranch(req);
+    if (!branchId) { res.status(403).json({ error: 'Employee branch scope is missing or inactive.' }); return; }
+    const db = getDb();
+    const [students, count] = await Promise.all([
+      db.all<{ uid: string; email: string; display_name: string; phone: string }>(
+        `SELECT u.uid, u.email, u.display_name, COALESCE(u.phone, '') AS phone
+         FROM users u
+         WHERE u.role = 'student' AND u.active = 1 AND u.branch_id = ?
+           AND EXISTS (
+             SELECT 1 FROM enrollments e
+             INNER JOIN courses c ON c.id = e.course_id
+             WHERE e.user_id = u.uid AND e.status IN ('active', 'completed') AND c.trashed = 0
+               AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = '')
+           )
+         ORDER BY u.display_name ASC, u.email ASC
+         LIMIT 500`,
+        [branchId, branchId]
+      ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM users u
+         WHERE u.role = 'student' AND u.active = 1 AND u.branch_id = ?
+           AND EXISTS (
+             SELECT 1 FROM enrollments e
+             INNER JOIN courses c ON c.id = e.course_id
+             WHERE e.user_id = u.uid AND e.status IN ('active', 'completed') AND c.trashed = 0
+               AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = '')
+           )`,
+        [branchId, branchId]
+      ),
+    ]);
+    const studentIds = students.map((student) => String(student.uid));
+    const enrollmentRows = studentIds.length
+      ? await db.all<{ user_id: string; course_id: string; title: string }>(
+          `SELECT e.user_id, c.id AS course_id, c.title
+           FROM enrollments e
+           INNER JOIN courses c ON c.id = e.course_id
+           WHERE e.user_id IN (${studentIds.map(() => '?').join(', ')})
+             AND e.status IN ('active', 'completed') AND c.trashed = 0
+             AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = '')
+           ORDER BY c.title ASC`,
+          [...studentIds, branchId]
+        )
+      : [];
+    const coursesByStudent = new Map<string, Array<{ id: string; title: string }>>();
+    for (const row of enrollmentRows) {
+      const key = String(row.user_id);
+      const courses = coursesByStudent.get(key) || [];
+      if (!courses.some((course) => course.id === String(row.course_id))) courses.push({ id: String(row.course_id), title: String(row.title) });
+      coursesByStudent.set(key, courses);
+    }
+    const total = Number(count?.total || 0);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      students: students.map((student) => ({
+        uid: String(student.uid),
+        email: String(student.email),
+        displayName: String(student.display_name || ''),
+        phone: String(student.phone || ''),
+        courses: coursesByStudent.get(String(student.uid)) || [],
+      })),
+      total,
+      truncated: total > students.length,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance roster options.' });
+  }
+});
+
 employeePortalRouter.post('/employee/attendance', requireRole('employee'), requireEmployeePermission('attendance.manage'), async (req: AuthenticatedRequest, res) => {
   try {
     const branchId = await getActiveEmployeeBranch(req);
