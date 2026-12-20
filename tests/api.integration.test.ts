@@ -6806,6 +6806,7 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     const managerToken = signSessionToken(managerUid, 'branch_manager');
     const foreignManagerToken = signSessionToken(foreignManagerUid, 'branch_manager');
     const guardianToken = signSessionToken(guardianUid, 'guardian');
+    const adminRoutineToken = adminToken;
     const created = await apiJson<{ id: string }>('/api/branch/class-routines', {
       method: 'POST', token: managerToken,
       body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '18:00', endTime: '19:00', mode: 'hybrid', room: 'Room 2' },
@@ -6831,6 +6832,21 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
       body: { courseId, batchId, teacherId: teacherUid, weekday: 2, startTime: '19:00', endTime: '20:00', mode: 'offline' },
     });
     assert.equal(crossBranchEdit.status, 403);
+    const crossBranchDelete = await apiJson(`/api/branch/class-routines/${routineId}`, {
+      method: 'DELETE', token: foreignManagerToken,
+    });
+    assert.equal(crossBranchDelete.status, 403);
+
+    const adminCreated = await apiJson<{ id: string }>('/api/branch/class-routines', {
+      method: 'POST', token: adminRoutineToken,
+      body: { branchId: branchA, courseId, batchId, teacherId: teacherUid, weekday: 4, startTime: '20:00', endTime: '21:00', mode: 'offline' },
+    });
+    assert.equal(adminCreated.status, 201);
+    const adminDeleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${adminCreated.data.id}`, {
+      method: 'DELETE', token: adminRoutineToken,
+    });
+    assert.equal(adminDeleted.status, 200);
+    assert.equal(adminDeleted.data.deleted, adminCreated.data.id);
 
     const updated = await apiJson(`/api/branch/class-routines/${routineId}`, {
       method: 'PUT', token: managerToken,
@@ -6857,6 +6873,11 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     const disabled = await apiJson<{ active: boolean }>(`/api/branch/class-routines/${routineId}/toggle`, { method: 'PATCH', token: managerToken });
     assert.equal(disabled.status, 200);
     assert.equal(disabled.data.active, false);
+    const deleted = await apiJson<{ deleted: string }>(`/api/branch/class-routines/${routineId}`, {
+      method: 'DELETE', token: managerToken,
+    });
+    assert.equal(deleted.status, 200);
+    assert.equal(deleted.data.deleted, routineId);
     const noLongerVisible = await apiJson<{ routines: Array<{ id: string }> }>('/api/guardian/workspace', { token: guardianToken });
     assert.equal(noLongerVisible.data.routines.some((row) => row.id === routineId), false);
   } finally {
