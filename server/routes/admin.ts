@@ -603,7 +603,7 @@ adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedReq
     const db = getDb();
     const rows = await db.all<{ id: string; title: string; category: string; published: number | string }>(
       'SELECT id, title, category, published FROM courses WHERE ' + clauses.join(' AND ') +
-      ' ORDER BY title COLLATE NOCASE ASC, id ASC LIMIT ?', [...params, limit]
+      ' ORDER BY LOWER(title) ASC, id ASC LIMIT ?', [...params, limit]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.json({ courses: rows.map((row) => ({
@@ -642,7 +642,7 @@ adminRouter.get('/user-options', requireAdminPin, async (req: AuthenticatedReque
     const rows = await db.all<{ uid: string; email: string; display_name: string; role: string; active: number | string }>(
       'SELECT uid, email, display_name, role, active FROM users' +
       (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '') +
-      ' ORDER BY display_name COLLATE NOCASE ASC, uid ASC LIMIT ?', [...params, limit]
+      ' ORDER BY LOWER(display_name) ASC, uid ASC LIMIT ?', [...params, limit]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.json({ users: rows.map((row) => ({
