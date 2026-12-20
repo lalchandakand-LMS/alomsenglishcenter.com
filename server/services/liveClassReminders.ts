@@ -80,7 +80,7 @@ export async function runLiveClassReminderSweep(now = new Date()) {
     const nowMs = now.getTime();
     const nowIso = now.toISOString();
     const classes = await db.all<ReminderClass>(
-      `SELECT id, title, scheduled_iso, course_id, batch_id
+      `SELECT id, title, scheduled_iso, branch_id, course_id, batch_id
        FROM live_classes
        WHERE active = 1
          AND scheduled_iso > ?
@@ -92,12 +92,15 @@ export async function runLiveClassReminderSweep(now = new Date()) {
       [nowIso, new Date(nowMs + 24 * 60 * 60 * 1000).toISOString()]
     );
     let notificationsCreated = 0;
+
     for (const liveClass of classes) {
       const window = getReminderWindow(liveClass.scheduled_iso, nowMs);
       if (!window) continue;
+
       const courseId = String(liveClass.course_id || '').trim();
       const batchId = String(liveClass.batch_id || '').trim();
       let students: ReminderRecipient[] = [];
+
       if (courseId && batchId) {
         students = await db.all<ReminderRecipient>(
           `SELECT DISTINCT u.uid, u.email, u.display_name
@@ -130,29 +133,39 @@ export async function runLiveClassReminderSweep(now = new Date()) {
       } else {
         continue;
       }
-      if (!students.length) continue;
-        const scheduledDate = new Date(liveClass.scheduled_iso);
-        const scheduledAtBn = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
-        const scheduledAtEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
-        for (const student of students) {
-          if (await insertReminder(student, 'student', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
-        }
-        const studentIds = [...new Set(students.map((student) => String(student.uid)))];
-        const guardians = await db.all<ReminderRecipient>(
-          `SELECT DISTINCT g.uid, g.email, g.display_name FROM guardian_reports gr INNER JOIN users g ON g.role = 'guardian' AND g.active = 1 AND (g.uid = gr.guardian_id OR LOWER(g.email) = LOWER(gr.guardian_email)) WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})`,
-          studentIds
-        );
-        for (const guardian of guardians) {
-          if (await insertReminder(guardian, 'guardian', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
-        }
 
+      if (!students.length) continue;
+      const scheduledDate = new Date(liveClass.scheduled_iso);
+      const scheduledAtBn = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
+      const scheduledAtEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
+
+      for (const student of students) {
+        if (await insertReminder(student, 'student', liveClass, window, scheduledAtBn, scheduledAtEn)) {
+          notificationsCreated += 1;
+        }
+      }
+
+      const studentIds = [...new Set(students.map((student) => String(student.uid)))];
+      const guardians = await db.all<ReminderRecipient>(
+        `SELECT DISTINCT g.uid, g.email, g.display_name
+         FROM guardian_reports gr
+         INNER JOIN users g ON g.role = 'guardian' AND g.active = 1
+           AND (g.uid = gr.guardian_id OR LOWER(g.email) = LOWER(gr.guardian_email))
+         WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})`,
+        studentIds
+      );
+      for (const guardian of guardians) {
+        if (await insertReminder(guardian, 'guardian', liveClass, window, scheduledAtBn, scheduledAtEn)) {
+          notificationsCreated += 1;
+        }
+      }
     }
+
     return { classesChecked: classes.length, notificationsCreated };
   } finally {
     reminderSweepRunning = false;
   }
 }
-
 export function startLiveClassReminderScheduler() {
   if (reminderTimer) return;
   void runLiveClassReminderSweep().catch((error) => console.error('[notifications] Initial live-class reminder sweep failed:', error));
