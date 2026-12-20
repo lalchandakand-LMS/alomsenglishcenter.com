@@ -552,7 +552,7 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     const placeholders = STORE_PRODUCT_CATEGORIES.map(() => '?').join(', ');
     const params = [...STORE_PRODUCT_CATEGORIES];
     const storePlaceholders = placeholders;
-    const [total, rows, published, drafts, trashed, storeProducts] = await Promise.all([
+    const [total, rows, published, drafts, trashed, storeProducts, lowStockCount, lowStockProducts] = await Promise.all([
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category NOT IN (${placeholders})`, params
       ),
@@ -571,6 +571,17 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
       db.get<{ total: number | string }>(
         `SELECT COUNT(*) AS total FROM courses WHERE trashed = 0 AND category IN (${storePlaceholders})`, params
       ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(*) AS total FROM courses
+         WHERE trashed = 0 AND category IN (${storePlaceholders})
+           AND stock_quantity IS NOT NULL AND stock_quantity <= COALESCE(low_stock_threshold, 5)`, params
+      ),
+      db.all<{ id: string; title: string; stock_quantity: number | string; low_stock_threshold: number | string }>(
+        `SELECT id, title, stock_quantity, low_stock_threshold FROM courses
+         WHERE trashed = 0 AND category IN (${storePlaceholders})
+           AND stock_quantity IS NOT NULL AND stock_quantity <= COALESCE(low_stock_threshold, 5)
+         ORDER BY stock_quantity ASC, LOWER(title) ASC, id ASC LIMIT 10`, params
+      ),
     ]);
     const categoryCounts: Record<string, number> = {};
     for (const row of rows) categoryCounts[String(row.category_key || '')] = Number(row.total || 0);
@@ -578,7 +589,10 @@ adminRouter.get('/course-stats', requireAdminPin, async (_req: AuthenticatedRequ
     res.json({
       totalCourses: Number(total?.total || 0), publishedCount: Number(published?.total || 0),
       draftCount: Number(drafts?.total || 0), trashedCount: Number(trashed?.total || 0),
-      storeProductsCount: Number(storeProducts?.total || 0), categoryCounts,
+      storeProductsCount: Number(storeProducts?.total || 0),
+      lowStockCount: Number(lowStockCount?.total || 0),
+      lowStockProducts: lowStockProducts.map((row) => ({ id: String(row.id), title: String(row.title || ''), stockQuantity: Number(row.stock_quantity), lowStockThreshold: Number(row.low_stock_threshold || 5) })),
+      categoryCounts,
     });
   } catch {
     res.status(500).json({ error: 'Unable to load course statistics.' });
