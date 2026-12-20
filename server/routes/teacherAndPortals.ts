@@ -1159,6 +1159,7 @@ portalsRouter.get(
         ? await db.all<{ user_id: string; course_id: string; title: string }>(
             `SELECT e.user_id, c.id AS course_id, c.title
              FROM enrollments e
+             INNER JOIN users u ON u.uid = e.user_id
              INNER JOIN courses c ON c.id = e.course_id
              WHERE e.user_id IN (${studentIds.map(() => '?').join(', ')})
                AND e.status IN ('active', 'completed') AND c.trashed = 0 AND ${scopeClause}
