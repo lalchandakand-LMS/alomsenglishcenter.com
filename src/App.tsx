@@ -193,6 +193,7 @@ export default function App() {
       return [];
     }
   });
+  const [serverNotifications, setServerNotifications] = useState<AppNotification[]>([]);
 
   const handleLanguageChange = (next: AppLanguage) => {
     setLang(next);
@@ -242,6 +243,29 @@ export default function App() {
     }
   }, []);
  
+  const refreshServerNotifications = useCallback(async () => {
+    if (!user?.uid) {
+      setServerNotifications([]);
+      return;
+    }
+    try {
+      const next = await apiClient.getNotifications(lang === 'bn' ? 'bn' : 'en');
+      setServerNotifications(next);
+    } catch {
+      // Keep the last notification list during temporary network failures.
+    }
+  }, [user?.uid, lang]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setServerNotifications([]);
+      return;
+    }
+    void refreshServerNotifications();
+    const timer = window.setInterval(() => void refreshServerNotifications(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [user?.uid, refreshServerNotifications]);
+
   const restoreSession = useCallback(async () => {
     setAuthRestoreBusy(true);
     try {
@@ -533,7 +557,7 @@ export default function App() {
   };
 
   const notifications: AppNotification[] = useMemo(() => {
-    const base: AppNotification[] = (siteSettings.notices || [])
+    const base: AppNotification[] = [...serverNotifications, ...(siteSettings.notices || [])
       .filter((n) => n.active)
       .map((n) => ({
         id: `notice-${n.id}`,
@@ -542,7 +566,7 @@ export default function App() {
         createdAtLabel: n.dateLabel,
         targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
         targetView: 'home',
-      }));
+      }))];
 
     if (user?.role === 'student') {
       base.unshift({
@@ -559,9 +583,14 @@ export default function App() {
     }
 
     return filterNotificationsByRole(base, user?.role || 'student');
-  }, [lang, siteSettings.notices, user?.role]);
+  }, [lang, siteSettings.notices, user?.role, serverNotifications]);
 
   const handleMarkSeen = (id: string) => {
+    if (id.startsWith('live-reminder-')) {
+      void apiClient.markNotificationRead(id).then(() => {
+        setServerNotifications((prev) => prev.filter((item) => item.id !== id));
+      }).catch(() => undefined);
+    }
     setSeenNotificationIds((prev) => {
       const next = markNotificationSeen(prev, id);
       try {
@@ -574,6 +603,7 @@ export default function App() {
   };
 
   const handleMarkAllSeen = () => {
+    if (user?.uid) void apiClient.markAllNotificationsRead().then(() => setServerNotifications([])).catch(() => undefined);
     setSeenNotificationIds((prev) => {
       const next = markAllNotificationsSeen(notifications, prev);
       try {
