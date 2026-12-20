@@ -4102,3 +4102,87 @@ h1, h2, h3, h4, .font-display {
     opacity: 0 !important;
   }
 }
+
+
+/* 10 Minute School-inspired homepage learning cards: clean editorial frame,
+   crisp image edge, restrained border and soft elevation. Keep AEC colours,
+   bilingual content, Admin data and the existing face light-sweep intact. */
+.aec-hero-track-card {
+  min-height: 0 !important;
+  height: 100% !important;
+  border: 1px solid rgba(222, 232, 244, .22) !important;
+  border-radius: 17px !important;
+  background-clip: padding-box, border-box !important;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, .16),
+    0 7px 18px rgba(0, 0, 0, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .10) !important;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease !important;
+}
+.aec-hero-track-card::before {
+  display: none !important;
+  animation: none !important;
+}
+.aec-hero-track-card > .aec-hero-track-photo {
+  border-radius: 16px 16px 0 0 !important;
+  aspect-ratio: 4 / 3;
+}
+.aec-hero-track-card > .aec-hero-track-title {
+  min-height: 3.25em !important;
+  padding: 12px 10px 13px !important;
+  font-size: clamp(13px, 1.05vw, 15px) !important;
+  line-height: 1.38 !important;
+  letter-spacing: 0 !important;
+  text-wrap: balance;
+}
+.aec-hero-track-card--featured {
+  border-color: rgba(255, 174, 76, .58) !important;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, .16),
+    0 8px 20px rgba(0, 0, 0, .24),
+    0 0 0 1px rgba(255, 157, 54, .10),
+    inset 0 1px 0 rgba(255, 239, 211, .16) !important;
+}
+.aec-hero-track-card:not(.aec-hero-track-card--featured) {
+  border-color: rgba(222, 232, 244, .24) !important;
+}
+.aec-hero-track-card:hover,
+.aec-hero-track-card:focus-visible {
+  transform: translateY(-3px) !important;
+  border-color: rgba(255, 255, 255, .48) !important;
+  filter: none !important;
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, .18),
+    0 13px 26px rgba(0, 0, 0, .30),
+    inset 0 1px 0 rgba(255, 255, 255, .14) !important;
+}
+.aec-hero-track-card--featured:hover,
+.aec-hero-track-card--featured:focus-visible {
+  border-color: rgba(255, 190, 106, .76) !important;
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, .18),
+    0 13px 26px rgba(0, 0, 0, .30),
+    0 0 16px rgba(255, 160, 55, .12),
+    inset 0 1px 0 rgba(255, 245, 220, .18) !important;
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card {
+    border-width: 1px !important;
+    border-radius: 15px !important;
+  }
+  .aec-hero-track-card > .aec-hero-track-photo {
+    border-radius: 14px 14px 0 0 !important;
+  }
+  .aec-hero-track-card > .aec-hero-track-title {
+    min-height: 3.15em !important;
+    padding: 10px 7px 11px !important;
+    font-size: clamp(12px, 3.3vw, 14px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card,
+  .aec-hero-track-card:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
