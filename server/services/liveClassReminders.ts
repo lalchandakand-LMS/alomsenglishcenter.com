@@ -6,6 +6,7 @@ type ReminderClass = {
   id: string;
   title: string;
   scheduled_iso: string;
+  branch_id: string;
   course_id: string | null;
   batch_id: string | null;
 };
@@ -107,6 +108,30 @@ export async function runLiveClassReminderSweep(now = new Date()) {
       } else if (batchId) {
         enrollmentClauses.push('e.batch_id = ?');
         enrollmentParams.push(batchId);
+      } else if (String(liveClass.branch_id || '').trim()) {
+        const branchStudents = await db.all<ReminderRecipient>(
+          "SELECT uid, email, display_name FROM users WHERE role = 'student' AND active = 1 AND branch_id = ?",
+          [String(liveClass.branch_id)]
+        );
+        enrollmentClauses.push('1 = 1');
+        enrollmentParams.push('');
+        const students = branchStudents;
+        if (!students.length) continue;
+        const scheduledDate = new Date(liveClass.scheduled_iso);
+        const scheduledAtBn = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
+        const scheduledAtEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
+        for (const student of students) {
+          if (await insertReminder(student, 'student', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
+        }
+        const studentIds = [...new Set(students.map((student) => String(student.uid)))];
+        const guardians = await db.all<ReminderRecipient>(
+          `SELECT DISTINCT g.uid, g.email, g.display_name FROM guardian_reports gr INNER JOIN users g ON g.role = 'guardian' AND g.active = 1 AND (g.uid = gr.guardian_id OR LOWER(g.email) = LOWER(gr.guardian_email)) WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})`,
+          studentIds
+        );
+        for (const guardian of guardians) {
+          if (await insertReminder(guardian, 'guardian', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
+        }
+        continue;
       } else {
         continue;
       }
