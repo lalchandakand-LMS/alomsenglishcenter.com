@@ -486,6 +486,8 @@ export interface OfflineProgramCard {
 
 export interface StudyResourceItem {
   id: string;
+  active?: boolean;
+  order?: number;
   tab: StudyResourceTab;
   titleBn: string;
   titleEn: string;
@@ -530,6 +532,8 @@ export interface TeacherProfile {
 
 export interface OnlineFeatureCard {
   id: string;
+  active?: boolean;
+  order?: number;
   titleBn: string;
   titleEn: string;
   descBn: string;
@@ -542,6 +546,8 @@ export interface OnlineFeatureCard {
 
 export interface OfflineHighlightCard {
   id: string;
+  active?: boolean;
+  order?: number;
   titleBn: string;
   titleEn: string;
   descBn: string;
