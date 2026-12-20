@@ -1019,7 +1019,8 @@ export function AdminWebsiteCmsTab({
                 ['testimonials', 'Student Testimonials'],
                 ['photoStoryCarousel', 'Story Carousel'],
                 ['notices', 'Notice Board'],
-                ['admission', 'Admission Banner & PWA Install'],
+                ['admission', 'Admission Banner'],
+                ['app-showcase', 'Mobile App Showcase'],
                 ['store', 'Book Store Landing CTA'],
                 ['footer', 'Website Footer'],
               ] as const).map(([key, label]) => {
@@ -1070,8 +1071,8 @@ export function AdminWebsiteCmsTab({
                 ['online', 'Online Learning Benefits'], ['offline', 'Offline Campus Experience'],
                 ['resources', 'Study Resources'], ['teachers', 'Faculty & Teachers'],
                 ['stats', 'Impact Statistics'], ['testimonials', 'Student Testimonials'],
-                ['photoStoryCarousel', 'Story Carousel'], ['notices', 'Notice Board'], ['faq', 'Frequently Asked Questions'], ['admission', 'Admission Banner & PWA Install'],
-                ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
+                ['photoStoryCarousel', 'Story Carousel'], ['notices', 'Notice Board'], ['faq', 'Frequently Asked Questions'], ['admission', 'Admission Banner'],
+                ['app-showcase', 'Mobile App Showcase'], ['store', 'Book Store Landing CTA'], ['footer', 'Website Footer'],
               ] as const;
               const customItems = (draft.customHomepageSections || []).map((section) => [`custom:${section.id}`, `Custom: ${section.titleEn || section.titleBn || section.id}`] as const);
               const allSectionItems = [...sectionItems, ...customItems];
