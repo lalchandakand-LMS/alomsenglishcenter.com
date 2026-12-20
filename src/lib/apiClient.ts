@@ -1,4 +1,4 @@
-import type { AdmissionApplication, AppNotification, AttendanceRecord, TeacherVerificationAuditEvent,
+import type { AdmissionApplication, AppNotification, AppView, AttendanceRecord, TeacherVerificationAuditEvent,
   ActivityLog,
   AdminAnalyticsSummary,
   Assignment,
