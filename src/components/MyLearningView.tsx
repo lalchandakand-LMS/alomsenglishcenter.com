@@ -132,6 +132,24 @@ function StudentTabContent({
     () => getCurrentStudyStreak(attendanceRecords, new Date(now)),
     [attendanceRecords, now]
   );
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'all' | 'present' | 'late' | 'absent'>('all');
+  const [attendanceModeFilter, setAttendanceModeFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [attendanceDateFrom, setAttendanceDateFrom] = useState('');
+  const [attendanceDateTo, setAttendanceDateTo] = useState('');
+  const attendanceStats = useMemo(() => {
+    const present = attendanceRecords.filter((item) => item.status === 'present').length;
+    const late = attendanceRecords.filter((item) => item.status === 'late').length;
+    const absent = attendanceRecords.filter((item) => item.status === 'absent').length;
+    const total = attendanceRecords.length;
+    return { total, present, late, absent, rate: total ? Math.round(((present + late) / total) * 100) : 0 };
+  }, [attendanceRecords]);
+  const filteredAttendanceRecords = useMemo(() => attendanceRecords.filter((item) => {
+    if (attendanceStatusFilter !== 'all' && item.status !== attendanceStatusFilter) return false;
+    if (attendanceModeFilter !== 'all' && item.mode !== attendanceModeFilter) return false;
+    if (attendanceDateFrom && item.sessionDate < attendanceDateFrom) return false;
+    if (attendanceDateTo && item.sessionDate > attendanceDateTo) return false;
+    return true;
+  }), [attendanceRecords, attendanceStatusFilter, attendanceModeFilter, attendanceDateFrom, attendanceDateTo]);
 
   const avgProgress = enrollments.length
     ? Math.round(enrollments.reduce((s, e) => s + e.progressPercent, 0) / enrollments.length)
@@ -487,23 +505,58 @@ function StudentTabContent({
   if (tab === 'attendance') {
     return (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`}>
-        <h2 className="text-base font-extrabold">
-          {lang === 'bn' ? 'উপস্থিতির ইতিহাস' : 'Online & Campus Attendance Logs'}
-        </h2>
-        {attendanceRecords.length > 0 ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold">{lang === 'bn' ? 'উপস্থিতির ইতিহাস' : 'Online & Campus Attendance Logs'}</h2>
+            <p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'উপস্থিতি, দেরি ও অনুপস্থিতির পরিসংখ্যান এবং ফিল্টার' : 'Attendance, late and absence statistics with filters'}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${subPanelCls}`}>{toLocalizedDigits(filteredAttendanceRecords.length, lang)} / {toLocalizedDigits(attendanceStats.total, lang)}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className={`text-[11px] ${mutedText}`}>{lang === 'bn' ? 'মোট রেকর্ড' : 'Total records'}</p><p className="mt-1 text-xl font-black">{toLocalizedDigits(attendanceStats.total, lang)}</p></div>
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-emerald-400">{lang === 'bn' ? 'উপস্থিত' : 'Present'}</p><p className="mt-1 text-xl font-black text-emerald-400">{toLocalizedDigits(attendanceStats.present, lang)}</p></div>
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-amber-400">{lang === 'bn' ? 'দেরি' : 'Late'}</p><p className="mt-1 text-xl font-black text-amber-400">{toLocalizedDigits(attendanceStats.late, lang)}</p></div>
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-rose-400">{lang === 'bn' ? 'অনুপস্থিত' : 'Absent'}</p><p className="mt-1 text-xl font-black text-rose-400">{toLocalizedDigits(attendanceStats.absent, lang)}</p></div>
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className={`text-[11px] ${mutedText}`}>{lang === 'bn' ? 'উপস্থিতির হার' : 'Attendance rate'}</p><p className="mt-1 text-xl font-black text-cyan-400">{toLocalizedDigits(attendanceStats.rate, lang)}%</p></div>
+        </div>
+        <div className="grid gap-3 rounded-xl border border-white/10 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'অবস্থা' : 'Status'}
+            <select value={attendanceStatusFilter} onChange={(event) => setAttendanceStatusFilter(event.target.value as typeof attendanceStatusFilter)} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`}>
+              <option value="all">{lang === 'bn' ? 'সব অবস্থা' : 'All statuses'}</option>
+              <option value="present">{lang === 'bn' ? 'উপস্থিত' : 'Present'}</option>
+              <option value="late">{lang === 'bn' ? 'দেরি' : 'Late'}</option>
+              <option value="absent">{lang === 'bn' ? 'অনুপস্থিত' : 'Absent'}</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'ক্লাসের ধরন' : 'Class mode'}
+            <select value={attendanceModeFilter} onChange={(event) => setAttendanceModeFilter(event.target.value as typeof attendanceModeFilter)} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`}>
+              <option value="all">{lang === 'bn' ? 'সব ধরন' : 'All modes'}</option>
+              <option value="online">{lang === 'bn' ? 'অনলাইন' : 'Online'}</option>
+              <option value="offline">{lang === 'bn' ? 'অফলাইন' : 'Offline'}</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'শুরুর তারিখ' : 'From date'}
+            <input type="date" value={attendanceDateFrom} max={attendanceDateTo || undefined} onChange={(event) => setAttendanceDateFrom(event.target.value)} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`} />
+          </label>
+          <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'শেষের তারিখ' : 'To date'}
+            <input type="date" value={attendanceDateTo} min={attendanceDateFrom || undefined} onChange={(event) => setAttendanceDateTo(event.target.value)} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`} />
+          </label>
+        </div>
+        {(attendanceStatusFilter !== 'all' || attendanceModeFilter !== 'all' || attendanceDateFrom || attendanceDateTo) && <button type="button" onClick={() => { setAttendanceStatusFilter('all'); setAttendanceModeFilter('all'); setAttendanceDateFrom(''); setAttendanceDateTo(''); }} className="rounded-lg border border-cyan-400/30 px-3 py-2 text-xs font-bold text-cyan-300">{lang === 'bn' ? 'ফিল্টার রিসেট' : 'Reset filters'}</button>}
+        {attendanceStats.total > 0 && filteredAttendanceRecords.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/10 text-slate-400">
                 <tr>
-                  <th className="py-2 pr-4">Course / Session</th>
-                  <th className="py-2 pr-4">Branch</th>
-                  <th className="py-2 pr-4">Mode</th>
-                  <th className="py-2 pr-4">Date</th>
-                  <th className="py-2">Status</th>
+                  <th className="py-2 pr-4">{lang === 'bn' ? 'কোর্স / সেশন' : 'Course / Session'}</th>
+                  <th className="py-2 pr-4">{lang === 'bn' ? 'শাখা' : 'Branch'}</th>
+                  <th className="py-2 pr-4">{lang === 'bn' ? 'মোড' : 'Mode'}</th>
+                  <th className="py-2 pr-4">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
+                  <th className="py-2">{lang === 'bn' ? 'অবস্থা' : 'Status'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
-                {attendanceRecords.map((a) => (
+                {filteredAttendanceRecords.map((a) => (
                   <tr key={a.id}>
                     <td className="py-2.5 pr-4 font-semibold">{a.courseTitle}</td>
                     <td className="py-2.5 pr-4">{a.branchName || '—'}</td>
@@ -519,12 +572,14 @@ function StudentTabContent({
           <div className={`rounded-xl border border-dashed border-white/15 px-5 py-10 text-center ${mutedText}`} role="status">
             <CalendarCheck className="mx-auto mb-3 h-8 w-8 opacity-60" aria-hidden="true" />
             <p className="font-semibold">
-              {lang === 'bn' ? 'এখনো কোনো উপস্থিতির রেকর্ড পাওয়া যায়নি' : 'No attendance records yet'}
+              {attendanceStats.total === 0
+                ? (lang === 'bn' ? 'এখনো কোনো উপস্থিতির রেকর্ড পাওয়া যায়নি' : 'No attendance records yet')
+                : (lang === 'bn' ? 'এই ফিল্টারে কোনো রেকর্ড পাওয়া যায়নি' : 'No attendance records match these filters')}
             </p>
             <p className="mt-1 text-xs">
-              {lang === 'bn'
-                ? 'শিক্ষক বা শাখা ব্যবস্থাপক উপস্থিতি নথিভুক্ত করলে এখানে দেখা যাবে।'
-                : 'Your attendance will appear here after your teacher or branch manager records it.'}
+              {attendanceStats.total === 0
+                ? (lang === 'bn' ? 'শিক্ষক বা শাখা ব্যবস্থাপক উপস্থিতি নথিভুক্ত করলে এখানে দেখা যাবে।' : 'Your attendance will appear here after your teacher or branch manager records it.')
+                : (lang === 'bn' ? 'ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন।' : 'Change the filters and try again.')}
             </p>
           </div>
         )}
