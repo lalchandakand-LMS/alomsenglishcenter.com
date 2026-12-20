@@ -2237,7 +2237,7 @@ portalsRouter.get(
       );
       if (studentIds.length === 0) {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ attendance: [], payments: [], liveClasses: [], notices, attendanceTotal: 0, paymentTotal: 0, attendancePage, paymentPage, pageSize });
+        res.json({ attendance: [], payments: [], liveClasses: [], routines: [], notices, attendanceTotal: 0, paymentTotal: 0, attendancePage, paymentPage, pageSize });
         return;
       }
 
@@ -2267,6 +2267,48 @@ portalsRouter.get(
 
       const courseIds = [...new Set(enrollmentRows.map((row) => String(row.course_id || '')).filter(Boolean))];
       const batchIds = [...new Set(enrollmentRows.map((row) => String(row.batch_id || '')).filter(Boolean))];
+      const routineRows = await db.all<Record<string, unknown>>(
+        `SELECT r.id, r.branch_id, r.course_id, r.batch_id, r.teacher_id, r.weekday,
+                r.start_time, r.end_time, r.mode, r.room, c.title AS course_title,
+                b.name AS batch_name, t.display_name AS teacher_name,
+                s.uid AS student_id, s.display_name AS student_name
+         FROM branch_class_routines r
+         INNER JOIN enrollments e ON e.course_id = r.course_id AND e.batch_id = r.batch_id AND e.status IN ('active', 'completed')
+         INNER JOIN users s ON s.uid = e.user_id AND s.role = 'student' AND s.branch_id = r.branch_id
+         INNER JOIN courses c ON c.id = r.course_id
+         INNER JOIN course_batches b ON b.id = r.batch_id
+         INNER JOIN users t ON t.uid = r.teacher_id AND t.role = 'teacher'
+         WHERE r.active = 1 AND s.uid IN (${placeholders})
+         ORDER BY r.weekday ASC, r.start_time ASC, r.id ASC, s.display_name ASC`,
+        studentIds
+      );
+      const routineMap = new Map<string, {
+        id: string; branchId: string; courseId: string; batchId: string; teacherId: string;
+        weekday: number; startTime: string; endTime: string; mode: string; room: string;
+        courseTitle: string; batchName: string; teacherName: string; studentIds: string[]; studentNames: string[];
+      }>();
+      for (const row of routineRows) {
+        const id = String(row.id);
+        const existing = routineMap.get(id);
+        if (existing) {
+          existing.studentIds.push(String(row.student_id));
+          existing.studentNames.push(String(row.student_name || ''));
+        } else {
+          routineMap.set(id, {
+            id, branchId: String(row.branch_id), courseId: String(row.course_id), batchId: String(row.batch_id),
+            teacherId: String(row.teacher_id), weekday: Number(row.weekday), startTime: String(row.start_time),
+            endTime: String(row.end_time), mode: String(row.mode || 'offline'), room: String(row.room || ''),
+            courseTitle: String(row.course_title || ''), batchName: String(row.batch_name || ''),
+            teacherName: String(row.teacher_name || ''), studentIds: [String(row.student_id)],
+            studentNames: [String(row.student_name || '')],
+          });
+        }
+      }
+      const routines = [...routineMap.values()].map((routine) => ({
+        ...routine,
+        studentIds: [...new Set(routine.studentIds)],
+        studentNames: [...new Set(routine.studentNames)],
+      }));
       const liveClassClauses: string[] = [];
       const liveClassParams: Array<string> = [new Date().toISOString()];
       if (courseIds.length) {
@@ -2344,6 +2386,7 @@ portalsRouter.get(
           verifiedAt: String(row.verified_at || ''),
         })),
         liveClasses,
+        routines,
         notices,
         attendanceTotal: Number(attendanceCount?.total || 0),
         paymentTotal: Number(paymentCount?.total || 0),
