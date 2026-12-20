@@ -351,6 +351,7 @@ export function HeroSection({
                       '--aec-card-sweep-color': cardLightSweepColor,
                       '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${(index + 1) * 70}ms`,
+                      '--aec-home-card-index': index,
                       background: isFeatured
                         ? 'linear-gradient(#111827, #111827) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
                         : 'linear-gradient(#111827, #111827) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
