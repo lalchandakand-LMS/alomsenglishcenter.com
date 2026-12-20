@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
 import { requireAuth, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
 import { mapEnrollmentRow } from './learning.js';
-import { clearPendingLiveClassReminders } from '../services/liveClassReminders.js';
+import { clearLiveClassReminders } from '../services/liveClassReminders.js';
 import { getSiteSettings, mapCourseRow, mapLiveClassRow } from './catalog.js';
 import type { SiteSettings } from '../../src/types/lms.js';
 import { validateCourseDraft } from '../../src/utils/lmsLogic.js';
