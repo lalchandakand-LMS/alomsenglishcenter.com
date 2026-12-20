@@ -1050,6 +1050,305 @@ portalsRouter.post('/live-classes/:id/book', requireAuth, async (req: Authentica
 });
 
 // ==================== BRANCH MANAGER PORTAL ====================
+
+portalsRouter.get(
+  '/branch/live-classes',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !branchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const rows = await db.all<Record<string, unknown>>(
+        isAdmin
+          ? 'SELECT id, title, instructor_id, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, course_id, batch_id, class_mode FROM live_classes ORDER BY scheduled_iso DESC, id DESC LIMIT 200'
+          : 'SELECT id, title, instructor_id, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, course_id, batch_id, class_mode FROM live_classes WHERE branch_id = ? ORDER BY scheduled_iso DESC, id DESC LIMIT 200',
+        isAdmin ? [] : [branchId]
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ liveClasses: rows.map((row) => ({
+        ...mapLiveClassRow(row),
+        seatsTotal: Number(row.seats_total || 0),
+        seatsBooked: Number(row.seats_booked || 0),
+        active: Number(row.active || 0) === 1,
+      })) });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load branch class schedule.' });
+    }
+  }
+);
+
+portalsRouter.get(
+  '/branch/live-classes/options',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      if (!isAdmin && !branchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const branches = await db.all<{ id: string; name_bn: string; name_en: string }>(
+        isAdmin
+          ? 'SELECT id, name_bn, name_en FROM branches WHERE active = 1 ORDER BY sort_order ASC, name_en ASC'
+          : 'SELECT id, name_bn, name_en FROM branches WHERE id = ? AND active = 1',
+        isAdmin ? [] : [branchId]
+      );
+      if (!isAdmin && !branches.length) {
+        res.status(403).json({ error: 'Your assigned branch is not active.' });
+        return;
+      }
+      const teachers = await db.all<{ uid: string; display_name: string; branch_id: string }>(
+        isAdmin
+          ? "SELECT uid, display_name, branch_id FROM users WHERE role = 'teacher' AND active = 1 ORDER BY display_name ASC"
+          : "SELECT uid, display_name, branch_id FROM users WHERE role = 'teacher' AND active = 1 AND branch_id = ? ORDER BY display_name ASC",
+        isAdmin ? [] : [branchId]
+      );
+      const teacherIds = teachers.map((teacher) => String(teacher.uid));
+      const courseBranchScope = isAdmin ? '' : " AND (COALESCE(branch_id, '') = '' OR branch_id = ?)";
+      const courses = teacherIds.length
+        ? await db.all<{ id: string; title: string; instructor_id: string }>(
+            `SELECT id, title, instructor_id FROM courses WHERE trashed = 0 AND instructor_id IN (${teacherIds.map(() => '?').join(', ')})${courseBranchScope} ORDER BY title ASC`,
+            isAdmin ? teacherIds : [...teacherIds, branchId]
+          )
+        : [];
+      const courseIds = courses.map((course) => String(course.id));
+      const batches = courseIds.length
+        ? await db.all<{ id: string; course_id: string; name: string; starts_at: string; ends_at: string }>(
+            `SELECT id, course_id, name, starts_at, ends_at FROM course_batches WHERE active = 1 AND course_id IN (${courseIds.map(() => '?').join(', ')}) ORDER BY starts_at ASC`,
+            courseIds
+          )
+        : [];
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        branches: branches.map((item) => ({ id: String(item.id), nameBn: String(item.name_bn || ''), nameEn: String(item.name_en || '') })),
+        teachers: teachers.map((teacher) => ({ id: String(teacher.uid), name: String(teacher.display_name || '') })),
+        courses: courses.map((course) => ({ id: String(course.id), title: String(course.title || ''), instructorId: String(course.instructor_id || '') })),
+        batches: batches.map((batch) => ({ id: String(batch.id), courseId: String(batch.course_id), name: String(batch.name || ''), startsAt: String(batch.starts_at || ''), endsAt: String(batch.ends_at || '') })),
+      });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load branch schedule options.' });
+    }
+  }
+);
+
+portalsRouter.post(
+  '/branch/live-classes',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      const body = req.body as {
+        title?: string; instructorId?: string; track?: string; scheduledAtLabel?: string;
+        scheduledIso?: string; durationMinutes?: number; seatsTotal?: number; meetingLink?: string;
+        courseId?: string; batchId?: string; classMode?: 'external' | 'p2p' | 'livekit';
+      };
+      if (!isAdmin && !branchId) { res.status(403).json({ error: 'Your account is not assigned to a branch.' }); return; }
+      const branch = isAdmin
+        ? (branchId ? await db.get<{ id: string; name_en: string; name_bn: string }>('SELECT id, name_en, name_bn FROM branches WHERE id = ? AND active = 1', [branchId]) : null)
+        : await db.get<{ id: string; name_en: string; name_bn: string }>('SELECT id, name_en, name_bn FROM branches WHERE id = ? AND active = 1', [branchId]);
+      if (!isAdmin && !branch) { res.status(403).json({ error: 'Your assigned branch is not active.' }); return; }
+      const instructorId = String(body.instructorId || (isAdmin ? '' : '')).trim();
+      if (!instructorId) { res.status(400).json({ error: 'Select an active teacher for this branch class.' }); return; }
+      const teacher = await db.get<{ uid: string; display_name: string; branch_id: string }>(
+        "SELECT uid, display_name, branch_id FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+        [instructorId]
+      );
+      if (!teacher || (!isAdmin && String(teacher.branch_id || '') !== branchId)) {
+        res.status(403).json({ error: 'Select an active teacher assigned to your branch.' });
+        return;
+      }
+      const assignedBranchId = isAdmin ? String(teacher.branch_id || '').trim() : branchId;
+      const assignedBranch = await db.get<{ id: string; name_en: string; name_bn: string }>(
+        'SELECT id, name_en, name_bn FROM branches WHERE id = ? AND active = 1',
+        [assignedBranchId]
+      );
+      if (!assignedBranch) { res.status(400).json({ error: 'The selected teacher must belong to an active branch.' }); return; }
+      const title = String(body.title || '').trim();
+      const classMode = body.classMode === 'p2p' || body.classMode === 'livekit' ? body.classMode : 'external';
+      const meetingLink = String(body.meetingLink || '').trim();
+      const scheduledIso = String(body.scheduledIso || '').trim();
+      const durationMinutes = Number(body.durationMinutes ?? 60);
+      const scheduledTimestamp = Date.parse(scheduledIso);
+      if (title.length < 2 || (classMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
+        res.status(400).json({ error: 'Provide a class title and a valid meeting link for external classes.' }); return;
+      }
+      if (!Number.isFinite(scheduledTimestamp) || scheduledTimestamp <= Date.now()) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' }); return;
+      }
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' }); return;
+      }
+      const courseId = String(body.courseId || '').trim();
+      const batchId = String(body.batchId || '').trim();
+      if ((classMode !== 'external' || courseId || batchId) && (!courseId || !batchId)) {
+        res.status(400).json({ error: 'Select both an assigned course and active batch for this classroom.' }); return;
+      }
+      if (courseId && batchId) {
+        const courseBranchScope = isAdmin ? '' : " AND (COALESCE(c.branch_id, '') = '' OR c.branch_id = ?)";
+        const assignedBatch = await db.get<{ id: string }>(
+          `SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?${courseBranchScope}`,
+          isAdmin ? [batchId, courseId, instructorId] : [batchId, courseId, instructorId, branchId]
+        );
+        if (!assignedBatch) { res.status(403).json({ error: 'The selected batch must belong to a course assigned to this teacher.' }); return; }
+      }
+      const id = `lc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+      const now = new Date().toISOString();
+      await db.run(
+        'INSERT INTO live_classes (id, title, instructor_name, instructor_id, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)',
+        [id, title, teacher.display_name, teacher.uid, String(body.track || 'IELTS').trim(), assignedBranch.id, assignedBranch.name_en || assignedBranch.name_bn, String(body.scheduledAtLabel || '').trim(), scheduledIso, durationMinutes, classMode === 'p2p' ? 6 : classMode === 'livekit' ? 99 : Math.max(10, Number(body.seatsTotal ?? 150)), meetingLink, now, courseId || null, batchId || null, classMode]
+      );
+      const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [id]);
+      res.status(201).json({ liveClass: saved ? mapLiveClassRow(saved) : null });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create branch live class.' });
+    }
+  }
+);
+
+portalsRouter.put(
+  '/branch/live-classes/:classId',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      const current = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
+      if (!current) { res.status(404).json({ error: 'Live class not found.' }); return; }
+      if (!isAdmin && (!branchId || String(current.branch_id || '') !== branchId)) {
+        res.status(403).json({ error: 'You can only manage live classes assigned to your branch.' }); return;
+      }
+      const instructorId = String((req.body as { instructorId?: string }).instructorId || current.instructor_id || '').trim();
+      const teacher = await db.get<{ uid: string; display_name: string; branch_id: string }>(
+        "SELECT uid, display_name, branch_id FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
+        [instructorId]
+      );
+      const targetBranchId = isAdmin ? String(teacher?.branch_id || '') : branchId;
+      if (!teacher || (!isAdmin && String(teacher.branch_id || '') !== branchId) || targetBranchId !== String(current.branch_id || '')) {
+        res.status(403).json({ error: 'Select an active teacher assigned to this class branch.' }); return;
+      }
+      const body = req.body as {
+        title?: string; instructorId?: string; track?: string; scheduledAtLabel?: string;
+        scheduledIso?: string; durationMinutes?: number; seatsTotal?: number; meetingLink?: string;
+        courseId?: string; batchId?: string; classMode?: 'external' | 'p2p' | 'livekit';
+      };
+      const title = String(body.title ?? current.title ?? '').trim();
+      const classMode = body.classMode ?? (String(current.class_mode || 'external') as 'external' | 'p2p' | 'livekit');
+      const meetingLink = String(body.meetingLink ?? current.meeting_link ?? '').trim();
+      const scheduledIso = String(body.scheduledIso ?? current.scheduled_iso ?? '').trim();
+      const durationMinutes = Number(body.durationMinutes ?? current.duration_minutes ?? 60);
+      if (body.scheduledIso !== undefined && (!Number.isFinite(Date.parse(scheduledIso)) || Date.parse(scheduledIso) <= Date.now())) {
+        res.status(400).json({ error: 'Provide a valid future ISO date and time for the live class.' }); return;
+      }
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+        res.status(400).json({ error: 'Live class duration must be between 15 and 240 minutes.' }); return;
+      }
+      if (!['external', 'p2p', 'livekit'].includes(classMode) || title.length < 2 || (classMode === 'external' && !meetingLink) || (meetingLink && !/^https?:\/\//i.test(meetingLink))) {
+        res.status(400).json({ error: 'Provide a valid title, classroom type and meeting link.' }); return;
+      }
+      const courseId = String(body.courseId ?? current.course_id ?? '').trim();
+      const batchId = String(body.batchId ?? current.batch_id ?? '').trim();
+      if ((classMode !== 'external' || courseId || batchId) && (!courseId || !batchId)) {
+        res.status(400).json({ error: 'Select both an assigned course and active batch for this classroom.' }); return;
+      }
+      if (courseId && batchId) {
+        const courseBranchScope = isAdmin ? '' : " AND (COALESCE(c.branch_id, '') = '' OR c.branch_id = ?)";
+        const assignedBatch = await db.get<{ id: string }>(
+          `SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?${courseBranchScope}`,
+          isAdmin ? [batchId, courseId, instructorId] : [batchId, courseId, instructorId, branchId]
+        );
+        if (!assignedBatch) { res.status(403).json({ error: 'The selected batch must belong to a course assigned to this teacher.' }); return; }
+      }
+      if (Number(current.active || 0) === 1 && classMode !== String(current.class_mode || 'external')) {
+        res.status(409).json({ error: 'End the active classroom before changing its classroom type.' }); return;
+      }
+      const requestedSeats = classMode === 'p2p' ? 6 : classMode === 'livekit' ? 99 : Number(body.seatsTotal ?? current.seats_total ?? 30);
+      const seatsTotal = Math.max(Number(current.seats_booked || 0), Math.max(1, requestedSeats));
+      await db.run(
+        'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ? AND branch_id = ?',
+        [title, teacher.display_name, teacher.uid, String(body.track ?? current.track ?? '').trim(), String(body.scheduledAtLabel ?? current.scheduled_at_label ?? '').trim(), scheduledIso, durationMinutes, seatsTotal, meetingLink, courseId || null, batchId || null, classMode, req.params.classId, String(current.branch_id || '')]
+      );
+      const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
+      res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update branch live class.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/branch/live-classes/:classId/toggle',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      const row = await db.get<{ active: number; branch_id: string; seats_booked: number }>(
+        'SELECT active, branch_id, seats_booked FROM live_classes WHERE id = ?',
+        [req.params.classId]
+      );
+      if (!row) { res.status(404).json({ error: 'Live class not found.' }); return; }
+      if (!isAdmin && (!branchId || String(row.branch_id || '') !== branchId)) {
+        res.status(403).json({ error: 'You can only manage live classes assigned to your branch.' }); return;
+      }
+      const next = Number(row.active) === 1 ? 0 : 1;
+      const scheduledIso = String((await db.get<{ scheduled_iso: string }>('SELECT scheduled_iso FROM live_classes WHERE id = ?', [req.params.classId]))?.scheduled_iso || '');
+      if (next === 1 && (!Number.isFinite(Date.parse(scheduledIso)) || Date.parse(scheduledIso) <= Date.now())) {
+        res.status(409).json({ error: 'A past class cannot be activated. Update its schedule first.' }); return;
+      }
+      await db.run('UPDATE live_classes SET active = ? WHERE id = ? AND branch_id = ?', [next, req.params.classId, String(row.branch_id || '')]);
+      res.json({ id: req.params.classId, active: next === 1 });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to toggle branch live class.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/branch/live-classes/:classId',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const branchId = String(req.user!.branchId || '').trim();
+      const row = await db.get<{ active: number; seats_booked: number; branch_id: string }>(
+        'SELECT active, seats_booked, branch_id FROM live_classes WHERE id = ?',
+        [req.params.classId]
+      );
+      if (!row) { res.status(404).json({ error: 'Live class not found.' }); return; }
+      if (!isAdmin && (!branchId || String(row.branch_id || '') !== branchId)) {
+        res.status(403).json({ error: 'You can only manage live classes assigned to your branch.' }); return;
+      }
+      if (Number(row.active) === 1 || Number(row.seats_booked) > 0) {
+        res.status(409).json({ error: 'Deactivate the class and clear all bookings before deleting it.' }); return;
+      }
+      const membership = await db.get<{ count: number }>(
+        'SELECT COUNT(*) AS count FROM live_classroom_members WHERE live_class_id = ?',
+        [req.params.classId]
+      );
+      if (Number(membership?.count || 0) > 0) {
+        res.status(409).json({ error: 'This classroom has participant history and cannot be deleted.' }); return;
+      }
+      await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ? AND EXISTS (SELECT 1 FROM live_classes WHERE id = ? AND branch_id = ?)', [req.params.classId, req.params.classId, String(row.branch_id || '')]);
+      await db.run('DELETE FROM live_classes WHERE id = ? AND branch_id = ?', [req.params.classId, String(row.branch_id || '')]);
+      res.json({ deleted: req.params.classId });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete branch live class.' });
+    }
+  }
+);
+
 portalsRouter.get(
   '/branch/overview',
   requireRole('branch_manager', 'admin'),
@@ -1079,20 +1378,18 @@ portalsRouter.get(
             [branchId]
           );
       const settings = await getSiteSettings(db);
-      const assignedBranch = (settings.campuses || []).find((campus) => campus.id === branchId);
-      const assignedBranchName = String(assignedBranch?.nameEn || assignedBranch?.nameBn || '').trim();
       const liveClassRows = await db.all<Record<string, unknown>>(
         isAdmin
-          ? 'SELECT id, title, instructor_name, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30'
-          : 'SELECT id, title, instructor_name, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND branch_name = ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30',
-        isAdmin ? [new Date().toISOString()] : [new Date().toISOString(), assignedBranchName]
+          ? 'SELECT id, title, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30'
+          : 'SELECT id, title, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND branch_id = ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30',
+        isAdmin ? [new Date().toISOString()] : [new Date().toISOString(), branchId]
       );
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         branches: settings.campuses || [],
         notices: settings.notices || [],
         liveClasses: liveClassRows.map((row) => ({
-          id: String(row.id), title: String(row.title || ''),
+          id: String(row.id), title: String(row.title || ''), branchId: String(row.branch_id || ''),
           instructorName: String(row.instructor_name || ''), track: String(row.track || ''),
           branchName: String(row.branch_name || ''), scheduledAtLabel: String(row.scheduled_at_label || ''),
           scheduledIso: String(row.scheduled_iso || ''), durationMinutes: Number(row.duration_minutes || 0),

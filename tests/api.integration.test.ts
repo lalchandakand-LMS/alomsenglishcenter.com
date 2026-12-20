@@ -6590,3 +6590,158 @@ test('support tickets enforce student ownership and assigned employee scope', as
     }
   }
 });
+
+
+test('Branch Manager live-class schedule CRUD is limited to the assigned branch and its active teachers', async () => {
+  const now = new Date().toISOString();
+  const marker = crypto.randomUUID();
+  const branchA = `qa-live-schedule-branch-a-${marker}`;
+  const branchB = `qa-live-schedule-branch-b-${marker}`;
+  try {
+  for (const [id, name] of [[branchA, 'QA Schedule Branch A'], [branchB, 'QA Schedule Branch B']]) {
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+      [id, name, name, '', '', 'Dhaka', '']
+    );
+  }
+  const managerUid = `qa-live-schedule-manager-a-${marker}`;
+  const foreignManagerUid = `qa-live-schedule-manager-b-${marker}`;
+  const teacherUid = `qa-live-schedule-teacher-a-${marker}`;
+  for (const [uid, role, branchId] of [
+    [managerUid, 'branch_manager', branchA],
+    [foreignManagerUid, 'branch_manager', branchB],
+    [teacherUid, 'teacher', branchA],
+  ]) {
+    await db.run(
+      'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+      [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, now]
+    );
+  }
+  const courseId = `qa-live-schedule-course-a-${marker}`;
+  await db.run(
+    `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+     SELECT ?, 'QA Branch Schedule Course', title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+     FROM courses WHERE id = ?`,
+    [courseId, teacherUid, teacherUid, branchA, now, now, 'ielts-band-8-mastery']
+  );
+  const foreignCourseId = `qa-live-schedule-course-b-${marker}`;
+  await db.run(
+    `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+     SELECT ?, 'QA Foreign Branch Course', title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+     FROM courses WHERE id = ?`,
+    [foreignCourseId, teacherUid, teacherUid, branchB, now, now, 'ielts-band-8-mastery']
+  );
+  const foreignBatchId = `qa-live-schedule-batch-b-${marker}`;
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [foreignBatchId, foreignCourseId, 'QA Foreign Branch Batch', '2030-01-01', '2030-03-01', now]
+  );
+  const batchId = `qa-live-schedule-batch-a-${marker}`;
+  await db.run(
+    'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [batchId, courseId, 'QA Evening Batch', '2030-01-01', '2030-03-01', now]
+  );
+
+  const managerToken = signSessionToken(managerUid, 'branch_manager');
+  const foreignManagerToken = signSessionToken(foreignManagerUid, 'branch_manager');
+  const options = await apiJson<{ teachers: Array<{ id: string }>; courses: Array<{ id: string }>; batches: Array<{ id: string }> }>(
+    '/api/branch/live-classes/options', { token: managerToken }
+  );
+  assert.equal(options.status, 200);
+  assert.ok(options.data.teachers.some((teacher) => teacher.id === teacherUid));
+  assert.ok(options.data.courses.some((course) => course.id === courseId));
+  assert.ok(options.data.batches.some((batch) => batch.id === batchId));
+  assert.equal(options.data.courses.some((course) => course.id === foreignCourseId), false, 'Branch Manager options must exclude courses assigned to another branch.');
+  assert.equal(options.data.batches.some((batch) => batch.id === foreignBatchId), false, 'Branch Manager options must exclude batches belonging to another branch course.');
+
+  const created = await apiJson<{ liveClass: { id: string; branchId: string; branchName: string; instructorId: string } }>(
+    '/api/branch/live-classes',
+    {
+      method: 'POST',
+      token: managerToken,
+      body: {
+        title: 'Branch Manager Scheduled Class',
+        instructorId: teacherUid,
+        track: 'IELTS',
+        branchName: 'Attacker Supplied Branch Name',
+        scheduledIso: '2035-01-01T12:00:00.000Z',
+        scheduledAtLabel: 'QA schedule',
+        durationMinutes: 60,
+        meetingLink: 'https://meet.example/branch-schedule',
+        courseId,
+        batchId,
+        classMode: 'external',
+      },
+    }
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.data.liveClass.branchId, branchA);
+  assert.equal(created.data.liveClass.branchName, 'QA Schedule Branch A');
+  assert.equal(created.data.liveClass.instructorId, teacherUid);
+
+  const listed = await apiJson<{ liveClasses: Array<{ id: string; branchId: string }> }>('/api/branch/live-classes', { token: managerToken });
+  assert.equal(listed.status, 200);
+  assert.ok(listed.data.liveClasses.some((item) => item.id === created.data.liveClass.id));
+  assert.ok(listed.data.liveClasses.every((item) => item.branchId === branchA));
+
+  const crossBranchEdit = await apiJson(`/api/branch/live-classes/${created.data.liveClass.id}`, {
+    method: 'PUT', token: foreignManagerToken, body: { title: 'Unauthorized cross-branch edit' },
+  });
+  assert.equal(crossBranchEdit.status, 403);
+
+  const updated = await apiJson<{ liveClass: { title: string; instructorId: string; branchId: string } }>(
+    `/api/branch/live-classes/${created.data.liveClass.id}`,
+    { method: 'PUT', token: managerToken, body: { title: 'Updated Branch Manager Class', instructorId: teacherUid, scheduledIso: '2035-01-02T12:00:00.000Z' } }
+  );
+  assert.equal(updated.status, 200);
+  assert.equal(updated.data.liveClass.title, 'Updated Branch Manager Class');
+  assert.equal(updated.data.liveClass.branchId, branchA);
+
+  const crossBranchDelete = await apiJson(`/api/branch/live-classes/${created.data.liveClass.id}`, {
+    method: 'DELETE', token: foreignManagerToken,
+  });
+  assert.equal(crossBranchDelete.status, 403);
+
+  const activated = await apiJson<{ active: boolean }>(`/api/branch/live-classes/${created.data.liveClass.id}/toggle`, {
+    method: 'PATCH', token: managerToken,
+  });
+  assert.equal(activated.status, 200);
+  assert.equal(activated.data.active, true);
+  const activeDelete = await apiJson(`/api/branch/live-classes/${created.data.liveClass.id}`, { method: 'DELETE', token: managerToken });
+  assert.equal(activeDelete.status, 409);
+  const deactivated = await apiJson<{ active: boolean }>(`/api/branch/live-classes/${created.data.liveClass.id}/toggle`, {
+    method: 'PATCH', token: managerToken,
+  });
+  assert.equal(deactivated.status, 200);
+  assert.equal(deactivated.data.active, false);
+  const deleted = await apiJson<{ deleted: string }>(`/api/branch/live-classes/${created.data.liveClass.id}`, {
+    method: 'DELETE', token: managerToken,
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.data.deleted, created.data.liveClass.id);
+
+  const crossBranchCourse = await apiJson('/api/branch/live-classes', {
+    method: 'POST', token: managerToken,
+    body: { title: 'Cross Branch Course Class', instructorId: teacherUid, courseId: foreignCourseId, batchId: foreignBatchId, classMode: 'p2p', scheduledIso: '2035-01-01T12:00:00.000Z' },
+  });
+  assert.equal(crossBranchCourse.status, 403, 'Branch Manager must not schedule a class against a course assigned to another branch.');
+
+  const wrongBranchTeacher = `qa-live-schedule-teacher-b-${marker}`;
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    [wrongBranchTeacher, wrongBranchTeacher, `${wrongBranchTeacher}@integration.test`, 'test-hash', wrongBranchTeacher, '', 'teacher', branchB, now]
+  );
+  const invalidTeacher = await apiJson('/api/branch/live-classes', {
+    method: 'POST', token: managerToken,
+    body: { title: 'Wrong Branch Teacher', instructorId: wrongBranchTeacher, scheduledIso: '2035-01-01T12:00:00.000Z', meetingLink: 'https://meet.example/wrong-branch' },
+  });
+  assert.equal(invalidTeacher.status, 403);
+  } finally {
+    await db.run('DELETE FROM live_classroom_signals WHERE live_class_id IN (SELECT id FROM live_classes WHERE branch_id IN (?, ?))', [branchA, branchB]);
+    await db.run('DELETE FROM live_classes WHERE branch_id IN (?, ?)', [branchA, branchB]);
+    await db.run('DELETE FROM course_batches WHERE course_id IN (?, ?)', [`qa-live-schedule-course-a-${marker}`, `qa-live-schedule-course-b-${marker}`]);
+    await db.run('DELETE FROM courses WHERE id IN (?, ?)', [`qa-live-schedule-course-a-${marker}`, `qa-live-schedule-course-b-${marker}`]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?)', [`qa-live-schedule-manager-a-${marker}`, `qa-live-schedule-manager-b-${marker}`, `qa-live-schedule-teacher-a-${marker}`, `qa-live-schedule-teacher-b-${marker}`]);
+    await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
+});

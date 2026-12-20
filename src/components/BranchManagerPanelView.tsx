@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   CalendarCheck,
+  CalendarClock,
   Clock,
   Phone,
   Users,
@@ -25,6 +26,7 @@ import type {
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
 import { downloadAttendanceCsv } from '../utils/attendanceCsv';
+import { BranchLiveClassScheduleManager } from './BranchLiveClassScheduleManager';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -48,7 +50,7 @@ interface BranchManagerPanelViewProps {
   lang: AppLanguage;
 }
 
-type BranchTab = 'overview' | 'attendance' | 'admissions' | 'notices' | 'daily-report';
+type BranchTab = 'overview' | 'live-classes' | 'attendance' | 'admissions' | 'notices' | 'daily-report';
 
 function BranchTabContent({
   tab,
@@ -514,6 +516,8 @@ function BranchTabContent({
         </div>
       )}
 
+      {tab === 'live-classes' && <BranchLiveClassScheduleManager lang={lang} />}
+
       {tab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handlePublishNotice} className={`lg:col-span-5 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
@@ -649,6 +653,7 @@ export function BranchManagerPanelView({
       groupLabel: 'Branch Operations',
       items: [
         { id: 'overview', label: lang === 'bn' ? 'ওভারভিউ' : 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+        { id: 'live-classes', label: lang === 'bn' ? 'ক্লাস শিডিউল' : 'Class Schedule', icon: <CalendarClock className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
         { id: 'admissions', label: lang === 'bn' ? 'ভর্তি ও ফি' : 'Admissions & Fees', icon: <CreditCard className="w-4 h-4" />, badge: admissions.length },
         { id: 'notices', label: lang === 'bn' ? 'নোটিশ' : 'Notices', icon: <Megaphone className="w-4 h-4" />, badge: notices.length },
