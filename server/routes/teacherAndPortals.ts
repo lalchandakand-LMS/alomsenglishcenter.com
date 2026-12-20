@@ -1349,6 +1349,232 @@ portalsRouter.delete(
   }
 );
 
+// Recurring weekly routines are separate from dated live-class sessions.
+portalsRouter.get(
+  '/branch/class-routines',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const isAdmin = req.user!.role === 'admin';
+      const assignedBranchId = String(req.user!.branchId || '').trim();
+      const branchId = isAdmin ? String(req.query.branchId || '').trim() : assignedBranchId;
+      if (!isAdmin && !branchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const rows = await db.all<Record<string, unknown>>(
+        `SELECT r.id, r.branch_id, r.course_id, r.batch_id, r.teacher_id, r.weekday,
+                r.start_time, r.end_time, r.mode, r.room, r.active,
+                c.title AS course_title, b.name AS batch_name, t.display_name AS teacher_name
+         FROM branch_class_routines r
+         INNER JOIN courses c ON c.id = r.course_id
+         INNER JOIN course_batches b ON b.id = r.batch_id
+         INNER JOIN users t ON t.uid = r.teacher_id AND t.role = 'teacher'
+         ${branchId ? 'WHERE r.branch_id = ?' : ''}
+         ORDER BY r.weekday ASC, r.start_time ASC, c.title ASC, r.id ASC
+         LIMIT 500`,
+        branchId ? [branchId] : []
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ routines: rows.map((row) => ({
+        id: String(row.id), branchId: String(row.branch_id), courseId: String(row.course_id),
+        batchId: String(row.batch_id), teacherId: String(row.teacher_id),
+        weekday: Number(row.weekday), startTime: String(row.start_time), endTime: String(row.end_time),
+        mode: String(row.mode || 'offline'), room: String(row.room || ''),
+        active: Number(row.active) === 1, courseTitle: String(row.course_title || ''),
+        batchName: String(row.batch_name || ''), teacherName: String(row.teacher_name || ''),
+      })) });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load weekly class routines.' });
+    }
+  }
+);
+
+portalsRouter.post(
+  '/branch/class-routines',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const user = req.user!;
+      const isAdmin = user.role === 'admin';
+      const body = (req.body || {}) as Record<string, unknown>;
+      const branchId = isAdmin ? String(body.branchId || '').trim() : String(user.branchId || '').trim();
+      const courseId = String(body.courseId || '').trim();
+      const batchId = String(body.batchId || '').trim();
+      const teacherId = String(body.teacherId || '').trim();
+      const weekday = Number(body.weekday);
+      const startTime = String(body.startTime || '').trim();
+      const endTime = String(body.endTime || '').trim();
+      const mode = String(body.mode || 'offline');
+      const room = String(body.room || '').trim().slice(0, 191);
+      if (!branchId || !courseId || !batchId || !teacherId ||
+          !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime ||
+          !['online', 'offline', 'hybrid'].includes(mode)) {
+        res.status(400).json({ error: 'Provide a branch, course, batch, teacher, weekday, valid time range and class mode.' });
+        return;
+      }
+      const branch = await db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? AND active = 1', [branchId]);
+      if (!branch) { res.status(400).json({ error: 'Select an active branch.' }); return; }
+      if (!isAdmin && branchId !== String(user.branchId || '')) {
+        res.status(403).json({ error: 'You can only manage routines for your assigned branch.' });
+        return;
+      }
+      const teacher = await db.get<{ uid: string }>(
+        "SELECT uid FROM users WHERE uid = ? AND role = 'teacher' AND active = 1 AND branch_id = ?",
+        [teacherId, branchId]
+      );
+      if (!teacher) { res.status(403).json({ error: 'Select an active teacher assigned to this branch.' }); return; }
+      const course = await db.get<{ id: string }>(
+        "SELECT id FROM courses WHERE id = ? AND instructor_id = ? AND trashed = 0 AND (COALESCE(branch_id, '') = '' OR branch_id = ?)",
+        [courseId, teacherId, branchId]
+      );
+      if (!course) { res.status(403).json({ error: 'Select a course assigned to this teacher and branch.' }); return; }
+      const batch = await db.get<{ id: string }>(
+        'SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1',
+        [batchId, courseId]
+      );
+      if (!batch) { res.status(400).json({ error: 'Select an active batch from the selected course.' }); return; }
+      const conflict = await db.get<{ id: string }>(
+        'SELECT id FROM branch_class_routines WHERE branch_id = ? AND weekday = ? AND active = 1 AND start_time < ? AND end_time > ? AND (teacher_id = ? OR batch_id = ?) LIMIT 1',
+        [branchId, weekday, endTime, startTime, teacherId, batchId]
+      );
+      if (conflict) { res.status(409).json({ error: 'This teacher or batch already has a class during the selected time.' }); return; }
+      const id = `routine-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run(
+          'INSERT INTO branch_class_routines (id, branch_id, course_id, batch_id, teacher_id, weekday, start_time, end_time, mode, room, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)',
+          [id, branchId, courseId, batchId, teacherId, weekday, startTime, endTime, mode, room, user.email, now, now]
+        );
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'branch_class_routine_created', `Created weekly routine ${id} for branch ${branchId}`, now]
+        );
+      });
+      res.status(201).json({ id });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create weekly class routine.' });
+    }
+  }
+);
+
+portalsRouter.put(
+  '/branch/class-routines/:routineId',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const user = req.user!;
+      const isAdmin = user.role === 'admin';
+      const current = await db.get<{ id: string; branch_id: string }>(
+        'SELECT id, branch_id FROM branch_class_routines WHERE id = ?',
+        [req.params.routineId]
+      );
+      if (!current) { res.status(404).json({ error: 'Weekly routine not found.' }); return; }
+      const branchId = isAdmin ? String((req.body as Record<string, unknown>).branchId || current.branch_id).trim() : String(user.branchId || '').trim();
+      if (!branchId || (!isAdmin && String(current.branch_id) !== branchId)) {
+        res.status(403).json({ error: 'You can only edit routines for your assigned branch.' });
+        return;
+      }
+      const body = (req.body || {}) as Record<string, unknown>;
+      const courseId = String(body.courseId || '').trim();
+      const batchId = String(body.batchId || '').trim();
+      const teacherId = String(body.teacherId || '').trim();
+      const weekday = Number(body.weekday);
+      const startTime = String(body.startTime || '').trim();
+      const endTime = String(body.endTime || '').trim();
+      const mode = String(body.mode || 'offline');
+      const room = String(body.room || '').trim().slice(0, 191);
+      if (!courseId || !batchId || !teacherId ||
+          !Number.isInteger(weekday) || weekday < 0 || weekday > 6 ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime ||
+          !['online', 'offline', 'hybrid'].includes(mode)) {
+        res.status(400).json({ error: 'Provide a course, batch, teacher, weekday, valid time range and class mode.' });
+        return;
+      }
+      const teacher = await db.get<{ uid: string }>(
+        "SELECT uid FROM users WHERE uid = ? AND role = 'teacher' AND active = 1 AND branch_id = ?",
+        [teacherId, branchId]
+      );
+      if (!teacher) { res.status(403).json({ error: 'Select an active teacher assigned to this branch.' }); return; }
+      const course = await db.get<{ id: string }>(
+        "SELECT id FROM courses WHERE id = ? AND instructor_id = ? AND trashed = 0 AND (COALESCE(branch_id, '') = '' OR branch_id = ?)",
+        [courseId, teacherId, branchId]
+      );
+      if (!course) { res.status(403).json({ error: 'Select a course assigned to this teacher and branch.' }); return; }
+      const batch = await db.get<{ id: string }>(
+        'SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1',
+        [batchId, courseId]
+      );
+      if (!batch) { res.status(400).json({ error: 'Select an active batch from the selected course.' }); return; }
+      const conflict = await db.get<{ id: string }>(
+        'SELECT id FROM branch_class_routines WHERE branch_id = ? AND weekday = ? AND active = 1 AND start_time < ? AND end_time > ? AND (teacher_id = ? OR batch_id = ?) AND id <> ? LIMIT 1',
+        [branchId, weekday, endTime, startTime, teacherId, batchId, req.params.routineId]
+      );
+      if (conflict) { res.status(409).json({ error: 'This teacher or batch already has a class during the selected time.' }); return; }
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run(
+          'UPDATE branch_class_routines SET branch_id = ?, course_id = ?, batch_id = ?, teacher_id = ?, weekday = ?, start_time = ?, end_time = ?, mode = ?, room = ?, updated_at = ? WHERE id = ? AND branch_id = ?',
+          [branchId, courseId, batchId, teacherId, weekday, startTime, endTime, mode, room, now, req.params.routineId, String(current.branch_id)]
+        );
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'branch_class_routine_updated', `Updated weekly routine ${req.params.routineId}`, now]
+        );
+      });
+      res.json({ id: req.params.routineId, updated: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update weekly class routine.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/branch/class-routines/:routineId/toggle',
+  requireRole('branch_manager', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const user = req.user!;
+      const isAdmin = user.role === 'admin';
+      const row = await db.get<{ branch_id: string; active: number }>(
+        'SELECT branch_id, active FROM branch_class_routines WHERE id = ?',
+        [req.params.routineId]
+      );
+      if (!row) { res.status(404).json({ error: 'Weekly routine not found.' }); return; }
+      if (!isAdmin && String(row.branch_id) !== String(user.branchId || '')) {
+        res.status(403).json({ error: 'You can only manage routines for your assigned branch.' });
+        return;
+      }
+      const next = Number(row.active) === 1 ? 0 : 1;
+      if (next === 1) {
+        const conflict = await db.get<{ id: string }>(
+          'SELECT id FROM branch_class_routines WHERE branch_id = ? AND weekday = (SELECT weekday FROM branch_class_routines WHERE id = ?) AND active = 1 AND start_time < (SELECT end_time FROM branch_class_routines WHERE id = ?) AND end_time > (SELECT start_time FROM branch_class_routines WHERE id = ?) AND (teacher_id = (SELECT teacher_id FROM branch_class_routines WHERE id = ?) OR batch_id = (SELECT batch_id FROM branch_class_routines WHERE id = ?)) AND id <> ? LIMIT 1',
+          [String(row.branch_id), req.params.routineId, req.params.routineId, req.params.routineId, req.params.routineId, req.params.routineId, req.params.routineId]
+        );
+        if (conflict) { res.status(409).json({ error: 'This teacher or batch already has an active class during the selected time.' }); return; }
+      }
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run('UPDATE branch_class_routines SET active = ?, updated_at = ? WHERE id = ? AND branch_id = ?', [next, now, req.params.routineId, String(row.branch_id)]);
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'branch_class_routine_status_changed', `Changed weekly routine ${req.params.routineId} active state to ${next}`, now]
+        );
+      });
+      res.json({ id: req.params.routineId, active: next === 1 });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to change weekly routine status.' });
+    }
+  }
+);
+
 portalsRouter.get(
   '/branch/overview',
   requireRole('branch_manager', 'admin'),
