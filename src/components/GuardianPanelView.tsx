@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award, CalendarCheck, CreditCard, Download,
+  Award, CalendarCheck, CalendarClock, CreditCard, Download,
   FileText, LayoutDashboard, Lock, MessageCircle, Phone,
   Receipt, TrendingUp, Users, Wallet, Bell, BookOpen,
 } from 'lucide-react';
