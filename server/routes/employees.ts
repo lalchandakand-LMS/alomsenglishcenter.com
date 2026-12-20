@@ -427,14 +427,42 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
     const sessionDate = typeof body.sessionDate === 'string' ? body.sessionDate : '';
     const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
-        !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+        !['online', 'offline', 'hybrid'].includes(String(body.mode)) || !['present', 'late', 'absent', 'excused'].includes(String(body.status))) {
       res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' }); return;
     }
-    const attendanceMode = body.mode as 'online' | 'offline';
-    const attendanceStatus = body.status as 'present' | 'late' | 'absent';
+    const attendanceMode = body.mode as 'online' | 'offline' | 'hybrid';
+    const attendanceStatus = body.status as 'present' | 'late' | 'absent' | 'excused';
     const db = getDb();
+    const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string }>(
+      'SELECT id, student_id, course_id, course_title FROM attendance_records WHERE id = ? AND branch_id = ?',
+      [req.params.attendanceId, branchId]
+    );
+    if (!existing) { res.status(404).json({ error: 'Attendance record not found in your branch.' }); return; }
+    const resolvedCourse = existing.course_id
+      ? null
+      : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
+    const courseKey = String(existing.course_id || resolvedCourse?.id || existing.course_title || '').trim();
+    const studentId = String(existing.student_id || '').trim();
     const now = new Date().toISOString();
     const updated = await db.transaction(async (tx) => {
+      if (studentId && courseKey) {
+        const conflict = await tx.get<{ record_id: string }>(
+          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ? AND record_id <> ? LIMIT 1',
+          [studentId, courseKey, sessionDate, attendanceMode, req.params.attendanceId]
+        );
+        if (conflict) throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+        await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+        try {
+          await tx.run(
+            'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+            [studentId, courseKey, sessionDate, attendanceMode, req.params.attendanceId]
+          );
+        } catch {
+          throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+        }
+      } else {
+        await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+      }
       const result = await tx.run(
         'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ? AND branch_id = ?',
         [sessionDate, attendanceMode, attendanceStatus, req.params.attendanceId, branchId]
@@ -448,7 +476,12 @@ employeePortalRouter.patch('/employee/attendance/:attendanceId', requireRole('em
     });
     if (!updated) { res.status(404).json({ error: 'Attendance record not found in your branch.' }); return; }
     res.json({ id: req.params.attendanceId, sessionDate, mode: attendanceMode, status: attendanceStatus });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update attendance.' }); }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'ATTENDANCE_DEDUP_CONFLICT') {
+      res.status(409).json({ error: 'Another attendance record already exists for this student, course, date and mode.' }); return;
+    }
+    res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update attendance.' });
+  }
 });
 
 employeePortalRouter.get('/employee/admissions', requireRole('employee'), requireEmployeePermission('admissions.read'), async (req: AuthenticatedRequest, res) => {
@@ -590,7 +623,7 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
         courseTitle.length < 1 || courseTitle.length > 191 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
-        !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+        !['online', 'offline', 'hybrid'].includes(String(body.mode)) || !['present', 'late', 'absent', 'excused'].includes(String(body.status))) {
       res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' }); return;
     }
     const db = getDb();
@@ -612,8 +645,8 @@ employeePortalRouter.post('/employee/attendance', requireRole('employee'), requi
       [student.uid, course.id]
     );
     if (!enrollment) { res.status(403).json({ error: 'The student does not have an active enrollment in this course.' }); return; }
-    const mode = body.mode as 'online' | 'offline';
-    const status = body.status as 'present' | 'late' | 'absent';
+    const mode = body.mode as 'online' | 'offline' | 'hybrid';
+    const status = body.status as 'present' | 'late' | 'absent' | 'excused';
     const branch = await db.get<{ name_en: string }>('SELECT name_en FROM branches WHERE id = ?', [branchId]);
     const branchName = branch?.name_en || branchId;
     const now = new Date().toISOString();
