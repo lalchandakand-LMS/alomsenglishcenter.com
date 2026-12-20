@@ -4,7 +4,7 @@ import type { AppLanguage } from '../i18n/translations';
 
 const DONUT_COLORS = ['#22d3ee', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7'];
 
-export function CourseDistributionDonut({ courses, lang }: { courses: Course[]; lang: AppLanguage }) {
+export function CourseDistributionDonut({ courses, lang, isDark = true }: { courses: Course[]; lang: AppLanguage; isDark?: boolean }) {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const segments = useMemo(() => {
     const counts = new Map<string, number>();
@@ -30,7 +30,7 @@ export function CourseDistributionDonut({ courses, lang }: { courses: Course[]; 
       <div className="relative h-32 w-32 shrink-0" onMouseLeave={() => setActiveCategory(null)}>
         <svg viewBox="0 0 128 128" role="img" aria-label={lang === 'bn' ? 'কোর্সের বিভাগভিত্তিক বণ্টন' : 'Course distribution by category'} className="h-full w-full overflow-visible">
           <defs><filter id="aec-course-donut-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.8" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
-          <circle cx="64" cy="64" r={radius} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="17" />
+          <circle cx="64" cy="64" r={radius} fill="none" stroke={isDark ? "rgba(255,255,255,.07)" : "rgba(15,23,42,.10)"} strokeWidth="17" />
           {segments.map((segment) => {
             const length = total ? (segment.count / total) * circumference : 0;
             const segmentOffset = offset;
@@ -61,9 +61,9 @@ export function CourseDistributionDonut({ courses, lang }: { courses: Course[]; 
             );
           })}
         </svg>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center text-white">
+        <div className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center ${isDark ? "text-white" : "text-slate-900"}`}>
           <strong className="text-2xl font-black tabular-nums">{activeCategory && total ? `${Math.round((segments.find((item) => item.name === activeCategory)?.count || 0) / total * 100)}%` : total}</strong>
-          <span className="max-w-[76px] truncate text-[9px] font-bold text-slate-300">{activeCategory || (lang === 'bn' ? 'কোর্স' : 'Courses')}</span>
+          <span className={`max-w-[76px] truncate text-[9px] font-bold ${isDark ? "text-slate-300" : "text-slate-500"}`}>{activeCategory || (lang === 'bn' ? 'কোর্স' : 'Courses')}</span>
         </div>
       </div>
       <div className="w-full min-w-0 space-y-2">
