@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   CalendarCheck,
@@ -24,6 +24,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { downloadAttendanceCsv } from '../utils/attendanceCsv';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -87,6 +88,17 @@ function BranchTabContent({
   const isBn = lang === 'bn';
   const t = (bn: string, en: string) => isBn ? bn : en;
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  type BranchAttendanceRow = Awaited<ReturnType<typeof apiClient.getBranchAttendance>>['attendance'][number];
+  const attendanceRegisterRequestRef = useRef(0);
+  const [attendanceRegister, setAttendanceRegister] = useState<{ attendance: BranchAttendanceRow[]; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; loading: boolean; error: string }>({
+    attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
+  });
+  const [attendanceRegisterPage, setAttendanceRegisterPage] = useState(1);
+  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent', mode: 'all' as 'all' | 'online' | 'offline', fromDate: '', toDate: '' });
+  const [editingAttendance, setEditingAttendance] = useState<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' } | null>(null);
+  const [deleteAttendanceId, setDeleteAttendanceId] = useState('');
+  const [attendanceMutationLoading, setAttendanceMutationLoading] = useState(false);
+  const [attendanceExporting, setAttendanceExporting] = useState(false);
   const q = searchQuery.trim().toLowerCase();
   const assignedBranchName =
     branches.find((b) => b.id === user.branchId)?.nameEn ||
@@ -237,13 +249,90 @@ function BranchTabContent({
     }
   };
 
-  const filteredAttendance = scopedAttendance.filter(
-    (a) =>
-      !q ||
-      a.studentName.toLowerCase().includes(q) ||
-      a.courseTitle.toLowerCase().includes(q) ||
-      a.branchName.toLowerCase().includes(q)
-  );
+  const fetchAttendanceRegister = useCallback(async (page = attendanceRegisterPage) => {
+    const requestId = ++attendanceRegisterRequestRef.current;
+    setAttendanceRegister((current) => ({ ...current, loading: true, error: '' }));
+    try {
+      const result = await apiClient.getBranchAttendance({
+        ...attendanceRegisterFilters, page, limit: 25,
+        branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
+      });
+      if (requestId !== attendanceRegisterRequestRef.current) return;
+      if (page > result.totalPages && page > 1) {
+        setAttendanceRegisterPage(result.totalPages);
+        setAttendanceRegister((current) => ({ ...current, loading: false, error: '' }));
+        return;
+      }
+      setAttendanceRegister({ ...result, loading: false, error: '' });
+    } catch (error) {
+      if (requestId === attendanceRegisterRequestRef.current) setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
+    }
+  }, [attendanceRegisterPage, attendanceRegisterFilters, selectedBranchId, user.role]);
+  useEffect(() => {
+    if (tab === 'attendance') void fetchAttendanceRegister();
+  }, [tab, fetchAttendanceRegister]);
+  const saveAttendanceEdit = async () => {
+    if (!editingAttendance) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.updateBranchAttendance(editingAttendance.id, {
+        sessionDate: editingAttendance.sessionDate, mode: editingAttendance.mode, status: editingAttendance.status,
+      });
+      setEditingAttendance(null);
+      setDeleteAttendanceId('');
+      setMsg({ type: 'success', text: t('উপস্থিতির তথ্য সংশোধন হয়েছে।','Attendance record updated.') });
+      await fetchAttendanceRegister();
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to update attendance.' });
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const deleteAttendanceRecord = async () => {
+    if (!deleteAttendanceId) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.deleteBranchAttendance(deleteAttendanceId);
+      setDeleteAttendanceId('');
+      setEditingAttendance(null);
+      setMsg({ type: 'success', text: t('উপস্থিতির রেকর্ড মুছে ফেলা হয়েছে।','Attendance record deleted.') });
+      await fetchAttendanceRegister();
+      await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to delete attendance.' });
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const exportAttendanceRegister = async () => {
+    setAttendanceExporting(true);
+    try {
+      const all: BranchAttendanceRow[] = [];
+      let page = 1;
+      let hasMore = true;
+      while (hasMore && page <= 1000) {
+        const result = await apiClient.getBranchAttendance({
+          ...attendanceRegisterFilters, page, limit: 100,
+          branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
+        });
+        all.push(...result.attendance);
+        hasMore = result.hasMore;
+        page += 1;
+      }
+      if (!all.length) {
+        setMsg({ type: 'error', text: t('রপ্তানির জন্য কোনো রেকর্ড নেই।','No attendance records match the selected filters.') });
+        return;
+      }
+      downloadAttendanceCsv(all, 'branch-attendance');
+      setMsg({ type: 'success', text: t('উপস্থিতির CSV ডাউনলোড শুরু হয়েছে।','Attendance CSV export started.') });
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to export attendance.' });
+    } finally {
+      setAttendanceExporting(false);
+    }
+  };
+
   const filteredAdmissions = scopedAdmissions.filter(
     (ad) =>
       !q ||
@@ -364,17 +453,37 @@ function BranchTabContent({
             <button type="button" disabled={bulkAttendanceSaving || attendanceOptionsLoading || !bulkSessionDate || !attendanceOptions.students.some((student) => Boolean(bulkAttendanceRows[student.uid]?.status && bulkAttendanceRows[student.uid]?.courseId))} onClick={() => void handleBulkRecordAttendance()} className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white disabled:opacity-50">{bulkAttendanceSaving ? t('সংরক্ষণ হচ্ছে…','Saving…') : t('বাল্ক উপস্থিতি সংরক্ষণ','Save bulk attendance')}</button>
           </section>
 
-          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">{t('উপস্থিতি রেজিস্টার','Attendance Register')} ({filteredAttendance.length})</h2>
-            {filteredAttendance.map((a) => (
-              <div key={a.id} className={`rounded-xl p-3 flex items-center justify-between text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{a.studentName} · {a.courseTitle}</p>
-                  <p className={mutedText}>{a.branchName} · {a.mode} · {a.sessionDate}</p>
-                </div>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${a.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : a.status === 'late' ? 'bg-amber-500/15 text-amber-400' : a.status === 'absent' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-400'}`}>{a.status}</span>
+          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-extrabold">{t('উপস্থিতি রেজিস্টার','Attendance Register')} ({toLocalizedDigits(attendanceRegister.total, lang)})</h2><button type="button" disabled={attendanceExporting || attendanceRegister.loading || attendanceRegister.total === 0} onClick={() => void exportAttendanceRegister()} className="rounded-lg border border-emerald-400/30 px-3 py-2 text-[10px] font-bold text-emerald-400 disabled:opacity-40">{attendanceExporting ? t('রপ্তানি হচ্ছে…','Exporting…') : t('CSV ডাউনলোড','Export CSV')}</button></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+              <input aria-label={t('উপস্থিতি খুঁজুন','Search attendance')} value={attendanceRegisterFilters.search} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, search: e.target.value })); setAttendanceRegisterPage(1); }} placeholder={t('শিক্ষার্থী / কোর্স / শাখা…','Student / course / branch…')} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+              <select aria-label={t('স্ট্যাটাস ফিল্টার','Filter status')} value={attendanceRegisterFilters.status} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, status: e.target.value as typeof current.status })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`}><option value="all">{t('সব স্ট্যাটাস','All statuses')}</option><option value="present">{t('উপস্থিত','Present')}</option><option value="late">{t('দেরিতে','Late')}</option><option value="absent">{t('অনুপস্থিত','Absent')}</option></select>
+              <select aria-label={t('মোড ফিল্টার','Filter mode')} value={attendanceRegisterFilters.mode} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, mode: e.target.value as typeof current.mode })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`}><option value="all">{t('সব মোড','All modes')}</option><option value="online">{t('অনলাইন','Online')}</option><option value="offline">{t('অফলাইন','Offline')}</option></select>
+              <input aria-label={t('শুরুর তারিখ','From date')} type="date" value={attendanceRegisterFilters.fromDate} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, fromDate: e.target.value })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+              <input aria-label={t('শেষের তারিখ','To date')} type="date" value={attendanceRegisterFilters.toDate} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, toDate: e.target.value })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+            </div>
+            {attendanceRegister.error && <p role="alert" className="text-[11px] text-rose-500">{attendanceRegister.error}</p>}
+            {attendanceRegister.loading && <p className={`text-[11px] ${mutedText}`}>{t('রেকর্ড লোড হচ্ছে…','Loading attendance records…')}</p>}
+            {attendanceRegister.attendance.map((a) => (
+              <div key={a.id} className={`rounded-xl p-3 space-y-2 text-xs ${subPanelCls}`}>
+                {editingAttendance?.id === a.id ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <label className={`text-[10px] ${mutedText}`}>{t('তারিখ','Date')}<input type="date" value={editingAttendance.sessionDate} onChange={(e) => setEditingAttendance((current) => current ? { ...current, sessionDate: e.target.value } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`} /></label>
+                    <label className={`text-[10px] ${mutedText}`}>{t('মোড','Mode')}<select value={editingAttendance.mode} onChange={(e) => setEditingAttendance((current) => current ? { ...current, mode: e.target.value as 'online' | 'offline' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label>
+                    <label className={`text-[10px] ${mutedText}`}>{t('স্ট্যাটাস','Status')}<select value={editingAttendance.status} onChange={(e) => setEditingAttendance((current) => current ? { ...current, status: e.target.value as 'present' | 'late' | 'absent' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="present">{t('উপস্থিত','Present')}</option><option value="late">{t('দেরিতে','Late')}</option><option value="absent">{t('অনুপস্থিত','Absent')}</option></select></label>
+                    <div className="flex items-end gap-2"><button type="button" disabled={attendanceMutationLoading} onClick={() => void saveAttendanceEdit()} className="flex-1 rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">{t('সংরক্ষণ','Save')}</button><button type="button" disabled={attendanceMutationLoading} onClick={() => setEditingAttendance(null)} className="rounded-lg border px-2 py-2 text-[10px]">{t('বাতিল','Cancel')}</button></div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0"><p className="font-bold">{a.studentName} · {a.courseTitle}</p><p className={mutedText}>{a.studentEmail} · {a.branchName} · {a.mode} · {a.sessionDate}</p></div>
+                    <div className="flex items-center gap-2"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${a.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : a.status === 'late' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400'}`}>{a.status}</span><button type="button" onClick={() => { setDeleteAttendanceId(''); setEditingAttendance({ id: a.id, sessionDate: a.sessionDate, mode: a.mode, status: a.status }); }} className="rounded-lg border border-cyan-400/20 px-2 py-1 text-[10px] font-bold text-cyan-300">{t('সম্পাদনা','Edit')}</button><button type="button" onClick={() => { setEditingAttendance(null); setDeleteAttendanceId(a.id); }} className="rounded-lg border border-rose-400/20 px-2 py-1 text-[10px] font-bold text-rose-400">{t('মুছুন','Delete')}</button></div>
+                  </div>
+                )}
+                {deleteAttendanceId === a.id && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/20 bg-rose-500/5 p-2"><p className="text-[10px] text-rose-300">{t('এই উপস্থিতির রেকর্ড মুছে ফেলবেন?','Delete this attendance record?')}</p><div className="flex gap-2"><button type="button" disabled={attendanceMutationLoading} onClick={() => void deleteAttendanceRecord()} className="rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">{t('নিশ্চিত করুন','Confirm delete')}</button><button type="button" onClick={() => setDeleteAttendanceId('')} className="rounded-lg border px-3 py-1.5 text-[10px]">{t('বাতিল','Cancel')}</button></div></div>}
               </div>
             ))}
+            {!attendanceRegister.loading && !attendanceRegister.error && attendanceRegister.attendance.length === 0 && <p className={`py-6 text-center text-xs ${mutedText}`}>{t('এই ফিল্টারে কোনো উপস্থিতি পাওয়া যায়নি।','No attendance records match these filters.')}</p>}
+            <div className="flex items-center justify-between gap-2 border-t border-slate-500/15 pt-3 text-[11px]"><span className={mutedText}>{t('পৃষ্ঠা ','Page ')}{toLocalizedDigits(attendanceRegister.page, lang)}/{toLocalizedDigits(attendanceRegister.totalPages, lang)} · {t('মোট ','Total ')}{toLocalizedDigits(attendanceRegister.total, lang)}</span><div className="flex gap-2"><button type="button" disabled={attendanceRegister.loading || attendanceRegister.page <= 1} onClick={() => setAttendanceRegisterPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">{t('আগে','Previous')}</button><button type="button" disabled={attendanceRegister.loading || !attendanceRegister.hasMore} onClick={() => setAttendanceRegisterPage((page) => page + 1)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">{t('পরে','Next')}</button></div></div>
           </div>
         </div>
       )}

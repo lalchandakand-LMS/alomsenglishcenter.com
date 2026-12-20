@@ -1209,6 +1209,197 @@ portalsRouter.get(
   }
 );
 
+portalsRouter.get(
+  '/branch/attendance',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const requestedPage = Number(req.query.page || 1);
+      const requestedLimit = Number(req.query.limit || 25);
+      const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(100000, requestedPage)) : 1;
+      const limit = Number.isSafeInteger(requestedLimit) ? Math.max(1, Math.min(100, requestedLimit)) : 25;
+      const offset = (page - 1) * limit;
+      const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+      const status = typeof req.query.status === 'string' ? req.query.status : 'all';
+      const mode = typeof req.query.mode === 'string' ? req.query.mode : 'all';
+      const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : '';
+      const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : '';
+      const isDate = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime()) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value);
+      if (!['all', 'present', 'late', 'absent'].includes(status) || !['all', 'online', 'offline'].includes(mode) || !isDate(fromDate) || !isDate(toDate) || (fromDate && toDate && fromDate > toDate)) {
+        res.status(400).json({ error: 'Attendance filters contain an invalid status, mode or date range.' });
+        return;
+      }
+      const conditions = ['1 = 1'];
+      const params: Array<string | number> = [];
+      if (user.role === 'teacher') {
+        conditions.push("(ar.course_id IN (SELECT id FROM courses WHERE instructor_id = ?) OR (COALESCE(ar.course_id, '') = '' AND ar.course_title IN (SELECT title FROM courses WHERE instructor_id = ?)))");
+        params.push(user.uid, user.uid);
+      } else if (user.role === 'branch_manager') {
+        const branchId = String(user.branchId || '').trim();
+        if (!branchId) { res.status(403).json({ error: 'Your account is not assigned to a branch.' }); return; }
+        conditions.push('ar.branch_id = ?');
+        params.push(branchId);
+      } else if (typeof req.query.branchId === 'string' && req.query.branchId.trim()) {
+        conditions.push('ar.branch_id = ?');
+        params.push(req.query.branchId.trim());
+      }
+      if (status !== 'all') { conditions.push('ar.status = ?'); params.push(status); }
+      if (mode !== 'all') { conditions.push('ar.mode = ?'); params.push(mode); }
+      if (fromDate) { conditions.push('ar.session_date >= ?'); params.push(fromDate); }
+      if (toDate) { conditions.push('ar.session_date <= ?'); params.push(toDate); }
+      if (search) {
+        conditions.push("(LOWER(ar.student_name) LIKE LOWER(?) OR LOWER(ar.student_email) LIKE LOWER(?) OR LOWER(ar.course_title) LIKE LOWER(?) OR LOWER(ar.branch_name) LIKE LOWER(?))");
+        const pattern = '%' + search + '%';
+        params.push(pattern, pattern, pattern, pattern);
+      }
+      const where = conditions.join(' AND ');
+      const db = getDb();
+      const [rows, count] = await Promise.all([
+        db.all<Record<string, unknown>>(
+          `SELECT ar.id, ar.student_id, ar.student_name, ar.student_email, ar.branch_id, ar.branch_name, ar.course_id, ar.course_title, ar.session_date, ar.mode, ar.status, ar.recorded_by, ar.created_at
+           FROM attendance_records ar WHERE ${where}
+           ORDER BY ar.session_date DESC, ar.created_at DESC, ar.id DESC LIMIT ? OFFSET ?`,
+          [...params, limit, offset]
+        ),
+        db.get<{ total: number | string }>(`SELECT COUNT(*) AS total FROM attendance_records ar WHERE ${where}`, params),
+      ]);
+      const total = Number(count?.total || 0);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        attendance: rows.map((row) => ({
+          id: String(row.id), studentId: String(row.student_id || ''), studentName: String(row.student_name || ''),
+          studentEmail: String(row.student_email || ''), branchId: String(row.branch_id || ''),
+          branchName: String(row.branch_name || ''), courseId: String(row.course_id || ''),
+          courseTitle: String(row.course_title || ''), sessionDate: String(row.session_date || ''),
+          mode: String(row.mode || 'offline'), status: String(row.status || 'present'),
+          recordedBy: String(row.recorded_by || ''), createdAt: String(row.created_at || ''),
+        })),
+        page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), hasMore: page < Math.ceil(total / limit),
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance records.' });
+    }
+  }
+);
+
+portalsRouter.patch(
+  '/branch/attendance/:attendanceId',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
+      const sessionDate = String(body.sessionDate || '');
+      const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(sessionDate) && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === sessionDate;
+      if (!validDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
+        res.status(400).json({ error: 'Valid session date, mode and attendance status are required.' });
+        return;
+      }
+      const user = req.user!;
+      const db = getDb();
+      let scopeClause = '1 = 1';
+      const scopeParams: string[] = [];
+      if (user.role === 'teacher') {
+        scopeClause = "(ar.course_id IN (SELECT id FROM courses WHERE instructor_id = ?) OR (COALESCE(ar.course_id, '') = '' AND ar.course_title IN (SELECT title FROM courses WHERE instructor_id = ?)))";
+        scopeParams.push(user.uid, user.uid);
+      } else if (user.role === 'branch_manager') {
+        const branchId = String(user.branchId || '').trim();
+        if (!branchId) { res.status(403).json({ error: 'Your account is not assigned to a branch.' }); return; }
+        scopeClause = 'ar.branch_id = ?';
+        scopeParams.push(branchId);
+      }
+      const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string }>(
+        `SELECT ar.id, ar.student_id, ar.course_id, ar.course_title FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
+        [req.params.attendanceId, ...scopeParams]
+      );
+      if (!existing) { res.status(404).json({ error: 'Attendance record not found in your assigned scope.' }); return; }
+      const resolvedCourse = existing.course_id
+        ? null
+        : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
+      const courseKey = String(existing.course_id || resolvedCourse?.id || existing.course_title || '').trim();
+      const studentId = String(existing.student_id || '').trim();
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        if (studentId && courseKey) {
+          const conflict = await tx.get<{ record_id: string }>(
+            'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ? AND record_id <> ? LIMIT 1',
+            [studentId, courseKey, sessionDate, body.mode!, req.params.attendanceId]
+          );
+          if (conflict) throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+          await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+          try {
+            await tx.run(
+              'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+              [studentId, courseKey, sessionDate, body.mode!, req.params.attendanceId]
+            );
+          } catch (insertError) {
+            const raced = await tx.get<{ record_id: string }>(
+              'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ? LIMIT 1',
+              [studentId, courseKey, sessionDate, body.mode!]
+            );
+            if (raced && raced.record_id !== req.params.attendanceId) throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+            throw insertError;
+          }
+        } else {
+          await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+        }
+        await tx.run('UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?', [sessionDate, body.mode, body.status, req.params.attendanceId]);
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'attendance_record_corrected', `Corrected attendance ${req.params.attendanceId}: ${sessionDate} / ${body.mode} / ${body.status}`, now]
+        );
+      });
+      res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'ATTENDANCE_DEDUP_CONFLICT') {
+        res.status(409).json({ error: 'Another attendance record already exists for this student, course, date and mode. Choose a different session date or mode.' });
+        return;
+      }
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to update attendance.' });
+    }
+  }
+);
+
+portalsRouter.delete(
+  '/branch/attendance/:attendanceId',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const db = getDb();
+      let scopeClause = '1 = 1';
+      const scopeParams: string[] = [];
+      if (user.role === 'teacher') {
+        scopeClause = "(ar.course_id IN (SELECT id FROM courses WHERE instructor_id = ?) OR (COALESCE(ar.course_id, '') = '' AND ar.course_title IN (SELECT title FROM courses WHERE instructor_id = ?)))";
+        scopeParams.push(user.uid, user.uid);
+      } else if (user.role === 'branch_manager') {
+        const branchId = String(user.branchId || '').trim();
+        if (!branchId) { res.status(403).json({ error: 'Your account is not assigned to a branch.' }); return; }
+        scopeClause = 'ar.branch_id = ?';
+        scopeParams.push(branchId);
+      }
+      const existing = await db.get<{ id: string; student_name: string; course_title: string }>(
+        `SELECT ar.id, ar.student_name, ar.course_title FROM attendance_records ar WHERE ar.id = ? AND ${scopeClause}`,
+        [req.params.attendanceId, ...scopeParams]
+      );
+      if (!existing) { res.status(404).json({ error: 'Attendance record not found in your assigned scope.' }); return; }
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+        await tx.run('DELETE FROM attendance_records WHERE id = ?', [req.params.attendanceId]);
+        await tx.run(
+          'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [`log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, user.email, user.role, 'attendance_record_deleted', `Deleted attendance ${req.params.attendanceId}: ${existing.student_name} / ${existing.course_title}`, now]
+        );
+      });
+      res.json({ deleted: true, id: req.params.attendanceId });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to delete attendance.' });
+    }
+  }
+);
+
 portalsRouter.post(
   '/branch/attendance',
   requireRole('branch_manager', 'teacher', 'admin'),

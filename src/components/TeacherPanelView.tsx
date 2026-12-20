@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   CalendarPlus,
@@ -37,6 +37,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { downloadAttendanceCsv } from '../utils/attendanceCsv';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import {
@@ -234,6 +235,94 @@ function TeacherTabContent({
   const [attendanceRosterPage, setAttendanceRosterPage] = useState(1);
   const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
   const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
+  type TeacherAttendanceRow = Awaited<ReturnType<typeof apiClient.getBranchAttendance>>['attendance'][number];
+  const attendanceRegisterRequestRef = useRef(0);
+  const [attendanceRegister, setAttendanceRegister] = useState<{ attendance: TeacherAttendanceRow[]; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; loading: boolean; error: string }>({
+    attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
+  });
+  const [attendanceRegisterPage, setAttendanceRegisterPage] = useState(1);
+  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent', mode: 'all' as 'all' | 'online' | 'offline', fromDate: '', toDate: '' });
+  const [editingAttendance, setEditingAttendance] = useState<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' } | null>(null);
+  const [deleteAttendanceId, setDeleteAttendanceId] = useState('');
+  const [attendanceMutationLoading, setAttendanceMutationLoading] = useState(false);
+  const [attendanceExporting, setAttendanceExporting] = useState(false);
+  const fetchAttendanceRegister = useCallback(async (page = attendanceRegisterPage) => {
+    const requestId = ++attendanceRegisterRequestRef.current;
+    setAttendanceRegister((current) => ({ ...current, loading: true, error: '' }));
+    try {
+      const result = await apiClient.getBranchAttendance({ ...attendanceRegisterFilters, page, limit: 25 });
+      if (requestId !== attendanceRegisterRequestRef.current) return;
+      if (page > result.totalPages && page > 1) {
+        setAttendanceRegisterPage(result.totalPages);
+        setAttendanceRegister((current) => ({ ...current, loading: false, error: '' }));
+        return;
+      }
+      setAttendanceRegister({ ...result, loading: false, error: '' });
+    } catch (error) {
+      if (requestId === attendanceRegisterRequestRef.current) setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
+    }
+  }, [attendanceRegisterPage, attendanceRegisterFilters]);
+  useEffect(() => {
+    if (tab === 'attendance') void fetchAttendanceRegister();
+  }, [tab, fetchAttendanceRegister]);
+  const saveAttendanceEdit = async () => {
+    if (!editingAttendance) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.updateBranchAttendance(editingAttendance.id, {
+        sessionDate: editingAttendance.sessionDate, mode: editingAttendance.mode, status: editingAttendance.status,
+      });
+      setEditingAttendance(null);
+      setDeleteAttendanceId('');
+      await fetchAttendanceRegister();
+      await onReload();
+      setNotice('Attendance record updated.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to update attendance.');
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const deleteAttendanceRecord = async () => {
+    if (!deleteAttendanceId) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.deleteBranchAttendance(deleteAttendanceId);
+      setDeleteAttendanceId('');
+      setEditingAttendance(null);
+      await fetchAttendanceRegister();
+      await onReload();
+      setNotice('Attendance record deleted.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to delete attendance.');
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const exportAttendanceRegister = async () => {
+    setAttendanceExporting(true);
+    try {
+      const all: TeacherAttendanceRow[] = [];
+      let page = 1;
+      let hasMore = true;
+      while (hasMore && page <= 1000) {
+        const result = await apiClient.getBranchAttendance({ ...attendanceRegisterFilters, page, limit: 100 });
+        all.push(...result.attendance);
+        hasMore = result.hasMore;
+        page += 1;
+      }
+      if (!all.length) { setErrMsg('No attendance records match the selected filters.'); return; }
+      downloadAttendanceCsv(all, 'teacher-attendance');
+      setNotice('Attendance CSV export started.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to export attendance.');
+    } finally {
+      setAttendanceExporting(false);
+    }
+  };
   useEffect(() => {
     if (tab !== 'attendance') return;
     let active = true;
@@ -595,14 +684,6 @@ function TeacherTabContent({
       s.studentEmail.toLowerCase().includes(q) ||
       s.submissionText.toLowerCase().includes(q)
   );
-  const filteredAttendance = attendance.filter(
-    (a) =>
-      !q ||
-      a.studentName.toLowerCase().includes(q) ||
-      a.studentEmail.toLowerCase().includes(q) ||
-      a.courseTitle.toLowerCase().includes(q)
-  );
-
   if (activeLiveRoom) {
     const onClose = () => { setActiveLiveRoom(null); void onReload(); };
     if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole={user.role} canEnd onClose={onClose} />;
@@ -1086,19 +1167,37 @@ function TeacherTabContent({
             ))}{!bulkEligibleStudents.length && !attendanceOptionsLoading && <p className={`py-4 text-center text-[11px] ${mutedText}`}>No students for this course on this page. Try another page or search.</p>}</div>
             <button type="button" disabled={bulkAttendanceSaving || attendanceOptionsLoading || !bulkSessionDate || !bulkEligibleStudents.some((student) => Boolean(bulkAttendanceStatuses[student.uid]))} onClick={() => void handleBulkRecordAttendance()} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold disabled:opacity-50">{bulkAttendanceSaving ? 'Saving…' : 'Save bulk attendance'}</button>
           </section>
-          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-2.5 ${panelCls}`}>
-            <h2 className="text-sm font-extrabold">Attendance Register ({filteredAttendance.length})</h2>
-            {filteredAttendance.length === 0 ? (
-              <p className={`text-xs ${mutedText}`}>No attendance records for your assigned courses yet.</p>
-            ) : filteredAttendance.map((item) => (
-              <div key={item.id} className={`rounded-xl p-3 flex items-center justify-between gap-3 text-xs ${subPanelCls}`}>
-                <div>
-                  <p className="font-bold">{item.studentName} · {item.courseTitle}</p>
-                  <p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p>
-                </div>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${item.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : item.status === 'late' ? 'bg-amber-500/15 text-amber-400' : item.status === 'absent' ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-500/15 text-slate-400'}`}>{item.status}</span>
+          <div className={`lg:col-span-8 rounded-2xl p-5 space-y-3 ${panelCls}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-extrabold">Attendance Register ({attendanceRegister.total})</h2><button type="button" disabled={attendanceExporting || attendanceRegister.loading || attendanceRegister.total === 0} onClick={() => void exportAttendanceRegister()} className="rounded-lg border border-emerald-400/30 px-3 py-2 text-[10px] font-bold text-emerald-400 disabled:opacity-40">{attendanceExporting ? 'Exporting…' : 'Export CSV'}</button></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
+              <input aria-label="Search attendance" value={attendanceRegisterFilters.search} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, search: e.target.value })); setAttendanceRegisterPage(1); }} placeholder="Student / course…" className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+              <select aria-label="Filter attendance status" value={attendanceRegisterFilters.status} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, status: e.target.value as typeof current.status })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`}><option value="all">All statuses</option><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select>
+              <select aria-label="Filter attendance mode" value={attendanceRegisterFilters.mode} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, mode: e.target.value as typeof current.mode })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`}><option value="all">All modes</option><option value="online">Online</option><option value="offline">Offline</option></select>
+              <input aria-label="Attendance from date" type="date" value={attendanceRegisterFilters.fromDate} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, fromDate: e.target.value })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+              <input aria-label="Attendance to date" type="date" value={attendanceRegisterFilters.toDate} onChange={(e) => { setAttendanceRegisterFilters((current) => ({ ...current, toDate: e.target.value })); setAttendanceRegisterPage(1); }} className={`h-9 rounded-lg border px-2 text-[11px] ${inputCls}`} />
+            </div>
+            {attendanceRegister.error && <p role="alert" className="text-[11px] text-rose-500">{attendanceRegister.error}</p>}
+            {attendanceRegister.loading && <p className={`text-[11px] ${mutedText}`}>Loading attendance records…</p>}
+            {attendanceRegister.attendance.map((item) => (
+              <div key={item.id} className={`rounded-xl p-3 space-y-2 text-xs ${subPanelCls}`}>
+                {editingAttendance?.id === item.id ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <label className={`text-[10px] ${mutedText}`}>Date<input type="date" value={editingAttendance.sessionDate} onChange={(e) => setEditingAttendance((current) => current ? { ...current, sessionDate: e.target.value } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`} /></label>
+                    <label className={`text-[10px] ${mutedText}`}>Mode<select value={editingAttendance.mode} onChange={(e) => setEditingAttendance((current) => current ? { ...current, mode: e.target.value as 'online' | 'offline' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label>
+                    <label className={`text-[10px] ${mutedText}`}>Status<select value={editingAttendance.status} onChange={(e) => setEditingAttendance((current) => current ? { ...current, status: e.target.value as 'present' | 'late' | 'absent' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label>
+                    <div className="flex items-end gap-2"><button type="button" disabled={attendanceMutationLoading} onClick={() => void saveAttendanceEdit()} className="flex-1 rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">Save</button><button type="button" disabled={attendanceMutationLoading} onClick={() => setEditingAttendance(null)} className="rounded-lg border px-2 py-2 text-[10px]">Cancel</button></div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0"><p className="font-bold">{item.studentName} · {item.courseTitle}</p><p className={mutedText}>{item.studentEmail} · {item.sessionDate} · {item.mode}</p></div>
+                    <div className="flex items-center gap-2"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${item.status === 'present' ? 'bg-emerald-500/15 text-emerald-400' : item.status === 'late' ? 'bg-amber-500/15 text-amber-400' : 'bg-rose-500/15 text-rose-400'}`}>{item.status}</span><button type="button" onClick={() => { setDeleteAttendanceId(''); setEditingAttendance({ id: item.id, sessionDate: item.sessionDate, mode: item.mode, status: item.status }); }} className="rounded-lg border border-cyan-400/20 px-2 py-1 text-[10px] font-bold text-cyan-300">Edit</button><button type="button" onClick={() => { setEditingAttendance(null); setDeleteAttendanceId(item.id); }} className="rounded-lg border border-rose-400/20 px-2 py-1 text-[10px] font-bold text-rose-400">Delete</button></div>
+                  </div>
+                )}
+                {deleteAttendanceId === item.id && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/20 bg-rose-500/5 p-2"><p className="text-[10px] text-rose-300">Delete this attendance record?</p><div className="flex gap-2"><button type="button" disabled={attendanceMutationLoading} onClick={() => void deleteAttendanceRecord()} className="rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-bold text-white disabled:opacity-40">Confirm delete</button><button type="button" onClick={() => setDeleteAttendanceId('')} className="rounded-lg border px-3 py-1.5 text-[10px]">Cancel</button></div></div>}
               </div>
             ))}
+            {!attendanceRegister.loading && !attendanceRegister.error && attendanceRegister.attendance.length === 0 && <p className={`py-6 text-center text-xs ${mutedText}`}>No attendance records match these filters.</p>}
+            <div className="flex items-center justify-between gap-2 border-t border-slate-500/15 pt-3 text-[11px]"><span className={mutedText}>Page {attendanceRegister.page}/{attendanceRegister.totalPages} · Total {attendanceRegister.total}</span><div className="flex gap-2"><button type="button" disabled={attendanceRegister.loading || attendanceRegister.page <= 1} onClick={() => setAttendanceRegisterPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Previous</button><button type="button" disabled={attendanceRegister.loading || !attendanceRegister.hasMore} onClick={() => setAttendanceRegisterPage((page) => page + 1)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button></div></div>
           </div>
         </div>
       )}
