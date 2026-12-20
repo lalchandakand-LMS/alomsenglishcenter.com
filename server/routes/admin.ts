@@ -1757,7 +1757,7 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
     const body = req.body as { sessionDate?: string; mode?: 'online' | 'offline'; status?: 'present' | 'late' | 'absent' };
     const sessionDate = String(body.sessionDate || '');
     const parsedSessionDate = new Date(sessionDate + 'T00:00:00.000Z');
-    const isValidCalendarDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(sessionDate)
+    const isValidCalendarDate = /^\d{4}-\d{2}-\d{2}$/.test(sessionDate)
       && !Number.isNaN(parsedSessionDate.getTime())
       && parsedSessionDate.toISOString().slice(0, 10) === sessionDate;
     if (!isValidCalendarDate || !['online', 'offline'].includes(String(body.mode)) || !['present', 'late', 'absent'].includes(String(body.status))) {
