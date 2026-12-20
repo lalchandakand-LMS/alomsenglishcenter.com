@@ -43,7 +43,7 @@ type BranchScheduleInput = {
   active: boolean;
 };
 
-const isValidScheduleDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+const isValidScheduleDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime())
   && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
 
@@ -65,7 +65,7 @@ async function validateBranchScheduleInput(
     effectiveTo: String(body.effectiveTo || '').trim() || null,
     active: body.active === undefined ? true : body.active === true || body.active === 1 || body.active === '1',
   };
-  const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+  const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if (!value.branchId || !value.courseId || !value.teacherId) return { error: 'Branch, course and teacher are required.' };
   if (!Number.isInteger(value.dayOfWeek) || value.dayOfWeek < 0 || value.dayOfWeek > 6) return { error: 'Choose a valid weekday.' };
   if (!timePattern.test(value.startTime) || !timePattern.test(value.endTime) || value.startTime >= value.endTime) return { error: 'Enter a valid start and end time; end time must be later.' };
