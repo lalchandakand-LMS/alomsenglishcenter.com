@@ -39,12 +39,14 @@ test('live class reminders email teachers, eligible batch students and linked gu
   const classId = 'qa-reminder-live-class';
   const teacherId = 'qa-reminder-teacher';
   const studentId = 'qa-reminder-student';
+  const otherBatchStudentId = 'qa-reminder-other-batch-student';
   const guardianId = 'qa-reminder-guardian';
   const sent: Array<{ email: string; role: string; reminderMinutes: number }> = [];
   try {
     await runMigrations(db);
     await insertUser(db, teacherId, 'teacher', nowIso);
     await insertUser(db, studentId, 'student', nowIso);
+    await insertUser(db, otherBatchStudentId, 'student', nowIso);
     await insertUser(db, guardianId, 'guardian', nowIso);
     const courseId = 'qa-reminder-course';
     const batchId = 'qa-reminder-batch';
@@ -56,9 +58,18 @@ test('live class reminders email teachers, eligible batch students and linked gu
       'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
       [batchId, courseId, 'QA Reminder Batch', '2026-01-01', '2027-01-01', nowIso]
     );
+    const otherBatchId = 'qa-reminder-other-batch';
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [otherBatchId, courseId, 'QA Other Batch', '2026-01-01', '2027-01-01', nowIso]
+    );
     await db.run(
       'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
       ['qa-reminder-enrollment', studentId, courseId, nowIso, batchId, 'active']
+    );
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+      ['qa-reminder-other-enrollment', otherBatchStudentId, courseId, nowIso, otherBatchId, 'active']
     );
     await db.run(
       'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -92,6 +103,11 @@ test('live class reminders email teachers, eligible batch students and linked gu
     );
     assert.equal(notifications.length, 6);
     assert.deepEqual(new Set(notifications.map((row) => row.reminder_type)), new Set(['live-class-30m', 'live-class-10m']));
+    const otherBatchNotifications = await db.get<{ total: number }>(
+      'SELECT COUNT(*) AS total FROM user_notifications WHERE user_id = ?',
+      [otherBatchStudentId]
+    );
+    assert.equal(Number(otherBatchNotifications?.total), 0, 'Students enrolled in a different batch of the same course must not receive this class reminder.');
     assert.equal(new Set(notifications.map((row) => row.user_id)).size, 3);
 
     const deliveries = await db.all<{ status: string; reminder_minutes: number; attempts: number }>(
