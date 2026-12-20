@@ -36,6 +36,7 @@ import { PublicFooter } from './components/PublicFooter';
 import { CategoryLandingView } from './components/CategoryLandingView';
 import { ClassBatchSelectorModal, ProgramLandingViews } from './components/ProgramLandingViews';
 import { TeacherDirectoryLanding } from './components/TeacherDirectoryLanding';
+import { ActivitiesGalleryView } from './components/ActivitiesGalleryView';
 import { CourseDetailView } from './components/CourseDetailView';
 import { ClassroomPlayerView } from './components/ClassroomPlayerView';
 import { LiveClassesView } from './components/LiveClassesView';
@@ -87,6 +88,7 @@ const SEO_PROGRAM_PATHS: Partial<Record<AppView, string>> = {
   'landing-hsc': '/programs/hsc', 'landing-english': '/programs/english',
   'landing-skills': '/programs/skills', 'landing-free': '/free-lessons',
   'landing-store': '/store',
+  activities: '/activities',
 };
 
 export default function App() {
@@ -464,6 +466,10 @@ export default function App() {
         nextUrl.search = '';
         nextUrl.pathname = '/teachers';
         window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
+      } else if (view === 'activities') {
+        nextUrl.search = '';
+        nextUrl.pathname = '/activities';
+        window.history.pushState({ ...window.history.state, aecView: view }, '', nextUrl);
       } else if (SEO_PROGRAM_PATHS[view]) {
         nextUrl.search = '';
         nextUrl.pathname = SEO_PROGRAM_PATHS[view]!;
@@ -654,6 +660,7 @@ export default function App() {
       'landing-hsc': 'HSC English Preparation', 'landing-english': 'English Learning Programs',
       'landing-skills': 'Admission & Job Preparation', 'landing-free': 'Free English Lessons',
       'landing-store': 'English Books & Study Store', 'landing-teachers': 'Our English Teachers',
+      activities: 'Activities & Achievements',
     };
     const legalPage = activeView === 'legal-page' ? (siteSettings.legalPages || []).find((page) => (page.slug === legalPageSlug || page.id === legalPageSlug) && page.published) : undefined;
     const pageSeo = siteSettings.landingPageSeo?.[activeView as LandingPageKey];
@@ -991,6 +998,8 @@ export default function App() {
             lang={lang}
           />
         )}
+
+        {activeView === 'activities' && <ActivitiesGalleryView settings={siteSettings} lang={lang} onBack={() => handleNavigateView('home')} />}
 
         {activeView === 'landing-teachers' && (
           <TeacherDirectoryLanding
