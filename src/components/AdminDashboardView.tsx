@@ -1240,6 +1240,38 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, loading: false, error: '' });
+  const [employeeRetryKey, setEmployeeRetryKey] = useState(0);
+  const [employeeSnapshot, setEmployeeSnapshot] = useState({ pendingTeachers: 0, activeEmployees: 0, inactiveEmployees: 0, roleCounts: [] as Array<{ role: string; count: number }>, branchManagerTotal: null as number | null, loading: false, error: '' });
+  useEffect(() => {
+    if (tab !== 'employee-dashboard') return;
+    let active = true;
+    setEmployeeSnapshot((current) => ({ ...current, loading: true, error: '' }));
+    Promise.all([
+      adminApi.getAdminUsers({ page: 1, limit: 100, role: 'teacher' }),
+      adminApi.getAdminEmployees(),
+      adminApi.getAdminBranchManagers({ page: 1, limit: 1 }),
+    ]).then(([teachers, employeeResult, managers]) => {
+      if (!active) return;
+      const roleCounts = new Map<string, number>();
+      employeeResult.employees.forEach((entry) => {
+        const role = entry.jobTitle?.trim() || 'Other';
+        roleCounts.set(role, (roleCounts.get(role) || 0) + 1);
+      });
+      setEmployeeSnapshot({
+        pendingTeachers: teachers.users.filter((teacher) => teacher.teacherVerificationStatus === 'pending').length,
+        activeEmployees: employeeResult.employees.filter((entry) => entry.user.active).length,
+        inactiveEmployees: employeeResult.employees.filter((entry) => !entry.user.active).length,
+        roleCounts: [...roleCounts.entries()].map(([role, count]) => ({ role, count })).sort((a, b) => b.count - a.count),
+        branchManagerTotal: managers.total,
+        loading: false,
+        error: '',
+      });
+    }).catch((error) => {
+      if (!active) return;
+      setEmployeeSnapshot((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load employee summary.' }));
+    });
+    return () => { active = false; };
+  }, [adminApi, employeeRetryKey, tab]);
   useEffect(() => {
     if (tab !== 'marketing-dashboard') return;
     let active = true;
@@ -2928,7 +2960,7 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'শিক্ষক' : 'Teachers', value: analyticsSummary?.teacherCount ?? 0, detail: lang === 'bn' ? 'শিক্ষক অ্যাকাউন্ট' : 'Teacher accounts' },
         { label: lang === 'bn' ? 'কর্মচারী' : 'Employees', value: analyticsSummary?.employeeCount ?? 0, detail: lang === 'bn' ? 'কর্মচারী অ্যাকাউন্ট' : 'Employee accounts' },
-        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: branchManagerCount ?? '—', detail: lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total' },
+        { label: lang === 'bn' ? 'শাখা ম্যানেজার' : 'Branch managers', value: employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—', detail: employeeSnapshot.error ? (lang === 'bn' ? 'তথ্য লোড হয়নি — আবার চেষ্টা করুন' : 'Could not load — retry') : (lang === 'bn' ? 'সার্ভার থেকে পাওয়া মোট ম্যানেজার' : 'Server-reported branch manager total') },
         { label: lang === 'bn' ? 'ক্যাম্পাস / শাখা' : 'Campuses / branches', value: campuses.length, detail: lang === 'bn' ? 'প্রতিষ্ঠানের শাখা' : 'Institution branches' },
       ]}
       actions={[
@@ -2937,7 +2969,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'শাখা' : 'Branches', onClick: () => onSelectTab('branches') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'কর্মী সারাংশ':'Staff overview'}</h3><div className="grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'সক্রিয় শাখা ম্যানেজার':'Active branch managers'}</p><strong className="text-xl text-orange-500">{branchManagers.filter(x=>x.active).length}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'নিষ্ক্রিয় শাখা ম্যানেজার':'Inactive branch managers'}</p><strong className="text-xl text-orange-500">{branchManagers.filter(x=>!x.active).length}</strong></div></div></section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang==='bn'?'কর্মী সারাংশ':'Staff overview'}</h3><button type="button" onClick={()=>setEmployeeRetryKey((key)=>key+1)} className="rounded-lg border border-orange-400/30 px-2.5 py-1.5 text-[10px] font-bold text-orange-600">{lang==='bn'?'আবার চেষ্টা':'Retry'}</button></div><div className="grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'যাচাই অপেক্ষমাণ শিক্ষক (প্রথম ১০০)':'Pending teacher verification (first 100)'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.loading?'…':employeeSnapshot.pendingTeachers}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'সক্রিয় কর্মী':'Active employees'}</p><strong className="text-xl text-emerald-600">{employeeSnapshot.loading?'…':employeeSnapshot.activeEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'নিষ্ক্রিয় কর্মী':'Inactive employees'}</p><strong className="text-xl text-rose-600">{employeeSnapshot.loading?'…':employeeSnapshot.inactiveEmployees}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang==='bn'?'শাখা ম্যানেজার':'Branch managers'}</p><strong className="text-xl text-orange-500">{employeeSnapshot.branchManagerTotal ?? branchManagerCount ?? '—'}</strong></div></div>{employeeSnapshot.error && <p className="mt-2 text-xs text-rose-500">{employeeSnapshot.error}</p>}<div className="mt-3 space-y-1">{employeeSnapshot.roleCounts.slice(0,4).map(item=><div key={item.role} className="flex justify-between border-b border-slate-500/10 py-1.5 text-xs"><span>{item.role}</span><strong>{item.count}</strong></div>)}</div></section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'কর্মী ব্যবস্থাপনা':'Staff management'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('employees')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'রোল ও অনুমতি':'Roles & permissions'}</button><button type="button" onClick={()=>onSelectTab('guardians')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang==='bn'?'অভিভাবক':'Guardians'}</button></div></section>
       </AdminModuleDashboard>;
   }
