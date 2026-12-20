@@ -357,15 +357,28 @@ export function HeroSection({
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
-                <div key={track.id} className="aec-hero-card-stage relative mx-auto flex w-full max-w-[186px] min-w-0 flex-col items-center text-center">
+                <div key={track.id} className="aec-hero-card-stage cards-3d-stage relative mx-auto flex w-full max-w-[186px] min-w-0 flex-col items-center text-center">
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    whileHover={prefersReducedMotion ? undefined : { y: -7, scale: 1.025, rotateX: 2, rotateY: -1 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                    onMouseMove={(event) => {
+                      if (prefersReducedMotion) return;
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+                      const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+                      event.currentTarget.style.setProperty('--aec-card-tilt-x', `${(0.5 - py) * 14}deg`);
+                      event.currentTarget.style.setProperty('--aec-card-tilt-y', `${(px - 0.5) * 16}deg`);
+                      event.currentTarget.style.setProperty('--aec-card-pointer-x', `${px * 100}%`);
+                      event.currentTarget.style.setProperty('--aec-card-pointer-y', `${py * 100}%`);
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.setProperty('--aec-card-tilt-x', '0deg');
+                      event.currentTarget.style.setProperty('--aec-card-tilt-y', '0deg');
+                    }}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 28, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1], delay: 0.11 + index * 0.07 }}
                     className={`aec-hero-track-card card-3d-tilt ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                     style={{
                       '--aec-card-tile-gradient': index < 2
