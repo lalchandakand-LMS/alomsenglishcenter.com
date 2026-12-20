@@ -481,22 +481,36 @@ catalogRouter.post('/trials', async (req, res) => {
       return;
     }
 
+    if (name.length > 120 || phone.length > 64 || track.length > 120 || branch.length > 120) {
+      res.status(400).json({ error: 'Name, phone, course and branch details are too long.' });
+      return;
+    }
+
     const db = getDb();
     const now = new Date().toISOString();
-    await db.run(
-      'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [
-        `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-        phone,
-        'visitor',
-        'free_trial_booking',
-        `Free Trial Class booked: ${name} (${phone}) — Track: ${track}, Branch: ${branch}`,
-        now,
-      ]
-    );
+    const bookingId = `trial-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+    await db.transaction(async (tx) => {
+      await tx.run(
+        'INSERT INTO trial_bookings (id, student_name, phone, track, branch, status, admin_note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [bookingId, name, phone, track, branch, 'pending', '', now, now]
+      );
+      await tx.run(
+        'INSERT INTO activity_logs (id, actor_email, actor_role, action_type, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          phone,
+          'visitor',
+          'free_trial_booking',
+          `Free Trial Class booked: ${name} (${phone}) — Track: ${track}, Branch: ${branch}`,
+          now,
+        ]
+      );
+    });
 
     res.status(201).json({
       booked: true,
+      bookingId,
+      status: 'pending',
       message: `Free trial class request received for ${name} (${branch}).`,
     });
   } catch (err) {
