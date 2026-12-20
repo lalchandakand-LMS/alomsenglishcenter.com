@@ -39,6 +39,8 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(reminderDeliveriesTable?.name, 'live_class_reminder_deliveries');
     const userNotificationsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'user_notifications'");
     assert.equal(userNotificationsTable?.name, 'user_notifications');
+    const branchRoomsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'branch_rooms'");
+    assert.equal(branchRoomsTable?.name, 'branch_rooms');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
@@ -78,6 +80,7 @@ test('schema migrations are recorded once and do not replay legacy data updates'
         '031_branch_class_routines.sql',
         '032_live_class_reminder_deliveries.sql',
         '033_user_notifications.sql',
+        '034_branch_rooms.sql',
       ]
     );
 
@@ -248,8 +251,8 @@ test('each database adapter receives its own migration run', async () => {
       first.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
       second.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations'),
     ]);
-    assert.equal(Number(a?.count), 33);
-    assert.equal(Number(b?.count), 33);
+    assert.equal(Number(a?.count), 34);
+    assert.equal(Number(b?.count), 34);
   } finally {
     await first.close();
     await second.close();
@@ -449,7 +452,7 @@ test('legacy Admin databases receive teacher verification columns through idempo
     );
     assert.deepEqual(new Set(classroomTables.map((row) => row.name)), new Set(['live_classroom_members', 'live_classroom_signals']));
     const total = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
-    assert.equal(Number(total?.count), 33, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, and user notifications');
+    assert.equal(Number(total?.count), 34, 'the legacy repair should apply every migration, including attendance workflow fields, trial bookings, support tickets, employee management, public page visitor analytics, weekly branch routines, live-class reminder deliveries, user notifications, and branch room inventory');
     await runMigrations(legacyDb);
     const repeatedTotal = await legacyDb.get<{ count: number }>('SELECT COUNT(*) AS count FROM schema_migrations');
     assert.equal(Number(repeatedTotal?.count), Number(total?.count), 're-running migrations must remain idempotent');
