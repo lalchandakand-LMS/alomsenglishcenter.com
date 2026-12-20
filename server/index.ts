@@ -21,6 +21,8 @@ import { studyCoachRouter } from './routes/studyCoach.js';
 import { supportRouter, supportAdminRouter } from './routes/support.js';
 import { portalsRouter } from './routes/teacherAndPortals.js';
 import { updatesRouter } from './routes/updates.js';
+import { notificationsRouter } from './routes/notifications.js';
+import { startLiveClassReminderScheduler } from './services/liveClassReminders.js';
 import type { CategoryDefinition, LegalPage } from '../src/types/lms.js';
 import { resolveLegalPageDocumentTitle } from '../src/utils/lmsLogic.js';
 
@@ -281,6 +283,7 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
   app.use('/api', employeePortalRouter);
   app.use('/api/admin/updates', updatesRouter);
   app.use('/api/study-coach', studyCoachRouter);
+  app.use('/api/notifications', notificationsRouter);
   app.use('/api/admin/support', supportAdminRouter);
   app.use('/api', supportRouter);
 
@@ -779,6 +782,7 @@ const isEntrypoint =
 if (isEntrypoint) {
   createLmsApp()
     .then((app) => {
+      startLiveClassReminderScheduler();
       app.listen(ENV.port, '0.0.0.0', () => {
         console.log(
           `Alom's English Center service started`
