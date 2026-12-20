@@ -49,7 +49,7 @@ async function insertReminder(
 ) {
   const db = getDb();
   const id = `notif-${crypto.randomUUID()}`;
-  const dedupeKey = `live-class:${liveClass.id}:${window}:${user.uid}`;
+  const dedupeKey = `live-class:${liveClass.id}:${liveClass.scheduled_iso}:${window}:${user.uid}`;
   const targetView = role === 'guardian' ? 'guardian' : 'my-learning';
   const bnWindow = reminderLabel(window, 'bn');
   const enWindow = reminderLabel(window, 'en');
@@ -166,6 +166,14 @@ export async function runLiveClassReminderSweep(now = new Date()) {
     reminderSweepRunning = false;
   }
 }
+export async function dismissLiveClassReminders(liveClassId: string) {
+  const db = getDb();
+  await db.run(
+    'UPDATE user_notifications SET read_at = ? WHERE related_id = ? AND read_at IS NULL',
+    [new Date().toISOString(), liveClassId]
+  );
+}
+
 export function startLiveClassReminderScheduler() {
   if (reminderTimer) return;
   void runLiveClassReminderSweep().catch((error) => console.error('[notifications] Initial live-class reminder sweep failed:', error));
