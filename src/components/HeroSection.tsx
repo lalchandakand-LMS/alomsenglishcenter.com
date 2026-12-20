@@ -127,13 +127,13 @@ export function HeroSection({
 
   const normalizeHeroText = (value: string) =>
     value
-      .replace(/\\\\r\\\\n/g, '\\n')
-      .replace(/\\\\n/g, '\\n')
-      .replace(/\\r\\n?/g, '\\n')
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\r\n?/g, '\n')
       // CMS text may arrive HTML-escaped; React renders string entities literally.
       .replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
       .replace(/&#([0-9]+);?/g, (_match, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
-      .replace(/&nbsp;/gi, '\\u00a0')
+      .replace(/&nbsp;/gi, '\u00a0')
       .replace(/&amp;/gi, '&')
       .replace(/&quot;/gi, '"')
       .replace(/&#39;|&apos;/gi, "'")
