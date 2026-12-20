@@ -255,6 +255,11 @@ function BranchTabContent({
         ...attendanceRegisterFilters, page, limit: 25,
         branchId: user.role === 'admin' && selectedBranchId !== 'all' ? selectedBranchId : undefined,
       });
+      if (page > result.totalPages && page > 1) {
+        setAttendanceRegisterPage(result.totalPages);
+        setAttendanceRegister((current) => ({ ...current, loading: false, error: '' }));
+        return;
+      }
       setAttendanceRegister({ ...result, loading: false, error: '' });
     } catch (error) {
       setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
