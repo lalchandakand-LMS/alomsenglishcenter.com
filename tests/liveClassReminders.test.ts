@@ -95,7 +95,7 @@ test('live class reminders email teachers, eligible batch students and linked gu
     const tenMinuteCycle = await runLiveClassReminderCycle({ db, now: tenMinuteNow });
     assert.equal(tenMinuteCycle.emailsSent, 3);
     assert.equal(tenMinuteCycle.notificationsCreated, 3);
-    assert.equal(sent.filter((item) => item.reminderMinutes === 10).length, 4);
+    assert.equal(sent.filter((item) => item.reminderMinutes === 10).length, 3);
 
     const notifications = await db.all<{ user_id: string; reminder_type: string }>(
       'SELECT user_id, reminder_type FROM user_notifications WHERE related_id = ?',
