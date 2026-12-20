@@ -66,12 +66,12 @@ export function HeroSection({
   const spotlightEnabled = theme.spotlightEnabled !== false;
   const colorfulBorderEnabled = theme.colorfulBorderEnabled !== false;
   const heroLightSweepEnabled = theme.heroLightSweepEnabled !== false && !prefersReducedMotion;
-  const cardLightSweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 3.4)));
+  const cardLightSweepSpeed = Math.min(12, Math.max(1.2, Number(theme.cardLightSweepSpeedSeconds ?? 10)));
   const cardLightSweepBrightness = Math.min(100, Math.max(10, Number(theme.cardLightSweepBrightness ?? 82))) / 100;
   const cardLightSweepColor = normalizeHexColor(theme.cardLightSweepColor, '#FFFFFF');
   const cardLightSweepStyle = theme.cardLightSweepStyle || 'bright';
-  const cardLightSweepWidth = cardLightSweepStyle === 'line' ? '18%' : cardLightSweepStyle === 'soft' ? '46%' : '34%';
-  const cardLightSweepBlur = cardLightSweepStyle === 'line' ? '1px' : cardLightSweepStyle === 'soft' ? '9px' : '5px';
+  const cardLightSweepWidth = cardLightSweepStyle === 'line' ? '56%' : cardLightSweepStyle === 'soft' ? '86%' : '72%';
+  const cardLightSweepBlur = cardLightSweepStyle === 'line' ? '4px' : cardLightSweepStyle === 'soft' ? '14px' : '10px';
   // Admin-controlled live homepage background palette.
   const backgroundPresets = {
     midnight: { start: '#020617', end: '#000000', glow: '#1D4ED8' },
@@ -312,11 +312,11 @@ export function HeroSection({
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
-                <div key={track.id} className="relative flex min-w-0 flex-col items-center text-center">
+                <div key={track.id} className="aec-hero-card-stage relative flex min-w-0 flex-col items-center text-center">
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
+                    whileHover={prefersReducedMotion ? undefined : { y: -7, scale: 1.025, rotateX: 2, rotateY: -1 }}
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
                     initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -324,6 +324,7 @@ export function HeroSection({
                     className={`aec-hero-track-card group w-full overflow-hidden ${isFeatured ? 'aec-hero-track-card--featured' : ''} ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                     style={{
                       '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
+      '--aec-card-sweep-width': cardLightSweepWidth,
                       '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
                       '--aec-card-sweep-color': cardLightSweepColor,
                       '--aec-card-sweep-blur': cardLightSweepBlur,
