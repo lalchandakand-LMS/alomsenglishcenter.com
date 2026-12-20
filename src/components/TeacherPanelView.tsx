@@ -75,7 +75,6 @@ function TeacherTabContent({
   exams,
   assignments,
   submissions,
-  attendance,
   onReload,
   onSelectTab,
   lang,
