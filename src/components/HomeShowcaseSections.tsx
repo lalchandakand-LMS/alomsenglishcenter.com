@@ -804,7 +804,7 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-custom-home-section::after,
         .aec-home-effects .aec-glass-panel::after,
         .aec-home-effects .aec-magic-bento-card::after,
-        .aec-home-effects .aec-classroom-feature-card::after,
+        .aec-home-effects .aec-classroom-feature-card::after {
           content: "";
           position: absolute;
           z-index: 12;
