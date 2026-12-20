@@ -1176,12 +1176,21 @@ export function HomeShowcaseSections({
                   aria-hidden="true"
                   className={`relative mb-1 flex h-28 items-center justify-center overflow-hidden rounded-xl border border-white/10 ${idx % 3 === 0 ? 'bg-gradient-to-br from-sky-500/20 via-blue-950 to-[#0b111d]' : idx % 3 === 1 ? 'bg-gradient-to-br from-violet-500/20 via-indigo-950 to-[#0b111d]' : 'bg-gradient-to-br from-emerald-500/20 via-teal-950 to-[#0b111d]'}`}
                 >
-                  <span className="absolute -right-5 -top-10 h-36 w-36 rounded-full border border-white/10" />
+                  {feat.imageUrl && isSafeImageSrc(feat.imageUrl) ? (
+                    <>
+                      <img src={feat.imageUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                      <span className="absolute inset-0 bg-gradient-to-t from-[#07111f]/75 via-[#07111f]/15 to-transparent" />
+                    </>
+                  ) : (
+                    <>
+                      <span className="absolute -right-5 -top-10 h-36 w-36 rounded-full border border-white/10" />
                   <span className="absolute -bottom-14 -left-5 h-32 w-32 rounded-full border border-white/10" />
                   <span className="absolute inset-x-8 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                  <span className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-[0_12px_36px_rgba(0,0,0,0.32)] backdrop-blur-md">
+                  <span className={`relative flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white shadow-[0_12px_36px_rgba(0,0,0,0.32)] backdrop-blur-md ${feat.imageUrl && isSafeImageSrc(feat.imageUrl) ? 'opacity-0' : ''}`}>
                     {idx % 3 === 0 ? <Radio className="h-8 w-8" /> : idx % 3 === 1 ? <PlayCircle className="h-8 w-8" /> : <Award className="h-8 w-8" />}
                   </span>
+                    </>
+                  )}
                   <span className="absolute bottom-3 right-3 rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white/80 backdrop-blur">
                     {feat.metricBadge}
                   </span>
