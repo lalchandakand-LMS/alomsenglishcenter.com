@@ -2591,13 +2591,16 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
   const activeId = 'native-course-stats-active-' + Date.now();
   const trashId = activeId + '-trash';
   const storeId = activeId + '-store';
+  const lowStockId = activeId + '-low-stock';
+  const highStockId = activeId + '-high-stock';
+  const trashedLowStockId = activeId + '-trashed-low-stock';
   const now = new Date().toISOString();
   const draftId = activeId + '-draft';
   const insert = async (id: string, category: string, trashed: number, published = 1) => db.run(
     'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, published, trashed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [id, id, 'Integration test fixture', category, 'Intermediate', 'AEC QA Teacher', published, trashed, now, now]
   );
-  const before = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>(
+  const before = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; lowStockCount: number; lowStockProducts: Array<{ id: string; title: string; stockQuantity: number; lowStockThreshold: number }>; categoryCounts: Record<string, number> }>(
     '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
   );
   assert.equal(before.status, 200);
@@ -2605,10 +2608,16 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     await insert(activeId, '  IELTS  ', 0);
     await insert(trashId, 'IELTS', 1);
     await insert(storeId, 'Book Store', 0);
+    await insert(lowStockId, 'Book Store', 0);
+    await insert(highStockId, 'Book Store', 0);
+    await insert(trashedLowStockId, 'Book Store', 1);
     await insert(draftId, 'IELTS', 0, 0);
+    await db.run('UPDATE courses SET stock_quantity = 2, low_stock_threshold = 5 WHERE id = ?', [lowStockId]);
+    await db.run('UPDATE courses SET stock_quantity = 12, low_stock_threshold = 5 WHERE id = ?', [highStockId]);
+    await db.run('UPDATE courses SET stock_quantity = 1, low_stock_threshold = 5 WHERE id = ?', [trashedLowStockId]);
     const locked = await apiJson('/api/admin/course-stats', { token: adminToken, skipPinToken: true });
     assert.equal(locked.status, 403, 'course stats must require an Admin PIN grant');
-    const result = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; categoryCounts: Record<string, number> }>(
+    const result = await apiJson<{ totalCourses: number; publishedCount: number; draftCount: number; trashedCount: number; storeProductsCount: number; lowStockCount: number; lowStockProducts: Array<{ id: string; title: string; stockQuantity: number; lowStockThreshold: number }>; categoryCounts: Record<string, number> }>(
       '/api/admin/course-stats', { token: adminToken, pinToken: adminPinToken }
     );
     assert.equal(result.status, 200);
@@ -2617,9 +2626,12 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     assert.equal(result.data.publishedCount, before.data.publishedCount + 1);
     assert.equal(result.data.draftCount, before.data.draftCount + 1);
     assert.equal(result.data.trashedCount, before.data.trashedCount + 1);
-    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 1);
+    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 4);
+    assert.equal(result.data.lowStockCount, before.data.lowStockCount + 1);
+    assert.ok(result.data.lowStockProducts.some((item) => item.id === lowStockId && item.stockQuantity === 2 && item.lowStockThreshold === 5));
+    assert.equal(result.data.lowStockProducts.some((item) => item.id === highStockId || item.id === trashedLowStockId), false, 'well-stocked and trashed products must not appear in low-stock alerts');
   } finally {
-    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?, ?)', [activeId, trashId, storeId, draftId]);
+    await db.run('DELETE FROM courses WHERE id IN (?, ?, ?, ?, ?, ?, ?)', [activeId, trashId, storeId, draftId, lowStockId, highStockId, trashedLowStockId]);
   }
 });
 
