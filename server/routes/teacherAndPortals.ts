@@ -1143,6 +1143,12 @@ portalsRouter.get(
             isAdmin ? teacherIds : [...teacherIds, branchId]
           )
         : [];
+      const rooms = await db.all<{ id: string; branch_id: string; name: string; capacity: number; location: string }>(
+        isAdmin
+          ? 'SELECT id, branch_id, name, capacity, location FROM branch_rooms WHERE active = 1 ORDER BY LOWER(name) ASC, id ASC'
+          : 'SELECT id, branch_id, name, capacity, location FROM branch_rooms WHERE active = 1 AND branch_id = ? ORDER BY LOWER(name) ASC, id ASC',
+        isAdmin ? [] : [branchId]
+      );
       const courseIds = courses.map((course) => String(course.id));
       const batches = courseIds.length
         ? await db.all<{ id: string; course_id: string; name: string; starts_at: string; ends_at: string }>(
@@ -1156,6 +1162,7 @@ portalsRouter.get(
         teachers: teachers.map((teacher) => ({ id: String(teacher.uid), name: String(teacher.display_name || ''), branchId: String(teacher.branch_id || '') })),
         courses: courses.map((course) => ({ id: String(course.id), title: String(course.title || ''), instructorId: String(course.instructor_id || ''), branchId: String(course.branch_id || '') })),
         batches: batches.map((batch) => ({ id: String(batch.id), courseId: String(batch.course_id), name: String(batch.name || ''), startsAt: String(batch.starts_at || ''), endsAt: String(batch.ends_at || '') })),
+        rooms: rooms.map((room) => ({ id: String(room.id), branchId: String(room.branch_id), name: String(room.name), capacity: Number(room.capacity || 30), location: String(room.location || '') })),
       });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load branch schedule options.' });
@@ -1669,7 +1676,7 @@ portalsRouter.get('/branch/resources', requireRole('branch_manager', 'admin'), a
         `SELECT r.id, r.branch_id, r.name, r.capacity, r.location, r.active, r.created_at, b.name_en AS branch_name
          FROM branch_rooms r LEFT JOIN branches b ON b.id = r.branch_id
          ${roomWhere}
-         ORDER BY r.name COLLATE NOCASE ASC, r.id ASC LIMIT 500`,
+         ORDER BY LOWER(r.name) ASC, r.id ASC LIMIT 500`,
         roomParams
       ),
       user.role === 'admin'
