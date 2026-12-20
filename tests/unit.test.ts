@@ -814,11 +814,15 @@ test('Guardian attendance and payment history use independent server-side pagina
   const guardianView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/GuardianPanelView.tsx'), 'utf8');
   const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
   assert.match(portalRoutes, /const pageSize = 25/);
+  assert.match(portalRoutes, /authorizedStudentIds\.includes\(requestedStudentId\)/);
+  assert.match(portalRoutes, /requestedStudentId \?\s*\(authorizedStudentIds\.includes\(requestedStudentId\) \? \[requestedStudentId\] : \[\]\)/);
   assert.match(portalRoutes, /attendancePage = parsePage\(req\.query\.attendancePage\)/);
   assert.match(portalRoutes, /paymentPage = parsePage\(req\.query\.paymentPage\)/);
   assert.match(portalRoutes, /attendance_records WHERE student_id IN \(\$\{placeholders\}\)[\s\S]*?LIMIT \? OFFSET \?/);
   assert.match(portalRoutes, /payment_transactions WHERE user_id IN \(\$\{placeholders\}\)[\s\S]*?LIMIT \? OFFSET \?/);
   assert.match(apiClient, /attendancePage=\$\{Math\.max\(1, pagination\.attendancePage \|\| 1\)\}/);
+  assert.match(apiClient, /studentId=\$\{encodeURIComponent\(pagination\.studentId \|\| ''\)\}/);
+  assert.match(guardianView, /onSelectStudent\(event\.target\.value\)/);
   assert.match(guardianView, /onAttendancePageChange\(workspace\.attendancePage \+ 1\)/);
   assert.match(guardianView, /onPaymentPageChange\(workspace\.paymentPage \+ 1\)/);
   assert.doesNotMatch(portalRoutes, /attendance_records WHERE student_id IN \(\$\{placeholders\}\)[^\n]*LIMIT 200/);
