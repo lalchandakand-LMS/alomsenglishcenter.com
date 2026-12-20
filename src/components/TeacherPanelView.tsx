@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarPlus,
@@ -37,6 +37,7 @@ import type {
   UserProfile,
 } from '../types/lms';
 import { apiClient } from '../lib/apiClient';
+import { downloadAttendanceCsv } from '../utils/attendanceCsv';
 import { WebLiveClassroom } from './WebLiveClassroom';
 import { WebLiveKitClassroom } from './WebLiveKitClassroom';
 import {
@@ -234,6 +235,91 @@ function TeacherTabContent({
   const [attendanceRosterPage, setAttendanceRosterPage] = useState(1);
   const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
   const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
+  type TeacherAttendanceRow = Awaited<ReturnType<typeof apiClient.getBranchAttendance>>['attendance'][number];
+  const [attendanceRegister, setAttendanceRegister] = useState<{ attendance: TeacherAttendanceRow[]; page: number; limit: number; total: number; totalPages: number; hasMore: boolean; loading: boolean; error: string }>({
+    attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
+  });
+  const [attendanceRegisterPage, setAttendanceRegisterPage] = useState(1);
+  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent', mode: 'all' as 'all' | 'online' | 'offline', fromDate: '', toDate: '' });
+  const [editingAttendance, setEditingAttendance] = useState<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' } | null>(null);
+  const [deleteAttendanceId, setDeleteAttendanceId] = useState('');
+  const [attendanceMutationLoading, setAttendanceMutationLoading] = useState(false);
+  const [attendanceExporting, setAttendanceExporting] = useState(false);
+  const fetchAttendanceRegister = useCallback(async (page = attendanceRegisterPage) => {
+    setAttendanceRegister((current) => ({ ...current, loading: true, error: '' }));
+    try {
+      const result = await apiClient.getBranchAttendance({ ...attendanceRegisterFilters, page, limit: 25 });
+      if (page > result.totalPages && page > 1) {
+        setAttendanceRegisterPage(result.totalPages);
+        setAttendanceRegister((current) => ({ ...current, loading: false, error: '' }));
+        return;
+      }
+      setAttendanceRegister({ ...result, loading: false, error: '' });
+    } catch (error) {
+      setAttendanceRegister((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load attendance register.' }));
+    }
+  }, [attendanceRegisterPage, attendanceRegisterFilters]);
+  useEffect(() => {
+    if (tab === 'attendance') void fetchAttendanceRegister();
+  }, [tab, fetchAttendanceRegister]);
+  const saveAttendanceEdit = async () => {
+    if (!editingAttendance) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.updateBranchAttendance(editingAttendance.id, {
+        sessionDate: editingAttendance.sessionDate, mode: editingAttendance.mode, status: editingAttendance.status,
+      });
+      setEditingAttendance(null);
+      setDeleteAttendanceId('');
+      await fetchAttendanceRegister();
+      await onReload();
+      setNotice('Attendance record updated.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to update attendance.');
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const deleteAttendanceRecord = async () => {
+    if (!deleteAttendanceId) return;
+    setAttendanceMutationLoading(true);
+    try {
+      await apiClient.deleteBranchAttendance(deleteAttendanceId);
+      setDeleteAttendanceId('');
+      setEditingAttendance(null);
+      await fetchAttendanceRegister();
+      await onReload();
+      setNotice('Attendance record deleted.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to delete attendance.');
+    } finally {
+      setAttendanceMutationLoading(false);
+    }
+  };
+  const exportAttendanceRegister = async () => {
+    setAttendanceExporting(true);
+    try {
+      const all: TeacherAttendanceRow[] = [];
+      let page = 1;
+      let hasMore = true;
+      while (hasMore && page <= 1000) {
+        const result = await apiClient.getBranchAttendance({ ...attendanceRegisterFilters, page, limit: 100 });
+        all.push(...result.attendance);
+        hasMore = result.hasMore;
+        page += 1;
+      }
+      if (!all.length) { setErrMsg('No attendance records match the selected filters.'); return; }
+      downloadAttendanceCsv(all, 'teacher-attendance');
+      setNotice('Attendance CSV export started.');
+      setErrMsg(null);
+    } catch (error) {
+      setErrMsg(error instanceof Error ? error.message : 'Unable to export attendance.');
+    } finally {
+      setAttendanceExporting(false);
+    }
+  };
   useEffect(() => {
     if (tab !== 'attendance') return;
     let active = true;
@@ -595,14 +681,6 @@ function TeacherTabContent({
       s.studentEmail.toLowerCase().includes(q) ||
       s.submissionText.toLowerCase().includes(q)
   );
-  const filteredAttendance = attendance.filter(
-    (a) =>
-      !q ||
-      a.studentName.toLowerCase().includes(q) ||
-      a.studentEmail.toLowerCase().includes(q) ||
-      a.courseTitle.toLowerCase().includes(q)
-  );
-
   if (activeLiveRoom) {
     const onClose = () => { setActiveLiveRoom(null); void onReload(); };
     if (activeLiveRoom.classMode === 'livekit') return <WebLiveKitClassroom liveClass={activeLiveRoom} userRole={user.role} canEnd onClose={onClose} />;
