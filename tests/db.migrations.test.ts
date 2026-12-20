@@ -41,8 +41,6 @@ test('schema migrations are recorded once and do not replay legacy data updates'
     assert.equal(userNotificationsTable?.name, 'user_notifications');
     const branchRoomsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'branch_rooms'");
     assert.equal(branchRoomsTable?.name, 'branch_rooms');
-    const branchRoomsTable = await db.get<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'branch_rooms'");
-    assert.equal(branchRoomsTable?.name, 'branch_rooms');
     const first = await db.all<{ migration_id: string }>(
       'SELECT migration_id FROM schema_migrations ORDER BY migration_id'
     );
