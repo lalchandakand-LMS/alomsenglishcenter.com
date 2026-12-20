@@ -29,6 +29,7 @@ import { apiClient } from '../lib/apiClient';
 import { downloadAttendanceCsv } from '../utils/attendanceCsv';
 import { BranchLiveClassScheduleManager } from './BranchLiveClassScheduleManager';
 import { BranchWeeklyRoutineManager } from './BranchWeeklyRoutineManager';
+import { BranchResourcesManager } from './BranchResourcesManager';
 import {
   PortalWorkspaceShell,
   usePortalTheme,
@@ -52,7 +53,7 @@ interface BranchManagerPanelViewProps {
   lang: AppLanguage;
 }
 
-type BranchTab = 'overview' | 'live-classes' | 'weekly-routine' | 'attendance' | 'admissions' | 'notices' | 'daily-report';
+type BranchTab = 'overview' | 'live-classes' | 'weekly-routine' | 'resources' | 'attendance' | 'admissions' | 'notices' | 'daily-report';
 
 function BranchTabContent({
   tab,
@@ -520,6 +521,7 @@ function BranchTabContent({
 
       {tab === 'live-classes' && <BranchLiveClassScheduleManager lang={lang} />}
       {tab === 'weekly-routine' && <BranchWeeklyRoutineManager lang={lang} isAdmin={user.role === 'admin'} assignedBranchId={user.branchId || ''} />}
+      {tab === 'resources' && <BranchResourcesManager lang={lang} isAdmin={user.role === 'admin'} assignedBranchId={user.branchId || ''} />}
 
       {tab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -658,6 +660,7 @@ export function BranchManagerPanelView({
         { id: 'overview', label: lang === 'bn' ? 'ওভারভিউ' : 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
         { id: 'live-classes', label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live Classes', icon: <CalendarClock className="w-4 h-4" />, badge: liveClasses.length },
         { id: 'weekly-routine', label: lang === 'bn' ? 'সাপ্তাহিক রুটিন' : 'Weekly Routine', icon: <CalendarDays className="w-4 h-4" /> },
+        { id: 'resources', label: lang === 'bn' ? 'ব্যাচ ও রুম' : 'Batches & Rooms', icon: <Building2 className="w-4 h-4" /> },
         { id: 'attendance', label: lang === 'bn' ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="w-4 h-4" />, badge: attendance.length },
         { id: 'admissions', label: lang === 'bn' ? 'ভর্তি ও ফি' : 'Admissions & Fees', icon: <CreditCard className="w-4 h-4" />, badge: admissions.length },
         { id: 'notices', label: lang === 'bn' ? 'নোটিশ' : 'Notices', icon: <Megaphone className="w-4 h-4" />, badge: notices.length },

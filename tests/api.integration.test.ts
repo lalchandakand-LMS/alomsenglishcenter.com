@@ -7086,3 +7086,283 @@ test('in-app live-class notifications are private to the recipient and support r
     await db.run('DELETE FROM users WHERE uid IN (?, ?)', [studentA, studentB]);
   }
 });
+
+
+test('Branch Manager batch and room CRUD is branch-scoped and protects linked records', async () => {
+  const now = new Date().toISOString();
+  const marker = crypto.randomUUID();
+  const branchA = `qa-resources-branch-a-${marker}`;
+  const branchB = `qa-resources-branch-b-${marker}`;
+  const managerA = `qa-resources-manager-a-${marker}`;
+  const managerB = `qa-resources-manager-b-${marker}`;
+  const teacherA = `qa-resources-teacher-a-${marker}`;
+  const teacherB = `qa-resources-teacher-b-${marker}`;
+  const studentA = `qa-resources-student-a-${marker}`;
+  const courseA = `qa-resources-course-a-${marker}`;
+  const courseB = `qa-resources-course-b-${marker}`;
+  let batchA = '';
+  let batchB = '';
+  let roomA = '';
+  let roomB = '';
+  try {
+    for (const [id, name] of [[branchA, 'QA Resources A'], [branchB, 'QA Resources B']]) {
+      await db.run(
+        'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+        [id, name, name, '', '', 'Dhaka', '']
+      );
+    }
+    for (const [uid, role, branchId] of [
+      [managerA, 'branch_manager', branchA],
+      [managerB, 'branch_manager', branchB],
+      [teacherA, 'teacher', branchA],
+      [teacherB, 'teacher', branchB],
+      [studentA, 'student', branchA],
+    ]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, now]
+      );
+    }
+    for (const [courseId, teacherId, branchId, title] of [
+      [courseA, teacherA, branchA, 'QA Branch Resources Course A'],
+      [courseB, teacherB, branchB, 'QA Branch Resources Course B'],
+    ]) {
+      await db.run(
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         SELECT ?, ?, title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+         FROM courses WHERE id = ?`,
+        [courseId, title, teacherId, teacherId, branchId, now, now, 'ielts-band-8-mastery']
+      );
+    }
+
+    const managerTokenA = signSessionToken(managerA, 'branch_manager');
+    const managerTokenB = signSessionToken(managerB, 'branch_manager');
+
+    const createdBatch = await apiJson<{ batch: { id: string; branchId: string } }>('/api/branch/batches', {
+      method: 'POST', token: managerTokenA,
+      body: { branchId: branchB, courseId: courseA, name: 'QA Evening Batch', startsAt: '2030-01-01', endsAt: '2030-03-01' },
+    });
+    assert.equal(createdBatch.status, 201);
+    batchA = createdBatch.data.batch.id;
+    assert.equal(createdBatch.data.batch.branchId, branchA, 'A Branch Manager must not be able to override their assigned branch.');
+
+    const duplicateBatch = await apiJson('/api/branch/batches', {
+      method: 'POST', token: managerTokenA,
+      body: { courseId: courseA, name: 'qa evening batch' },
+    });
+    assert.equal(duplicateBatch.status, 409);
+
+    const foreignBatch = await apiJson('/api/branch/batches', {
+      method: 'POST', token: managerTokenB,
+      body: { branchId: branchA, courseId: courseA, name: 'Foreign Batch' },
+    });
+    assert.equal(foreignBatch.status, 403);
+
+    const ownResources = await apiJson<{ batches: Array<{ id: string; branchId: string }>; rooms: Array<{ id: string }> }>('/api/branch/resources', { token: managerTokenA });
+    assert.equal(ownResources.status, 200);
+    assert.ok(ownResources.data.batches.some((row) => row.id === batchA && row.branchId === branchA));
+    const foreignResources = await apiJson<{ batches: Array<{ id: string }>; rooms: Array<{ id: string }> }>('/api/branch/resources', { token: managerTokenB });
+    assert.equal(foreignResources.status, 200);
+    assert.equal(foreignResources.data.batches.some((row) => row.id === batchA), false);
+
+    const foreignBatchUpdate = await apiJson(`/api/branch/batches/${batchA}`, { method: 'PATCH', token: managerTokenB, body: { name: 'Hijacked Batch' } });
+    assert.equal(foreignBatchUpdate.status, 403);
+    const foreignBatchDelete = await apiJson(`/api/branch/batches/${batchA}`, { method: 'DELETE', token: managerTokenB });
+    assert.equal(foreignBatchDelete.status, 403);
+
+    const createdRoom = await apiJson<{ room: { id: string; branchId: string } }>('/api/branch/rooms', {
+      method: 'POST', token: managerTokenA,
+      body: { branchId: branchB, name: 'Room A-101', capacity: 32, location: 'First floor' },
+    });
+    assert.equal(createdRoom.status, 201);
+    roomA = createdRoom.data.room.id;
+    assert.equal(createdRoom.data.room.branchId, branchA);
+
+    const duplicateRoom = await apiJson('/api/branch/rooms', {
+      method: 'POST', token: managerTokenA, body: { name: 'room a-101', capacity: 32 },
+    });
+    assert.equal(duplicateRoom.status, 409);
+    const invalidRoom = await apiJson('/api/branch/rooms', {
+      method: 'POST', token: managerTokenA, body: { name: 'Room invalid', capacity: 501 },
+    });
+    assert.equal(invalidRoom.status, 400);
+
+    const foreignRoomUpdate = await apiJson(`/api/branch/rooms/${roomA}`, { method: 'PATCH', token: managerTokenB, body: { capacity: 40 } });
+    assert.equal(foreignRoomUpdate.status, 403);
+    const foreignRoomDelete = await apiJson(`/api/branch/rooms/${roomA}`, { method: 'DELETE', token: managerTokenB });
+    assert.equal(foreignRoomDelete.status, 403);
+
+    const updatedRoom = await apiJson<{ capacity: number }>(`/api/branch/rooms/${roomA}`, { method: 'PATCH', token: managerTokenA, body: { capacity: 40 } });
+    assert.equal(updatedRoom.status, 200);
+    assert.equal(updatedRoom.data.capacity, 40);
+
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+      [`qa-resources-enrollment-${marker}`, studentA, courseA, now, batchA, 'active']
+    );
+    const protectedDelete = await apiJson(`/api/branch/batches/${batchA}`, { method: 'DELETE', token: managerTokenA });
+    assert.equal(protectedDelete.status, 409, 'A batch with enrolled students must not be deleted.');
+    const deactivated = await apiJson<{ active: boolean }>(`/api/branch/batches/${batchA}`, { method: 'PATCH', token: managerTokenA, body: { active: false } });
+    assert.equal(deactivated.status, 200);
+    assert.equal(deactivated.data.active, false);
+
+    await db.run('DELETE FROM enrollments WHERE batch_id = ?', [batchA]);
+    const deletedBatch = await apiJson<{ deleted: string }>(`/api/branch/batches/${batchA}`, { method: 'DELETE', token: managerTokenA });
+    assert.equal(deletedBatch.status, 200);
+    batchA = '';
+
+    const deletedRoom = await apiJson<{ deleted: string }>(`/api/branch/rooms/${roomA}`, { method: 'DELETE', token: managerTokenA });
+    assert.equal(deletedRoom.status, 200);
+    roomA = '';
+
+    const adminCreatedBatch = await apiJson<{ batch: { id: string; branchId: string } }>('/api/branch/batches', {
+      method: 'POST', token: adminToken,
+      body: { branchId: branchB, courseId: courseB, name: 'Admin Managed Batch' },
+    });
+    assert.equal(adminCreatedBatch.status, 201);
+    batchB = adminCreatedBatch.data.batch.id;
+    assert.equal(adminCreatedBatch.data.batch.branchId, branchB);
+
+    const adminCreatedRoom = await apiJson<{ room: { id: string; branchId: string } }>('/api/branch/rooms', {
+      method: 'POST', token: adminToken,
+      body: { branchId: branchB, name: 'Admin Room B', capacity: 24 },
+    });
+    assert.equal(adminCreatedRoom.status, 201);
+    roomB = adminCreatedRoom.data.room.id;
+    assert.equal(adminCreatedRoom.data.room.branchId, branchB);
+  } finally {
+    if (batchA) await db.run('DELETE FROM course_batches WHERE id = ?', [batchA]);
+    if (batchB) await db.run('DELETE FROM course_batches WHERE id = ?', [batchB]);
+    if (roomA) await db.run('DELETE FROM branch_rooms WHERE id = ?', [roomA]);
+    if (roomB) await db.run('DELETE FROM branch_rooms WHERE id = ?', [roomB]);
+    await db.run('DELETE FROM enrollments WHERE user_id = ?', [studentA]);
+    await db.run('DELETE FROM courses WHERE id IN (?, ?)', [courseA, courseB]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?, ?)', [managerA, managerB, teacherA, teacherB, studentA]);
+    await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
+});
+
+test('Branch Manager batch and room CRUD stays inside the effective branch and preserves room-linked routines', async () => {
+  const now = new Date().toISOString();
+  const marker = crypto.randomUUID();
+  const branchA = `qa-branch-resources-a-${marker}`;
+  const branchB = `qa-branch-resources-b-${marker}`;
+  const managerA = `qa-branch-resources-manager-a-${marker}`;
+  const managerB = `qa-branch-resources-manager-b-${marker}`;
+  const teacherA = `qa-branch-resources-teacher-a-${marker}`;
+  const courseA = `qa-branch-resources-course-a-${marker}`;
+  const courseB = `qa-branch-resources-course-b-${marker}`;
+  const batchB = `qa-branch-resources-batch-b-${marker}`;
+  let batchA = '';
+  let roomA = '';
+  let routineId = '';
+  try {
+    for (const [id, name] of [[branchA, 'QA Resources Branch A'], [branchB, 'QA Resources Branch B']]) {
+      await db.run(
+        'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+        [id, name, name, '', '', 'Dhaka', '']
+      );
+    }
+    for (const [uid, role, branchId] of [
+      [managerA, 'branch_manager', branchA],
+      [managerB, 'branch_manager', branchB],
+      [teacherA, 'teacher', branchA],
+    ]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, now]
+      );
+    }
+    const seedCourse = await db.get<{ id: string }>('SELECT id FROM courses ORDER BY id LIMIT 1');
+    assert.ok(seedCourse, 'seed course is required for branch resource fixtures');
+    for (const [id, title, assignedBranch] of [
+      [courseA, 'QA Branch A Course', branchA],
+      [courseB, 'QA Branch B Course', branchB],
+    ]) {
+      await db.run(
+        `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+         SELECT ?, ?, title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+         FROM courses WHERE id = ?`,
+        [id, title, teacherA, teacherA, assignedBranch, now, now, seedCourse.id]
+      );
+    }
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchB, courseB, 'QA Foreign Batch', '2030-01-01', '2030-03-01', now]
+    );
+
+    const tokenA = signSessionToken(managerA, 'branch_manager');
+    const tokenB = signSessionToken(managerB, 'branch_manager');
+
+    const foreignCourseBatch = await apiJson('/api/branch/batches', {
+      method: 'POST', token: tokenA,
+      body: { courseId: courseB, name: 'Must Not Create', startsAt: '2030-01-01', endsAt: '2030-03-01' },
+    });
+    assert.equal(foreignCourseBatch.status, 403, 'An explicit course branch must take precedence over its instructor branch.');
+
+    const createdBatch = await apiJson<{ batch: { id: string; branchId: string; courseId: string } }>('/api/branch/batches', {
+      method: 'POST', token: tokenA,
+      body: { courseId: courseA, name: 'QA Evening Batch', startsAt: '2030-01-01', endsAt: '2030-03-01' },
+    });
+    assert.equal(createdBatch.status, 201);
+    batchA = createdBatch.data.batch.id;
+    assert.equal(createdBatch.data.batch.branchId, branchA);
+
+    const branchResources = await apiJson<{ batches: Array<{ id: string; branchId: string }>; rooms: Array<{ branchId: string }> }>('/api/branch/resources', { token: tokenA });
+    assert.equal(branchResources.status, 200);
+    assert.ok(branchResources.data.batches.some((item) => item.id === batchA));
+    assert.equal(branchResources.data.batches.some((item) => item.id === batchB), false, 'Branch A must not list batches for a course explicitly assigned to Branch B.');
+
+    const createdRoom = await apiJson<{ room: { id: string; branchId: string; name: string } }>('/api/branch/rooms', {
+      method: 'POST', token: tokenA,
+      body: { name: 'Room QA 1', capacity: 24, location: 'Second floor' },
+    });
+    assert.equal(createdRoom.status, 201);
+    roomA = createdRoom.data.room.id;
+    assert.equal(createdRoom.data.room.branchId, branchA);
+
+    const foreignRoomEdit = await apiJson(`/api/branch/rooms/${roomA}`, {
+      method: 'PATCH', token: tokenB, body: { name: 'Hijacked Room' },
+    });
+    assert.equal(foreignRoomEdit.status, 403);
+    const foreignBatchEdit = await apiJson(`/api/branch/batches/${batchA}`, {
+      method: 'PATCH', token: tokenB, body: { name: 'Hijacked Batch' },
+    });
+    assert.equal(foreignBatchEdit.status, 403);
+
+    const createdRoutine = await apiJson<{ id: string }>('/api/branch/class-routines', {
+      method: 'POST', token: tokenA,
+      body: { courseId: courseA, batchId: batchA, teacherId: teacherA, weekday: 3, startTime: '17:00', endTime: '18:00', mode: 'offline', room: 'Room QA 1' },
+    });
+    assert.equal(createdRoutine.status, 201);
+    routineId = createdRoutine.data.id;
+
+    const renamedRoom = await apiJson<{ name: string }>('/api/branch/rooms/' + roomA, {
+      method: 'PATCH', token: tokenA, body: { name: 'Room QA Renamed', capacity: 26, location: 'Third floor' },
+    });
+    assert.equal(renamedRoom.status, 200);
+    assert.equal(renamedRoom.data.name, 'Room QA Renamed');
+    const routines = await apiJson<{ routines: Array<{ id: string; room: string }> }>('/api/branch/class-routines', { token: tokenA });
+    assert.equal(routines.data.routines.find((item) => item.id === routineId)?.room, 'Room QA Renamed', 'Renaming a room must preserve linked weekly routine references.');
+
+    const usedRoomDelete = await apiJson('/api/branch/rooms/' + roomA, { method: 'DELETE', token: tokenA });
+    assert.equal(usedRoomDelete.status, 409, 'A room referenced by a weekly routine cannot be deleted.');
+    const usedBatchDelete = await apiJson('/api/branch/batches/' + batchA, { method: 'DELETE', token: tokenA });
+    assert.equal(usedBatchDelete.status, 409, 'A batch referenced by a weekly routine cannot be deleted.');
+
+    await db.run('UPDATE branches SET active = 0 WHERE id = ?', [branchA]);
+    const inactiveBranchEdit = await apiJson('/api/branch/rooms/' + roomA, {
+      method: 'PATCH', token: tokenA, body: { location: 'Should be denied' },
+    });
+    assert.equal(inactiveBranchEdit.status, 403, 'A manager cannot mutate resources after their branch is deactivated.');
+    await db.run('UPDATE branches SET active = 1 WHERE id = ?', [branchA]);
+  } finally {
+    if (routineId) await db.run('DELETE FROM branch_class_routines WHERE id = ?', [routineId]);
+    if (roomA) await db.run('DELETE FROM branch_rooms WHERE id = ?', [roomA]);
+    if (batchA) await db.run('DELETE FROM course_batches WHERE id = ?', [batchA]);
+    await db.run('DELETE FROM course_batches WHERE id = ?', [batchB]);
+    await db.run('DELETE FROM courses WHERE id IN (?, ?)', [courseA, courseB]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?)', [managerA, managerB, teacherA]);
+    await db.run('DELETE FROM branches WHERE id IN (?, ?)', [branchA, branchB]);
+  }
+});
