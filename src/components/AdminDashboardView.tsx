@@ -1247,7 +1247,7 @@ function AdminOperationsPanels({
   const saveBulkAttendance = async () => {
     const course = courses.find((item) => item.id === bulkCourseId && !item.trashed);
     if (!course) { setBulkRosterError('Select a course first.'); return; }
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(bulkSessionDate) || Number.isNaN(new Date(bulkSessionDate + 'T00:00:00.000Z').getTime())) { setBulkRosterError('Choose a valid session date.'); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bulkSessionDate) || Number.isNaN(new Date(bulkSessionDate + 'T00:00:00.000Z').getTime())) { setBulkRosterError('Choose a valid session date.'); return; }
     const selected = bulkRoster.filter((student) => Boolean(bulkAttendanceStatuses[student.uid]));
     if (!selected.length) { setBulkRosterError('Choose a status for at least one student.'); return; }
     setBulkAttendanceSaving(true); setBulkRosterError(null); setBulkAttendanceMessage(null);
