@@ -266,10 +266,8 @@ export function HomeShowcaseSections({
       '.aec-program-card',
       '.aec-course-card',
       '.aec-notice-update-card',
-      '.aec-custom-home-section',
       '.aec-magic-bento-card',
       '.aec-classroom-feature-card',
-      '.aec-glass-panel',
     ].join(', ');
 
     const staggerCardSweeps = () => {
