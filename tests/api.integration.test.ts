@@ -7000,3 +7000,98 @@ test('Live class reminder sweeps notify enrolled students and linked guardians o
     await db.run('DELETE FROM users WHERE uid IN (?, ?)', [studentUid, guardianUid]);
   }
 });
+
+
+test('live-class reminders notify only active students in the selected batch and linked guardians once per reminder window', async () => {
+  const now = new Date('2035-04-10T10:00:00.000Z');
+  const createdAt = now.toISOString();
+  const marker = crypto.randomUUID();
+  const branchId = `qa-reminder-branch-${marker}`;
+  const teacherUid = `qa-reminder-teacher-${marker}`;
+  const guardianUid = `qa-reminder-guardian-${marker}`;
+  const studentA = `qa-reminder-student-a-${marker}`;
+  const studentB = `qa-reminder-student-b-${marker}`;
+  const studentCompleted = `qa-reminder-student-completed-${marker}`;
+  const courseId = `qa-reminder-course-${marker}`;
+  const batchA = `qa-reminder-batch-a-${marker}`;
+  const batchB = `qa-reminder-batch-b-${marker}`;
+  const liveClassId = `qa-reminder-live-class-${marker}`;
+  try {
+    await db.run(
+      'INSERT INTO branches (id, name_bn, name_en, address_bn, address_en, city, phone, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)',
+      [branchId, 'QA Reminder', 'QA Reminder', '', '', 'Dhaka', '']
+    );
+    for (const [uid, role] of [
+      [teacherUid, 'teacher'],
+      [guardianUid, 'guardian'],
+      [studentA, 'student'],
+      [studentB, 'student'],
+      [studentCompleted, 'student'],
+    ]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', role, branchId, createdAt]
+      );
+    }
+    await db.run(
+      `INSERT INTO courses (id, title, title_bn, subtitle, subtitle_bn, category, level, instructor_name, instructor_id, branch_id, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, enrolled_count, lesson_count, published, trashed, syllabus_json, created_at, updated_at)
+       SELECT ?, 'QA Reminder Course', title_bn, subtitle, subtitle_bn, category, level, ?, ?, ?, price_bdt, original_price_bdt, duration_label, thumbnail_url, rating, 0, 0, 1, 0, '[]', ?, ?
+       FROM courses WHERE id = ?`,
+      [courseId, teacherUid, teacherUid, branchId, createdAt, createdAt, 'ielts-band-8-mastery']
+    );
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchA, courseId, 'QA Reminder Batch A', '2035-01-01', '2035-12-31', createdAt]
+    );
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchB, courseId, 'QA Reminder Batch B', '2035-01-01', '2035-12-31', createdAt]
+    );
+    for (const [studentId, batchId, status] of [
+      [studentA, batchA, 'active'],
+      [studentB, batchB, 'active'],
+      [studentCompleted, batchA, 'completed'],
+    ]) {
+      await db.run(
+        'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+        [`enr-${studentId}`, studentId, courseId, createdAt, batchId, status]
+      );
+    }
+    await db.run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [`gr-${studentA}`, guardianUid, `${guardianUid}@integration.test`, studentA, studentA, 'QA Reminder', 'QA', 90, 85, '', 'integration-test', createdAt]
+    );
+    await db.run(
+      'INSERT INTO live_classes (id, title, instructor_name, track, branch_id, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link, active, created_at, course_id, batch_id, class_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)',
+      [liveClassId, 'QA Batch A Live Class', teacherUid, 'IELTS', branchId, 'QA Reminder', 'In 10 minutes', new Date(now.getTime() + 10 * 60_000).toISOString(), 60, 50, 0, 'https://meet.example/qa-reminder', createdAt, courseId, batchA, 'external']
+    );
+
+    const firstSweep = await runLiveClassReminderSweep(now);
+    assert.equal(firstSweep.classesChecked, 1);
+    assert.equal(firstSweep.notificationsCreated, 2, 'Only the active student in Batch A and their linked guardian should receive a reminder.');
+
+    const studentNotifications = await db.all<{ user_id: string; reminder_type: string }>(
+      'SELECT user_id, reminder_type FROM user_notifications WHERE related_id = ? ORDER BY user_id',
+      [liveClassId]
+    );
+    assert.deepEqual(studentNotifications.map((row) => row.user_id).sort(), [guardianUid, studentA].sort());
+    assert.ok(studentNotifications.every((row) => row.reminder_type === '15m'));
+
+    const secondSweep = await runLiveClassReminderSweep(now);
+    assert.equal(secondSweep.notificationsCreated, 0, 'Repeated scheduler sweeps must not duplicate a reminder window.');
+
+    const studentBCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM user_notifications WHERE user_id = ?', [studentB]);
+    const completedCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM user_notifications WHERE user_id = ?', [studentCompleted]);
+    assert.equal(Number(studentBCount?.count), 0, 'Students in another batch of the same course must not receive this batch reminder.');
+    assert.equal(Number(completedCount?.count), 0, 'Completed enrollments must not receive upcoming class reminders.');
+  } finally {
+    await db.run('DELETE FROM user_notifications WHERE related_id = ?', [liveClassId]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [liveClassId]);
+    await db.run('DELETE FROM guardian_reports WHERE guardian_id = ?', [guardianUid]);
+    await db.run('DELETE FROM enrollments WHERE user_id IN (?, ?, ?)', [studentA, studentB, studentCompleted]);
+    await db.run('DELETE FROM course_batches WHERE id IN (?, ?)', [batchA, batchB]);
+    await db.run('DELETE FROM courses WHERE id = ?', [courseId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?, ?, ?, ?)', [teacherUid, guardianUid, studentA, studentB, studentCompleted]);
+    await db.run('DELETE FROM branches WHERE id = ?', [branchId]);
+  }
+});
