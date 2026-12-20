@@ -410,7 +410,7 @@ export function AdminDashboardView({
   onSignOut,
   lang,
 }: AdminDashboardViewProps) {
-  const { isDark, panelCls, mutedText } = usePortalTheme();
+  const { panelCls, mutedText } = usePortalTheme();
   const [activeTab, setActiveTab] = useState<AdminTab>('analytics');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinRequired, setPinRequired] = useState(false);
@@ -938,7 +938,6 @@ export function AdminDashboardView({
           branchManagerCount={branchManagerCount}
           campuses={cmsDraft.campuses || []}
           categories={cmsDraft.categories || []}
-          marketingCampaignCount={cmsDraft.marketingCampaigns?.length || 0}
           guardianReports={guardianReports}
           onReload={async () => {
             await loadOverview();
@@ -1197,7 +1196,6 @@ function AdminOperationsPanels({
   branchManagerCount,
   campuses,
   categories,
-  marketingCampaignCount,
   guardianReports,
   onReload,
   onNotify,
@@ -1232,7 +1230,6 @@ function AdminOperationsPanels({
   branchManagerCount: number | null;
   campuses: CampusItem[];
   categories: CategoryDefinition[];
-  marketingCampaignCount: number;
   guardianReports: GuardianReport[];
   onReload: () => Promise<void>;
   onNotify: (msg: string) => void;
@@ -2906,7 +2903,6 @@ function AdminOperationsPanels({
     const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
     const todayLate = todayAttendance.filter((item) => item.status === 'late').length;
     const todayAbsent = Math.max(0, todayTotal - todayPresent - todayLate);
-    const attendanceCourseCount = new Set(attendance.map((item) => item.courseId || item.courseTitle).filter(Boolean)).size;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
