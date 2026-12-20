@@ -4082,3 +4082,23 @@ h1, h2, h3, h4, .font-display {
   }
 }
 
+
+
+/* Keep the homepage card and admission badge light sweeps clearly visible. */
+.aec-hero-track-card::after,
+.aec-hero-track-tile::after {
+  animation-duration: 5.8s !important;
+  filter: blur(1.4px) brightness(1.22) !important;
+}
+.aec-admission-card-badge::after {
+  animation-duration: 4.2s !important;
+  filter: blur(.65px) brightness(1.35) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card::after,
+  .aec-hero-track-tile::after,
+  .aec-admission-card-badge::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
