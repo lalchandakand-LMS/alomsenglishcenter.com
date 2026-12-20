@@ -11,6 +11,7 @@ import { checkPersistentRateLimit, resetPersistentRateLimit, signSessionToken } 
 import { hashVerificationCode, setVerificationMailerForTests } from '../server/services/emailVerification.js';
 import { setLiveKitApiRequestOverrideForTests } from '../server/services/addonProviders.js';
 import { runLiveClassReminderSweep } from '../server/services/liveClassReminders.js';
+import { runLiveClassReminderSweep } from '../server/services/liveClassReminders.js';
 
 const TEMP_DB = `/tmp/aec-api-test-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`;
 
