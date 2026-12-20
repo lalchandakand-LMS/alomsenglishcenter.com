@@ -58,6 +58,7 @@ function BranchTabContent({
   attendance,
   admissions,
   notices,
+  liveClasses,
   onReload,
   onSelectTab,
   lang,
@@ -80,6 +81,11 @@ function BranchTabContent({
     createdAt: string;
   }>;
   notices: NonNullable<SiteSettings['notices']>;
+  liveClasses: Array<{
+    id: string; title: string; instructorName: string; track: string; branchName: string;
+    scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
+    courseId: string; batchId: string; classMode: string;
+  }>;
   onReload: () => Promise<void>;
   onSelectTab: (tab: BranchTab) => void;
   lang: AppLanguage;
@@ -390,7 +396,7 @@ function BranchTabContent({
             </section>
             <section className={`xl:col-span-5 rounded-2xl p-5 space-y-4 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('আজকের উপস্থিতির সারাংশ','Today’s Attendance Overview')}</h2><span className="text-[10px] text-slate-400">{toLocalizedDigits(todayAttendance.length,lang)} {t('রেকর্ড','records')}</span></div>
               {[{label:t('উপস্থিত','Present'),count:todayPresent,color:'bg-emerald-400'},{label:t('অনুপস্থিত','Absent'),count:todayAbsent,color:'bg-rose-400'},{label:t('দেরিতে','Late'),count:todayLate,color:'bg-amber-400'}].map((item)=><div key={item.label}><div className="mb-1 flex justify-between text-[11px]"><span>{item.label}</span><span className="font-mono tabular-nums">{toLocalizedDigits(item.count,lang)}</span></div><div className="h-2 overflow-hidden rounded-full bg-white/5"><div className={`h-full rounded-full ${item.color}`} style={{width:`${todayAttendance.length?item.count/todayAttendance.length*100:0}%`}}/></div></div>)}
-              <div className="rounded-xl border border-dashed border-cyan-300/20 p-3"><p className="text-xs font-bold">{t('আজকের ব্যাচ শিডিউল','Today’s Batch Schedule')}</p><p className={`mt-1 text-[10px] ${mutedText}`}>{t('ব্যাচ, রুম ও শিক্ষক বরাদ্দের শিডিউল ডেটা এখনো Branch API-তে নেই। তাই এখানে কোনো অনুমানভিত্তিক ক্লাস দেখানো হচ্ছে না।','Batch, room and teacher schedule data is not yet available in the Branch API. No sample classes are shown.')}</p><button type="button" onClick={()=>onSelectTab('attendance')} className="mt-3 rounded-lg bg-cyan-500 px-3 py-2 text-[10px] font-extrabold text-slate-950">{t('উপস্থিতি নিন','Mark Attendance')}</button></div>
+              <div className="rounded-xl border border-cyan-300/20 bg-slate-950/20 p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{t('আসন্ন ক্লাস শিডিউল','Upcoming Class Schedule')}</p><span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[10px] font-bold text-cyan-200">{toLocalizedDigits(liveClasses.length, lang)}</span></div><div className="mt-3 space-y-2">{liveClasses.slice(0,5).map((item)=><article key={item.id} className={`rounded-lg border border-white/10 p-2.5 ${subPanelCls}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold">{item.title}</p><span className="text-[10px] text-cyan-200">{item.scheduledAtLabel || new Date(item.scheduledIso).toLocaleString(isBn?'bn-BD':'en-GB')}</span></div><p className={`mt-1 text-[10px] ${mutedText}`}>{item.instructorName || t('শিক্ষক নির্ধারিত হয়নি','Instructor not assigned')} · {item.branchName || item.track} · {toLocalizedDigits(item.durationMinutes,lang)} {t('মিনিট','min')}</p></article>)}{liveClasses.length===0&&<p className={`text-[10px] ${mutedText}`}>{t('এই শাখার জন্য কোনো আসন্ন সক্রিয় লাইভ ক্লাস পাওয়া যায়নি।','No upcoming active live classes are scheduled for this branch.')}</p>}</div><button type="button" onClick={()=>onSelectTab('attendance')} className="mt-3 rounded-lg bg-cyan-500 px-3 py-2 text-[10px] font-extrabold text-slate-950">{t('উপস্থিতি নিন','Mark Attendance')}</button></div>
             </section>
           </div>
           <section className={`rounded-2xl p-5 space-y-3 ${panelCls}`}><div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{t('ক্যাম্পাস নোটিশ','Campus Notices')}</h2><button type="button" onClick={()=>onSelectTab('notices')} className="inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300"><Plus className="h-3.5 w-3.5"/>{t('নতুন নোটিশ','New Notice')}</button></div>{scopedNotices.slice(0,5).map((n)=><div key={n.id} className={`rounded-xl p-3 ${subPanelCls}`}><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold">{isBn?n.titleBn:n.titleEn}</p>{n.pinned&&<span className="inline-flex items-center gap-1 text-[10px] text-amber-300"><Pin className="h-3 w-3"/>{t('পিন করা','Pinned')}</span>}</div><p className={`mt-1 text-[10px] ${mutedText}`}>{isBn?n.bodyBn:n.bodyEn}</p><p className="mt-2 text-[10px] text-slate-500">{n.dateLabel} · {t('মেয়াদ নির্ধারিত নয়','No expiry configured')}</p></div>)}{scopedNotices.length===0&&<p className={`text-xs ${mutedText}`}>{t('এই ক্যাম্পাসে কোনো সক্রিয় নোটিশ নেই।','No active notices for this campus.')}</p>}</section>
@@ -579,6 +585,11 @@ export function BranchManagerPanelView({
     createdAt: string;
   }>>([]);
   const [notices, setNotices] = useState<NonNullable<SiteSettings['notices']>>([]);
+  const [liveClasses, setLiveClasses] = useState<Array<{
+    id: string; title: string; instructorName: string; track: string; branchName: string;
+    scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
+    courseId: string; batchId: string; classMode: string;
+  }>>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const allowed =
@@ -593,6 +604,7 @@ export function BranchManagerPanelView({
       setAttendance(data.attendance || []);
       setAdmissions(data.admissions || []);
       setNotices(data.notices || []);
+      setLiveClasses(data.liveClasses || []);
       await onRefreshBootstrap();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to load Branch Portal data.');
@@ -684,6 +696,7 @@ export function BranchManagerPanelView({
         attendance={attendance}
         admissions={admissions}
         notices={notices}
+        liveClasses={liveClasses}
         onReload={loadData}
         onSelectTab={setActiveTab}
         lang={lang}
