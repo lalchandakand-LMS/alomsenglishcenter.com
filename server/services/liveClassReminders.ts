@@ -145,36 +145,7 @@ export async function runLiveClassReminderSweep(now = new Date()) {
         for (const guardian of guardians) {
           if (await insertReminder(guardian, 'guardian', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
         }
-        continue;
-      } else {
-        continue;
-      }
-      const students = await db.all<ReminderRecipient>(
-        `SELECT DISTINCT u.uid, u.email, u.display_name
-         FROM enrollments e
-         INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
-         WHERE e.status = 'active' AND (${enrollmentClauses.join(' OR ')})`,
-        enrollmentParams
-      );
-      if (!students.length) continue;
-      const scheduledDate = new Date(liveClass.scheduled_iso);
-      const scheduledAtBn = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
-      const scheduledAtEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
-      for (const student of students) {
-        if (await insertReminder(student, 'student', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
-      }
-      const studentIds = [...new Set(students.map((student) => String(student.uid)))];
-      const guardians = await db.all<ReminderRecipient>(
-        `SELECT DISTINCT g.uid, g.email, g.display_name
-         FROM guardian_reports gr
-         INNER JOIN users g ON g.role = 'guardian' AND g.active = 1
-           AND (g.uid = gr.guardian_id OR LOWER(g.email) = LOWER(gr.guardian_email))
-         WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})`,
-        studentIds
-      );
-      for (const guardian of guardians) {
-        if (await insertReminder(guardian, 'guardian', liveClass, window, scheduledAtBn, scheduledAtEn)) notificationsCreated += 1;
-      }
+
     }
     return { classesChecked: classes.length, notificationsCreated };
   } finally {
