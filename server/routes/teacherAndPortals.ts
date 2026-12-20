@@ -1079,9 +1079,26 @@ portalsRouter.get(
             [branchId]
           );
       const settings = await getSiteSettings(db);
+      const assignedBranch = (settings.campuses || []).find((campus) => campus.id === branchId);
+      const assignedBranchName = String(assignedBranch?.nameEn || assignedBranch?.nameBn || '').trim();
+      const liveClassRows = await db.all<Record<string, unknown>>(
+        isAdmin
+          ? 'SELECT id, title, instructor_name, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30'
+          : 'SELECT id, title, instructor_name, track, branch_name, scheduled_at_label, scheduled_iso, duration_minutes, course_id, batch_id, class_mode FROM live_classes WHERE active = 1 AND scheduled_iso >= ? AND branch_name = ? ORDER BY scheduled_iso ASC, id ASC LIMIT 30',
+        isAdmin ? [new Date().toISOString()] : [new Date().toISOString(), assignedBranchName]
+      );
+      res.setHeader('Cache-Control', 'no-store');
       res.json({
         branches: settings.campuses || [],
         notices: settings.notices || [],
+        liveClasses: liveClassRows.map((row) => ({
+          id: String(row.id), title: String(row.title || ''),
+          instructorName: String(row.instructor_name || ''), track: String(row.track || ''),
+          branchName: String(row.branch_name || ''), scheduledAtLabel: String(row.scheduled_at_label || ''),
+          scheduledIso: String(row.scheduled_iso || ''), durationMinutes: Number(row.duration_minutes || 0),
+          courseId: String(row.course_id || ''), batchId: String(row.batch_id || ''),
+          classMode: String(row.class_mode || 'external'),
+        })),
         attendance: attendance.map((a) => ({
           id: String(a.id),
           studentId: String(a.student_id || ''),
