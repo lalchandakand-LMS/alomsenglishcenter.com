@@ -1422,7 +1422,7 @@ export function HomeShowcaseSections({
                 />
               </p>
               <p className="mt-1.5 text-xs font-semibold text-slate-300">
-                {lang === 'bn' ? 'অ্যাক্টিভ শিক্ষার্থী' : 'Active Learners'}
+                {lang === 'bn' ? copy.statsLearnersLabelBn : copy.statsLearnersLabelEn}
               </p>
             </div>
             <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
@@ -1430,7 +1430,7 @@ export function HomeShowcaseSections({
                 {toLocalizedDigits(stats.ratingScore.toFixed(1), lang)} / {toLocalizedDigits(5, lang)}
               </p>
               <p className="mt-1.5 text-xs font-semibold text-slate-300">
-                {lang === 'bn' ? 'গড় শিক্ষার্থী রেটিং' : 'Average Rating'}
+                {lang === 'bn' ? copy.statsRatingLabelBn : copy.statsRatingLabelEn}
               </p>
             </div>
             <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
@@ -1443,7 +1443,7 @@ export function HomeShowcaseSections({
                 />
               </p>
               <p className="mt-1.5 text-xs font-semibold text-slate-300">
-                {lang === 'bn' ? 'সাফল্য ও বোর্ড A+ হার' : 'Success & Mastery Rate'}
+                {lang === 'bn' ? copy.statsSuccessLabelBn : copy.statsSuccessLabelEn}
               </p>
             </div>
             <div className="aec-glass-card rounded-2xl bg-white/[0.04] border border-white/10 p-5">
@@ -1456,7 +1456,7 @@ export function HomeShowcaseSections({
                 />
               </p>
               <p className="mt-1.5 text-xs font-semibold text-slate-300">
-                {lang === 'bn' ? 'স্মার্ট ক্যাম্পাস ও লাইভ স্টুডিও' : 'Campuses & Live Studios'}
+                {lang === 'bn' ? copy.statsCampusLabelBn : copy.statsCampusLabelEn}
               </p>
             </div>
           </div>
@@ -1476,10 +1476,10 @@ export function HomeShowcaseSections({
                   {lang === 'bn' ? 'সাফল্যের গল্প' : 'SUCCESS STORIES'}
                 </span>
                 <h2 className="mt-3 text-2xl sm:text-3xl font-extrabold text-white">
-                  {lang === 'bn' ? 'শিক্ষার্থী ও অভিভাবকদের মতামত' : 'Student & Guardian Stories'}
+                  {lang === 'bn' ? copy.testimonialsHeadingBn : copy.testimonialsHeadingEn}
                 </h2>
                 <p className="mt-2 text-xs sm:text-sm text-slate-300">
-                  {lang === 'bn' ? 'আমাদের শিক্ষার্থী ও অভিভাবকদের অভিজ্ঞতা শুনুন' : 'Hear directly from our learners and their families'}
+                  {lang === 'bn' ? copy.testimonialsSubBn : copy.testimonialsSubEn}
                 </p>
               </div>
               {visibleTestimonials.length > 1 && (
@@ -1544,7 +1544,7 @@ export function HomeShowcaseSections({
         <motion.section {...revealMotion} data-aec-home-section="notices" style={sectionOrderStyle('notices')} hidden={settings.homeSectionVisibility?.notices === false} className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="rounded-3xl border border-white/10 bg-[#080B13] p-6 sm:p-8">
             <h2 className="text-xl font-extrabold mb-4">
-              {lang === 'bn' ? 'ক্যাম্পাস নোটিশ ও ব্যাচ আপডেট' : 'Campus Notice Board'}
+              {lang === 'bn' ? copy.noticesHeadingBn : copy.noticesHeadingEn}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {visibleNotices.slice(0, 6)
@@ -1679,12 +1679,12 @@ export function HomeShowcaseSections({
                 {lang === 'bn' ? 'AEC BOOK STORE' : 'AEC BOOK STORE'}
               </span>
               <h2 className="mt-3 text-2xl font-black leading-tight text-white sm:text-3xl">
-                {lang === 'bn' ? 'পড়াশোনার প্রয়োজনীয় বই এক জায়গায়' : 'Books and study materials in one place'}
+                {lang === 'bn' ? copy.storeHeadingBn : copy.storeHeadingEn}
               </h2>
               <p className="mt-2 text-sm leading-7 text-slate-300">
                 {lang === 'bn'
-                  ? 'HSC, SSC, স্কুল ও ইংরেজি শেখার জন্য প্রয়োজনীয় বই এবং PDF গাইড দেখুন।'
-                  : 'Explore printed books and PDF guides for HSC, SSC, school and English learning.'}
+                  ? copy.storeSubBn
+                  : copy.storeSubEn}
               </p>
             </div>
             <button
@@ -1692,7 +1692,7 @@ export function HomeShowcaseSections({
               onClick={() => onNavigateView?.('landing-store')}
               className="relative inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-400 px-6 py-3 text-sm font-extrabold text-[#170b04] shadow-lg shadow-orange-950/30 transition hover:-translate-y-1 hover:shadow-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-orange-300"
             >
-              {lang === 'bn' ? 'বুক স্টোর দেখুন' : 'Explore Book Store'}
+              {lang === 'bn' ? copy.storeCtaBn : copy.storeCtaEn}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
