@@ -1330,6 +1330,7 @@ function AdminOperationsPanels({
   const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
   const [bulkRoster, setBulkRoster] = useState<Array<{ uid: string; email: string; displayName: string; branchName: string }>>([]);
   const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
+  const bulkRosterRequestRef = useRef(0);
   const [bulkRosterTotal, setBulkRosterTotal] = useState(0);
   const [bulkRosterPage, setBulkRosterPage] = useState(1);
   const [bulkRosterTotalPages, setBulkRosterTotalPages] = useState(1);
@@ -1340,17 +1341,22 @@ function AdminOperationsPanels({
   const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
   const [bulkAttendanceMessage, setBulkAttendanceMessage] = useState<string | null>(null);
   const loadBulkAttendanceRoster = useCallback(async (courseId: string, page = 1, search = '') => {
+    const requestId = ++bulkRosterRequestRef.current;
     setBulkCourseId(courseId); setBulkRosterPage(page); setBulkRoster([]); setBulkAttendanceStatuses({});
     setBulkRosterTotal(0); setBulkRosterTotalPages(1); setBulkRosterHasMore(false);
     setBulkRosterError(null); setBulkAttendanceMessage(null);
-    if (!courseId) return;
+    if (!courseId) { setBulkRosterLoading(false); return; }
     setBulkRosterLoading(true);
     try {
       const result = await adminApi.getAdminAttendanceRoster(courseId, { page, limit: 100, search });
+      if (requestId !== bulkRosterRequestRef.current) return;
       setBulkRoster(result.students); setBulkRosterTotal(result.total); setBulkRosterPage(result.page);
       setBulkRosterTotalPages(result.totalPages); setBulkRosterHasMore(result.hasMore);
-    } catch (error) { setBulkRosterError(error instanceof Error ? error.message : 'Unable to load enrolled students.'); }
-    finally { setBulkRosterLoading(false); }
+    } catch (error) {
+      if (requestId === bulkRosterRequestRef.current) setBulkRosterError(error instanceof Error ? error.message : 'Unable to load enrolled students.');
+    } finally {
+      if (requestId === bulkRosterRequestRef.current) setBulkRosterLoading(false);
+    }
   }, [adminApi]);
   const saveBulkAttendance = async () => {
     const course = courses.find((item) => item.id === bulkCourseId && !item.trashed);
@@ -2206,7 +2212,7 @@ function AdminOperationsPanels({
         <section className={`${attendanceEntryMode === 'bulk' ? '' : 'hidden'} xl:col-span-4 rounded-2xl p-5 space-y-3 ${panelCls}`}>
           <div><h2 className="text-sm font-extrabold">Bulk Class Attendance</h2><p className={`text-[11px] mt-1 ${mutedText}`}>Load real enrolled students for one course and mark the class session together.</p></div>
           <label className={`block text-[11px] ${mutedText}`}>Course<select value={bulkCourseId} onChange={(event) => { setBulkRosterSearch(''); void loadBulkAttendanceRoster(event.target.value, 1, ''); }} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="">Select course</option>{courses.filter((course) => !course.trashed).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select></label>
-          <input aria-label="Search enrolled students for bulk attendance" value={bulkRosterSearch} onChange={(event) => { const search = event.target.value; setBulkRosterSearch(search); void loadBulkAttendanceRoster(bulkCourseId, 1, search); }} disabled={!bulkCourseId || bulkRosterLoading} placeholder="Search enrolled student name, email or branch…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls} disabled:opacity-50`} />
+          <input aria-label="Search enrolled students for bulk attendance" value={bulkRosterSearch} onChange={(event) => { const search = event.target.value; setBulkRosterSearch(search); void loadBulkAttendanceRoster(bulkCourseId, 1, search); }} disabled={!bulkCourseId} placeholder="Search enrolled student name, email or branch…" className={`w-full h-9 px-3 rounded-lg border text-xs ${inputCls} disabled:opacity-50`} />
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Session date<input type="date" value={bulkSessionDate} onChange={(event) => setBulkSessionDate(event.target.value)} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(event) => setBulkAttendanceMode(event.target.value as 'online' | 'offline')} className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label></div>
           <div className="flex flex-wrap items-center justify-between gap-2"><p className={`text-xs font-bold ${mutedText}`}>{bulkRosterTotal} matching students · Page {bulkRosterPage} of {bulkRosterTotalPages}</p><div className="flex items-center gap-2"><button type="button" disabled={bulkRosterLoading || bulkRosterPage <= 1 || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage - 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Previous</button><button type="button" disabled={bulkRosterLoading || !bulkRosterHasMore || bulkAttendanceSaving} onClick={() => void loadBulkAttendanceRoster(bulkCourseId, bulkRosterPage + 1, bulkRosterSearch)} className="rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40">Next</button><button type="button" disabled={!bulkRoster.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses(Object.fromEntries(bulkRoster.map((student) => [student.uid, 'present'])))} className="text-xs font-bold text-emerald-500 disabled:opacity-40">Mark page Present</button></div></div>
           <p className={`text-[10px] ${mutedText}`}>Mark and save attendance one page at a time. Changing page or search clears the unsaved selections on the current page.</p>
