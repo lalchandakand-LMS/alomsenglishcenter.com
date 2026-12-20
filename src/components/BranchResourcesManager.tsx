@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Building2, CalendarDays, DoorOpen, Edit2, Plus, RefreshCw, Save, Trash2, Users, X } from 'lucide-react';
+import { DoorOpen, Edit2, RefreshCw, Save, Trash2, Users, X } from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
 import { usePortalTheme } from '../hooks/usePortalTheme';
 import type { AppLanguage } from '../types/lms';
@@ -44,11 +44,11 @@ export function BranchResourcesManager({
       setBranchId((current) => current || assignedBranchId || nextOptions.branches[0]?.id || '');
       setMessage(null);
     } catch (error) {
-      setMessage({ type: 'error', text: error instanceof Error ? error.message : t('শাখার তথ্য লোড করা যায়নি।', 'Unable to load branch resources.') });
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : (bn ? 'শাখার তথ্য লোড করা যায়নি।' : 'Unable to load branch resources.') });
     } finally {
       setLoading(false);
     }
-  }, [assignedBranchId, t]);
+  }, [assignedBranchId, bn]);
 
   useEffect(() => { void load(); }, [load]);
 
