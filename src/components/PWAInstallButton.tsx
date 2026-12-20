@@ -50,11 +50,11 @@ export function PWAInstallButton({
             <p className="mt-1 text-xs text-slate-300">
               {isInstalled
                 ? lang === 'bn'
-                  ? 'অ্যাপ ইনস্টল করা আছে — অফলাইন ক্যাশ ও সেইফ ভার্সন আপডেট চালু।'
-                  : 'App installed — offline cache & non-destructive safe update enabled.'
+                  ? 'অ্যাপ ইনস্টল করা আছে — সেইফ ভার্সন আপডেট চালু।'
+                  : 'App installed — safe version updates are enabled.'
                 : lang === 'bn'
                   ? 'Android, iPhone ও Windows/Mac পিসিতে ইনস্টল করে দ্রুত ক্লাস করুন।'
-                  : 'Install as an independent native app on Android, iOS, Windows, or Mac.'}
+                  : 'Install the website as an app on supported Android, iOS, Windows, or Mac browsers.'}
             </p>
           </div>
         </div>
@@ -173,8 +173,8 @@ export function OfflineIndicator({ lang }: { lang: AppLanguage }) {
       <WifiOff className="w-3.5 h-3.5" />
       <span>
         {lang === 'bn'
-          ? 'আপনি অফলাইনে আছেন — সংরক্ষিত ক্লাস নোট ও লেসন দেখা যাচ্ছে।'
-          : 'You are offline — cached lessons remain available.'}
+          ? 'আপনি অফলাইনে আছেন — ওয়েবসাইটের ক্যাশ করা অংশ সীমিতভাবে পাওয়া যেতে পারে।'
+          : 'You are offline — some cached website assets may still be available.'}
       </span>
     </div>
   );
