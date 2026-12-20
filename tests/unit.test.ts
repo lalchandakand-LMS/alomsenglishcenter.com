@@ -924,11 +924,14 @@ test('Live class reminders are persisted, deduplicated and scoped to the signed-
   assert.match(reminderService, /'1h'/);
   assert.match(reminderService, /'24h'/);
   assert.match(reminderService, /dedupeKey/);
+  assert.match(reminderService, /liveClass\.scheduled_iso/);
+  assert.match(reminderService, /clearPendingLiveClassReminders/);
   assert.match(reminderService, /guardian_reports/);
   assert.match(reminderService, /runLiveClassReminderSweep/);
   assert.match(notificationRoutes, /WHERE user_id = \?/);
   assert.match(notificationRoutes, /WHERE id = \? AND user_id = \?/);
   assert.match(notificationRoutes, /WHERE user_id = \? AND read_at IS NULL/);
+  assert.match(portalRoutes, /clearPendingLiveClassReminders/);
   assert.match(serverIndex, /app\.use\('\/api\/notifications', notificationsRouter\)/);
   assert.match(serverIndex, /startLiveClassReminderScheduler\(\)/);
   assert.match(apiClient, /getNotifications/);
