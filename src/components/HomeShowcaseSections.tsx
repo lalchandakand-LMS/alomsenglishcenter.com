@@ -141,8 +141,6 @@ export function HomeShowcaseSections({
   });
   const [trialBusy, setTrialBusy] = useState(false);
   const [trialSubmitted, setTrialSubmitted] = useState(false);
-  const [activePhotoStoryIndex, setActivePhotoStoryIndex] = useState(0);
-  const [photoStoryPaused, setPhotoStoryPaused] = useState(false);
 
   const cdnBaseUrl = settings.seoMeta?.cdnBaseUrl;
   const resolvePhotoStoryImageUrl = (url: string) => {
@@ -229,6 +227,11 @@ export function HomeShowcaseSections({
   const studyResources = [...(settings.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? [])].filter((item) => item.active !== false).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   const photoStory = { ...SEED_SITE_SETTINGS.photoStoryCarousel!, ...(settings.photoStoryCarousel || {}) };
   const photoStoryImages = (photoStory.images || []).filter((photo) => photo.active && isSafeImageSrc(photo.url));
+  // The homepage is an editorial highlight strip, not a mirror of the full Admin gallery.
+  // Admin can explicitly feature images; if none are featured, show only the first four active items.
+  const homepagePhotoStoryImages = photoStoryImages.some((photo) => photo.featured)
+    ? photoStoryImages.filter((photo) => photo.featured).slice(0, 6)
+    : photoStoryImages.slice(0, 4);
   const admissionBanner = {
     ...SEED_SITE_SETTINGS.admissionBanner!,
     ...(settings.admissionBanner || {}),
@@ -253,19 +256,6 @@ export function HomeShowcaseSections({
   useEffect(() => {
     if (activeTestimonial >= visibleTestimonials.length) setActiveTestimonial(0);
   }, [activeTestimonial, visibleTestimonials.length]);
-
-  useEffect(() => {
-    if (!photoStory.enabled || photoStoryImages.length <= 1 || !animationsEnabled || prefersReducedMotion || photoStoryPaused) return;
-    const intervalMs = Math.min(15000, Math.max(2500, (Number(photoStory.speedSeconds) || 5) * 1000));
-    const timer = window.setInterval(() => {
-      setActivePhotoStoryIndex((current) => (current + 1) % photoStoryImages.length);
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [photoStory.enabled, photoStoryImages.length, photoStory.speedSeconds, animationsEnabled, prefersReducedMotion, photoStoryPaused]);
-
-  useEffect(() => {
-    if (activePhotoStoryIndex >= photoStoryImages.length) setActivePhotoStoryIndex(0);
-  }, [activePhotoStoryIndex, photoStoryImages.length]);
 
   const dynamicCategories = (settings.categories || SEED_SITE_SETTINGS.categories!)
     .filter((c) => c.active)
@@ -1643,8 +1633,8 @@ export function HomeShowcaseSections({
         </motion.section>
       )}
 
-      {/* Curated Social Updates carousel — managed from Admin > Website CMS > Photo Story. */}
-      {photoStory.enabled && photoStoryImages.length > 0 && (
+      {/* Editorial learning-journey strip — selected highlights only, not the complete Admin gallery. */}
+      {photoStory.enabled && homepagePhotoStoryImages.length > 0 && (
         <motion.section
           {...revealMotion}
           data-testid="home-photo-story-carousel"
@@ -1661,85 +1651,41 @@ export function HomeShowcaseSections({
             <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-white/25"><GraduationCap className="h-5 w-5" /></span>
           </div>
 
-          <div
-            className="mx-auto w-full max-w-5xl px-4 sm:px-6"
-            onMouseEnter={() => { if (photoStory.pauseOnHover) setPhotoStoryPaused(true); }}
-            onMouseLeave={() => setPhotoStoryPaused(false)}
-          >
-            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#0e0e12] shadow-[0_24px_72px_rgba(0,0,0,.48)]">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.img
-                  key={photoStoryImages[activePhotoStoryIndex]?.id || activePhotoStoryIndex}
-                  src={resolvePhotoStoryImageUrl(photoStoryImages[activePhotoStoryIndex].url)}
-                  alt={lang === 'bn' ? photoStoryImages[activePhotoStoryIndex].altBn : photoStoryImages[activePhotoStoryIndex].altEn}
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="block aspect-[16/9] w-full object-cover"
-                  initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.015 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                />
-              </AnimatePresence>
-
-              {photoStoryImages.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label={lang === 'bn' ? 'আগের ছবি' : 'Previous photo'}
-                    onClick={() => setActivePhotoStoryIndex((current) => (current - 1 + photoStoryImages.length) % photoStoryImages.length)}
-                    className="absolute left-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={lang === 'bn' ? 'পরের ছবি' : 'Next photo'}
-                    onClick={() => setActivePhotoStoryIndex((current) => (current + 1) % photoStoryImages.length)}
-                    className="absolute right-3 top-1/2 z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-black/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            {(photoStoryImages[activePhotoStoryIndex]?.captionBn || photoStoryImages[activePhotoStoryIndex]?.captionEn || photoStoryImages[activePhotoStoryIndex]?.category || photoStoryImages[activePhotoStoryIndex]?.sourceUrl) && (
-              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4 text-center shadow-lg backdrop-blur-xl sm:p-5">
-                <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
-                  {photoStoryImages[activePhotoStoryIndex]?.category && <span className="rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1 text-[10px] font-bold tracking-wide text-orange-200">{photoStoryImages[activePhotoStoryIndex].category}</span>}
-                  {photoStoryImages[activePhotoStoryIndex]?.publishedAt && <time dateTime={photoStoryImages[activePhotoStoryIndex].publishedAt} className="text-[11px] text-slate-400">{new Date(photoStoryImages[activePhotoStoryIndex].publishedAt + 'T00:00:00').toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>}
-                </div>
-                {(lang === 'bn' ? photoStoryImages[activePhotoStoryIndex]?.captionBn : photoStoryImages[activePhotoStoryIndex]?.captionEn) && <p className="mx-auto max-w-3xl text-sm font-semibold leading-7 text-white sm:text-base">{lang === 'bn' ? photoStoryImages[activePhotoStoryIndex].captionBn : photoStoryImages[activePhotoStoryIndex].captionEn}</p>}
-                {photoStoryImages[activePhotoStoryIndex]?.sourceUrl && isSafeExternalHttpUrl(photoStoryImages[activePhotoStoryIndex].sourceUrl) && (
-                  <a href={photoStoryImages[activePhotoStoryIndex].sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-200 transition hover:bg-blue-500/20">
-                    {lang === 'bn' ? 'Facebook-এ পোস্টটি দেখুন' : 'View original Facebook post'} <ArrowRight className="h-3.5 w-3.5" />
-                  </a>
-                )}
+          <div className="space-y-4">
+            {[homepagePhotoStoryImages, [...homepagePhotoStoryImages].reverse()].map((rowImages, rowIndex) => (
+              <div key={rowIndex} className="group relative overflow-hidden">
+                <motion.div
+                  className="flex w-max gap-4 px-2"
+                  animate={prefersReducedMotion || !animationsEnabled ? undefined : { x: ['0%', '-50%'] }}
+                  transition={prefersReducedMotion || !animationsEnabled ? undefined : { duration: Math.max(24, Number(photoStory.speedSeconds || 5) * 7), repeat: Infinity, ease: 'linear' }}
+                >
+                  {[...rowImages, ...rowImages].map((photo, index) => (
+                    <article key={`${rowIndex}-${photo.id}-${index}`} className="relative w-[min(76vw,340px)] shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#0e0e12] shadow-[0_18px_48px_rgba(0,0,0,.42)] sm:w-[360px]">
+                      <img
+                        src={resolvePhotoStoryImageUrl(photo.url)}
+                        alt={lang === 'bn' ? photo.altBn : photo.altEn}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="block aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.025]"
+                      />
+                      {(photo.captionBn || photo.captionEn || photo.category) && (
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-4 pt-10">
+                          {photo.category && <span className="mb-1 inline-flex rounded-full border border-orange-300/30 bg-orange-500/15 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-orange-100">{photo.category}</span>}
+                          {(lang === 'bn' ? photo.captionBn : photo.captionEn) && <p className="line-clamp-2 text-sm font-bold leading-6 text-white">{lang === 'bn' ? photo.captionBn : photo.captionEn}</p>}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </motion.div>
               </div>
-            )}
+            ))}
+          </div>
 
-            <div className="mt-5 flex justify-center">
-              <button type="button" onClick={() => onNavigateView('activities')} className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-500/10 px-5 py-2.5 text-xs font-extrabold text-orange-100 shadow-lg shadow-orange-950/20 transition hover:border-orange-200/50 hover:bg-orange-500/20">
-                {lang === 'bn' ? 'সব কার্যক্রম ও অর্জন দেখুন' : 'Explore all activities & achievements'} <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {photoStoryImages.length > 1 && (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label={lang === 'bn' ? 'ছবি নির্বাচন' : 'Choose photo'}>
-                {photoStoryImages.map((photo, index) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    aria-label={lang === 'bn' ? `ছবি ${index + 1}` : `Photo ${index + 1}`}
-                    aria-current={index === activePhotoStoryIndex ? 'true' : undefined}
-                    onClick={() => setActivePhotoStoryIndex(index)}
-                    className={`h-2.5 rounded-full transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${index === activePhotoStoryIndex ? 'w-8 bg-white' : 'w-2.5 bg-white/35 hover:bg-white/70'}`}
-                  />
-                ))}
-              </div>
-            )}
+          <div className="mt-7 flex justify-center px-4">
+            <button type="button" onClick={() => onNavigateView?.('activities')} className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-500/10 px-5 py-2.5 text-xs font-extrabold text-orange-100 shadow-lg shadow-orange-950/20 transition hover:border-orange-200/50 hover:bg-orange-500/20">
+              {lang === 'bn' ? 'সব কার্যক্রম ও অর্জন দেখুন' : 'Explore all activities & achievements'} <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </motion.section>
       )}
