@@ -4419,8 +4419,7 @@ h1, h2, h3, h4, .font-display {
 .aec-home-effects .aec-program-card,
 .aec-home-effects .aec-course-card,
 .aec-home-effects .aec-custom-home-section,
-.aec-home-effects .aec-notice-update-card,
-.aec-home-effects [class*="aec-card-"] {
+.aec-home-effects .aec-notice-update-card {
   position: relative;
   transform-style: preserve-3d;
   backface-visibility: hidden;
