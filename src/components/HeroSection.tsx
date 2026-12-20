@@ -391,7 +391,7 @@ export function HeroSection({
                       '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
                       '--aec-card-sweep-color': cardLightSweepColor,
                       '--aec-card-sweep-blur': cardLightSweepBlur,
-                      animationDelay: `${(index + 1) * 70}ms`,
+                      animationDelay: `${index * 0.72}s`,
                       '--aec-home-card-index': index,
                       background: isFeatured
                         ? 'linear-gradient(#111827, #111827) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
@@ -455,7 +455,7 @@ export function HeroSection({
                         <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill={`url(#aec-badge-gloss-${track.id})`} />
                         <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill="none" stroke={`url(#aec-badge-rim-${track.id})`} strokeWidth="1.2" />
                         <g clipPath={`url(#aec-badge-clip-${track.id})`}>
-                          <rect className="badge-sweep-beam" x="-90" y="0" width="58" height="64" fill="rgba(255,255,255,0.38)" />
+                          <rect className="badge-sweep-beam" x="-90" y="0" width="58" height="64" fill="rgba(255,255,255,0.38)" style={{ animationDelay: `${index * 0.72}s` }} />
                         </g>
                       </svg>
                       <span className="relative z-10 px-5 text-center font-bold text-white">{lang === 'bn' ? track.statusTagBn?.trim() || 'ভর্তি চলছে' : track.statusTagEn?.trim() || 'Admission Going On'}</span>
