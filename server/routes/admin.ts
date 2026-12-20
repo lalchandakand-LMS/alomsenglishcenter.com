@@ -1044,7 +1044,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
     trendStart.setUTCDate(1);
     trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
     const trendStartIso = trendStart.toISOString();
-    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, verifiedRevenueByMonthRows, attendanceCounts, admissionCounts, revenueByCategory] = await Promise.all([
+    const [userCounts, userRegistrations, courseCounts, enrollmentCounts, paymentCounts, paymentGatewayRows, verifiedRevenueByMonthRows, attendanceCounts, admissionCounts, revenueByCategory] = await Promise.all([
       db.all<{ role: string; total: number | string }>('SELECT role, COUNT(*) AS total FROM users GROUP BY role'),
       db.all<{ role: string; month: string; total: number | string }>(
         "SELECT role, SUBSTR(created_at, 1, 7) AS month, COUNT(*) AS total FROM users WHERE created_at >= ? AND role IN ('student', 'teacher') GROUP BY role, SUBSTR(created_at, 1, 7)",
@@ -1056,9 +1056,12 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       db.get<{ active: number | string; completed: number | string }>(
         "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
       ),
-      db.get<{ total_transactions: number | string; verified_count: number | string; verified_revenue: number | string; verified_revenue_today: number | string; pending_count: number | string; pending_revenue: number | string }>(
-        "SELECT COUNT(*) AS total_transactions, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified_count, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'verified' AND created_at >= ? AND created_at < ? THEN amount_bdt ELSE 0 END) AS verified_revenue_today, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue FROM payment_transactions",
+      db.get<{ total_transactions: number | string; verified_count: number | string; verified_revenue: number | string; verified_revenue_today: number | string; pending_count: number | string; pending_revenue: number | string; rejected_count: number | string }>(
+        "SELECT COUNT(*) AS total_transactions, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified_count, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'verified' AND created_at >= ? AND created_at < ? THEN amount_bdt ELSE 0 END) AS verified_revenue_today, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_count FROM payment_transactions",
         [todayStartIso, tomorrowStartIso]
+      ),
+      db.all<{ gateway: string; total: number | string; amount: number | string }>(
+        "SELECT COALESCE(NULLIF(TRIM(gateway), ''), 'Other') AS gateway, COUNT(*) AS total, SUM(amount_bdt) AS amount FROM payment_transactions GROUP BY COALESCE(NULLIF(TRIM(gateway), ''), 'Other') ORDER BY amount DESC, gateway ASC"
       ),
       db.all<{ month: string; revenue: number | string }>(
         "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
@@ -1068,8 +1071,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
         "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present, SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent, SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused, (SELECT COUNT(*) FROM attendance_records) AS all_time_total FROM attendance_records WHERE DATE(session_date) = ?",
         [today]
       ),
-      db.get<{ total: number | string; pending: number | string }>(
-        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending FROM admission_applications"
+      db.get<{ total: number | string; pending: number | string; approved: number | string; rejected: number | string }>(
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected FROM admission_applications"
       ),
       db.all<{ category: string; revenue: number | string; total: number | string }>(
         "SELECT COALESCE(NULLIF(TRIM(c.category), ''), 'Other') AS category, SUM(CASE WHEN e.status <> 'suspended' THEN e.amount_paid_bdt ELSE 0 END) AS revenue, COUNT(*) AS total FROM enrollments e LEFT JOIN courses c ON c.id = e.course_id GROUP BY COALESCE(NULLIF(TRIM(c.category), ''), 'Other') ORDER BY revenue DESC"
@@ -1107,6 +1110,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       verifiedRevenueTodayBdt: Number(paymentCounts?.verified_revenue_today || 0),
       pendingPaymentCount: Number(paymentCounts?.pending_count || 0),
       pendingRevenueBdt: Number(paymentCounts?.pending_revenue || 0),
+      rejectedPaymentCount: Number(paymentCounts?.rejected_count || 0),
+      paymentGatewayBreakdown: paymentGatewayRows.map((row) => ({ gateway: String(row.gateway || 'Other'), count: Number(row.total || 0), amountBdt: Number(row.amount || 0) })),
       attendanceTotalToday: Number(attendanceCounts?.total || 0),
       attendancePresentToday: Number(attendanceCounts?.present || 0),
       attendanceLateToday: Number(attendanceCounts?.late || 0),
@@ -1115,6 +1120,8 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       totalAttendanceRecords: Number(attendanceCounts?.all_time_total || 0),
       totalAdmissionApplications: Number(admissionCounts?.total || 0),
       pendingAdmissionApplications: Number(admissionCounts?.pending || 0),
+      approvedAdmissionApplications: Number(admissionCounts?.approved || 0),
+      rejectedAdmissionApplications: Number(admissionCounts?.rejected || 0),
       revenueByCategory: revenueByCategory.map((row) => ({
         category: row.category,
         revenueBdt: Number(row.revenue || 0),
