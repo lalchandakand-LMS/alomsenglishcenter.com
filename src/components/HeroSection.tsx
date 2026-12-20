@@ -361,7 +361,6 @@ export function HeroSection({
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                     onMouseMove={(event) => {
                       if (prefersReducedMotion) return;
                       const rect = event.currentTarget.getBoundingClientRect();
@@ -393,12 +392,10 @@ export function HeroSection({
                       '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${index * 0.72}s`,
                       '--aec-home-card-index': index,
-                      background: isFeatured
-                        ? 'linear-gradient(#111827, #111827) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
-                        : 'linear-gradient(#111827, #111827) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
                     } as CSSProperties}
                   >
-                    <span className={`aec-hero-track-photo card-inner-tile relative block h-[146px] w-full overflow-hidden bg-slate-900 ${isFeatured ? 'card-inner-active' : 'card-inner-muted'}`}>
+                    <span className={`aec-hero-track-photo ${isFeatured ? 'card-inner-active' : 'card-inner-muted'}`}>
+                      <span className="card-inner-tile relative block h-[146px] w-full overflow-hidden">
                       {track.imageUrl && isSafeImageSrc(track.imageUrl) ? (
                         <img
                           src={resolveCdnImageUrl(track.imageUrl, cdnBaseUrl)}
@@ -413,6 +410,7 @@ export function HeroSection({
                       <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/55 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.08em] text-white shadow-lg backdrop-blur-md">
                         <TrackIcon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{track.badge}</span>
+                      </span>
                       </span>
                     </span>
                     <span className="aec-hero-track-title flex min-h-[3.1em] w-full items-center justify-center px-2.5 py-3 text-center text-[clamp(13px,2.55vw,16px)] font-bold leading-[1.35] tracking-[-0.015em] text-white [text-wrap:balance]">
