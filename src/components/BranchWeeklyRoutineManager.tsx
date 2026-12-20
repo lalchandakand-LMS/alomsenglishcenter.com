@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CalendarClock, Check, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { CalendarClock, Check, Edit2, Loader2, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { AppLanguage } from '../i18n/translations';
 import { apiClient } from '../lib/apiClient';
 import { usePortalTheme } from './PortalWorkspaceShell';
@@ -7,16 +7,16 @@ import { usePortalTheme } from './PortalWorkspaceShell';
 type RoutineOptions = Awaited<ReturnType<typeof apiClient.getBranchLiveClassOptions>>;
 type RoutineRow = Awaited<ReturnType<typeof apiClient.getBranchClassRoutines>>[number];
 type RoutineForm = {
-  courseId: string; batchId: string; teacherId: string; weekday: number;
+  branchId: string; courseId: string; batchId: string; teacherId: string;
   startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room: string;
 };
 
-const emptyForm = (): RoutineForm => ({
-  courseId: '', batchId: '', teacherId: '', weekday: 0,
+const emptyForm = (branchId = ''): RoutineForm => ({
+  branchId, courseId: '', batchId: '', teacherId: '', weekday: 0,
   startTime: '17:00', endTime: '18:00', mode: 'offline', room: '',
 });
 
-export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
+export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBranchId = '' }: { lang: AppLanguage; isAdmin?: boolean; assignedBranchId?: string }) {
   const { panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const bn = lang === 'bn';
   const t = (bnText: string, enText: string) => bn ? bnText : enText;
@@ -25,10 +25,11 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
     : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const [rows, setRows] = useState<RoutineRow[]>([]);
   const [options, setOptions] = useState<RoutineOptions | null>(null);
-  const [form, setForm] = useState<RoutineForm>(emptyForm);
+  const [form, setForm] = useState<RoutineForm>(() => emptyForm(assignedBranchId));
   const [editingId, setEditingId] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState('');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -46,10 +47,14 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
     } finally {
       setLoading(false);
     }
-  }, [bn]);
+  }, [bn, assignedBranchId]);
 
   useEffect(() => { void load(); }, [load]);
 
+  const availableCourses = useMemo(() => (options?.courses || []).filter((course) => {
+    const teacher = options?.teachers.find((item) => item.id === course.instructorId);
+    return !form.branchId || teacher?.branchId === form.branchId;
+  }), [options, form.branchId]);
   const availableBatches = useMemo(
     () => (options?.batches || []).filter((batch) => batch.courseId === form.courseId),
     [options, form.courseId],
@@ -58,7 +63,8 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
 
   const resetForm = () => {
     setEditingId('');
-    setForm(emptyForm());
+    setForm(emptyForm(assignedBranchId || options?.branches[0]?.id || ''));
+    setPendingDeleteId('');
   };
 
   const save = async (event: FormEvent) => {
@@ -71,6 +77,7 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
     setSaving(true);
     try {
       const payload = {
+        branchId: form.branchId,
         courseId: form.courseId, batchId: form.batchId, teacherId: form.teacherId,
         weekday: Number(form.weekday), startTime: form.startTime, endTime: form.endTime,
         mode: form.mode, room: form.room.trim(),
@@ -89,12 +96,27 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
 
   const edit = (row: RoutineRow) => {
     setEditingId(row.id);
+    setPendingDeleteId('');
     setForm({
+      branchId: row.branchId,
       courseId: row.courseId, batchId: row.batchId, teacherId: row.teacherId,
       weekday: row.weekday, startTime: row.startTime, endTime: row.endTime,
       mode: row.mode as RoutineForm['mode'], room: row.room,
     });
     setMessage(null);
+  };
+
+  const remove = async (row: RoutineRow) => {
+    setMessage(null);
+    try {
+      await apiClient.deleteBranchClassRoutine(row.id);
+      setPendingDeleteId('');
+      if (editingId === row.id) resetForm();
+      await load();
+      setMessage({ type: 'success', text: t('রুটিন মুছে ফেলা হয়েছে।', 'Routine deleted.') });
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : t('রুটিন মুছে ফেলা যায়নি।', 'Unable to delete routine.') });
+    }
   };
 
   const toggle = async (row: RoutineRow) => {
@@ -131,13 +153,19 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
             <h3 className="text-sm font-black">{editingId ? t('রুটিন সম্পাদনা', 'Edit Routine') : t('নতুন রুটিন', 'New Routine')}</h3>
             {editingId && <button type="button" onClick={resetForm} aria-label={t('বাতিল', 'Cancel')} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10"><X className="h-4 w-4" /></button>}
           </div>
+          {isAdmin && <label className="block text-[11px] font-bold">{t('শাখা', 'Branch')}
+            <select required value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value, courseId: '', batchId: '', teacherId: '' })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}>
+              <option value="">{t('শাখা নির্বাচন করুন', 'Select branch')}</option>
+              {(options?.branches || []).map((item) => <option key={item.id} value={item.id}>{item.nameBn || item.nameEn}</option>)}
+            </select>
+          </label>}
           <label className="block text-[11px] font-bold">{t('কোর্স', 'Course')}
             <select required value={form.courseId} onChange={(e) => {
               const course = options?.courses.find((item) => item.id === e.target.value);
               setForm({ ...form, courseId: e.target.value, teacherId: course?.instructorId || '', batchId: '' });
             }} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}>
               <option value="">{t('কোর্স নির্বাচন করুন', 'Select course')}</option>
-              {(options?.courses || []).map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+              {availableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
             </select>
           </label>
           <label className="block text-[11px] font-bold">{t('ব্যাচ', 'Batch')}
@@ -166,7 +194,7 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {editingId ? t('পরিবর্তন সংরক্ষণ', 'Save changes') : t('রুটিন প্রকাশ করুন', 'Publish routine')}
           </button>
-          {!options?.courses.length && !loading && <p className="text-[10px] text-amber-300">{t('এই শাখায় সক্রিয় কোর্স পাওয়া যায়নি।', 'No active courses are available for this branch.')}</p>}
+          {!availableCourses.length && !loading && <p className="text-[10px] text-amber-300">{t('এই শাখায় সক্রিয় কোর্স পাওয়া যায়নি।', 'No active courses are available for this branch.')}</p>}
         </form>
 
         <section className={`space-y-3 rounded-2xl border p-4 sm:p-5 ${panelCls}`}>
@@ -180,10 +208,12 @@ export function BranchWeeklyRoutineManager({ lang }: { lang: AppLanguage }) {
                   <p className={`mt-1 text-[10px] ${mutedText}`}>{row.mode === 'online' ? t('অনলাইন', 'Online') : row.mode === 'hybrid' ? t('হাইব্রিড', 'Hybrid') : t('অফলাইন', 'Offline')}{row.room ? ' · ' + row.room : ''}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => edit(row)} className="rounded-lg border border-white/10 p-2 text-cyan-300 hover:bg-white/5" aria-label={t('সম্পাদনা', 'Edit')}><Check className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => edit(row)} className="rounded-lg border border-white/10 p-2 text-cyan-300 hover:bg-white/5" aria-label={t('সম্পাদনা', 'Edit')}><Edit2 className="h-3.5 w-3.5" /></button>
                   <button type="button" onClick={() => void toggle(row)} className="rounded-lg border border-white/10 px-2.5 py-2 text-[10px] font-bold text-amber-300 hover:bg-white/5">{row.active ? t('নিষ্ক্রিয় করুন', 'Deactivate') : t('সক্রিয় করুন', 'Activate')}</button>
+                  <button type="button" onClick={() => setPendingDeleteId(row.id)} className="rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:bg-rose-500/10" aria-label={t('মুছুন', 'Delete')}><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
+              {pendingDeleteId === row.id && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/20 bg-rose-500/5 p-2.5"><p className="text-[10px] text-rose-200">{t('এই সাপ্তাহিক রুটিন মুছে ফেলবেন?', 'Delete this weekly routine?')}</p><div className="flex gap-2"><button type="button" onClick={() => setPendingDeleteId('')} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] font-bold">{t('বাতিল', 'Cancel')}</button><button type="button" onClick={() => void remove(row)} className="rounded-lg bg-rose-500 px-3 py-1.5 text-[10px] font-black text-white">{t('নিশ্চিত মুছুন', 'Confirm delete')}</button></div></div>}
             </article>)}
           </div>}
         </section>
