@@ -720,12 +720,12 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
-  getBranchClassRoutines: () =>
+  getBranchClassRoutines: (branchId = '') =>
     request<{ routines: Array<{
       id: string; branchId: string; courseId: string; batchId: string; teacherId: string;
       weekday: number; startTime: string; endTime: string; mode: string; room: string;
       active: boolean; branchName: string; courseTitle: string; batchName: string; teacherName: string;
-    }> }>('/api/branch/class-routines').then((r) => r.routines),
+    }> }>(`/api/branch/class-routines${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`).then((r) => r.routines),
 
   createBranchClassRoutine: (payload: {
     courseId: string; batchId: string; teacherId: string; weekday: number;
