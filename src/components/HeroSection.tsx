@@ -366,8 +366,13 @@ export function HeroSection({
                     initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
-                    className={`aec-hero-track-card group w-full overflow-hidden ${isFeatured ? 'aec-hero-track-card--featured' : ''} ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
+                    className={`aec-hero-track-card card-3d-tilt ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                     style={{
+                      '--aec-card-tile-gradient': index < 2
+                        ? 'linear-gradient(155deg, rgba(108,226,255,0.96) 0%, rgba(56,174,255,0.9) 50%, rgba(64,114,255,0.94) 100%)'
+                        : index === 2
+                          ? 'linear-gradient(155deg, rgba(255,212,74,0.96) 0%, rgba(255,162,68,0.92) 50%, rgba(255,108,56,0.94) 100%)'
+                          : 'linear-gradient(155deg, rgba(72,240,128,0.95) 0%, rgba(24,198,92,0.9) 52%, rgba(12,162,70,0.94) 100%)',
                       '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
       '--aec-card-sweep-width': cardLightSweepWidth,
                       '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
@@ -380,7 +385,7 @@ export function HeroSection({
                         : 'linear-gradient(#111827, #111827) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
                     } as CSSProperties}
                   >
-                    <span className="aec-hero-track-photo relative block aspect-[4/3] w-full overflow-hidden rounded-t-[1.05rem] bg-slate-900">
+                    <span className={`aec-hero-track-photo card-inner-tile relative block h-[146px] w-full overflow-hidden bg-slate-900 ${isFeatured ? 'card-inner-active' : 'card-inner-muted'}`}>
                       {track.imageUrl && isSafeImageSrc(track.imageUrl) ? (
                         <img
                           src={resolveCdnImageUrl(track.imageUrl, cdnBaseUrl)}
@@ -410,11 +415,37 @@ export function HeroSection({
                     className={`aec-admission-card-badge mt-2 inline-flex max-w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-red-200/90 bg-red-600 px-4 py-2 text-[12px] font-extrabold leading-[1.3] tracking-[0.01em] text-white shadow-[0_0_16px_rgba(239,38,38,.62)] transition duration-200 hover:scale-105 hover:bg-red-500 hover:shadow-[0_0_22px_rgba(239,38,38,.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:scale-95 sm:px-5 sm:text-[13px] ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
                     style={{ "--aec-card-sweep-speed": `${cardLightSweepSpeed}s`, "--aec-card-sweep-brightness": String(cardLightSweepBrightness), "--aec-card-sweep-color": cardLightSweepColor, "--aec-card-sweep-blur": cardLightSweepBlur, "--aec-card-sweep-width": cardLightSweepWidth } as CSSProperties}
                   >
-                    <span className="aec-admission-badge-content inline-flex items-center justify-center gap-1">
-                      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-yellow-200" aria-hidden="true" />
-                      {lang === 'bn'
-                        ? track.statusTagBn?.trim() || 'ভর্তি চলছে'
-                        : track.statusTagEn?.trim() || 'Admission Going On'}
+                    <span className="aec-admission-badge-content badge-glass-glow relative inline-flex h-16 w-[166px] max-w-full items-center justify-center">
+                      <svg viewBox="0 0 166 64" width="166" height="64" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
+                        <defs>
+                          <linearGradient id={`aec-badge-bg-${track.id}`} x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="rgba(182,4,2,0.92)" />
+                            <stop offset="34%" stopColor="rgba(216,36,0,0.92)" />
+                            <stop offset="72%" stopColor="rgba(228,92,0,0.92)" />
+                            <stop offset="100%" stopColor="rgba(232,118,0,0.95)" />
+                          </linearGradient>
+                          <linearGradient id={`aec-badge-gloss-${track.id}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
+                            <stop offset="58%" stopColor="rgba(255,255,255,0.04)" />
+                            <stop offset="100%" stopColor="transparent" />
+                          </linearGradient>
+                          <linearGradient id={`aec-badge-rim-${track.id}`} x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="rgba(255,232,200,0.56)" />
+                            <stop offset="50%" stopColor="rgba(255,210,165,0.22)" />
+                            <stop offset="100%" stopColor="rgba(255,224,180,0.44)" />
+                          </linearGradient>
+                          <clipPath id={`aec-badge-clip-${track.id}`}>
+                            <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" />
+                          </clipPath>
+                        </defs>
+                        <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill={`url(#aec-badge-bg-${track.id})`} />
+                        <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill={`url(#aec-badge-gloss-${track.id})`} />
+                        <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill="none" stroke={`url(#aec-badge-rim-${track.id})`} strokeWidth="1.2" />
+                        <g clipPath={`url(#aec-badge-clip-${track.id})`}>
+                          <rect className="badge-sweep-beam" x="-90" y="0" width="58" height="64" fill="rgba(255,255,255,0.38)" />
+                        </g>
+                      </svg>
+                      <span className="relative z-10 px-5 text-center font-bold text-white">{lang === 'bn' ? track.statusTagBn?.trim() || 'ভর্তি চলছে' : track.statusTagEn?.trim() || 'Admission Going On'}</span>
                     </span>
                   </button>
 
