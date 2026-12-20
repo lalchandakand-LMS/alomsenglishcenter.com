@@ -1689,6 +1689,13 @@ portalsRouter.get(
     try {
       const user = req.user!;
       const db = getDb();
+      const pageSize = 25;
+      const parsePage = (value: unknown) => {
+        const parsed = Number.parseInt(String(value ?? '1'), 10);
+        return Number.isFinite(parsed) ? Math.max(1, Math.min(100000, parsed)) : 1;
+      };
+      const attendancePage = parsePage(req.query.attendancePage);
+      const paymentPage = parsePage(req.query.paymentPage);
       const linkedReports = user.role === 'admin'
         ? await db.all<Record<string, unknown>>('SELECT student_id, branch_name FROM guardian_reports')
         : await db.all<Record<string, unknown>>(
@@ -1703,23 +1710,23 @@ portalsRouter.get(
       );
       if (studentIds.length === 0) {
         res.setHeader('Cache-Control', 'no-store');
-        res.json({ attendance: [], payments: [], liveClasses: [], notices, attendanceTotal: 0, paymentTotal: 0 });
+        res.json({ attendance: [], payments: [], liveClasses: [], notices, attendanceTotal: 0, paymentTotal: 0, attendancePage, paymentPage, pageSize });
         return;
       }
 
       const placeholders = studentIds.map(() => '?').join(', ');
       const [attendanceRows, attendanceCount, paymentRows, paymentCount, enrollmentRows] = await Promise.all([
         db.all<Record<string, unknown>>(
-          `SELECT * FROM attendance_records WHERE student_id IN (${placeholders}) ORDER BY session_date DESC, created_at DESC LIMIT 200`,
-          studentIds
+          `SELECT * FROM attendance_records WHERE student_id IN (${placeholders}) ORDER BY session_date DESC, created_at DESC LIMIT ? OFFSET ?`,
+          [...studentIds, pageSize, (attendancePage - 1) * pageSize]
         ),
         db.get<{ total: number | string }>(
           `SELECT COUNT(*) AS total FROM attendance_records WHERE student_id IN (${placeholders})`,
           studentIds
         ),
         db.all<Record<string, unknown>>(
-          `SELECT * FROM payment_transactions WHERE user_id IN (${placeholders}) ORDER BY created_at DESC LIMIT 200`,
-          studentIds
+          `SELECT * FROM payment_transactions WHERE user_id IN (${placeholders}) ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+          [...studentIds, pageSize, (paymentPage - 1) * pageSize]
         ),
         db.get<{ total: number | string }>(
           `SELECT COUNT(*) AS total FROM payment_transactions WHERE user_id IN (${placeholders})`,
@@ -1813,6 +1820,9 @@ portalsRouter.get(
         notices,
         attendanceTotal: Number(attendanceCount?.total || 0),
         paymentTotal: Number(paymentCount?.total || 0),
+        attendancePage,
+        paymentPage,
+        pageSize,
       });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load guardian workspace.' });
