@@ -802,7 +802,6 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-course-card::after,
         .aec-home-effects .aec-notice-update-card::after,
         .aec-home-effects .aec-custom-home-section::after,
-        .aec-home-effects .aec-glass-panel::after,
         .aec-home-effects .aec-magic-bento-card::after,
         .aec-home-effects .aec-classroom-feature-card::after {
           content: "";
@@ -836,7 +835,6 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-course-card:hover::after,
         .aec-home-effects .aec-notice-update-card:hover::after,
         .aec-home-effects .aec-custom-home-section:hover::after,
-        .aec-home-effects .aec-glass-panel:hover::after,
         .aec-home-effects .aec-magic-bento-card:hover::after,
         .aec-home-effects .aec-classroom-feature-card:hover::after { animation-duration: 3.2s; }
         .aec-home-effects .aec-glass-card h3,
@@ -848,7 +846,6 @@ export function HomeShowcaseSections({
         .aec-home-effects[data-aec-motion="false"] .aec-course-card::after,
         .aec-home-effects[data-aec-motion="false"] .aec-notice-update-card::after,
         .aec-home-effects[data-aec-motion="false"] .aec-custom-home-section::after,
-        .aec-home-effects[data-aec-motion="false"] .aec-glass-panel::after,
         .aec-home-effects[data-aec-motion="false"] .aec-magic-bento-card::after,
         .aec-home-effects[data-aec-motion="false"] .aec-classroom-feature-card::after { animation: none !important; opacity: 0 !important; }
         @media (max-width: 639px) {
@@ -1005,6 +1002,7 @@ export function HomeShowcaseSections({
                   onClick={() => setTrialForm((prev) => ({ ...prev, branch: camp.nameEn }))}
                   aria-pressed={selected}
                   className={`aec-glass-card aec-glass-sweep aec-classroom-feature-card aec-magic-bento-card min-w-0 h-full w-full rounded-2xl border p-4 text-left transition-all duration-300 hover:scale-[1.03] ${selected ? 'border-[#1CAB55] bg-white/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),0_0_24px_rgba(28,171,85,0.16)]' : 'border-white/[0.15] bg-white/[0.04] hover:border-white/35'}`}
+                  style={{ '--aec-home-card-index': idx } as CSSProperties}
                 >
                   {camp.imageUrl && isSafeImageSrc(camp.imageUrl) && (
                     <span className="relative z-10 mb-3 block aspect-[16/9] overflow-hidden rounded-xl border border-white/10 bg-black/30">
@@ -1042,6 +1040,7 @@ export function HomeShowcaseSections({
                   openTrial();
                 }}
                 className={`aec-program-card aec-glass-sweep relative flex h-[215px] w-full min-w-0 flex-col rounded-[28px] sm:rounded-[34px] p-3 text-left transition-all duration-300 hover:scale-105 ${prog.highlighted ? 'aec-program-card--featured' : 'border border-white/20'}`}
+                style={{ '--aec-home-card-index': campuses.length + idx } as CSSProperties}
               >
                 <span className="relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-[20px] p-3" style={{ textAlign: prog.textAlign || 'center', background: `linear-gradient(135deg,${prog.colorFrom || ['#EF4444','#3B82F6','#DC2626','#EA580C','#991B1B','#1E293B'][idx % 6]},${prog.colorTo || ['#B91C1C','#1D4ED8','#991B1B','#9A3412','#450A0A','#0F172A'][idx % 6]})` }}>
                   {prog.imageUrl && isSafeImageSrc(prog.imageUrl) && <img src={resolveCdnImageUrl(prog.imageUrl, cdnBaseUrl)} alt="" aria-hidden="true" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full" style={{ objectFit: prog.imageFit || 'cover', opacity: Math.max(0, Math.min(100, prog.imageOpacity ?? 35)) / 100 }} />}
