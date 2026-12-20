@@ -163,31 +163,31 @@ export function HeroSection({
       : settings.floatingEnrollEn?.trim() || 'Enroll Now';
   const showBobbingEnroll = settings.floatingEnrollActive !== false;
 
-  // Keep the reference learning-path row to exactly six cards.
-  const savedHeroTracks = settings.heroTracks?.length ? settings.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
-  const heroTrackCards = [
-    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#ffb25a', colorTo: '#fe2601', imageUrl: 'https://images.unsplash.com/photo-1758270703928-6a8597669abc?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: GraduationCap },
-    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#60A5FA', colorTo: '#1D4ED8', imageUrl: 'https://images.unsplash.com/photo-1758270704021-361c165d68fd?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: Mic },
-    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#FB923C', colorTo: '#EA580C', imageUrl: 'https://images.unsplash.com/photo-1758685733907-42e9651721f5?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: BookOpen },
-    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', colorFrom: '#38BDF8', colorTo: '#0284C7', imageUrl: 'https://images.unsplash.com/photo-1758270705696-ec9caffc73dd?auto=format&fit=crop&w=900&q=85', icon: PenLine },
-    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', colorFrom: '#4ADE80', colorTo: '#16A34A', imageUrl: 'https://images.unsplash.com/photo-1780844824566-2fb198a6b93c?auto=format&fit=crop&w=900&q=85', icon: Baby },
-    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', colorFrom: '#10B981', colorTo: '#047857', imageUrl: 'https://images.unsplash.com/photo-1744809482817-9a9d4fc280af?auto=format&fit=crop&w=900&q=85', icon: BriefcaseBusiness },
-  ].map((item, index) => {
-    const saved = savedHeroTracks.find((candidate) => candidate.id === item.id);
-    const savedImageUrl = saved?.imageUrl || '';
-    // Replace only the six legacy bundled defaults; preserve every Admin-uploaded/custom URL.
-    const legacyDefaultPhoto = /photo-(1434030216411-0b793f4b4173|1529390079861-591de354faf5|1503676260728-1c00da094a0b|1455390582262-044cdead277a|1503454537195-1dcabb73ffb9|1523240795612-9a054b0db644)/.test(savedImageUrl);
-    return {
-      ...item,
-      ...saved,
-      imageUrl: legacyDefaultPhoto ? item.imageUrl : (savedImageUrl || item.imageUrl),
-      icon: item.icon,
-      order: saved?.order ?? index + 1,
-    };
-  })
+  // Render the Admin-managed learning-path collection as-is. An explicit empty
+  // array means the Admin intentionally removed every card; only undefined uses seed defaults.
+  const savedHeroTracks = settings.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
+  const defaultHeroTrackTemplates = [
+    { id: 'ht-ielts', icon: GraduationCap, imageUrl: 'https://images.unsplash.com/photo-1758270703928-6a8597669abc?auto=format&fit=crop&w=900&q=85' },
+    { id: 'ht-spoken', icon: Mic, imageUrl: 'https://images.unsplash.com/photo-1758270704021-361c165d68fd?auto=format&fit=crop&w=900&q=85' },
+    { id: 'ht-academic', icon: BookOpen, imageUrl: 'https://images.unsplash.com/photo-1758685733907-42e9651721f5?auto=format&fit=crop&w=900&q=85' },
+    { id: 'ht-grammar', icon: PenLine, imageUrl: 'https://images.unsplash.com/photo-1758270705696-ec9caffc73dd?auto=format&fit=crop&w=900&q=85' },
+    { id: 'ht-kids', icon: Baby, imageUrl: 'https://images.unsplash.com/photo-1780844824566-2fb198a6b93c?auto=format&fit=crop&w=900&q=85' },
+    { id: 'ht-job', icon: BriefcaseBusiness, imageUrl: 'https://images.unsplash.com/photo-1744809482817-9a9d4fc280af?auto=format&fit=crop&w=900&q=85' },
+  ];
+  const heroTrackCards = savedHeroTracks
+    .map((saved, index) => {
+      const template = defaultHeroTrackTemplates.find((item) => item.id === saved.id);
+      const savedImageUrl = saved.imageUrl || '';
+      const legacyDefaultPhoto = /photo-(1434030216411-0b793f4b4173|1529390079861-591de354faf5|1503676260728-1c00da094a0b|1455390582262-044cdead277a|1503454537195-1dcabb73ffb9|1523240795612-9a054b0db644)/.test(savedImageUrl);
+      return {
+        ...saved,
+        imageUrl: legacyDefaultPhoto ? (template?.imageUrl || '') : (savedImageUrl || template?.imageUrl || ''),
+        icon: template?.icon || GraduationCap,
+        order: saved.order ?? index + 1,
+      };
+    })
     .filter((track) => track.active !== false)
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
-
 
 
   const handleSlideCta = (slide: HeroSliderItem) => {
@@ -352,7 +352,7 @@ export function HeroSection({
           })()}
 
           {/* Six requested learning paths sit directly above the promotional slider. */}
-          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-4 grid w-full max-w-[1220px] grid-cols-2 gap-x-4 gap-y-8 text-center sm:grid-cols-3 lg:grid-cols-6">
+          <div data-testid="hero-category-cards" hidden={settings.homeSectionVisibility?.["learning-path"] === false} className="relative z-20 mx-auto mt-4 grid w-full max-w-[1220px] grid-cols-2 gap-x-4 gap-y-8 text-center sm:grid-cols-3 lg:grid-cols-6">
             {heroTrackCards.map((track, index) => {
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);

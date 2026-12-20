@@ -147,7 +147,7 @@ export function AdminWebsiteCmsTab({
 }: AdminWebsiteCmsTabProps) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [cmsTab, setCmsTab] = useState<CmsSubTab>('carousel');
-  const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'custom_sections' | 'section_content'>('visibility');
+  const [homepageSubTab, setHomepageSubTab] = useState<'visibility' | 'order' | 'offline_highlights' | 'cards_crud' | 'custom_sections' | 'section_content'>('visibility');
   const [settingsSearch, setSettingsSearch] = useState('');
   const [publishedSnapshot, setPublishedSnapshot] = useState(JSON.stringify(published));
   const [fontUploading, setFontUploading] = useState(false);
@@ -210,7 +210,7 @@ export function AdminWebsiteCmsTab({
     seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
     colors: ['themeColors'],
   };
-  const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn'] as const;
+  const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn','testimonialsHeadingBn','testimonialsHeadingEn','testimonialsSubBn','testimonialsSubEn','noticesHeadingBn','noticesHeadingEn','statsLearnersLabelBn','statsLearnersLabelEn','statsRatingLabelBn','statsRatingLabelEn','statsSuccessLabelBn','statsSuccessLabelEn','statsCampusLabelBn','statsCampusLabelEn','storeHeadingBn','storeHeadingEn','storeSubBn','storeSubEn','storeCtaBn','storeCtaEn'] as const;
   const footerCopyKeys = ['footerTaglineBn','footerTaglineEn','footerCopyrightBn','footerCopyrightEn'] as const;
   const isSectionCopyDirty = (keys: readonly (keyof NonNullable<SiteSettings['sectionCopy']>)[]) => keys.some((key) => draft.sectionCopy?.[key] !== publishedState.sectionCopy?.[key]);
   const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
@@ -880,7 +880,8 @@ export function AdminWebsiteCmsTab({
               {([
                 ['visibility', 'Section Visibility', 'Show or hide homepage sections'],
                 ['order', 'Section Order', 'Arrange homepage section order'],
-                ['offline_highlights', 'Offline Highlights', 'Edit offline learning cards'],
+                ['offline_highlights', 'Offline Highlights', 'Create, edit and remove offline learning cards'],
+                ['cards_crud', 'Other Section Cards CRUD', 'Manage online benefits, study resources and hero cards'],
                 ['custom_sections', 'Custom Sections', 'Create and manage custom blocks'],
                 ['section_content', 'Section Text & Copy', 'Edit Bangla and English content'],
               ] as const).map(([key, label, description]) => (
@@ -995,6 +996,7 @@ export function AdminWebsiteCmsTab({
             <p className={`text-xs ${mutedText}`}>Turn homepage sections on or off without deleting their content. Hidden sections can be enabled again at any time.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
+                ['learning-path', 'Hero Learning Cards'],
                 ['branches', 'Offline Branches & Programs'],
                 ['catalog', 'Course Catalog'],
                 ['online', 'Online Learning Benefits'],
@@ -1127,14 +1129,17 @@ export function AdminWebsiteCmsTab({
 
       {cmsTab === 'homepage' && homepageSubTab === 'offline_highlights' && (
         <section className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-offline-highlights-editor">
-          <div>
-            <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
-            <p className={`mt-1 text-xs ${mutedText}`}>“অফলাইনে শেখা, আরও ইন্টারঅ্যাকটিভভাবে!” সেকশনের প্রতিটি কার্ডের ছবি ও লেখা এখানে পরিবর্তন করুন। বিদ্যমান Media Library / Image Picker ব্যবহার করুন।</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-extrabold">Offline Learning Section — Cards & Images</h3>
+              <p className={`mt-1 text-xs ${mutedText}`}>“অফলাইনে শেখা, আরও ইন্টারঅ্যাকটিভভাবে!” সেকশনের প্রতিটি কার্ড যোগ, সম্পাদনা, ছবি বদল ও মুছে ফেলুন।</p>
+            </div>
+            <button type="button" onClick={() => setDraft((prev) => ({ ...prev, offlineHighlights: [...(prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []), { id: `offline-${Date.now()}`, titleBn: 'নতুন কার্ড', titleEn: 'New offline card', descBn: '', descEn: '', imageUrl: '', active: true, order: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).length + 1 }] }))} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Plus className="h-4 w-4" /> Add Card</button>
           </div>
-          {(draft.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((item, index) => (
+          {(draft.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((item, index) => (
             <div key={item.id} className={`grid grid-cols-1 gap-4 rounded-xl border p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${subPanelCls}`}>
               <div className="space-y-2">
-                <p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p>
+                <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold">Card {index + 1}: {item.titleEn}</p><div className="flex items-center gap-2"><label className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={item.active !== false} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, active: event.target.checked } : card) }))} /> Visible</label><label className="flex items-center gap-1 text-[11px]">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).map((card) => card.id === item.id ? { ...card, order: Math.max(1, Number(event.target.value) || 1) } : card) }))} className={`w-16 rounded border px-1 py-1 ${inputCls}`} /></label><button type="button" onClick={() => { if (!window.confirm(`Delete offline learning card "${item.titleEn || item.titleBn}"?`)) return; setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights ?? SEED_SITE_SETTINGS.offlineHighlights ?? []).filter((card) => card.id !== item.id) })); }} className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10" aria-label="Delete offline learning card"><Trash2 className="h-4 w-4" /></button></div></div>
                 <ImagePickerField label="Card Image" value={item.imageUrl || ""} onChange={(imageUrl) => setDraft((prev) => ({ ...prev, offlineHighlights: (prev.offlineHighlights || SEED_SITE_SETTINGS.offlineHighlights || []).map((card) => card.id === item.id ? { ...card, imageUrl } : card) }))} isDark={isDark} folder="banners" />
                 {item.imageUrl && isSafeImageSrc(item.imageUrl) && (
                   <div className="overflow-hidden rounded-lg border border-white/10 bg-black/20">
@@ -1165,6 +1170,76 @@ export function AdminWebsiteCmsTab({
           </div>
         </section>
       )}
+
+      {cmsTab === 'homepage' && homepageSubTab === 'cards_crud' && (() => {
+        const onlineItems = draft.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? [];
+        const resourceItems = draft.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? [];
+        const heroItems = draft.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? [];
+        const updateOnline = (id: string, patch: Partial<NonNullable<SiteSettings['onlineFeatures']>[number]>) => setDraft((prev) => ({ ...prev, onlineFeatures: (prev.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? []).map((item) => item.id === id ? { ...item, ...patch } : item) }));
+        const updateResource = (id: string, patch: Partial<NonNullable<SiteSettings['studyResources']>[number]>) => setDraft((prev) => ({ ...prev, studyResources: (prev.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? []).map((item) => item.id === id ? { ...item, ...patch } : item) }));
+        const updateHero = (id: string, patch: Partial<NonNullable<SiteSettings['heroTracks']>[number]>) => setDraft((prev) => ({ ...prev, heroTracks: (prev.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? []).map((item) => item.id === id ? { ...item, ...patch } : item) }));
+        const field = (label: string, value: string, onChange: (value: string) => void, multiline = false) => <label className="block min-w-0 space-y-1 text-xs font-semibold"><span>{label}</span>{multiline ? <textarea rows={3} value={value || ''} onChange={(event) => onChange(event.target.value)} className={`w-full rounded-lg border px-3 py-2 ${inputCls}`} /> : <input value={value || ''} onChange={(event) => onChange(event.target.value)} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`} />}</label>;
+        const removeItem = (label: string, action: () => void) => <button type="button" onClick={() => { if (window.confirm(`Delete ${label}? This will be applied when you publish Site Settings.`)) action(); }} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /> Delete</button>;
+        return (
+          <section className={`space-y-5 rounded-2xl p-4 sm:p-6 ${panelCls}`} data-testid="admin-homepage-card-crud">
+            <div><h3 className="text-base font-extrabold">Homepage Section Cards — Full CRUD</h3><p className={`mt-1 text-xs ${mutedText}`}>Add, view, edit, set visibility and display order, and delete cards. All edits remain drafts until Publish Live.</p></div>
+            <section className={`space-y-3 rounded-xl border p-4 ${subPanelCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-extrabold">Hero Learning Cards ({heroItems.length})</h4><p className={`text-[11px] ${mutedText}`}>The photo cards below the homepage headline.</p></div><button type="button" onClick={() => setDraft((prev) => ({ ...prev, heroTracks: [...(prev.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? []), { id: `hero-${Date.now()}`, category: 'New Course', titleBn: 'নতুন কোর্স', titleEn: 'New Course', badge: 'NEW', statusTagBn: '', statusTagEn: '', highlighted: false, active: true, order: (prev.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? []).length + 1, colorFrom: '#EA580C', colorTo: '#C2410C', imageUrl: '' }] }))} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Plus className="mr-1 inline h-4 w-4" /> Add Hero Card</button></div>
+              {heroItems.map((item, index) => <div key={item.id} className="space-y-3 rounded-lg border border-white/10 p-3">
+                <div className="flex items-center justify-between gap-2"><strong className="text-xs">Hero Card {index + 1}</strong>{removeItem(item.titleEn || item.titleBn, () => setDraft((prev) => ({ ...prev, heroTracks: (prev.heroTracks ?? SEED_SITE_SETTINGS.heroTracks ?? []).filter((entry) => entry.id !== item.id) })))}</div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {field('Title (Bangla)', item.titleBn, (value) => updateHero(item.id, { titleBn: value }))}
+                  {field('Title (English)', item.titleEn, (value) => updateHero(item.id, { titleEn: value }))}
+                  {field('Category / destination', item.category, (value) => updateHero(item.id, { category: value }))}
+                  {field('Badge', item.badge, (value) => updateHero(item.id, { badge: value }))}
+                  {field('Admission label (Bangla)', item.statusTagBn || '', (value) => updateHero(item.id, { statusTagBn: value }))}
+                  {field('Admission label (English)', item.statusTagEn || '', (value) => updateHero(item.id, { statusTagEn: value }))}
+                  <div className="md:col-span-2"><ImagePickerField label="Hero card image" value={item.imageUrl || ''} onChange={(imageUrl) => updateHero(item.id, { imageUrl })} isDark={isDark} folder="homepage-hero-cards" /></div>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs"><label className="flex items-center gap-2"><input type="checkbox" checked={item.active !== false} onChange={(event) => updateHero(item.id, { active: event.target.checked })} /> Visible</label><label className="flex items-center gap-2"><input type="checkbox" checked={item.highlighted === true} onChange={(event) => updateHero(item.id, { highlighted: event.target.checked })} /> Featured frame</label><label className="flex items-center gap-2">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => updateHero(item.id, { order: Math.max(1, Number(event.target.value) || 1) })} className={`w-20 rounded border px-2 py-1 ${inputCls}`} /></label></div>
+              </div>)}
+              {heroItems.length === 0 && <p className={`text-xs ${mutedText}`}>No hero cards. Add a card to show a new learning path.</p>}
+            </section>
+            <section className={`space-y-3 rounded-xl border p-4 ${subPanelCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-extrabold">Online Learning Benefits ({onlineItems.length})</h4><p className={`text-[11px] ${mutedText}`}>Cards in the online learning benefits section.</p></div><button type="button" onClick={() => setDraft((prev) => ({ ...prev, onlineFeatures: [...(prev.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? []), { id: `online-${Date.now()}`, titleBn: 'নতুন সুবিধা', titleEn: 'New benefit', descBn: '', descEn: '', ctaBn: 'আরও জানুন', ctaEn: 'Learn more', tag: 'NEW', metricBadge: 'NEW', active: true, order: (prev.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? []).length + 1 }] }))} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Plus className="mr-1 inline h-4 w-4" /> Add Benefit</button></div>
+              {onlineItems.map((item, index) => <div key={item.id} className="space-y-3 rounded-lg border border-white/10 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">Benefit {index + 1}</strong><div className="flex items-center gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={item.active !== false} onChange={(event) => updateOnline(item.id, { active: event.target.checked })} /> Visible</label><label className="flex items-center gap-1">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => updateOnline(item.id, { order: Math.max(1, Number(event.target.value) || 1) })} className={`w-16 rounded border px-1 py-1 ${inputCls}`} /></label></div>{removeItem(item.titleEn || item.titleBn, () => setDraft((prev) => ({ ...prev, onlineFeatures: (prev.onlineFeatures ?? SEED_SITE_SETTINGS.onlineFeatures ?? []).filter((entry) => entry.id !== item.id) })))}</div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {field('Title (Bangla)', item.titleBn, (value) => updateOnline(item.id, { titleBn: value }))}
+                  {field('Title (English)', item.titleEn, (value) => updateOnline(item.id, { titleEn: value }))}
+                  {field('Description (Bangla)', item.descBn, (value) => updateOnline(item.id, { descBn: value }), true)}
+                  {field('Description (English)', item.descEn, (value) => updateOnline(item.id, { descEn: value }), true)}
+                  {field('Tag', item.tag, (value) => updateOnline(item.id, { tag: value }))}
+                  {field('Metric badge', item.metricBadge, (value) => updateOnline(item.id, { metricBadge: value }))}
+                  {field('Button (Bangla)', item.ctaBn, (value) => updateOnline(item.id, { ctaBn: value }))}
+                  {field('Button (English)', item.ctaEn, (value) => updateOnline(item.id, { ctaEn: value }))}
+                </div>
+              </div>)}
+              {onlineItems.length === 0 && <p className={`text-xs ${mutedText}`}>No online benefits. Add a card to populate this section.</p>}
+            </section>
+            <section className={`space-y-3 rounded-xl border p-4 ${subPanelCls}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-extrabold">Study Resources ({resourceItems.length})</h4><p className={`text-[11px] ${mutedText}`}>Manage resource cards and the category each card opens.</p></div><button type="button" onClick={() => setDraft((prev) => ({ ...prev, studyResources: [...(prev.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? []), { id: `resource-${Date.now()}`, tab: 'IELTS Mock Tests', titleBn: 'নতুন রিসোর্স', titleEn: 'New resource', descBn: '', descEn: '', imageUrl: '', category: 'IELTS', ctaBn: 'দেখুন', ctaEn: 'Open', metaBadge: 'Resource', active: true, order: (prev.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? []).length + 1 }] }))} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Plus className="mr-1 inline h-4 w-4" /> Add Resource</button></div>
+              {resourceItems.map((item, index) => <div key={item.id} className="space-y-3 rounded-lg border border-white/10 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">Resource {index + 1}</strong><div className="flex items-center gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={item.active !== false} onChange={(event) => updateResource(item.id, { active: event.target.checked })} /> Visible</label><label className="flex items-center gap-1">Order <input type="number" min={1} value={item.order ?? index + 1} onChange={(event) => updateResource(item.id, { order: Math.max(1, Number(event.target.value) || 1) })} className={`w-16 rounded border px-1 py-1 ${inputCls}`} /></label></div>{removeItem(item.titleEn || item.titleBn, () => setDraft((prev) => ({ ...prev, studyResources: (prev.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? []).filter((entry) => entry.id !== item.id) })))}</div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {field('Title (Bangla)', item.titleBn, (value) => updateResource(item.id, { titleBn: value }))}
+                  {field('Title (English)', item.titleEn, (value) => updateResource(item.id, { titleEn: value }))}
+                  {field('Description (Bangla)', item.descBn, (value) => updateResource(item.id, { descBn: value }), true)}
+                  {field('Description (English)', item.descEn, (value) => updateResource(item.id, { descEn: value }), true)}
+                  {field('Category destination', item.category, (value) => updateResource(item.id, { category: value }))}
+                  {field('Badge', item.metaBadge, (value) => updateResource(item.id, { metaBadge: value }))}
+                  {field('Button (Bangla)', item.ctaBn, (value) => updateResource(item.id, { ctaBn: value }))}
+                  {field('Button (English)', item.ctaEn, (value) => updateResource(item.id, { ctaEn: value }))}
+                  <label className="block space-y-1 text-xs font-semibold"><span>Resource group</span><select value={item.tab} onChange={(event) => updateResource(item.id, { tab: event.target.value as NonNullable<SiteSettings['studyResources']>[number]['tab'] })} className={`h-10 w-full rounded-lg border px-3 ${inputCls}`}>{(['IELTS Mock Tests', 'Spoken Phrasebooks', 'HSC/SSC Notes', 'Kids Worksheets'] as const).map((tab) => <option key={tab} value={tab}>{tab}</option>)}</select></label>
+                  <div><ImagePickerField label="Resource image" value={item.imageUrl || ''} onChange={(imageUrl) => updateResource(item.id, { imageUrl })} isDark={isDark} folder="study-resources" /></div>
+                </div>
+              </div>)}
+              {resourceItems.length === 0 && <p className={`text-xs ${mutedText}`}>No study resources. Add a card to populate this section.</p>}
+            </section>
+            <div className="flex justify-end"><button type="button" disabled={saving} onClick={() => void onSaveSettings()} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"><Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save Homepage Card Changes'}</button></div>
+          </section>
+        );
+      })()}
 
       {cmsTab === 'homepage' && homepageSubTab === 'custom_sections' && (
       <div className={`rounded-2xl p-6 space-y-4 ${panelCls}`} data-testid="admin-custom-homepage-builder">
@@ -1245,7 +1320,10 @@ export function AdminWebsiteCmsTab({
               { title: 'Offline Learning', fields: [['offlineHeadingBn', 'Heading (BN)'], ['offlineHeadingEn', 'Heading (EN)'], ['offlineSubBn', 'Description (BN)'], ['offlineSubEn', 'Description (EN)']] },
               { title: 'Study Resources', fields: [['resourcesHeadingBn', 'Heading (BN)'], ['resourcesHeadingEn', 'Heading (EN)'], ['resourcesSubBn', 'Description (BN)'], ['resourcesSubEn', 'Description (EN)']] },
               { title: 'Teachers & Faculty', fields: [['teachersHeadingBn', 'Heading (BN)'], ['teachersHeadingEn', 'Heading (EN)'], ['teachersSubBn', 'Description (BN)'], ['teachersSubEn', 'Description (EN)']] },
-              { title: 'Student Outcomes', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)']] },
+              { title: 'Student Outcomes & Statistics', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)'], ['statsLearnersLabelBn', 'Learners label (BN)'], ['statsLearnersLabelEn', 'Learners label (EN)'], ['statsRatingLabelBn', 'Rating label (BN)'], ['statsRatingLabelEn', 'Rating label (EN)'], ['statsSuccessLabelBn', 'Success label (BN)'], ['statsSuccessLabelEn', 'Success label (EN)'], ['statsCampusLabelBn', 'Campus label (BN)'], ['statsCampusLabelEn', 'Campus label (EN)']] },
+              { title: 'Testimonials', fields: [['testimonialsHeadingBn', 'Heading (BN)'], ['testimonialsHeadingEn', 'Heading (EN)'], ['testimonialsSubBn', 'Description (BN)'], ['testimonialsSubEn', 'Description (EN)']] },
+              { title: 'Notice Board', fields: [['noticesHeadingBn', 'Heading (BN)'], ['noticesHeadingEn', 'Heading (EN)']] },
+              { title: 'Book Store CTA', fields: [['storeHeadingBn', 'Heading (BN)'], ['storeHeadingEn', 'Heading (EN)'], ['storeSubBn', 'Description (BN)'], ['storeSubEn', 'Description (EN)'], ['storeCtaBn', 'Button (BN)'], ['storeCtaEn', 'Button (EN)']] },
             ] as const).map((group) => (
               <section key={group.title} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
                 <h4 className="font-bold">{group.title}</h4>
@@ -1423,14 +1501,14 @@ export function AdminWebsiteCmsTab({
               </div>
               <span className="rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1 text-[10px] font-bold text-orange-300">6 card slots</span>
             </div>
-            {(draft.heroTracks?.length ? draft.heroTracks : (SEED_SITE_SETTINGS.heroTracks || [])).map((track, index) => (
+            {(draft.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || [])).map((track, index) => (
               <div key={track.id} className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-12 sm:p-4">
                 <div className="sm:col-span-4">
                   <ImagePickerField
                     label={`Card ${index + 1} · Cover Image`}
                     value={track.imageUrl || ''}
                     onChange={(url) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, imageUrl: url } : item) };
                     })}
                     isDark={isDark}
@@ -1443,7 +1521,7 @@ export function AdminWebsiteCmsTab({
                       type="checkbox"
                       checked={track.active !== false}
                       onChange={(e) => setDraft((prev) => {
-                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                         return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, active: e.target.checked } : item) };
                       })}
                       className="h-4 w-4 accent-orange-500"
@@ -1454,56 +1532,56 @@ export function AdminWebsiteCmsTab({
                   <label className="block space-y-1">
                     <span className="font-semibold">বাংলা শিরোনাম</span>
                     <input value={track.titleBn} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, titleBn: e.target.value } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">English title</span>
                     <input value={track.titleEn} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, titleEn: e.target.value } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">Badge / short label</span>
                     <input value={track.badge} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, badge: e.target.value } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">Admission label (বাংলা)</span>
                     <input value={track.statusTagBn || ''} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagBn: e.target.value } : item) };
                     })} placeholder="যেমন: ভর্তি চলছে" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">Admission label (English)</span>
                     <input value={track.statusTagEn || ''} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagEn: e.target.value } : item) };
                     })} placeholder="e.g. Admission open" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">Category destination</span>
                     <input value={track.category} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, category: e.target.value } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">ভর্তি / ব্যাচ স্ট্যাটাস (বাংলা)</span>
                     <input value={track.statusTagBn || ''} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagBn: e.target.value } : item) };
                     })} placeholder="ভর্তি চলছে" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
                   <label className="block space-y-1">
                     <span className="font-semibold">Admission / batch status (English)</span>
                     <input value={track.statusTagEn || ''} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, statusTagEn: e.target.value } : item) };
                     })} placeholder="Admission going on" className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
@@ -1511,7 +1589,7 @@ export function AdminWebsiteCmsTab({
                     <span className="font-semibold">Display order (1–6)</span>
                     <input type="number" min={1} max={6} step={1} value={track.order ?? index + 1} onChange={(e) => setDraft((prev) => {
                       const nextOrder = Math.min(6, Math.max(1, Math.trunc(Number(e.target.value) || 1)));
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, order: nextOrder } : item) };
                     })} className={`h-9 w-full rounded-lg border px-3 ${inputCls}`} />
                   </label>
@@ -1519,14 +1597,14 @@ export function AdminWebsiteCmsTab({
                     <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
                       <span className="text-[11px] font-semibold">Accent start</span>
                       <input type="color" aria-label={`Card ${index + 1} accent start`} value={track.colorFrom || '#EA580C'} onChange={(e) => setDraft((prev) => {
-                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                         return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, colorFrom: e.target.value } : item) };
                       })} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
                     </label>
                     <label className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
                       <span className="text-[11px] font-semibold">Accent end</span>
                       <input type="color" aria-label={`Card ${index + 1} accent end`} value={track.colorTo || '#C2410C'} onChange={(e) => setDraft((prev) => {
-                        const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                        const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                         return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, colorTo: e.target.value } : item) };
                       })} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent" />
                     </label>
@@ -1534,7 +1612,7 @@ export function AdminWebsiteCmsTab({
                   <label className="flex items-center justify-between gap-3 rounded-lg border border-white/10 px-3 py-2">
                     <span className="text-[11px] font-semibold">Featured border</span>
                     <input type="checkbox" checked={Boolean(track.highlighted)} onChange={(e) => setDraft((prev) => {
-                      const current = prev.heroTracks?.length ? prev.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
+                      const current = prev.heroTracks ?? (SEED_SITE_SETTINGS.heroTracks || []);
                       return { ...prev, heroTracks: current.map((item) => item.id === track.id ? { ...item, highlighted: e.target.checked } : item) };
                     })} className="h-4 w-4 accent-orange-500" />
                   </label>
