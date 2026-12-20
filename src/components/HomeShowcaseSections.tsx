@@ -736,6 +736,123 @@ export function HomeShowcaseSections({
           .aec-home-effects[data-aec-card-scale="true"] section .rounded-2xl:hover,
           .aec-home-effects[data-aec-card-scale="true"] section .rounded-3xl:hover { transform: none; }
         }
+
+        /* Unified reference-matched glass cards for every remaining homepage section. */
+        @keyframes aec-home-shared-card-sweep {
+          0%, 8% { transform: translate3d(-125%,0,0) skewX(-22deg); opacity: 0; }
+          14% { opacity: .92; }
+          34% { transform: translate3d(420%,0,0) skewX(-22deg); opacity: .92; }
+          38%, 100% { transform: translate3d(420%,0,0) skewX(-22deg); opacity: 0; }
+        }
+        .aec-home-effects .aec-glass-card,
+        .aec-home-effects .aec-program-card,
+        .aec-home-effects .aec-course-card,
+        .aec-home-effects .aec-notice-update-card,
+        .aec-home-effects .aec-custom-home-section {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden !important;
+          box-sizing: border-box;
+          border: 1.5px solid transparent !important;
+          border-radius: 36px !important;
+          background-color: rgba(12,22,48,.58) !important;
+          -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+          backdrop-filter: blur(18px) saturate(180%) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.26), inset 0 0 22px rgba(255,255,255,.07), 0 18px 34px rgba(0,0,0,.42) !important;
+          transform-style: preserve-3d;
+          transition: transform 380ms cubic-bezier(.16,1,.3,1), box-shadow 380ms cubic-bezier(.16,1,.3,1), filter 380ms cubic-bezier(.16,1,.3,1) !important;
+        }
+        .aec-home-effects .aec-glass-card::before,
+        .aec-home-effects .aec-program-card::before,
+        .aec-home-effects .aec-course-card::before,
+        .aec-home-effects .aec-notice-update-card::before,
+        .aec-home-effects .aec-custom-home-section::before {
+          content: "";
+          position: absolute;
+          z-index: 24;
+          inset: 0;
+          padding: 1.5px;
+          border-radius: inherit;
+          pointer-events: none;
+          background: linear-gradient(145deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.42) 24%,rgba(255,255,255,.12) 54%,rgba(255,255,255,.58) 82%,rgba(255,255,255,.78) 100%);
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          mask-composite: exclude;
+        }
+        .aec-home-effects .aec-program-card--featured::before {
+          background: linear-gradient(145deg,#fff0d5 0%,#ffb36b 22%,#e54a43 56%,#ff8b52 78%,#fff0d5 100%);
+        }
+        .aec-home-effects .aec-glass-card::after,
+        .aec-home-effects .aec-program-card::after,
+        .aec-home-effects .aec-course-card::after,
+        .aec-home-effects .aec-notice-update-card::after,
+        .aec-home-effects .aec-custom-home-section::after {
+          content: "";
+          position: absolute;
+          z-index: 12;
+          top: -24%;
+          bottom: -24%;
+          left: -34%;
+          width: 30%;
+          pointer-events: none;
+          background: linear-gradient(90deg,transparent 0%,rgba(255,255,255,.06) 24%,rgba(255,255,255,.22) 43%,rgba(255,255,255,.52) 50%,rgba(255,255,255,.20) 58%,rgba(255,255,255,.04) 78%,transparent 100%);
+          filter: blur(1.2px);
+          transform: translate3d(-125%,0,0) skewX(-22deg);
+          animation: aec-home-shared-card-sweep 6.4s cubic-bezier(.35,0,.25,1) infinite;
+          animation-delay: calc(var(--aec-home-card-index,0) * .72s);
+          will-change: transform,opacity;
+        }
+        .aec-home-effects .aec-program-card__light-sweep,
+        .aec-home-effects .aec-glass-sweep::after { display: none !important; }
+        .aec-home-effects[data-aec-motion="true"] .aec-program-card { animation: none !important; }
+        .aec-home-effects .aec-glass-card:hover,
+        .aec-home-effects .aec-program-card:hover,
+        .aec-home-effects .aec-course-card:hover,
+        .aec-home-effects .aec-notice-update-card:hover,
+        .aec-home-effects .aec-custom-home-section:hover {
+          transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x,0deg)) rotateY(var(--aec-home-card-tilt-y,0deg)) translateY(-6px) scale(1.02) !important;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 0 26px rgba(255,255,255,.10), 0 24px 42px rgba(0,0,0,.52), 0 0 22px rgba(255,255,255,.08) !important;
+          filter: brightness(1.045) saturate(1.04);
+        }
+        .aec-home-effects .aec-glass-card:hover::after,
+        .aec-home-effects .aec-program-card:hover::after,
+        .aec-home-effects .aec-course-card:hover::after,
+        .aec-home-effects .aec-notice-update-card:hover::after,
+        .aec-home-effects .aec-custom-home-section:hover::after { animation-duration: 3.2s; }
+        .aec-home-effects .aec-glass-card h3,
+        .aec-home-effects .aec-program-card h3,
+        .aec-home-effects .aec-course-card h3,
+        .aec-home-effects .aec-custom-home-section h3 { font-family: "Plus Jakarta Sans","Hind Siliguri",sans-serif; }
+        .aec-home-effects[data-aec-motion="false"] .aec-glass-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-program-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-course-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-notice-update-card::after,
+        .aec-home-effects[data-aec-motion="false"] .aec-custom-home-section::after { animation: none !important; opacity: 0 !important; }
+        @media (max-width: 639px) {
+          .aec-home-effects .aec-glass-card,
+          .aec-home-effects .aec-program-card,
+          .aec-home-effects .aec-course-card,
+          .aec-home-effects .aec-notice-update-card,
+          .aec-home-effects .aec-custom-home-section { border-radius: 28px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .aec-home-effects .aec-glass-card,
+          .aec-home-effects .aec-program-card,
+          .aec-home-effects .aec-course-card,
+          .aec-home-effects .aec-notice-update-card,
+          .aec-home-effects .aec-custom-home-section,
+          .aec-home-effects .aec-glass-card:hover,
+          .aec-home-effects .aec-program-card:hover,
+          .aec-home-effects .aec-course-card:hover,
+          .aec-home-effects .aec-notice-update-card:hover,
+          .aec-home-effects .aec-custom-home-section:hover { transform: none !important; transition: none !important; }
+          .aec-home-effects .aec-glass-card::after,
+          .aec-home-effects .aec-program-card::after,
+          .aec-home-effects .aec-course-card::after,
+          .aec-home-effects .aec-notice-update-card::after,
+          .aec-home-effects .aec-custom-home-section::after { animation: none !important; opacity: 0 !important; }
+        }
       `}</style>
       <CosmicStarfieldCanvas variant="section" enabled={animationsEnabled} starCount={settings.heroStarCount ?? SEED_SITE_SETTINGS.heroStarCount ?? 90} />
       {/* SECTION 3: OFFLINE CENTRES & PROGRAMMES — existing CMS branches and programme data */}

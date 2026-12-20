@@ -358,66 +358,84 @@ export function HeroSection({
               const isFeatured = Boolean(track.highlighted);
               return (
                 <div key={track.id} className="aec-hero-card-stage cards-3d-stage relative mx-auto flex w-full max-w-[186px] min-w-0 flex-col items-center text-center">
-                  <motion.button
-                    type="button"
-                    onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-                    onMouseMove={(event) => {
-                      if (prefersReducedMotion) return;
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-                      const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-                      event.currentTarget.style.setProperty('--aec-card-tilt-x', `${(0.5 - py) * 14}deg`);
-                      event.currentTarget.style.setProperty('--aec-card-tilt-y', `${(px - 0.5) * 16}deg`);
-                      event.currentTarget.style.setProperty('--aec-card-pointer-x', `${px * 100}%`);
-                      event.currentTarget.style.setProperty('--aec-card-pointer-y', `${py * 100}%`);
-                    }}
-                    onMouseLeave={(event) => {
-                      event.currentTarget.style.setProperty('--aec-card-tilt-x', '0deg');
-                      event.currentTarget.style.setProperty('--aec-card-tilt-y', '0deg');
-                    }}
+                  <motion.div
+                    className="w-full"
                     initial={prefersReducedMotion ? false : { opacity: 0, y: 28, scale: 0.94 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1], delay: 0.11 + index * 0.07 }}
-                    className={`aec-hero-track-card card-3d-tilt ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
-                    style={{
-                      '--aec-card-tile-gradient': index < 2
-                        ? 'linear-gradient(155deg, rgba(108,226,255,0.96) 0%, rgba(56,174,255,0.9) 50%, rgba(64,114,255,0.94) 100%)'
-                        : index === 2
-                          ? 'linear-gradient(155deg, rgba(255,212,74,0.96) 0%, rgba(255,162,68,0.92) 50%, rgba(255,108,56,0.94) 100%)'
-                          : 'linear-gradient(155deg, rgba(72,240,128,0.95) 0%, rgba(24,198,92,0.9) 52%, rgba(12,162,70,0.94) 100%)',
-                      '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
-      '--aec-card-sweep-width': cardLightSweepWidth,
-                      '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
-                      '--aec-card-sweep-color': cardLightSweepColor,
-                      '--aec-card-sweep-blur': cardLightSweepBlur,
-                      animationDelay: `${index * 0.72}s`,
-                      '--aec-home-card-index': index,
-                    } as CSSProperties}
                   >
-                    <span className={`aec-hero-track-photo ${isFeatured ? 'card-inner-active' : 'card-inner-muted'}`}>
-                      <span className="card-inner-tile relative block h-[146px] w-full overflow-hidden">
-                        {track.imageUrl && isSafeImageSrc(track.imageUrl) ? (
-                          <img
-                            src={resolveCdnImageUrl(track.imageUrl, cdnBaseUrl)}
-                            alt={lang === 'bn' ? track.titleBn : track.titleEn}
-                            loading={index < 3 ? 'eager' : 'lazy'}
-                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.045]"
-                          />
-                        ) : (
-                          <span className="absolute inset-0" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }} />
-                        )}
-                        <span className="absolute inset-0 bg-gradient-to-t from-[#080d1d]/85 via-[#080d1d]/5 to-transparent" />
-                        <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/55 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.08em] text-white shadow-lg backdrop-blur-md">
-                          <TrackIcon className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{track.badge}</span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
+                      onMouseMove={(event) => {
+                        if (prefersReducedMotion) return;
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+                        const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+                        event.currentTarget.style.setProperty('--aec-card-tilt-x', `${(0.5 - py) * 14}deg`);
+                        event.currentTarget.style.setProperty('--aec-card-tilt-y', `${(px - 0.5) * 16}deg`);
+                        event.currentTarget.style.setProperty('--aec-card-pointer-x', `${px * 100}%`);
+                        event.currentTarget.style.setProperty('--aec-card-pointer-y', `${py * 100}%`);
+                      }}
+                      onMouseLeave={(event) => {
+                        event.currentTarget.style.setProperty('--aec-card-tilt-x', '0deg');
+                        event.currentTarget.style.setProperty('--aec-card-tilt-y', '0deg');
+                      }}
+                      className={`aec-hero-track-card card-3d-tilt ${isFeatured ? 'card-frame-active aec-hero-track-card--featured' : 'card-frame-muted'} group w-full ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
+                      style={{
+                        '--aec-card-tile-gradient': index < 2
+                          ? 'linear-gradient(155deg, rgba(108,226,255,0.96) 0%, rgba(56,174,255,0.9) 50%, rgba(64,114,255,0.94) 100%)'
+                          : index === 2
+                            ? 'linear-gradient(155deg, rgba(255,212,74,0.96) 0%, rgba(255,162,68,0.92) 50%, rgba(255,108,56,0.94) 100%)'
+                            : 'linear-gradient(155deg, rgba(72,240,128,0.95) 0%, rgba(24,198,92,0.9) 52%, rgba(12,162,70,0.94) 100%)',
+                        '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
+                        '--aec-card-sweep-width': cardLightSweepWidth,
+                        '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
+                        '--aec-card-sweep-color': cardLightSweepColor,
+                        '--aec-card-sweep-blur': cardLightSweepBlur,
+                        '--aec-home-card-index': index,
+                      } as CSSProperties}
+                    >
+                      <span
+                        style={{ transformStyle: 'preserve-3d' }}
+                        className={`relative flex w-full flex-col items-center px-[11px] pt-[12px] pb-[20px] ${isFeatured ? 'card-inner-active' : 'card-inner-muted'}`}
+                      >
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" style={{ borderRadius: 'inherit' }}>
+                          {heroLightSweepEnabled && (
+                            <>
+                              <span style={{ animationDelay: `${(index * 0.72).toFixed(2)}s` }} className="light-sweep-outer" />
+                              <span className="aec-hero-track-glare absolute inset-0" />
+                            </>
+                          )}
+                        </span>
+                        <span className="card-inner-tile relative block h-[146px] w-full overflow-hidden rounded-[30px]">
+                          <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[30px]">
+                            <span className="absolute inset-x-[-16%] top-[-22%] h-[58%] rounded-[50%] bg-gradient-to-b from-white/36 via-white/10 to-transparent" />
+                            {heroLightSweepEnabled && <span style={{ animationDelay: `${(index * 0.72).toFixed(2)}s` }} className="light-sweep-beam" />}
+                          </span>
+                          {track.imageUrl && isSafeImageSrc(track.imageUrl) ? (
+                            <img
+                              src={resolveCdnImageUrl(track.imageUrl, cdnBaseUrl)}
+                              alt={lang === 'bn' ? track.titleBn : track.titleEn}
+                              loading={index < 3 ? 'eager' : 'lazy'}
+                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.045]"
+                            />
+                          ) : (
+                            <span className="absolute inset-0" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }} />
+                          )}
+                          <span className="absolute inset-0 bg-gradient-to-t from-[#080d1d]/85 via-[#080d1d]/5 to-transparent" />
+                          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/55 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.08em] text-white shadow-lg backdrop-blur-md">
+                            <TrackIcon className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">{track.badge}</span>
+                          </span>
+                        </span>
+                        <span className="aec-hero-track-title relative z-10 mt-[22px] block w-full px-2.5 text-center text-[clamp(13px,2.55vw,16px)] font-bold leading-[1.3] tracking-[-0.015em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] [text-wrap:balance]">
+                          {lang === 'bn' ? track.titleBn : track.titleEn}
                         </span>
                       </span>
-                    </span>
-                    <span className="aec-hero-track-title flex min-h-[3.1em] w-full items-center justify-center px-2.5 py-3 text-center text-[clamp(13px,2.55vw,16px)] font-bold leading-[1.35] tracking-[-0.015em] text-white [text-wrap:balance]">
-                      {lang === 'bn' ? track.titleBn : track.titleEn}
-                    </span>
-                  </motion.button>
+                    </button>
+                  </motion.div>
+                  {(track.statusTagBn?.trim() || track.statusTagEn?.trim()) ? (
                   <button
                     type="button"
                     data-testid={`hero-track-admission-${track.id}`}
@@ -427,10 +445,10 @@ export function HeroSection({
                     className={`aec-admission-card-badge ${heroLightSweepEnabled ? "" : "aec-admission-card-badge--no-sweep"}`}
                     style={{ "--aec-card-sweep-speed": `${cardLightSweepSpeed}s`, "--aec-card-sweep-brightness": String(cardLightSweepBrightness), "--aec-card-sweep-color": cardLightSweepColor, "--aec-card-sweep-blur": cardLightSweepBlur, "--aec-card-sweep-width": cardLightSweepWidth } as CSSProperties}
                   >
-                    <span className="aec-admission-badge-content badge-glass-glow relative inline-flex h-16 w-[166px] max-w-full items-center justify-center">
+                    <span style={{ animationDelay: `${320 + index * 70}ms` }} className="aec-admission-badge-content badge-glass-glow relative inline-flex h-16 w-[166px] max-w-full items-center justify-center">
                       <svg viewBox="0 0 166 64" width="166" height="64" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
                         <defs>
-                          <linearGradient id={`aec-badge-bg-${track.id}`} x1="0" y1="0" x2="1" y2="1">
+                          <linearGradient id={`aec-badge-bg-${track.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
                             <stop offset="0%" stopColor="rgba(182,4,2,0.92)" />
                             <stop offset="34%" stopColor="rgba(216,36,0,0.92)" />
                             <stop offset="72%" stopColor="rgba(228,92,0,0.92)" />
@@ -446,6 +464,13 @@ export function HeroSection({
                             <stop offset="50%" stopColor="rgba(255,210,165,0.22)" />
                             <stop offset="100%" stopColor="rgba(255,224,180,0.44)" />
                           </linearGradient>
+                          <linearGradient id={`aec-badge-sweep-${track.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+                            <stop offset="32%" stopColor="rgba(255,245,224,0.14)" />
+                            <stop offset="50%" stopColor="rgba(255,255,255,0.48)" />
+                            <stop offset="68%" stopColor="rgba(255,245,224,0.14)" />
+                            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                          </linearGradient>
                           <clipPath id={`aec-badge-clip-${track.id}`}>
                             <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" />
                           </clipPath>
@@ -454,12 +479,15 @@ export function HeroSection({
                         <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill={`url(#aec-badge-gloss-${track.id})`} />
                         <path d="M27 12H64C71 12 76 1.5 83 1.5C90 1.5 95 12 102 12H139C153.359 12 165 23.641 165 38C165 52.359 153.359 64 139 64H27C12.641 64 1 52.359 1 38C1 23.641 12.641 12 27 12Z" fill="none" stroke={`url(#aec-badge-rim-${track.id})`} strokeWidth="1.2" />
                         <g clipPath={`url(#aec-badge-clip-${track.id})`}>
-                          <rect className="badge-sweep-beam" x="-90" y="0" width="58" height="64" fill="rgba(255,255,255,0.38)" style={{ animationDelay: `${index * 0.72}s` }} />
+                          <rect x="0" y="-12" width="56" height="92" fill={`url(#aec-badge-sweep-${track.id})`} style={{ animationDelay: `${(index * 0.72).toFixed(2)}s` }} className="badge-sweep-beam" />
                         </g>
                       </svg>
-                      <span className="relative z-10 px-5 text-center font-bold text-white">{lang === 'bn' ? track.statusTagBn?.trim() || 'ভর্তি চলছে' : track.statusTagEn?.trim() || 'Admission Going On'}</span>
+                      <span className="font-bn relative z-10 mt-[12px] flex h-[52px] flex-col items-center justify-center px-3 text-center text-[13.5px] font-semibold leading-[1.24] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]">{lang === 'bn' ? track.statusTagBn?.trim() || 'ভর্তি চলছে' : track.statusTagEn?.trim() || 'Admission Going On'}</span>
                     </span>
                   </button>
+                  ) : (
+                    <div aria-hidden="true" className="mt-[9px] h-[64px]" />
+                  )}
 
                 </div>
               );

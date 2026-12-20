@@ -664,7 +664,8 @@ test('homepage learning-card titles wrap safely for long Admin-authored bilingua
   );
   assert.match(heroSource, /data-testid="hero-category-cards"[\s\S]*?grid-cols-2[\s\S]*?lg:grid-cols-6/);
   assert.match(heroSource, /aec-hero-track-title/);
-  assert.match(stylesheet, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
+  assert.match(heroSource, /card-inner-(?:active|muted)[\s\S]*?aec-hero-track-title/);
+  assert.match(stylesheet, /\.aec-hero-track-card \.aec-hero-track-title[\s\S]*?overflow-wrap:anywhere;[\s\S]*?word-break:normal;[\s\S]*?hyphens:auto;/);
   assert.match(stylesheet, /@media \(max-width: 359px\)[\s\S]*?font-size: 12px !important;/);
 });
 
@@ -747,16 +748,22 @@ test('top hero learning cards follow the supplied 3D glass card geometry and 6.4
 
 test('homepage learning cards keep one exact reference source without legacy rim or sweep overrides', () => {
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
   const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Exact homepage learning-card reference — one authoritative rule set. */'));
-  assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1\.5px;[\s\S]*?border-radius: 36px;/);
+  assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1.5px;[\s\S]*?border-radius: 36px;/);
   assert.match(finalCardRules, /\.card-frame-muted[\s\S]*?padding:1\.5px 6\.5px 6\.5px 1\.5px;[\s\S]*?border-radius:36px;/);
   assert.match(finalCardRules, /backdrop-filter:blur\(18px\) saturate\(180%\)/);
-  assert.match(finalCardRules, /height: 146px;[\s\S]*?border-radius: 30px;/);
+  assert.match(finalCardRules, /height:146px;[\s\S]*?border-radius:30px;/);
   assert.match(finalCardRules, /animation:light-sweep 6\.4s cubic-bezier\(\.35,0,\.25,1\) infinite;/);
   assert.match(finalCardRules, /animation-duration:3\.2s;/);
-  assert.match(finalCardRules, /calc\(var\(--aec-home-card-index,0\)\*\.72s\)/);
-  assert.match(finalCardRules, /width: 166px !important;[\s\S]*?height: 64px !important;[\s\S]*?margin-top: 9px !important;/);
-  assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(heroSource, /animationDelay: \x60\$\{\(index \* 0\.72\)\.toFixed\(2\)\}s\x60/);
+  assert.match(finalCardRules, /width:166px !important;[\s\S]*?height:64px !important;[\s\S]*?margin-top:9px !important;/);
+  assert.match(finalCardRules, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(finalCardRules, /\.aec-hero-track-glare/);
+  assert.doesNotMatch(finalCardRules, /\.aec-hero-track-card::after/);
+  assert.match(heroSource, /aec-badge-sweep-\$\{track\.id\}/);
+  assert.match(heroSource, /x="0" y="-12" width="56" height="92"/);
+  assert.match(heroSource, /mt-\[12px\] flex h-\[52px\]/);
   assert.doesNotMatch(stylesheet, /\.aec-hero-track-card\s*\{[^}]*border-width:\s*5px\s*!important;/);
   assert.doesNotMatch(stylesheet, /\.aec-hero-track-card::after\s*\{[^}]*animation-duration:\s*10s\s*!important;/);
 });
