@@ -1126,13 +1126,15 @@ portalsRouter.post(
       const sessionDate = body.sessionDate === undefined || body.sessionDate === null || body.sessionDate === ''
         ? new Date().toISOString().slice(0, 10)
         : typeof body.sessionDate === 'string' ? body.sessionDate.trim() : '';
-      const mode = body.mode as 'online' | 'offline';
-      const status = body.status as 'present' | 'late' | 'absent';
+      const mode = body.mode as 'online' | 'offline' | 'hybrid';
+      const status = body.status as 'present' | 'late' | 'absent' | 'excused';
+      const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 1000) : '';
+      const requestedTeacherId = typeof body.teacherId === 'string' ? body.teacherId.trim() : '';
       const parsedDate = new Date(sessionDate + 'T00:00:00.000Z');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail) || studentEmail.length > 191 ||
           courseTitle.length < 1 || courseTitle.length > 191 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(sessionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== sessionDate ||
-          !['online', 'offline'].includes(String(mode)) || !['present', 'late', 'absent'].includes(String(status))) {
+          !['online', 'offline', 'hybrid'].includes(String(mode)) || !['present', 'late', 'absent', 'excused'].includes(String(status))) {
         res.status(400).json({ error: 'Provide a valid student email, course, date, mode and attendance status.' });
         return;
       }
@@ -1179,7 +1181,13 @@ portalsRouter.post(
         res.status(403).json({ error: 'The student does not have an active enrollment in this course.' });
         return;
       }
-      if (req.user!.role === 'teacher' && String(course.instructor_id || '') !== req.user!.uid) {
+      const teacherId = requestedTeacherId || String(course.instructor_id || '');
+      const teacher = teacherId ? await db.get<{ uid: string; display_name: string; role: string; active: number }>("SELECT uid, display_name, role, active FROM users WHERE uid = ? AND role = 'teacher' LIMIT 1", [teacherId]) : undefined;
+      if (teacherId && (!teacher || Number(teacher.active) !== 1)) {
+        res.status(400).json({ error: 'Select an active teacher.' });
+        return;
+      }
+      if (req.user!.role === 'teacher' && (String(course.instructor_id || '') !== req.user!.uid || teacherId !== req.user!.uid)) {
         res.status(403).json({ error: 'Teachers can only record attendance for their assigned courses.' });
         return;
       }
@@ -1199,8 +1207,8 @@ portalsRouter.post(
         );
         if (existingKey) {
           await tx.run(
-            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ? WHERE id = ?',
-            [student.display_name, student.email, branchId, branchName, courseKey, course.title, status, req.user!.email, now, existingKey.record_id]
+            'UPDATE attendance_records SET student_name = ?, student_email = ?, branch_id = ?, branch_name = ?, course_id = ?, course_title = ?, status = ?, recorded_by = ?, created_at = ?, teacher_id = ?, teacher_name = ?, notes = ? WHERE id = ?',
+            [student.display_name, student.email, branchId, branchName, courseKey, course.title, status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes, existingKey.record_id]
           );
           return { id: existingKey.record_id, updated: true };
         }
@@ -1217,8 +1225,8 @@ portalsRouter.post(
           );
         } else {
           await tx.run(
-            'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [id, student.uid, student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, sessionDate, mode, status, req.user!.email, now]
+            'INSERT INTO attendance_records (id, student_id, student_name, student_email, branch_id, branch_name, course_id, course_title, session_date, mode, status, recorded_by, created_at, teacher_id, teacher_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [id, student.uid, student.display_name, student.email, branchId, branchName, courseKey, course?.title || courseTitle, sessionDate, mode, status, req.user!.email, now, teacherId || null, teacher?.display_name || '', notes]
           );
         }
         try {
