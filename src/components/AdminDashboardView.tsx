@@ -960,20 +960,30 @@ export function AdminDashboardView({
 function AdminVisitorAnalyticsSummary({ lang, panelCls, mutedText, onDetails }: { lang: AppLanguage; panelCls: string; mutedText: string; onDetails: () => void }) {
   const [summary, setSummary] = useState<{ todayUniqueVisitors: number; totalViews: number } | null>(null);
   const [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    apiClient.getAdminVisitorAnalytics()
-      .then((data) => { if (active) setSummary({ todayUniqueVisitors: data.todayUniqueVisitors, totalViews: data.totalViews }); })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : 'Unable to load visitor summary.'); });
-    return () => { active = false; };
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await apiClient.getAdminVisitorAnalytics();
+      setSummary({ todayUniqueVisitors: data.todayUniqueVisitors, totalViews: data.totalViews });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load visitor summary.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
   return (
     <section className={`rounded-2xl border p-4 sm:p-5 ${panelCls}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h3 className="text-sm font-black">{lang === 'bn' ? 'ভিজিটর অ্যানালিটিক্স সারাংশ' : 'Visitor analytics summary'}</h3><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'মূল ড্যাশবোর্ডে সংক্ষিপ্ত পরিসংখ্যান; বিস্তারিত আলাদা পৃষ্ঠায়।' : 'A compact overview here; detailed analytics lives on its own page.'}</p></div>
-        <button type="button" onClick={onDetails} className="rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 py-2 text-xs font-bold text-orange-600">{lang === 'bn' ? 'বিস্তারিত দেখুন' : 'View details'} →</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-xl border border-slate-500/25 px-3 py-2 text-xs font-bold disabled:opacity-50">{loading ? (lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading…') : (lang === 'bn' ? 'রিফ্রেশ' : 'Refresh')}</button>
+          <button type="button" onClick={onDetails} className="rounded-xl border border-orange-400/35 bg-orange-500/10 px-3 py-2 text-xs font-bold text-orange-600">{lang === 'bn' ? 'বিস্তারিত দেখুন' : 'View details'} →</button>
+        </div>
       </div>
-      {error ? <p className="mt-3 text-xs text-rose-500">{error}</p> : <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary?.todayUniqueVisitors ?? '—'}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'মোট পেজ ভিউ' : 'Total page views'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary?.totalViews ?? '—'}</strong></div></div>}
+      {error ? <p role="alert" className="mt-3 text-xs text-rose-500">{error}</p> : loading && !summary ? <p className={`mt-4 py-3 text-xs ${mutedText}`}>{lang === 'bn' ? 'ভিজিটর ডেটা লোড হচ্ছে…' : 'Loading visitor data…'}</p> : summary && <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'আজকের ইউনিক ভিজিটর' : 'Unique visitors today'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary.todayUniqueVisitors.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</strong></div><div className="rounded-xl bg-slate-500/5 p-3"><p className={`text-[10px] ${mutedText}`}>{lang === 'bn' ? 'মোট পেজ ভিউ' : 'Total page views'}</p><strong className="mt-1 block text-2xl font-black text-orange-500">{summary.totalViews.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</strong></div></div>}
     </section>
   );
 }
@@ -990,11 +1000,13 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  const today = new Date();
+  const todayKey = getDhakaDateKey();
+  const [todayYear, todayMonth, todayDay] = todayKey.split('-').map(Number);
   const dailyByDate = new Map((data?.daily || []).map((day) => [day.date, day]));
   const chartDays = Array.from({ length: range }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (range - 1 - index));
-    const key = String(date.getFullYear()) + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+    // Build dates at 06:00 UTC (12:00 in Dhaka) so the calendar key is stable across device timezones.
+    const date = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay - (range - 1 - index), 6));
+    const key = getDhakaDateKey(date);
     return { date, key, views: dailyByDate.get(key)?.views || 0, visitors: dailyByDate.get(key)?.visitors || 0 };
   });
   const chartMax = Math.max(10, Math.ceil(Math.max(...chartDays.map((day) => day.views), 0) / 10) * 10);
@@ -1002,7 +1014,7 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
   const chartY = (value: number) => 174 - (value / chartMax) * 138;
   const linePoints = chartDays.map((day, index) => chartX(index) + ',' + chartY(day.views)).join(' ');
   const areaPoints = '42,174 ' + linePoints + ' ' + chartX(chartDays.length - 1) + ',174';
-  const formatDay = (date: Date, includeMonth = false) => date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', includeMonth ? { day: '2-digit', month: 'short' } : { day: '2-digit' });
+  const formatDay = (date: Date, includeMonth = false) => date.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { ...(includeMonth ? { day: '2-digit', month: 'short' } : { day: '2-digit' }), timeZone: 'Asia/Dhaka' });
   const pageLabels: Record<string, string> = {
     '/': lang === 'bn' ? 'হোমপেজ' : 'Homepage',
     '/courses': lang === 'bn' ? 'কোর্সসমূহ' : 'Courses',
@@ -1038,7 +1050,7 @@ function AdminVisitorAnalyticsPanel({ lang, panelCls, mutedText }: { lang: AppLa
       </div>
     </div>
     {error && <p role="alert" className="mb-3 rounded-lg bg-rose-500/10 p-3 text-xs text-rose-400">{error}</p>}
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, detail, Icon, tone }) => <div key={label} className={'rounded-2xl border p-3.5 shadow-lg backdrop-blur-xl transition hover:-translate-y-0.5 ' + tones[tone]}><div className="flex items-start justify-between gap-2"><p className="text-[10px] font-bold text-slate-400">{label}</p><span className="rounded-xl border border-current/20 bg-slate-950/20 p-2"><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-2xl font-black tabular-nums text-white">{Number(value).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p><p className="mt-1 text-[10px] font-medium opacity-80">{detail}</p></div>)}</div>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, detail, Icon, tone }) => <div key={label} className={'rounded-2xl border p-3.5 shadow-lg backdrop-blur-xl transition hover:-translate-y-0.5 ' + tones[tone]}><div className="flex items-start justify-between gap-2"><p className="text-[10px] font-bold text-slate-400">{label}</p><span className="rounded-xl border border-current/20 bg-slate-950/20 p-2"><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-2xl font-black tabular-nums text-white">{loading && !data ? '…' : Number(value).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}</p><p className="mt-1 text-[10px] font-medium opacity-80">{detail}</p></div>)}</div>
     <div className="mt-5 grid gap-4 xl:grid-cols-[.92fr_1.08fr]">
       <div className="min-w-0 rounded-2xl border border-slate-500/15 bg-slate-950/[.18] p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-xs font-extrabold">{lang === 'bn' ? 'জনপ্রিয় পোস্ট / পেজ' : 'Popular posts & pages'}</h4><span className="text-[9px] text-slate-500">{lang === 'bn' ? 'শীর্ষ ৫' : 'TOP 5'}</span></div>
@@ -3215,7 +3227,7 @@ function AdminOperationsPanels({
             { id: 'exams' as AdminTab, label: lang === 'bn' ? 'পরীক্ষা তৈরি' : 'Create Exam', detail: lang === 'bn' ? 'নতুন পরীক্ষা' : 'Build new exam', icon: <ClipboardList className="h-5 w-5" />, tone: 'orange' },
             { id: 'analytics' as AdminTab, label: lang === 'bn' ? 'রিপোর্ট দেখুন' : 'View Reports', detail: lang === 'bn' ? 'অ্যানালিটিক্স দেখুন' : 'Check analytics', icon: <BarChart3 className="h-5 w-5" />, tone: 'cyan' },
           ].map((action) => (
-            <Tilt3DCard key={action.id} maxTilt={10} className="h-full"><button type="button" onClick={() => { if (action.id === 'students') { setAddStudentOpen(true); onSelectTab('students'); } else if (action.id === 'analytics') { onSelectTab('finance'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
+            <Tilt3DCard key={action.id} maxTilt={10} className="h-full"><button type="button" onClick={() => { if (action.id === 'students') { setAddStudentOpen(true); onSelectTab('students'); } else { onSelectTab(action.id); } }} className={`aec-admin-quick-action aec-admin-quick-action--${action.tone} flex min-h-[68px] items-center gap-3 rounded-xl border border-white/20 px-3 py-2 text-left text-white shadow-lg transition hover:-translate-y-1`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 shadow-[0_0_18px_rgba(255,255,255,.18)]">{action.icon}</span>
               <span className="min-w-0"><span className="block truncate text-xs font-black">{action.label}</span><span className="mt-0.5 block truncate text-[9px] text-white/75">{action.detail}</span></span>
             </button></Tilt3DCard>
