@@ -1030,6 +1030,11 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       res.status(400).json({ error: 'A valid local calendar date (YYYY-MM-DD) is required.' });
       return;
     }
+    // Dashboard dates are Bangladesh-local calendar dates (UTC+06:00).
+    // Query the full local day in UTC so totals are independent of the 200-row UI feed.
+    const todayStart = new Date(`${today}T00:00:00+06:00`);
+    const todayStartIso = todayStart.toISOString();
+    const tomorrowStartIso = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000).toISOString();
     const trendStart = new Date(today + 'T00:00:00.000Z');
     trendStart.setUTCDate(1);
     trendStart.setUTCMonth(trendStart.getUTCMonth() - 5);
@@ -1046,8 +1051,9 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       db.get<{ active: number | string; completed: number | string }>(
         "SELECT SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed FROM enrollments"
       ),
-      db.get<{ total_transactions: number | string; verified_count: number | string; verified_revenue: number | string; pending_count: number | string; pending_revenue: number | string }>(
-        "SELECT COUNT(*) AS total_transactions, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified_count, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue FROM payment_transactions"
+      db.get<{ total_transactions: number | string; verified_count: number | string; verified_revenue: number | string; verified_revenue_today: number | string; pending_count: number | string; pending_revenue: number | string }>(
+        "SELECT COUNT(*) AS total_transactions, SUM(CASE WHEN status = 'verified' THEN 1 ELSE 0 END) AS verified_count, SUM(CASE WHEN status = 'verified' THEN amount_bdt ELSE 0 END) AS verified_revenue, SUM(CASE WHEN status = 'verified' AND created_at >= ? AND created_at < ? THEN amount_bdt ELSE 0 END) AS verified_revenue_today, SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count, SUM(CASE WHEN status = 'pending' THEN amount_bdt ELSE 0 END) AS pending_revenue FROM payment_transactions",
+        [todayStartIso, tomorrowStartIso]
       ),
       db.all<{ month: string; revenue: number | string }>(
         "SELECT SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7) AS month, SUM(amount_bdt) AS revenue FROM payment_transactions WHERE status = 'verified' AND COALESCE(NULLIF(verified_at, ''), created_at) >= ? GROUP BY SUBSTR(COALESCE(NULLIF(verified_at, ''), created_at), 1, 7)",
@@ -1093,6 +1099,7 @@ adminRouter.get('/overview', requireAdminPin, async (_req, res) => {
       totalPaymentTransactions: Number(paymentCounts?.total_transactions || 0),
       verifiedPaymentCount: Number(paymentCounts?.verified_count || 0),
       verifiedRevenueBdt: Number(paymentCounts?.verified_revenue || 0),
+      verifiedRevenueTodayBdt: Number(paymentCounts?.verified_revenue_today || 0),
       pendingPaymentCount: Number(paymentCounts?.pending_count || 0),
       pendingRevenueBdt: Number(paymentCounts?.pending_revenue || 0),
       attendanceTotalToday: Number(attendanceCounts?.total || 0),

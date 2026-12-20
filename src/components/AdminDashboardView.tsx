@@ -2870,7 +2870,8 @@ function AdminOperationsPanels({
     const verifiedPayments = payments.filter((item) => item.status === 'verified');
     const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     const todayKey = getDhakaDateKey();
-    const todayRevenue = verifiedPayments.filter((item) => getDhakaDateKey(new Date(item.createdAt)) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
+    const todayRevenue = analyticsSummary?.verifiedRevenueTodayBdt
+      ?? verifiedPayments.filter((item) => getDhakaDateKey(new Date(item.createdAt)) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     const pendingPayments = payments.filter((item) => item.status === 'pending');
     const rejectedPayments = payments.filter((item) => item.status === 'rejected');
     const pendingAmount = analyticsSummary?.pendingRevenueBdt ?? pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
@@ -2885,7 +2886,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'বর্তমানে লোড হওয়া অপেক্ষমাণ পেমেন্ট' : 'Pending amount in the loaded payment feed' },
         { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
         { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
-        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'আজ যাচাইকৃত পেমেন্ট' : 'Verified payments created today' },
+        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'সার্ভারের সম্পূর্ণ আজকের হিসাব' : 'Server total for all verified payments created today' },
         { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPayments.length, detail: lang === 'bn' ? 'লোড হওয়া পেমেন্ট তালিকা' : 'Rejected in the loaded payment feed' },
       ]}
       actions={[
