@@ -7,7 +7,7 @@ import { usePortalTheme } from './PortalWorkspaceShell';
 type RoutineOptions = Awaited<ReturnType<typeof apiClient.getBranchLiveClassOptions>>;
 type RoutineRow = Awaited<ReturnType<typeof apiClient.getBranchClassRoutines>>[number];
 type RoutineForm = {
-  branchId: string; courseId: string; batchId: string; teacherId: string;
+  branchId: string; courseId: string; batchId: string; teacherId: string; weekday: number;
   startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room: string;
 };
 
