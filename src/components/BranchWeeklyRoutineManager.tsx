@@ -59,6 +59,10 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
     () => (options?.batches || []).filter((batch) => batch.courseId === form.courseId),
     [options, form.courseId],
   );
+  const availableRooms = useMemo(
+    () => (options?.rooms || []).filter((room) => room.branchId === form.branchId),
+    [options, form.branchId],
+  );
   const selectedCourse = options?.courses.find((course) => course.id === form.courseId);
 
   const resetForm = () => {
@@ -189,7 +193,13 @@ export function BranchWeeklyRoutineManager({ lang, isAdmin = false, assignedBran
               <option value="offline">{t('অফলাইন', 'Offline')}</option><option value="online">{t('অনলাইন', 'Online')}</option><option value="hybrid">{t('হাইব্রিড', 'Hybrid')}</option>
             </select>
           </label>
-          <label className="block text-[11px] font-bold">{t('রুম / স্থান (ঐচ্ছিক)', 'Room / location (optional)')}<input maxLength={191} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`} /></label>
+          <label className="block text-[11px] font-bold">{t('রুম / স্থান (ঐচ্ছিক)', 'Room / location (optional)')}
+            <select value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} className={`mt-1 h-10 w-full rounded-lg border px-3 ${inputCls}`}>
+              <option value="">{t('রুম নির্বাচন করুন', 'No room assigned')}</option>
+              {form.room && !availableRooms.some((room) => room.name === form.room) && <option value={form.room}>{form.room}</option>}
+              {availableRooms.map((room) => <option key={room.id} value={room.name}>{room.name} · {room.capacity} {t('আসন', 'seats')}</option>)}
+            </select>
+          </label>
           <button type="submit" disabled={saving || loading || !options?.courses.length} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 text-xs font-black text-slate-950 disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {editingId ? t('পরিবর্তন সংরক্ষণ', 'Save changes') : t('রুটিন প্রকাশ করুন', 'Publish routine')}
