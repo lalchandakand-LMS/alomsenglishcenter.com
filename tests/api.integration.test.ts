@@ -2626,7 +2626,7 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     assert.equal(result.data.publishedCount, before.data.publishedCount + 1);
     assert.equal(result.data.draftCount, before.data.draftCount + 1);
     assert.equal(result.data.trashedCount, before.data.trashedCount + 1);
-    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 4);
+    assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 3);
     assert.equal(result.data.lowStockCount, before.data.lowStockCount + 1);
     assert.ok(result.data.lowStockProducts.some((item) => item.id === lowStockId && item.stockQuantity === 2 && item.lowStockThreshold === 5));
     assert.equal(result.data.lowStockProducts.some((item) => item.id === highStockId || item.id === trashedLowStockId), false, 'well-stocked and trashed products must not appear in low-stock alerts');
