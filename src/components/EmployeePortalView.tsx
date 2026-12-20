@@ -1,7 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import {
+  Award, BookOpen, Building2, CalendarCheck, FileText, LayoutDashboard,
+  LifeBuoy, Megaphone, Users, Video, Wallet, BriefcaseBusiness,
+} from 'lucide-react';
 import { apiClient } from '../lib/apiClient';
-import type { UserProfile } from '../types/lms';
+import type { AppNotification, AppView, SiteSettings, UserProfile } from '../types/lms';
 import { MarketingWorkspace } from './MarketingWorkspace';
+import { PortalWorkspaceShell } from './PortalWorkspaceShell';
+import type { AppLanguage } from '../i18n/translations';
 
 interface EmployeeProfile {
   user: UserProfile;
@@ -40,6 +46,7 @@ const permissionLabels: Record<string, { en: string; bn: string }> = {
 
 export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalViewProps) {
   const [profile, setProfile] = useState<EmployeeProfile | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [students, setStudents] = useState<Array<{ uid: string; email: string; displayName: string; phone: string; createdAt: string }>>([]);
