@@ -517,7 +517,6 @@ h4,
     radial-gradient(620px circle at var(--aec-pointer-x) var(--aec-pointer-y), rgba(34, 211, 238, 0.13), rgba(59, 130, 246, 0.055) 38%, transparent 72%),
     radial-gradient(900px circle at 88% 8%, rgba(99, 102, 241, 0.10), transparent 58%),
     linear-gradient(135deg, rgba(7, 19, 47, 0.98), rgba(8, 22, 54, 0.98));
-  background-attachment: fixed;
 }.aec-admin-dark aside{
   background-image:
     radial-gradient(420px circle at 15% 8%, rgba(34, 211, 238, 0.14), transparent 62%),
