@@ -887,6 +887,8 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.match(portalRoutes, /'\/branch\/class-routines'[\s\S]*?requireRole\('branch_manager', 'admin'\)/);
   assert.match(portalRoutes, /start_time < \? AND end_time > \?/);
   assert.match(portalRoutes, /branch_class_routine_created/);
+  assert.match(portalRoutes, /branch_class_routine_deleted/);
+  assert.match(portalRoutes, /room = \? AND room <> ''/);
   assert.match(portalRoutes, /s\.branch_id = r\.branch_id/);
   assert.match(portalRoutes, /routines,\s*notices/);
   assert.match(apiClient, /getBranchClassRoutines/);
@@ -894,12 +896,16 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.match(apiClient, /updateBranchClassRoutine/);
   assert.match(apiClient, /toggleBranchClassRoutine/);
   assert.match(apiClient, /deleteBranchClassRoutine/);
+  assert.match(apiClient, /deleteBranchClassRoutine/);
   assert.match(routineUi, /apiClient\.deleteBranchClassRoutine\(row\.id\)/);
   assert.match(branchPanel, /id: 'weekly-routine'/);
   assert.match(branchPanel, /<BranchWeeklyRoutineManager lang=\{lang\} \/>/);
   assert.match(routineUi, /data-testid="branch-weekly-routine-manager"/);
   assert.match(routineUi, /apiClient\.createBranchClassRoutine\(payload\)/);
   assert.match(routineUi, /apiClient\.updateBranchClassRoutine\(editingId, payload\)/);
+  assert.match(routineUi, /apiClient\.deleteBranchClassRoutine\(row\.id\)/);
+  assert.match(routineUi, /isAdmin && <label/);
+  assert.match(routineUi, /branchId: form\.branchId/);
   assert.match(guardianView, /studentRoutines\.map/);
   assert.doesNotMatch(guardianView, /নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই/);
 });
