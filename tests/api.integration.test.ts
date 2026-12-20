@@ -2625,7 +2625,7 @@ test('6f. Admin course stats are PIN-protected and exclude trashed/store product
     assert.equal(result.data.categoryCounts.ielts, (before.data.categoryCounts.ielts || 0) + 2);
     assert.equal(result.data.publishedCount, before.data.publishedCount + 1);
     assert.equal(result.data.draftCount, before.data.draftCount + 1);
-    assert.equal(result.data.trashedCount, before.data.trashedCount + 1);
+    assert.equal(result.data.trashedCount, before.data.trashedCount + 2);
     assert.equal(result.data.storeProductsCount, before.data.storeProductsCount + 3);
     assert.equal(result.data.lowStockCount, before.data.lowStockCount + 1);
     assert.ok(result.data.lowStockProducts.some((item) => item.id === lowStockId && item.stockQuantity === 2 && item.lowStockThreshold === 5));
