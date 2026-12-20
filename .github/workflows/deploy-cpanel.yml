@@ -59,6 +59,7 @@ on:
       - 'src/components/CategoryLandingView.tsx'
       - 'src/utils/lmsLogic.ts'
       - 'src/utils/attendanceCsv.ts'
+      - 'src/utils/dhakaDate.ts'
       - 'src/utils/studentDashboard.ts'
       - 'src/components/ClassroomPlayerView.tsx'
       - 'src/components/CourseDetailView.tsx'
