@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express } from 'express';
 import { ENV, PLATFORM_VERSION, resolveCustomAdminEntryPath } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
@@ -739,6 +739,37 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
     }
   }
+
+
+  // Normalize every uncaught Express error to JSON. This also handles body-parser
+  // failures (for example malformed JSON) which occur before route handlers.
+  const globalErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+
+    const errorDetails = err && typeof err === 'object'
+      ? err as { status?: unknown; statusCode?: unknown; type?: unknown }
+      : {};
+    const candidateStatus = Number(errorDetails.status || errorDetails.statusCode);
+    const statusCode = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+      ? candidateStatus
+      : 500;
+
+    console.error('[http] Unhandled request error:', err);
+
+    const message = errorDetails.type === 'entity.parse.failed'
+      ? 'Invalid JSON request body.'
+      : statusCode === 413
+        ? 'Request body is too large.'
+        : statusCode < 500 && err instanceof Error
+          ? err.message
+          : 'Internal server error.';
+
+    res.status(statusCode).json({ error: message });
+  };
+  app.use(globalErrorHandler);
 
   return app;
 }
