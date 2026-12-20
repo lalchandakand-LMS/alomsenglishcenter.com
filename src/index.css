@@ -4186,3 +4186,20 @@ h1, h2, h3, h4, .font-display {
     transform: none !important;
   }
 }
+
+
+/* Keep Admin-authored bilingual card titles readable at narrow widths. */
+.aec-hero-track-card > .aec-hero-track-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
+  text-wrap: balance;
+}
+@media (max-width: 359px) {
+  .aec-hero-track-card > .aec-hero-track-title {
+    padding-inline: 6px !important;
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+}
