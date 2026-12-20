@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express } from 'express';
 import { ENV, PLATFORM_VERSION, resolveCustomAdminEntryPath } from './config/env.js';
 import { getDb, runMigrations, type DatabaseAdapter } from './db/adapter.js';
 import { attachUser, parseCookies, SESSION_COOKIE_NAME, type AuthenticatedRequest } from './middleware/auth.js';
@@ -739,6 +739,35 @@ export async function createLmsApp(options?: CreateAppOptions): Promise<Express>
       });
     }
   }
+
+  // Centralized JSON error handling. This also catches body-parser errors that
+  // occur before route handlers, so API clients never receive Express's HTML page.
+  const jsonErrorHandler: ErrorRequestHandler = (error, req, res, next) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+
+    const candidateStatus = Number((error as { status?: unknown } | null)?.status);
+    const status = Number.isInteger(candidateStatus) && candidateStatus >= 400 && candidateStatus <= 599
+      ? candidateStatus
+      : 500;
+    const isMalformedJson = status === 400 && error instanceof SyntaxError;
+    if (status >= 500) {
+      console.error('[http] Unhandled request error:', error);
+    } else if (!isMalformedJson) {
+      console.warn('[http] Request rejected:', req.method, req.path, error);
+    }
+
+    res.status(status).json({
+      error: isMalformedJson
+        ? 'Invalid JSON request body.'
+        : status >= 500
+          ? 'Internal server error.'
+          : error instanceof Error ? error.message : 'Request failed.',
+    });
+  };
+  app.use(jsonErrorHandler);
 
   return app;
 }
