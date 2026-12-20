@@ -227,11 +227,11 @@ export function HomeShowcaseSections({
   const studyResources = [...(settings.studyResources ?? SEED_SITE_SETTINGS.studyResources ?? [])].filter((item) => item.active !== false).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   const photoStory = { ...SEED_SITE_SETTINGS.photoStoryCarousel!, ...(settings.photoStoryCarousel || {}) };
   const photoStoryImages = (photoStory.images || []).filter((photo) => photo.active && isSafeImageSrc(photo.url));
-  // The homepage is an editorial highlight strip, not a mirror of the full Admin gallery.
-  // Admin can explicitly feature images; if none are featured, show only the first four active items.
-  const homepagePhotoStoryImages = photoStoryImages.some((photo) => photo.featured)
-    ? photoStoryImages.filter((photo) => photo.featured).slice(0, 6)
-    : photoStoryImages.slice(0, 4);
+  // Only explicitly featured, active images belong in the homepage editorial strip.
+  // The full active gallery remains available from the Activities page.
+  const homepagePhotoStoryImages = photoStoryImages
+    .filter((photo) => photo.featured === true)
+    .slice(0, 6);
   const admissionBanner = {
     ...SEED_SITE_SETTINGS.admissionBanner!,
     ...(settings.admissionBanner || {}),
