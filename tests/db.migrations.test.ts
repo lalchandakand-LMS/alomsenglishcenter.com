@@ -259,6 +259,10 @@ test('legacy schema with missing additive lesson columns is repaired without rep
 
     // Simulate a pre-ledger production schema whose three additive lesson columns
     // were never installed, while all core tables and other required columns exist.
+    // Also remove columns from the newest additive migration before replaying the ledger.
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DELETE FROM schema_migrations');
     await db.exec('ALTER TABLE courses DROP COLUMN description');
     await db.exec('ALTER TABLE courses DROP COLUMN learning_outcomes_json');
@@ -407,6 +411,9 @@ test('legacy Admin databases receive teacher verification columns through idempo
     ]) {
       await db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
     }
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_id');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN teacher_name');
+    await db.exec('ALTER TABLE attendance_records DROP COLUMN notes');
     await db.exec('DELETE FROM schema_migrations');
 
     const legacyDb = new Proxy(db, {
