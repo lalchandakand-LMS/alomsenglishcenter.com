@@ -38,6 +38,7 @@ import { toLocalizedDigits, type AppLanguage } from '../i18n/translations';
 import {
   filterActiveStorefrontBranches,
   isSafeImageSrc,
+  isSafeExternalHttpUrl,
   normalizeHexColor,
   resolveCdnImageUrl,
   STUDY_RESOURCE_TABS,
