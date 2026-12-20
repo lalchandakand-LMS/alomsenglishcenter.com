@@ -137,6 +137,19 @@ test('0a. OAuth provider discovery exposes only public availability flags', asyn
   assert.equal(typeof body.facebook, 'boolean');
 });
 
+
+test('0b. Malformed JSON request bodies return a consistent JSON 400 response', async () => {
+  const response = await fetch(`${baseUrl}/api/installer/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"broken":',
+  });
+  assert.equal(response.status, 400);
+  assert.match(response.headers.get('content-type') || '', /application\/json/i);
+  const payload = await response.json() as { error?: string };
+  assert.equal(payload.error, 'Invalid JSON request body.');
+});
+
 test('1. First-run installer detects unconfigured DB, provisions the unified Admin, and locks on repeat call', async () => {
   const statusBefore = await apiJson<{ needsSetup: boolean; dbClient: string }>('/api/installer/status');
   assert.equal(statusBefore.status, 200);

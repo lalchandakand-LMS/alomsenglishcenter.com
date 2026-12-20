@@ -80,6 +80,7 @@ export async function generateStudyCoachResponse(
     try {
       const resp = await fetch(ENV.studyCoachExternalUrl, {
         method: 'POST',
+        signal: AbortSignal.timeout(10_000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${ENV.studyCoachApiKey}`,
