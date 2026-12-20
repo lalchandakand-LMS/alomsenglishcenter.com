@@ -720,6 +720,39 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
+  getBranchLiveClasses: () =>
+    request<{ liveClasses: Array<LiveClass & { branchId: string; seatsTotal: number; seatsBooked: number; active: boolean }> }>('/api/branch/live-classes').then((r) => r.liveClasses),
+
+  getBranchLiveClassOptions: () =>
+    request<{
+      branches: Array<{ id: string; nameBn: string; nameEn: string }>;
+      teachers: Array<{ id: string; name: string }>;
+      courses: Array<{ id: string; title: string; instructorId: string }>;
+      batches: Array<{ id: string; courseId: string; name: string; startsAt: string; endsAt: string }>;
+    }>('/api/branch/live-classes/options'),
+
+  createBranchLiveClass: (payload: {
+    title: string; instructorId: string; track?: string; scheduledAtLabel?: string; scheduledIso: string;
+    durationMinutes?: number; seatsTotal?: number; meetingLink?: string; courseId?: string; batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
+  }) => request<{ liveClass: LiveClass }>('/api/branch/live-classes', {
+    method: 'POST', body: JSON.stringify(payload),
+  }).then((r) => r.liveClass),
+
+  updateBranchLiveClass: (id: string, payload: {
+    title?: string; instructorId?: string; track?: string; scheduledAtLabel?: string; scheduledIso?: string;
+    durationMinutes?: number; seatsTotal?: number; meetingLink?: string; courseId?: string; batchId?: string;
+    classMode?: 'external' | 'p2p' | 'livekit';
+  }) => request<{ liveClass: LiveClass }>(`/api/branch/live-classes/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify(payload),
+  }).then((r) => r.liveClass),
+
+  toggleBranchLiveClass: (id: string) =>
+    request<{ id: string; active: boolean }>(`/api/branch/live-classes/${encodeURIComponent(id)}/toggle`, { method: 'PATCH' }),
+
+  deleteBranchLiveClass: (id: string) =>
+    request<{ deleted: string }>(`/api/branch/live-classes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   getBranchOverview: () =>
     request<{
       branches: SiteSettings['campuses'];
