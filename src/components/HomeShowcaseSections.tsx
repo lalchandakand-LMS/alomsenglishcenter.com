@@ -15,6 +15,10 @@ import {
   MapPin,
   PlayCircle,
   Radio,
+  Smartphone,
+  Wifi,
+  Video,
+  ClipboardCheck,
 } from 'lucide-react';
 import type {
   AppView,
@@ -150,7 +154,7 @@ export function HomeShowcaseSections({
 
   const defaultHomeSectionOrder = [
     'branches', 'catalog', 'online', 'offline', 'resources', 'teachers',
-    'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'faq', 'admission', 'store', 'footer',
+    'stats', 'testimonials', 'photoStoryCarousel', 'notices', 'faq', 'admission', 'app-showcase', 'store', 'footer',
     ...(settings.customHomepageSections || []).map((section) => `custom:${section.id}`),
   ];
   const homeSectionOrder = [...(settings.homeSectionOrder || defaultHomeSectionOrder)]
@@ -1632,7 +1636,6 @@ export function HomeShowcaseSections({
                   accentColor={primaryAccent}
                   animated={animationsEnabled}
                 />
-                <PWAInstallButton variant="banner" lang={lang} />
               </div>
             </div>
             {safeAdmissionBanner.imageUrl && isSafeImageSrc(safeAdmissionBanner.imageUrl) && (
@@ -1643,6 +1646,78 @@ export function HomeShowcaseSections({
                 className="w-full lg:w-80 aspect-[16/10] rounded-2xl object-cover border border-white/15 shadow-2xl"
               />
             )}
+          </div>
+        </motion.section>
+      )}
+
+      {/* Dedicated mobile learning app showcase, inspired by modern EdTech app sections. */}
+      {settings.appSettings?.appEnabled !== false && settings.homeSectionVisibility?.['app-showcase'] !== false && (
+        <motion.section
+          {...revealMotion}
+          data-testid="home-mobile-app-showcase"
+          data-aec-home-section="app-showcase"
+          style={sectionOrderStyle('app-showcase')}
+          className="relative mx-auto w-full max-w-7xl overflow-hidden px-4 py-7 sm:px-6 sm:py-10"
+        >
+          <div className="relative isolate overflow-hidden rounded-[2rem] border border-orange-300/20 bg-[linear-gradient(115deg,#17100d_0%,#101827_48%,#081b20_100%)] p-5 shadow-[0_24px_80px_rgba(0,0,0,.38)] sm:p-8 lg:p-10">
+            <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-orange-500/20 blur-3xl" />
+            <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-0 h-80 w-80 rounded-full bg-cyan-500/15 blur-3xl" />
+            <div className="relative grid items-center gap-8 lg:grid-cols-[1.05fr_.95fr]">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-400/10 px-3 py-1 text-[11px] font-extrabold tracking-wide text-orange-200">
+                  <Smartphone className="h-3.5 w-3.5" />
+                  {lang === 'bn' ? 'AEC LEARNING APP' : 'AEC LEARNING APP'}
+                </span>
+                <h2 className="mt-4 max-w-2xl text-2xl font-black leading-tight text-white sm:text-3xl lg:text-4xl">
+                  {lang === 'bn' ? 'আপনার শেখার ক্লাস থাকুক সবসময় হাতের মুঠোয়' : 'Keep your learning journey right in your pocket'}
+                </h2>
+                <p className="mt-3 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
+                  {lang === 'bn'
+                    ? 'লাইভ ক্লাস, রেকর্ডেড লেসন, কুইজ ও শেখার অগ্রগতি—এক জায়গায়। মোবাইল বা কম্পিউটারে অ্যাপ ইনস্টল করে সহজে ফিরে আসুন আপনার ক্লাসে।'
+                    : 'Live classes, recorded lessons, practice quizzes and learning progress in one place. Install the app on your phone or computer and get back to class faster.'}
+                </p>
+                <div className="mt-6 grid max-w-xl grid-cols-2 gap-3">
+                  {[
+                    { icon: Radio, bn: 'লাইভ ক্লাস', en: 'Live classes' },
+                    { icon: Video, bn: 'রেকর্ডেড লেসন', en: 'Recorded lessons' },
+                    { icon: ClipboardCheck, bn: 'কুইজ ও প্র্যাকটিস', en: 'Quizzes & practice' },
+                    { icon: Wifi, bn: 'ক্যাশড কনটেন্টে অফলাইন অ্যাক্সেস', en: 'Offline access to cached content' },
+                  ].map((feature) => (
+                    <div key={feature.en} className="flex min-h-[66px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.055] px-3 py-3 backdrop-blur-md">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-300/20 bg-orange-400/10 text-orange-200"><feature.icon className="h-4 w-4" /></span>
+                      <span className="text-xs font-bold leading-5 text-slate-100 sm:text-sm">{lang === 'bn' ? feature.bn : feature.en}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="relative mx-auto w-full max-w-[390px]">
+                <div aria-hidden="true" className="absolute inset-x-8 -inset-y-5 rounded-[3rem] bg-gradient-to-br from-orange-500/20 via-transparent to-cyan-400/20 blur-2xl" />
+                <div className="relative mx-auto max-w-[310px] rounded-[2.6rem] border border-white/20 bg-[#080d17] p-2 shadow-[0_28px_80px_rgba(0,0,0,.6)] ring-1 ring-white/10">
+                  <div className="overflow-hidden rounded-[2.1rem] border border-white/10 bg-[radial-gradient(ellipse_at_top,#26334b_0%,#111827_50%,#090d16_100%)] px-4 pb-5 pt-7">
+                    <div className="mx-auto mb-5 h-1.5 w-16 rounded-full bg-white/20" />
+                    <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] p-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-slate-950"><GraduationCap className="h-6 w-6" /></div>
+                      <div className="min-w-0"><p className="truncate text-sm font-extrabold text-white">{settings.appSettings?.appName || settings.brandName || "Alom's English Center"}</p><p className="mt-0.5 text-[10px] text-slate-300">{lang === 'bn' ? (settings.appSettings?.appTaglineBn || 'শিখুন, অনুশীলন করুন, এগিয়ে যান') : (settings.appSettings?.appTaglineEn || 'Learn, practise and progress')}</p></div>
+                    </div>
+                    <div className="mt-4 rounded-2xl border border-orange-300/20 bg-gradient-to-br from-orange-500/20 to-amber-400/5 p-4">
+                      <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wider text-orange-200">{lang === 'bn' ? 'চলমান ক্লাস' : 'LIVE CLASS'}</span><span className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> LIVE</span></div>
+                      <p className="mt-3 text-base font-extrabold text-white">{lang === 'bn' ? 'Spoken English Practice' : 'Spoken English Practice'}</p>
+                      <p className="mt-1 text-[10px] text-slate-300">{lang === 'bn' ? 'আপনার পরবর্তী লেসনের জন্য প্রস্তুত?' : 'Ready for your next lesson?'}</p>
+                      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full w-2/3 rounded-full bg-gradient-to-r from-orange-400 to-amber-300" /></div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3"><BookOpen className="h-4 w-4 text-cyan-300" /><p className="mt-2 text-[10px] font-bold text-white">{lang === 'bn' ? 'আমার কোর্স' : 'My courses'}</p></div>
+                      <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3"><ClipboardCheck className="h-4 w-4 text-orange-300" /><p className="mt-2 text-[10px] font-bold text-white">{lang === 'bn' ? 'প্র্যাকটিস' : 'Practice'}</p></div>
+                    </div>
+                    <p className="mt-4 text-center text-[9px] font-semibold tracking-wide text-slate-400">ALOM'S ENGLISH CENTER · LEARN EVERY DAY</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="relative mt-7 border-t border-white/10 pt-5 sm:mt-8 sm:flex sm:items-center sm:justify-between">
+              <p className="mb-4 text-xs leading-6 text-slate-300 sm:mb-0">{lang === 'bn' ? 'Android, iPhone ও ডেস্কটপে সমর্থিত ব্রাউজার থেকে ইনস্টল করুন।' : 'Install from a supported browser on Android, iPhone or desktop.'}</p>
+              <div className="sm:min-w-[320px]"><PWAInstallButton variant="banner" lang={lang} /></div>
+            </div>
           </div>
         </motion.section>
       )}
