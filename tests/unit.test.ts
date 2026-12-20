@@ -909,3 +909,33 @@ test('weekly class routines are branch-scoped and rendered in Branch Manager and
   assert.doesNotMatch(guardianView, /নিয়মিত সাপ্তাহিক ক্লাস রুটিনের আলাদা সময়সূচি ডেটা এখনো নেই/);
 });
 
+
+
+test('Live class reminders are persisted, deduplicated and scoped to the signed-in user', () => {
+  const reminderService = fs.readFileSync(path.resolve(process.cwd(), 'server/services/liveClassReminders.ts'), 'utf8');
+  const notificationRoutes = fs.readFileSync(path.resolve(process.cwd(), 'server/routes/notifications.ts'), 'utf8');
+  const serverIndex = fs.readFileSync(path.resolve(process.cwd(), 'server/index.ts'), 'utf8');
+  const apiClient = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/apiClient.ts'), 'utf8');
+  const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  const sqliteMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/sqlite/032_user_notifications.sql'), 'utf8');
+  const mysqlMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/032_user_notifications.sql'), 'utf8');
+
+  assert.match(reminderService, /'15m'/);
+  assert.match(reminderService, /'1h'/);
+  assert.match(reminderService, /'24h'/);
+  assert.match(reminderService, /dedupeKey/);
+  assert.match(reminderService, /guardian_reports/);
+  assert.match(reminderService, /runLiveClassReminderSweep/);
+  assert.match(notificationRoutes, /WHERE user_id = \?/);
+  assert.match(notificationRoutes, /WHERE id = \? AND user_id = \?/);
+  assert.match(notificationRoutes, /WHERE user_id = \? AND read_at IS NULL/);
+  assert.match(serverIndex, /app\.use\('\/api\/notifications', notificationsRouter\)/);
+  assert.match(serverIndex, /startLiveClassReminderScheduler\(\)/);
+  assert.match(apiClient, /getNotifications/);
+  assert.match(apiClient, /markNotificationRead/);
+  assert.match(apiClient, /markAllNotificationsRead/);
+  assert.match(appSource, /setInterval\(\(\) => void refreshServerNotifications\(\), 60_000\)/);
+  assert.match(appSource, /apiClient\.markNotificationRead\(id\)/);
+  assert.match(sqliteMigration, /dedupe_key TEXT NOT NULL UNIQUE/);
+  assert.match(mysqlMigration, /UNIQUE KEY uq_user_notifications_dedupe/);
+});
