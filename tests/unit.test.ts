@@ -748,8 +748,9 @@ test('top hero learning cards follow the supplied 3D glass card geometry and 6.4
 
 test('homepage learning cards keep one exact reference source without legacy rim or sweep overrides', () => {
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
   const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Exact homepage learning-card reference — one authoritative rule set. */'));
-  assert.match(finalCardRules, /\.card-frame-active[\\s\\S]*?padding: 1\\.5px 8px 8px 1\\.5px;[\\s\\S]*?border-radius: 36px;/);
+  assert.match(finalCardRules, /\.card-frame-active[\s\S]*?padding: 1\.5px 8px 8px 1.5px;[\s\S]*?border-radius: 36px;/);
   assert.match(finalCardRules, /\.card-frame-muted[\s\S]*?padding:1\.5px 6\.5px 6\.5px 1\.5px;[\s\S]*?border-radius:36px;/);
   assert.match(finalCardRules, /backdrop-filter:blur\(18px\) saturate\(180%\)/);
   assert.match(finalCardRules, /height:146px;[\s\S]*?border-radius:30px;/);
