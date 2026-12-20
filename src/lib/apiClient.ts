@@ -867,7 +867,7 @@ export const apiClient = {
     const params = new URLSearchParams({ courseId });
     return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?' + params.toString());
   },
-  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline'; status?: 'all' | 'present' | 'late' | 'absent'; courseTitle?: string }) => {
+  getAdminAttendance: (filters: { page: number; limit?: number; search?: string; mode?: 'all' | 'online' | 'offline' | 'hybrid'; status?: 'all' | 'present' | 'late' | 'absent' | 'excused'; courseTitle?: string }) => {
     const params = new URLSearchParams({
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
       mode: filters.mode || 'all', status: filters.status || 'all', courseTitle: filters.courseTitle || 'all',
