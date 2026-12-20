@@ -107,7 +107,7 @@ async function getEnrolledStudents(db: DatabaseAdapter, liveClass: ReminderClass
      INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
      INNER JOIN course_batches b ON b.id = e.batch_id AND b.course_id = e.course_id AND b.active = 1
      INNER JOIN courses c ON c.id = e.course_id AND c.published = 1 AND c.trashed = 0
-     WHERE e.course_id = ? AND e.batch_id = ? AND e.status IN ('active', 'completed')`,
+     WHERE e.course_id = ? AND e.batch_id = ? AND e.status = 'active'`,
     [courseId, batchId]
   );
 }
