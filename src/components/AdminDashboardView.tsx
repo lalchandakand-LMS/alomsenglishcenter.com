@@ -2854,15 +2854,23 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'attendance-dashboard') {
+    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const todayAttendance = attendance.filter((item) => item.sessionDate === todayKey);
+    const todayTotal = analyticsSummary?.attendanceTotalToday ?? todayAttendance.length;
+    const todayPresent = analyticsSummary?.attendancePresentToday ?? todayAttendance.filter((item) => item.status === 'present').length;
+    const todayLate = todayAttendance.filter((item) => item.status === 'late').length;
+    const todayAbsent = Math.max(0, todayTotal - todayPresent - todayLate);
+    const attendanceCourseCount = new Set(attendance.map((item) => item.courseId || item.courseTitle).filter(Boolean)).size;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'উপস্থিতি মডিউল ড্যাশবোর্ড' : 'Attendance Module Dashboard'}
       description={lang === 'bn' ? 'শিক্ষার্থী ও ক্লাসের উপস্থিতির রেকর্ড এবং দৈনিক কার্যক্রম পর্যবেক্ষণ করুন।' : 'Monitor student and class attendance records and daily activity.'}
       stats={[
-        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সব উপস্থিতি রেকর্ডের সার্ভার গণনা' : 'Server count across all attendance records' },
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
-        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: attendanceCourseCount, detail: lang === 'bn' ? 'উপস্থিতির রেকর্ড থাকা স্বতন্ত্র কোর্স' : 'Distinct courses with attendance records' },
+        { label: lang === 'bn' ? 'আজকের রেকর্ড' : "Today's records", value: todayTotal, detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Server-reported records today' },
+        { label: lang === 'bn' ? 'আজকের উপস্থিতির হার' : "Today's attendance rate", value: (todayTotal ? Math.round(todayPresent / todayTotal * 100) : 0) + '%', detail: lang === 'bn' ? 'সার্ভারের আজকের গণনা' : 'Present divided by server-reported total' },
+        { label: lang === 'bn' ? 'উপস্থিত / দেরি / অনুপস্থিত' : 'Present / Late / Absent', value: `${todayPresent} / ${todayLate} / ${todayAbsent}`, detail: lang === 'bn' ? 'আজকের স্ট্যাটাস বিভাজন' : 'Today’s status breakdown' },
+        { label: lang === 'bn' ? 'সর্বমোট রেকর্ড' : 'All-time records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সার্ভার গণনা' : 'Server-reported total records' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
