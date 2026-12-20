@@ -4734,3 +4734,13 @@ h1, h2, h3, h4, .font-display {
     transition: none !important;
   }
 }
+
+.aec-admission-card-badge:focus-visible {
+  outline: 2px solid rgba(255, 232, 190, .96);
+  outline-offset: 3px;
+  border-radius: 18px;
+}
+.aec-admission-card-badge--no-sweep .badge-sweep-beam {
+  animation: none !important;
+  opacity: 0 !important;
+}
