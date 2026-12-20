@@ -666,7 +666,7 @@ test('homepage learning-card titles wrap safely for long Admin-authored bilingua
   assert.match(heroSource, /aec-hero-track-title/);
   const canonicalRules = stylesheet.slice(stylesheet.lastIndexOf('/* Canonical top learning-card system.'));
   assert.match(canonicalRules, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?overflow-wrap: anywhere;[\s\S]*?word-break: normal;[\s\S]*?hyphens: auto;/);
-  assert.match(stylesheet, /@media \(max-width: 359px\)[\s\S]*?font-size: 12px !important;/);
+  assert.match(canonicalRules, /@media \(max-width: 639px\)[\s\S]*?\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?font-size: clamp\(12px, 3\.3vw, 14px\) !important;/);
 });
 
 test('homepage learning-card admission labels are editable in Bangla and English', () => {
