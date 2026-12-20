@@ -2792,6 +2792,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'প্রকাশিত কোর্স' : 'Published courses', value: courseStats?.publishedCount ?? courses.filter((item) => item.published && !item.trashed).length, detail: lang === 'bn' ? 'শিক্ষার্থীদের জন্য দৃশ্যমান' : 'Visible to learners' },
         { label: lang === 'bn' ? 'খসড়া কোর্স' : 'Draft courses', value: courseStats?.draftCount ?? courses.filter((item) => !item.published && !item.trashed).length, detail: lang === 'bn' ? 'এখনো প্রকাশিত হয়নি' : 'Not published yet' },
         { label: lang === 'bn' ? 'ট্র্যাশে' : 'Trashed courses', value: courseStats?.trashedCount ?? courses.filter((item) => item.trashed).length, detail: lang === 'bn' ? 'পুনরুদ্ধার বা স্থায়ীভাবে মুছুন' : 'Restore or permanently remove' },
+        { label: lang === 'bn' ? 'কম স্টকের বই' : 'Low-stock books', value: courses.filter((item) => isStoreProductCategory(item.category) && item.stockQuantity != null && item.stockQuantity <= (item.lowStockThreshold ?? 5) && !item.trashed).length, detail: lang === 'bn' ? 'স্টক থ্রেশহোল্ডের সমান বা কম' : 'At or below configured stock threshold' },
         { label: lang === 'bn' ? 'ক্যাটাগরি' : 'Categories', value: categories.length, detail: lang === 'bn' ? 'কোর্স সাজানোর বিভাগ' : 'Course organization groups' },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
       ]}
@@ -2806,7 +2807,7 @@ function AdminOperationsPanels({
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'কোর্সের বিভাগভিত্তিক বণ্টন' : 'Course distribution'}</h3><button type="button" onClick={() => onSelectTab('courses')} className="text-xs font-bold text-orange-500">{lang === 'bn' ? 'সব কোর্স' : 'All courses'} →</button></div>
-          <CourseDistributionDonut courses={courses} lang={lang} />
+          <CourseDistributionDonut courses={courses} lang={lang} isDark={isDark} />
         </section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
           <h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'জনপ্রিয় কোর্স' : 'Top courses'}</h3>
@@ -3078,7 +3079,7 @@ function AdminOperationsPanels({
           <div className="min-w-0 xl:col-span-5"><AdminAnalyticsOverviewPanel lang={lang} panelCls={panelCls} mutedText={mutedText} /></div>
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-4`}>
             <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{lang === 'bn' ? 'কোর্সের বিভাগ' : 'Course Distribution'}</h3><p className={`mt-1 text-[10px] ${mutedText}`}>{lang === 'bn' ? 'ক্যাটাগরি অনুযায়ী প্রকাশিত কোর্স' : 'Published courses by category'}</p></div><span className="font-mono text-[9px] tracking-wider text-cyan-300">LIVE TRACKS</span></div>
-            <CourseDistributionDonut courses={courses} lang={lang} />
+            <CourseDistributionDonut courses={courses} lang={lang} isDark={isDark} />
           </div>
 
           <div className={`aec-admin-glass-panel glow-panel min-w-0 rounded-2xl p-5 sm:p-6 ${panelCls} xl:col-span-3`}>
