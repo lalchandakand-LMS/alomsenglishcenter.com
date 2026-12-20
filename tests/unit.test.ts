@@ -744,14 +744,16 @@ test('top hero learning cards use raised 3D depth and a broad 10-second full-sur
 });
 
 
-test('final homepage card rules override legacy rim suppression and restore the configured sweep', () => {
+test('top learning cards use one canonical layered 3D frame and admin-controlled face sweep', () => {
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
-  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Final source-of-truth for the top learning cards.'));
-  assert.match(finalCardRules, /\.aec-hero-track-card::before\s*\{[\s\S]*?display: block !important;[\s\S]*?animation-name: aec-hero-card-rim-rotate !important;/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?animation-name: aec-hero-card-full-surface-sweep !important;[\s\S]*?animation-duration: var\(--aec-card-sweep-speed, 10s\) !important;/);
-  assert.match(finalCardRules, /border-width: 5px !important;/);
-  assert.match(finalCardRules, /background-clip: padding-box, border-box !important;/);
-  assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(stylesheet, /translate3d\(0, 0, 12px\) skewX\(-16deg\)/);
-  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?transform: translate3d\(0, 0, 12px\) skewX\(-16deg\) !important;/);
+  const canonicalRules = stylesheet.slice(stylesheet.lastIndexOf('/* Canonical top learning-card system.'));
+  assert.match(canonicalRules, /border: 3px solid rgba\(226, 237, 248, \.42\) !important;/);
+  assert.match(canonicalRules, /transform-style: preserve-3d !important;/);
+  assert.match(canonicalRules, /\.aec-hero-track-card > \.aec-hero-track-photo[\s\S]*?z-index: 0 !important;/);
+  assert.match(canonicalRules, /\.aec-hero-track-card > \.aec-hero-track-title[\s\S]*?z-index: 2 !important;/);
+  assert.match(canonicalRules, /\.aec-hero-track-card::after[\s\S]*?z-index: 1 !important;[\s\S]*?animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
+  assert.match(canonicalRules, /\.aec-hero-track-card::before[\s\S]*?animation: aec-hero-card-rim-rotate 12s linear infinite !important;/);
+  assert.match(canonicalRules, /\.aec-hero-track-card--no-sweep::after/);
+  assert.match(canonicalRules, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.equal((stylesheet.match(/\/\* Canonical top learning-card system\./g) || []).length, 1);
 });
