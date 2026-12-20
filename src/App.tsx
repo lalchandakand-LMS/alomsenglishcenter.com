@@ -21,6 +21,7 @@ import type {
   PaymentTransaction,
   SiteSettings,
   UserProfile,
+  UserRole,
 } from './types/lms';
 import {
   filterNotificationsByRole,
@@ -193,6 +194,7 @@ export default function App() {
       return [];
     }
   });
+  const [serverNotifications, setServerNotifications] = useState<AppNotification[]>([]);
 
   const handleLanguageChange = (next: AppLanguage) => {
     setLang(next);
@@ -242,6 +244,29 @@ export default function App() {
     }
   }, []);
  
+  const refreshServerNotifications = useCallback(async () => {
+    if (!user?.uid) {
+      setServerNotifications([]);
+      return;
+    }
+    try {
+      const next = await apiClient.getNotifications(lang === 'bn' ? 'bn' : 'en');
+      setServerNotifications(next);
+    } catch {
+      // Keep existing notifications visible during a transient network failure.
+    }
+  }, [user?.uid, lang]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setServerNotifications([]);
+      return;
+    }
+    void refreshServerNotifications();
+    const timer = window.setInterval(() => void refreshServerNotifications(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [user?.uid, refreshServerNotifications]);
+
   const restoreSession = useCallback(async () => {
     setAuthRestoreBusy(true);
     try {
@@ -533,16 +558,16 @@ export default function App() {
   };
 
   const notifications: AppNotification[] = useMemo(() => {
-    const base: AppNotification[] = (siteSettings.notices || [])
+    const base: AppNotification[] = [...serverNotifications, ...(siteSettings.notices || [])
       .filter((n) => n.active)
       .map((n) => ({
         id: `notice-${n.id}`,
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
-        targetView: 'home',
-      }));
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[],
+        targetView: 'home' as AppView,
+      }))];
 
     if (user?.role === 'student') {
       base.unshift({
@@ -553,15 +578,20 @@ export default function App() {
             ? 'আপনার এনরোল করা কোর্সের ক্লাসরুমে গিয়ে Exam ও Assignment জমা দিন।'
             : 'Visit your enrolled Classroom to complete Timed Exams and submit Assignments.',
         createdAtLabel: 'Today',
-        targetRoles: ['student'],
+        targetRoles: ['student'] as UserRole[],
         targetView: 'my-learning',
       });
     }
 
     return filterNotificationsByRole(base, user?.role || 'student');
-  }, [lang, siteSettings.notices, user?.role]);
+  }, [lang, siteSettings.notices, user?.role, serverNotifications]);
 
   const handleMarkSeen = (id: string) => {
+    if (id.startsWith('live-reminder-')) {
+      void apiClient.markNotificationRead(id).then(() => {
+        setServerNotifications((prev) => prev.filter((item) => item.id !== id));
+      }).catch(() => undefined);
+    }
     setSeenNotificationIds((prev) => {
       const next = markNotificationSeen(prev, id);
       try {
@@ -574,6 +604,7 @@ export default function App() {
   };
 
   const handleMarkAllSeen = () => {
+    void apiClient.markAllNotificationsRead().then(() => setServerNotifications([])).catch(() => undefined);
     setSeenNotificationIds((prev) => {
       const next = markAllNotificationsSeen(notifications, prev);
       try {
