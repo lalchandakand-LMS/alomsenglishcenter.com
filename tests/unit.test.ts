@@ -937,6 +937,7 @@ test('Live class email reminder cycle also creates persistent in-app notificatio
   const mysqlMigration = fs.readFileSync(path.resolve(process.cwd(), 'server/migrations/mysql/033_user_notifications.sql'), 'utf8');
 
   assert.match(reminderService, /getInAppRecipients/);
+  assert.match(reminderService, /e\.status = 'active'/);
   assert.match(reminderService, /createInAppReminderOnce/);
   assert.match(reminderService, /notificationsCreated/);
   assert.match(reminderService, /scheduled_iso/);
