@@ -1150,7 +1150,7 @@ export default function App() {
         )}
 
         {activeView === 'employee' && (
-          <EmployeePortalView user={user} onSignOut={handleSignOut} lang={lang} />
+          <EmployeePortalView user={user} onSignOut={handleSignOut} lang={lang} siteSettings={siteSettings} notifications={notifications} seenNotificationIds={seenNotificationIds} onMarkNotificationSeen={handleMarkSeen} onMarkAllNotificationsSeen={handleMarkAllSeen} onNavigateView={handleNavigateView} onProfileUpdated={(updated) => setUser(updated)} onChangeLang={handleLanguageChange} />
         )}
 
         {activeView === 'verify-cert' && <CertificateVerifyView lang={lang} />}
