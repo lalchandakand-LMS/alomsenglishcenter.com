@@ -456,7 +456,7 @@ export function AdminDashboardView({
       'createAdmissionApplication', 'updateAdmissionApplication', 'deleteAdmissionApplication', 'reviewAdmissionApplication', 'grantEnrollment',
       'updateEnrollment', 'updateEnrollmentStatus', 'saveCoupon', 'reviewTeacherVerification',
       'createAdminStudent', 'updateUserRole', 'revokeUserSessions', 'saveBranchManager', 'updateGuardianReport',
-      'addGuardianReport', 'toggleCertificateRevoke', 'updateAdminCertificate', 'updateStoreInventory',
+      'addGuardianReport', 'toggleCertificateRevoke', 'updateAdminCertificate', 'updateStoreInventory', 'updateAdminTrialBooking',
     ]);
     return new Proxy(apiClient, {
       get(target, property) {
@@ -1236,7 +1236,8 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
-  const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, loading: false, error: '' });
+  const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, trialBookingCount: 0, loading: false, error: '' });
+  const [trialBookings, setTrialBookings] = useState<Array<{ id: string; studentName: string; phone: string; track: string; branch: string; status: 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'; adminNote: string; createdAt: string; updatedAt: string }>>([]);
   const [employeeRetryKey, setEmployeeRetryKey] = useState(0);
   const [employeeSnapshot, setEmployeeSnapshot] = useState({ pendingTeachers: 0, activeEmployees: 0, inactiveEmployees: 0, roleCounts: [] as Array<{ role: string; count: number }>, branchManagerTotal: null as number | null, loading: false, error: '' });
   useEffect(() => {
@@ -1277,12 +1278,15 @@ function AdminOperationsPanels({
       adminApi.getAdminMarketing(),
       adminApi.getAdminCoupons({ page: 1, limit: 1, status: 'active' }),
       adminApi.getAdminVisitorAnalytics(),
-    ]).then(([marketing, coupons, visitors]) => {
+      adminApi.getAdminTrialBookings({ page: 1, limit: 5 }),
+    ]).then(([marketing, coupons, visitors, trials]) => {
       if (!active) return;
+      setTrialBookings(trials.bookings as typeof trialBookings);
       setMarketingSnapshot({
         campaignCount: marketing.campaigns.length,
         activeCouponCount: coupons.total,
         todayVisitors: visitors.todayUniqueVisitors,
+        trialBookingCount: trials.total,
         loading: false,
         error: '',
       });
@@ -2860,6 +2864,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
         { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },
         { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'ইউনিক ভিজিটর' : 'Unique visitors today' },
+        { label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings', value: marketingSnapshot.loading ? '…' : marketingSnapshot.trialBookingCount, detail: lang === 'bn' ? 'ডেটাবেজে সংরক্ষিত সব বুকিং' : 'All persisted trial booking requests' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'SEO ও ক্যাম্পেইন' : 'SEO & campaigns', onClick: () => onSelectTab('marketing') },
@@ -2868,6 +2873,27 @@ function AdminOperationsPanels({
       ]}
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionApplications.slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionApplications.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}>
+          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span></div>
+          {trialBookings.length ? <div className="space-y-2">{trialBookings.map((booking) => (
+            <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0">
+              <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{booking.studentName} · {booking.phone}</p><p className={`mt-0.5 text-[10px] ${mutedText}`}>{booking.track} · {booking.branch}</p><p className={`mt-0.5 text-[10px] ${mutedText}`}>{new Date(booking.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB')}</p></div>
+              <select aria-label={lang === 'bn' ? booking.studentName + ' বুকিংয়ের অবস্থা' : booking.studentName + ' booking status'} value={booking.status} onChange={async (event) => {
+                const status = event.target.value as typeof booking.status;
+                try {
+                  await adminApi.updateAdminTrialBooking(booking.id, { status, adminNote: booking.adminNote });
+                  const refreshed = await adminApi.getAdminTrialBookings({ page: 1, limit: 5 });
+                  setTrialBookings(refreshed.bookings as typeof trialBookings);
+                  onNotify(lang === 'bn' ? 'ট্রায়াল বুকিংয়ের অবস্থা আপডেট হয়েছে।' : 'Trial booking status updated.');
+                } catch (error) {
+                  onNotify(error instanceof Error ? error.message : 'Unable to update trial booking.');
+                }
+              }} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`}>
+                <option value="pending">{lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending'}</option><option value="contacted">{lang === 'bn' ? 'যোগাযোগ করা হয়েছে' : 'Contacted'}</option><option value="scheduled">{lang === 'bn' ? 'সময়সূচি হয়েছে' : 'Scheduled'}</option><option value="completed">{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</option><option value="cancelled">{lang === 'bn' ? 'বাতিল' : 'Cancelled'}</option>
+              </select>
+            </div>
+          ))}</div> : <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো ট্রায়াল বুকিং নেই।' : 'No free trial bookings yet.'}</p>}
+        </section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'মার্কেটিং শর্টকাট' : 'Marketing shortcuts'}</h3><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>onSelectTab('coupons')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang === 'bn'?'কুপন পরিচালনা':'Manage coupons'}</button><button type="button" onClick={()=>onSelectTab('visitor-analytics')} className="rounded-lg border border-orange-400/30 px-3 py-2 text-xs font-bold">{lang === 'bn'?'ভিজিটর অ্যানালিটিক্স':'Visitors & Analytics'}</button></div></section>
       </AdminModuleDashboard>;
   }

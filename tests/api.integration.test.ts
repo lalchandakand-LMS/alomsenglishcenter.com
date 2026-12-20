@@ -2809,6 +2809,70 @@ test('6h. Admin coupon directory supports bounded pagination, search and activat
   }
 });
 
+test('6i. Free trial bookings persist and Admin can search, paginate and update their status', async () => {
+  const suffix = String(Date.now());
+  const phone = '017' + suffix.slice(-8);
+  const name = 'QA Trial Student ' + suffix.slice(-5);
+  const submitted = await apiJson<{ booked: boolean; bookingId: string; status: string }>('/api/trials', {
+    method: 'POST',
+    body: { name, phone, track: 'Spoken English', branch: 'QA Campus' },
+  });
+  assert.equal(submitted.status, 201);
+  assert.equal(submitted.data.booked, true);
+  assert.equal(submitted.data.status, 'pending');
+  assert.ok(submitted.data.bookingId);
+
+  try {
+    const noPin = await apiJson('/api/admin/trial-bookings?page=1', {
+      token: adminToken, skipPinToken: true,
+    });
+    assert.equal(noPin.status, 403);
+
+    const listed = await apiJson<{
+      bookings: Array<{ id: string; studentName: string; phone: string; status: string; track: string; branch: string }>;
+      page: number; limit: number; total: number;
+    }>(`/api/admin/trial-bookings?page=1&limit=5&search=${encodeURIComponent(phone)}&status=pending`, {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.data.total, 1);
+    assert.equal(listed.data.bookings[0]?.id, submitted.data.bookingId);
+    assert.equal(listed.data.bookings[0]?.studentName, name);
+    assert.equal(listed.data.bookings[0]?.track, 'Spoken English');
+    assert.equal(listed.data.bookings[0]?.branch, 'QA Campus');
+
+    const invalidStatus = await apiJson('/api/admin/trial-bookings?status=unknown', {
+      token: adminToken, pinToken: adminPinToken,
+    });
+    assert.equal(invalidStatus.status, 400);
+
+    const updated = await apiJson<{ booking: { id: string; status: string; adminNote: string } }>(
+      '/api/admin/trial-bookings/' + encodeURIComponent(submitted.data.bookingId),
+      { method: 'PATCH', token: adminToken, pinToken: adminPinToken, body: { status: 'scheduled', adminNote: 'Call student tomorrow.' } }
+    );
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.booking.status, 'scheduled');
+    assert.equal(updated.data.booking.adminNote, 'Call student tomorrow.');
+
+    const scheduled = await apiJson<{ bookings: Array<{ id: string; status: string }>; total: number }>(
+      `/api/admin/trial-bookings?page=1&limit=5&search=${encodeURIComponent(phone)}&status=scheduled`,
+      { token: adminToken, pinToken: adminPinToken }
+    );
+    assert.equal(scheduled.status, 200);
+    assert.equal(scheduled.data.total, 1);
+    assert.equal(scheduled.data.bookings[0]?.status, 'scheduled');
+    const audit = await db.get<{ total: number | string }>(
+      "SELECT COUNT(*) AS total FROM activity_logs WHERE action_type = 'trial_booking_updated' AND summary LIKE ?",
+      [`%${submitted.data.bookingId}%`]
+    );
+    assert.equal(Number(audit?.total), 1);
+  } finally {
+    await db.run('DELETE FROM trial_bookings WHERE id = ?', [submitted.data.bookingId]);
+    await db.run('DELETE FROM activity_logs WHERE summary LIKE ?', [`%${submitted.data.bookingId}%`]);
+    await db.run('DELETE FROM activity_logs WHERE actor_email = ? AND action_type = ?', [phone, 'free_trial_booking']);
+  }
+});
+
 test('6a. Public bootstrap exposes active batches only for published courses', async () => {
   const course = await db.get<{ id: string }>(
     'SELECT id FROM courses WHERE published = 1 AND trashed = 0 ORDER BY id ASC LIMIT 1'
