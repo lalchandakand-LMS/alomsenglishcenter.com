@@ -1702,7 +1702,11 @@ portalsRouter.get(
             'SELECT student_id, branch_name FROM guardian_reports WHERE guardian_id = ? OR LOWER(guardian_email) = ?',
             [user.uid, user.email.toLowerCase()]
           );
-      const studentIds = [...new Set(linkedReports.map((row) => String(row.student_id || '').trim()).filter(Boolean))];
+      const authorizedStudentIds = [...new Set(linkedReports.map((row) => String(row.student_id || '').trim()).filter(Boolean))];
+      const requestedStudentId = String(req.query.studentId || '').trim();
+      const studentIds = requestedStudentId
+        ? (authorizedStudentIds.includes(requestedStudentId) ? [requestedStudentId] : [])
+        : authorizedStudentIds;
       const branchNames = new Set(linkedReports.map((row) => String(row.branch_name || '').trim()).filter(Boolean));
       const settings = await getSiteSettings(db);
       const notices = (settings.notices || []).filter((notice) =>
