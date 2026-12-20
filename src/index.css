@@ -4207,10 +4207,10 @@ h1, h2, h3, h4, .font-display {
 
 /* Top learning cards: real raised depth + broad, slow full-surface light pass. */
 @keyframes aec-hero-card-full-surface-sweep {
-  0%, 10% { transform: translate3d(0, 0, 0) skewX(-16deg); opacity: 0; }
+  0%, 10% { transform: translate3d(0, 0, 12px) skewX(-16deg); opacity: 0; }
   22% { opacity: .42; }
   52% { opacity: .52; }
-  78%, 100% { transform: translate3d(250%, 0, 0) skewX(-16deg); opacity: 0; }
+  78%, 100% { transform: translate3d(250%, 0, 12px) skewX(-16deg); opacity: 0; }
 }
 @keyframes aec-hero-card-rim-rotate {
   to { --aec-hero-card-angle: 360deg; }
@@ -4293,6 +4293,11 @@ h1, h2, h3, h4, .font-display {
 }
 
 
+
+/* Place the sweep between the elevated photo plane and title plane so it is visible on the image without washing out the heading. */
+.aec-hero-track-card::after {
+  transform: translate3d(0, 0, 12px) skewX(-16deg) !important;
+}
 /* Final source-of-truth for the top learning cards.
    Earlier visual experiments left !important declarations that hid the 3D rim
    and forced a different sweep duration. These final rules deliberately win
