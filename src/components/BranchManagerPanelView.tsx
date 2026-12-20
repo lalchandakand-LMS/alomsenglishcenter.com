@@ -113,12 +113,25 @@ function BranchTabContent({
   const selectedBranchName = branches.find((b) => b.id === selectedBranchId)?.nameEn || assignedBranchName;
   const scopedNotices = notices.filter((n) => n.active && (!n.branchName || (user.role === 'admin' && selectedBranchId === 'all') || n.branchName === selectedBranchName));
 
+  const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>({ students: [], total: 0, truncated: false });
+  const [attendanceOptionsLoading, setAttendanceOptionsLoading] = useState(false);
+  const [attendanceOptionsError, setAttendanceOptionsError] = useState('');
   const [attForm, setAttForm] = useState({
     studentEmail: '',
-    courseTitle: 'IELTS Academic & GT Band 8.0 Complete Mastery',
+    courseTitle: '',
     mode: 'offline' as 'online' | 'offline',
     status: 'present' as 'present' | 'late' | 'absent',
   });
+  const selectedAttendanceStudent = attendanceOptions.students.find((student) => student.email === attForm.studentEmail);
+  useEffect(() => {
+    let active = true;
+    setAttendanceOptionsLoading(true);
+    apiClient.getBranchAttendanceOptions()
+      .then((result) => { if (active) setAttendanceOptions(result); })
+      .catch((error: unknown) => { if (active) setAttendanceOptionsError(error instanceof Error ? error.message : 'Attendance roster could not be loaded.'); })
+      .finally(() => { if (active) setAttendanceOptionsLoading(false); });
+    return () => { active = false; };
+  }, [user.uid, user.role]);
   const [noticeForm, setNoticeForm] = useState({
     branchName: assignedBranchName,
     titleEn: '',
@@ -136,9 +149,13 @@ function BranchTabContent({
   const handleRecordAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
+    if (!selectedAttendanceStudent || !selectedAttendanceStudent.courses.some((course) => course.title === attForm.courseTitle)) {
+      setMsg({ type: 'error', text: 'Select a student and one of their enrolled courses from the lists.' });
+      return;
+    }
     try {
       await apiClient.recordAttendance(attForm);
-      setAttForm({ ...attForm, studentEmail: '' });
+      setAttForm({ ...attForm, studentEmail: '', courseTitle: '' });
       setMsg({ type: 'success', text: 'Attendance saved. A same-day duplicate updates the existing record.' });
       await onReload();
     } catch (error) {
@@ -245,10 +262,17 @@ function BranchTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">{t('শিক্ষার্থীর উপস্থিতি নথিভুক্ত করুন','Log Student Attendance')}</h2>
-            <p className={`text-[11px] ${mutedText}`}>{t('ইমেইল যাচাইয়ের পর নিবন্ধিত অ্যাকাউন্ট থেকে শিক্ষার্থীর নাম আসবে।','The student name is loaded from the registered account after email verification.')}</p>
-            <input required type="email" placeholder={t('নিবন্ধিত শিক্ষার্থীর ইমেইল *','Registered Student Email *')} value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
-            <p className={`text-[11px] ${mutedText}`}>{t('সার্ভার আপনার নির্ধারিত ব্রাঞ্চ যাচাই করে শিক্ষার্থীর তথ্য মিলিয়ে নেবে।','The server verifies your assigned branch and student membership.')}</p>
-            <input required placeholder={t('কোর্স / ব্যাচ','Course / Batch')} value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <p className={`text-[11px] ${mutedText}`}>{t('আপনার শাখার ভর্তি থাকা শিক্ষার্থী এবং তাদের কোর্স থেকেই নির্বাচন করুন।','Choose from active students and their enrolled courses in your branch.')}</p>
+            <select required value={attForm.studentEmail} onChange={(e) => setAttForm({ ...attForm, studentEmail: e.target.value, courseTitle: '' })} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}>
+              <option value="">{attendanceOptionsLoading ? t('লোড হচ্ছে…','Loading…') : t('শিক্ষার্থী নির্বাচন করুন','Select student')}</option>
+              {attendanceOptions.students.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
+            </select>
+            {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
+            {attendanceOptions.truncated && <p className="text-[11px] text-amber-500">{t('প্রথম ৫০০ জন eligible শিক্ষার্থী দেখানো হচ্ছে।','Showing the first 500 eligible students.')}</p>}
+            <select required disabled={!selectedAttendanceStudent || selectedAttendanceStudent.courses.length === 0} value={attForm.courseTitle} onChange={(e) => setAttForm({ ...attForm, courseTitle: e.target.value })} className={`w-full h-9 px-3 rounded-lg border ${inputCls} disabled:opacity-50`}>
+              <option value="">{selectedAttendanceStudent ? t('কোর্স নির্বাচন করুন','Select course') : t('আগে শিক্ষার্থী নির্বাচন করুন','Select a student first')}</option>
+              {(selectedAttendanceStudent?.courses || []).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}
+            </select>
             <div className="grid grid-cols-2 gap-2">
               <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="offline">{t('অফলাইন','Offline')}</option>
@@ -260,7 +284,7 @@ function BranchTabContent({
                 <option value="absent">{t('অনুপস্থিত','Absent')}</option>
               </select>
             </div>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer">
+            <button type="submit" disabled={!attForm.studentEmail || !attForm.courseTitle || attendanceOptionsLoading} className="w-full py-2.5 rounded-xl bg-[#1CAB55] text-white font-bold cursor-pointer disabled:opacity-50">
               {t('উপস্থিতি সংরক্ষণ','Save Attendance')}
             </button>
           </form>

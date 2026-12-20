@@ -1115,6 +1115,86 @@ portalsRouter.get(
   }
 );
 
+portalsRouter.get(
+  '/branch/attendance/options',
+  requireRole('branch_manager', 'teacher', 'admin'),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const user = req.user!;
+      const db = getDb();
+      const role = user.role;
+      const branchId = String(user.branchId || '').trim();
+      if (role === 'branch_manager' && !branchId) {
+        res.status(403).json({ error: 'Your account is not assigned to a branch.' });
+        return;
+      }
+      const scopeClause = role === 'teacher'
+        ? 'c.instructor_id = ?'
+        : role === 'branch_manager'
+          ? "(u.branch_id = ? AND (c.branch_id = ? OR COALESCE(c.branch_id, '') = ''))"
+          : '1 = 1';
+      const scopeParams = role === 'teacher' ? [user.uid] : role === 'branch_manager' ? [branchId, branchId] : [];
+      const [students, count] = await Promise.all([
+        db.all<{ uid: string; email: string; display_name: string; phone: string; branch_id: string }>(
+          `SELECT DISTINCT u.uid, u.email, u.display_name, COALESCE(u.phone, '') AS phone, COALESCE(u.branch_id, '') AS branch_id
+           FROM users u
+           INNER JOIN enrollments e ON e.user_id = u.uid AND e.status IN ('active', 'completed')
+           INNER JOIN courses c ON c.id = e.course_id AND c.trashed = 0
+           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}
+           ORDER BY u.display_name ASC, u.email ASC
+           LIMIT 500`,
+          scopeParams
+        ),
+        db.get<{ total: number | string }>(
+          `SELECT COUNT(DISTINCT u.uid) AS total
+           FROM users u
+           INNER JOIN enrollments e ON e.user_id = u.uid AND e.status IN ('active', 'completed')
+           INNER JOIN courses c ON c.id = e.course_id AND c.trashed = 0
+           WHERE u.role = 'student' AND u.active = 1 AND ${scopeClause}`,
+          scopeParams
+        ),
+      ]);
+      const studentIds = students.map((student) => String(student.uid));
+      const enrollmentRows = studentIds.length
+        ? await db.all<{ user_id: string; course_id: string; title: string }>(
+            `SELECT e.user_id, c.id AS course_id, c.title
+             FROM enrollments e
+             INNER JOIN users u ON u.uid = e.user_id
+             INNER JOIN courses c ON c.id = e.course_id
+             WHERE e.user_id IN (${studentIds.map(() => '?').join(', ')})
+               AND e.status IN ('active', 'completed') AND c.trashed = 0 AND ${scopeClause}
+             ORDER BY c.title ASC`,
+            [...studentIds, ...scopeParams]
+          )
+        : [];
+      const coursesByStudent = new Map<string, Array<{ id: string; title: string }>>();
+      for (const row of enrollmentRows) {
+        const key = String(row.user_id);
+        const courses = coursesByStudent.get(key) || [];
+        if (!courses.some((course) => course.id === String(row.course_id))) {
+          courses.push({ id: String(row.course_id), title: String(row.title) });
+        }
+        coursesByStudent.set(key, courses);
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        students: students.map((student) => ({
+          uid: String(student.uid),
+          email: String(student.email),
+          displayName: String(student.display_name || ''),
+          phone: String(student.phone || ''),
+          branchId: String(student.branch_id || ''),
+          courses: coursesByStudent.get(String(student.uid)) || [],
+        })),
+        total: Number(count?.total || 0),
+        truncated: Number(count?.total || 0) > students.length,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load attendance roster options.' });
+    }
+  }
+);
+
 portalsRouter.post(
   '/branch/attendance',
   requireRole('branch_manager', 'teacher', 'admin'),
