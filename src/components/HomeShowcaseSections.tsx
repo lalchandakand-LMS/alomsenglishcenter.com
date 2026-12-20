@@ -1642,7 +1642,7 @@ export function HomeShowcaseSections({
         </motion.section>
       )}
 
-      {/* Single-image Photo Story carousel — managed from Admin > Website CMS > Photo Story. */}
+      {/* Curated Social Updates carousel — managed from Admin > Website CMS > Photo Story. */}
       {photoStory.enabled && photoStoryImages.length > 0 && (
         <motion.section
           {...revealMotion}
@@ -1703,6 +1703,21 @@ export function HomeShowcaseSections({
                 </>
               )}
             </div>
+
+            {(photoStoryImages[activePhotoStoryIndex]?.captionBn || photoStoryImages[activePhotoStoryIndex]?.captionEn || photoStoryImages[activePhotoStoryIndex]?.category || photoStoryImages[activePhotoStoryIndex]?.sourceUrl) && (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4 text-center shadow-lg backdrop-blur-xl sm:p-5">
+                <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
+                  {photoStoryImages[activePhotoStoryIndex]?.category && <span className="rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1 text-[10px] font-bold tracking-wide text-orange-200">{photoStoryImages[activePhotoStoryIndex].category}</span>}
+                  {photoStoryImages[activePhotoStoryIndex]?.publishedAt && <time dateTime={photoStoryImages[activePhotoStoryIndex].publishedAt} className="text-[11px] text-slate-400">{new Date(photoStoryImages[activePhotoStoryIndex].publishedAt + 'T00:00:00').toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time>}
+                </div>
+                {(lang === 'bn' ? photoStoryImages[activePhotoStoryIndex]?.captionBn : photoStoryImages[activePhotoStoryIndex]?.captionEn) && <p className="mx-auto max-w-3xl text-sm font-semibold leading-7 text-white sm:text-base">{lang === 'bn' ? photoStoryImages[activePhotoStoryIndex].captionBn : photoStoryImages[activePhotoStoryIndex].captionEn}</p>}
+                {photoStoryImages[activePhotoStoryIndex]?.sourceUrl && isSafeExternalHttpUrl(photoStoryImages[activePhotoStoryIndex].sourceUrl) && (
+                  <a href={photoStoryImages[activePhotoStoryIndex].sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-full border border-blue-300/25 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-200 transition hover:bg-blue-500/20">
+                    {lang === 'bn' ? 'Facebook-এ পোস্টটি দেখুন' : 'View original Facebook post'} <ArrowRight className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+            )}
 
             {photoStoryImages.length > 1 && (
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2" aria-label={lang === 'bn' ? 'ছবি নির্বাচন' : 'Choose photo'}>
