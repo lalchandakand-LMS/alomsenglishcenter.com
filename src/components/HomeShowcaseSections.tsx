@@ -896,7 +896,7 @@ export function HomeShowcaseSections({
           position: absolute;
           z-index: 24;
           inset: 0;
-          padding: 1.5px 8px 8px 1.5px;
+          padding: 1px;
           border-radius: 36px;
           pointer-events: none;
           background: linear-gradient(142deg,rgba(255,255,255,.92) 0%,rgba(220,244,255,.72) 18%,rgba(125,211,252,.62) 38%,rgba(255,255,255,.30) 58%,rgba(186,230,253,.68) 78%,rgba(255,255,255,.84) 100%);
