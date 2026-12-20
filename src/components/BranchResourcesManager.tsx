@@ -54,7 +54,7 @@ export function BranchResourcesManager({
 
   const availableCourses = useMemo(() => (options?.courses || []).filter((course) => {
     const teacher = options?.teachers.find((item) => item.id === course.instructorId);
-    return course.branchId === branchId || teacher?.branchId === branchId;
+    return course.branchId ? course.branchId === branchId : teacher?.branchId === branchId;
   }), [options, branchId]);
   const batches = useMemo(
     () => (resources?.batches || []).filter((batch) => !isAdmin || !branchId || batch.branchId === branchId),
