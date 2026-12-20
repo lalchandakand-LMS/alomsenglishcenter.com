@@ -684,3 +684,20 @@ test('homepage learning-card admission labels are editable in Bangla and English
   assert.match(heroSource, /track\.statusTagBn\?\.trim\(\) \|\| 'ভর্তি চলছে'/);
   assert.match(heroSource, /track\.statusTagEn\?\.trim\(\) \|\| 'Admission Going On'/);
 });
+
+
+test('homepage learning-card CMS exposes bilingual status labels and display ordering', () => {
+  const cmsSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/AdminWebsiteCmsTab.tsx'),
+    'utf8'
+  );
+  const heroSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HeroSection.tsx'),
+    'utf8'
+  );
+  assert.match(cmsSource, /statusTagBn/);
+  assert.match(cmsSource, /statusTagEn/);
+  assert.match(cmsSource, /Display order \(1–6\)/);
+  assert.match(cmsSource, /order: nextOrder/);
+  assert.match(heroSource, /\.sort\(\(a, b\) => \(a\.order \?\? 99\) - \(b\.order \?\? 99\)\)/);
+});
