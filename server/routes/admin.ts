@@ -798,8 +798,8 @@ adminRouter.get('/attendance/roster', requireAdminPin, async (req: Authenticated
     const course = await db.get<{ id: string; title: string }>('SELECT id, title FROM courses WHERE id = ? AND trashed = 0 LIMIT 1', [courseId]);
     if (!course) { res.status(404).json({ error: 'Course not found or unavailable.' }); return; }
     const [students, count] = await Promise.all([
-      db.all<Record<string, unknown>>(`SELECT u.uid, u.email, u.display_name, b.name_en AS branch_name FROM enrollments e INNER JOIN users u ON u.uid = e.user_id LEFT JOIN branches b ON b.id = u.branch_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1 ORDER BY u.display_name ASC, u.email ASC LIMIT 500`, [courseId]),
-      db.get<{ total: number | string }>(`SELECT COUNT(*) AS total FROM enrollments e INNER JOIN users u ON u.uid = e.user_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1`, [courseId]),
+      db.all<Record<string, unknown>>(`SELECT DISTINCT u.uid, u.email, u.display_name, b.name_en AS branch_name FROM enrollments e INNER JOIN users u ON u.uid = e.user_id LEFT JOIN branches b ON b.id = u.branch_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1 ORDER BY u.display_name ASC, u.email ASC LIMIT 500`, [courseId]),
+      db.get<{ total: number | string }>(`SELECT COUNT(DISTINCT u.uid) AS total FROM enrollments e INNER JOIN users u ON u.uid = e.user_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1`, [courseId]),
     ]);
     const total = Number(count?.total || 0);
     res.setHeader('Cache-Control', 'no-store');
