@@ -55,16 +55,27 @@ test('live class reminders email teachers, booked students and linked guardians 
     const thirtyMinuteCycle = await runLiveClassReminderCycle({ db, now });
     assert.equal(thirtyMinuteCycle.classesScanned, 1);
     assert.equal(thirtyMinuteCycle.emailsSent, 3);
+    assert.equal(thirtyMinuteCycle.notificationsCreated, 3);
     assert.deepEqual(new Set(sent.map((item) => item.role)), new Set(['teacher', 'student', 'guardian']));
     assert.ok(sent.every((item) => item.reminderMinutes === 30));
 
     const repeatedCycle = await runLiveClassReminderCycle({ db, now });
     assert.equal(repeatedCycle.emailsSent, 0, 'A repeated scheduler cycle must not duplicate sent reminders.');
+    assert.equal(repeatedCycle.notificationsCreated, 0, 'A repeated scheduler cycle must not duplicate in-app reminders.');
 
     const tenMinuteNow = new Date(now.getTime() + 17 * 60_000);
     const tenMinuteCycle = await runLiveClassReminderCycle({ db, now: tenMinuteNow });
     assert.equal(tenMinuteCycle.emailsSent, 3);
+    assert.equal(tenMinuteCycle.notificationsCreated, 3);
     assert.equal(sent.filter((item) => item.reminderMinutes === 10).length, 3);
+
+    const notifications = await db.all<{ user_id: string; reminder_type: string }>(
+      'SELECT user_id, reminder_type FROM user_notifications WHERE related_id = ?',
+      [classId]
+    );
+    assert.equal(notifications.length, 6);
+    assert.deepEqual(new Set(notifications.map((row) => row.reminder_type)), new Set(['live-class-30m', 'live-class-10m']));
+    assert.equal(new Set(notifications.map((row) => row.user_id)).size, 3);
 
     const deliveries = await db.all<{ status: string; reminder_minutes: number; attempts: number }>(
       'SELECT status, reminder_minutes, attempts FROM live_class_reminder_deliveries WHERE live_class_id = ? ORDER BY reminder_minutes DESC',
