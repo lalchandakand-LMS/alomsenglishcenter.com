@@ -728,19 +728,20 @@ test('homepage learning paths use distinct real Unsplash classroom photography b
 });
 
 
-test('top hero learning cards use raised 3D depth and a broad 10-second full-surface sweep', () => {
+test('top hero learning cards follow the supplied 3D glass card geometry and 6.4-second sweep', () => {
   const heroSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HeroSection.tsx'), 'utf8');
   const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
-  const seedSource = fs.readFileSync(path.resolve(process.cwd(), 'src/data/seedCatalog.ts'), 'utf8');
-  assert.match(heroSource, /cardLightSweepSpeedSeconds \?\? 10/);
+  assert.match(heroSource, /cards-3d-stage/);
+  assert.match(heroSource, /card-frame-active/);
+  assert.match(heroSource, /card-frame-muted/);
+  assert.match(heroSource, /\(0\.5 - py\) \* 14/);
+  assert.match(heroSource, /\(px - 0\.5\) \* 16/);
   assert.match(heroSource, /'--aec-card-sweep-width': cardLightSweepWidth/);
-  assert.match(heroSource, /rotateX: 2, rotateY: -1/);
-  assert.match(seedSource, /cardLightSweepSpeedSeconds: 10/);
-  assert.match(stylesheet, /\[data-testid="hero-category-cards"\] > div\s*\{\s*perspective: 1100px;/);
-  assert.match(stylesheet, /\.aec-hero-track-card\s*\{[\s\S]*?transform-style: preserve-3d;[\s\S]*?0 22px 38px/);
-  assert.match(stylesheet, /@keyframes aec-hero-card-full-surface-sweep/);
-  assert.match(stylesheet, /width: var\(--aec-card-sweep-width, 72%\)/);
-  assert.match(stylesheet, /animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
+  assert.match(stylesheet, /\.cards-3d-stage\s*\{\s*perspective:\s*1150px;/);
+  assert.match(stylesheet, /\.card-inner-tile\s*\{[\s\S]*?height:\s*146px/);
+  assert.match(stylesheet, /@keyframes light-sweep/);
+  assert.match(stylesheet, /animation:light-sweep 6\.4s/);
+  assert.match(stylesheet, /\.badge-sweep-beam/);
 });
 
 
