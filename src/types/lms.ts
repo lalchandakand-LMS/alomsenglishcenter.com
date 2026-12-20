@@ -1092,6 +1092,7 @@ export interface SiteSettings {
     ctaBn: string;
     ctaEn: string;
     imageUrl: string;
+    enabled?: boolean;
   };
   themeColors?: ThemeColorsSettings;
   seoMeta?: SeoMetaSettings;
