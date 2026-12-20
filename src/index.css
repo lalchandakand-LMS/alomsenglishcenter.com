@@ -3130,6 +3130,7 @@ h4,
 .badge-glass-glow:active { animation-play-state:paused; transform:translateY(0) scale(.97); }
 .aec-admission-card-badge--no-sweep .badge-sweep-beam { animation:none !important; opacity:0 !important; }
 .aec-admission-card-badge:focus-visible { outline:2px solid rgba(255,232,190,.96); outline-offset:3px; border-radius:18px; }
+.font-bn { font-family:"Hind Siliguri","Noto Sans Bengali",sans-serif; }
 .aec-hero-track-number { font-family:"Fredoka",sans-serif; font-weight:600; }
 @media(max-width:639px) {
   .card-frame-active,.card-frame-muted { border-radius:36px; }
