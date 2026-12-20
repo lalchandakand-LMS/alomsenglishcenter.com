@@ -742,3 +742,14 @@ test('top hero learning cards use raised 3D depth and a broad 10-second full-sur
   assert.match(stylesheet, /width: var\(--aec-card-sweep-width, 72%\)/);
   assert.match(stylesheet, /animation: aec-hero-card-full-surface-sweep var\(--aec-card-sweep-speed, 10s\)/);
 });
+
+
+test('final homepage card rules override legacy rim suppression and restore the configured sweep', () => {
+  const stylesheet = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const finalCardRules = stylesheet.slice(stylesheet.lastIndexOf('/* Final source-of-truth for the top learning cards.'));
+  assert.match(finalCardRules, /\.aec-hero-track-card::before\s*\{[\s\S]*?display: block !important;[\s\S]*?animation-name: aec-hero-card-rim-rotate !important;/);
+  assert.match(finalCardRules, /\.aec-hero-track-card::after\s*\{[\s\S]*?animation-name: aec-hero-card-full-surface-sweep !important;[\s\S]*?animation-duration: var\(--aec-card-sweep-speed, 10s\) !important;/);
+  assert.match(finalCardRules, /border-width: 5px !important;/);
+  assert.match(finalCardRules, /background-clip: padding-box, border-box !important;/);
+  assert.match(finalCardRules, /@media \(prefers-reduced-motion: reduce\)/);
+});
