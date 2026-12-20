@@ -802,6 +802,12 @@ export const apiClient = {
         scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
         courseId: string; batchId: string; classMode: string; studentIds: string[];
       }>;
+      weeklySchedule: Array<{
+        id: string; branchId: string; branchName: string; courseId: string; courseTitle: string;
+        batchId: string; batchName: string; teacherId: string; teacherName: string; roomName: string;
+        dayOfWeek: number; startTime: string; endTime: string; effectiveFrom: string; effectiveTo: string;
+        active: boolean; createdBy: string; createdAt: string; updatedAt: string; studentIds: string[];
+      }>;
       notices: NonNullable<SiteSettings['notices']>;
       attendanceTotal: number;
       paymentTotal: number;
