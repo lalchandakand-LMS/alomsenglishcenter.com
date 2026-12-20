@@ -423,9 +423,10 @@ function BranchTabContent({
               {(selectedAttendanceStudent?.courses || []).map((course) => <option key={course.id} value={course.title}>{course.title}</option>)}
             </select>
             <div className="grid grid-cols-2 gap-2">
-              <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
+              <select value={attForm.mode} onChange={(e) => setAttForm({ ...attForm, mode: e.target.value as 'offline' | 'online' | 'hybrid' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="offline">{t('অফলাইন','Offline')}</option>
                 <option value="online">{t('অনলাইন','Online')}</option>
+                <option value="hybrid">Hybrid</option>
               </select>
               <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value as 'present' | 'late' | 'absent' })} className={`h-9 px-2.5 rounded-lg border ${inputCls}`}>
                 <option value="present">{t('উপস্থিত','Present')}</option>
