@@ -816,7 +816,7 @@ test('Branch Manager dashboard renders upcoming live classes from branch-scoped 
     'utf8'
   );
 
-  assert.match(portalRoutes, /WHERE active = 1 AND scheduled_iso >= \? AND branch_name = \?/);
+  assert.match(portalRoutes, /WHERE active = 1 AND scheduled_iso >= \? AND branch_id = \?/);
   assert.match(portalRoutes, /liveClasses: liveClassRows\.map/);
   assert.match(branchPanel, /liveClasses=\{liveClasses\}/);
   assert.match(branchPanel, /Upcoming Class Schedule/);
