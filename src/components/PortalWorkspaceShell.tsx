@@ -288,7 +288,7 @@ export function PortalWorkspaceShell({
 
   return (
     <div
-      className={`aec-portal-glass aec-admin-motion ${role === 'admin' ? 'fixed inset-0 z-[60] h-dvh min-h-0 w-auto max-w-full overflow-x-hidden overflow-y-hidden' : 'min-h-screen w-full max-w-full overflow-x-hidden'} flex min-w-0 flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
+      className={`aec-portal-glass aec-admin-motion min-h-screen w-full max-w-full overflow-x-hidden flex min-w-0 flex-col lg:flex-row ${shellBg} ${isDark ? 'aec-admin-dark' : 'aec-admin-light'}`}
       data-testid={`portal-shell-${role}`}
       data-admin-motion={glassSettings?.adminDashboardAnimationsEnabled === false ? "false" : "true"}
       style={{
@@ -300,10 +300,11 @@ export function PortalWorkspaceShell({
         '--aec-admin-accent': glassSettings?.adminDashboardAccentColor || '#168bff',
         backgroundImage: role === 'admin' && glassSettings?.adminDashboardBackgroundImage
           ? `linear-gradient(rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))}), rgba(3, 9, 27, ${Math.max(0.2, Math.min(0.92, glassSettings.adminDashboardOverlayOpacity ?? 0.72))})), url("${glassSettings.adminDashboardBackgroundImage.replace(/["\\\\]/g, '')}")`
-          : undefined,
+          : role === 'admin'
+            ? 'radial-gradient(ellipse at 8% 12%, rgba(14,165,233,.14), transparent 36rem), radial-gradient(ellipse at 92% 18%, rgba(249,115,22,.13), transparent 34rem), radial-gradient(ellipse at 45% 92%, rgba(124,58,237,.12), transparent 42rem)'
+            : undefined,
         backgroundSize: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'cover' : undefined,
         backgroundPosition: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'center' : undefined,
-        backgroundAttachment: role === 'admin' && glassSettings?.adminDashboardBackgroundImage ? 'fixed' : undefined,
       } as React.CSSProperties}
       onPointerMove={glassSettings?.portalGlassMouseFollowEnabled === false || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) ? undefined : (event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -813,7 +814,7 @@ export function PortalWorkspaceShell({
           </div>
         )}
 
-        <main className={`${role === 'admin' ? 'flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-contain' : 'flex-none'} p-4 sm:p-5 space-y-4`}>
+        <main className={`${role === 'admin' ? 'flex-1 min-w-0 w-full max-w-full overflow-x-hidden' : 'flex-none'} p-4 sm:p-5 space-y-4`}>
           <PortalThemeContext.Provider
             value={{ isDark, panelCls, subPanelCls, inputCls, mutedText, heroBannerCls, heroSubCls }}
           >

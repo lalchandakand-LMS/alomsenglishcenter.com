@@ -861,6 +861,10 @@ export const apiClient = {
       monthly: Array<{ month: string; views: number; visitors: number }>;
     }>('/api/admin/visitor-analytics'),
 
+  getAdminAttendanceStudentCourses: (userId: string) => {
+    const params = new URLSearchParams({ userId });
+    return request<{ courseIds: string[] }>('/api/admin/attendance/student-courses?' + params.toString());
+  },
   getAdminAttendanceRoster: (courseId: string) => {
     const params = new URLSearchParams({ courseId });
     return request<{ course: { id: string; title: string }; students: Array<{ uid: string; email: string; displayName: string; branchName: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?' + params.toString());
@@ -870,7 +874,7 @@ export const apiClient = {
       page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '',
       mode: filters.mode || 'all', status: filters.status || 'all', courseTitle: filters.courseTitle || 'all',
     });
-    return request<{ attendance: AttendanceRecord[]; page: number; limit: number; total: number; totalPages: number }>(
+    return request<{ attendance: AttendanceRecord[]; page: number; limit: number; total: number; totalPages: number; summary: { total: number; present: number; late: number; absent: number; online: number; offline: number } }>(
       '/api/admin/attendance?' + params.toString()
     );
   },

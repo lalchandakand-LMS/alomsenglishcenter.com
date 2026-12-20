@@ -603,14 +603,15 @@ adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedReq
     const db = getDb();
     const rows = await db.all<{ id: string; title: string; category: string; published: number | string }>(
       'SELECT id, title, category, published FROM courses WHERE ' + clauses.join(' AND ') +
-      ' ORDER BY title COLLATE NOCASE ASC, id ASC LIMIT ?', [...params, limit]
+      ' ORDER BY LOWER(title) ASC, id ASC LIMIT ?', [...params, limit]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.json({ courses: rows.map((row) => ({
       id: String(row.id), title: String(row.title || ''), category: String(row.category || ''),
       published: Number(row.published) === 1,
     })) });
-  } catch {
+  } catch (err) {
+    console.error('[admin/course-options] Failed to load course dropdown options:', err);
     res.status(500).json({ error: 'Unable to load course options.' });
   }
 });
@@ -642,14 +643,15 @@ adminRouter.get('/user-options', requireAdminPin, async (req: AuthenticatedReque
     const rows = await db.all<{ uid: string; email: string; display_name: string; role: string; active: number | string }>(
       'SELECT uid, email, display_name, role, active FROM users' +
       (clauses.length ? ' WHERE ' + clauses.join(' AND ') : '') +
-      ' ORDER BY display_name COLLATE NOCASE ASC, uid ASC LIMIT ?', [...params, limit]
+      ' ORDER BY LOWER(display_name) ASC, uid ASC LIMIT ?', [...params, limit]
     );
     res.setHeader('Cache-Control', 'no-store');
     res.json({ users: rows.map((row) => ({
       uid: String(row.uid), email: String(row.email || ''), displayName: String(row.display_name || ''),
       role: String(row.role || ''), active: Number(row.active) === 1,
     })) });
-  } catch {
+  } catch (err) {
+    console.error('[admin/user-options] Failed to load student/user dropdown options:', err);
     res.status(500).json({ error: 'Unable to load user options.' });
   }
 });
@@ -790,6 +792,32 @@ adminRouter.get('/admission-applications', requireAdminPin, async (req: Authenti
   }
 });
 
+adminRouter.get('/attendance/student-courses', requireAdminPin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
+    if (!userId || userId.length > 191) {
+      res.status(400).json({ error: 'Select a valid student to load enrolled courses.' });
+      return;
+    }
+    const db = getDb();
+    const student = await db.get<{ uid: string }>(
+      "SELECT uid FROM users WHERE uid = ? AND role = 'student' LIMIT 1",
+      [userId]
+    );
+    if (!student) {
+      res.status(404).json({ error: 'Student account not found.' });
+      return;
+    }
+    const rows = await db.all<{ course_id: string }>(
+      "SELECT DISTINCT e.course_id FROM enrollments e INNER JOIN courses c ON c.id = e.course_id WHERE e.user_id = ? AND e.status IN ('active', 'completed') AND c.trashed = 0 ORDER BY e.course_id ASC",
+      [userId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ courseIds: rows.map((row) => String(row.course_id)) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load the student course enrollments.' });
+  }
+});
 adminRouter.get('/attendance/roster', requireAdminPin, async (req: AuthenticatedRequest, res) => {
   try {
     const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
@@ -839,6 +867,23 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
       db.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM attendance_records' + where, params),
     ]);
     const total = Number(count?.total || 0);
+    const summaryRow = await db.get<Record<string, number | string | null>>(
+      `SELECT COUNT(*) AS total,
+        SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
+        SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
+        SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
+        SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online,
+        SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline
+       FROM attendance_records`
+    );
+    const summary = {
+      total: Number(summaryRow?.total || 0),
+      present: Number(summaryRow?.present || 0),
+      late: Number(summaryRow?.late || 0),
+      absent: Number(summaryRow?.absent || 0),
+      online: Number(summaryRow?.online || 0),
+      offline: Number(summaryRow?.offline || 0),
+    };
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       attendance: rows.map((row) => ({
@@ -849,7 +894,7 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
         status: String(row.status || 'absent'), recordedBy: String(row.recorded_by || ''),
         createdAt: String(row.created_at || ''),
       })),
-      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit),
+      page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit), summary,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to load attendance records.';
@@ -1722,13 +1767,39 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
       return;
     }
     const db = getDb();
-    const existing = await db.get<{ id: string }>('SELECT id FROM attendance_records WHERE id = ?', [req.params.attendanceId]);
+    const existing = await db.get<{ id: string; student_id: string | null; course_id: string | null; course_title: string }>(
+      'SELECT id, student_id, course_id, course_title FROM attendance_records WHERE id = ?',
+      [req.params.attendanceId]
+    );
     if (!existing) {
       res.status(404).json({ error: 'Attendance record not found.' });
       return;
     }
+    const resolvedCourse = existing.course_id
+      ? null
+      : await db.get<{ id: string }>('SELECT id FROM courses WHERE title = ? ORDER BY created_at DESC LIMIT 1', [existing.course_title]);
+    const courseKey = String(existing.course_id || resolvedCourse?.id || existing.course_title || '').trim();
+    const studentId = String(existing.student_id || '').trim();
     const now = new Date().toISOString();
     await db.transaction(async (tx) => {
+      if (studentId && courseKey) {
+        const conflict = await tx.get<{ record_id: string }>(
+          'SELECT record_id FROM attendance_dedup_keys WHERE student_id = ? AND course_key = ? AND session_date = ? AND mode = ? AND record_id <> ? LIMIT 1',
+          [studentId, courseKey, sessionDate, body.mode!, req.params.attendanceId]
+        );
+        if (conflict) throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+        await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+        try {
+          await tx.run(
+            'INSERT INTO attendance_dedup_keys (student_id, course_key, session_date, mode, record_id) VALUES (?, ?, ?, ?, ?)',
+            [studentId, courseKey, sessionDate, body.mode!, req.params.attendanceId]
+          );
+        } catch {
+          throw new Error('ATTENDANCE_DEDUP_CONFLICT');
+        }
+      } else {
+        await tx.run('DELETE FROM attendance_dedup_keys WHERE record_id = ?', [req.params.attendanceId]);
+      }
       await tx.run(
         'UPDATE attendance_records SET session_date = ?, mode = ?, status = ? WHERE id = ?',
         [sessionDate, body.mode, body.status, req.params.attendanceId]
@@ -1747,6 +1818,10 @@ adminRouter.patch('/attendance/:attendanceId', requireAdminPin, async (req: Auth
     });
     res.json({ id: req.params.attendanceId, sessionDate, mode: body.mode, status: body.status });
   } catch (err) {
+    if (err instanceof Error && err.message === 'ATTENDANCE_DEDUP_CONFLICT') {
+      res.status(409).json({ error: 'Another attendance record already exists for this student, course, date and mode. Choose a different session date or mode.' });
+      return;
+    }
     res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update attendance.' });
   }
 });

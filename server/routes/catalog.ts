@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/adapter.js';
-import type { AuthenticatedRequest } from '../middleware/auth.js';
+import { checkPersistentRateLimit, type AuthenticatedRequest } from '../middleware/auth.js';
 import { SEED_SITE_SETTINGS } from '../../src/data/seedCatalog.js';
 import type { Course, CourseBatch, Lesson, LessonSummary, LiveClass, SiteSettings } from '../../src/types/lms.js';
 import { calculateServerCheckout } from '../services/pricing.js';
@@ -459,6 +459,12 @@ catalogRouter.get('/certificates/verify/:certId', async (req, res) => {
 
 catalogRouter.post('/trials', async (req, res) => {
   try {
+    const ipLimit = await checkPersistentRateLimit(`trial-ip:${req.ip || 'local'}`, 10, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+      res.status(429).json({ error: 'Too many trial booking requests. Please try again later.' });
+      return;
+    }
     const body = req.body as {
       name?: string;
       phone?: string;
