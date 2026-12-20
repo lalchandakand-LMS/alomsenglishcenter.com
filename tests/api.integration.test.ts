@@ -7077,6 +7077,29 @@ test('live-class reminders notify only active students in the selected batch and
     assert.deepEqual(studentNotifications.map((row) => row.user_id).sort(), [guardianUid, studentA].sort());
     assert.ok(studentNotifications.every((row) => row.reminder_type === '15m'));
 
+    const studentToken = signSessionToken(studentA, 'student');
+    const studentBToken = signSessionToken(studentB, 'student');
+    const notificationFeed = await apiJson<{ notifications: Array<{ id: string; targetView?: string }> }>(
+      '/api/notifications?lang=en', { token: studentToken }
+    );
+    assert.equal(notificationFeed.status, 200);
+    const feedItem = notificationFeed.data.notifications.find((item) => item.id.startsWith('live-reminder-'));
+    assert.ok(feedItem, 'The student should see their persistent in-app reminder.');
+    assert.equal(feedItem.targetView, 'my-learning');
+
+    const notificationId = studentNotifications.find((row) => row.user_id === studentA);
+    assert.ok(notificationId);
+    const crossUserRead = await apiJson<{ read: boolean }>(
+      `/api/notifications/${encodeURIComponent(String((await db.get<{ id: string }>('SELECT id FROM user_notifications WHERE user_id = ? AND related_id = ?', [studentA, liveClassId]))?.id || ''))}/read`,
+      { method: 'PATCH', token: studentBToken }
+    );
+    assert.equal(crossUserRead.data.read, false, 'A different student must not mark another user\'s notification as read.');
+    const markedRead = await apiJson<{ read: boolean }>(
+      `/api/notifications/${encodeURIComponent(String((await db.get<{ id: string }>('SELECT id FROM user_notifications WHERE user_id = ? AND related_id = ?', [studentA, liveClassId]))?.id || ''))}/read`,
+      { method: 'PATCH', token: studentToken }
+    );
+    assert.equal(markedRead.data.read, true);
+
     const secondSweep = await runLiveClassReminderSweep(now);
     assert.equal(secondSweep.notificationsCreated, 0, 'Repeated scheduler sweeps must not duplicate a reminder window.');
 
