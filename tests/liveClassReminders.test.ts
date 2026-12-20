@@ -13,18 +13,26 @@ async function insertUser(db: DatabaseAdapter, uid: string, role: string, now: s
   );
 }
 
-async function insertLiveClass(db: DatabaseAdapter, id: string, instructorId: string, scheduledIso: string, now: string): Promise<void> {
+async function insertLiveClass(
+  db: DatabaseAdapter,
+  id: string,
+  instructorId: string,
+  scheduledIso: string,
+  now: string,
+  courseId: string | null = null,
+  batchId: string | null = null,
+): Promise<void> {
   await db.run(
     `INSERT INTO live_classes (
-      id, title, instructor_name, instructor_id, track, branch_name,
+      id, title, instructor_name, instructor_id, track, branch_id, branch_name,
       scheduled_at_label, scheduled_iso, duration_minutes, seats_total, seats_booked,
-      meeting_link, active, created_at, class_mode
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, 'external')`,
-    [id, 'QA Reminder Class', instructorId, instructorId, 'IELTS', 'Main Campus', scheduledIso, scheduledIso, 60, 150, 'https://meet.example.test/class', now]
+      meeting_link, active, created_at, class_mode, course_id, batch_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, 'external', ?, ?)`,
+    [id, 'QA Reminder Class', instructorId, instructorId, 'IELTS', '', 'Main Campus', scheduledIso, scheduledIso, 60, 150, 'https://meet.example.test/class', now, courseId, batchId]
   );
 }
 
-test('live class reminders email teachers, booked students and linked guardians once at 30 and 10 minutes', async () => {
+test('live class reminders email teachers, eligible batch students and linked guardians once at 30 and 10 minutes', async () => {
   const db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
   const now = new Date('2026-12-20T12:00:00.000Z');
   const nowIso = now.toISOString();
@@ -38,16 +46,25 @@ test('live class reminders email teachers, booked students and linked guardians 
     await insertUser(db, teacherId, 'teacher', nowIso);
     await insertUser(db, studentId, 'student', nowIso);
     await insertUser(db, guardianId, 'guardian', nowIso);
+    const courseId = 'qa-reminder-course';
+    const batchId = 'qa-reminder-batch';
+    await db.run(
+      'INSERT INTO courses (id, title, subtitle, category, level, instructor_name, instructor_id, branch_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [courseId, 'QA Reminder Course', '', 'IELTS', 'intermediate', teacherId, teacherId, '', nowIso, nowIso]
+    );
+    await db.run(
+      'INSERT INTO course_batches (id, course_id, name, starts_at, ends_at, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+      [batchId, courseId, 'QA Reminder Batch', '2026-01-01', '2027-01-01', nowIso]
+    );
+    await db.run(
+      'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+      ['qa-reminder-enrollment', studentId, courseId, nowIso, batchId, 'active']
+    );
     await db.run(
       'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ['qa-reminder-guardian-report', guardianId, `${guardianId}@reminder.test`, studentId, studentId, 'Main Campus', 'QA', 90, 85, '', 'test', nowIso]
     );
-    await insertLiveClass(db, classId, teacherId, new Date(now.getTime() + 25 * 60_000).toISOString(), nowIso);
-    await db.run(
-      'INSERT INTO live_class_bookings (id, live_class_id, user_id, booked_at) VALUES (?, ?, ?, ?)',
-      ['qa-reminder-booking', classId, studentId, nowIso]
-    );
-
+    await insertLiveClass(db, classId, teacherId, new Date(now.getTime() + 25 * 60_000).toISOString(), nowIso, courseId, batchId);
     setLiveClassReminderMailerForTests(async ({ email, role, reminderMinutes }) => {
       sent.push({ email, role, reminderMinutes });
     });
