@@ -57,7 +57,7 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [bn]);
 
   useEffect(() => { void load(); }, [load]);
 
