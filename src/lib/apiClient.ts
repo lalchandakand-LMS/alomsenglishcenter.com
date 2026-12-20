@@ -761,6 +761,22 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getBranchAttendance: (filters: { page?: number; limit?: number; search?: string; status?: 'all' | 'present' | 'late' | 'absent'; mode?: 'all' | 'online' | 'offline'; fromDate?: string; toDate?: string; branchId?: string } = {}) => {
+    const params = new URLSearchParams({
+      page: String(filters.page || 1), limit: String(filters.limit || 25),
+      search: filters.search || '', status: filters.status || 'all', mode: filters.mode || 'all',
+      fromDate: filters.fromDate || '', toDate: filters.toDate || '',
+    });
+    if (filters.branchId) params.set('branchId', filters.branchId);
+    return request<{ attendance: Array<{ id: string; studentId: string; studentName: string; studentEmail: string; branchId: string; branchName: string; courseId: string; courseTitle: string; sessionDate: string; mode: string; status: string; recordedBy: string; createdAt: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>('/api/branch/attendance?' + params.toString());
+  },
+  updateBranchAttendance: (id: string, patch: { sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }) =>
+    request<{ id: string; sessionDate: string; mode: 'online' | 'offline'; status: 'present' | 'late' | 'absent' }>(
+      '/api/branch/attendance/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+  deleteBranchAttendance: (id: string) =>
+    request<{ deleted: boolean; id: string }>('/api/branch/attendance/' + encodeURIComponent(id), { method: 'DELETE' }),
+
 
   publishBranchNotice: (payload: {
     branchName: string;
