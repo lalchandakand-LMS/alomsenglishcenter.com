@@ -745,6 +745,9 @@ export const apiClient = {
       { method: 'PATCH', body: JSON.stringify(patch) }
     ),
 
+  getBranchAttendanceOptions: () =>
+    request<{ students: Array<{ uid: string; email: string; displayName: string; phone: string; branchId: string; courses: Array<{ id: string; title: string }> }>; total: number; truncated: boolean }>('/api/branch/attendance/options'),
+
   recordAttendance: (payload: {
     studentEmail: string;
     courseTitle: string;
