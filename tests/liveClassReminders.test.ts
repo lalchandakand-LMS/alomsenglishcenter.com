@@ -169,3 +169,51 @@ test('live class reminder delivery retries a failed email safely and ignores can
     await db.close();
   }
 });
+
+
+test('standalone live-class reminders reach only students who booked the session and their linked guardians', async () => {
+  const db = createDatabaseAdapter({ client: 'sqlite', sqlitePath: ':memory:' });
+  const now = new Date('2026-12-20T18:00:00.000Z');
+  const nowIso = now.toISOString();
+  const teacherId = 'qa-reminder-standalone-teacher';
+  const studentId = 'qa-reminder-standalone-student';
+  const unbookedStudentId = 'qa-reminder-standalone-unbooked';
+  const guardianId = 'qa-reminder-standalone-guardian';
+  const classId = 'qa-reminder-standalone-class';
+  const sent: Array<{ email: string; role: string; reminderMinutes: number }> = [];
+  try {
+    await runMigrations(db);
+    await insertUser(db, teacherId, 'teacher', nowIso);
+    await insertUser(db, studentId, 'student', nowIso);
+    await insertUser(db, unbookedStudentId, 'student', nowIso);
+    await insertUser(db, guardianId, 'guardian', nowIso);
+    await db.run(
+      'INSERT INTO guardian_reports (id, guardian_id, guardian_email, student_id, student_name, branch_name, report_period, attendance_percent, exam_average, summary_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['qa-reminder-standalone-report', guardianId, `${guardianId}@reminder.test`, studentId, studentId, 'Main Campus', 'QA', 90, 85, '', 'test', nowIso]
+    );
+    await insertLiveClass(db, classId, teacherId, new Date(now.getTime() + 25 * 60_000).toISOString(), nowIso);
+    await db.run(
+      'INSERT INTO live_class_bookings (id, live_class_id, user_id, booked_at) VALUES (?, ?, ?, ?)',
+      ['qa-reminder-standalone-booking', classId, studentId, nowIso]
+    );
+    setLiveClassReminderMailerForTests(async ({ email, role, reminderMinutes }) => {
+      sent.push({ email, role, reminderMinutes });
+    });
+
+    const result = await runLiveClassReminderCycle({ db, now });
+    assert.equal(result.emailsSent, 3);
+    assert.equal(result.notificationsCreated, 3);
+    assert.deepEqual(new Set(sent.map((item) => item.role)), new Set(['teacher', 'student', 'guardian']));
+    assert.ok(sent.every((item) => item.reminderMinutes === 30));
+
+    const studentNotifications = await db.all<{ user_id: string }>(
+      'SELECT user_id FROM user_notifications WHERE related_id = ? ORDER BY user_id',
+      [classId]
+    );
+    assert.deepEqual(new Set(studentNotifications.map((row) => row.user_id)), new Set([teacherId, studentId, guardianId]));
+    assert.equal(studentNotifications.some((row) => row.user_id === unbookedStudentId), false);
+  } finally {
+    setLiveClassReminderMailerForTests(null);
+    await db.close();
+  }
+});
