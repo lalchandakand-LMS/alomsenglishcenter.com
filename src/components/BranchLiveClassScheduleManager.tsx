@@ -98,8 +98,8 @@ export function BranchLiveClassScheduleManager({ lang }: { lang: AppLanguage }) 
         scheduledIso: scheduledDate.toISOString(),
         durationMinutes: Number(form.durationMinutes),
         meetingLink: form.meetingLink.trim(),
-        courseId: form.courseId || undefined,
-        batchId: form.batchId || undefined,
+        courseId: form.courseId,
+        batchId: form.batchId,
         classMode: form.classMode,
       };
       if (editingId) await apiClient.updateBranchLiveClass(editingId, payload);
