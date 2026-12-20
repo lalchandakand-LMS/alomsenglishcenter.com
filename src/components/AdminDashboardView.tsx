@@ -2925,16 +2925,20 @@ function AdminOperationsPanels({
       </AdminModuleDashboard>;
   }
   if (tab === 'live-classes-dashboard') {
+    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso?.slice(0, 10) === todayKey);
+    const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
+    const upcomingExamCount = exams.filter((item) => item.active).length;
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
       title={lang === 'bn' ? 'লাইভ ক্লাস ও পরীক্ষা ড্যাশবোর্ড' : 'Live Classes & Exams Dashboard'}
       description={lang === 'bn' ? 'লাইভ ক্লাস, পরীক্ষা, অ্যাসাইনমেন্ট ও উপস্থিতির কাজ এক জায়গা থেকে পর্যবেক্ষণ করুন।' : 'Monitor live classes, exams, assignments and attendance from one focused workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
-        { label: lang === 'bn' ? 'পরীক্ষা' : 'Exams', value: exams.length, detail: lang === 'bn' ? 'পরীক্ষা ও প্রশ্নব্যাংক' : 'Exam and question-bank records' },
-        { label: lang === 'bn' ? 'অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
-        { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সব উপস্থিতি রেকর্ডের সার্ভার গণনা' : 'Server count across all attendance records' },
+        { label: lang === 'bn' ? 'আজকের লাইভ ক্লাস' : "Today's live classes", value: todayLiveClasses.length, detail: lang === 'bn' ? 'আজ নির্ধারিত সক্রিয় ক্লাস' : 'Active classes scheduled today' },
+        { label: lang === 'bn' ? 'গ্রেডিং অপেক্ষমাণ' : 'Pending grading', value: pendingGradingCount, detail: lang === 'bn' ? 'জমা পড়েছে, মূল্যায়ন হয়নি' : 'Submitted work awaiting review' },
+        { label: lang === 'bn' ? 'আসন্ন সক্রিয় পরীক্ষা' : 'Upcoming active exams', value: upcomingExamCount, detail: lang === 'bn' ? 'সক্রিয় পরীক্ষার সংখ্যা' : 'Active exams available' },
+        { label: lang === 'bn' ? 'মোট অ্যাসাইনমেন্ট' : 'Assignments', value: assignments.length, detail: lang === 'bn' ? 'শিক্ষার্থীদের কাজ' : 'Student coursework' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'লাইভ ক্লাস পরিচালনা' : 'Manage live classes', onClick: () => onSelectTab('live-classes') },
@@ -2944,7 +2948,7 @@ function AdminOperationsPanels({
         { label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course dashboard', onClick: () => onSelectTab('course-dashboard') },
       ]}
       >
-        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'আজকের লাইভ ক্লাস':'Today’s live classes'}</h3>{liveClasses.filter(item=>item.active && item.scheduledIso?.slice(0,10)===new Date().toISOString().slice(0,10)).map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.title}</p><p className={`text-[10px] ${mutedText}`}>{item.scheduledAtLabel} · {item.instructorName}</p></div><button type="button" onClick={()=>onSelectTab('live-classes')} className="rounded-lg bg-orange-500/10 px-2 py-1 text-[10px] font-bold text-orange-600">{lang==='bn'?'খুলুন':'Open'}</button></div>)}{liveClasses.filter(item=>item.active && item.scheduledIso?.slice(0,10)===new Date().toISOString().slice(0,10)).length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজ কোনো লাইভ ক্লাস নির্ধারিত নেই।':'No live classes scheduled today.'}</p>}</section>
+        <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'আজকের লাইভ ক্লাস':'Today’s live classes'}</h3>{todayLiveClasses.map(item=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.title}</p><p className={`text-[10px] ${mutedText}`}>{item.scheduledAtLabel} · {item.instructorName}</p></div><button type="button" onClick={()=>onSelectTab('live-classes')} className="rounded-lg bg-orange-500/10 px-2 py-1 text-[10px] font-bold text-orange-600">{lang==='bn'?'খুলুন':'Open'}</button></div>)}{liveClasses.filter(item=>item.active && item.scheduledIso?.slice(0,10)===new Date().toISOString().slice(0,10)).length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'আজ কোনো লাইভ ক্লাস নির্ধারিত নেই।':'No live classes scheduled today.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang==='bn'?'গ্রেডিং অপেক্ষমাণ':'Pending grading'}</h3>{assignmentSubmissions.filter(item=>item.status==='submitted').slice(0,5).map(item=><div key={item.id} className="border-b border-slate-500/10 py-2 last:border-0"><p className="text-xs font-bold">{item.studentName || item.studentEmail || 'Student'}</p><p className={`text-[10px] ${mutedText}`}>{item.assignmentTitle || item.assignmentId}</p></div>)}{assignmentSubmissions.filter(item=>item.status==='submitted').length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang==='bn'?'গ্রেডিংয়ের অপেক্ষায় কাজ নেই।':'No submissions awaiting grading.'}</p>}</section>
       </AdminModuleDashboard>;
   }
