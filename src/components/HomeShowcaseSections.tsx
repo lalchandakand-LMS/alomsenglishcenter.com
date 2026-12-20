@@ -16,7 +16,6 @@ import {
   PlayCircle,
   Radio,
   Smartphone,
-  Wifi,
   Video,
   ClipboardCheck,
 } from 'lucide-react';
