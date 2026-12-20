@@ -845,7 +845,7 @@ portalsRouter.put(
           req.params.classId,
         ]
       );
-      await clearPendingLiveClassReminders(req.params.classId);
+      await clearLiveClassReminders(req.params.classId);
       const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
@@ -885,7 +885,7 @@ portalsRouter.delete(
         return;
       }
       await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ?', [req.params.classId]);
-      await clearPendingLiveClassReminders(req.params.classId);
+      await clearLiveClassReminders(req.params.classId);
       await db.run('DELETE FROM live_classes WHERE id = ?', [req.params.classId]);
       res.json({ deleted: req.params.classId });
     } catch (err) {
@@ -995,7 +995,7 @@ portalsRouter.patch(
       }
       const next = Number(row.active) === 1 ? 0 : 1;
       await db.run('UPDATE live_classes SET active = ? WHERE id = ?', [next, req.params.id]);
-      if (next === 0) await clearPendingLiveClassReminders(req.params.id);
+      if (next === 0) await clearLiveClassReminders(req.params.id);
       res.json({ id: req.params.id, active: next === 1 });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to toggle live class.' });
@@ -1281,7 +1281,7 @@ portalsRouter.put(
         'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ? AND branch_id = ?',
         [title, teacher.display_name, teacher.uid, String(body.track ?? current.track ?? '').trim(), String(body.scheduledAtLabel ?? current.scheduled_at_label ?? '').trim(), scheduledIso, durationMinutes, seatsTotal, meetingLink, courseId || null, batchId || null, classMode, req.params.classId, String(current.branch_id || '')]
       );
-      await clearPendingLiveClassReminders(req.params.classId);
+      await clearLiveClassReminders(req.params.classId);
       const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
@@ -1312,7 +1312,7 @@ portalsRouter.patch(
         res.status(409).json({ error: 'A past class cannot be activated. Update its schedule first.' }); return;
       }
       await db.run('UPDATE live_classes SET active = ? WHERE id = ? AND branch_id = ?', [next, req.params.classId, String(row.branch_id || '')]);
-      if (next === 0) await clearPendingLiveClassReminders(req.params.classId);
+      if (next === 0) await clearLiveClassReminders(req.params.classId);
       res.json({ id: req.params.classId, active: next === 1 });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to toggle branch live class.' });
@@ -1347,7 +1347,7 @@ portalsRouter.delete(
         res.status(409).json({ error: 'This classroom has participant history and cannot be deleted.' }); return;
       }
       await db.run('DELETE FROM live_classroom_signals WHERE live_class_id = ? AND EXISTS (SELECT 1 FROM live_classes WHERE id = ? AND branch_id = ?)', [req.params.classId, req.params.classId, String(row.branch_id || '')]);
-      await clearPendingLiveClassReminders(req.params.classId);
+      await clearLiveClassReminders(req.params.classId);
       await db.run('DELETE FROM live_classes WHERE id = ? AND branch_id = ?', [req.params.classId, String(row.branch_id || '')]);
       res.json({ deleted: req.params.classId });
     } catch (err) {
