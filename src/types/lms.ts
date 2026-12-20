@@ -1240,6 +1240,7 @@ export type AppView =
   | 'landing-free'
   | 'landing-store'
   | 'landing-teachers'
+  | 'activities'
   | 'landing-category'
   | 'legal-page';
 
