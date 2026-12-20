@@ -610,7 +610,8 @@ adminRouter.get('/course-options', requireAdminPin, async (req: AuthenticatedReq
       id: String(row.id), title: String(row.title || ''), category: String(row.category || ''),
       published: Number(row.published) === 1,
     })) });
-  } catch {
+  } catch (err) {
+    console.error('[admin/course-options] Failed to load course dropdown options:', err);
     res.status(500).json({ error: 'Unable to load course options.' });
   }
 });
@@ -649,7 +650,8 @@ adminRouter.get('/user-options', requireAdminPin, async (req: AuthenticatedReque
       uid: String(row.uid), email: String(row.email || ''), displayName: String(row.display_name || ''),
       role: String(row.role || ''), active: Number(row.active) === 1,
     })) });
-  } catch {
+  } catch (err) {
+    console.error('[admin/user-options] Failed to load student/user dropdown options:', err);
     res.status(500).json({ error: 'Unable to load user options.' });
   }
 });
