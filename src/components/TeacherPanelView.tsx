@@ -215,8 +215,8 @@ function TeacherTabContent({
     studentEmail: '',
     courseId: courses.find((course) => course.instructorId === user.uid)?.id || courses[0]?.id || '',
     sessionDate: new Date().toISOString().slice(0, 10),
-    mode: 'online' as 'online' | 'offline',
-    status: 'present' as 'present' | 'late' | 'absent',
+    mode: 'online' as 'online' | 'offline' | 'hybrid',
+    status: 'present' as 'present' | 'late' | 'absent' | 'excused',
   });
   const recordableCourses = user.role === 'admin'
     ? courses
@@ -227,8 +227,8 @@ function TeacherTabContent({
   const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
   const [bulkAttendanceCourseId, setBulkAttendanceCourseId] = useState(currentAttendanceCourseId);
   const [bulkSessionDate, setBulkSessionDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10));
-  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
-  const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
+  const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline' | 'hybrid'>('online');
+  const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | 'excused' | ''>>({});
   const [bulkAttendanceSaving, setBulkAttendanceSaving] = useState(false);
   const [attendanceOptions, setAttendanceOptions] = useState<{ students: Array<{ uid: string; email: string; displayName: string; courses: Array<{ id: string; title: string }> }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>({ students: [], page: 1, limit: 100, total: 0, totalPages: 1, hasMore: false });
   const [attendanceRosterSearch, setAttendanceRosterSearch] = useState('');
@@ -241,7 +241,7 @@ function TeacherTabContent({
     attendance: [], page: 1, limit: 25, total: 0, totalPages: 1, hasMore: false, loading: false, error: '',
   });
   const [attendanceRegisterPage, setAttendanceRegisterPage] = useState(1);
-  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent', mode: 'all' as 'all' | 'online' | 'offline', fromDate: '', toDate: '' });
+  const [attendanceRegisterFilters, setAttendanceRegisterFilters] = useState({ search: '', status: 'all' as 'all' | 'present' | 'late' | 'absent' | 'excused', mode: 'all' as 'all' | 'online' | 'offline' | 'hybrid', fromDate: '', toDate: '' });
   const [editingAttendance, setEditingAttendance] = useState<{ id: string; sessionDate: string; mode: 'online' | 'offline' | 'hybrid'; status: 'present' | 'late' | 'absent' | 'excused' } | null>(null);
   const [deleteAttendanceId, setDeleteAttendanceId] = useState('');
   const [attendanceMutationLoading, setAttendanceMutationLoading] = useState(false);
@@ -363,7 +363,7 @@ function TeacherTabContent({
         const chunk = selected.slice(offset, offset + 8);
         const results = await Promise.allSettled(chunk.map((student) => apiClient.recordAttendance({
           studentEmail: student.email, courseTitle: selectedCourse.title, sessionDate: bulkSessionDate,
-          mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent',
+          mode: bulkAttendanceMode, status: bulkAttendanceStatuses[student.uid] as 'present' | 'late' | 'absent' | 'excused',
         })));
         results.forEach((result, index) => {
           if (result.status === 'fulfilled') saved += 1;
@@ -1158,7 +1158,7 @@ function TeacherTabContent({
             <select value={bulkAttendanceCourseId} onChange={(e) => { setBulkAttendanceCourseId(e.target.value); setAttendanceRosterPage(1); }} className={`w-full h-9 px-3 rounded-lg border ${inputCls}`}><option value="">Select your course</option>{recordableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
             <input aria-label="Search bulk attendance students" value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} placeholder="Search by name, phone or email…" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>Roster: {attendanceOptions.total} · Page {attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => { setAttendanceRosterPage((page) => Math.max(1, page - 1)); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Prev</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => { setAttendanceRosterPage((page) => page + 1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Next</button></div></div>
-            <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Date<input type="date" value={bulkSessionDate} onChange={(e) => setBulkSessionDate(e.target.value)} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(e) => setBulkAttendanceMode(e.target.value as 'online' | 'offline')} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label></div>
+            <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Date<input type="date" value={bulkSessionDate} onChange={(e) => setBulkSessionDate(e.target.value)} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`} /></label><label className={`text-[11px] ${mutedText}`}>Mode<select value={bulkAttendanceMode} onChange={(e) => setBulkAttendanceMode(e.target.value as 'online' | 'offline' | 'hybrid')} className={`mt-1 w-full h-9 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label></div>
             <div className="flex items-center justify-between gap-2"><span className={`text-[10px] ${mutedText}`}>{bulkEligibleStudents.length} eligible students on this page</span><button type="button" disabled={!bulkEligibleStudents.length || bulkAttendanceSaving} onClick={() => setBulkAttendanceStatuses(Object.fromEntries(bulkEligibleStudents.map((student) => [student.uid, 'present' as const])))} className="text-[10px] font-bold text-emerald-500 disabled:opacity-40">Mark all Present</button></div>
             {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
             {attendanceOptionsLoading && <p className={`text-[11px] ${mutedText}`}>Loading students…</p>}
@@ -1183,7 +1183,7 @@ function TeacherTabContent({
                 {editingAttendance?.id === item.id ? (
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                     <label className={`text-[10px] ${mutedText}`}>Date<input type="date" value={editingAttendance.sessionDate} onChange={(e) => setEditingAttendance((current) => current ? { ...current, sessionDate: e.target.value } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`} /></label>
-                    <label className={`text-[10px] ${mutedText}`}>Mode<select value={editingAttendance.mode} onChange={(e) => setEditingAttendance((current) => current ? { ...current, mode: e.target.value as 'online' | 'offline' | 'hybrid' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label>
+                    <label className={`text-[10px] ${mutedText}`}>Mode<select value={editingAttendance.mode} onChange={(e) => setEditingAttendance((current) => current ? { ...current, mode: e.target.value as 'online' | 'offline' | 'hybrid' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option><option value="hybrid">Hybrid</option></select></label>
                     <label className={`text-[10px] ${mutedText}`}>Status<select value={editingAttendance.status} onChange={(e) => setEditingAttendance((current) => current ? { ...current, status: e.target.value as 'present' | 'late' | 'absent' | 'excused' } : current)} className={`mt-1 h-8 w-full rounded-lg border px-2 ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option><option value="excused">Excused</option></select></label>
                     <div className="flex items-end gap-2"><button type="button" disabled={attendanceMutationLoading} onClick={() => void saveAttendanceEdit()} className="flex-1 rounded-lg bg-emerald-600 px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">Save</button><button type="button" disabled={attendanceMutationLoading} onClick={() => setEditingAttendance(null)} className="rounded-lg border px-2 py-2 text-[10px]">Cancel</button></div>
                   </div>
