@@ -13,6 +13,8 @@ type ReminderClass = {
   scheduled_at_label: string;
   duration_minutes: number;
   meeting_link: string;
+  course_id: string | null;
+  batch_id: string | null;
 };
 
 type ReminderRecipient = {
@@ -88,35 +90,54 @@ async function sendReminderEmail(input: Parameters<ReminderMailer>[0]): Promise<
   if (!response.ok) throw new Error(`Reminder email provider returned HTTP ${response.status}.`);
 }
 
+type InAppRecipient = {
+  uid: string;
+  email: string;
+  display_name: string;
+  role: 'student' | 'guardian' | 'teacher';
+};
+
+async function getEnrolledStudents(db: DatabaseAdapter, liveClass: ReminderClass): Promise<InAppRecipient[]> {
+  const courseId = String(liveClass.course_id || '').trim();
+  const batchId = String(liveClass.batch_id || '').trim();
+  if (!courseId || !batchId) return [];
+  return db.all<InAppRecipient>(
+    `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
+     FROM enrollments e
+     INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
+     INNER JOIN course_batches b ON b.id = e.batch_id AND b.course_id = e.course_id AND b.active = 1
+     INNER JOIN courses c ON c.id = e.course_id AND c.published = 1 AND c.trashed = 0
+     WHERE e.course_id = ? AND e.batch_id = ? AND e.status IN ('active', 'completed')`,
+    [courseId, batchId]
+  );
+}
+
 async function getRecipients(db: DatabaseAdapter, liveClass: ReminderClass): Promise<ReminderRecipient[]> {
-  const [teacherRows, studentRows, guardianRows] = await Promise.all([
+  const [teacherRows, studentRows] = await Promise.all([
     liveClass.instructor_id
       ? db.all<ReminderRecipient>(
           "SELECT uid, email, display_name, 'teacher' AS role FROM users WHERE uid = ? AND role = 'teacher' AND active = 1 AND email <> ''",
           [liveClass.instructor_id]
         )
       : Promise.resolve([] as ReminderRecipient[]),
-    db.all<ReminderRecipient>(
-      `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
-       FROM live_class_bookings b
-       INNER JOIN users u ON u.uid = b.user_id
-       WHERE b.live_class_id = ? AND u.role = 'student' AND u.active = 1 AND u.email <> ''`,
-      [liveClass.id]
-    ),
-    db.all<ReminderRecipient>(
-      `SELECT DISTINCT COALESCE(gu.uid, gr.guardian_id) AS uid,
-              COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) AS email,
-              COALESCE(NULLIF(gu.display_name, ''), 'Guardian') AS display_name,
-              'guardian' AS role
-       FROM live_class_bookings b
-       INNER JOIN guardian_reports gr ON gr.student_id = b.user_id
-       LEFT JOIN users gu ON gu.uid = gr.guardian_id
-       WHERE b.live_class_id = ?
-         AND COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) IS NOT NULL
-         AND COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) <> ''`,
-      [liveClass.id]
-    ),
+    getEnrolledStudents(db, liveClass),
   ]);
+  const studentIds = [...new Set(studentRows.map((student) => String(student.uid)))];
+  const guardianRows = studentIds.length
+    ? await db.all<ReminderRecipient>(
+        `SELECT DISTINCT COALESCE(gu.uid, gr.guardian_id) AS uid,
+                COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) AS email,
+                COALESCE(NULLIF(gu.display_name, ''), 'Guardian') AS display_name,
+                'guardian' AS role
+         FROM guardian_reports gr
+         LEFT JOIN users gu ON gu.uid = gr.guardian_id
+         WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})
+           AND COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) IS NOT NULL
+           AND COALESCE(NULLIF(gu.email, ''), NULLIF(gr.guardian_email, '')) <> ''
+           AND (gu.uid IS NULL OR (gu.role = 'guardian' AND gu.active = 1))`,
+        studentIds
+      )
+    : [];
   const byEmail = new Map<string, ReminderRecipient>();
   for (const recipient of [...teacherRows, ...studentRows, ...guardianRows]) {
     const email = String(recipient.email || '').trim().toLowerCase();
@@ -126,38 +147,27 @@ async function getRecipients(db: DatabaseAdapter, liveClass: ReminderClass): Pro
   return [...byEmail.values()];
 }
 
-type InAppRecipient = {
-  uid: string;
-  email: string;
-  display_name: string;
-  role: 'student' | 'guardian' | 'teacher';
-};
-
 async function getInAppRecipients(db: DatabaseAdapter, liveClass: ReminderClass): Promise<InAppRecipient[]> {
-  const [teacherRows, studentRows, guardianRows] = await Promise.all([
+  const [teacherRows, studentRows] = await Promise.all([
     liveClass.instructor_id
       ? db.all<InAppRecipient>(
           "SELECT uid, email, display_name, 'teacher' AS role FROM users WHERE uid = ? AND role = 'teacher' AND active = 1",
           [liveClass.instructor_id]
         )
       : Promise.resolve([] as InAppRecipient[]),
-    db.all<InAppRecipient>(
-      `SELECT DISTINCT u.uid, u.email, u.display_name, 'student' AS role
-       FROM live_class_bookings b
-       INNER JOIN users u ON u.uid = b.user_id
-       WHERE b.live_class_id = ? AND u.role = 'student' AND u.active = 1`,
-      [liveClass.id]
-    ),
-    db.all<InAppRecipient>(
-      `SELECT DISTINCT gu.uid, gu.email, gu.display_name, 'guardian' AS role
-       FROM live_class_bookings b
-       INNER JOIN guardian_reports gr ON gr.student_id = b.user_id
-       INNER JOIN users gu ON gu.role = 'guardian' AND gu.active = 1
-         AND (gu.uid = gr.guardian_id OR LOWER(gu.email) = LOWER(gr.guardian_email))
-       WHERE b.live_class_id = ?`,
-      [liveClass.id]
-    ),
+    getEnrolledStudents(db, liveClass),
   ]);
+  const studentIds = [...new Set(studentRows.map((student) => String(student.uid)))];
+  const guardianRows = studentIds.length
+    ? await db.all<InAppRecipient>(
+        `SELECT DISTINCT gu.uid, gu.email, gu.display_name, 'guardian' AS role
+         FROM guardian_reports gr
+         INNER JOIN users gu ON gu.role = 'guardian' AND gu.active = 1
+           AND (gu.uid = gr.guardian_id OR LOWER(gu.email) = LOWER(gr.guardian_email))
+         WHERE gr.student_id IN (${studentIds.map(() => '?').join(', ')})`,
+        studentIds
+      )
+    : [];
   const byUser = new Map<string, InAppRecipient>();
   for (const recipient of [...teacherRows, ...studentRows, ...guardianRows]) {
     const uid = String(recipient.uid || '').trim();
@@ -270,9 +280,13 @@ export async function runLiveClassReminderCycle(options: {
   const upperBound = new Date(now.getTime() + 30 * 60_000).toISOString();
   const classes = await db.all<ReminderClass>(
     `SELECT id, title, instructor_id, instructor_name, track, branch_name,
-            scheduled_iso, scheduled_at_label, duration_minutes, meeting_link
+            scheduled_iso, scheduled_at_label, duration_minutes, meeting_link, course_id, batch_id
      FROM live_classes
-     WHERE active = 1 AND scheduled_iso > ? AND scheduled_iso <= ?
+     WHERE active = 1
+       AND scheduled_iso > ?
+       AND scheduled_iso <= ?
+       AND (batch_id IS NULL OR EXISTS (SELECT 1 FROM course_batches b WHERE b.id = live_classes.batch_id AND b.active = 1))
+       AND (course_id IS NULL OR EXISTS (SELECT 1 FROM courses c WHERE c.id = live_classes.course_id AND c.published = 1 AND c.trashed = 0))
      ORDER BY scheduled_iso ASC
      LIMIT 200`,
     [nowIso, upperBound]
