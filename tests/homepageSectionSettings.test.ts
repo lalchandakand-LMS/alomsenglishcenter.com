@@ -4,6 +4,16 @@ import test from 'node:test';
 
 const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
 
+test('homepage card light sweeps use an independent staggered phase per card', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+
+  assert.match(home, /const staggerCardSweeps = \(\) =>/);
+  assert.match(home, /root\.querySelectorAll<HTMLElement>\(selector\)\.forEach\(\(card, index\)/);
+  assert.match(home, /card\.style\.setProperty\('--aec-home-card-index', phase\)/);
+  assert.match(home, /observer\.observe\(root, \{ childList: true, subtree: true \}\)/);
+  assert.match(home, /animation-delay: calc\(var\(--aec-home-card-index,0\) \* \.72s\)/);
+});
+
 test('homepage FAQ uses active bilingual CMS records and their configured order', async () => {
   const home = await read('../src/components/HomeShowcaseSections.tsx');
   const admin = await read('../src/components/AdminWebsiteCmsTab.tsx');
@@ -54,4 +64,18 @@ test('homepage admission banner renders the sanitized bilingual CMS content and 
   assert.match(admin, /Save Admission Banner/);
   assert.match(admin, /ImagePickerField label="Admission banner image"/);
   assert.match(seed, /badgeBn: 'নতুন ব্যাচ ভর্তি চলছে · ২০% ডিসকাউন্ট \(ALOM20\)'/);
+});
+
+test('homepage light sweep phases target cards, not the entire custom section wrapper', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  const selectorStart = home.indexOf('const selector = [');
+  const selectorEnd = home.indexOf('].join(\', \')', selectorStart);
+  const selectorBlock = home.slice(selectorStart, selectorEnd);
+  assert.doesNotMatch(selectorBlock, /aec-custom-home-section|aec-glass-panel|rounded-2xl|rounded-3xl/);
+  assert.match(selectorBlock, /\.aec-glass-card/);
+  assert.match(selectorBlock, /\.aec-magic-bento-card/);
+  assert.match(selectorBlock, /\.aec-classroom-feature-card/);
+  const sweepStart = home.indexOf('.aec-home-effects .aec-glass-card::after');
+  const sweepEnd = home.indexOf('{', sweepStart);
+  assert.doesNotMatch(home.slice(sweepStart, sweepEnd), /aec-custom-home-section/);
 });

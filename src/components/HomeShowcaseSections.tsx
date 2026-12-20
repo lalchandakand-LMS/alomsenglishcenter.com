@@ -256,8 +256,34 @@ export function HomeShowcaseSections({
     return () => window.clearInterval(timer);
   }, [visibleTestimonials.length]);
   useEffect(() => {
-    if (activeTestimonial >= visibleTestimonials.length) setActiveTestimonial(0);
-  }, [activeTestimonial, visibleTestimonials.length]);
+    const root = document.querySelector<HTMLElement>('.aec-home-effects');
+    if (!root) return;
+
+    // Give each card its own animation phase instead of synchronizing every
+    // homepage highlight into one section-wide flash.
+    const selector = [
+      '.aec-glass-card',
+      '.aec-program-card',
+      '.aec-course-card',
+      '.aec-notice-update-card',
+      '.aec-magic-bento-card',
+      '.aec-classroom-feature-card',
+    ].join(', ');
+
+    const staggerCardSweeps = () => {
+      root.querySelectorAll<HTMLElement>(selector).forEach((card, index) => {
+        const phase = String(index % 9);
+        if (card.style.getPropertyValue('--aec-home-card-index') !== phase) {
+          card.style.setProperty('--aec-home-card-index', phase);
+        }
+      });
+    };
+
+    staggerCardSweeps();
+    const observer = new MutationObserver(staggerCardSweeps);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   const dynamicCategories = (settings.categories || SEED_SITE_SETTINGS.categories!)
     .filter((c) => c.active)
@@ -800,7 +826,6 @@ export function HomeShowcaseSections({
         .aec-home-effects .aec-program-card::after,
         .aec-home-effects .aec-course-card::after,
         .aec-home-effects .aec-notice-update-card::after,
-        .aec-home-effects .aec-custom-home-section::after,
         .aec-home-effects .aec-magic-bento-card::after,
         .aec-home-effects .aec-classroom-feature-card::after {
           content: "";
