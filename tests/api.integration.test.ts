@@ -6866,6 +6866,20 @@ test('Branch Manager weekly routines enforce branch, teacher and batch ownership
     assert.equal(guardianRoutine.weekday, 2);
     assert.equal(guardianRoutine.startTime, '19:00');
 
+    await db.run("UPDATE enrollments SET status = 'completed' WHERE user_id = ?", [studentA]);
+    const completedStudentWorkspace = await apiJson<{ routines: Array<{ id: string }> }>(
+      `/api/guardian/workspace?studentId=${encodeURIComponent(studentA)}`, { token: guardianToken }
+    );
+    assert.equal(completedStudentWorkspace.data.routines.some((row) => row.id === routineId), false, 'Completed enrollments should not receive an active weekly routine.');
+    await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ?", [studentA]);
+
+    await db.run('UPDATE course_batches SET active = 0 WHERE id = ?', [batchId]);
+    const inactiveBatchWorkspace = await apiJson<{ routines: Array<{ id: string }> }>(
+      `/api/guardian/workspace?studentId=${encodeURIComponent(studentA)}`, { token: guardianToken }
+    );
+    assert.equal(inactiveBatchWorkspace.data.routines.some((row) => row.id === routineId), false, 'Inactive batches should not expose weekly routines.');
+    await db.run('UPDATE course_batches SET active = 1 WHERE id = ?', [batchId]);
+
     const otherStudentWorkspace = await apiJson<{ routines: Array<{ id: string }> }>(
       `/api/guardian/workspace?studentId=${encodeURIComponent(studentB)}`, { token: guardianToken }
     );
