@@ -399,6 +399,12 @@ export interface HeroTrackPill {
   statusTagBn?: string;
   statusTagEn?: string;
   highlighted?: boolean;
+  /** Admin-managed photographic cover for the homepage learning-path card. */
+  imageUrl?: string;
+  /** Hide a learning-path card without deleting its configuration. */
+  active?: boolean;
+  /** Display order within the homepage hero card row. */
+  order?: number;
   colorFrom: string;
   colorTo: string;
 }
