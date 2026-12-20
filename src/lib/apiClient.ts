@@ -842,6 +842,11 @@ export const apiClient = {
         scheduledAtLabel: string; scheduledIso: string; durationMinutes: number;
         courseId: string; batchId: string; classMode: string; studentIds: string[];
       }>;
+      routines: Array<{
+        id: string; branchId: string; courseId: string; batchId: string; teacherId: string;
+        weekday: number; startTime: string; endTime: string; mode: string; room: string;
+        courseTitle: string; batchName: string; teacherName: string; studentIds: string[]; studentNames: string[];
+      }>;
       notices: NonNullable<SiteSettings['notices']>;
       attendanceTotal: number;
       paymentTotal: number;
