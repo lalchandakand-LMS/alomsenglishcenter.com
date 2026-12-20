@@ -300,6 +300,25 @@ export function HomeShowcaseSections({
         '--aec-card-sweep-blur': cardLightSweepBlur,
       } as CSSProperties}
       className="aec-home-effects relative isolate flex flex-col text-white"
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const card = (event.target as HTMLElement).closest<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card, [class*="aec-card-"]');
+        if (!card || !event.currentTarget.contains(card)) return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        card.style.setProperty('--aec-home-card-tilt-x', `${((0.5 - py) * 14).toFixed(2)}deg`);
+        card.style.setProperty('--aec-home-card-tilt-y', `${((px - 0.5) * 16).toFixed(2)}deg`);
+        card.style.setProperty('--aec-home-card-pointer-x', `${(px * 100).toFixed(1)}%`);
+        card.style.setProperty('--aec-home-card-pointer-y', `${(py * 100).toFixed(1)}%`);
+      }}
+      onPointerLeave={(event) => {
+        event.currentTarget.querySelectorAll<HTMLElement>('.aec-glass-card, .aec-program-card, .aec-course-card, .aec-custom-home-section, .aec-notice-update-card, [class*="aec-card-"]').forEach((card) => {
+          card.style.setProperty('--aec-home-card-tilt-x', '0deg');
+          card.style.setProperty('--aec-home-card-tilt-y', '0deg');
+        });
+      }}
       data-aec-motion={animationsEnabled ? 'true' : 'false'}
       data-aec-classroom-sweep={classroomLightSweepEnabled ? 'true' : 'false'}
       data-aec-card-lift={animationsEnabled && theme.cardHoverLiftEnabled !== false ? 'true' : 'false'}
