@@ -214,7 +214,7 @@ function TeacherTabContent({
   const [attendanceForm, setAttendanceForm] = useState({
     studentEmail: '',
     courseId: courses.find((course) => course.instructorId === user.uid)?.id || courses[0]?.id || '',
-    sessionDate: new Date().toISOString().slice(0, 10),
+    sessionDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date()),
     mode: 'online' as 'online' | 'offline' | 'hybrid',
     status: 'present' as 'present' | 'late' | 'absent' | 'excused',
   });
