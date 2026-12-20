@@ -822,18 +822,51 @@ adminRouter.get('/attendance/roster', requireAdminPin, async (req: Authenticated
   try {
     const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
     if (!courseId || courseId.length > 191) { res.status(400).json({ error: 'Select a valid course to load its enrolled student roster.' }); return; }
+    const paging = parseAdminDirectoryPage(req.query as Record<string, unknown>);
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
+    const searchClause = search
+      ? " AND (LOWER(u.display_name) LIKE LOWER(?) OR LOWER(u.email) LIKE LOWER(?) OR LOWER(COALESCE(b.name_en, '')) LIKE LOWER(?))"
+      : '';
+    const searchParams = search ? ['%' + search + '%', '%' + search + '%', '%' + search + '%'] : [];
     const db = getDb();
     const course = await db.get<{ id: string; title: string }>('SELECT id, title FROM courses WHERE id = ? AND trashed = 0 LIMIT 1', [courseId]);
     if (!course) { res.status(404).json({ error: 'Course not found or unavailable.' }); return; }
     const [students, count] = await Promise.all([
-      db.all<Record<string, unknown>>(`SELECT DISTINCT u.uid, u.email, u.display_name, b.name_en AS branch_name FROM enrollments e INNER JOIN users u ON u.uid = e.user_id LEFT JOIN branches b ON b.id = u.branch_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1 ORDER BY u.display_name ASC, u.email ASC LIMIT 500`, [courseId]),
-      db.get<{ total: number | string }>(`SELECT COUNT(DISTINCT u.uid) AS total FROM enrollments e INNER JOIN users u ON u.uid = e.user_id WHERE e.course_id = ? AND e.status IN ('active', 'completed') AND u.role = 'student' AND u.active = 1`, [courseId]),
+      db.all<Record<string, unknown>>(
+        `SELECT DISTINCT u.uid, u.email, u.display_name, b.name_en AS branch_name
+         FROM enrollments e
+         INNER JOIN users u ON u.uid = e.user_id
+         LEFT JOIN branches b ON b.id = u.branch_id
+         WHERE e.course_id = ? AND e.status IN ('active', 'completed')
+           AND u.role = 'student' AND u.active = 1${searchClause}
+         ORDER BY u.display_name ASC, u.email ASC
+         LIMIT ? OFFSET ?`,
+        [courseId, ...searchParams, paging.limit, paging.offset]
+      ),
+      db.get<{ total: number | string }>(
+        `SELECT COUNT(DISTINCT u.uid) AS total
+         FROM enrollments e
+         INNER JOIN users u ON u.uid = e.user_id
+         LEFT JOIN branches b ON b.id = u.branch_id
+         WHERE e.course_id = ? AND e.status IN ('active', 'completed')
+           AND u.role = 'student' AND u.active = 1${searchClause}`,
+        [courseId, ...searchParams]
+      ),
     ]);
     const total = Number(count?.total || 0);
+    const totalPages = Math.max(1, Math.ceil(total / paging.limit));
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ course: { id: course.id, title: course.title }, students: students.map((student) => ({ uid: String(student.uid), email: String(student.email || ''), displayName: String(student.display_name || ''), branchName: String(student.branch_name || 'Unassigned') })), total, truncated: total > students.length });
+    res.json({
+      course: { id: course.id, title: course.title },
+      students: students.map((student) => ({
+        uid: String(student.uid), email: String(student.email || ''),
+        displayName: String(student.display_name || ''), branchName: String(student.branch_name || 'Unassigned'),
+      })),
+      page: paging.page, limit: paging.limit, total, totalPages, hasMore: paging.page < totalPages,
+    });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load the enrolled student roster.' });
+    const message = err instanceof Error ? err.message : 'Unable to load the enrolled student roster.';
+    res.status(message.startsWith('Directory page') ? 400 : 500).json({ error: message });
   }
 });
 adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest, res) => {

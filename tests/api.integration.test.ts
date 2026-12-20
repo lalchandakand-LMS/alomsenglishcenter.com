@@ -1492,12 +1492,40 @@ test('4a. Lesson completion rejects a lesson ID that belongs to another course',
   await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
   const rosterWithoutPin = await apiJson('/api/admin/attendance/roster?courseId=ielts-band-8-mastery', { token: adminToken, skipPinToken: true });
   assert.equal(rosterWithoutPin.status, 403, 'attendance roster must remain protected by the Admin PIN');
-  const roster = await apiJson<{ course: { id: string }; students: Array<{ uid: string; email: string }>; total: number; truncated: boolean }>('/api/admin/attendance/roster?courseId=ielts-band-8-mastery', { token: adminToken });
+  const roster = await apiJson<{ course: { id: string }; students: Array<{ uid: string; email: string }>; page: number; limit: number; total: number; totalPages: number; hasMore: boolean }>(`/api/admin/attendance/roster?courseId=ielts-band-8-mastery&page=1&limit=100`, { token: adminToken });
   assert.equal(roster.status, 200);
   assert.equal(roster.data.course.id, 'ielts-band-8-mastery');
   assert.ok(roster.data.students.some((student) => student.uid === studentUid && student.email === 'nabila.student@example.com'));
   assert.ok(roster.data.total >= 1);
-  assert.equal(roster.data.truncated, false);
+  assert.equal(roster.data.page, 1);
+  assert.equal(roster.data.limit, 100);
+  assert.equal(roster.data.totalPages, 1);
+  assert.equal(roster.data.hasMore, false);
+  const searchedRoster = await apiJson<{ students: Array<{ uid: string }>; total: number; page: number; limit: number; hasMore: boolean }>(
+    `/api/admin/attendance/roster?courseId=ielts-band-8-mastery&page=1&limit=1&search=${encodeURIComponent('nabila.student@example.com')}`,
+    { token: adminToken }
+  );
+  assert.equal(searchedRoster.status, 200);
+  assert.equal(searchedRoster.data.total, 1);
+  assert.equal(searchedRoster.data.students[0]?.uid, studentUid);
+  assert.equal(searchedRoster.data.hasMore, false);
+  const firstRosterPage = await apiJson<{ students: Array<{ uid: string }>; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(
+    '/api/admin/attendance/roster?courseId=ielts-band-8-mastery&page=1&limit=1',
+    { token: adminToken }
+  );
+  assert.equal(firstRosterPage.status, 200);
+  assert.equal(firstRosterPage.data.page, 1);
+  assert.equal(firstRosterPage.data.limit, 1);
+  assert.equal(firstRosterPage.data.totalPages, Math.max(1, firstRosterPage.data.total));
+  if (firstRosterPage.data.hasMore) {
+    const secondRosterPage = await apiJson<{ students: Array<{ uid: string }>; page: number }>(
+      '/api/admin/attendance/roster?courseId=ielts-band-8-mastery&page=2&limit=1',
+      { token: adminToken }
+    );
+    assert.equal(secondRosterPage.status, 200);
+    assert.equal(secondRosterPage.data.page, 2);
+    assert.notEqual(secondRosterPage.data.students[0]?.uid, firstRosterPage.data.students[0]?.uid);
+  }
   const studentCoursesWithoutPin = await apiJson('/api/admin/attendance/student-courses?userId=' + encodeURIComponent(studentUid), { token: adminToken, skipPinToken: true });
   assert.equal(studentCoursesWithoutPin.status, 403, 'student course lookup must remain protected by the Admin PIN');
   const studentCourses = await apiJson<{ courseIds: string[] }>('/api/admin/attendance/student-courses?userId=' + encodeURIComponent(studentUid), { token: adminToken });
