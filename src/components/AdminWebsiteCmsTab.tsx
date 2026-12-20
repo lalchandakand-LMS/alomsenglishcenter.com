@@ -210,7 +210,7 @@ export function AdminWebsiteCmsTab({
     seo_security: ['seoMeta', 'securitySettings', 'verificationSettings'],
     colors: ['themeColors'],
   };
-  const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn'] as const;
+  const homepageCopyKeys = ['centerHeadingBn','centerHeadingEn','centerSubBn','centerSubEn','centerCtaBn','centerCtaEn','catalogHeadingBn','catalogHeadingEn','catalogSubBn','catalogSubEn','catalogExploreCtaBn','catalogExploreCtaEn','onlineHeadingBn','onlineHeadingEn','onlineSubBn','onlineSubEn','offlineHeadingBn','offlineHeadingEn','offlineSubBn','offlineSubEn','resourcesHeadingBn','resourcesHeadingEn','resourcesSubBn','resourcesSubEn','teachersHeadingBn','teachersHeadingEn','teachersSubBn','teachersSubEn','proofEyebrowBn','proofEyebrowEn','proofHeadingBn','proofHeadingEn','proofSubBn','proofSubEn','testimonialsHeadingBn','testimonialsHeadingEn','testimonialsSubBn','testimonialsSubEn','noticesHeadingBn','noticesHeadingEn','statsLearnersLabelBn','statsLearnersLabelEn','statsRatingLabelBn','statsRatingLabelEn','statsSuccessLabelBn','statsSuccessLabelEn','statsCampusLabelBn','statsCampusLabelEn','storeHeadingBn','storeHeadingEn','storeSubBn','storeSubEn','storeCtaBn','storeCtaEn'] as const;
   const footerCopyKeys = ['footerTaglineBn','footerTaglineEn','footerCopyrightBn','footerCopyrightEn'] as const;
   const isSectionCopyDirty = (keys: readonly (keyof NonNullable<SiteSettings['sectionCopy']>)[]) => keys.some((key) => draft.sectionCopy?.[key] !== publishedState.sectionCopy?.[key]);
   const dirtySections = (Object.keys(sectionFields) as CmsSubTab[]).filter((section) => sectionFields[section].some((key) => dirtyKeys.includes(key)));
@@ -996,6 +996,7 @@ export function AdminWebsiteCmsTab({
             <p className={`text-xs ${mutedText}`}>Turn homepage sections on or off without deleting their content. Hidden sections can be enabled again at any time.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
+                ['learning-path', 'Hero Learning Cards'],
                 ['branches', 'Offline Branches & Programs'],
                 ['catalog', 'Course Catalog'],
                 ['online', 'Online Learning Benefits'],
@@ -1319,7 +1320,10 @@ export function AdminWebsiteCmsTab({
               { title: 'Offline Learning', fields: [['offlineHeadingBn', 'Heading (BN)'], ['offlineHeadingEn', 'Heading (EN)'], ['offlineSubBn', 'Description (BN)'], ['offlineSubEn', 'Description (EN)']] },
               { title: 'Study Resources', fields: [['resourcesHeadingBn', 'Heading (BN)'], ['resourcesHeadingEn', 'Heading (EN)'], ['resourcesSubBn', 'Description (BN)'], ['resourcesSubEn', 'Description (EN)']] },
               { title: 'Teachers & Faculty', fields: [['teachersHeadingBn', 'Heading (BN)'], ['teachersHeadingEn', 'Heading (EN)'], ['teachersSubBn', 'Description (BN)'], ['teachersSubEn', 'Description (EN)']] },
-              { title: 'Student Outcomes', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)']] },
+              { title: 'Student Outcomes & Statistics', fields: [['proofEyebrowBn', 'Eyebrow (BN)'], ['proofEyebrowEn', 'Eyebrow (EN)'], ['proofHeadingBn', 'Heading (BN)'], ['proofHeadingEn', 'Heading (EN)'], ['proofSubBn', 'Description (BN)'], ['proofSubEn', 'Description (EN)'], ['statsLearnersLabelBn', 'Learners label (BN)'], ['statsLearnersLabelEn', 'Learners label (EN)'], ['statsRatingLabelBn', 'Rating label (BN)'], ['statsRatingLabelEn', 'Rating label (EN)'], ['statsSuccessLabelBn', 'Success label (BN)'], ['statsSuccessLabelEn', 'Success label (EN)'], ['statsCampusLabelBn', 'Campus label (BN)'], ['statsCampusLabelEn', 'Campus label (EN)']] },
+              { title: 'Testimonials', fields: [['testimonialsHeadingBn', 'Heading (BN)'], ['testimonialsHeadingEn', 'Heading (EN)'], ['testimonialsSubBn', 'Description (BN)'], ['testimonialsSubEn', 'Description (EN)']] },
+              { title: 'Notice Board', fields: [['noticesHeadingBn', 'Heading (BN)'], ['noticesHeadingEn', 'Heading (EN)']] },
+              { title: 'Book Store CTA', fields: [['storeHeadingBn', 'Heading (BN)'], ['storeHeadingEn', 'Heading (EN)'], ['storeSubBn', 'Description (BN)'], ['storeSubEn', 'Description (EN)'], ['storeCtaBn', 'Button (BN)'], ['storeCtaEn', 'Button (EN)']] },
             ] as const).map((group) => (
               <section key={group.title} className={`rounded-xl border p-4 space-y-3 ${subPanelCls}`}>
                 <h4 className="font-bold">{group.title}</h4>
