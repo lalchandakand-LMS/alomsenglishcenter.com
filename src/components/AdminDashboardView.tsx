@@ -1218,6 +1218,30 @@ function AdminOperationsPanels({
   lang: AppLanguage;
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
+  const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, loading: false, error: '' });
+  useEffect(() => {
+    if (tab !== 'marketing-dashboard') return;
+    let active = true;
+    setMarketingSnapshot((current) => ({ ...current, loading: true, error: '' }));
+    Promise.all([
+      adminApi.getAdminMarketing(),
+      adminApi.getAdminCoupons({ page: 1, limit: 1, status: 'active' }),
+      adminApi.getAdminVisitorAnalytics(),
+    ]).then(([marketing, coupons, visitors]) => {
+      if (!active) return;
+      setMarketingSnapshot({
+        campaignCount: marketing.campaigns.length,
+        activeCouponCount: coupons.total,
+        todayVisitors: visitors.todayUniqueVisitors,
+        loading: false,
+        error: '',
+      });
+    }).catch((error) => {
+      if (!active) return;
+      setMarketingSnapshot((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load marketing summary.' }));
+    });
+    return () => { active = false; };
+  }, [adminApi, tab]);
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [attendanceStudentCourseIds, setAttendanceStudentCourseIds] = useState<string[]>([]);
@@ -2739,7 +2763,7 @@ function AdminOperationsPanels({
   }
   if (tab === 'payments-dashboard') {
     const verifiedPayments = payments.filter((item) => item.status === 'verified');
-    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
+    const verifiedRevenue = verifiedPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const todayKey = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);\n    const todayRevenue = verifiedPayments.filter((item) => item.createdAt.slice(0, 10) === todayKey).reduce((total, item) => total + Number(item.amountBdt || 0), 0);\n    const pendingPayments = payments.filter((item) => item.status === 'pending');\n    const rejectedPayments = payments.filter((item) => item.status === 'rejected');\n    const pendingAmount = pendingPayments.reduce((total, item) => total + Number(item.amountBdt || 0), 0);
     return <AdminModuleDashboard
       isDark={isDark}
       lang={lang}
@@ -2747,9 +2771,9 @@ function AdminOperationsPanels({
       description={lang === 'bn' ? 'লেনদেন যাচাই, বকেয়া পর্যবেক্ষণ, আয় ও রসিদ ব্যবস্থাপনার কেন্দ্রীয় জায়গা।' : 'A central workspace for transaction verification, pending dues, revenue and receipts.'}
       stats={[
         { label: lang === 'bn' ? 'মোট লেনদেন' : 'Total transactions', value: analyticsSummary?.totalPaymentTransactions ?? payments.length, detail: lang === 'bn' ? 'সব লেনদেনের সার্ভার গণনা' : 'Server count across all transactions' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending', value: analyticsSummary?.pendingPaymentCount ?? payments.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ পেমেন্ট' : 'Pending payments', value: analyticsSummary?.pendingPaymentCount ?? pendingPayments.length, detail: lang === 'bn' ? 'যাচাই প্রয়োজন' : 'Require verification' },\n        { label: lang === 'bn' ? 'অপেক্ষমাণ অর্থ' : 'Pending amount', value: formatLocalizedBdt(pendingAmount, lang), detail: lang === 'bn' ? 'বর্তমানে লোড হওয়া অপেক্ষমাণ পেমেন্ট' : 'Pending amount in the loaded payment feed' },
         { label: lang === 'bn' ? 'যাচাইকৃত' : 'Verified', value: analyticsSummary?.verifiedPaymentCount ?? verifiedPayments.length, detail: lang === 'bn' ? 'অনুমোদিত পেমেন্ট' : 'Approved transactions' },
-        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },
+        { label: lang === 'bn' ? 'যাচাইকৃত আয়' : 'Verified revenue', value: '৳' + (analyticsSummary?.verifiedRevenueBdt ?? verifiedRevenue).toLocaleString(), detail: lang === 'bn' ? 'সব যাচাইকৃত পেমেন্টের যোগফল' : 'Verified revenue across all transactions' },\n        { label: lang === 'bn' ? 'আজকের আয়' : "Today's revenue", value: formatLocalizedBdt(todayRevenue, lang), detail: lang === 'bn' ? 'আজ যাচাইকৃত পেমেন্ট' : 'Verified payments created today' },\n        { label: lang === 'bn' ? 'বাতিল পেমেন্ট' : 'Rejected payments', value: rejectedPayments.length, detail: lang === 'bn' ? 'লোড হওয়া পেমেন্ট তালিকা' : 'Rejected in the loaded payment feed' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'পেমেন্ট যাচাই' : 'Review payments', onClick: () => onSelectTab('payments') },
@@ -2772,9 +2796,9 @@ function AdminOperationsPanels({
       title={lang === 'bn' ? 'মার্কেটিং মডিউল ড্যাশবোর্ড' : 'Marketing Module Dashboard'}
       description={lang === 'bn' ? 'SEO, প্রচারণার পরিকল্পনা, ক্যাম্পেইন ও অনুমোদনের কাজ এক জায়গায় পরিচালনা করুন।' : 'Manage SEO, promotion planning, campaigns and approvals in one workspace.'}
       stats={[
-        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingCampaignCount, detail: lang === 'bn' ? 'সংরক্ষিত ক্যাম্পেইন রেকর্ড' : 'Saved campaign records' },
+        { label: lang === 'bn' ? 'ক্যাম্পেইন' : 'Campaigns', value: marketingSnapshot.loading ? '…' : marketingSnapshot.campaignCount, detail: lang === 'bn' ? 'মার্কেটিং API থেকে' : 'Loaded from marketing API' },
         { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'প্রমোশনের জন্য কোর্স ক্যাটালগ' : 'Courses available to promote' },
-        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },
+        { label: lang === 'bn' ? 'ভর্তি আবেদন' : 'Admission enquiries', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'ফলো-আপের সম্ভাব্য লিড' : 'Potential follow-up leads' },\n        { label: lang === 'bn' ? 'সক্রিয় কুপন' : 'Active coupons', value: marketingSnapshot.loading ? '…' : marketingSnapshot.activeCouponCount, detail: lang === 'bn' ? 'কুপন API থেকে' : 'Active coupon records' },\n        { label: lang === 'bn' ? 'আজকের ভিজিটর' : "Today's visitors", value: marketingSnapshot.loading ? '…' : marketingSnapshot.todayVisitors, detail: lang === 'bn' ? 'ইউনিক ভিজিটর' : 'Unique visitors today' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'SEO ও ক্যাম্পেইন' : 'SEO & campaigns', onClick: () => onSelectTab('marketing') },
@@ -2794,7 +2818,7 @@ function AdminOperationsPanels({
       description={lang === 'bn' ? 'ভর্তি আবেদন, এনরোলমেন্ট ও শিক্ষার্থী রূপান্তরের অগ্রগতি পর্যবেক্ষণ করুন।' : 'Track admission applications, enrollments and student conversion progress.'}
       stats={[
         { label: lang === 'bn' ? 'মোট আবেদন' : 'Applications', value: analyticsSummary?.totalAdmissionApplications ?? admissionApplications.length, detail: lang === 'bn' ? 'সব সংরক্ষিত ভর্তি আবেদন' : 'All recorded admission applications' },
-        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },
+        { label: lang === 'bn' ? 'অপেক্ষমাণ আবেদন' : 'Pending applications', value: analyticsSummary?.pendingAdmissionApplications ?? admissionApplications.filter((item) => item.status === 'pending').length, detail: lang === 'bn' ? 'পর্যালোচনা প্রয়োজন' : 'Awaiting review' },\n        { label: lang === 'bn' ? 'অনুমোদিত' : 'Approved', value: admissionApplications.filter((item) => item.status === 'approved').length, detail: lang === 'bn' ? 'অনুমোদন পাওয়া আবেদন' : 'Approved applications' },\n        { label: lang === 'bn' ? 'বাতিল' : 'Rejected', value: admissionApplications.filter((item) => item.status === 'rejected').length, detail: lang === 'bn' ? 'বাতিল আবেদন' : 'Rejected applications' },\n        { label: lang === 'bn' ? 'রূপান্তর হার' : 'Conversion rate', value: (admissionApplications.length ? Math.round(admissionApplications.filter((item) => item.status === 'approved').length / admissionApplications.length * 100) : 0) + '%', detail: lang === 'bn' ? 'মোট আবেদনের মধ্যে অনুমোদিত' : 'Approved out of loaded applications' },
         { label: lang === 'bn' ? 'সক্রিয় এনরোলমেন্ট' : 'Active enrollments', value: analyticsSummary?.activeEnrollments ?? enrollments.length, detail: lang === 'bn' ? 'সক্রিয় কোর্স ভর্তি' : 'Active course enrollments' },
         { label: lang === 'bn' ? 'শিক্ষার্থী' : 'Students', value: analyticsSummary?.studentCount ?? 0, detail: lang === 'bn' ? 'নিবন্ধিত শিক্ষার্থী' : 'Registered student accounts' },
       ]}
@@ -2817,7 +2841,7 @@ function AdminOperationsPanels({
       stats={[
         { label: lang === 'bn' ? 'উপস্থিতির রেকর্ড' : 'Attendance records', value: analyticsSummary?.totalAttendanceRecords ?? attendance.length, detail: lang === 'bn' ? 'সব উপস্থিতি রেকর্ডের সার্ভার গণনা' : 'Server count across all attendance records' },
         { label: lang === 'bn' ? 'লাইভ ক্লাস' : 'Live classes', value: liveClassCount, detail: lang === 'bn' ? 'সক্রিয় লাইভ ক্লাসের সার্ভার গণনা' : 'Server count of active live classes' },
-        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: courseStats?.totalCourses ?? courses.length, detail: lang === 'bn' ? 'উপস্থিতি সংযুক্ত কোর্স' : 'Courses with attendance activity' },
+        { label: lang === 'bn' ? 'কোর্স' : 'Courses', value: attendanceCourseCount, detail: lang === 'bn' ? 'উপস্থিতির রেকর্ড থাকা স্বতন্ত্র কোর্স' : 'Distinct courses with attendance records' },
       ]}
       actions={[
         { label: lang === 'bn' ? 'উপস্থিতি পরিচালনা' : 'Manage attendance', onClick: () => onSelectTab('attendance') },
