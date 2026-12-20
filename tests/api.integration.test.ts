@@ -145,7 +145,7 @@ test('0b. Malformed JSON request bodies return a consistent JSON 400 response', 
     body: '{"broken":',
   });
   assert.equal(response.status, 400);
-  assert.match(response.headers.get('content-type') || '', /application\\/json/i);
+  assert.match(response.headers.get('content-type') || '', /application\/json/i);
   const payload = await response.json() as { error?: string };
   assert.equal(payload.error, 'Invalid JSON request body.');
 });
