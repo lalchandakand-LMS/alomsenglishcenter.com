@@ -257,23 +257,7 @@ export function HeroSection({
               return (
                 <span className={className} style={textStyle}>
                   <span className="sr-only">{copy}</span>
-                  {lang === 'bn' ? (
-                    // Bengali letters are grapheme clusters: splitting code points into
-                    // separate inline elements detaches vowel signs and conjunct marks.
-                    // Animate the complete Bengali text node so shaping stays intact.
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ opacity: 0, y: typography.riseDistancePx }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: typography.durationMs / 1000,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      style={{ display: 'inline' }}
-                    >
-                      {copy}
-                    </motion.span>
-                  ) : Array.from(copy).map((character, index) => character === '\n' ? (
+                  {Array.from(copy).map((character, index) => character === '\n' ? (
                     <br key={`line-${index}`} />
                   ) : (
                     <motion.span
