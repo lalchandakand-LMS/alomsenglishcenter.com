@@ -21,12 +21,81 @@ import { parseJsonArray, parseJsonRecord } from '../utils/json.js';
 import { transitionAddonLifecycle } from '../services/addonLifecycle.js';
 import type { AddonLifecycleState } from '../services/addonTypes.js';
 import { saveLiveKitProviderConfig, testLiveKitProviderConnection } from '../services/addonProviders.js';
+import { BRANCH_SCHEDULE_SELECT, mapBranchScheduleRow } from '../services/branchSchedules.js';
 
 export const adminRouter = Router();
 
 // SQLite uses one synchronous connection per process; queue Admin access mutations
 // locally as well as taking the cross-process MySQL row lock inside the transaction.
 let adminAccessMutationQueue: Promise<void> = Promise.resolve();
+
+type BranchScheduleInput = {
+  branchId: string;
+  courseId: string;
+  batchId: string | null;
+  teacherId: string;
+  roomName: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  active: boolean;
+};
+
+const isValidScheduleDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+  && !Number.isNaN(new Date(value + 'T00:00:00.000Z').getTime())
+  && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
+
+async function validateBranchScheduleInput(
+  db: ReturnType<typeof getDb>,
+  body: Record<string, unknown>,
+  excludeId = ''
+): Promise<{ value?: BranchScheduleInput; error?: string; conflict?: boolean }> {
+  const value: BranchScheduleInput = {
+    branchId: String(body.branchId || '').trim(),
+    courseId: String(body.courseId || '').trim(),
+    batchId: String(body.batchId || '').trim() || null,
+    teacherId: String(body.teacherId || '').trim(),
+    roomName: String(body.roomName || '').trim().slice(0, 100),
+    dayOfWeek: Number(body.dayOfWeek),
+    startTime: String(body.startTime || '').trim(),
+    endTime: String(body.endTime || '').trim(),
+    effectiveFrom: String(body.effectiveFrom || '').trim(),
+    effectiveTo: String(body.effectiveTo || '').trim() || null,
+    active: body.active === undefined ? true : body.active === true || body.active === 1 || body.active === '1',
+  };
+  const timePattern = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+  if (!value.branchId || !value.courseId || !value.teacherId) return { error: 'Branch, course and teacher are required.' };
+  if (!Number.isInteger(value.dayOfWeek) || value.dayOfWeek < 0 || value.dayOfWeek > 6) return { error: 'Choose a valid weekday.' };
+  if (!timePattern.test(value.startTime) || !timePattern.test(value.endTime) || value.startTime >= value.endTime) return { error: 'Enter a valid start and end time; end time must be later.' };
+  if (!isValidScheduleDate(value.effectiveFrom) || (value.effectiveTo && (!isValidScheduleDate(value.effectiveTo) || value.effectiveTo < value.effectiveFrom))) return { error: 'Enter a valid effective date range.' };
+  const [branch, course, teacher, batch] = await Promise.all([
+    db.get<{ id: string }>('SELECT id FROM branches WHERE id = ? LIMIT 1', [value.branchId]),
+    db.get<{ id: string }>('SELECT id FROM courses WHERE id = ? AND trashed = 0 LIMIT 1', [value.courseId]),
+    db.get<{ uid: string }>("SELECT uid FROM users WHERE uid = ? AND role = 'teacher' AND active = 1 LIMIT 1", [value.teacherId]),
+    value.batchId ? db.get<{ id: string }>('SELECT id FROM course_batches WHERE id = ? AND course_id = ? AND active = 1 LIMIT 1', [value.batchId, value.courseId]) : Promise.resolve(null),
+  ]);
+  if (!branch) return { error: 'Selected branch does not exist.' };
+  if (!course) return { error: 'Selected course is unavailable.' };
+  if (!teacher) return { error: 'Selected teacher account is unavailable.' };
+  if (value.batchId && !batch) return { error: 'Selected batch does not belong to this course or is inactive.' };
+  if (value.active) {
+    const conflict = await db.get<{ id: string }>(
+      `SELECT id FROM branch_schedules
+       WHERE active = 1 AND day_of_week = ?
+         AND start_time < ? AND end_time > ?
+         AND (effective_to IS NULL OR effective_to >= ?)
+         AND (? IS NULL OR effective_from <= ?)
+         AND id <> ?
+         AND (teacher_id = ? OR (branch_id = ? AND ? <> '' AND room_name = ?))
+       LIMIT 1`,
+      [value.dayOfWeek, value.endTime, value.startTime, value.effectiveFrom, value.effectiveTo, value.effectiveTo, excludeId, value.teacherId, value.branchId, value.roomName, value.roomName]
+    );
+    if (conflict) return { conflict: true, error: 'Schedule overlaps an existing class for this teacher or room.' };
+  }
+  return { value };
+}
 
 // PIN verification must remain reachable before any PIN-protected Admin route.
 adminRouter.post('/verify-pin', requireRole('admin'), async (req: AuthenticatedRequest, res) => {
