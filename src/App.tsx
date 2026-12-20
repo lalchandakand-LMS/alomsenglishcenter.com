@@ -21,6 +21,7 @@ import type {
   PaymentTransaction,
   SiteSettings,
   UserProfile,
+  UserRole,
 } from './types/lms';
 import {
   filterNotificationsByRole,
@@ -564,8 +565,8 @@ export default function App() {
         title: lang === 'bn' ? n.titleBn : n.titleEn,
         message: lang === 'bn' ? n.bodyBn : n.bodyEn,
         createdAtLabel: n.dateLabel,
-        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'],
-        targetView: 'home',
+        targetRoles: ['student', 'teacher', 'guardian', 'branch_manager', 'admin'] as UserRole[],
+        targetView: 'home' as AppView,
       }))];
 
     if (user?.role === 'student') {
