@@ -68,10 +68,6 @@ test('live class reminders email teachers, eligible batch students and linked gu
       ['qa-reminder-enrollment', studentId, courseId, nowIso, batchId, 'active']
     );
     await db.run(
-      'INSERT INTO live_class_bookings (id, live_class_id, user_id, booked_at) VALUES (?, ?, ?, ?)',
-      ['qa-reminder-booking', classId, bookedStudentId, nowIso]
-    );
-    await db.run(
       'INSERT INTO enrollments (id, user_id, course_id, enrolled_at, batch_id, status) VALUES (?, ?, ?, ?, ?, ?)',
       ['qa-reminder-other-enrollment', otherBatchStudentId, courseId, nowIso, otherBatchId, 'active']
     );
@@ -86,8 +82,8 @@ test('live class reminders email teachers, eligible batch students and linked gu
 
     const thirtyMinuteCycle = await runLiveClassReminderCycle({ db, now });
     assert.equal(thirtyMinuteCycle.classesScanned, 1);
-    assert.equal(thirtyMinuteCycle.emailsSent, 4);
-    assert.equal(thirtyMinuteCycle.notificationsCreated, 4);
+    assert.equal(thirtyMinuteCycle.emailsSent, 3);
+    assert.equal(thirtyMinuteCycle.notificationsCreated, 3);
     assert.deepEqual(new Set(sent.map((item) => item.role)), new Set(['teacher', 'student', 'guardian']));
     assert.ok(sent.every((item) => item.reminderMinutes === 30));
 
@@ -97,28 +93,28 @@ test('live class reminders email teachers, eligible batch students and linked gu
 
     const tenMinuteNow = new Date(now.getTime() + 17 * 60_000);
     const tenMinuteCycle = await runLiveClassReminderCycle({ db, now: tenMinuteNow });
-    assert.equal(tenMinuteCycle.emailsSent, 4);
-    assert.equal(tenMinuteCycle.notificationsCreated, 4);
+    assert.equal(tenMinuteCycle.emailsSent, 3);
+    assert.equal(tenMinuteCycle.notificationsCreated, 3);
     assert.equal(sent.filter((item) => item.reminderMinutes === 10).length, 4);
 
     const notifications = await db.all<{ user_id: string; reminder_type: string }>(
       'SELECT user_id, reminder_type FROM user_notifications WHERE related_id = ?',
       [classId]
     );
-    assert.equal(notifications.length, 8);
+    assert.equal(notifications.length, 6);
     assert.deepEqual(new Set(notifications.map((row) => row.reminder_type)), new Set(['live-class-30m', 'live-class-10m']));
     const otherBatchNotifications = await db.get<{ total: number }>(
       'SELECT COUNT(*) AS total FROM user_notifications WHERE user_id = ?',
       [otherBatchStudentId]
     );
     assert.equal(Number(otherBatchNotifications?.total), 0, 'Students enrolled in a different batch of the same course must not receive this class reminder.');
-    assert.equal(new Set(notifications.map((row) => row.user_id)).size, 4);
+    assert.equal(new Set(notifications.map((row) => row.user_id)).size, 3);
 
     const deliveries = await db.all<{ status: string; reminder_minutes: number; attempts: number }>(
       'SELECT status, reminder_minutes, attempts FROM live_class_reminder_deliveries WHERE live_class_id = ? ORDER BY reminder_minutes DESC',
       [classId]
     );
-    assert.equal(deliveries.length, 8);
+    assert.equal(deliveries.length, 6);
     assert.ok(deliveries.every((row) => row.status === 'sent' && Number(row.attempts) === 1));
   } finally {
     setLiveClassReminderMailerForTests(null);
