@@ -52,7 +52,7 @@ export function AdminModuleDashboard({
             <div aria-hidden="true" className="pointer-events-none absolute -left-1/2 top-0 h-full w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-amber-200/10 to-transparent opacity-0 transition-all duration-700 group-hover:left-[130%] group-hover:opacity-100" />
             <div className="relative">
               <p className={`text-xs font-bold ${muted}`}>{stat.label}</p>
-              <p className={`mt-2 text-3xl font-black tabular-nums ${isDark ? 'text-orange-300 drop-shadow-[0_0_12px_rgba(253,186,116,0.28)]' : 'text-orange-700'}`}>{typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value}</p>
+              <p className={`mt-2 text-3xl font-black tabular-nums ${isDark ? 'text-orange-300 drop-shadow-[0_0_12px_rgba(253,186,116,0.28)]' : 'text-orange-700'}`}>{typeof stat.value === 'number' ? stat.value.toLocaleString(bn ? 'bn-BD' : 'en-US') : stat.value}</p>
               <p className={`mt-1 text-[11px] ${muted}`}>{stat.detail}</p>
             </div>
             <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-4 right-4 h-px bg-gradient-to-r from-transparent via-orange-300/55 to-transparent opacity-60" />
