@@ -720,6 +720,30 @@ export const apiClient = {
       { method: 'POST' }
     ),
 
+  getBranchClassRoutines: () =>
+    request<{ routines: Array<{
+      id: string; branchId: string; courseId: string; batchId: string; teacherId: string;
+      weekday: number; startTime: string; endTime: string; mode: string; room: string;
+      active: boolean; courseTitle: string; batchName: string; teacherName: string;
+    }> }>('/api/branch/class-routines').then((r) => r.routines),
+
+  createBranchClassRoutine: (payload: {
+    courseId: string; batchId: string; teacherId: string; weekday: number;
+    startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room?: string;
+  }) => request<{ id: string }>('/api/branch/class-routines', {
+    method: 'POST', body: JSON.stringify(payload),
+  }),
+
+  updateBranchClassRoutine: (id: string, payload: {
+    courseId: string; batchId: string; teacherId: string; weekday: number;
+    startTime: string; endTime: string; mode: 'online' | 'offline' | 'hybrid'; room?: string;
+  }) => request<{ id: string; updated: boolean }>(`/api/branch/class-routines/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify(payload),
+  }),
+
+  toggleBranchClassRoutine: (id: string) =>
+    request<{ id: string; active: boolean }>(`/api/branch/class-routines/${encodeURIComponent(id)}/toggle`, { method: 'PATCH' }),
+
   getBranchLiveClasses: () =>
     request<{ liveClasses: Array<LiveClass & { branchId: string; seatsTotal: number; seatsBooked: number; active: boolean }> }>('/api/branch/live-classes').then((r) => r.liveClasses),
 
