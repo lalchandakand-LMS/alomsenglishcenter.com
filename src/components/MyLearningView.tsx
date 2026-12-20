@@ -132,16 +132,18 @@ function StudentTabContent({
     () => getCurrentStudyStreak(attendanceRecords, new Date(now)),
     [attendanceRecords, now]
   );
-  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'all' | 'present' | 'late' | 'absent'>('all');
-  const [attendanceModeFilter, setAttendanceModeFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'all' | 'present' | 'late' | 'absent' | 'excused'>('all');
+  const [attendanceModeFilter, setAttendanceModeFilter] = useState<'all' | 'online' | 'offline' | 'hybrid'>('all');
   const [attendanceDateFrom, setAttendanceDateFrom] = useState('');
   const [attendanceDateTo, setAttendanceDateTo] = useState('');
   const attendanceStats = useMemo(() => {
     const present = attendanceRecords.filter((item) => item.status === 'present').length;
     const late = attendanceRecords.filter((item) => item.status === 'late').length;
     const absent = attendanceRecords.filter((item) => item.status === 'absent').length;
+    const excused = attendanceRecords.filter((item) => item.status === 'excused').length;
     const total = attendanceRecords.length;
-    return { total, present, late, absent, rate: total ? Math.round(((present + late) / total) * 100) : 0 };
+    const eligible = Math.max(0, total - excused);
+    return { total, present, late, absent, excused, rate: eligible ? Math.round(((present + late) / eligible) * 100) : 0 };
   }, [attendanceRecords]);
   const filteredAttendanceRecords = useMemo(() => attendanceRecords.filter((item) => {
     if (attendanceStatusFilter !== 'all' && item.status !== attendanceStatusFilter) return false;
@@ -512,11 +514,12 @@ function StudentTabContent({
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${subPanelCls}`}>{toLocalizedDigits(filteredAttendanceRecords.length, lang)} / {toLocalizedDigits(attendanceStats.total, lang)}</span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <div className={`rounded-xl p-3 ${subPanelCls}`}><p className={`text-[11px] ${mutedText}`}>{lang === 'bn' ? 'মোট রেকর্ড' : 'Total records'}</p><p className="mt-1 text-xl font-black">{toLocalizedDigits(attendanceStats.total, lang)}</p></div>
           <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-emerald-400">{lang === 'bn' ? 'উপস্থিত' : 'Present'}</p><p className="mt-1 text-xl font-black text-emerald-400">{toLocalizedDigits(attendanceStats.present, lang)}</p></div>
           <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-amber-400">{lang === 'bn' ? 'দেরি' : 'Late'}</p><p className="mt-1 text-xl font-black text-amber-400">{toLocalizedDigits(attendanceStats.late, lang)}</p></div>
           <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-rose-400">{lang === 'bn' ? 'অনুপস্থিত' : 'Absent'}</p><p className="mt-1 text-xl font-black text-rose-400">{toLocalizedDigits(attendanceStats.absent, lang)}</p></div>
+          <div className={`rounded-xl p-3 ${subPanelCls}`}><p className="text-[11px] text-sky-400">{lang === 'bn' ? 'এক্সকিউজড / ছুটি' : 'Excused'}</p><p className="mt-1 text-xl font-black text-sky-400">{toLocalizedDigits(attendanceStats.excused, lang)}</p></div>
           <div className={`rounded-xl p-3 ${subPanelCls}`}><p className={`text-[11px] ${mutedText}`}>{lang === 'bn' ? 'উপস্থিতির হার' : 'Attendance rate'}</p><p className="mt-1 text-xl font-black text-cyan-400">{toLocalizedDigits(attendanceStats.rate, lang)}%</p></div>
         </div>
         <div className="grid gap-3 rounded-xl border border-white/10 p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -526,6 +529,7 @@ function StudentTabContent({
               <option value="present">{lang === 'bn' ? 'উপস্থিত' : 'Present'}</option>
               <option value="late">{lang === 'bn' ? 'দেরি' : 'Late'}</option>
               <option value="absent">{lang === 'bn' ? 'অনুপস্থিত' : 'Absent'}</option>
+              <option value="excused">{lang === 'bn' ? 'এক্সকিউজড / ছুটি' : 'Excused'}</option>
             </select>
           </label>
           <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'ক্লাসের ধরন' : 'Class mode'}
@@ -533,6 +537,7 @@ function StudentTabContent({
               <option value="all">{lang === 'bn' ? 'সব ধরন' : 'All modes'}</option>
               <option value="online">{lang === 'bn' ? 'অনলাইন' : 'Online'}</option>
               <option value="offline">{lang === 'bn' ? 'অফলাইন' : 'Offline'}</option>
+              <option value="hybrid">{lang === 'bn' ? 'হাইব্রিড' : 'Hybrid'}</option>
             </select>
           </label>
           <label className="grid gap-1 text-[11px] font-semibold">{lang === 'bn' ? 'শুরুর তারিখ' : 'From date'}

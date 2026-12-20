@@ -966,3 +966,15 @@ test('Admin destructive and approval actions use the existing accessible confirm
   assert.match(adminView, /pendingAdminAction\.current/);
 });
 
+
+
+test('Student attendance history includes Excused and Hybrid filters and excludes excused records from attendance rate', () => {
+  const view = fs.readFileSync(path.resolve(process.cwd(), 'src/components/MyLearningView.tsx'), 'utf8');
+  assert.ok(view.includes("useState<'all' | 'present' | 'late' | 'absent' | 'excused'>('all')"));
+  assert.ok(view.includes("useState<'all' | 'online' | 'offline' | 'hybrid'>('all')"));
+  assert.ok(view.includes("const excused = attendanceRecords.filter((item) => item.status === 'excused').length"));
+  assert.ok(view.includes("const eligible = Math.max(0, total - excused)"));
+  assert.ok(view.includes("(present + late) / eligible"));
+  assert.ok(view.includes('value="excused"'));
+  assert.ok(view.includes('value="hybrid"'));
+});
