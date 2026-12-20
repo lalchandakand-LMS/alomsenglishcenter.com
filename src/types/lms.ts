@@ -613,8 +613,11 @@ export interface AttendanceRecord {
   courseId?: string;
   courseTitle: string;
   sessionDate: string;
-  mode: 'online' | 'offline';
-  status: 'present' | 'late' | 'absent';
+  mode: 'online' | 'offline' | 'hybrid';
+  status: 'present' | 'late' | 'absent' | 'excused';
+  teacherId?: string;
+  teacherName?: string;
+  notes?: string;
   recordedBy: string;
   createdAt: string;
 }
