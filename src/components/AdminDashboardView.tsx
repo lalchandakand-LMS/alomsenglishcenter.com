@@ -2217,7 +2217,7 @@ function AdminOperationsPanels({
           <select name="courseId" required value={attendanceCourseId} onChange={(event) => setAttendanceCourseId(event.target.value)} disabled={!selectedStudent || attendanceStudentCoursesLoading || eligibleCourses.length === 0} className={`w-full h-10 px-3 rounded-lg border ${inputCls}`}><option value="" disabled>{!selectedStudent ? 'Select student first' : attendanceStudentCoursesLoading ? 'Loading enrolled courses…' : eligibleCourses.length ? 'Select enrolled course' : 'No active course enrollment'}</option>{eligibleCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select>
           {attendanceStudentCoursesError && <p role="alert" className="text-[11px] text-rose-500">{attendanceStudentCoursesError}</p>}
           {selectedStudent && !attendanceStudentCoursesLoading && !attendanceStudentCoursesError && eligibleCourses.length === 0 && <p className={`text-[11px] ${mutedText}`}>This student has no active or completed course enrollment, so attendance cannot be recorded until a course is assigned.</p>}
-          <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={new Date().toISOString().slice(0,10)} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
+          <label className={`block text-[11px] ${mutedText}`}>Session date<input name="sessionDate" type="date" required defaultValue={getDhakaDateKey()} className={`mt-1 w-full h-10 px-3 rounded-lg border ${inputCls}`} /></label>
           <div className="grid grid-cols-2 gap-2"><label className={`text-[11px] ${mutedText}`}>Mode<select name="mode" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="online">Online</option><option value="offline">Offline</option></select></label><label className={`text-[11px] ${mutedText}`}>Status<select name="status" className={`mt-1 w-full h-10 px-2 rounded-lg border ${inputCls}`}><option value="present">Present</option><option value="late">Late</option><option value="absent">Absent</option></select></label></div>
           <button type="submit" disabled={!selectedStudent || eligibleCourses.length === 0} className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer">Save Attendance</button>
           {studentOptions !== null && students.length === 0 && !userOptionsLoading && !userOptionsError && <p className={`text-[11px] ${mutedText}`}>No registered student accounts are available. Create a student account first.</p>}
@@ -3054,7 +3054,7 @@ function AdminOperationsPanels({
   }
   if (tab === 'live-classes-dashboard') {
     const todayKey = getDhakaDateKey();
-    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso?.slice(0, 10) === todayKey);
+    const todayLiveClasses = liveClasses.filter((item) => item.active && item.scheduledIso && getDhakaDateKey(new Date(item.scheduledIso)) === todayKey);
     const pendingGradingCount = assignmentSubmissions.filter((item) => item.status === 'submitted').length;
     const upcomingExamCount = exams.filter((item) => item.active).length;
     return <AdminModuleDashboard
