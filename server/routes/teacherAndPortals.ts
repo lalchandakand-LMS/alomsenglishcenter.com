@@ -1111,10 +1111,11 @@ portalsRouter.get(
         isAdmin ? [] : [branchId]
       );
       const teacherIds = teachers.map((teacher) => String(teacher.uid));
+      const courseBranchScope = isAdmin ? '' : " AND (COALESCE(branch_id, '') = '' OR branch_id = ?)";
       const courses = teacherIds.length
         ? await db.all<{ id: string; title: string; instructor_id: string }>(
-            `SELECT id, title, instructor_id FROM courses WHERE trashed = 0 AND instructor_id IN (${teacherIds.map(() => '?').join(', ')}) ORDER BY title ASC`,
-            teacherIds
+            `SELECT id, title, instructor_id FROM courses WHERE trashed = 0 AND instructor_id IN (${teacherIds.map(() => '?').join(', ')})${courseBranchScope} ORDER BY title ASC`,
+            isAdmin ? teacherIds : [...teacherIds, branchId]
           )
         : [];
       const courseIds = courses.map((course) => String(course.id));
@@ -1192,9 +1193,10 @@ portalsRouter.post(
         res.status(400).json({ error: 'Select both an assigned course and active batch for this classroom.' }); return;
       }
       if (courseId && batchId) {
+        const courseBranchScope = isAdmin ? '' : " AND (COALESCE(c.branch_id, '') = '' OR c.branch_id = ?)";
         const assignedBatch = await db.get<{ id: string }>(
-          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
-          [batchId, courseId, instructorId]
+          `SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?${courseBranchScope}`,
+          isAdmin ? [batchId, courseId, instructorId] : [batchId, courseId, instructorId, branchId]
         );
         if (!assignedBatch) { res.status(403).json({ error: 'The selected batch must belong to a course assigned to this teacher.' }); return; }
       }
@@ -1259,9 +1261,10 @@ portalsRouter.put(
         res.status(400).json({ error: 'Select both an assigned course and active batch for this classroom.' }); return;
       }
       if (courseId && batchId) {
+        const courseBranchScope = isAdmin ? '' : " AND (COALESCE(c.branch_id, '') = '' OR c.branch_id = ?)";
         const assignedBatch = await db.get<{ id: string }>(
-          'SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?',
-          [batchId, courseId, instructorId]
+          `SELECT cb.id FROM course_batches cb INNER JOIN courses c ON c.id = cb.course_id WHERE cb.id = ? AND cb.course_id = ? AND cb.active = 1 AND c.instructor_id = ?${courseBranchScope}`,
+          isAdmin ? [batchId, courseId, instructorId] : [batchId, courseId, instructorId, branchId]
         );
         if (!assignedBatch) { res.status(403).json({ error: 'The selected batch must belong to a course assigned to this teacher.' }); return; }
       }
