@@ -865,6 +865,9 @@ test('Branch Manager class scheduling uses branch-scoped APIs and a dedicated bi
   assert.match(apiClient, /deleteBranchLiveClass/);
   assert.match(branchPanel, /id: 'live-classes'/);
   assert.match(branchPanel, /<BranchLiveClassScheduleManager lang=\{lang\} \/>/);
+  assert.match(branchPanel, /BranchResourcesManager/);
+  assert.match(branchPanel, /id: 'resources'/);
+  assert.match(branchPanel, /'Batches & Rooms'/);
   assert.match(scheduleUi, /data-testid="branch-live-class-schedule"/);
   assert.match(scheduleUi, /apiClient\.getBranchLiveClassOptions\(\)/);
   assert.match(scheduleUi, /apiClient\.createBranchLiveClass\(payload\)/);
