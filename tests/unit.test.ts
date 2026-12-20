@@ -701,3 +701,28 @@ test('homepage learning-card CMS exposes bilingual status labels and display ord
   assert.match(cmsSource, /order: nextOrder/);
   assert.match(heroSource, /\.sort\(\(a, b\) => \(a\.order \?\? 99\) - \(b\.order \?\? 99\)\)/);
 });
+
+
+test('homepage learning paths use distinct real Unsplash classroom photography by default', () => {
+  const heroSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/HeroSection.tsx'),
+    'utf8'
+  );
+  const seedSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/data/seedCatalog.ts'),
+    'utf8'
+  );
+  const photoIds = [
+    'photo-1758270703928-6a8597669abc',
+    'photo-1758270704021-361c165d68fd',
+    'photo-1758685733907-42e9651721f5',
+    'photo-1758270705696-ec9caffc73dd',
+    'photo-1780844824566-2fb198a6b93c',
+    'photo-1744809482817-9a9d4fc280af',
+  ];
+  for (const photoId of photoIds) {
+    assert.ok(heroSource.includes(photoId), `HeroSection missing curated photo: ${photoId}`);
+    assert.ok(seedSource.includes(photoId), `seedCatalog missing curated photo: ${photoId}`);
+  }
+  assert.equal(new Set(photoIds).size, 6);
+});
