@@ -905,8 +905,10 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
         SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
         SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
         SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
+        SUM(CASE WHEN status = 'excused' THEN 1 ELSE 0 END) AS excused,
         SUM(CASE WHEN mode = 'online' THEN 1 ELSE 0 END) AS online,
-        SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline
+        SUM(CASE WHEN mode = 'offline' THEN 1 ELSE 0 END) AS offline,
+        SUM(CASE WHEN mode = 'hybrid' THEN 1 ELSE 0 END) AS hybrid
        FROM attendance_records`
     );
     const summary = {
@@ -914,8 +916,10 @@ adminRouter.get('/attendance', requireAdminPin, async (req: AuthenticatedRequest
       present: Number(summaryRow?.present || 0),
       late: Number(summaryRow?.late || 0),
       absent: Number(summaryRow?.absent || 0),
+      excused: Number(summaryRow?.excused || 0),
       online: Number(summaryRow?.online || 0),
       offline: Number(summaryRow?.offline || 0),
+      hybrid: Number(summaryRow?.hybrid || 0),
     };
     res.setHeader('Cache-Control', 'no-store');
     res.json({
