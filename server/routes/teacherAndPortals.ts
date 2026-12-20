@@ -846,7 +846,6 @@ portalsRouter.put(
         ]
       );
       await clearPendingLiveClassReminders(req.params.classId);
-      await clearPendingLiveClassReminders(req.params.classId);
       const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
@@ -1282,6 +1281,7 @@ portalsRouter.put(
         'UPDATE live_classes SET title = ?, instructor_name = ?, instructor_id = ?, track = ?, scheduled_at_label = ?, scheduled_iso = ?, duration_minutes = ?, seats_total = ?, meeting_link = ?, course_id = ?, batch_id = ?, class_mode = ? WHERE id = ? AND branch_id = ?',
         [title, teacher.display_name, teacher.uid, String(body.track ?? current.track ?? '').trim(), String(body.scheduledAtLabel ?? current.scheduled_at_label ?? '').trim(), scheduledIso, durationMinutes, seatsTotal, meetingLink, courseId || null, batchId || null, classMode, req.params.classId, String(current.branch_id || '')]
       );
+      await clearPendingLiveClassReminders(req.params.classId);
       const saved = await db.get<Record<string, unknown>>('SELECT * FROM live_classes WHERE id = ?', [req.params.classId]);
       res.json({ liveClass: saved ? mapLiveClassRow(saved) : null });
     } catch (err) {
