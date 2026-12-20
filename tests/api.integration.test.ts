@@ -6975,3 +6975,66 @@ test('In-app notification feed is user-scoped, unread-only and hides rescheduled
     await db.run('DELETE FROM users WHERE uid IN (?, ?, ?)', [studentUid, otherStudentUid, guardianUid]);
   }
 });
+
+
+test('in-app live-class notifications are private to the recipient and support read and read-all actions', async () => {
+  const now = new Date().toISOString();
+  const marker = crypto.randomUUID();
+  const studentA = `qa-notification-student-a-${marker}`;
+  const studentB = `qa-notification-student-b-${marker}`;
+  const classId = `qa-notification-live-class-${marker}`;
+  const notificationId = `qa-notification-${marker}`;
+  try {
+    for (const uid of [studentA, studentB]) {
+      await db.run(
+        'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+        [uid, uid, `${uid}@integration.test`, 'test-hash', uid, '', 'student', '', now]
+      );
+    }
+    await db.run(
+      `INSERT INTO live_classes (
+        id, title, instructor_name, track, branch_name, scheduled_at_label,
+        scheduled_iso, duration_minutes, seats_total, seats_booked, meeting_link,
+        active, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      [classId, 'QA Notification Class', 'QA Teacher', 'IELTS', 'Main Campus', 'Upcoming', new Date(Date.now() + 15 * 60_000).toISOString(), 60, 30, 1, '', now]
+    );
+    await db.run(
+      'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
+      [notificationId, studentA, classId, new Date(Date.now() + 15 * 60_000).toISOString(), 'live-class-10m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-${marker}`, now]
+    );
+
+    const tokenA = signSessionToken(studentA, 'student');
+    const tokenB = signSessionToken(studentB, 'student');
+    const ownFeed = await apiJson<{ notifications: Array<{ id: string; title: string }> }>('/api/notifications?lang=en', { token: tokenA });
+    assert.equal(ownFeed.status, 200);
+    assert.equal(ownFeed.data.notifications.length, 1);
+    assert.equal(ownFeed.data.notifications[0].id, `live-reminder-${notificationId}`);
+
+    const otherFeed = await apiJson<{ notifications: Array<{ id: string }> }>('/api/notifications?lang=en', { token: tokenB });
+    assert.equal(otherFeed.status, 200);
+    assert.equal(otherFeed.data.notifications.length, 0);
+
+    const forbiddenRead = await apiJson<{ read: boolean }>(`/api/notifications/${notificationId}/read`, { method: 'PATCH', token: tokenB });
+    assert.equal(forbiddenRead.status, 200);
+    assert.equal(forbiddenRead.data.read, false);
+
+    const markedRead = await apiJson<{ read: boolean }>(`/api/notifications/${notificationId}/read`, { method: 'PATCH', token: tokenA });
+    assert.equal(markedRead.data.read, true);
+    const afterRead = await apiJson<{ notifications: Array<{ id: string }> }>('/api/notifications?lang=en', { token: tokenA });
+    assert.equal(afterRead.data.notifications.length, 0);
+
+    const secondId = `qa-notification-second-${marker}`;
+    await db.run(
+      'INSERT INTO user_notifications (id, user_id, related_id, related_schedule, reminder_type, title_bn, title_en, message_bn, message_en, target_view, dedupe_key, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
+      [secondId, studentA, classId, new Date(Date.now() + 15 * 60_000).toISOString(), 'live-class-30m', 'রিমাইন্ডার', 'Reminder', 'ক্লাস শুরু হবে', 'Class starts soon', 'my-learning', `qa-dedupe-second-${marker}`, now]
+    );
+    const readAll = await apiJson<{ read: number }>('/api/notifications/read-all', { method: 'POST', token: tokenA });
+    assert.equal(readAll.status, 200);
+    assert.equal(readAll.data.read, 1);
+  } finally {
+    await db.run('DELETE FROM user_notifications WHERE user_id IN (?, ?)', [studentA, studentB]);
+    await db.run('DELETE FROM live_classes WHERE id = ?', [classId]);
+    await db.run('DELETE FROM users WHERE uid IN (?, ?)', [studentA, studentB]);
+  }
+});
