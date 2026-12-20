@@ -515,9 +515,8 @@ export function AdminDashboardView({
     }
     setLoading(true);
     try {
-      const now = new Date();
-      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const ov = await adminApi.getAdminOverview(localToday);
+      const todayInDhaka = getDhakaDateKey();
+      const ov = await adminApi.getAdminOverview(todayInDhaka);
       setPinRequired(false);
       setAnalyticsSummary(ov.analytics);
       setCourses(ov.courses);
