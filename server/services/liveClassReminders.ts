@@ -97,26 +97,40 @@ export async function runLiveClassReminderSweep(now = new Date()) {
       if (!window) continue;
       const courseId = String(liveClass.course_id || '').trim();
       const batchId = String(liveClass.batch_id || '').trim();
-      const enrollmentClauses: string[] = [];
-      const enrollmentParams: string[] = [];
+      let students: ReminderRecipient[] = [];
       if (courseId && batchId) {
-        enrollmentClauses.push('(e.course_id = ? AND e.batch_id = ?)');
-        enrollmentParams.push(courseId, batchId);
+        students = await db.all<ReminderRecipient>(
+          `SELECT DISTINCT u.uid, u.email, u.display_name
+           FROM enrollments e
+           INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
+           WHERE e.status = 'active' AND e.course_id = ? AND e.batch_id = ?`,
+          [courseId, batchId]
+        );
       } else if (courseId) {
-        enrollmentClauses.push('e.course_id = ?');
-        enrollmentParams.push(courseId);
+        students = await db.all<ReminderRecipient>(
+          `SELECT DISTINCT u.uid, u.email, u.display_name
+           FROM enrollments e
+           INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
+           WHERE e.status = 'active' AND e.course_id = ?`,
+          [courseId]
+        );
       } else if (batchId) {
-        enrollmentClauses.push('e.batch_id = ?');
-        enrollmentParams.push(batchId);
+        students = await db.all<ReminderRecipient>(
+          `SELECT DISTINCT u.uid, u.email, u.display_name
+           FROM enrollments e
+           INNER JOIN users u ON u.uid = e.user_id AND u.role = 'student' AND u.active = 1
+           WHERE e.status = 'active' AND e.batch_id = ?`,
+          [batchId]
+        );
       } else if (String(liveClass.branch_id || '').trim()) {
-        const branchStudents = await db.all<ReminderRecipient>(
+        students = await db.all<ReminderRecipient>(
           "SELECT uid, email, display_name FROM users WHERE role = 'student' AND active = 1 AND branch_id = ?",
           [String(liveClass.branch_id)]
         );
-        enrollmentClauses.push('1 = 1');
-        enrollmentParams.push('');
-        const students = branchStudents;
-        if (!students.length) continue;
+      } else {
+        continue;
+      }
+      if (!students.length) continue;
         const scheduledDate = new Date(liveClass.scheduled_iso);
         const scheduledAtBn = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
         const scheduledAtEn = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledDate);
