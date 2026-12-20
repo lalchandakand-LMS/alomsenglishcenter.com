@@ -3185,10 +3185,12 @@ h4,
 }
 .aec-hero-track-card > span {
   position: relative;
-  z-index: 6;
+  z-index: auto;
   transform-style: preserve-3d;
 }
 .aec-hero-track-card > span > .card-inner-tile {
+  position: relative;
+  z-index: 2;
   transform: translateZ(8px);
   border-radius: 18px !important;
 }
