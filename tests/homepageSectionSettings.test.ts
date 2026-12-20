@@ -65,3 +65,17 @@ test('homepage admission banner renders the sanitized bilingual CMS content and 
   assert.match(admin, /ImagePickerField label="Admission banner image"/);
   assert.match(seed, /badgeBn: 'নতুন ব্যাচ ভর্তি চলছে · ২০% ডিসকাউন্ট \(ALOM20\)'/);
 });
+
+test('homepage light sweep phases target cards, not the entire custom section wrapper', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  const selectorStart = home.indexOf('const selector = [');
+  const selectorEnd = home.indexOf('].join(\', \')', selectorStart);
+  const selectorBlock = home.slice(selectorStart, selectorEnd);
+  assert.doesNotMatch(selectorBlock, /^\s*'\.aec-custom-home-section',/m);
+  assert.doesNotMatch(selectorBlock, /^\s*'\.aec-glass-panel',/m);
+  assert.match(selectorBlock, /rounded-2xl.*not\(\.aec-custom-home-section\)/);
+  assert.match(selectorBlock, /rounded-3xl.*not\(\.aec-custom-home-section\)/);
+  const sweepStart = home.indexOf('.aec-home-effects .aec-glass-card::after');
+  const sweepEnd = home.indexOf('{', sweepStart);
+  assert.doesNotMatch(home.slice(sweepStart, sweepEnd), /aec-custom-home-section/);
+});
