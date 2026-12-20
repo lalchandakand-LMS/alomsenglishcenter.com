@@ -2105,6 +2105,46 @@ test('4e. Guardian and branch-manager portals enforce row-level account and bran
   assert.ok(branchB.data.attendance.some((record) => record.id === 'attendance-isolation-branch-b'));
   assert.ok(branchB.data.attendance.every((record) => record.branchId === 'isolation-branch-b'));
   assert.ok(branchB.data.attendance.every((record) => record.branchName !== 'Isolation Branch A'));
+
+  const originalStudent = await db.get<{ branch_id: string }>('SELECT branch_id FROM users WHERE uid = ?', [studentUid]);
+  const originalCourse = await db.get<{ branch_id: string; instructor_id: string }>('SELECT branch_id, instructor_id FROM courses WHERE id = ?', ['ielts-band-8-mastery']);
+  const originalEnrollment = await db.get<{ id: string; status: string }>('SELECT id, status FROM enrollments WHERE user_id = ? AND course_id = ?', [studentUid, 'ielts-band-8-mastery']);
+  const teacherUid = 'attendance-roster-teacher';
+  await db.run(
+    'INSERT INTO users (id, uid, email, password_hash, display_name, phone, role, branch_id, active, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+    [teacherUid, teacherUid, 'attendance-roster-teacher@isolation.test', 'test-hash', 'Roster Teacher', '', 'teacher', 'isolation-branch-a', now]
+  );
+  await db.run("UPDATE users SET branch_id = 'isolation-branch-a' WHERE uid = ?", [studentUid]);
+  await db.run("UPDATE courses SET branch_id = '', instructor_id = ? WHERE id = ?", [teacherUid, 'ielts-band-8-mastery']);
+  if (originalEnrollment) {
+    await db.run("UPDATE enrollments SET status = 'active' WHERE user_id = ? AND course_id = ?", [studentUid, 'ielts-band-8-mastery']);
+  } else {
+    await db.run(
+      "INSERT INTO enrollments (id, user_id, course_id, enrolled_at, status) VALUES (?, ?, ?, ?, 'active')",
+      ['attendance-roster-enrollment', studentUid, 'ielts-band-8-mastery', now]
+    );
+  }
+  try {
+    const [branchAOptions, branchBOptions, teacherOptions] = await Promise.all([
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: branchAToken }),
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: branchBToken }),
+      apiJson<{ students: Array<{ uid: string; courses: Array<{ id: string }> }> }>('/api/branch/attendance/options', { token: signSessionToken(teacherUid, 'teacher') }),
+    ]);
+    assert.equal(branchAOptions.status, 200);
+    assert.equal(branchBOptions.status, 200);
+    assert.ok(branchAOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')));
+    assert.ok(branchBOptions.data.students.every((student) => student.uid !== studentUid), 'branch manager roster must not expose students from another branch');
+    assert.ok(teacherOptions.data.students.some((student) => student.uid === studentUid && student.courses.some((course) => course.id === 'ielts-band-8-mastery')), 'teacher roster must include students enrolled in the teacher\'s assigned courses');
+  } finally {
+    await db.run('UPDATE users SET branch_id = ? WHERE uid = ?', [originalStudent?.branch_id || '', studentUid]);
+    await db.run('UPDATE courses SET branch_id = ?, instructor_id = ? WHERE id = ?', [originalCourse?.branch_id || '', originalCourse?.instructor_id || '', 'ielts-band-8-mastery']);
+    if (originalEnrollment) {
+      await db.run('UPDATE enrollments SET status = ? WHERE user_id = ? AND course_id = ?', [originalEnrollment.status, studentUid, 'ielts-band-8-mastery']);
+    } else {
+      await db.run('DELETE FROM enrollments WHERE id = ?', ['attendance-roster-enrollment']);
+    }
+    await db.run('DELETE FROM users WHERE uid = ?', [teacherUid]);
+  }
 });
 
 test('5. Media upload rejects spoofed non-image bytes and accepts valid PNG upload', async () => {
