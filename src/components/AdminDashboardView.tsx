@@ -146,6 +146,7 @@ type AdminTab =
   | 'course-dashboard'
   | 'payments-dashboard'
   | 'marketing-dashboard'
+  | 'trial-bookings'
   | 'admissions-dashboard'
   | 'attendance-dashboard'
   | 'employee-dashboard'
@@ -185,6 +186,7 @@ type AdminTab =
 
 
 type EmployeeAccount = Awaited<ReturnType<typeof apiClient.getAdminEmployees>>['employees'][number];
+type AdminTrialBooking = Awaited<ReturnType<typeof apiClient.getAdminTrialBookings>>['bookings'][number];
 
 const EMPLOYEE_PERMISSION_LABELS: Record<string, { bn: string; en: string }> = {
   'students.read': { bn: 'শিক্ষার্থী তালিকা দেখা', en: 'View student records' },
@@ -709,6 +711,7 @@ export function AdminDashboardView({
         { id: 'course-dashboard', label: lang === 'bn' ? 'কোর্স ড্যাশবোর্ড' : 'Course Dashboard', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'payments-dashboard', label: lang === 'bn' ? 'পেমেন্ট ড্যাশবোর্ড' : 'Payments Dashboard', icon: <CreditCard className="w-4 h-4" /> },
         { id: 'marketing-dashboard', label: lang === 'bn' ? 'মার্কেটিং ড্যাশবোর্ড' : 'Marketing Dashboard', icon: <Megaphone className="w-4 h-4" /> },
+        { id: 'trial-bookings', label: lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free Trial Bookings', icon: <CalendarCheck className="w-4 h-4" /> },
         { id: 'admissions-dashboard', label: lang === 'bn' ? 'ভর্তি ড্যাশবোর্ড' : 'Admissions Dashboard', icon: <UserPlus className="w-4 h-4" /> },
         { id: 'attendance-dashboard', label: lang === 'bn' ? 'উপস্থিতি ড্যাশবোর্ড' : 'Attendance Dashboard', icon: <CalendarCheck className="w-4 h-4" /> },
         { id: 'employee-dashboard', label: lang === 'bn' ? 'কর্মী ড্যাশবোর্ড' : 'Employee Dashboard', icon: <UsersRound className="w-4 h-4" /> },
@@ -1237,7 +1240,12 @@ function AdminOperationsPanels({
 }) {
   const { isDark, panelCls, subPanelCls, inputCls, mutedText } = usePortalTheme();
   const [marketingSnapshot, setMarketingSnapshot] = useState({ campaignCount: 0, activeCouponCount: 0, todayVisitors: 0, trialBookingCount: 0, loading: false, error: '' });
-  const [trialBookings, setTrialBookings] = useState<Array<{ id: string; studentName: string; phone: string; track: string; branch: string; status: 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'; adminNote: string; createdAt: string; updatedAt: string }>>([]);
+  const [trialBookings, setTrialBookings] = useState<AdminTrialBooking[]>([]);
+  const [trialDirectoryPage, setTrialDirectoryPage] = useState(1);
+  const [trialDirectorySearch, setTrialDirectorySearch] = useState('');
+  const [trialDirectoryStatus, setTrialDirectoryStatus] = useState<'all' | 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'>('all');
+  const [trialDirectory, setTrialDirectory] = useState({ bookings: [] as AdminTrialBooking[], total: 0, totalPages: 1, loading: false, error: '' });
+  const [trialNoteDrafts, setTrialNoteDrafts] = useState<Record<string, string>>({});
   const [employeeRetryKey, setEmployeeRetryKey] = useState(0);
   const [employeeSnapshot, setEmployeeSnapshot] = useState({ pendingTeachers: 0, activeEmployees: 0, inactiveEmployees: 0, roleCounts: [] as Array<{ role: string; count: number }>, branchManagerTotal: null as number | null, loading: false, error: '' });
   useEffect(() => {
@@ -1296,6 +1304,21 @@ function AdminOperationsPanels({
     });
     return () => { active = false; };
   }, [adminApi, tab]);
+  useEffect(() => {
+    if (tab !== 'trial-bookings') return;
+    let active = true;
+    setTrialDirectory((current) => ({ ...current, loading: true, error: '' }));
+    adminApi.getAdminTrialBookings({
+      page: trialDirectoryPage, limit: 20, search: trialDirectorySearch, status: trialDirectoryStatus,
+    }).then((result) => {
+      if (!active) return;
+      setTrialDirectory({ bookings: result.bookings, total: result.total, totalPages: result.totalPages, loading: false, error: '' });
+    }).catch((error) => {
+      if (!active) return;
+      setTrialDirectory((current) => ({ ...current, loading: false, error: error instanceof Error ? error.message : 'Unable to load trial bookings.' }));
+    });
+    return () => { active = false; };
+  }, [adminApi, tab, trialDirectoryPage, trialDirectorySearch, trialDirectoryStatus]);
   const [attendanceStudentEmail, setAttendanceStudentEmail] = useState('');
   const [attendanceCourseId, setAttendanceCourseId] = useState('');
   const [attendanceStudentCourseIds, setAttendanceStudentCourseIds] = useState<string[]>([]);
@@ -2852,6 +2875,57 @@ function AdminOperationsPanels({
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'গেটওয়ে অনুযায়ী পেমেন্ট' : 'Payment gateway breakdown'}</h3><div className="space-y-2">{Object.entries(payments.reduce<Record<string,number>>((acc,item)=>{acc[item.gateway || 'Other']=(acc[item.gateway || 'Other']||0)+Number(item.amountBdt||0);return acc;},{})).map(([gateway,amount])=><div key={gateway} className="flex items-center justify-between rounded-lg bg-slate-500/5 px-3 py-2 text-xs"><span>{gateway}</span><strong>{formatLocalizedBdt(amount,lang)}</strong></div>)}</div></section>
       </AdminModuleDashboard>;
   }
+  if (tab === 'trial-bookings') {
+    return (
+      <section className={`space-y-4 ${panelCls}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-xl font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free Trial Bookings'}</h2><p className={`mt-1 text-xs ${mutedText}`}>{lang === 'bn' ? 'সকল ট্রায়াল অনুরোধ খুঁজুন, অবস্থা ও নোট পরিচালনা করুন।' : 'Search all trial requests and manage their status and notes.'}</p></div>
+          <span className={`rounded-full border px-3 py-1.5 text-xs font-bold ${subPanelCls}`}>{trialDirectory.total.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')} {lang === 'bn' ? 'টি বুকিং' : 'bookings'}</span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <input aria-label={lang === 'bn' ? 'ট্রায়াল বুকিং খুঁজুন' : 'Search trial bookings'} value={trialDirectorySearch} onChange={(event) => { setTrialDirectorySearch(event.target.value); setTrialDirectoryPage(1); }} placeholder={lang === 'bn' ? 'নাম, ফোন, কোর্স বা শাখা দিয়ে খুঁজুন…' : 'Search name, phone, course or branch…'} className={`h-10 rounded-xl border px-3 text-sm ${inputCls}`} />
+          <select aria-label={lang === 'bn' ? 'বুকিংয়ের অবস্থা ফিল্টার' : 'Filter trial booking status'} value={trialDirectoryStatus} onChange={(event) => { setTrialDirectoryStatus(event.target.value as typeof trialDirectoryStatus); setTrialDirectoryPage(1); }} className={`h-10 rounded-xl border px-3 text-sm ${inputCls}`}>
+            <option value="all">{lang === 'bn' ? 'সব অবস্থা' : 'All statuses'}</option><option value="pending">{lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending'}</option><option value="contacted">{lang === 'bn' ? 'যোগাযোগ করা হয়েছে' : 'Contacted'}</option><option value="scheduled">{lang === 'bn' ? 'সময়সূচি হয়েছে' : 'Scheduled'}</option><option value="completed">{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</option><option value="cancelled">{lang === 'bn' ? 'বাতিল' : 'Cancelled'}</option>
+          </select>
+        </div>
+        {trialDirectory.error && <p role="alert" className="text-xs text-rose-500">{trialDirectory.error}</p>}
+        <div className="overflow-x-auto rounded-xl border border-slate-500/15">
+          <table className="w-full min-w-[780px] text-left text-xs">
+            <thead className="bg-slate-500/5"><tr><th className="px-3 py-3">{lang === 'bn' ? 'শিক্ষার্থী' : 'Student'}</th><th className="px-3 py-3">{lang === 'bn' ? 'কোর্স / শাখা' : 'Course / Branch'}</th><th className="px-3 py-3">{lang === 'bn' ? 'আবেদনের তারিখ' : 'Requested'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অ্যাডমিন নোট' : 'Admin note'}</th><th className="px-3 py-3">{lang === 'bn' ? 'অবস্থা' : 'Status'}</th></tr></thead>
+            <tbody>{trialDirectory.bookings.map((booking) => (
+              <tr key={booking.id} className="border-t border-slate-500/10 align-top">
+                <td className="px-3 py-3"><p className="font-bold">{booking.studentName}</p><p className={`mt-1 ${mutedText}`}>{booking.phone}</p></td>
+                <td className="px-3 py-3"><p className="font-semibold">{booking.track}</p><p className={`mt-1 ${mutedText}`}>{booking.branch}</p></td>
+                <td className={`px-3 py-3 whitespace-nowrap ${mutedText}`}>{new Date(booking.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB')}</td>
+                <td className="px-3 py-3"><div className="flex items-center gap-2"><input aria-label={lang === 'bn' ? booking.studentName + ' অ্যাডমিন নোট' : booking.studentName + ' admin note'} value={trialNoteDrafts[booking.id] ?? booking.adminNote} maxLength={1000} onChange={(event) => setTrialNoteDrafts((current) => ({ ...current, [booking.id]: event.target.value }))} className={`h-8 w-48 rounded-lg border px-2 text-[11px] ${inputCls}`} /><button type="button" disabled={(trialNoteDrafts[booking.id] ?? booking.adminNote) === booking.adminNote} onClick={async () => {
+                  const adminNote = (trialNoteDrafts[booking.id] ?? booking.adminNote).trim();
+                  try {
+                    await adminApi.updateAdminTrialBooking(booking.id, { status: booking.status, adminNote });
+                    setTrialDirectory((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, adminNote } : item) }));
+                    setTrialNoteDrafts((current) => ({ ...current, [booking.id]: adminNote }));
+                    onNotify(lang === 'bn' ? 'অ্যাডমিন নোট সংরক্ষিত হয়েছে।' : 'Admin note saved.');
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to save admin note.'); }
+                }} className="text-[10px] font-bold text-emerald-500 disabled:opacity-40">{lang === 'bn' ? 'সংরক্ষণ' : 'Save'}</button></div></td>
+                <td className="px-3 py-3"><select aria-label={lang === 'bn' ? booking.studentName + ' বুকিংয়ের অবস্থা' : booking.studentName + ' booking status'} value={booking.status} onChange={async (event) => {
+                  const status = event.target.value as typeof booking.status;
+                  try {
+                    await adminApi.updateAdminTrialBooking(booking.id, { status, adminNote: booking.adminNote });
+                    setTrialDirectory((current) => ({ ...current, bookings: current.bookings.map((item) => item.id === booking.id ? { ...item, status } : item) }));
+                    onNotify(lang === 'bn' ? 'বুকিংয়ের অবস্থা আপডেট হয়েছে।' : 'Booking status updated.');
+                  } catch (error) { onNotify(error instanceof Error ? error.message : 'Unable to update booking status.'); }
+                }} className={`h-9 rounded-lg border px-2 text-xs ${inputCls}`}>
+                  <option value="pending">{lang === 'bn' ? 'অপেক্ষমাণ' : 'Pending'}</option><option value="contacted">{lang === 'bn' ? 'যোগাযোগ করা হয়েছে' : 'Contacted'}</option><option value="scheduled">{lang === 'bn' ? 'সময়সূচি হয়েছে' : 'Scheduled'}</option><option value="completed">{lang === 'bn' ? 'সম্পন্ন' : 'Completed'}</option><option value="cancelled">{lang === 'bn' ? 'বাতিল' : 'Cancelled'}</option>
+                </select></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {trialDirectory.loading && <p className={`p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'লোড হচ্ছে…' : 'Loading trial bookings…'}</p>}
+          {!trialDirectory.loading && trialDirectory.bookings.length === 0 && <p className={`p-5 text-center text-xs ${mutedText}`}>{lang === 'bn' ? 'কোনো বুকিং পাওয়া যায়নি।' : 'No trial bookings found.'}</p>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className={`text-xs ${mutedText}`}>{lang === 'bn' ? 'পৃষ্ঠা' : 'Page'} {trialDirectoryPage} {lang === 'bn' ? 'এর' : 'of'} {trialDirectory.totalPages}</p><div className="flex gap-2"><button type="button" disabled={trialDirectory.loading || trialDirectoryPage <= 1} onClick={() => setTrialDirectoryPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">{lang === 'bn' ? 'আগের পৃষ্ঠা' : 'Previous'}</button><button type="button" disabled={trialDirectory.loading || trialDirectoryPage >= trialDirectory.totalPages} onClick={() => setTrialDirectoryPage((page) => page + 1)} className="rounded-lg border border-slate-500/20 px-3 py-2 text-xs font-bold disabled:opacity-40">{lang === 'bn' ? 'পরের পৃষ্ঠা' : 'Next'}</button></div></div>
+      </section>
+    );
+  }
   if (tab === 'marketing-dashboard') {
     return <AdminModuleDashboard
       isDark={isDark}
@@ -2874,7 +2948,7 @@ function AdminOperationsPanels({
       >
         <section className={`rounded-2xl border p-4 ${panelCls}`}><h3 className="mb-3 text-sm font-black">{lang === 'bn' ? 'সাম্প্রতিক লিড / ভর্তি আবেদন' : 'Recent leads & enquiries'}</h3>{admissionApplications.slice(0,5).map((item)=><div key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-bold">{item.applicantName}</p><p className={`text-[10px] ${mutedText}`}>{item.phone}</p></div><span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">{item.status}</span></div>)}{admissionApplications.length===0 && <p className={`py-4 text-xs ${mutedText}`}>{lang === 'bn' ? 'এখনো কোনো লিড নেই।' : 'No leads recorded yet.'}</p>}</section>
         <section className={`rounded-2xl border p-4 ${panelCls}`}>
-          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span></div>
+          <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black">{lang === 'bn' ? 'ফ্রি ট্রায়াল বুকিং' : 'Free trial bookings'}</h3><div className="flex items-center gap-2"><span className={`text-[10px] ${mutedText}`}>{marketingSnapshot.trialBookingCount} {lang === 'bn' ? 'টি মোট' : 'total'}</span><button type="button" onClick={() => onSelectTab('trial-bookings')} className="text-[10px] font-bold text-orange-500">{lang === 'bn' ? 'সব দেখুন' : 'View all'}</button></div></div>
           {trialBookings.length ? <div className="space-y-2">{trialBookings.map((booking) => (
             <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-500/10 py-2 last:border-0">
               <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{booking.studentName} · {booking.phone}</p><p className={`mt-0.5 text-[10px] ${mutedText}`}>{booking.track} · {booking.branch}</p><p className={`mt-0.5 text-[10px] ${mutedText}`}>{new Date(booking.createdAt).toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB')}</p></div>

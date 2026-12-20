@@ -911,7 +911,7 @@ export const apiClient = {
   },
   getAdminTrialBookings: (filters: { page: number; limit?: number; search?: string; status?: 'all' | 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled' }) => {
     const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit || 25), search: filters.search || '', status: filters.status || 'all' });
-    return request<{ bookings: Array<{ id: string; studentName: string; phone: string; track: string; branch: string; status: string; adminNote: string; createdAt: string; updatedAt: string }>; page: number; limit: number; total: number; totalPages: number }>('/api/admin/trial-bookings?' + params.toString());
+    return request<{ bookings: Array<{ id: string; studentName: string; phone: string; track: string; branch: string; status: 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'; adminNote: string; createdAt: string; updatedAt: string }>; page: number; limit: number; total: number; totalPages: number }>('/api/admin/trial-bookings?' + params.toString());
   },
   updateAdminTrialBooking: (id: string, patch: { status: 'pending' | 'contacted' | 'scheduled' | 'completed' | 'cancelled'; adminNote?: string }) =>
     request<{ booking: { id: string; studentName: string; phone: string; track: string; branch: string; status: string; adminNote: string; createdAt: string; updatedAt: string } }>(
