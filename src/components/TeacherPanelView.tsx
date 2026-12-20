@@ -973,7 +973,7 @@ function TeacherTabContent({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form onSubmit={handleRecordAttendance} className={`lg:col-span-4 rounded-2xl p-5 space-y-3 text-xs ${panelCls}`}>
             <h2 className="text-sm font-extrabold">Record Student Attendance</h2>
-            <input aria-label="Search enrolled students" value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); }} placeholder="Search by name, phone or email…" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
+            <input aria-label="Search enrolled students" value={attendanceRosterSearch} onChange={(e) => { setAttendanceRosterSearch(e.target.value); setAttendanceRosterPage(1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} placeholder="Search by name, phone or email…" className={`w-full h-9 px-3 rounded-lg border ${inputCls}`} />
             <select
               required
               value={attendanceForm.studentEmail}
@@ -985,7 +985,7 @@ function TeacherTabContent({
               {eligibleAttendanceStudents.map((student) => <option key={student.uid} value={student.email}>{student.displayName} · {student.email}</option>)}
             </select>
             {attendanceOptionsError && <p role="alert" className="text-[11px] text-rose-500">{attendanceOptionsError}</p>}
-            <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>Total students: {attendanceOptions.total} · Page {attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => setAttendanceRosterPage((page) => Math.max(1, page - 1))} className="rounded border px-2 py-1 disabled:opacity-40">Prev</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => setAttendanceRosterPage((page) => page + 1)} className="rounded border px-2 py-1 disabled:opacity-40">Next</button></div></div>
+            <div className="flex items-center justify-between gap-2 text-[11px]"><span className={mutedText}>Total students: {attendanceOptions.total} · Page {attendanceRosterPage}/{attendanceOptions.totalPages}</span><div className="flex gap-1"><button type="button" disabled={attendanceOptionsLoading || attendanceRosterPage <= 1} onClick={() => { setAttendanceRosterPage((page) => Math.max(1, page - 1)); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Prev</button><button type="button" disabled={attendanceOptionsLoading || !attendanceOptions.hasMore} onClick={() => { setAttendanceRosterPage((page) => page + 1); setAttendanceForm((current) => ({ ...current, studentEmail: '' })); }} className="rounded border px-2 py-1 disabled:opacity-40">Next</button></div></div>
             <select
               required
               value={currentAttendanceCourseId}
