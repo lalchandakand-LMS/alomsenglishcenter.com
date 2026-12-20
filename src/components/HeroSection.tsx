@@ -154,13 +154,15 @@ export function HeroSection({
   // Keep the reference learning-path row to exactly six cards.
   const savedHeroTracks = settings.heroTracks?.length ? settings.heroTracks : (SEED_SITE_SETTINGS.heroTracks || []);
   const heroTrackCards = [
-    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', code: 'IELTS 8.0', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#38BDF8', colorTo: '#4F46E5', highlighted: true, icon: GraduationCap },
-    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPOKEN 26', code: 'SPOKEN 26', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#38BDF8', colorTo: '#2563EB', highlighted: true, icon: Mic },
-    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'HSC/SSC 27', code: 'HSC/SSC 27', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#60A5FA', colorTo: '#3B82F6', highlighted: true, icon: BookOpen },
-    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'GRAMMAR PRO', code: 'GRAMMAR', colorFrom: '#FB923C', colorTo: '#EA580C', icon: PenLine },
-    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS 1-5', code: 'KIDS 1-5', colorFrom: '#22C55E', colorTo: '#15803D', icon: Baby },
-    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB/BCS 26', code: 'JOB/BCS 26', colorFrom: '#10B981', colorTo: '#047857', icon: BriefcaseBusiness },
-  ].map((item) => ({ ...savedHeroTracks.find((saved) => saved.id === item.id), ...item }));
+    { id: 'ht-ielts', category: 'IELTS', titleBn: 'IELTS ৮.০', titleEn: 'IELTS 8.0', badge: 'IELTS', statusTagBn: 'ভর্তি চলছে', statusTagEn: 'Admission going on', colorFrom: '#ffb25a', colorTo: '#fe2601', imageUrl: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: GraduationCap },
+    { id: 'ht-spoken', category: 'Spoken English', titleBn: 'স্পোকেন ইংলিশ', titleEn: 'Spoken English', badge: 'SPEAK', statusTagBn: 'লাইভ ব্যাচ ওপেন', statusTagEn: 'Live batch open', colorFrom: '#60A5FA', colorTo: '#1D4ED8', imageUrl: 'https://images.unsplash.com/photo-1529390079861-591de354faf5?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: Mic },
+    { id: 'ht-academic', category: 'Academic (SSC/HSC)', titleBn: 'SSC / HSC', titleEn: 'SSC / HSC', badge: 'A+', statusTagBn: 'অনলাইন ব্যাচ ওপেন', statusTagEn: 'Online batch open', colorFrom: '#FB923C', colorTo: '#EA580C', imageUrl: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=900&q=85', highlighted: true, icon: BookOpen },
+    { id: 'ht-grammar', category: 'Grammar & Writing', titleBn: 'গ্রামার', titleEn: 'Grammar', badge: 'WRITE', colorFrom: '#38BDF8', colorTo: '#0284C7', imageUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85', icon: PenLine },
+    { id: 'ht-kids', category: 'Kids English', titleBn: 'কিডস ১–৫', titleEn: "Kids' 1 to 5", badge: 'KIDS', colorFrom: '#4ADE80', colorTo: '#16A34A', imageUrl: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=900&q=85', icon: Baby },
+    { id: 'ht-job', category: 'Job Preparation', titleBn: 'বিসিএস ও চাকরি', titleEn: 'BCS & Job', badge: 'JOB', colorFrom: '#10B981', colorTo: '#047857', imageUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=85', icon: BriefcaseBusiness },
+  ].map((item, index) => ({ ...item, ...savedHeroTracks.find((saved) => saved.id === item.id), icon: item.icon, order: savedHeroTracks.find((saved) => saved.id === item.id)?.order ?? index + 1 }))
+    .filter((track) => track.active !== false)
+    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
 
 
@@ -255,23 +257,7 @@ export function HeroSection({
               return (
                 <span className={className} style={textStyle}>
                   <span className="sr-only">{copy}</span>
-                  {lang === 'bn' ? (
-                    // Bengali letters are grapheme clusters: splitting code points into
-                    // separate inline elements detaches vowel signs and conjunct marks.
-                    // Animate the complete Bengali text node so shaping stays intact.
-                    <motion.span
-                      aria-hidden="true"
-                      initial={{ opacity: 0, y: typography.riseDistancePx }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: typography.durationMs / 1000,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                      style={{ display: 'inline' }}
-                    >
-                      {copy}
-                    </motion.span>
-                  ) : Array.from(copy).map((character, index) => character === '\n' ? (
+                  {Array.from(copy).map((character, index) => character === '\n' ? (
                     <br key={`line-${index}`} />
                   ) : (
                     <motion.span
@@ -323,7 +309,7 @@ export function HeroSection({
                     initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.6, ease: 'easeOut', delay: (index + 1) * 0.07 }}
-                    className={`aec-hero-track-card w-full ${isFeatured ? 'aec-hero-track-card--featured' : ''} ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
+                    className={`aec-hero-track-card group w-full overflow-hidden ${isFeatured ? 'aec-hero-track-card--featured' : ''} ${heroLightSweepEnabled ? '' : 'aec-hero-track-card--no-sweep'}`}
                     style={{
                       '--aec-card-sweep-speed': `${cardLightSweepSpeed}s`,
                       '--aec-card-sweep-brightness': String(cardLightSweepBrightness),
@@ -331,20 +317,28 @@ export function HeroSection({
                       '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${(index + 1) * 70}ms`,
                       background: isFeatured
-                        ? 'linear-gradient(#110606, #110606) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
-                        : 'linear-gradient(#110606, #110606) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
+                        ? 'linear-gradient(#111827, #111827) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
+                        : 'linear-gradient(#111827, #111827) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
                     } as CSSProperties}
                   >
-                    <span className="aec-hero-track-tile" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }}>
-                      <span className="aec-hero-track-tile-shine" />
-                      <span className="relative z-10 flex w-full flex-wrap items-center justify-center gap-2 text-center">
-                        <span className="max-w-full break-words text-[clamp(13px,2.8vw,16px)] font-black uppercase leading-tight tracking-[0.06em] text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.65)]">{track.badge}</span>
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/30 text-white shadow-sm">
-                          <TrackIcon className="h-4 w-4" />
-                        </span>
+                    <span className="aec-hero-track-photo relative block aspect-[4/3] w-full overflow-hidden rounded-t-[1.05rem] bg-slate-900">
+                      {track.imageUrl && isSafeImageSrc(track.imageUrl) ? (
+                        <img
+                          src={resolveCdnImageUrl(track.imageUrl, cdnBaseUrl)}
+                          alt={lang === 'bn' ? track.titleBn : track.titleEn}
+                          loading={index < 3 ? 'eager' : 'lazy'}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.045]"
+                        />
+                      ) : (
+                        <span className="absolute inset-0" style={{ background: `linear-gradient(145deg, ${track.colorFrom} 0%, ${track.colorTo} 100%)` }} />
+                      )}
+                      <span className="absolute inset-0 bg-gradient-to-t from-[#080d1d]/85 via-[#080d1d]/5 to-transparent" />
+                      <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/55 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.08em] text-white shadow-lg backdrop-blur-md">
+                        <TrackIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{track.badge}</span>
                       </span>
                     </span>
-                    <span className="aec-hero-track-title mt-2 flex min-h-[2.8em] w-full items-center justify-center px-1.5 text-center text-[clamp(13px,2.9vw,17px)] font-black leading-[1.28] tracking-[-0.025em] text-white [text-wrap:balance]">
+                    <span className="aec-hero-track-title flex min-h-[3.1em] w-full items-center justify-center px-2.5 py-3 text-center text-[clamp(13px,2.55vw,16px)] font-bold leading-[1.35] tracking-[-0.015em] text-white [text-wrap:balance]">
                       {lang === 'bn' ? track.titleBn : track.titleEn}
                     </span>
                   </motion.button>
