@@ -193,7 +193,8 @@ function BranchTabContent({
     setBulkAttendanceSaving(true);
     setMsg(null);
     let saved = 0;
-    const failed: string[] = [];
+    const failedIds: string[] = [];
+    const failedNames: string[] = [];
     try {
       for (let offset = 0; offset < selected.length; offset += 8) {
         const chunk = selected.slice(offset, offset + 8);
@@ -203,16 +204,18 @@ function BranchTabContent({
         })));
         results.forEach((result, index) => {
           if (result.status === 'fulfilled') saved += 1;
-          else failed.push(chunk[index].student.displayName || chunk[index].student.email);
+          else { failedIds.push(chunk[index].student.uid); failedNames.push(chunk[index].student.displayName || chunk[index].student.email); }
         });
       }
       setBulkAttendanceRows((current) => Object.fromEntries(Object.entries(current).map(([uid, row]) => [
-        uid, { ...row, status: selected.some((item) => item.student.uid === uid && !failed.includes(item.student.displayName || item.student.email)) ? '' : row.status },
+        uid, { ...row, status: selected.some((item) => item.student.uid === uid) && !failedIds.includes(uid) ? '' : row.status },
       ])));
-      setMsg(failed.length
-        ? { type: 'error', text: `Saved ${saved}; failed for: ${failed.join(', ')}` }
+      setMsg(failedIds.length
+        ? { type: 'error', text: `Saved ${saved}; failed for: ${failedNames.join(', ')}` }
         : { type: 'success', text: `Attendance saved for ${saved} students on this page.` });
       if (saved) await onReload();
+    } catch (error) {
+      setMsg({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save bulk attendance.' });
     } finally {
       setBulkAttendanceSaving(false);
     }
