@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Hind+Siliguri:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap");
 @import "tailwindcss";
 
 @theme {
@@ -4394,4 +4395,187 @@ h1, h2, h3, h4, .font-display {
     transform: none !important;
     transition: none !important;
   }
+}
+
+
+/* Unified homepage glass-card system — shared across Hero, courses, programmes,
+   teachers, testimonials, notices, resources, store and custom CMS cards.
+   Keep each card's existing content, imagery, data and section dimensions. */
+:root {
+  --aec-home-card-perspective: 1150px;
+  --aec-home-card-radius: 36px;
+  --aec-home-card-glass: rgba(12, 22, 48, .58);
+  --aec-home-card-rim: rgba(255, 255, 255, .72);
+  --aec-home-card-shadow: 0 18px 34px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 22px rgba(255,255,255,.07);
+  --aec-home-card-ease: cubic-bezier(.16,1,.3,1);
+}
+[data-testid="hero-category-cards"] > div,
+.aec-home-effects [class*="card-stage"],
+.aec-home-effects [class*="card-grid"] {
+  perspective: var(--aec-home-card-perspective);
+}
+.aec-hero-track-card,
+.aec-home-effects .aec-glass-card,
+.aec-home-effects .aec-program-card,
+.aec-home-effects .aec-course-card,
+.aec-home-effects .aec-custom-home-section,
+.aec-home-effects .aec-notice-update-card {
+  position: relative;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  border-radius: var(--aec-home-card-radius) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  box-shadow: var(--aec-home-card-shadow) !important;
+  transition:
+    transform 380ms var(--aec-home-card-ease),
+    box-shadow 380ms var(--aec-home-card-ease),
+    filter 380ms var(--aec-home-card-ease) !important;
+}
+.aec-hero-track-card,
+.aec-home-effects .aec-glass-card,
+.aec-home-effects .aec-program-card,
+.aec-home-effects .aec-course-card,
+.aec-home-effects .aec-custom-home-section,
+.aec-home-effects .aec-notice-update-card {
+  overflow: visible !important;
+  background-color: var(--aec-home-card-glass);
+  isolation: isolate;
+}
+.aec-hero-track-card::before,
+.aec-home-effects .aec-glass-card::before,
+.aec-home-effects .aec-program-card::before,
+.aec-home-effects .aec-course-card::before,
+.aec-home-effects .aec-custom-home-section::before,
+.aec-home-effects .aec-notice-update-card::before {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(145deg,
+    rgba(255,255,255,.92) 0%,
+    rgba(255,255,255,.34) 24%,
+    rgba(255,255,255,.10) 58%,
+    rgba(255,255,255,.62) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.aec-hero-track-card--featured::before,
+.aec-home-effects .aec-program-card--featured::before {
+  background: linear-gradient(145deg,
+    #fff0d5 0%,
+    #ffb36b 22%,
+    #e54a43 56%,
+    #ff8b52 78%,
+    #fff0d5 100%);
+}
+.aec-hero-track-card:hover,
+.aec-hero-track-card:focus-visible,
+.aec-home-effects .aec-glass-card:hover,
+.aec-home-effects .aec-program-card:hover,
+.aec-home-effects .aec-course-card:hover,
+.aec-home-effects .aec-custom-home-section:hover,
+.aec-home-effects .aec-notice-update-card:hover {
+  transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x, 0deg)) rotateY(var(--aec-home-card-tilt-y, 0deg)) translateY(-6px) scale(1.02) !important;
+  box-shadow:
+    0 24px 42px rgba(0,0,0,.52),
+    inset 0 1px 0 rgba(255,255,255,.38),
+    inset 0 0 26px rgba(255,255,255,.10) !important;
+  filter: brightness(1.045) saturate(1.04);
+}
+.aec-hero-track-photo {
+  transform: translateZ(10px);
+  transform-style: preserve-3d;
+}
+.aec-hero-track-title,
+.aec-home-effects .aec-glass-card h3,
+.aec-home-effects .aec-program-card h3,
+.aec-home-effects .aec-course-card h3,
+.aec-home-effects .aec-custom-home-section h3 {
+  font-family: "Plus Jakarta Sans", "Hind Siliguri", sans-serif;
+  transform: translateZ(16px);
+}
+.aec-hero-track-card::after {
+  animation-duration: 6.4s !important;
+  animation-timing-function: linear !important;
+}
+@keyframes aec-unified-home-card-sweep {
+  0% { transform: translate3d(-180%,0,12px) skewX(-16deg); opacity: 0; }
+  8% { opacity: .62; }
+  20% { transform: translate3d(250%,0,12px) skewX(-16deg); opacity: 0; }
+  22%, 100% { transform: translate3d(250%,0,12px) skewX(-16deg); opacity: 0; }
+}
+.aec-hero-track-card:not(.aec-hero-track-card--no-sweep)::after {
+  animation-name: aec-unified-home-card-sweep !important;
+  animation-duration: 6.4s !important;
+  animation-iteration-count: infinite !important;
+}
+.aec-home-effects .aec-glass-card,
+.aec-home-effects .aec-program-card,
+.aec-home-effects .aec-course-card,
+.aec-home-effects .aec-custom-home-section,
+.aec-home-effects .aec-notice-update-card {
+  --aec-home-card-tilt-x: 0deg;
+  --aec-home-card-tilt-y: 0deg;
+}
+.aec-home-effects .aec-glass-card:hover,
+.aec-home-effects .aec-program-card:hover,
+.aec-home-effects .aec-course-card:hover,
+.aec-home-effects .aec-custom-home-section:hover,
+.aec-home-effects .aec-notice-update-card:hover {
+  transform: perspective(1150px) rotateX(var(--aec-home-card-tilt-x, 0deg)) rotateY(var(--aec-home-card-tilt-y, 0deg)) translateY(-6px) scale(1.02) !important;
+}
+@media (max-width: 639px) {
+  .aec-hero-track-card,
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card,
+  .aec-home-effects .aec-course-card,
+  .aec-home-effects .aec-custom-home-section,
+  .aec-home-effects .aec-notice-update-card {
+    border-radius: 28px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aec-hero-track-card,
+  .aec-home-effects .aec-glass-card,
+  .aec-home-effects .aec-program-card,
+  .aec-home-effects .aec-course-card,
+  .aec-home-effects .aec-custom-home-section,
+  .aec-home-effects .aec-notice-update-card,
+  .aec-hero-track-card:hover,
+  .aec-home-effects .aec-glass-card:hover,
+  .aec-home-effects .aec-program-card:hover,
+  .aec-home-effects .aec-course-card:hover,
+  .aec-home-effects .aec-custom-home-section:hover,
+  .aec-home-effects .aec-notice-update-card:hover {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* Final shared sweep cadence and non-rotating hollow glass rim. */
+.aec-hero-track-card::before {
+  animation: none !important;
+  opacity: 1 !important;
+}
+.aec-hero-track-card::after,
+.aec-home-effects .aec-glass-sweep::after,
+.aec-home-effects .aec-glass-card::after,
+.aec-home-effects .aec-program-card::after,
+.aec-home-effects .aec-course-card::after,
+.aec-home-effects .aec-notice-update-card::after {
+  animation-name: aec-unified-home-card-sweep !important;
+  animation-duration: 6.4s !important;
+  animation-timing-function: linear !important;
+  animation-delay: calc(var(--aec-home-card-index, 0) * .72s) !important;
+}
+.aec-admission-card-badge {
+  font-family: "Hind Siliguri", sans-serif;
 }

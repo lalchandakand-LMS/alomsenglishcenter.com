@@ -198,7 +198,29 @@ export function HeroSection({
   };
 
   return (
-    <section style={pageBackgroundStyle} className="relative overflow-hidden text-white">
+    <section
+      style={pageBackgroundStyle}
+      className="relative overflow-hidden text-white"
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const card = (event.target as HTMLElement).closest<HTMLElement>('.aec-hero-track-card');
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        card.style.setProperty('--aec-home-card-tilt-x', `${((0.5 - py) * 14).toFixed(2)}deg`);
+        card.style.setProperty('--aec-home-card-tilt-y', `${((px - 0.5) * 16).toFixed(2)}deg`);
+        card.style.setProperty('--aec-home-card-pointer-x', `${(px * 100).toFixed(1)}%`);
+        card.style.setProperty('--aec-home-card-pointer-y', `${(py * 100).toFixed(1)}%`);
+      }}
+      onPointerLeave={(event) => {
+        event.currentTarget.querySelectorAll<HTMLElement>('.aec-hero-track-card').forEach((card) => {
+          card.style.setProperty('--aec-home-card-tilt-x', '0deg');
+          card.style.setProperty('--aec-home-card-tilt-y', '0deg');
+        });
+      }}
+    >
       <SpotlightSurface
         spotlightColor={spotlightColor}
         intensityAlpha={0.2}
@@ -307,12 +329,12 @@ export function HeroSection({
           })()}
 
           {/* Six requested learning paths sit directly above the promotional slider. */}
-          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-4 grid w-full max-w-[1160px] grid-cols-2 gap-x-4 gap-y-5 text-center sm:grid-cols-3 lg:grid-cols-6">
+          <div data-testid="hero-category-cards" className="relative z-20 mx-auto mt-4 grid w-full max-w-[1220px] grid-cols-2 gap-x-4 gap-y-8 text-center sm:grid-cols-3 lg:grid-cols-6">
             {heroTrackCards.map((track, index) => {
               const TrackIcon = track.icon;
               const isFeatured = Boolean(track.highlighted);
               return (
-                <div key={track.id} className="aec-hero-card-stage relative flex min-w-0 flex-col items-center text-center">
+                <div key={track.id} className="aec-hero-card-stage relative mx-auto flex w-full max-w-[186px] min-w-0 flex-col items-center text-center">
                   <motion.button
                     type="button"
                     onClick={() => onNavigateCategory ? onNavigateCategory(track.category) : onSelectCategory(track.category)}
@@ -329,6 +351,7 @@ export function HeroSection({
                       '--aec-card-sweep-color': cardLightSweepColor,
                       '--aec-card-sweep-blur': cardLightSweepBlur,
                       animationDelay: `${(index + 1) * 70}ms`,
+                      '--aec-home-card-index': index,
                       background: isFeatured
                         ? 'linear-gradient(#111827, #111827) padding-box, linear-gradient(180deg, #ffbd01 0%, #fe2601 100%) border-box'
                         : 'linear-gradient(#111827, #111827) padding-box, linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.20)) border-box',
