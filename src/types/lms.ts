@@ -533,6 +533,8 @@ export interface TeacherProfile {
 
 export interface OnlineFeatureCard {
   id: string;
+  /** Optional Admin-uploaded image shown on the homepage benefit card. */
+  imageUrl?: string;
   active?: boolean;
   order?: number;
   titleBn: string;
