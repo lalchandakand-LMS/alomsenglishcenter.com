@@ -229,17 +229,48 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
     finally { setWorkspaceActionBusy(null); }
   };
 
+  const permissionSet = new Set(profile?.permissions || []);
+  const navItems = [
+    { id: 'overview', label: bn ? 'সারসংক্ষেপ' : 'Overview', icon: <LayoutDashboard className="h-4 w-4" />, visible: true },
+    { id: 'students', label: bn ? 'শিক্ষার্থী' : 'Students', icon: <Users className="h-4 w-4" />, visible: permissionSet.has('students.read') || permissionSet.has('students.manage') },
+    { id: 'admissions', label: bn ? 'ভর্তি' : 'Admissions', icon: <FileText className="h-4 w-4" />, visible: permissionSet.has('admissions.read') || permissionSet.has('admissions.review') },
+    { id: 'payments', label: bn ? 'পেমেন্ট' : 'Payments', icon: <Wallet className="h-4 w-4" />, visible: permissionSet.has('payments.read') || permissionSet.has('payments.verify') || permissionSet.has('payments.export') },
+    { id: 'attendance', label: bn ? 'উপস্থিতি' : 'Attendance', icon: <CalendarCheck className="h-4 w-4" />, visible: permissionSet.has('attendance.read') || permissionSet.has('attendance.manage') },
+    { id: 'courses', label: bn ? 'কোর্স' : 'Courses', icon: <BookOpen className="h-4 w-4" />, visible: permissionSet.has('courses.read') || permissionSet.has('courses.manage') },
+    { id: 'live-classes', label: bn ? 'লাইভ ক্লাস' : 'Live classes', icon: <Video className="h-4 w-4" />, visible: permissionSet.has('live_classes.read') || permissionSet.has('live_classes.manage') },
+    { id: 'certificates', label: bn ? 'সার্টিফিকেট' : 'Certificates', icon: <Award className="h-4 w-4" />, visible: permissionSet.has('certificates.read') },
+    { id: 'staff', label: bn ? 'কর্মী তালিকা' : 'Staff directory', icon: <BriefcaseBusiness className="h-4 w-4" />, visible: permissionSet.has('hr.directory.read') },
+    { id: 'support', label: bn ? 'সাপোর্ট টিকিট' : 'Support tickets', icon: <LifeBuoy className="h-4 w-4" />, visible: permissionSet.has('support.tickets.manage') },
+    { id: 'marketing', label: bn ? 'মার্কেটিং' : 'Marketing', icon: <Megaphone className="h-4 w-4" />, visible: permissionSet.has('seo.manage') || permissionSet.has('marketing.promote') },
+    { id: 'branch', label: bn ? 'শাখার তথ্য' : 'Branch details', icon: <Building2 className="h-4 w-4" />, visible: permissionSet.has('branches.read') },
+  ].filter((item) => item.visible).map(({ visible: _visible, ...item }) => item);
   return (
-    <main className="min-h-[70vh] px-4 py-8 sm:px-8">
-      <section className="mx-auto max-w-5xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-orange-400/20 bg-slate-950/70 p-6 text-white shadow-xl">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-orange-300">{bn ? 'কর্মচারী পোর্টাল' : 'Employee Portal'}</p>
-            <h1 className="mt-2 text-2xl font-black">{profile?.user.displayName || user?.displayName || (bn ? 'কর্মচারী' : 'Employee')}</h1>
-            <p className="mt-1 text-sm text-slate-300">{profile?.jobTitle || (bn ? 'আপনার নির্ধারিত দায়িত্ব' : 'Your assigned position')}</p>
-          </div>
-          <button type="button" onClick={onSignOut} className="rounded-xl border border-white/20 px-4 py-2 text-sm font-bold hover:bg-white/10">{bn ? 'লগ আউট' : 'Sign out'}</button>
-        </header>
+    <PortalWorkspaceShell
+      role="employee"
+      roleTitle={profile?.jobTitle || (bn ? 'কর্মচারী' : 'Employee')}
+      roleBadgeOverride={profile?.jobTitle || (bn ? 'কর্মচারী' : 'EMPLOYEE')}
+      roleSubtitle={user?.email || ''}
+      user={profile?.user || user || undefined}
+      userDisplayName={profile?.user.displayName || user?.displayName || (bn ? 'কর্মচারী' : 'Employee')}
+      userAvatarUrl={profile?.user.avatarUrl || user?.avatarUrl}
+      brandName={siteSettings?.brandName}
+      logoUrl={siteSettings?.seoMeta?.logoUrl}
+      glassSettings={siteSettings?.themeColors}
+      lang={lang}
+      onChangeLang={onChangeLang}
+      navGroups={[{ groupLabel: bn ? 'কর্মী ও শাখা' : 'Employee workspace', items: navItems }]}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      notifications={notifications}
+      seenNotificationIds={seenNotificationIds}
+      onMarkNotificationSeen={onMarkNotificationSeen}
+      onMarkAllNotificationsSeen={onMarkAllNotificationsSeen}
+      onNavigateView={onNavigateView}
+      onVisitWebsite={() => onNavigateView?.('home')}
+      onProfileUpdated={onProfileUpdated}
+      onSignOut={onSignOut}
+    >
+      <div className="space-y-6">
         {loading && <p className="rounded-2xl border border-slate-500/20 p-5 text-sm">{bn ? 'অনুমতি লোড হচ্ছে…' : 'Loading your access…'}</p>}
         {error && <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/5 p-5 text-sm text-red-500">{error}</p>}
         {profile && (
@@ -447,7 +478,7 @@ export function EmployeePortalView({ user, onSignOut, lang }: EmployeePortalView
             )}
           </section>
         )}
-      </section>
-    </main>
+      </div>
+    </PortalWorkspaceShell>
   );
 }
