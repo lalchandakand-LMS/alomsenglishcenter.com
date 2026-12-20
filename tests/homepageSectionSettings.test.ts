@@ -37,3 +37,21 @@ test('custom homepage sections share the global section order manager', async ()
   assert.match(home, /homeSectionOrder\.indexOf\(`custom:\$\{a\.id\}`\)/);
   assert.match(footer, /customHomepageSections \|\| \[\]/);
 });
+
+
+test('homepage admission banner renders the sanitized bilingual CMS content and image', async () => {
+  const home = await read('../src/components/HomeShowcaseSections.tsx');
+  const admin = await read('../src/components/AdminWebsiteCmsTab.tsx');
+  const seed = await read('../src/data/seedCatalog.ts');
+
+  assert.match(home, /safeAdmissionBanner\.enabled !== false/);
+  assert.match(home, /safeAdmissionBanner\.headlineBn : safeAdmissionBanner\.headlineEn/);
+  assert.match(home, /safeAdmissionBanner\.subBn : safeAdmissionBanner\.subEn/);
+  assert.match(home, /isSafeImageSrc\(safeAdmissionBanner\.imageUrl\)/);
+  assert.match(admin, /data-testid="admin-admission-banner-crud"/);
+  assert.match(admin, /Create \/ Restore Banner/);
+  assert.match(admin, /Remove Banner/);
+  assert.match(admin, /Save Admission Banner/);
+  assert.match(admin, /ImagePickerField label="Admission banner image"/);
+  assert.match(seed, /badgeBn: 'নতুন ব্যাচ ভর্তি চলছে · ২০% ডিসকাউন্ট \(ALOM20\)'/);
+});
