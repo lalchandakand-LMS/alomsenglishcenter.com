@@ -1327,7 +1327,7 @@ function AdminOperationsPanels({
   const [attendanceStudentCoursesError, setAttendanceStudentCoursesError] = useState<string | null>(null);
   const [attendanceEntryMode, setAttendanceEntryMode] = useState<'single' | 'bulk'>('single');
   const [bulkCourseId, setBulkCourseId] = useState('');
-  const [bulkSessionDate, setBulkSessionDate] = useState(() => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); });
+  const [bulkSessionDate, setBulkSessionDate] = useState(() => getDhakaDateKey());
   const [bulkAttendanceMode, setBulkAttendanceMode] = useState<'online' | 'offline'>('online');
   const [bulkRoster, setBulkRoster] = useState<Array<{ uid: string; email: string; displayName: string; branchName: string }>>([]);
   const [bulkAttendanceStatuses, setBulkAttendanceStatuses] = useState<Record<string, 'present' | 'late' | 'absent' | ''>>({});
